@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1145,
-  "inline": 1526,
-  "total": 2671
+  "shared": 1143,
+  "inline": 1525,
+  "total": 2668
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 228,
+   "consumers": 229,
    "lines": 207
   },
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 214,
+   "consumers": 215,
    "lines": 9
   },
   {
@@ -1384,7 +1384,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 125,
+   "consumers": 126,
    "lines": 235
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 102,
+   "consumers": 103,
    "lines": 77
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 90,
+   "consumers": 91,
    "lines": 45
   },
   {
@@ -1434,7 +1434,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 60,
+   "consumers": 61,
    "lines": 3
   },
   {
@@ -1454,7 +1454,7 @@
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
-   "consumers": 49,
+   "consumers": 48,
    "lines": 51
   },
   {
@@ -1468,16 +1468,6 @@
    "lines": 2
   },
   {
-   "name": "Entry",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "Entry",
-   "area": "backend/curated",
-   "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 39,
-   "lines": 26
-  },
-  {
    "name": "Context",
    "kind": "class",
    "path": "backend/app/curated/critic/rules/base.py",
@@ -1486,6 +1476,16 @@
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
    "consumers": 38,
    "lines": 49
+  },
+  {
+   "name": "Entry",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "Entry",
+   "area": "backend/curated",
+   "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
+   "consumers": 38,
+   "lines": 26
   },
   {
    "name": "Item",
@@ -1548,6 +1548,16 @@
    "lines": 39
   },
   {
+   "name": "DeskPlan",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "DeskPlan",
+   "area": "backend/curated",
+   "purpose": "A desk's ordered ownership and references into the global plan.",
+   "consumers": 26,
+   "lines": 26
+  },
+  {
    "name": "Picture",
    "kind": "class",
    "path": "backend/app/curated/contracts/blocks.py",
@@ -1566,16 +1576,6 @@
    "purpose": "The named style as plain data, for a caller that breaks one field.",
    "consumers": 26,
    "lines": 8
-  },
-  {
-   "name": "DeskPlan",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "DeskPlan",
-   "area": "backend/curated",
-   "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 25,
-   "lines": 26
   },
   {
    "name": "sized",
@@ -1698,6 +1698,16 @@
    "lines": 49
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 19,
+   "lines": 5
+  },
+  {
    "name": "contrast_ratio",
    "kind": "function",
    "path": "backend/app/curated/contracts/common.py",
@@ -1706,16 +1716,6 @@
    "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
    "consumers": 18,
    "lines": 8
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 18,
-   "lines": 5
   },
   {
    "name": "Length",
@@ -2305,7 +2305,7 @@
    "area": "backend/curated",
    "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
    "consumers": 7,
-   "lines": 564
+   "lines": 574
   },
   {
    "name": "PictureCropRules",
@@ -2336,6 +2336,16 @@
    "purpose": "The stated figure: floor to a quarter ONCE, so it never exceeds the raw cost.",
    "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "folio",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/head.py",
+   "symbol": "folio",
+   "area": "backend/curated",
+   "purpose": "The foot: the paper's name at the left, the page's number, and the page's own label.",
+   "consumers": 7,
+   "lines": 33
   },
   {
    "name": "gap",
@@ -2598,16 +2608,6 @@
    "lines": 3
   },
   {
-   "name": "folio",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/head.py",
-   "symbol": "folio",
-   "area": "backend/curated",
-   "purpose": "The foot: the paper's name at the left, the page's number, and the page's own label.",
-   "consumers": 6,
-   "lines": 33
-  },
-  {
    "name": "frame_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2795,7 +2795,7 @@
    "area": "backend/curated",
    "purpose": "One printed form: the blocks, the words and the cost it uses.",
    "consumers": 5,
-   "lines": 46
+   "lines": 48
   },
   {
    "name": "PaletteCluster",
@@ -3016,6 +3016,16 @@
    "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
    "consumers": 5,
    "lines": 7
+  },
+  {
+   "name": "refusal_of",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "refusal_of",
+   "area": "backend/curated",
+   "purpose": "Why this item's picture is not a still, or `None` when it is one.",
+   "consumers": 5,
+   "lines": 11
   },
   {
    "name": "source_display_name",
@@ -3658,16 +3668,6 @@
    "lines": 13
   },
   {
-   "name": "refusal_of",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "refusal_of",
-   "area": "backend/curated",
-   "purpose": "Why this item's picture is not a still, or `None` when it is one.",
-   "consumers": 4,
-   "lines": 11
-  },
-  {
    "name": "rendition_reasons",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -4175,7 +4175,7 @@
    "area": "backend/curated",
    "purpose": "One page's shape: the bands that open it, and the bands that fill it.",
    "consumers": 3,
-   "lines": 6
+   "lines": 9
   },
   {
    "name": "TextRun",
@@ -6178,16 +6178,6 @@
    "lines": 19
   },
   {
-   "name": "chosen_compositions",
-   "kind": "function",
-   "path": "backend/app/curated/flow/desk_compositions.py",
-   "symbol": "chosen_compositions",
-   "area": "backend/curated",
-   "purpose": "The compositions this desk's pages print, best first, and why each other did not print.",
-   "consumers": 2,
-   "lines": 48
-  },
-  {
    "name": "clear_folios_under_plates",
    "kind": "function",
    "path": "backend/app/curated/flow/folios.py",
@@ -7136,16 +7126,6 @@
    "purpose": "Replace one selected body image with its measured full-width alternative.",
    "consumers": 2,
    "lines": 90
-  },
-  {
-   "name": "offers_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/desk_compositions.py",
-   "symbol": "offers_of",
-   "area": "backend/curated",
-   "purpose": "The material one desk offers tonight, in the desk's own order.",
-   "consumers": 2,
-   "lines": 5
   },
   {
    "name": "once",
@@ -8844,7 +8824,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 88
   },
   {

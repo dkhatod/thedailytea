@@ -22,7 +22,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
 
-from . import page_templates, screening_room
+from . import page_templates, screening_room, watch_cards
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
@@ -114,7 +114,7 @@ def build_desks(state: Built) -> None:
                 and (lead is None or one != lead.item_id)
                 and one not in state.paired
             ]
-            from .desk_compositions import chosen_compositions, offers_of
+            from .desk_compositions import chosen_for_desk
             from .desk_forms import PROCEDURES
             from .desk_pages import SECTION_PROCEDURES, form_section, unknown_form_section
 
@@ -122,18 +122,8 @@ def build_desks(state: Built) -> None:
             # The book chooses the desk's page compositions (one chooser, `flow/desk_compositions`),
             # and this pipeline only picks the adapter that turns a page procedure's primitives
             # into the section the pour places. A form with no section adapter states itself.
-            from .desk_forms import _direction_of
-
             chosen = (
-                chosen_compositions(
-                    record,
-                    offers_of(
-                        desk,
-                        state.facts,
-                        state.style,
-                        directed=_direction_of(state.plan, state.style, desk.desk_id) is not None,
-                    ),
-                )[0]
+                chosen_for_desk(record, desk, state.plan, state.facts, state.style)
                 if record is not None
                 else []
             )
@@ -167,14 +157,9 @@ def build_desks(state: Built) -> None:
                         width,
                         after_form=True,
                     )
-            elif format_spec(state.style, desk).body_shape == "program" and not _card_stills(
-                state, desk, ids
-            ):
+            elif watch_cards.prints_program(state, desk, ids):
                 # A format that states the programme slate is the Screening Room (§14.6, the
-                # owner's r10 plan): a marquee, then the numbered slate. It pours as one
-                # full-measure column, so no row ever stands beside a hole. A day of usable
-                # cover art takes the grid cards instead: the slate prints no picture, and
-                # `watch-grid-cell` is the style block that draws one.
+                # why: a slate prints no picture, so cover art takes cards · ADR-0121
                 _watch_program(state, desk, ids, stage=_stocked(state, desk))
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
@@ -366,31 +351,6 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     # would state the same video's title a second time, at another width.
     printed = set(ids)
     state.returned = [one for one in state.returned if one not in printed]
-
-
-def _card_stills(state: Built, desk: DeskPlan, ids: list[str]) -> bool:
-    """Whether the desk's material offers usable cover art a watch-grid card draws.
-
-    The question is the material's, read once from the facts and the format's own
-    `card_when` predicates: an episode's portrait cover is a card on the grid; a video's
-    still takes the marquee and the slate, and a refused or pictureless day keeps the
-    Screening Room the programme tests pin.
-    """
-    from app.curated.contracts.form_route import passes_predicate, resolve_fact
-
-    spec = format_spec(state.style, desk)
-    if not spec.card_when:
-        return False
-    for item_id in ids:
-        item = state.facts.get(item_id)
-        if item is None or not screening_room.card_still(item):
-            continue
-        if all(
-            passes_predicate(one, resolve_fact(one.path, [item], tuple(item.entries)))
-            for one in spec.card_when
-        ):
-            return True
-    return False
 
 
 def _stocked(state: Built, desk: DeskPlan) -> bool:
