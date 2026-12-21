@@ -81,16 +81,10 @@ GIT_TIMEOUT = 120.0
 OVERRIDES = Path("harness/merge_audit.json")
 # why: a merge reconciliation rewrites these pins by design · ADR-0198
 DERIVED: tuple[str, ...] = (
-    "STATE.md",
-    "docs/adr/README.md",
-    "evidence/suite_green.json",
     "frontend/src/lib/api/generated/*",
     "openapi.json",
     "docs/concepts.md",
     "docs/projection-layer-design.md",
-    "evidence/context-map.json",
-    "evidence/projection/census.json",
-    "evidence/worklogs/*",
     "harness/report/*",
     "scripts/concepts.json",
     "scripts/reachable_pins.json",

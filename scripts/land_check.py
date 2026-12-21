@@ -117,7 +117,7 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
 )
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
-RECEIPT = "evidence/suite_green.json"
+RECEIPT = ".cache/land/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"

@@ -6,7 +6,7 @@ Relevant code: `backend/app/curated/facts/`
 ## Key contract/invariants
 - This stage reads a stored payload into the contracts; the boundary is `pyproject.toml` `[tool.importlinter]` (`The curated facts import only the contracts`), read there.
 - A failure is `backend/app/curated/errors.py::Refusal`.
-- The live contract is `docs/composition-engine.md`; `docs/adr/0088-the-curated-engine.md` is the decision record; `docs/curated-edition-design.md` is a November proposal, not a contract.
+- The live contract is `docs/composition-engine.md`; `docs/curated-edition-design.md` is a November proposal, not a contract.
 
 ## Call/data flow
 - `backend/app/services/curated_compose.py` owns the product path: scoped pool -> `backend/app/curated/facts/build.py::build_facts` -> `backend/app/curated/editor/` -> `backend/app/curated/flow/book.py::compose` -> `backend/app/curated/critic/`.

@@ -98,20 +98,6 @@ STEP_LINES = [
     ("quick", "quick: exit 1 — red, 2 red(s), 22.3 s of 60 s", ops.RED),
     ("quick", "quick: exit 0 — green, 0 red(s), 1.0 s of 60 s", ops.OK),
     ("quick", "quick: exit 2 — unmeasurable, 0 red(s), 9.7 s of 60 s", ops.UNMEASURED),
-    # `scripts/reds.py:408`: it refuses a dirty tree, on stderr, before it measures anything.
-    (
-        "reds",
-        "reds: exit 2 — this tree has uncommitted work, so its reds are a lane's, not the "
-        "branch's: commit or stash first",
-        ops.UNMEASURED,
-    ),
-    # `Makefile:566` REDS_LEGEND, after `scripts/reds.py` answered.
-    (
-        "reds",
-        "reds: exit 1 — 0 nothing open and every acceptance valid; 1 an untracked, open, expired "
-        "or regressed red; 2 it could not vouch for itself (dirty tree, no report)",
-        ops.RED,
-    ),
     # `Makefile:552` SCORECARD_LEGEND: under --check, 1 is drift -- a finding with no page line of
     # its own, so the code on the legend is the only witness -- and it read as a refusal.
     (
@@ -145,10 +131,6 @@ STEP_LINES = [
         "life: NOT MEASURED (no events at /events.jsonl: nothing has claimed, run or landed)",
         ops.UNMEASURED,
     ),
-    # `harness/bin/claims.py:529`, :532, :566.
-    ("claims", "claims: exit 0 — register sound", ops.OK),
-    ("claims", "claims: exit 1 — 2 defect(s) in 40 prediction(s), 12 outcome row(s)", ops.RED),
-    ("claims", "claims: exit 2 — no register at evidence/claims.jsonl", ops.UNMEASURED),
 ]
 
 
@@ -183,7 +165,7 @@ def test_a_step_ignores_another_steps_line() -> None:
         out="quick: exit 1 — red, 3 red(s), 4.0 s of 60 s\n",
         err="",
     )
-    status, detail = ops.status_of(step("reds"), ran)
+    status, detail = ops.status_of(step("report"), ran)
 
     assert status == ops.UNMEASURED, detail  # 2, its own legend's "could not vouch"
     assert detail != "quick: exit 1 — red, 3 red(s), 4.0 s of 60 s"
@@ -257,18 +239,16 @@ def test_a_broken_step_halts_the_loop_before_the_next_one(
             "make: *** [Makefile:569: reds] Error 1\n"
         ),
     )
-    fake = full(("make reds", crashed))
+    fake = full(("make scorecard", crashed))
     monkeypatch.setattr(ops, "run", fake)
 
     outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
 
     assert outcome.code == ops.EXIT_HARD, outcome.code
-    assert not fake.ran("make scorecard"), "a broken ledger must not be read as a refusal"
     assert not fake.ran("make report")
-    assert not fake.ran("make claims")
-    reds = next(m for m in outcome.measures if m.key == "reds")
-    assert reds.status == ops.BROKEN, reds.status
-    assert "RuntimeError: boom at import" in reds.detail, reds.detail
+    scorecard = next(m for m in outcome.measures if m.key == "scorecard")
+    assert scorecard.status == ops.BROKEN, scorecard.status
+    assert "RuntimeError: boom at import" in scorecard.detail, scorecard.detail
 
 
 # --- 4. the four holes a blind review found in this rewrite, one test each ----------------------
@@ -370,7 +350,7 @@ def test_a_timeout_is_not_measured_and_the_night_continues(
     ruler = next(m for m in outcome.measures if m.key == "selftest")
     assert ruler.status == ops.UNMEASURED, ruler.detail
     assert outcome.code == ops.EXIT_FINDING, f"exit {outcome.code}"
-    assert fake.ran("make claims"), "a refusal is recorded and continued: nothing below it is lost"
+    assert fake.ran("make life"), "a refusal is recorded and continued: nothing below it is lost"
 
 
 def test_two_verdict_lines_for_one_step_take_the_worst_and_say_so() -> None:
@@ -393,11 +373,11 @@ def test_a_page_that_says_ok_beside_a_failed_process_keeps_the_pair_honest() -> 
     """LAW-QUEUE 57 reads `(page line, exit code)` as a pair, and its third clause -- `green` + 2 --
     was prose: the reader took the page's word and never looked at the process again. The state
     stands and the disagreement is printed, which is what the colophon needs."""
-    ran = ops.Ran(code=2, seconds=1.0, out="claims: exit 0 — register sound\n", err="")
-    status, detail = ops.status_of(step("claims"), ran)
+    ran = ops.Ran(code=2, seconds=1.0, out="life: exit 0 — measured\n", err="")
+    status, detail = ops.status_of(step("life"), ran)
 
     assert status == ops.OK, detail
-    assert detail == "claims: exit 0 — register sound · but the process exited 2", detail
+    assert detail == "life: exit 0 — measured · but the process exited 2", detail
 
 
 # --- 5. the holes the second blind review found, one test each ---------------------------------

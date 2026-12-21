@@ -442,7 +442,7 @@ answered by querying it:
   `ARGS=--families-py` does the same for Python modules sharing a last stem word.
 - `make concepts` — check the ledger against the tree; `ARGS=--write` regenerates it.
 - {inline} single-consumer names stay inline until a second consumer appears
-  ([ADR-0190](adr/0190-concepts-have-homes.md) §3).
+  (§3).
 
 ## What the ledger cannot see
 

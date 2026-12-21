@@ -1,6 +1,6 @@
 # Architecture: The Daily Tea
 
-> **The legacy composer is deleted** (ADR-0088 amendments 09 and 38, 16 December 2026): its
+> **The legacy composer is deleted** (16 December 2026): its
 > engine, columns, stored editions and design pages are gone. The curated engine is the one
 > composition path; see [the curated engine](composition-engine.md) and
 > [the direction decision](curated-edition-design.md) §13 for why.
@@ -58,15 +58,15 @@ Principles, in priority order when they conflict:
 | **Item / item version** | An item is a stable identity, `(source, external_id)`. Each content change is a new immutable *item version*. |
 | **Pool** | All ingested item versions, printed or not. Not the edition shelf, not composition backfill, and not a soft-deleted source (see the next three rows). Nothing is deleted at compose time. |
 | **Edition shelf** | Past editions of one paper, listed by the reader (the `/archive` page shows the default paper). Not the pool. |
-| **Composition backfill** | Retired with the legacy composer (ADR-0088 am.09; S2); `services/archive.py` was deleted. "Archive" here names no user-facing library. |
+| **Composition backfill** | Retired with the legacy composer; `services/archive.py` was deleted. "Archive" here names no user-facing library. |
 | **Archived source** | A soft-deleted source: `sources.archived_at` is set, across all of the owner's papers. Per-paper removal is a different act (data-model §3). |
 | **Kept material** | What a notebook keeps: a highlight pins one exact version; an attached source follows that item's latest version (data-model §9). |
 | **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
-| **Ranker** | Retired with the legacy composer (ADR-0088 am.09; S2); `app.rankers` was deleted. |
+| **Ranker** | Retired with the legacy composer; `app.rankers` was deleted. |
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
 | **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention and account deletion are designed, not yet jobs (data-model §8). Has no HTTP surface. The only place plugin code runs. |
 
-`capabilities` was retired (ADR-0036): the
+`capabilities` was retired: the
 browser is a fetch-layer capability, not a manifest field.
 
 ## 3. Scope
@@ -143,13 +143,13 @@ different commands.
 - **Plugins** import only the plugin SDK. The **shared fetch layer** is their
   only route to the network. See `docs/plugins.md`.
 - The **ranker / `DecisionProvider`** interface was retired with the legacy
-  composer (ADR-0088 am.38); the curated editor decides the paper from facts and
+  composer; the curated editor decides the paper from facts and
   style, and composition stays I/O-free at decision time and writes a frozen
   edition. See `docs/composition-engine.md`.
-- `core` never imports `features`; features never import each other. See
+- module import boundaries are enforced by `pyproject.toml` `[tool.importlinter]`; see
   `docs/extension-seams.md`.
 
-**Persistence conventions** (ADR-0008): repositories use SQLAlchemy Core
+**Persistence conventions**: repositories use SQLAlchemy Core
 expressions. `app/models/` mirrors `docs/schema.md` as plain `Table`
 definitions (no ORM); the contract stays the source of truth. Raw `text()` is
 reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`). One
@@ -161,7 +161,7 @@ The curated engine stores one page plan per frame and the edition's editorial
 record. Opening an edition reads the frozen publication, not a fresh selection;
 an edition written by a retired composer is deleted by migration 0043 and is
 not served ([root contracts](../AGENTS.md)).
-Notebook inspection is separate (ADR-0027): a mark opens its exact version;
+Notebook inspection is separate: a mark opens its exact version;
 an attachment can open the latest saved version of the item.
 
 ## 6. Doc map
@@ -178,8 +178,6 @@ For reading order, [start by task](README.md#start-by-task).
 | `docs/onboarding.md` | Guided onboarding, catalog, first-edition flow | How a user gets started |
 | `docs/extension-seams.md` | Active seams and historical reservations | What is reserved and why |
 | `docs/testing-and-deployment.md` | CI gates, test strategy, deployment, observability | How to verify and ship |
-| `docs/decisions.md` | The decision log as standalone entries | Why a choice was made |
-| `docs/adr/` | Architecture decision records for gated and spec changes | Long-form decisions |
 | `harness/README.md` | The agent harness command contract | How the harness behaves |
 
 Each spoke owns its content. If a fact appears in two places, one is the source
@@ -191,7 +189,7 @@ The original MVP checklist described the retired layout engine. For the current 
 
 ## 8. Open items and assumptions
 
-- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable ([root contracts](../AGENTS.md), ADR-0088 am.38).
+- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable ([root contracts](../AGENTS.md)).
 - In-process plugins require trust. See [the plugin boundary](plugins.md) before considering new execution models.
 - Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants).
 - Revisit [the open product questions](product-architecture.md#paper-settings-decisions-under-pressure) with real paper examples before making a storage choice irreversible.

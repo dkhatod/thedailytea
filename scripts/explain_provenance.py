@@ -13,14 +13,6 @@ from explain_provenance_perf import PERF_ROWS  # pyrefly: ignore[missing-import]
 from explain_provenance_rows import PROVENANCE as _ROWS  # pyrefly: ignore[missing-import]
 from explain_provenance_rows import Provenance  # pyrefly: ignore[missing-import]
 
-WHERE = Provenance(
-    "where",
-    "none",
-    1,
-    "gate:selftest",
-    declared="harness/selftest.toml runs make where for its text and for the empty-REL "
-    "refusal; selftest reads the map record scripts/context_map.py returns",
-)
 LANE_FINISH = Provenance(
     "lane-finish",
     "none",
@@ -30,6 +22,6 @@ LANE_FINISH = Provenance(
     "harness/devx/lane_finish.py is the gate itself and no other code consumes the "
     "printed receipt, so manual with 0 readers is the honest row",
 )
-PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, WHERE, LANE_FINISH)
+PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, LANE_FINISH)
 
 __all__ = ["PROVENANCE", "Provenance"]

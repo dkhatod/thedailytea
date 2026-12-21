@@ -16,7 +16,7 @@
 #   land-suite   optional/manual whole Python truth run (workflow_dispatch only, never
 #                pull_request or push): `make land-suite` runs every pytest root
 #                (`land_suite_config.SUITE_PATHS`) on a clean tree and writes the
-#                `evidence/suite_green.json` receipt (scope = those roots). It is NOT a
+#                `.cache/land/suite_green.json` receipt (scope = those roots). It is NOT a
 #                landing gate: `verify-changed BASE=<sha>` is the landing gate and a
 #                push is never blocked on land-suite. Needs Postgres + a migrated disposable
 #                test database (backend DB tests), frontend node_modules (harness vitest tests
@@ -570,7 +570,7 @@ jobs:
 
   # Optional/manual whole Python truth run, never on pull_request or push. `make land-suite` runs
   # `scripts/tests`, `backend/tests` and `harness/tests` on a clean tree and writes
-  # `evidence/suite_green.json` with `scope = SUITE_PATHS` (rot #12: the receipt used to run
+  # `.cache/land/suite_green.json` with `scope = SUITE_PATHS` (rot #12: the receipt used to run
   # `scripts/tests` only, hiding fresh-clone backend/harness reds). The landing gate is
   # `verify-changed BASE=<sha>`; no landing path reads or requires this receipt, so push/PR
   # CI cannot fail or block on land-suite. Manual workflow runs upload the receipt. Measured at floor
@@ -646,6 +646,6 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: suite-green-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/suite_green.json
+          path: .cache/land/suite_green.json
           if-no-files-found: warn
           retention-days: 14

@@ -27,7 +27,6 @@ from scripts.report_facts import (  # noqa: E402 - after ROOT  # pyrefly: ignore
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from harness.scorecard.facts import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    LANE_LOGS,
     WORKFLOW,
     Ran,
     Runner,
@@ -46,10 +45,9 @@ def _default_run(root: Path) -> Runner:
 
 
 def lane_logs(root: Path) -> list[Path]:
-    """Every lane log on this tree: the handoffs, the returns, and the lanes' own work logs."""
+    """Every local lane record on this tree: handoffs and returns under harness-local."""
     directory = root / WORKFLOW
-    found = sorted((directory / "handoffs").glob("*.md")) + sorted(directory.glob("RETURN-*.md"))
-    return found + sorted((root / LANE_LOGS).glob("*.md"))
+    return sorted((directory / "handoffs").glob("*.md")) + sorted(directory.glob("RETURN-*.md"))
 
 
 def _stamp_and_sha(text: str) -> tuple[str, str]:

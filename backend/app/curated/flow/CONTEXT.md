@@ -6,7 +6,7 @@ Relevant code: `backend/app/curated/flow/`
 ## Key contract/invariants
 - Pours with the typesetter; boundary is `pyproject.toml` `[tool.importlinter]` (`The curated flow pours with the typesetter only`), read there.
 - Placement ratchets live in `backend/tests/test_curated_naming.py`.
-- A failure is `backend/app/curated/errors.py::Refusal`; the live contract is `docs/composition-engine.md`; `docs/adr/0088-the-curated-engine.md` is the record.
+- A failure is `backend/app/curated/errors.py::Refusal`; the live contract is `docs/composition-engine.md`.
 - Style rows are designer data (`backend/app/curated/styles/`), not code (`AGENTS.md`).
 
 ## Call/data flow

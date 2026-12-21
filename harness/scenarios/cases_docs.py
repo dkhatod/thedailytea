@@ -6,7 +6,6 @@ was what it said true?* -- and each case names which wore the hat:
 * `vocab` -- the make target a page names (`scripts/vocab.py`), with two views: `claims` (was the
   page opened at all?) and `reds` (is a dead verb enforced?);
 * `citations` -- a pointer whose target is not there (`scripts/check_doc_citations.py`);
-* `readcut` -- a page over the read cut with no signpost (`scripts/harness_docs.py`);
 * `scrub` -- a personal path in a tracked file (`harness/bin/scrub.py`, through `env.configure`).
 
 The two views exist because the defect that bit was *reach*: a phantom on `CONTRIBUTING.md` was not
@@ -25,7 +24,6 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.harness_docs import READ_CUT  # noqa: E402
 
 MAKEFILE = ".PHONY: alpha beta\n\nalpha:\n\t@echo a\n\nbeta:\n\t@echo b\n"
 TOOL = "scripts/tool.py"
@@ -225,41 +223,6 @@ def _citation_valid() -> Case:
     )
 
 
-def _short_page_no_tldr() -> Case:
-    files = {"docs/harness/HEAD.md": "# head\n\n## section\n\n" + PROSE * 10}
-    return _clean(
-        "read-cut-under-is-quiet",
-        "a page read whole needs no signpost, and the check must not ask for one",
-        files,
-        "readcut",
-    )
-
-
-def _long_page_no_tldr() -> Case:
-    repeats = READ_CUT // len(PROSE) + 1
-    page = "docs/harness/HEAD.md"
-    files = {page: "# head\n\n## section\n\n" + PROSE * repeats}
-    return Case(
-        "read-cut-over-with-no-tldr",
-        f"{len(PROSE) * repeats} B with no signpost: over the {READ_CUT} B cut and nothing first",
-        files,
-        {"sweep": "readcut"},
-        {"items": (f"{page}:1",), "contains": ("read cut", "no `**TL;DR:**`")},
-    )
-
-
-def _long_page_with_tldr() -> Case:
-    repeats = READ_CUT // len(PROSE) + 1
-    signpost = "**TL;DR:** one\ntwo\nthree\nfour\nfive\n\n"
-    files = {"docs/harness/HEAD.md": "# head\n\n" + signpost + "## section\n\n" + PROSE * repeats}
-    return _clean(
-        "read-cut-five-line-signpost-is-enough",
-        "the same length with a five-line TL;DR: still long, and correctly silent",
-        files,
-        "readcut",
-    )
-
-
 def _home_path_in_prose() -> Case:
     path = "/Users/alice/notes/x.md"
     files = {"README.md": f"the file at {path} is here\n"}
@@ -307,9 +270,6 @@ CASES: tuple[Case, ...] = (
     _citation_missing_file(),
     _citation_makefile_phantom(),
     _citation_valid(),
-    _short_page_no_tldr(),
-    _long_page_no_tldr(),
-    _long_page_with_tldr(),
     _home_path_in_prose(),
     _home_path_placeholder(),
     _home_path_in_url(),

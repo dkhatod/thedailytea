@@ -86,6 +86,7 @@ def test_digest_excludes_the_corpus_receipt_too(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     before = land_check.tree_digest(root)
     receipt = root / land_check.CORPUS_RECEIPT
+    receipt.parent.mkdir(parents=True, exist_ok=True)
     receipt.write_text('{"digest": "x"}\n', encoding="utf-8")
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "corpus receipt only")
@@ -95,6 +96,7 @@ def test_digest_excludes_the_corpus_receipt_too(tmp_path: Path) -> None:
 def test_suite_check_reads_the_corpus_receipt_and_refuses_a_stale_one(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     corpus_receipt = root / land_check.CORPUS_RECEIPT
+    corpus_receipt.parent.mkdir(parents=True, exist_ok=True)
     corpus_receipt.write_text(
         json.dumps(
             {

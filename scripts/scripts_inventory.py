@@ -219,7 +219,7 @@ def _callers(root: Path, targets: dict[str, list[str]]) -> dict[str, dict[str, l
     """Every caller of each top-level script by kind: make, scripts, tests, docs, ci.
 
     `docs` is documentation a reader opens (`docs/`, a `CONTEXT.md`, a `README.md`), never a
-    receipt: `evidence/` holds worklogs and records and the root `STATE.md` is the next lane's
+    receipt: working notes are local and ignored; the next lane's state is in git and the report
     page — each quotes a path without calling it, and a note must not bless a dead script.
     """
     from reachable_edges import code_edges  # pyrefly: ignore[missing-import]
@@ -258,7 +258,7 @@ def _callers(root: Path, targets: dict[str, list[str]]) -> dict[str, dict[str, l
             rel = path.relative_to(root).as_posix()
             if rel.startswith(".github/workflows/"):
                 kind = "ci"
-            elif filename.endswith(".md") and not rel.startswith(("evidence/", "STATE.md")):
+            elif filename.endswith(".md"):
                 kind = "docs"
             else:
                 continue

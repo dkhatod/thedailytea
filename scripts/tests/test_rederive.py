@@ -19,7 +19,6 @@ REPO = SCRIPTS.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(SCRIPTS))
 
-import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
@@ -100,22 +99,14 @@ def test_main_runs_the_writers_in_the_documented_order(
 ) -> None:
     order: list[str] = []
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
-    for name in ("_census", "_script_count", "_reachable", "_report", "_stamps"):
+    for name in ("_script_count", "_reachable", "_report", "_stamps"):
         monkeypatch.setattr(rederive, name, lambda *args, step=name: order.append(step) or 0)
-    monkeypatch.setattr(rederive, "_docs", lambda *a, step="_docs": order.append(step) or a[2]())
+    monkeypatch.setattr(rederive, "_docs", lambda *a, step="_docs": order.append(step) or 0)
 
     assert rederive.main([], root=tmp_path) == 0
-    assert order == ["_docs", "_census", "_script_count", "_reachable", "_report", "_stamps"]
+    assert order == ["_docs", "_script_count", "_reachable", "_report", "_stamps"]
 
 
 def test_main_refuses_an_unknown_argument(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rederive, "_stamps", _boom)
     assert rederive.main(["--bogus"]) == rederive.REFUSED
-
-
-def test_the_evidence_scope_measures_the_projection_census() -> None:
-    """A changed `evidence/projection/census.py` must be measured, not refused as unscoped."""
-    measured = {rel for rel, _size, _ceiling in check_sizes.tracked_files()}
-    assert "evidence/projection/census.py" in measured
-    assert "evidence/tier/counts.py" in measured
-    assert check_sizes.code_like("evidence/projection/census.py") is True

@@ -637,23 +637,23 @@ def test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass(
     assert found.fallback == "", found.fallback
 
 
-def test_this_checkout_declares_the_census_data_edge() -> None:
+def test_this_checkout_declares_the_vulture_whitelist_data_edge() -> None:
     """The live row, pinned here beside the selector that reads it: deleting it is a red test.
 
-    A dropped row does not error -- it quietly returns the branch to "nothing was measured" for a
-    census change, which is the whole defect. The declared test file must also exist, or the rung
-    selects a path pytest cannot run.
+    A dropped row does not error -- it quietly returns the branch to "nothing was measured" for
+    a path-opened file, which is the whole defect. The declared test file must also exist, or the
+    rung selects a path pytest cannot run.
     """
     row = next(
         (
             edge
             for edge in impact.data_edges(impact.ROOT)
-            if Path("evidence/projection/census.json").full_match(edge.glob)
+            if Path("backend/vulture_whitelist.py").full_match(edge.glob)
         ),
         None,
     )
-    assert row is not None, "no [visibility] data edge claims evidence/projection/census.json"
-    assert "scripts/tests/test_projection_census.py" in row.tests, row.tests
+    assert row is not None, "no [visibility] data edge claims backend/vulture_whitelist.py"
+    assert "scripts/tests/test_vulture_ratchet.py" in row.tests, row.tests
     assert row.why.strip(), "a declared edge says why it is declared, not inferred"
     for test in row.tests:
         assert (impact.ROOT / test).is_file(), f"declared data-edge test {test} is not a file here"

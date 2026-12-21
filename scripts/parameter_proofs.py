@@ -230,11 +230,8 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     # The six the manifest already declares: `expect = "row"` is selftest.toml saying "a line of
     # numbers", so these are not this table's opinion.
     ("capacity-report", "row", "harness/selftest.toml", ""),
-    ("claims", "row", "harness/selftest.toml", ""),
-    ("denominator", "row", "harness/selftest.toml", ""),
     ("parameter-proofs", "row", "harness/selftest.toml", ""),
     ("scenarios", "row", "harness/selftest.toml", ""),
-    ("tier-census", "row", "harness/selftest.toml", ""),
     # The six whose number is printed by a `make` target, computed by a module a target runs, or
     # pinned by the test that owns it. The needle is a fact, not a layout: the size gate's entry,
     # the manifest counter, the citation sweep, the two lines `impact.py` prints,
@@ -254,9 +251,6 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     # all, so the page printed it as `no proof` by name and exited 2. Like the eight above, the
     # manifest is the second owner that declares the number: `owns` answers with a row.
     ("owns", "row", "harness/selftest.toml", ""),
-    # `make escapes` is the manifest's tenth: `make escapes` reads the reds ledger and answers
-    # with a row of numbers, and the manifest declares that, not this table.
-    ("escapes", "row", "harness/selftest.toml", ""),
     # `make escape-rate` is the manifest's eleventh: it reads the lake's recorded selections and
     # their `land-suite` truth runs and answers with a row of numbers (NOT MEASURED included).
     ("escape-rate", "row", "harness/selftest.toml", ""),

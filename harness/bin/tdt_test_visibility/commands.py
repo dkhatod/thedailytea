@@ -33,10 +33,6 @@ KIT_WITNESS: dict[str, tuple[str, ...]] = {
     "quick": ("scripts/quick.py",),
     "selftest": ("harness.core.selftest",),
     "lanes": ("scripts/lanes.py",),
-    "lane-start": ("scripts/evidence.py",),
-    "law-check": ("scripts/law_check.py",),
-    "log-lint": ("harness/devx/worklog_lint.py",),
-    "harness-docs": ("scripts/harness_docs.py",),
     # The gate, and not a kit verb: `make verify-fast` is the one row that witnesses the gate ran.
     "verify-fast": ("harness/bin/observe",),
 }

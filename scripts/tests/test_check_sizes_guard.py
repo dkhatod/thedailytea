@@ -1,10 +1,9 @@
 """`--write` must not launder a NEW file over its ceiling as named debt without a reason.
 
-The `evidence` scope + named-debt rule let `--write` record a new 929-line `evidence/*.py` at its
-own size with nothing named: a red gate turned green by one command. Now a new file above its
-scope ceiling is recorded only when `scripts/size_debt_reasons.json` (beside `size_budgets.json`)
-names why; without a reason `--write` refuses and writes nothing. Existing rows keep their reason
-(`evidence/projection/census.py` 929) and are not refused.
+The named-debt rule let `--write` record a new 929-line `scripts/*.py` at its own size with
+nothing named: a red gate turned green by one command. Now a new file above its scope ceiling is
+recorded only when `scripts/size_debt_reasons.json` (beside `size_budgets.json`) names why; without
+a reason `--write` refuses and writes nothing. Existing rows keep their reason and are not refused.
 """
 
 from __future__ import annotations
@@ -53,7 +52,7 @@ def test_write_refuses_a_new_file_over_its_ceiling_with_no_named_reason(
 ) -> None:
     """Red before: a new 929-line `evidence/*.py` used to be recorded as debt in silence."""
     repo = make_repo(tmp_path, monkeypatch)
-    rel = "evidence/projection/new_census.py"
+    rel = "scripts/new_gate.py"
     write(repo, rel, 929)
     with pytest.raises(SystemExit) as exit_info:
         check_sizes.main(["--write", rel])
@@ -74,7 +73,7 @@ def test_write_records_the_new_over_ceiling_file_once_its_reason_is_written(
 ) -> None:
     """Green after: the same file, same size, with the reason named beside the row."""
     repo = make_repo(tmp_path, monkeypatch)
-    rel = "evidence/projection/new_census.py"
+    rel = "scripts/new_gate.py"
     write(repo, rel, 929)
     name_reason(repo, rel, "a hand map too large to split tonight; split it when it next grows")
     assert check_sizes.main(["--write", rel]) == 0
@@ -90,9 +89,3 @@ def test_a_new_file_under_its_ceiling_needs_no_reason(
     write(repo, rel, 120)
     assert check_sizes.main(["--write", rel]) == 0
     assert json.loads(check_sizes.BUDGETS.read_text()) == {rel: 120}
-
-
-def test_the_real_census_row_carries_its_written_reason() -> None:
-    """Existing named debt keeps its reason: `evidence/projection/census.py` 929."""
-    reasons = json.loads((SCRIPTS / REASONS).read_text(encoding="utf-8"))
-    assert "CLASSES map" in reasons["evidence/projection/census.py"]

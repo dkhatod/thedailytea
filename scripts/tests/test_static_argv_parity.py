@@ -122,7 +122,6 @@ FROZEN_MISSING_IMPORTS: dict[str, int] = {
     "harness.core.registry": 1,
     "harness.core.selftest": 1,
     "harness.core.selftest_page": 1,
-    "harness.devx.worklog_log": 1,
     "harness.scenarios": 1,
     "harness.scenarios.cases": 1,
     "harness.scenarios.cases_docs": 1,
@@ -146,8 +145,6 @@ FROZEN_MISSING_IMPORTS: dict[str, int] = {
     "reachable_graph": 2,
     "selector_fixture": 2,
     "tip_audit": 2,
-    "worklog_lint": 2,
-    "worklog_log": 2,
 }
 
 #: **What this ratchet now means, in one line: an import ignore the rig forces is free, and a

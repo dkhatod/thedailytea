@@ -81,7 +81,7 @@ jobs:
   # 60 s per run, at most 3 runs, stop on first violation. Nightly only, never
   # on a pull request; the job cap keeps the whole trial inside its approved
   # ceiling (30 CI-minutes/night, 300 minutes over the trial). Traces are the
-  # reproduction record: a violation opens an evidence/reds.jsonl row citing
+  # reproduction record: a violation opens a local notes row citing
   # `make bombadil-sources`.
   bombadil-sources:
     runs-on: ubuntu-latest

@@ -5,7 +5,7 @@ Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `ba
 
 ## Key contract/invariants
 - Roles: contracts shape, facts read, editor chooses, typeset measures, flow pours (roles `backend/app/curated/flow/`: pour, settle, pages, measure), critic reports; `backend/app/curated/styles/magazine/` designer data; `backend/app/curated/runtime/` memo and fanout.
-- The engine is deterministic: same facts + plan + style -> same page plan bytes. Specified by `docs/adr/0088-the-curated-engine.md` and `docs/composition-engine.md`.
+- The engine is deterministic: same facts + plan + style -> same page plan bytes. Specified by `docs/composition-engine.md`.
 - A failure is `backend/app/curated/errors.py::Refusal`; a reason is `backend/app/curated/contracts/common.py::Reason`.
 - `pyproject.toml` `[tool.importlinter]` owns this directory's boundaries; `harness/harness.toml` owns the gated doc trigger.
 

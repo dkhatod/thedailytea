@@ -1,9 +1,9 @@
 # The reader
 
 > Source of truth for: reader interaction — modes, camera, chrome, the article
-> overlay and reader preferences. `docs/reader-design.md` is deleted; its
-> surviving facts were moved here, to `docs/adr/0014-reader-state.md` (state),
-> `docs/auth-and-api.md` §4 (routes) and [the page contract](composition-engine.md) for current composition.
+> overlay and reader preferences. Routes and reader state are in
+> [auth and API](auth-and-api.md) and current composition is in
+> [the composition engine](composition-engine.md).
 > The mockup that demonstrates this design is
 > `docs/mockups/reader/reader-rebuild-review.html` (approved 2026-10-19, TASK-DK0032);
 > product code now implements this design.
@@ -414,7 +414,7 @@ all persistence is scoped to the logged-in user.
 
 ## Handoff and evidence
 
-[ADR-0015](adr/0015-reader-rebuild.md) records the accepted reader preference contract. For persistence see [reader state](adr/0014-reader-state.md); for routes see [auth and API](auth-and-api.md). This design does not override the composer’s placement contract.
+The reader preference contract here is accepted. For routes and persistence see [auth and API](auth-and-api.md). This design does not override the composer’s placement contract.
 
 Use `docs/mockups/reader/reader-lab.html` and
 `docs/mockups/reader/newspaper-2x2-zoom.html` for paper tone and shelf navigation.

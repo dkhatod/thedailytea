@@ -85,16 +85,6 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="where",
-        does=(
-            "routes one repository path to its context record "
-            "(`make where REL=backend/app/main.py`)"
-        ),
-        because=(
-            "a lookup: it prints the map record and exits 2 on a missing REL= path, not on the tree"
-        ),
-    ),
-    NonGate(
         target="land-check",
         does=(
             "runs the landing floor: the owner tests by the diff, the parity trio, `check_sizes "
@@ -150,7 +140,7 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "worktree, refuses the whole train on a missing or blocked verdict, resolves "
             "derived-only conflicts mechanically and re-derives, stops on any other conflict, "
             "runs `land-check`'s diff-scoped half per branch and the suite once at the tip, "
-            "commits the receipt alone, then pushes fast-forward"
+            "leaves its receipt ignored in `.cache/land/`, then pushes fast-forward"
         ),
         because=(
             "it composes the existing floor verbs (`review_verdict`, `rederive`, `land_check`'s "
@@ -209,21 +199,6 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "review. Bare `rg` returned 127 in three lanes in one night while `command -v rg` "
             "succeeded, and empty stdout read exactly like `no matches`; that is why the "
             "refusal lives in the command instead of in a gate a lane must remember to type"
-        ),
-    ),
-    NonGate(
-        target="escapes",
-        does=(
-            "prints escapes per landed gate per week — the defects in `evidence/reds.jsonl` "
-            "whose reporting gate already existed at the sha they entered, with the rows the "
-            "ledgers and git cannot decide counted and printed beside the number"
-        ),
-        because=(
-            "the answer is a reading over two ledgers and git, not a red on the tree: exit 2 "
-            "says it measured nothing (an unreadable ledger, an empty window, or a window whose "
-            "every row is undecidable), and `0 of 0` is not `0 escapes`. `harness/selftest.toml` "
-            "registers `make escapes` as an `[[instrument]]` row, so `make selftest` runs and "
-            "grades it - an invoker and a reader, still not a gate on the tree"
         ),
     ),
     NonGate(

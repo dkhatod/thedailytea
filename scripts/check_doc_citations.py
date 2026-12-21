@@ -61,7 +61,7 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: Slack one in `docs/` and `scripts/`, zero in `root/`: below the reviewer's two-citation page.
 #: The tip-audit land de-cited two fixtures on 15 Dec and the old zero-slack total told the next
 #: lane to "lower the floor"; `reader_floor.POLICY` says lowering belongs in the deleting commit.
-TREE = {"root": 0, "docs/": 879, "scripts/": 58}
+TREE = {"root": 0, "docs/": 175, "scripts/": 58}
 #: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
 #: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
@@ -123,7 +123,7 @@ FULL_PATH = re.compile(r"(?<![\w/])(?P<path>backend/[\w./-]+\.py)(?![\w])")
 #: The trees whose paths a reader follows to a conclusion: the decision records and the operator
 #: pages. Held here rather than as a suffix, because `docs/adr/` is a record of what was decided on
 #: a date and `docs/schema.md` is a description of today -- only the first may name a file gone.
-RECORD_TREES = ("docs/adr/", "docs/harness/")
+RECORD_TREES = ()
 
 
 def _targets(root: Path) -> set[str] | None:

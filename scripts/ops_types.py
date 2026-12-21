@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGE_DIR = Path("evidence/ops")
+PAGE_DIR = Path(".cache/ops")
 BUDGET_S = 300
 OK, RED, UNMEASURED, BROKEN = "ok", "red", "NOT MEASURED", "broken"
 EXIT_CLEAN, EXIT_HARD, EXIT_FINDING, EXIT_USAGE = 0, 1, 2, 3

@@ -1,9 +1,11 @@
 # The curated edition: a fresh design, part one
 
-**TL;DR:** a November 2026 design record, not a contract. Current rules are the accepted [ADR-0088 amendments](adr/0088-amendment-12-what-the-paper-printed.md); §13's build decisions are archived in [archive/curated-edition-design-decisions-2026-11.md](archive/curated-edition-design-decisions-2026-11.md).
+A November 2026 design record, not a contract. Current rules are the
+[composition engine](composition-engine.md) and the [page kit](curated-edition-page-kit.md); §13's
+build decisions are archived in
+[archive/curated-edition-design-decisions-2026-11.md](archive/curated-edition-design-decisions-2026-11.md).
 
 **Status:** design record, November 2026 (TASK-DK0363). Not a contract and not an ADR; the
-accepted [ADR-0088 amendments](adr/0088-amendment-12-what-the-paper-printed.md), the
 [composition engine](composition-engine.md) and the [page kit](curated-edition-page-kit.md) are
 current rules. It records the design conversation and the owner's decisions at the time.
 
@@ -14,10 +16,10 @@ force until a new ADR replaces it.
 
 **Part one** covers the feel, the shape of an edition, the reader's choices, and how the
 engine selects. **Part two**, the look and the layout, is drafted in §12 (the page kit),
-§14 (desks) and §15 (the spread grammar). `docs/adr/0088-amendment-10-the-edited-paper.md`
-(accepted 1 December 2026; §1 minutes ownership superseded by amendment 12) states the edited-paper rules: one ledger for every number, the front and the
-back, scored breaks, stories, form, covers and desk fronts. Where this file and the
-amendment disagree, the amendment wins.
+§14 (desks) and §15 (the spread grammar). The [composition engine](composition-engine.md) states
+the current edited-paper rules: one ledger for every number, the front and the back, scored
+breaks, stories, form, covers and desk fronts. Where this file and the engine disagree, the
+engine wins.
 
 Each decision below is marked **(owner)** when the owner said it, and **(proposed)** when
 the writer suggested it and the owner has not objected. A proposed item is open to change.
@@ -113,7 +115,7 @@ Every edition has both layers. **(proposed; agreed)**
 Curation is therefore choice of place, not exclusion: in each frame every eligible item has
 **exactly one primary home**, the body (including a band) or More, and no cross-source
 story/event synthesis is in this PR. A feature’s unprinted continuation is a separate promise.
-See [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md).
+See [More and the close](composition-engine.md#11-more-and-the-close).
 
 **More is complete, not a second inventory.** A long residual continues by measured pages
 until every eligible row has a home; source headings organise rows and never replace them with
@@ -536,7 +538,7 @@ ADR-0121's negotiation, not a character budget. It states
 printed.
 *Check:* `backend/tests/test_curated_cover_hierarchy.py` — the pictured and the text-led front set
 the same lead at the same step, a text front leaves exactly one band, and page one prints something
-under the headline. Amendment: [ADR-0115 amendment 01](adr/0115-amendment-01-a-type-front-sets-the-display-step.md).
+under the headline.
 
 ### 12.3 Type
 
@@ -670,7 +672,7 @@ They are judged on the page plans and on the drawn page, at a4 and on the phone.
    of the eight that fails rather than states. **(owner)** *Check:* the crowd floor is a
    hard filter in the arrangement search, so a page in violation is never a candidate.
    Across the corpus, `[r10 completion measures: N]` cast pages remain.
-   *Reconciled with [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md):* this floor governs equal-weight unranked items. A designed lead with subordinate briefs is a hierarchy, not a crowd; the briefing’s 5–9 briefs in §14.6 is a page-capacity guide, never a minimum or quota, and a desk completes when its eligible material is placed, not by printing a preview wall.
+   *Reconciled with the one-home rule (#129):* this floor governs equal-weight unranked items. A designed lead with subordinate briefs is a hierarchy, not a crowd; the briefing’s 5–9 briefs in §14.6 is a page-capacity guide, never a minimum or quota, and a desk completes when its eligible material is placed, not by printing a preview wall.
 5. **Stagger.** A block steps one baseline from the block above it, or starts a new aligned
    row. A half step is a defect. *Check:* the grid judge counts the baseline step at each
    block's top; the target is one step and no half steps.
@@ -692,10 +694,9 @@ Archived 17 December 2026 to [archive/curated-edition-design-decisions-2026-11.m
 ## 14. Desks (proposed)
 
 **Status: proposed.** The owner chose the direction on 16 November 2026 (plan §8.0, "Desks").
-This section is the design; `docs/adr/0092-an-edition-is-a-sequence-of-desks.md` is the
-decision, and `docs/mockups/curated-edition/desks.html` is the picture (one edition, A4,
-and one phone view). The mockup is hand-placed, as `magazine.html` is: it shows the target,
-not a pour.
+This section is the design; the [composition engine](composition-engine.md) owns the current
+rules, and `docs/mockups/curated-edition/desks.html` is the picture (one edition, A4, and one
+phone view). The mockup is hand-placed, as `magazine.html` is: it shows the target, not a pour.
 
 ### 14.1 Three axes
 
@@ -756,7 +757,7 @@ format: "feature" | "briefing" | "agenda" | "watch_grid" | "digest"
   `no_room`), why it got the room it got (§14.4). No prose.
 
 *Clarified (#129, 20 December 2026):* the first-matching-desk description above is superseded
-for a hidden winning claim and for explicit source assignment by [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md):
+for a hidden winning claim and for explicit source assignment by the one-home rule (#129):
 user exclusions and mutes are applied first (no home, including More); a valid explicit open
 source assignment wins even over a hidden topical match; an assignment to an explicitly hidden
 desk goes strictly to More; otherwise applicable claims are ranked before visibility and a
@@ -873,7 +874,7 @@ briefs supporting a designed lead are a choice, never the mechanism that proves 
 and a mixed desk completes without a generic preview wall. A briefing with fewer than three
 items prints as digest rows and says so in its extent. It never leads; the top story may be
 the lead, and then it prints as the pointer line `On the cover · page 1`. See
-[ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md).
+[More and the close](composition-engine.md#11-more-and-the-close).
 
 **Agenda.** Needs: an event with a start time and a title. Parts:
 

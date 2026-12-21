@@ -121,11 +121,11 @@ def test_no_make_target_is_recorded_under_a_name_it_did_not_run(tmp_path: Path) 
         "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
         "MEMGUARD_RECEIPTS": str(rows),
     }
-    for target in ("log-lint", "lanes"):
+    for target in ("quick", "lanes"):
         ran = proc.run(("make", target, "ARGS=--help"), cwd=root, env=env, timeout=120)
         assert ran.code == 0, (target, ran.code, ran.stderr[-800:])
     made = [json.loads(line) for line in rows.read_text(encoding="utf-8").splitlines() if line]
-    assert [row["kit"] for row in made] == ["log-lint", "lanes"], made
+    assert [row["kit"] for row in made] == ["quick", "lanes"], made
     assert {row["lane"] for row in made} == {"probe"}, made
 
 
@@ -148,10 +148,6 @@ def test_the_scoreboard_reads_every_guarded_verb_from_the_makefile() -> None:
         "quick",
         "selftest",
         "lanes",
-        "lane-start",
-        "law-check",
-        "log-lint",
-        "harness-docs",
         "parameter-proofs",
         "search-selftest",
         "verify-fast",

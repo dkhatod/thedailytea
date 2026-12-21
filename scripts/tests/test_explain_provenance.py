@@ -151,9 +151,9 @@ def test_a_row_the_tree_runs_is_never_in_the_queue() -> None:
     off `Provenance.invoker`. The input is synthetic on purpose: the real table is corrected, so a
     guard that only bites on today's data would pass on a tree that had the defect back.
     """
-    rigged = et.Provenance("denominator", "none", 0, "manual")
-    assert "denominator" not in {row.target for row in et.deletion_queue((rigged,))}, (
-        "`make selftest` runs `make denominator`; the queue may not offer to retire it"
+    rigged = et.Provenance("life", "none", 0, "manual")
+    assert "life" not in {row.target for row in et.deletion_queue((rigged,))}, (
+        "`make selftest` runs `make life`; the queue may not offer to retire it"
     )
     assert et.kept_by_tree((rigged,)) == (rigged,), (
         "the disagreement is reported, never silently dropped: a row whose declaration queues it "
@@ -164,9 +164,8 @@ def test_a_row_the_tree_runs_is_never_in_the_queue() -> None:
 def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
     """`.github` and the registry, from the files themselves - the two the brief names."""
     derived = et.derived_invokers()
-    assert {"denominator", "claims", "life", "facts", "reviews"} <= derived, (
-        "harness/selftest.toml's [[instrument]] commands are the first half: `make facts` is a "
-        "different target from `make fact`, and only the registered one is executed"
+    assert {"life", "adoption", "owns", "trial-report"} <= derived, (
+        "harness/selftest.toml's [[instrument]] commands are the first half of the derivation"
     )
     assert {"impact-base", "impact", "vocabulary"} <= derived, (
         "the three rows this test's sibling corrected from a stale cell to `gate:selftest` "
@@ -230,7 +229,7 @@ def test_a_target_the_night_loop_runs_is_never_in_the_queue() -> None:
     """
     source = (SCRIPTS / "ops.py").read_text()
     chained = set(re.findall(r'"make",\s*"([a-z][a-z0-9-]*)"', source))
-    assert {"quick", "reds", "scorecard", "life", "claims", "reap"} <= chained, (
+    assert {"quick", "scorecard", "life", "reap"} <= chained, (
         "the steps `make ops` runs, read off its own argv lists rather than trusted from a row"
     )
     queued = {row.target for row in et.deletion_queue(et.PROVENANCE)} & chained

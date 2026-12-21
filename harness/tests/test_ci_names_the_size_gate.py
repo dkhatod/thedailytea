@@ -153,7 +153,7 @@ def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> Non
     uploads = [
         step
         for step in job.get("steps") or []
-        if "evidence/suite_green.json" in str(step.get("with", {}).get("path") or "")
+        if "suite_green.json" in str(step.get("with", {}).get("path") or "")
     ]
     assert uploads, "the job writes the receipt but uploads nothing: the receipt leaves no trace"
 

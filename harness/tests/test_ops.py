@@ -216,7 +216,7 @@ def test_dry_run_runs_nothing_and_writes_nothing(
     assert code == ops.EXIT_CLEAN
     assert not (tmp_path / "ops").exists(), "--dry-run wrote a directory"
     printed = capsys.readouterr().out
-    assert printed.index("selftest") < printed.index("reds"), "the plan prints the real order"
+    assert printed.index("selftest") < printed.index("report"), "the plan prints the real order"
 
 
 def test_the_plan_order_is_the_contract() -> None:
@@ -226,17 +226,12 @@ def test_the_plan_order_is_the_contract() -> None:
         "quick",
         "selftest",
         "land",
-        "reds",
         "scorecard",
         "report",
         "life",
-        "claims",
         "flakes",
         "page",
-    ], (
-        "LAW-QUEUE 58: `reds` refuses a dirty tree and every page step below it writes a tracked "
-        "file, so a `reds` after them is structurally NOT MEASURED"
-    )
+    ], "the plan keeps the dirty-refusing and ruler steps ahead of the page writers"
     assert [s.key for s in ops.plan("2026-12-14", json_mode=False) if s.hard] == [
         "selftest",
         "page",
@@ -329,7 +324,7 @@ def test_check_exits_one_only_when_the_page_cannot_be_produced(
 # 5 — the promise is 300 s ----------------------------------------------------------------------
 def test_over_budget_names_the_slow_step(monkeypatch: pytest.MonkeyPatch, page_dir: Path) -> None:
     """Measured: an instrument that quietly takes 400 s is the reason the loop stops being run."""
-    fake = full(("make reds", ops.Ran(code=0, seconds=ops.BUDGET_S + 100, out="0 open\n")))
+    fake = full(("make report", ops.Ran(code=0, seconds=ops.BUDGET_S + 100, out="ok\n")))
     monkeypatch.setattr(ops, "run", fake)
 
     outcome = ops.loop(dry_run=False, page_dir=page_dir, today="2026-12-14")
@@ -337,7 +332,7 @@ def test_over_budget_names_the_slow_step(monkeypatch: pytest.MonkeyPatch, page_d
     assert outcome.code == ops.EXIT_FINDING
     assert "OVER BUDGET" in page_dir.joinpath("2026-12-14.md").read_text()
     page = outcome.measures[-1]
-    assert "reds" in page.detail, "the slow step must be the one named"
+    assert "report" in page.detail, "the slow step must be the one named"
 
 
 def test_a_step_that_hangs_is_killed_with_its_process_group(

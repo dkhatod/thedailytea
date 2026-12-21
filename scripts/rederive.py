@@ -2,15 +2,12 @@
 
 A new script this week cost five hand bumps: `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin `scripts/reachable_pins.json`,
-the projection census `evidence/projection/census.json`, the report page
-`harness/report/report.{md,html}`, the wall stamps `scripts/tip_stamps.json`, and the budget pins
-(`size_budgets.json` + its pin test) and generated docs are `rederive_docs.py`'s. Each has one
-writer; this is the order they run in, and what each pin can and cannot derive:
+the report page `harness/report/report.{md,html}`, the wall stamps `scripts/tip_stamps.json`, and
+the budget pins (`size_budgets.json` + its pin test) and generated docs are `rederive_docs.py`'s.
+Each has one writer; this is the order they run in, and what each pin can and cannot derive:
 
     pin                                 derived by                       cannot derive
     ----------------------------------  -------------------------------  -----------------------
-    evidence/projection/census.json     evidence/projection/census.py    `CLASSES` in
-                                                                         census_classes.py
     EXPECTED (script population)        this file: scripts/*.py count    -- (a plain count)
     scripts/reachable_pins.json counts  this file: reachable.judged()    `why`/`expires` of a
                                                                          manual/one-shot/orphan/
@@ -23,19 +20,17 @@ writer; this is the order they run in, and what each pin can and cannot derive:
                                                                          command's run signs it
 
 **Order.** `rederive_docs` runs the size pins first (a raise refuses before anything writes), then
-the ADR index and concepts ledger: the census counts those two docs as consumers. `census.py` next:
-it walks the tracked tree (module set, Makefile targets, wall inputs), so a moved scope is read
-before anything derived from that population. Then `EXPECTED`, reachable counts, and projection
-quotes from the fresh census. Then the report page: live facts (`check_sizes`, `explain --map`)
-move with the scope table or Makefile; provenance names the commit and cleanliness it measured.
-Last stamps: `refresh` compares each wall's `git ls-tree HEAD` input digest, true at a commit.
+the ADR index, concepts ledger and scripts inventory. Then `EXPECTED` and reachable counts. Then
+the report page: live facts (`check_sizes`, `explain --map`) move with the scope table or Makefile;
+provenance names the commit and cleanliness it measured. Last stamps: `refresh` compares each
+wall's `git ls-tree HEAD` input digest, true at a commit.
 
-**A dirty tree** gets the worktree-derived pins (census, EXPECTED, reachable, docs) and skips the
+**A dirty tree** gets the worktree-derived pins (EXPECTED, reachable, docs) and skips the
 commit-pinned report and stamps, saying why: they name a commit, not this tree. Commit, run again.
 
 **It refuses rather than blank.** A writer that exits non-zero fails the run (2); a pin the tree
-cannot derive -- an unclassified census orphan, a reachable row with no hand reason/expiry -- is
-named and fails the run (1), never auto-filled. Exit: 0 green · 1 a hand decision · 2 writer failed.
+cannot derive -- a reachable row with no hand reason/expiry -- is named and fails the run (1), never
+auto-filled. Exit: 0 green · 1 a hand decision · 2 writer failed.
 
     uv run python scripts/rederive.py
 """
@@ -57,8 +52,6 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from rederive_docs import PATHS as DOC_PINS  # noqa: E402, F401  # pyrefly: ignore[missing-import]
 from rederive_docs import run as _docs  # noqa: E402  # pyrefly: ignore[missing-import]
 
-CENSUS = "evidence/projection/census.py"
-CENSUS_JSON = "evidence/projection/census.json"
 CLI_IMPORTS = "scripts/tests/test_script_cli_imports.py"
 PINS = "scripts/reachable_pins.json"
 EXPECTED = re.compile(r"^EXPECTED = \d+$", re.M)
@@ -69,28 +62,6 @@ REFUSED, UNDERIVED = 2, 1
 
 def _say(step: str, message: str) -> None:
     print(f"rederive: {step} — {message}")
-
-
-def _census(root: Path) -> int:
-    """Re-derive `evidence/projection/census.json`; refuse when a new page-orphan has no class."""
-    before = (root / CENSUS_JSON).read_bytes() if (root / CENSUS_JSON).exists() else b""
-    ran = proc.run([sys.executable, CENSUS], cwd=root, timeout=300)
-    if ran.code != 0:
-        _say("census", f"writer failed (exit {ran.code}): {str(ran.stderr).strip()[-400:]}")
-        return REFUSED
-    document: dict[str, Any] = json.loads((root / CENSUS_JSON).read_text(encoding="utf-8"))
-    counts = document.get("counts", {})
-    unclassified = [
-        row["module"] for row in document.get("orphans", []) if row.get("cls") == "UNCLASSIFIED"
-    ]
-    changed = "updated" if (root / CENSUS_JSON).read_bytes() != before else "unchanged"
-    _say("census", f"{CENSUS_JSON} {changed} ({counts.get('universe')} in universe)")
-    if unclassified:
-        for module in unclassified:
-            _say("census", f"cannot derive: {module} is a page-orphan with no CLASSES entry")
-        _say("census", "add a class and a reason in evidence/projection/census_classes.py::CLASSES")
-        return UNDERIVED
-    return 0
 
 
 def _script_count(root: Path) -> int:
@@ -199,7 +170,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_docs(root, _say, lambda: _census(root)), _script_count(root), _reachable(root)])
+    pins = max([_docs(root, _say), _script_count(root), _reachable(root)])
     worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")

@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/ scripts/explain.py scripts/cost.py scripts/defect_replay.py
-verified: 2026-12-20
+verified: 2026-12-21
 ---
 
 # The Daily Tea harness
@@ -87,10 +87,9 @@ One line each. Every one produced a wrong answer, not only a delay.
 ## Test visibility (observe)
 
 `harness/bin/observe` records observed runs into a DuckDB lake you can query
-(digest, reports, affected-test selection) instead of rerunning suites — see
-[../docs/testing-visibility.md](../docs/testing-visibility.md). Two frictions,
-different tools: `harness.py friction` (below) is the write-only human inbox;
-`observe friction` files per-signature entries from the lake.
+(digest, reports, affected-test selection) instead of rerunning suites. Two
+frictions, different tools: `harness.py friction` (below) is the write-only
+human inbox; `observe friction` files per-signature entries from the lake.
 
 A run you can read **while it runs and after it dies** (13 Dec): `observe run` prints
 `[progress 12s] w0 call backend/tests/test_x.py::test_y 5/60 done` to stderr and to
@@ -105,7 +104,7 @@ root `conftest.py`), before pytest's unnamed 120 s C-level backstop, and the ses
 line from the same conftest — `next: uv run python harness/bin/observe brief <the failing
 file>`, or `next: make flake-test FLAKE_ARGS='--files <file>'` when that node also failed the
 previous run — and a green or all-skipped run prints none, because a pointer that is always
-there is a banner nobody reads. Full entry: §1b-i to §1b-iii of the doc above.
+there is a banner nobody reads.
 
 ## What will this selection cost? (cost)
 

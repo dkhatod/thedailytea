@@ -89,15 +89,6 @@ JSON
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
-name = "where"
-entry = "scripts/context_map.py"
-command = "make where"
-timeout = 20
-invoker = "manual: the lane's context reader — routes one repository path to its layer, owner docs, CONTEXT.md and owning tests; `PATH=` is refused because make exports it"
-valid = { args = ["REL=backend/app/curated/flow/book.py"], expect = "text" }
-invalid = { args = [], expect = "refuses" }
-
-[[instrument]]
 name = "owns"
 entry = "scripts/owns.py"
 command = "make owns"
@@ -210,50 +201,6 @@ JSON
 ''', expect = "row" }
 invalid = { args = [], expect = "refuses" }
 
-# `claims` is graded on `--score`, not `--check`, and that is not a weaker input: an unjudged claim
-# past its `expires` date reddens `--check` (silence is scored failed, by design, `claims.py` line 30),
-# so a `--check` valid probe would turn this row red on the register's calendar rather than on the
-# tree's. `--score` is the number a report pastes and it exits 0 whatever the register says.
-[[instrument]]
-name = "claims"
-entry = "harness/bin/claims.py"
-command = "make claims"
-timeout = 20
-invoker = "make ops runs it as its `claims` step (`scripts/ops.py`: `make claims ARGS=--check --score`), and a lane runs it at close per `docs/lanes.md`"
-valid = { args = ["ARGS=--score"], expect = "row" }
-invalid = { args = ["ARGS=--lane no-such-lane --check"], expect = "refuses" }
-
-# `denominator` is ADR 0195's registry: the six instruments that print a rate, each with
-# `measured/eligible` read from its real store. It is graded on the whole page, not one row, because
-# a single row is what the page exists to stop being read as the whole. The refusal is a name the
-# registry does not hold — a filter that matches nothing must not look like a clean tree.
-[[instrument]]
-name = "denominator"
-entry = "scripts/denominator.py"
-command = "make denominator"
-timeout = 60
-invoker = "manual: the page ADR 0195 names and a lane reads when it adds an instrument that prints a rate; no recipe runs it yet, and the ratchet is its exit code"
-valid = { args = [], expect = "row" }
-invalid = { args = ["ARGS=--only no-such-instrument"], expect = "refuses" }
-
-[[instrument]]
-name = "reviews"
-entry = "scripts/reviews.py"
-command = "make reviews"
-timeout = 25
-invoker = "the owner's read of a ledger whose rows expire: `make crit` writes it and `make verdict` cites it"
-valid = { args = ["ARGS=--due"], expect = "text" }
-invalid = { args = ["ARGS=crit /nope/x.html"], expect = "refuses" }
-
-[[instrument]]
-name = "facts"
-entry = "scripts/facts.py"
-command = "make facts"
-timeout = 25
-invoker = "the briefs: `make fact ID=...` is what a lane pastes instead of a paragraph, and `make facts --check` re-runs every row at HEAD"
-valid = { args = ["ARGS=--list"], expect = "text" }
-invalid = { args = ["ARGS=--id no-such-fact"], expect = "refuses" }
-
 [[instrument]]
 name = "life"
 entry = "scripts/life.py"
@@ -262,23 +209,6 @@ timeout = 25
 invoker = "the owner's read of how long work takes: lead time and change-failure, derived from the lake"
 valid = { args = ["ARGS=--json"], expect = "text" }
 invalid = { args = ["ARGS=--events=/nope/x.jsonl"], expect = "refuses" }
-
-# --- registry rows this lane adds: the census that had no invoker ---------------------------------# `evidence/tier/counts.py` re-derives `PROPOSAL.md`'s pinned line from `table.tsv` and exits 1 when
-# the page does not carry it. It did that on a tree whose every gate was green (measured 2026-12-15:
-# exit 0 at `ee53aa273`, exit 1 at `21a4d1553`, which deleted nine stale rows and left the pin at
-# `500 · 95`), because nothing ran it — no target, no workflow, no row. The row below is the
-# invoker; `make tier-census` is the target it names. Its refusal is a page it cannot read rather
-# than the mismatch, because a mismatch has to *fail* the valid probe: that is the whole point, and
-# a second row proving the red would be a second owner of the same comparison.
-
-[[instrument]]
-name = "tier-census"
-entry = "evidence/tier/counts.py"
-command = "make tier-census"
-timeout = 20
-invoker = "`make selftest` (the nightly workflow's instrument step) runs this row; `make verify-docs` reads the same proposal, so a stale pin is one red in two places"
-valid = { args = [], expect = "row" }
-invalid = { args = ["ARGS=--proposal=/nope/PROPOSAL.md"], expect = "refuses" }
 
 [[instrument]]
 name = "parameter-proofs"
@@ -306,22 +236,6 @@ timeout = 20
 invoker = "the Makefile's `verify-static-changed` calls it twice: once for the base it prints with `--print-base`, once for the file list its linters and `check_sizes.py --changed` are scoped to"
 valid = { args = ["--base", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"], expect = "text" }
 invalid = { args = ["--base", "no-such-ref"], expect = "refuses" }
-
-# `scripts/escapes.py` is the second number `recon/GAMEPLAN.md` opens with, and `make escapes` is the
-# recipe that calls it. Both probes answer on this tree: the valid one prints the reading over the
-# window the reds ledger covers (a line carrying the numerator, the denominator and the rate), and a
-# window no row can fall in exits 2 with `empty window asked for by hand, not a finding — nothing
-# measured`, which is the refusal the absence of a number has to sound like. `2099-01-01` as the
-# since bound rather than `2026-12-16`, because a fixed date rots the moment the ledger opens a row
-# past it and this refusal has to stay a refusal.
-[[instrument]]
-name = "escapes"
-entry = "scripts/escapes.py"
-command = "make escapes"
-timeout = 25
-invoker = "the second number: `make escapes` reads escapes per landed gate per week over the window the reds ledger covers, and `make selftest` (the nightly instrument step) runs this row"
-valid = { args = [], expect = "row" }
-invalid = { args = ["ARGS=--since 2099-01-01"], expect = "refuses" }
 
 # `scripts/escape_rate.py` is the landing's escape rate: `make escape-rate` joins the shadow
 # selection a landing recorded to the full `land-suite` truth run at the same clean sha. Both
@@ -390,24 +304,12 @@ needs its owner's call on which of the two states counts as `valid`."""
 # owner writes the row when the fixture can be reached.
 
 [[registered]]
-entry = "harness/devx/worklog_lint.py"
-why = """`make log-lint` (`harness/devx/worklog_lint.py`) — the rung LAW-QUEUE 72 holds: the `## LOG`
-block and the §10 kit-verb rows over **tracked** lane logs, with the gitignored corpus counted
-report-only (LAW-QUEUE 74). Its 35 tests are `harness/devx/tests/test_worklog_lint.py`, where its
-grading is judged today. The row it wants: `valid` is a `--repo` fixture whose one log carries the
-heading alone on its line and a fenced block beneath it, expecting `enforced: 1 tracked log(s), 0
-red`; `invalid` is the same fixture with the heading only in prose — the shape `grep -c` scores 2
-on — expecting exit 1 that names the file. Both need `args` to reach a fixture directory, which is
-the `shlex.split` limit above. Declared non-gate in the census (`make explain log-lint`): it reports
-on lane logs, not on the product, and no `verify-*` chain calls it."""
-
-[[registered]]
 entry = "harness/devx/lane_finish.py"
 why = """`make lane-finish` (`harness/devx/lane_finish.py`) landed from lane/dx-lane-finish-1; it composes
-worklog_lint/worklog_log, land_precheck.tree_pins, context_map and verify-static-changed over a lane tip
-and its tests are harness/devx/tests/test_lane_finish.py. It is not an instrument row because its valid and
-invalid probes need a clean lane worktree fixture with tracked worklog and derived pins, which the shlex
-args cannot provision; it stays a named non-gate registered entry."""
+the derived-pin refresh and verify-static-changed over a lane tip, and its tests are
+harness/devx/tests/test_lane_finish.py. It is not an instrument row because its valid and invalid
+probes need a clean lane worktree fixture with derived pins, which the shlex args cannot provision;
+it stays a named non-gate registered entry."""
 
 [[registered]]
 entry = "scripts/quick.py"
@@ -520,11 +422,6 @@ renders. `make test-health` and `make test-value` are the readers, both inside `
 # need. The count is the debt: `make selftest` prints it on the head line.
 
 [[registered]]
-entry = "scripts/adr_index.py"
-why = """`make verify-docs` — the ADR index `make verify-docs` rebuilds and compares. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
-probe shape is this tool's owner's call rather than the lander's."""
-
-[[registered]]
 entry = "scripts/cost.py"
 why = """`make cost` — costs a pytest selection before you pay it. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
@@ -565,11 +462,6 @@ why = """`make flake-test` — hunts flakes by re-running a selection. Registere
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
-entry = "scripts/harness_docs.py"
-why = """`make verify-docs` — rebuilds the harness documentation `make verify-docs` compares. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
-probe shape is this tool's owner's call rather than the lander's."""
-
-[[registered]]
 entry = "scripts/instance_curated_fonts.py"
 why = """`FACES_WRITE=1 make faces-check` — instances the curated fonts the renderer reads. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
@@ -593,19 +485,6 @@ probe shape is this tool's owner's call rather than the lander's."""
 entry = "scripts/lanes.py"
 why = """`make lanes` — the lane registry: who is editing what, right now. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
-
-[[registered]]
-entry = "scripts/law_check.py"
-why = """`make law-check` — the law gate: every rule states where it is true, and every path and `make`
-target it names exists at HEAD or on the branch the rule declares. Registered rather than judged: its
-refusals are already the cases in `test_law_check.py` (a planted path, a sha that is not an ancestor,
-a sha whose tree lacks a path the rule names, a struck name the tree has, an unused `UNMERGED`, a dirty
-tree, an absent page), so a `valid`/`invalid` pair in this manifest would be a second opinion
-about the same contract — and each probe here costs a subprocess plus a git read of every branch a
-rule declares. Found by this merge and by neither head: `scripts/law_check.py` arrives with
-`lane/law-gate`, the widened scan that demands a row for every entry point under `scripts/` arrives
-with the base; the lane's own head read `exit 0 — all green` and the base's `32 registered, not
-judged`, and only the union read `UNREGISTERED (new): scripts/law_check.py`."""
 
 [[registered]]
 entry = "scripts/mutation_probe.py"
@@ -644,11 +523,6 @@ Its output shape is already pinned where it belongs, by `test_reap.py`'s eight c
 `test_receipt_width.py`. Found by this merge and by neither head: `scripts/reap.py` is new on
 `972ed590a` (added with `make reap`), the widened scan that demands a row for it is new on
 `7735a8e5b` — each branch alone was green and the union was red."""
-
-[[registered]]
-entry = "scripts/reds.py"
-why = """`make reds` — the reds ledger: fixed, or accepted with a reason and an expiry. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
-probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
 entry = "scripts/report.py"

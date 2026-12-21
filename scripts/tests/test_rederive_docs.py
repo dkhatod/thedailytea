@@ -47,15 +47,11 @@ def _calls(root: Path) -> list[str]:
 
 def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
     owned = {
-        "docs/adr/README.md",
         "docs/concepts.md",
-        "docs/projection-layer-design.md",
         "scripts/concepts.json",
-        "scripts/view.py",
         "scripts/size_budgets.json",
         "scripts/tests/test_check_sizes_write_tree.py",
         "scripts/scripts_inventory.json",
-        "evidence/context-map.json",
     }
     assert owned == rederive_docs.PATHS
     assert rederive_docs.PATHS <= land_train.DERIVED, "the train must resolve each owned path"
@@ -107,15 +103,12 @@ def test_a_failed_writer_or_a_still_drifted_file_returns_refused(tmp_path: Path)
     assert "still drifted" in said[0][1]
 
 
-def test_the_steps_are_size_pins_then_adr_then_concepts_then_quotes_then_map() -> None:
+def test_the_steps_are_size_pins_then_adr_then_concepts_then_inventory() -> None:
     names = [step[0] for step in rederive_docs.STEPS]
     assert names == [
         "size pins",
-        "adr index",
         "concepts",
         "scripts inventory",
-        "projection quotes",
-        "context map",
     ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
     assert concepts[3] == ("--worktree",), "concepts measures the working index in every mode"
@@ -127,21 +120,21 @@ def test_the_steps_are_size_pins_then_adr_then_concepts_then_quotes_then_map() -
     )
 
 
-def test_run_rewrites_docs_before_census_and_quotes_after(
+def test_run_rewrites_every_owned_doc_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[str] = []
     monkeypatch.setattr(
         rederive_docs, "_run", lambda root, say, steps: calls.append(steps[0][0]) or 0
     )
-    code = rederive_docs.run(Path("."), lambda *_: None, lambda: calls.append("census") or 0)
+    code = rederive_docs.run(Path("."), lambda *_: None)
     assert code == 0
-    assert calls == ["size pins", "census", "projection quotes"]
+    assert calls == ["size pins"]
 
 
 def test_the_sibling_scripts_import_in_a_child_with_no_pythonpath(tmp_path: Path) -> None:
     """A new script must import cleanly with only its own directory on sys.path."""
-    for name in ("projection_quotes.py", "projection_doc.py", "rederive_docs.py", "size_pins.py"):
+    for name in ("rederive_docs.py", "size_pins.py"):
         ran = proc.run(
             [
                 sys.executable,

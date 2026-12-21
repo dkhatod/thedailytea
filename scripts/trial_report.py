@@ -144,7 +144,6 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "docs-validate",
         "drills",
         "flake-test",
-        "harness-docs",
         "land-corpus",
         "land-gate",
         "land-train",
@@ -180,22 +179,17 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "showcase-png",
         # Lane and process commands: they record or route work, not answer a question about it.
         "concepts",
-        "crit",
         "evidence",
         "flake-quarantine",
         "friction",
-        "help",
-        "lane-start",
         "lanes",
-        "law-check",
-        "log-lint",
         "mttc",
         "ops",
         "pr-stack",
         "reap",
         "visibility-ingest",
     }
-) | frozenset({"escapes", "view", "land-check", "land-suite"})  # late lanes/views
+) | frozenset({"view", "land-check", "land-suite"})  # late lanes/views
 
 #: The coarse gate: what a lane runs when it has not found the scoped path. Kept separate from
 #: `TOOLS` because the pre-registered outcome is a *share*, and two sets are what a share needs.

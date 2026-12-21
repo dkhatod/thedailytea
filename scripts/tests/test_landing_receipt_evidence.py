@@ -342,27 +342,6 @@ def test_receipt_refusal_refuses_unknown_duplicate_and_missing_ids(tmp_path: Pat
     assert "wall-signal" in said and "PASSED/FAILED/UNKNOWN" in said, said
 
 
-def test_deferred_always_lander_rows_are_named_outside_the_receipt(tmp_path: Path) -> None:
-    root = _receipt_tree(tmp_path, corpus=False)
-    block = _realistic_block(root, corpus=False)
-    for row_id in ("comment-pins-whole-tree", "walls-refresh-at-tip"):
-        row = next(row for row in _ledger().obligations if row.id == row_id)
-        assert row.required_when == "always" and row.invoker.startswith("lander:")
-        assert block["statuses"][row_id]["state"] == lo.UNKNOWN
-        assert block["statuses"][row_id]["blocking"] is False
-        assert row_id in block["deferred"]
-    assert lo.receipt_refusal({"obligations": block}, root) == ""
-    doc = (ROOT / "docs/harness/LANDING.md").read_text(encoding="utf-8")
-    for needle in (
-        "comment-pins-whole-tree",
-        "walls-refresh-at-tip",
-        "check_comments.py",
-        "tip_audit",
-        "outside the receipt",
-    ):
-        assert needle in doc, needle
-
-
 def test_suite_green_refuses_a_receipt_with_duplicate_json_keys(tmp_path: Path) -> None:
     root = _receipt_tree(tmp_path, corpus=False)
     block = _realistic_block(root, corpus=False)
