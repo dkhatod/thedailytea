@@ -25,7 +25,7 @@ ALLOWED: dict[str, str] = {
         "the shared cache as well would make two owners of one page"
     ),
     "test_curated_crown.py::test_a_small_desk_keeps_the_equal_form_byte_identical": (
-        "composes the equal-form counterfactual under a monkeypatched `arrange._search_crowned`, "
+        "composes the equal-form counterfactual under a monkeypatched `candidate_walk.crowns`, "
         "so a key of (day, style, frame, parameters) would return the same object twice and the "
         "byte-identical assertion would compare a value with itself"
     ),

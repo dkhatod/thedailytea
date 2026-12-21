@@ -23,7 +23,7 @@ What this deliberately refuses: `variants`, `goodbye`, `cut_ends` and a non-defa
 change the printed page and are not in the key. A caller that needs one is testing the
 composer's own search, not reading a settled page, and gets a `TypeError` rather than a
 silently wrong shared page. The same reason makes a monkeypatching test unsafe here: if a test
-observes the composer through a patched global (`arrange._search_crowned`,
+observes the composer through a patched global (`candidate_walk.crowns`,
 `PageFiller._measure`), a cache hit skips the observation and its assertion becomes vacuous.
 Those tests are named in `test_corpus_compose_cache_guard.ALLOWED` and keep composing.
 """

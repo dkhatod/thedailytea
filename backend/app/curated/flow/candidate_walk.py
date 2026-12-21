@@ -1,9 +1,8 @@
 """The bounded, greedy walk over one-judge candidates (design §3.3).
 
 This module owns the search bodies: one axis at a time, one compose per option, incumbent
-carried forward. `arrange.py` orchestrates the axes and keeps thin aliases for callers that
-learned these helpers before the walk moved. Nothing here draws or imports the critic: the
-caller hands in a judge and a cost function.
+carried forward. `arrange.py` orchestrates the axes. Nothing here draws or imports the critic:
+the caller hands in a judge and a cost function.
 """
 
 from __future__ import annotations

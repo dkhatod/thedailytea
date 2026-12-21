@@ -5,9 +5,9 @@ then the editorial variants (form and lead), then cover layouts, then the crown 
 it reacts to the final plan. The template family composes only the desks where a template can
 change the printed page (ADR-0088 amendment 38, reopened by the corpus template wins); a day
 whose material opens on one template per desk spends no template compose. `flow/candidate_walk.py`
-owns the bounded search bodies; this module orchestrates the axes and keeps thin aliases for
-callers that learned the helpers here. Nothing draws, and the critic is never imported: the
-caller hands in a judge, a cost and (for the whole-paper contour) its reason builder.
+owns the bounded search bodies; this module orchestrates the axes. Nothing draws, and the
+critic is never imported: the caller hands in a judge, a cost and (for the whole-paper contour)
+its reason builder.
 """
 
 from __future__ import annotations
@@ -24,51 +24,28 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ...runtime import memo as memo_mod
-from .. import axes, axes_batch, candidate_walk, paper_shape
+from .. import axes, axes_batch, candidate_walk, paper_shape, template_offers
 from .. import budget as compose_budget
 from .. import flatplan_predict as score_flow
 from ..axes import variant_reasons
+from ..candidate_walk import ComposeAt, Judge, Rank, Score
 from ..choices import Candidate, Composed, Variant
-from ..page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 from ..placement_errors import FlowError
 from ..stage_timer import OnStage, timed
 from ..walk_compose import WalkComposes
 from ..walk_reasons import _comparison as _comparison
-from .arrange_compat import (
-    ComposeAt,
-    Judge,
-    OldComposeAt,
-    Rank,
-    Score,
-    SequenceReason,
-    _candidate_compose,
-    _crown_pins,
-    _name,
-    _rank,
-    _search_crowned,
-    _stated_a_crown,
-    candidates,
-    templates_for,
-)
 from .arrangement_offer import CHOSEN, declined_offers
+
+SequenceReason = Callable[[PagePlan], Reason]
 
 __all__ = [
     "CHOSEN",
     "ComposeAt",
     "Judge",
-    "OldComposeAt",
     "Rank",
     "Score",
     "SequenceReason",
-    "_candidate_compose",
-    "_crown_pins",
-    "_name",
-    "_rank",
-    "_search_crowned",
-    "_stated_a_crown",
-    "candidates",
     "scored",
-    "templates_for",
     "walked",
 ]
 
@@ -149,7 +126,9 @@ def walked(
     # Declined offers keep their place in the allowance's denominator (arrangement_offer).
     composes.calls += declined_offers(seed, style) * len(steps)
     # why: compose templates only where a second template can change the page · ADR-0088
-    composes.calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
+    composes.calls += sum(
+        len(names) for names in template_offers.templates_for(seed).values()
+    ) * len(steps)
     offers = candidate_walk.template_offers(style, seed, facts, cuts, frame)
     if offers:
         candidate, composed, rank = candidate_walk.templates(
@@ -177,7 +156,7 @@ def walked(
             counted_cost,
             judge,
             incumbent=(candidate, composed, rank),
-            template_desks=tuple(templates_for(seed)),
+            template_desks=tuple(template_offers.templates_for(seed)),
             reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
         )
 

@@ -14,7 +14,7 @@ from app.curated.styles import load_style
 
 def _composed_live_a4(style, plan, facts, *, crown: bool = True):
     """The live desk day at a4, with the crowned pass on or off (one place, both callers)."""
-    from app.curated.flow import compose, cuts_for, settle
+    from app.curated.flow import candidate_walk, compose, cuts_for
 
     if crown:
         return compose(
@@ -25,8 +25,8 @@ def _composed_live_a4(style, plan, facts, *, crown: bool = True):
             frame_id="a4",
             judge=score,
         )
-    original = settle.arrange._search_crowned
-    settle.arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
+    original = candidate_walk.crowns
+    candidate_walk.crowns = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
     try:
         return compose(
             style=style,
@@ -37,7 +37,7 @@ def _composed_live_a4(style, plan, facts, *, crown: bool = True):
             judge=score,
         )
     finally:
-        settle.arrange._search_crowned = original
+        candidate_walk.crowns = original
 
 
 def test_the_crown_ends_the_live_days_cast_of_equals() -> None:

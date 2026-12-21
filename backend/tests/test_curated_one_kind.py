@@ -3,7 +3,7 @@
 `critic.rhythm` fails a page of repeated pieces (`rhythm.run`, `rhythm.single_kind`) but used
 to state only one floor: the field of equal sizes (`rhythm.equal_cast`). A flat page whose
 rows differ enough in height to miss the equal band named no floor at all, so
-`flow.settle.arrange._search_crowned` never tried a different shape for it and the reader met the
+`flow.candidate_walk.crowns` never tried a different shape for it and the reader met the
 same stack on the next day. The two cases here name the class and its control: a page of
 unequal same-kind rows must be stated apart from an equal cast, and a mixed spread or an
 equal cast must not be named one-kind. The last pair holds the decision owner: the judge
@@ -21,7 +21,8 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import rhythm as critic_rhythm
 from app.curated.critic.rhythm import score, spreads_of
-from app.curated.flow import settle
+from app.curated.flow import candidate_walk
+from app.curated.flow.choices import Candidate
 from tests.test_curated_critic_fixture import page, plan_of, text
 from tests.test_curated_rhythm import FRAME, STYLE, _grid_page, _mixed_spread, _row
 
@@ -126,24 +127,14 @@ def test_the_crowned_pass_answers_a_one_kind_page_it_can_clear(monkeypatch: Any)
     judge.one_kind_pages = lambda paper, frame=None: (1,) if paper is equal else ()  # type: ignore[attr-defined]
 
     def compose_at(*args: Any) -> PagePlan:
-        return crowned if args[-1] else equal
+        return crowned if args[1].crowns else equal
 
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 178.0 if paper is crowned else 100.0
 
-    monkeypatch.setattr(settle.arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
-    _, composed, _rank = settle.arrange._search_crowned(
-        STYLE,
-        _editorial(),
-        {},
-        {},
-        FRAME,
-        [1.0],
-        compose_at,
-        cost,
-        judge,  # type: ignore[arg-type]
-        arrangements={},
-        incumbent=({}, equal, (0.4286, -100.0, 0.4286, 0.7143, -0.2143)),
+    monkeypatch.setattr(candidate_walk, "templates_for", lambda plan: {"news": ("still_hero",)})
+    _, composed, _rank = _crowned(
+        equal, (0.4286, -100.0, 0.4286, 0.7143, -0.2143), compose_at, cost, judge
     )
     assert composed is crowned, "the judged one-kind page is not left on the paper"
 
@@ -159,30 +150,35 @@ def test_no_named_floor_leaves_the_paper_identical(monkeypatch: Any) -> None:
     judge.one_kind_pages = lambda paper, frame=None: ()  # type: ignore[attr-defined]
 
     def compose_at(*args: Any) -> PagePlan:
-        return crowned if args[-1] else equal
+        return crowned if args[1].crowns else equal
 
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 100.0
 
-    monkeypatch.setattr(settle.arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
-    _, composed, rank = settle.arrange._search_crowned(
+    monkeypatch.setattr(candidate_walk, "templates_for", lambda plan: {"news": ("still_hero",)})
+    _, composed, rank = _crowned(equal, (0.5, -100.0, 0.5, 0.5, 0.0), compose_at, cost, judge)
+    assert composed is equal and rank[0] == 0.5, "nothing named, nothing crowned"
+
+
+def _crowned(
+    equal: PagePlan,
+    rank: tuple[float, ...],
+    compose_at: Any,
+    cost: Any,
+    judge: Any,
+) -> tuple[Any, PagePlan, tuple[float, ...]]:
+    from tests.test_curated_critic_fixture import editorial_of
+
+    incumbent = Candidate({}, {}, {}, editorial_of())
+    return candidate_walk.crowns(
         STYLE,
-        _editorial(),
+        incumbent.plan,
         {},
         {},
         FRAME,
         [1.0],
         compose_at,
         cost,
-        judge,  # type: ignore[arg-type]
-        arrangements={},
-        incumbent=({}, equal, (0.5, -100.0, 0.5, 0.5, 0.0)),
+        judge,
+        incumbent=(incumbent, equal, rank),
     )
-    assert composed is equal and rank[0] == 0.5, "nothing named, nothing crowned"
-
-
-def _editorial() -> Any:
-    """The editorial plan the private search probe needs; its desks are not composed here."""
-    from tests.test_curated_critic_fixture import editorial_of
-
-    return editorial_of()
