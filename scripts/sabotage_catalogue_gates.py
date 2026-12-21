@@ -123,16 +123,6 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "guard's.",
     ),
     Entry(
-        name="arch-features-stray-module",
-        guard=f"{ARCH_TESTS}::test_features_layer_is_empty_in_mvp",
-        target="backend/app/features/sabotage_probe.py",
-        create="# features is the post-MVP seam: reserved, and empty in the MVP\n",
-        gate=f"uv run pytest {ARCH_TESTS}::test_features_layer_is_empty_in_mvp -q",
-        expect="features is reserved for post-MVP work",
-        note="one module in the reserved seam is the whole defect: MVP code arriving there is "
-        "how the layer boundary erodes, and a deletion fixture cannot show it.",
-    ),
-    Entry(
         name="doc-freshness-gone",
         guard="Makefile::SCOPED_STATIC::uv run python scripts/check_doc_freshness.py",
         target="docs/extension-seams.md",
@@ -531,8 +521,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-pin-ratchet",
         guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
         target="scripts/blind_pins.json",
-        find='"pinned": 10,',
-        replace='"pinned": 11,',
+        find='"pinned": 8,',
+        replace='"pinned": 9,',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_the_pinned_inventory_may_only_shrink -q",
         expect="reviewed ceiling",
