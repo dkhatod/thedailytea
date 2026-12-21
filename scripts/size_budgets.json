@@ -1346,7 +1346,7 @@
   "harness/tests/test_visibility_reports.py": 1050,
   "harness/tests/test_visibility_risk.py": 375,
   "harness/tests/test_visibility_routes.py": 399,
-  "harness/tests/test_visibility_run_kill.py": 399,
+  "harness/tests/test_visibility_run_kill.py": 394,
   "harness/tests/test_visibility_secrecy.py": 541,
   "harness/tests/test_visibility_selector.py": 561,
   "harness/tests/test_visibility_skip_census.py": 62,
