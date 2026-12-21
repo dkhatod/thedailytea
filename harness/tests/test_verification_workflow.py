@@ -175,8 +175,8 @@ def test_nightly_e2e_and_verify_shapes_survive_new_jobs() -> None:
     assert "test:e2e:smoke" not in e2e
     assert "playwright install --with-deps chromium webkit" in e2e
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
-    # Option A: the per-change gate is verify-changed inside the landing floor; the backend job
-    # does not run the duplicate fast/slow suites.
+    # why: option A makes verify-changed the per-change gate inside land-check · r12-ci-time
+    # why: the backend job no longer runs the duplicate fast/slow suites · r12-ci-time
     assert "make land-check BASE=" in verify
     assert "observe run ci-backend" not in verify
     assert "npm run test:e2e:smoke" in verify
@@ -240,10 +240,8 @@ def test_backend_records_selector_shadow_selection_after_ingest() -> None:
 
 
 def test_selector_shadow_step_cannot_leak_into_backend_gate() -> None:
-    # Shadow measurement writes no test rc: the backend job no longer runs a
-    # duplicate fast/slow suite with a deferred gate. The observed diff-scoped
-    # run is the floor's verify-changed selection, whose exit code gates the
-    # floor directly; the shadow step cannot influence it.
+    # why: shadow measurement writes no test rc; backend runs no duplicate suite · r12-ci-time
+    # why: the floor's verify-changed selection gates the floor directly · r12-ci-time
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
     assert "observe run ci-backend" not in verify
     assert "CI_BACKEND_FAST_RC" not in verify and "CI_BACKEND_SLOW_RC" not in verify
@@ -388,10 +386,8 @@ def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
     assert "image: postgres:17" in section
     assert "TEST_DATABASE_URL: >-" in verify
     assert "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test" in verify
-    # Placement: after the landing floor (owner-tests = verify-changed) and
-    # before the seam gate, so an env-class regression dies before the rest of
-    # the job's minutes are spent. The duplicate fast/slow suite steps and
-    # their deferred verdict are gone (option A).
+    # why: drills run after the floor and before the seam gate · r12-ci-time
+    # why: the duplicate suite steps and deferred verdict are gone (option A) · r12-ci-time
     floor_at = section.index("- name: Landing floor")
     drills_at = section.index(f"- name: {DRILLS_STEP}")
     seam_at = section.index("- name: Seam gate")
@@ -426,9 +422,8 @@ def test_backend_upload_includes_scrubbed_digest_bound_evidence() -> None:
 
 
 def test_backend_drills_remain_direct_fail_without_a_suite_gate() -> None:
-    # Option A removes the duplicate fast/slow suites and their deferred
-    # verdict: the drills stay direct-fail and cannot be laundered through a
-    # backend test rc because no such rc or gate step exists.
+    # why: option A removes duplicate suites and their deferred verdict · r12-ci-time
+    # why: drills stay direct-fail with no backend rc or gate to launder · r12-ci-time
     section = _verify_job("backend")
     step = _step_block(section, DRILLS_STEP)
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))

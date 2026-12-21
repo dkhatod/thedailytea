@@ -34,7 +34,7 @@ def _step_block(section: str, name: str) -> str:
 def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> None:
     section = _verify_job("backend")
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
-    # The duplicate observed suites and their deferred verdict step are gone.
+    # why: the duplicate observed suites and their deferred verdict are gone · r12-ci-time
     for gone in (
         "Fast tests (backend/tests",
         "Run slow tests",
@@ -45,8 +45,7 @@ def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> No
         "Test gate verdict (observed rc)",
     ):
         assert gone not in section, gone
-    # The floor still runs land-check (owner-tests = verify-changed), and the
-    # CI-only structural gates remain.
+    # why: the floor keeps land-check owner-tests=verify-changed and CI-only gates · r12-ci-time
     step = _step_block(section, "Landing floor (make land-check BASE=…)")
     assert "make land-check BASE=" in step
     for present in (
@@ -57,7 +56,7 @@ def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> No
         "Seam gate (executable check per touched seam, explicit base)",
     ):
         assert present in section, present
-    # land-suite is the one authoritative full-suite job and stays push land/** only.
+    # why: land-suite is the one authoritative full-suite job, push land/** only · r12-ci-time
     land_suite = _verify_job("land-suite")
     assert "make land-suite" in land_suite
     guard = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/land/')"

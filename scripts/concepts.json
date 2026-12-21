@@ -10638,16 +10638,6 @@
    "lines": 2
   },
   {
-   "name": "error-budget",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
-   "consumers": 9,
-   "lines": 87
-  },
-  {
    "name": "digest_bytes",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/common.py",
@@ -10666,6 +10656,16 @@
    "purpose": "",
    "consumers": 8,
    "lines": 6
+  },
+  {
+   "name": "error-budget",
+   "kind": "spec",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
+   "symbol": "REPORTS_BUDGET",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
+   "consumers": 8,
+   "lines": 87
   },
   {
    "name": "flakes",

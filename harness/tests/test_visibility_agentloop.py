@@ -272,9 +272,7 @@ def test_run_health(conn):
 
 def test_verify_workflow_wiring():
     text = (ROOT / ".github/workflows/verify.yml").read_text()
-    # Option A: the duplicate backend fast/slow suites and their deferred
-    # verdict are gone; the floor's owner-tests (verify-changed) is the
-    # per-change gate and carries the observed diff-scoped run.
+    # why: option A removes duplicate backend suites; verify-changed is the gate · r12-ci-time
     assert "make land-check BASE=" in text
     assert "make land-suite" in text
     assert "observe run ci-backend" not in text
@@ -296,7 +294,7 @@ def test_verify_workflow_wiring():
     assert "Test gate verdict (observed rc)" not in backend
     assert "pull-requests: write" in backend
     assert "pull-requests:" not in tail.split("\n  frontend:", 1)[1].split("pull-requests: read")[0]
-    # Other jobs' gate commands untouched; no unobserved slow suite command remains.
+    # why: other jobs' gate commands untouched; no slow-suite command remains · r12-ci-time
     assert "npm run test:e2e:smoke" in text
     assert "pytest backend/tests harness/tests" not in backend
 
@@ -316,13 +314,12 @@ def test_verify_workflow_error_budget_warn_only_step():
         "run: uv run python harness/bin/observe report error-budget "
         "--strict --runs-window 20" in eb_block
     )
-    # Warn-only: the step records no rc into $GITHUB_ENV, so its --strict
-    # exit 1 cannot fail the job.
+    # why: warn-only error budget writes no rc, so --strict cannot fail the job · r12-ci-time
     assert "GITHUB_ENV" not in eb_block
     assert "CI_BACKEND_FAST_RC" not in eb_block
     assert "CI_BACKEND_SLOW_RC" not in eb_block
     # Placement: after the explicit ingest (fresh lake), before the
-    # PR-comment step. No deferred backend-suite gate remains to leak into.
+    # why: no deferred backend-suite gate remains to leak into · r12-ci-time
     assert backend.index("observe ingest") < eb_start
     assert eb_start < backend.index("observe pr-comment --post")
     assert "Test gate verdict (observed rc)" not in backend
