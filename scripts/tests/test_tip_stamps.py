@@ -500,7 +500,6 @@ def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monk
     assert after["sabotage"]["sha"] != before["sha"], "and the wall that ran is signed here"
 
 
-# --- a dangling object is not provenance: the stamp's sha must be an ancestor of HEAD ----------
 def test_current_requires_an_ancestor_and_rejects_local_unreachable_objects(
     tmp_path, monkeypatch
 ) -> None:
