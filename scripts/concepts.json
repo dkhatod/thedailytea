@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1175,
+  "shared": 1176,
   "inline": 1568,
-  "total": 2743
+  "total": 2744
  },
  "concepts": [
   {
@@ -10614,7 +10614,7 @@
    "symbol": "REPORTS_WINDOWS",
    "area": "harness/tdt_test_visibility",
    "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 45
   },
   {
@@ -11586,6 +11586,16 @@
    "purpose": "A timestamp as UTC, from an ISO string, an epoch number or a datetime.",
    "consumers": 2,
    "lines": 22
+  },
+  {
+   "name": "corpus_present",
+   "kind": "function",
+   "path": "scripts/land_suite_config.py",
+   "symbol": "corpus_present",
+   "area": "scripts",
+   "purpose": "Whether this tree carries the private corpus the corpus-quality stage needs.",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "cut",
