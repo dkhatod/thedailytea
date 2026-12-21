@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 722,
+    "documents": 723,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 405
+      "other": 406
     },
-    "orphan_bytes": 5373444,
-    "orphan_docs": 576,
+    "orphan_bytes": 5383972,
+    "orphan_docs": 577,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1194,6 +1194,7 @@
       "evidence/worklogs/lanes/test-land-precheck-setup-1.md",
       "evidence/worklogs/lanes/test-taxonomy-subset.md",
       "evidence/worklogs/lanes/test-value-queue.md",
+      "evidence/worklogs/lanes/test-view-audit-dedupe-1.md",
       "evidence/worklogs/lanes/test-window-receipts.md",
       "evidence/worklogs/lanes/tip-audit-pin-auto-1.md",
       "evidence/worklogs/lanes/verdict-seven.md",
