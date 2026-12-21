@@ -106,8 +106,8 @@ def pour(
 ) -> Poured:
     """Pour every section onto pages, and say what room the last page leaves.
 
-    `reserve_px` is the room the end panel needs: it is held back on the pages of the last
-    section, so the edition can close on them (§7.6).
+    `reserve_px` is the room the end panel needs: it is held back on the last page of the last
+    section, so the edition can close on it (§7.6).
     """
     bound = (
         max_pages

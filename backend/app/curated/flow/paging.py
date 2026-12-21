@@ -10,43 +10,12 @@ page the reader will see beside it.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
 
 from app.curated.contracts.facts import recorded_refusal
-from app.curated.contracts.page_plan import Primitive
 
-from .compose_page import DOMINANT_SHARE, PageFiller
+from .compose_page import PageFiller
 from .page_primitives import item_primitives
-
-
-def carries_a_dominant(parts: Sequence[Primitive], content_px: int, body_px: int) -> bool:
-    """Whether a page already carries its spread's dominant: a still across the measure.
-
-    The measure is the content width and the share is `DOMINANT_SHARE` of the body box: a
-    picture that wide and that deep is the mass a reader's eye lands on first, wherever the
-    page stands it. A page of rows and tiles never answers yes. It reads the *printed*
-    primitives, which is what the pour keeps of a page it has closed.
-    """
-    return any(
-        part.role == "picture"
-        and part.w_px >= content_px - 1
-        and part.h_px >= body_px * DOMINANT_SHARE
-        for part in parts
-    )
-
-
-def sheet_carries_a_dominant(pour, body_px: int) -> bool:
-    """Whether the sheet this page prints on already carries the spread's dominant.
-
-    A sheet is the page in hand and, while that page is still empty, the page it faces. A
-    page that prints on a half-printed page is not the page's dominant: its top band stands
-    under the desk's opener or another section's rows.
-    """
-    content_px = pour.frame.content_px
-    sheets = [pour.page.primitives]
-    if pour.page.y <= pour.top and pour.pages:
-        sheets.append(pour.pages[-1].primitives)
-    return any(carries_a_dominant(one, content_px, body_px) for one in sheets)
+from .paging_seam import next_page, sheet_carries_a_dominant
 
 
 def place(pour, section, *, last: bool = False) -> None:
@@ -90,8 +59,8 @@ def place(pour, section, *, last: bool = False) -> None:
         # carries it. The page in hand is already printed, so this asks the sheet, not the
         # department: a long department alternates heavy and light pages.
         filler.light = sheet_carries_a_dominant(pour, body_px)
-        room_px = pour.bottom - pour.page.y - reserve
-        item = filler.next(room_px)
+        room_px = pour.bottom - pour.page.y
+        item = next_page(filler, room_px, reserve)
         if item is None:
             # No room on this page for a band: give the filler a fresh one, once or twice.
             tries += 1
