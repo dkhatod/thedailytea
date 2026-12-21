@@ -15,7 +15,7 @@
 {"t": null, "stamp": "none", "cmd": "make check-sizes", "exit": 0, "why": "whole tree 0 over budget, 28 pre-existing over ceiling"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=685f8aefd6a652c5be1bd22eebfbdf2b73d11fea", "exit": 143, "why": "killed after broad selection started; not claimed green"}
 {"t": null, "stamp": "none", "cmd": "cd frontend && npx vitest run home + summary tests with guard tests", "exit": 0, "why": "48 passed: status 401, account failure, later-page 401/failure, invalid row paging"}
-{"t": null, "stamp": "none", "cmd": "git commit", "exit": 0, "why": "ef967faae product commit, 705324526 worklog, 9aa2dbc56 context-map"} 
+{"t": null, "stamp": "none", "cmd": "git commit", "exit": 0, "why": "ef967faae product commit, 705324526 worklog, 9aa2dbc56 context-map"}
 ```
 
 **Wall clock:** unknown → unknown   **Commands:** 12   **Guarded seconds:** unknown
