@@ -21,10 +21,14 @@ that shapes this result. Any change to one of those is a different key.
 
 Safety rules, in the order a reader needs them:
 
-- **One producer per key**: an exclusive-created lock file, a recheck of the entry after
-  acquiring it, atomic publish (temp sibling + replace), and a bounded wait. A dead
-  producer (PID not alive) or an old lock is broken; a timeout, torn entry, digest mismatch
-  or schema failure records an anomaly and recomputes independently.
+- **One producer per key**: an atomically published lock file (complete metadata written
+  and fsynced in a temp sibling, then hard-linked into place), every lock mutation
+  (create, stale reclaim, unlock) serialized by a per-key kernel flock guard, a recheck of
+  the entry after acquiring it, atomic publish (temp sibling + replace), and a bounded
+  wait. A dead producer (PID not alive) or an old lock (including an old unparseable file)
+  is broken; a young unparseable lock belongs to a live creator and is waited on. A
+  timeout, torn entry, digest mismatch or schema failure records an anomaly and recomputes
+  independently.
 - **Copies on every read**: the producer's result is immutable inside the store; callers
   receive a deep copy, so a test that edits its plan or facts cannot reach a peer.
 - **Never suppress a failure**: a producer exception propagates unchanged; only the store
@@ -36,6 +40,7 @@ from __future__ import annotations
 import atexit
 import contextlib
 import copy
+import fcntl
 import hashlib
 import json
 import os
@@ -46,7 +51,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -207,35 +212,51 @@ def _pid_alive(pid: int) -> bool:
     return True
 
 
+@contextlib.contextmanager
+def _path_guard(path: Path) -> Iterator[None]:
+    """Kernel-held per-key guard; every create, reclaim and unlock of the lock passes here."""
+    guard = path.with_name(f".{path.name}.guard")
+    fd = os.open(guard, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
 def _lock_stale(path: Path) -> bool:
     try:
         raw = path.read_bytes()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    try:
         info = json.loads(raw)
         pid = int(info["pid"])
         age = time.time() - float(info["created"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return True
+    except (ValueError, KeyError, TypeError):
+        try:
+            age = time.time() - path.stat().st_mtime
+        except OSError:
+            return False
+        return age > LOCK_STALE_S
     if info.get("host") != socket.gethostname():
         return age > LOCK_STALE_S
     return not _pid_alive(pid) or age > LOCK_STALE_S
 
 
-def _break_lock(path: Path, observed: bytes | None) -> None:
-    tomb = path.with_name(f"{path.name}.stale.{os.getpid()}.{uuid.uuid4().hex}")
-    try:
-        os.rename(path, tomb)
-    except FileNotFoundError:
-        return
-    except OSError:
-        return
-    try:
-        if observed is not None and tomb.read_bytes() != observed:
-            # why: restore a fresh lock renamed by mistake · test owner
-            with contextlib.suppress(OSError):
-                os.link(tomb, path)
-        tomb.unlink(missing_ok=True)
-    finally:
-        tomb.unlink(missing_ok=True)
+def _break_lock(path: Path) -> bool:
+    with _path_guard(path):
+        if not _lock_stale(path):
+            return False
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            return False
+        return True
 
 
 def _try_lock(path: Path) -> bytes | None:
@@ -248,20 +269,27 @@ def _try_lock(path: Path) -> bytes | None:
         },
         sort_keys=True,
     ).encode()
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        return None
-    try:
-        os.write(fd, body)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    with _path_guard(path):
+        if path.exists():
+            return None
+        fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(body)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                os.link(temporary, path)
+            except FileExistsError:
+                return None
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(temporary)
     return body
 
 
 def _unlock(path: Path, token: bytes) -> None:
-    with contextlib.suppress(OSError):
+    with _path_guard(path), contextlib.suppress(OSError):
         if path.read_bytes() == token:
             path.unlink()
 
@@ -385,12 +413,8 @@ def produce_shared(
         token = _try_lock(lock)
         if token is not None:
             break
-        if _lock_stale(lock):
-            observed = None
-            with contextlib.suppress(OSError):
-                observed = lock.read_bytes()
+        if _break_lock(lock):
             _anomaly("stale_lock", key)
-            _break_lock(lock, observed)
             continue
         if time.monotonic() >= deadline:
             _STATS["wait_s"] += waited

@@ -115,6 +115,81 @@ def test_a_dead_producers_lock_is_broken_and_flagged(tmp_path: Path) -> None:
     assert not lock.exists()
 
 
+def test_a_young_half_written_lock_is_never_broken_by_a_waiter(tmp_path: Path) -> None:
+    key = "key-partial-young"
+    lock = tmp_path / f"{key}.lock"
+    # why: creator is between exclusive create and write · test owner
+    lock.write_bytes(b'{"pid": 12')
+    store.reset_runtime_state()
+    previous = store.LOCK_TIMEOUT_S
+    store.LOCK_TIMEOUT_S = 0.15
+    try:
+        fresh = store.produce_shared(key, _payload, validate=_valid, root=tmp_path)
+    finally:
+        store.LOCK_TIMEOUT_S = previous
+    assert fresh == _payload()
+    assert any(one.startswith("lock_timeout") for one in store.anomalies())
+    assert not any(one.startswith("stale_lock") for one in store.anomalies())
+    assert lock.exists(), "a young partial lock is owned by a live creator, not stale"
+    assert not (tmp_path / f"{key}.pkl").exists()
+
+
+def test_an_old_half_written_lock_is_reclaimed(tmp_path: Path) -> None:
+    key = "key-partial-old"
+    lock = tmp_path / f"{key}.lock"
+    lock.write_bytes(b'{"pid": 12')
+    old = time.time() - store.LOCK_STALE_S - 5
+    os.utime(lock, (old, old))
+    store.reset_runtime_state()
+    fresh = store.produce_shared(key, _payload, validate=_valid, root=tmp_path)
+    assert fresh == _payload()
+    assert any(one.startswith("stale_lock") for one in store.anomalies())
+    assert not lock.exists()
+
+
+def test_simultaneous_breakers_of_a_dead_lock_produce_once(tmp_path: Path) -> None:
+    def one_round(round_number: int) -> None:
+        key = f"key-break-race-{round_number}"
+        lock = tmp_path / f"{key}.lock"
+        lock.write_text(
+            json.dumps(
+                {
+                    "pid": 2_000_000_000,
+                    "host": os.uname().nodename,
+                    "created": time.time(),
+                    "token": "dead",
+                }
+            )
+        )
+        calls: list[int] = []
+        guard = threading.Lock()
+        results: list[dict] = []
+
+        def producer() -> dict:
+            time.sleep(0.1)
+            with guard:
+                calls.append(1)
+            return _payload(len(calls))
+
+        def run() -> None:
+            results.append(store.produce_shared(key, producer, validate=_valid, root=tmp_path))
+
+        store.reset_runtime_state()
+        threads = [threading.Thread(target=run) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert len(calls) == 1, calls
+        assert results == [_payload(1) for _ in range(4)]
+        assert sum(one.startswith("stale_lock") for one in store.anomalies()) == 1
+        assert not lock.exists()
+        assert (tmp_path / f"{key}.pkl").is_file()
+
+    for round_number in range(3):
+        one_round(round_number)
+
+
 def test_a_producer_timeout_recomputes_independently_and_keeps_the_lock(tmp_path: Path) -> None:
     key = "key-timeout"
     lock = tmp_path / f"{key}.lock"
