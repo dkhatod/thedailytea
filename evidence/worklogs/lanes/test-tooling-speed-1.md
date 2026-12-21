@@ -12,6 +12,7 @@
 {"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_reachable.py new hardened fingerprint", "exit": 0, "why": "21 passed; content hash + root + full HEAD invalidates, temp dir cleaned"}
 {"t": null, "stamp": "none", "cmd": "pytest focused size/rederive/primitive_duplication tests", "exit": 0, "why": "passed after hardening"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "derived pins/report refreshed on clean tip"}
+{"t": null, "stamp": "none", "cmd": "matched ABBA base/tip on focused trio with load recorded", "exit": 0, "why": "all arms 39+21+33 passed; wall medians 339.0->217.2 s (-35.9%), user CPU -32/-37%, host load 7.4-16.25 (not quiet)"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=af43ddb42 (TDTOBS_VERIFY_CACHE=0)", "exit": 0, "why": "fresh exact-tip gate green"}
 ```
 
@@ -57,7 +58,24 @@ current `origin/land/final5`, and keeps the pass cache pass-scoped (never a verd
 
 ## Matched timing
 
-TIMING_PENDING
+Clean-tip matched ABBA (base = af43ddb42 clean worktree /private/tmp/wt-tts-af43; tip = clean
+2a7f0b753, same pytest argv per arm: `uv run pytest -q <file>`; order base→tip→tip→base; each run
+records `uptime` load before/after; host was **not quiet**: load 7.4–16.25 from concurrent lanes,
+so wall deltas are provisional and no clean quiet-window ≥30% claim is made).
+
+| file (passed) | base wall 1/2 s (load) | tip wall 1/2 s (load) | pair Δ | base/tip user CPU s |
+|---|---|---|---|---|
+| test_view.py (39) | 33.39 / 43.14 (9.65–16.25) | 17.90 / 22.12 (7.42–12.70) | −46.4% / −48.7% | 73.61,86.07 / 29.15,33.98 |
+| test_land_train_derived_docs.py (21) | 106.98 / 126.21 (9.40–16.25) | 71.09 / 93.90 (7.97–15.34) | −33.5% / −25.6% | 93.49,99.36 / 58.26,77.80 |
+| test_land_precheck.py (33) | 165.05 / 203.26 (7.77–13.29) | 102.00 / 127.43 (7.93–15.34) | −38.2% / −37.3% | 208.65,234.98 / 150.02,174.05 |
+
+All 39+21+33 tests passed in every arm (no skip; earlier dirty-tip view skip was a tree-clean/
+certificate guard, absent on the clean tip). Matched trio wall totals: base 305.4 / 372.6 s, tip
+191.0 / 243.5 s; pair Δ −37.5% / −34.7% (medians 339.0→217.2 s, −35.9%), while total user CPU fell
+375.8→237.4 s (−36.8%) and 420.4→285.8 s (−32.0%). Because load overlapped and was higher on the
+second base arm, these are honest matched samples with recorded load, not a quiet-window proof and
+not a guaranteed ≥30%; p50/p95 across only two samples per arm is reported as the two values above.
+The earlier reviewed contaminated numbers (31.9% etc.) are not used as evidence.
 
 ## Report block
 
