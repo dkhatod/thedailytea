@@ -28,7 +28,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 import context_map  # noqa: E402  # pyrefly: ignore[missing-import]
 import projection_quotes  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core.rederive_step import step as _step  # noqa: E402  # pyrefly: ignore
+from harness.core.rederive_step import step as _step  # noqa: E402 # pyrefly: ignore[missing-import]
 from scripts_inventory import INVENTORY  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
