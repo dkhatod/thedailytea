@@ -40,12 +40,6 @@ from harness.core import (  # noqa: E402 - after REPO  # pyrefly: ignore[missing
     proc,
 )
 
-#: The guarded verbs this file insists on, as the Makefile spells them.
-#:
-#: Each is a target that intentionally records a receipt through `KIT_GUARD`: the fast gate
-#: (`quick`), the instrument checks (`selftest`, `parameter-proofs`, `search-selftest`), the lane
-#: helper (`lanes`) and the gate itself (`verify-fast`). `test_kit_wiring.py` pins the same parsed
-#: set by name.
 KIT = (
     "quick",
     "selftest",

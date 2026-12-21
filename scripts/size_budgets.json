@@ -1418,7 +1418,7 @@
   "scripts/judge.py": 145,
   "scripts/kill_map.py": 202,
   "scripts/land_check.py": 692,
-  "scripts/land_train.py": 665,
+  "scripts/land_train.py": 662,
   "scripts/measure_printed.py": 464,
   "scripts/migrate.py": 73,
   "scripts/mutation_catalogue.py": 191,

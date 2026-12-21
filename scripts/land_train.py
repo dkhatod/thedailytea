@@ -93,9 +93,6 @@ REVIEWS = "harness-local/agent-workflow/reviews"
 REFUSED, NOT_MEASURED = 1, 2
 Runner = Callable[..., Ran]
 
-#: Every path a mechanical conflict resolution may take, each owned by its writer: the re-derive
-#: outputs (`rederive.py`'s constants and `DOC_PINS`, `report`'s page, `tip_stamps`'s file).
-#: Anything else is a code conflict and stops the train.
 DERIVED = frozenset(
     {
         *rederive.DOC_PINS,
