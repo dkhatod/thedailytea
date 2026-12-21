@@ -373,6 +373,7 @@ def test_the_expiries_are_dated_ahead() -> None:
     """No manual row may be late on the tree that lands this: the count that lapses is 0."""
     assert reachable.expiring_soon(reachable.pins_of()) == []
 
+
 def _cache_tree(root: Path, live_one: str) -> Path:
     (root / "harness").mkdir(parents=True, exist_ok=True)
     (root / "harness" / "harness.toml").write_text(
@@ -421,9 +422,7 @@ def test_pass_cache_distinct_roots_and_same_size_content_do_not_collide(
     first = _cache_tree(tmp_path / "first", "import json   \n")
     second = _cache_tree(tmp_path / "second", "import json   \n")
     stamp = (first / "scripts" / "live_one.py").stat()
-    os.utime(
-        second / "scripts" / "live_one.py", ns=(stamp.st_atime_ns, stamp.st_mtime_ns)
-    )
+    os.utime(second / "scripts" / "live_one.py", ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     assert _cache_states(first)["scripts/quiet.py"] == reachable.ORPHAN
     assert _cache_states(second)["scripts/quiet.py"] == reachable.ORPHAN
     assert len(list(cache.glob("judged-*.json"))) == 2
@@ -443,12 +442,9 @@ def test_pass_cache_directory_is_removed_at_exit() -> None:
         "reachable.pass_cache(); d = os.environ['TDT_PASS_CACHE_DIR']; "
         "print(d, os.path.isdir(d), sep='|')"
     )
-    run = proc.run(
-        [sys.executable, "-c", code], cwd=REPO, env=env, timeout=30
-    )
+    run = proc.run([sys.executable, "-c", code], cwd=REPO, env=env, timeout=30)
     assert run.code == 0, run.stderr
     directory, present = run.stdout.strip().split("|")
     assert present == "True"
     assert Path(directory).name.startswith("tdt-rederive-pass-")
     assert not Path(directory).exists()
-
