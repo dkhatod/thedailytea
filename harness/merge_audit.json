@@ -874,6 +874,20 @@
       "path": "scripts/sabotage_catalogue_gates.py",
       "why": "Floor-side verified-date anchor: kept find verified: 2026-12-20 -> replace verified: 2026-12-19.",
       "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/receipt-scope-fix-1",
+      "path": "scripts/tests/test_land_suite_scope.py",
+      "hunk": 5,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/receipt-scope-fix-1; the diff's lone closing-parenthesis line was matched against the cleanly merged file.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/receipt-scope-fix-1",
+      "path": "scripts/tests/test_land_suite_scope.py",
+      "hunk": 6,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/receipt-scope-fix-1; the diff's lone closing-parenthesis line was matched against the cleanly merged file.",
+      "date": "2026-12-20"
     }
   ]
 }
