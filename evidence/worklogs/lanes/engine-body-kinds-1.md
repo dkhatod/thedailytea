@@ -1,10 +1,10 @@
 # engine-body-kinds-1 — work log
 
-**Base:** af43ddb42e999bc4bb30d95282716370a8a91ed6 (origin/land/final5, rebased from reviewed parent 685f8aefd) · **Branch:** lane/engine-body-kinds-1 · **Worktree:** /private/tmp/wt-engine-body-kinds
+**Base:** 22e181814985cd221ecd18a78d770003bacc4e04 (origin/land/final5, rebased from reviewed parent 685f8aefd via af43ddb42, 9a86fbee7 and e3301fa31) · **Branch:** lane/engine-body-kinds-1 · **Worktree:** /private/tmp/wt-engine-body-kinds
 
 **Reframe + Ambition.** The engine's material boundary was blind to the stored contract version and kept kind policy in more than one table. This lane lands the reviewed Stages 1–2 slice: project stored `type@version` through SQL, `PoolCandidate`, `StoredVersion` and `facts_key`; give kind→rundown-group one contract owner; and refuse a recognized kind missing its required fact or at an unsupported `schema_version` while unknown plugin types keep the open article envelope. Altitude: a stored row can always name the contract that produced it. Depth: refusal precedes writes and is named by facet, memo identity includes version, and dual tables are gone. Range skipped: no cross-field design needed. Outside judge: focused facts/pairing tests, static gates and an exact-SHA review after the green rebase tip.
 
-**Reviewed parent:** efcc74aa93692356c9d3351d85f6c79e7b11681d (review JSON `harness-local/agent-workflow/reviews/engine-body-kinds-1.json`, verdict trustworthy with stated gap, 0 blockers). Rebase onto `origin/land/final5` preserved the reviewed diff; only `evidence/context-map.json` conflicted and was resolved to base, then regenerated last by lane-finish.
+**Reviewed parent:** efcc74aa93692356c9d3351d85f6c79e7b11681d (review JSON `harness-local/agent-workflow/reviews/engine-body-kinds-1.json`, verdict trustworthy with stated gap, 0 blockers). Rebase onto `origin/land/final5` `af43ddb42`, then onto `9a86fbee7` after PR #131 moved the tip, preserved the reviewed diff; only derived files conflicted and were dropped for regeneration last.
 
 ## What changed
 
@@ -16,8 +16,8 @@
 
 - TDD: this integration lane adds no production behavior; the new unsupported-version cases characterize the existing refusal and would fail if `pair_of` stopped raising for article/album. Original red-first evidence remains the reviewed lane at `efcc74aa` (review JSON).
 - Focused: `uv run pytest backend/tests/test_curated_facts_kinds.py backend/tests/test_curated_facts_version.py backend/tests/test_curated_rundown_groups.py backend/tests/test_curated_cover_pairing.py backend/tests/test_curated_facts_generic.py backend/tests/test_curated_facts_memo.py backend/tests/test_curated_contracts_facts.py -q` → exit 0, **62 passed in 3.20s**.
-- `make verify-static-changed BASE=af43ddb42e999bc4bb30d95282716370a8a91ed6` (after lane-finish) → green (recorded in final report).
-- Fresh `TDTOBS_VERIFY_CACHE=0 make verify-changed BASE=af43ddb42e999bc4bb30d95282716370a8a91ed6` → recorded in final report (not run before this worklog).
+- `make verify-static-changed BASE=9a86fbee7ffd33fcb35d1b7282e080effbe486d5` (after rederive) → green (recorded in final report).
+- First fresh `TDTOBS_VERIFY_CACHE=0 make verify-changed BASE=af43ddb42...` exited 2 NOT MEASURED at the manual 600 s memguard cap: selection 4681 nodeids / 459 files, 535/4576 done under host load ~11. On `9a86fbee7` the fresh run is repeated with documented `TDTOBS_OWNER_TESTS_CAP=1200` (verify-changed passes `TIMEOUT=<cap - static - 30 s>`); recorded in final report.
 - Performance: no perf change (no runtime production code added this lane; mechanical rebase + docs/test/worklog).
 - Space: only the ignored lane-start sidecar under `harness-local/agent-workflow/scratch/lanes/engine-body-kinds-1/`; no repo scratch artifacts. Derived context-map/pins regenerated last.
 
@@ -38,4 +38,7 @@ Brief named `AGENT-SKILLS.md` and `LIVE.md` without paths; neither is tracked in
 {"t": "2026-12-21T05:06:15-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git rebase --onto af43ddb42e999bc4bb30d95282716370a8a91ed6 685f8aefd6a652c5be1bd22eebfbdf2b73d11fea", "exit": 0, "why": "rebased lane onto origin/land/final5; context-map conflict resolved to base for last regeneration"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_facts_kinds.py backend/tests/test_curated_facts_version.py backend/tests/test_curated_rundown_groups.py backend/tests/test_curated_cover_pairing.py backend/tests/test_curated_facts_generic.py backend/tests/test_curated_facts_memo.py backend/tests/test_curated_contracts_facts.py -q", "exit": 0, "why": "62 passed in 3.20s after review followups"}
+{"t": null, "stamp": "none", "cmd": "git rebase 9a86fbee7ffd33fcb35d1b7282e080effbe486d5", "exit": 0, "why": "integration tip moved after PR #131; dropped stale derived commits for regeneration last"}
+{"t": null, "stamp": "none", "cmd": "git rebase e3301fa31edc85e69159d8c1e9acde464c333e5e", "exit": 0, "why": "test-corpus-speed-1 landed; rebased and dropped stale derived commits for regeneration last"}
+{"t": null, "stamp": "none", "cmd": "git rebase 22e181814985cd221ecd18a78d770003bacc4e04", "exit": 0, "why": "base-reds-fix-1 landed; rebased and dropped stale derived commits for regeneration last"}
 ```
