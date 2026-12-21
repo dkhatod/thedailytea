@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { todayCounts } from './summary';
 import { render } from 'svelte/server';
 import Home from './+page.svelte';
 import { load } from './+page.server';
@@ -9,7 +10,8 @@ function event(path = '/home', session = 'session', pending?: string) {
 	if (pending !== undefined) values.set('tdt_pending_delivery', pending);
 	return { url: new URL(`http://localhost${path}`), cookies: { get: (name: string) => values.get(name), delete: vi.fn((name: string) => values.delete(name)) }, request: new Request('http://localhost/home'), fetch: vi.fn() } as unknown as Parameters<typeof load>[0];
 }
-beforeEach(() => api.mockReset());
+beforeEach(() => { api.mockReset(); });
+afterEach(() => vi.useRealTimers());
 describe('newsstand loader', () => {
 	it('consumes pending delivery once, without rearming on a later load', async () => {
 		api.mockResolvedValue({ ok: true, data: { id: 'paper', items: [] } });
@@ -36,6 +38,7 @@ describe('newsstand loader', () => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
 				.mockResolvedValueOnce({ ok: true, data: { username: null } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'a', number: 3 }], next_cursor: 'a/b' } })
+				.mockResolvedValueOnce({ ok: true, data: { status: null, notes: [] } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'b', number: 2 }], next_cursor: 'next' } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'c', number: 1 }], next_cursor: null } });
 			const data = await load(event());
@@ -47,10 +50,11 @@ describe('newsstand loader', () => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
 				.mockResolvedValueOnce({ ok: true, data: { username: null } })
 				.mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'a', number: 3 }], next_cursor: 'next' } })
+				.mockResolvedValueOnce({ ok: true, data: { status: null, notes: [] } })
 				.mockResolvedValueOnce(mode === 'failure' ? { ok: false, status: 503 } : { ok: true, data: mode === 'cycle' ? { items: [], next_cursor: 'next' } : {} });
 			expect(await load(event())).toMatchObject({ editions: null, latest: { number: 3 }, error: null });
 		});
-	it('reads the paper status last, and leaves it out when it fails', async () => {
+	it('reads the paper status alongside the editions lookup, and leaves it out when it fails', async () => {
 		const status = { status: { kind: 'paper_status', code: 'running_late', params: {} }, notes: [] };
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: [] }).mockResolvedValueOnce({ ok: true, data: status });
 		expect(await load(event())).toMatchObject({ username: 'ada', paperStatus: status, error: null });
@@ -77,6 +81,39 @@ describe('newsstand loader', () => {
 			api.mockResolvedValueOnce({ ok: false, status: 401 });
 		}
 		await expect(load(event())).rejects.toMatchObject({ status: 303, location: '/login' });
+	});
+	it('stops paging once a page cannot hold any reader-local today', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+		const start = Date.parse('2026-12-19T11:00:00Z');
+		const items = Array.from({ length: 20 }, (_, i) => ({ id: `e${i}`, number: 400 - i, composed_at: new Date(start - i * 86400000).toISOString(), item_count: 1 }));
+		api.mockImplementation((_, path: string) => Promise.resolve(path === '/v1/profiles/default' ? { ok: true, data: { id: 'paper' } } : path === '/v1/me' ? { ok: true, data: { username: 'ada' } } : path.endsWith('/status') ? { ok: true, data: { status: null, notes: [] } } : { ok: true, data: { items, next_cursor: 'older' } }));
+		const data = await load(event());
+		expect(data.editions).toHaveLength(20);
+		expect(data.latest?.number).toBe(400);
+		expect(api.mock.calls.map((call) => call[1])).toEqual(['/v1/profiles/default', '/v1/me', '/v1/profiles/paper/editions', '/v1/profiles/paper/status']);
+	});
+	it('keeps paging while today can still be an older local day across DST', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-11-02T04:59:59Z'));
+		const page1 = { items: [{ id: 'late', number: 2, composed_at: '2026-11-01T04:30:00Z', item_count: 0 }], next_cursor: 'older' };
+		const page2 = { items: [{ id: 'old', number: 1, composed_at: '2026-10-30T04:30:00Z', item_count: 1 }], next_cursor: null };
+		api.mockImplementation((_, path: string) => Promise.resolve(path === '/v1/profiles/default' ? { ok: true, data: { id: 'paper' } } : path === '/v1/me' ? { ok: true, data: { username: null } } : path.endsWith('/status') ? { ok: true, data: { status: null, notes: [] } } : path.includes('cursor=') ? { ok: true, data: page2 } : { ok: true, data: page1 }));
+		const data = await load(event());
+		expect(data.editions).toHaveLength(2);
+		expect(data.latest?.number).toBe(2);
+		expect(todayCounts(data.editions, new Date('2026-11-02T04:59:59Z'), 'America/New_York')).toEqual({ fresh: 0, quiet: 1 });
+	});
+	it('starts the account and status reads before the first editions page settles', async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		api.mockImplementation((_, path: string) => path === '/v1/profiles/default' ? Promise.resolve({ ok: true, data: { id: 'paper' } }) : path === '/v1/me' ? Promise.resolve({ ok: true, data: { username: 'ada' } }) : path.endsWith('/status') ? Promise.resolve({ ok: true, data: { status: null, notes: [] } }) : gate.then(() => ({ ok: true, data: { items: [{ id: 'e', number: 1 }] } })));
+		const loading = load(event());
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(api.mock.calls.map((call) => call[1])).toContain('/v1/profiles/paper/status');
+		release();
+		expect(await loading).toMatchObject({ username: 'ada', latest: { number: 1 } });
 	});
 });
 

@@ -7,6 +7,18 @@ export function greeting(hour: number): string {
 	return 'Good night';
 }
 
+const HISTORY_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+export function needsOlderEditions(editions: EditionSummary[], now: Date): boolean {
+	if (editions.length === 0) return true;
+	const cutoff = now.getTime() - HISTORY_WINDOW_MS;
+	return editions.some((edition) => {
+		if (!edition || typeof edition.composed_at !== 'string') return true;
+		const at = Date.parse(edition.composed_at);
+		return !Number.isFinite(at) || at >= cutoff;
+	});
+}
+
 /** Calendar dates, rather than 24-hour durations, also handle daylight-saving days. */
 export function todayCounts(editions: EditionSummary[] | null, now: Date, timeZone: string) {
 	if (editions === null) return null;
