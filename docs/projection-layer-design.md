@@ -131,7 +131,7 @@ named patterns.
 | `scripts/lanes.py` | 147 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
 | `scripts/life.py` | 444 | renderer | life | events | claims + receipts + events.jsonl -> lifecycle numbers |
 | `scripts/parameter_proofs.py` | 486 | renderer | parameter-proofs, tip-audit | parameter_proofs, registry | proofs registry + selftest -> per-number proof |
-| `scripts/reachable.py` | 329 | printer | reachable, tip-audit, verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
+| `scripts/reachable.py` | 417 | printer | reachable, tip-audit, verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
 | `scripts/reds.py` | 700 | printer | escapes, reds | reds, reviews | evidence/reds.jsonl -> the failures page |
 | `scripts/report.py` | 507 | renderer | report | report_sources | seven facts from harness/report/sources -> the report page |
 | `scripts/reviews.py` | 615 | printer | crit, escapes, reviews | reds, reviews | evidence/reviews.jsonl -> the reviews page |
@@ -192,7 +192,7 @@ named patterns.
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: doc lost heading; exit is verdict |
 | `scripts/check_perf.py` | 389 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |
 | `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: search truth halves; exit is verdict |
-| `scripts/check_sizes.py` | 431 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
+| `scripts/check_sizes.py` | 429 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 447 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
 | `scripts/evidence.py` | 298 | printer | evidence, lane-finish, lane-start | receipts | resolves and prints an evidence path (CLI echo) |

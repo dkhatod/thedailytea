@@ -480,7 +480,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 431,
+   "lines": 429,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -1379,6 +1379,7 @@
     "verify-static"
    ],
    "importers": [
+    "harness/core/rederive_step.py",
     "scripts/rederive.py",
     "scripts/scripts_inventory.py",
     "scripts/tip_audit.py"
@@ -1386,7 +1387,7 @@
    "ir": [
     "pins"
    ],
-   "lines": 329,
+   "lines": 417,
    "tool": "",
    "cls": "view",
    "why": "module graph + reachable_pins.json -> reachability table (rows via report_lines)"
@@ -3494,7 +3495,7 @@
    "renderer": 36,
    "printer": 62
   },
-  "orphan_lines": 45268,
+  "orphan_lines": 45354,
   "views_without_ir": 0
  }
 }

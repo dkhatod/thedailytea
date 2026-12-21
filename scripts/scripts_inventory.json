@@ -434,7 +434,7 @@
     "check_sizes": {
       "role": "gate",
       "owner": "sizes",
-      "lines": 431,
+      "lines": 429,
       "callers": {
         "make": [
           "check-sizes",
@@ -488,12 +488,12 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-21"
     },
     "check_sizes_base": {
       "role": "library",
       "owner": "sizes",
-      "lines": 76,
+      "lines": 94,
       "callers": {
         "make": [],
         "scripts": [
@@ -511,7 +511,7 @@
         "state": "live",
         "via": "import from scripts/check_sizes.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "check_sizes_delta": {
       "role": "view",
@@ -569,7 +569,7 @@
     "check_sizes_paths": {
       "role": "library",
       "owner": "sizes",
-      "lines": 64,
+      "lines": 63,
       "callers": {
         "make": [],
         "scripts": [
@@ -589,12 +589,12 @@
         "state": "live",
         "via": "import from scripts/size_pins.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "check_sizes_write": {
       "role": "library",
       "owner": "sizes",
-      "lines": 46,
+      "lines": 70,
       "callers": {
         "make": [],
         "scripts": [
@@ -612,7 +612,7 @@
         "state": "live",
         "via": "import from scripts/check_sizes.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-21"
     },
     "claim_kit": {
       "role": "library",
@@ -3826,13 +3826,14 @@
     "reachable": {
       "role": "gate",
       "owner": "harness",
-      "lines": 329,
+      "lines": 417,
       "callers": {
         "make": [
           "reachable",
           "verify-static"
         ],
         "scripts": [
+          "harness/core/rederive_step.py",
           "scripts/rederive.py",
           "scripts/scripts_inventory.py",
           "scripts/tip_audit.py"
@@ -3854,12 +3855,12 @@
         "state": "live",
         "via": "make verify-static"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "reachable_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 365,
+      "lines": 341,
       "callers": {
         "make": [],
         "scripts": [
@@ -3879,7 +3880,7 @@
         "state": "live",
         "via": "import from scripts/scripts_inventory.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "reachable_graph": {
       "role": "library",
