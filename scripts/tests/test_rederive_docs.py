@@ -107,15 +107,15 @@ def test_a_failed_writer_or_a_still_drifted_file_returns_refused(tmp_path: Path)
     assert "still drifted" in said[0][1]
 
 
-def test_the_steps_are_size_pins_then_adr_then_concepts_then_map_then_quotes() -> None:
+def test_the_steps_are_size_pins_then_adr_then_concepts_then_quotes_then_map() -> None:
     names = [step[0] for step in rederive_docs.STEPS]
     assert names == [
         "size pins",
         "adr index",
         "concepts",
         "scripts inventory",
-        "context map",
         "projection quotes",
+        "context map",
     ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
     assert concepts[3] == ("--worktree",), "concepts measures the working index in every mode"

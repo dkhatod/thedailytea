@@ -6,10 +6,9 @@ second `--check` catches a writer that cannot satisfy its own check; any other e
 
 **Order.** `size_pins` runs first: it compares the merged budget table with the tree and refuses a
 raise before anything else rewrites a file (`scripts/size_budgets.json` does not feed the census).
-`adr_index` and `concepts` rewrite docs the census reads as consumers, `scripts_inventory`
-writes a file naming page tools that the census counts, and `context_map` writes the path/link
-index inside `evidence/`, which the census counts as a record, so `run` does all four before
-calling `census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
+`adr_index`, `concepts` and `scripts_inventory` rewrite docs/files the census reads as consumers,
+so `run` does all three before `census`; `projection_quotes` quotes the fresh `census.json`, and
+`context_map` rewrites the path/link index last because it measures the rewritten docs.
 
 `PATHS` is the files these writers own (budgets, their pin test, the map), `rederive.DOC_PINS`:
 `land_train.DERIVED` merges it so a train resolves a conflict on one to `--ours` and re-derives.
@@ -63,15 +62,15 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("adr index", ADR_WRITER, (ADR_README,), ()),
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
-    ("context map", CONTEXT_WRITER, (CONTEXT_MAP,), ()),
     ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
+    ("context map", CONTEXT_WRITER, (CONTEXT_MAP,), ()),
 )
 
 
 #: The pins and docs rewritten before the census: its consumer counts read them.
-PRE = STEPS[:5]
-#: The projection quotes read the fresh `census.json`, so they run after the census.
-POST = STEPS[5:]
+PRE = STEPS[:4]
+#: The quotes read the fresh `census.json` and the map measures the rewritten docs.
+POST = STEPS[4:]
 
 
 def _run(root: Path, say: Callable[[str, str], None], steps: tuple[Any, ...]) -> int:
