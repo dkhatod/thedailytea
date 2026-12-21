@@ -32,6 +32,13 @@ PINS = ROOT / "scripts" / "blind_pins.json"
 BLIND_PINNED = 11
 
 
+@pytest.fixture(autouse=True)
+def _isolate_verify_changed_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one test calling verify_changed.main must not see the owner-tests cap or the lake."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+
+
 def _pins() -> dict[str, object]:
     return json.loads(PINS.read_text(encoding="utf-8"))
 
