@@ -115,6 +115,10 @@ JSON/PR on the frozen final tip.
 
 Rederive at `22e181814` kept the lowered budget rows (`scripts/check_sizes.py` 429,
 `scripts/check_sizes_paths.py` 63) and re-pinned `PINNED_WRITTEN_50` to `2c2089c8...` (no raise).
+Also repaired a base-owned parity wall red exposed by the refresh: `scripts/rederive_docs.py:31`
+carried a bare `# pyrefly: ignore` from PR #136; restored the house `[missing-import]` pragma at
+100 columns (no suppression row, budget, gate, ceiling or assertion change; `test_static_argv_parity.py`
+now passes green on the same input that failed at base `22e181814`).
 
 ## Honest limits
 
