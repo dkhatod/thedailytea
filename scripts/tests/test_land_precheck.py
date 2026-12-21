@@ -7,8 +7,9 @@ a stale derived pin, a failing owning test, and a clean tree — each built by c
 detached worktree of this repo at HEAD, so the precheck measures a real diff against a real base
 with the tools a lander runs.
 
-A test that mutated the tree it lives in would red its own suite; every case commits in `tmp_path`
-and removes the worktree and the branch in `finally`.
+A test that mutated the tree it lives in would red its own suite; every case commits on a fresh
+branch in one worker-local synced worktree, reset to the base before the next case, and the
+worktree is removed when the module ends.
 """
 
 from __future__ import annotations
@@ -76,25 +77,64 @@ def _uv_sync(tree: Path) -> None:
         assert online.code == 0, f"uv sync: {online.stderr}"
 
 
-@contextmanager
-def scratch_tree(tmp_path: Path, name: str) -> Iterator[tuple[Path, str]]:
-    """A detached worktree of this repo at HEAD, with its own venv and its own branch.
+class ScratchPool:
+    """One worker-local detached worktree, synced once, with a fresh branch and state per case.
 
     Its own `.venv` is not a convenience: `scripts/static_delta.py` measures the current side in
     the tree's own environment, and a borrowed venv carries another tree's editable install — the
     phantom-half bug `scripts/static_delta_env.py` documents (measured here: 13 phantom "new"
     findings and a FAIL on an untouched tree). `uv sync --offline` links it from the cache.
     """
-    base = _git(REPO, "rev-parse", "HEAD").strip()
-    tree = tmp_path / f"scratch-{name}"
-    branch = f"lpm-scratch-{name}-{os.getpid()}"
-    _git(REPO, "worktree", "add", "-b", branch, str(tree), base)
+
+    def __init__(self, root: Path) -> None:
+        self.tree = root / "scratch-tree"
+        self.base = _git(REPO, "rev-parse", "HEAD").strip()
+        self.branches: set[str] = set()
+        self.opened = False
+
+    def open(self) -> None:
+        if self.opened:
+            return
+        _git(REPO, "worktree", "add", "--detach", str(self.tree), self.base)
+        self.opened = True
+        _uv_sync(self.tree)
+
+    @contextmanager
+    def case(self, name: str) -> Iterator[tuple[Path, str]]:
+        self.open()
+        base = _git(REPO, "rev-parse", "HEAD").strip()
+        self.base = base
+        branch = f"lpm-scratch-{name}-{os.getpid()}"
+        self.branches.add(branch)
+        _git(self.tree, "checkout", "--force", "-b", branch, base)
+        try:
+            yield self.tree, base
+        finally:
+            try:
+                _git(self.tree, "reset", "--hard", base)
+                _git(self.tree, "clean", "-ffd")
+                _git(self.tree, "checkout", "--force", "--detach", base)
+            finally:
+                _git(REPO, "branch", "-D", branch)
+                self.branches.discard(branch)
+
+    def close(self) -> None:
+        if not self.opened:
+            return
+        _git(REPO, "worktree", "remove", "--force", str(self.tree))
+        for branch in sorted(self.branches):
+            _git(REPO, "branch", "-D", branch)
+        self.branches.clear()
+        self.opened = False
+
+
+@pytest.fixture(scope="module")
+def scratch_pool(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ScratchPool]:
+    pool = ScratchPool(tmp_path_factory.mktemp("lpm-scratch"))
     try:
-        _uv_sync(tree)
-        yield tree, base
+        yield pool
     finally:
-        _git(REPO, "worktree", "remove", "--force", str(tree))
-        _git(REPO, "branch", "-D", branch)
+        pool.close()
 
 
 def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
@@ -499,8 +539,8 @@ def test_the_precheck_report_reds_a_failing_obligation_stage(
 # --- the real tree: a defect a lander could actually meet ---------------------------------------
 
 
-def test_an_e501_in_a_touched_file_reds_the_static_stage(tmp_path: Path) -> None:
-    with scratch_tree(tmp_path, "e501") as (tree, base):
+def test_an_e501_in_a_touched_file_reds_the_static_stage(scratch_pool: ScratchPool) -> None:
+    with scratch_pool.case("e501") as (tree, base):
         probe = tree / "scripts" / "zz_precheck_probe.py"
         probe.write_text('"""probe."""\n\nLONG = "' + "a" * 120 + '"\n', encoding="utf-8")
         _commit(tree, "probe: a line past 100 columns")
@@ -512,7 +552,7 @@ def test_an_e501_in_a_touched_file_reds_the_static_stage(tmp_path: Path) -> None
         assert took < 60, f"the precheck spent {took:.1f} s on a one-line lint red"
 
 
-def test_an_expired_doc_page_reds_the_freshness_stage(tmp_path: Path) -> None:
+def test_an_expired_doc_page_reds_the_freshness_stage(scratch_pool: ScratchPool) -> None:
     """The page's own `Partly expired (DATE)` notice is the source a date bump can fake cheaply.
 
     `EXPIRY_DAYS` is 14 and `behind()` counts from the day the evidence says the page stopped being
@@ -520,7 +560,7 @@ def test_an_expired_doc_page_reds_the_freshness_stage(tmp_path: Path) -> None:
     STALE (a printed pointer). A banner dated five weeks back is the real expiry, and it is a fact
     the gate fails on rather than a date.
     """
-    with scratch_tree(tmp_path, "fresh") as (tree, base):
+    with scratch_pool.case("fresh") as (tree, base):
         page = tree / "docs" / "harness" / "WORKLOG.md"
         banner = (
             "> **Partly expired (13 November 2026).** These sections describe the last shape.\n\n"
@@ -535,8 +575,10 @@ def test_an_expired_doc_page_reds_the_freshness_stage(tmp_path: Path) -> None:
         assert took < 60
 
 
-def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Path) -> None:
-    with scratch_tree(tmp_path, "pin") as (tree, base):
+def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(
+    scratch_pool: ScratchPool,
+) -> None:
+    with scratch_pool.case("pin") as (tree, base):
         probe = tree / "scripts" / "zz_precheck_probe.py"
         probe.write_text('"""probe: one more top-level script than EXPECTED counts."""\n')
         _commit(tree, "probe: a script the derived pins have not counted")
@@ -550,8 +592,8 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Pa
         assert "rederive: reachable" in str(ran.stdout), _says(ran)
 
 
-def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> None:
-    with scratch_tree(tmp_path, "owning") as (tree, base):
+def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: ScratchPool) -> None:
+    with scratch_pool.case("owning") as (tree, base):
         module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# probe: a moved module\n")
         owner = tree / "scripts" / "tests" / "test_context_map.py"
@@ -568,8 +610,8 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> No
         assert took < 90
 
 
-def test_a_clean_tree_is_green_on_all_seven_stages(tmp_path: Path) -> None:
-    with scratch_tree(tmp_path, "clean") as (tree, base):
+def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) -> None:
+    with scratch_pool.case("clean") as (tree, base):
         module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
         _commit(tree, "docs(pin): a comment-only change to one module")
@@ -593,11 +635,13 @@ def test_a_clean_tree_is_green_on_all_seven_stages(tmp_path: Path) -> None:
         )
 
 
-def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Path) -> None:
+def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(
+    scratch_pool: ScratchPool,
+) -> None:
     """The precheck's child owes `LAND_PRECHECK_DEPTH=1`: without it a scratch diff that selects
     `test_land_precheck.py` runs these worktree cases from inside one and burns the 240 s budget
     (measured 259.7 s, exit 1 on the lane's own landing diff)."""
-    with scratch_tree(tmp_path, "depth") as (tree, base):
+    with scratch_pool.case("depth") as (tree, base):
         probe = tree / "scripts" / "tests" / "test_land_precheck.py"
         probe.write_text(
             probe.read_text(encoding="utf-8") + "\n\n# probe: a moved test file\n", encoding="utf-8"
@@ -612,3 +656,34 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Pa
         assert seconds < STAGE_SECONDS, (
             f"the nested precheck tests ran inside the precheck: {seconds:.1f} s"
         )
+
+
+def test_scratch_cases_share_one_synced_tree(
+    scratch_pool: ScratchPool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    syncs: list[Path] = []
+    original = _uv_sync
+
+    def counting(tree: Path) -> None:
+        syncs.append(tree)
+        original(tree)
+
+    monkeypatch.setattr(sys.modules[__name__], "_uv_sync", counting)
+    with scratch_pool.case("share-a") as (first, base_a):
+        probe = first / "scripts" / "zz_share_probe.py"
+        probe.write_text('"""probe."""\n', encoding="utf-8")
+        _commit(first, "probe: state on the shared tree")
+        branch_a = _git(first, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    with scratch_pool.case("share-b") as (second, base_b):
+        assert second == first
+        assert base_b == base_a
+        assert not (second / "scripts" / "zz_share_probe.py").exists()
+        assert _git(second, "status", "--porcelain").strip() == ""
+        assert _git(second, "rev-parse", "HEAD").strip() == base_a
+        branch_b = _git(second, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    assert branch_a == f"lpm-scratch-share-a-{os.getpid()}"
+    assert branch_b == f"lpm-scratch-share-b-{os.getpid()}"
+    assert _git(REPO, "branch", "--list", branch_a).strip() == ""
+    assert _git(REPO, "branch", "--list", branch_b).strip() == ""
+    assert len(syncs) <= 1
+    assert all(tree == first for tree in syncs)
