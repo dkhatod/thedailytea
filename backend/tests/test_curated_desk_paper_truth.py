@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic import check
@@ -18,7 +22,12 @@ from tests.test_curated_more import _busy_plan
 
 STYLE = load_style()
 ROOT = Path(__file__).resolve().parents[2]
-PICTURE_CACHE = ROOT / "harness-local" / "cache" / "edition-reel-pictures"
+PICTURES = Path(__file__).resolve().parent / "fixtures" / "curated_desk_paper_truth_pictures.json"
+
+
+@pytest.fixture(scope="module")
+def station_cache(tmp_path_factory) -> Path:
+    return tmp_path_factory.mktemp("station")
 
 
 def _day(name: str):
@@ -42,20 +51,57 @@ BAND_GROUPS = ("preview:band:", "band:", "preview:band-rows:")
 BASE_PHONE_SLACK = 2718
 
 
-def _station_frame(name: str, frame_id: str, *, withheld: bool = True):
-    sys.path.insert(0, str(ROOT / "scripts" / "edition_reel"))
-    from compose_days import DEFAULT_COMPOSE_CACHE, cached_compose, engine_key, style_sha256
+def _fixture_pictures(root: Path) -> Path:
+    manifest = json.loads(PICTURES.read_text())
+    pictures = root / "pictures"
+    pictures.mkdir(parents=True, exist_ok=True)
+    for address in manifest["served"]:
+        digest = hashlib.sha256(address.encode()).hexdigest()
+        (pictures / f"{digest}.jpg").write_bytes(b"")
+    return pictures
 
+
+def _withheld_key(name: str, manifest: dict) -> str:
+    from compose_days import engine_key, input_key, resolve_day_input, style_sha256
+
+    from app.curated.contracts.absence import stem
+
+    entry = resolve_day_input(name, CORPUS, MEASURED)
+    return input_key(
+        day=name,
+        engine_sha=engine_key(),
+        corpus_sha256=entry.corpus_sha256,
+        overlay_sha256=entry.overlay_sha256,
+        style_sha256_value=style_sha256(),
+        desks=True,
+        strict=True,
+        selected_role=entry.selected_role,
+        selected_filename=entry.selected_filename,
+        selected_sha256=entry.selected_sha256,
+        cannot_serve={stem(address) for address in manifest["withheld"]},
+    )
+
+
+def _station_frame(name: str, frame_id: str, *, withheld: bool = True, cache_root: Path):
+    sys.path.insert(0, str(ROOT / "scripts" / "edition_reel"))
+    from compose_days import cached_compose, engine_key, style_sha256
+
+    manifest = json.loads(PICTURES.read_text())
     result = cached_compose(
         name,
         corpus_dir=CORPUS,
         measured_dir=MEASURED,
         engine_sha=engine_key(),
         style_hash=style_sha256(),
-        cache_dir=DEFAULT_COMPOSE_CACHE,
+        cache_dir=cache_root / "compose",
         desks=True,
-        picture_cache=PICTURE_CACHE if withheld else None,
+        picture_cache=_fixture_pictures(cache_root) if withheld else None,
     )
+    if withheld:
+        assert manifest["day"] == name, (manifest["day"], name)
+        assert result["input_key"] == _withheld_key(name, manifest), (
+            "the withheld picture capability moved from the tracked manifest"
+        )
     frame = next(one for one in result["bundle"]["frames"] if one["frame"]["frame_id"] == frame_id)
     return PagePlan.model_validate(frame["plan"])
 
@@ -72,22 +118,24 @@ def _text(primitive) -> str:
     return "".join(line.text for line in primitive.lines)
 
 
-def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -> None:
+def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row(
+    station_cache: Path,
+) -> None:
     import pytest
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent: NOT MEASURED")
     plan, by_id = _day("fullstory-2026-11-16")
-    paper = _station_frame("fullstory-2026-11-16", "phone")
+    paper = _station_frame("fullstory-2026-11-16", "phone", cache_root=station_cache)
     page = next(one for one in paper.pages if one.n == 9)
     bands = _band_ids(page)
     assert bands, "phone p9 fills its foot gap from More"
     labels = [one.lines[0].text for one in page.primitives if one.role == "label" and one.lines]
     assert any(text.startswith("From More") for text in labels), labels
     assert page.slack_px == 18, page.slack_px
-    assert len(paper.pages) == 39, len(paper.pages)
+    assert len(paper.pages) == 36, len(paper.pages)
     slack = sum(one.slack_px for one in paper.pages)
-    assert slack == 1821 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
+    assert slack == 1391 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
     assert max(one.slack_px for one in paper.pages) == 309
     chosen = next(one for one in paper.findings if one.code == "arrangement.chosen")
     name = str(chosen.params["name"])
@@ -95,7 +143,7 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     assert "news@crowned_cast" not in name, name
     assert not [one for one in paper.findings if one.code == "layout.desk_crowned"]
     p23 = next(one for one in paper.pages if one.n == 23)
-    assert p23.slack_px == 130 and not _band_ids(p23), (p23.slack_px, _band_ids(p23))
+    assert p23.slack_px == 26 and not _band_ids(p23), (p23.slack_px, _band_ids(p23))
     printed = {
         one.item_id or one.picture_item_id
         for other in paper.pages
@@ -120,28 +168,30 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     assert all(
         other.refs[item] == page.n for other in paper.pages for item in bands if item in other.refs
     ), "a remaining reference points to the band's page"
-    warm = _station_frame("fullstory-2026-11-16", "phone", withheld=False)
+    warm = _station_frame("fullstory-2026-11-16", "phone", withheld=False, cache_root=station_cache)
     warm_page = next(one for one in warm.pages if one.n == 9)
     assert _band_ids(warm_page), "the all-pictures production pass also bands p9"
     assert warm_page.slack_px <= 60, warm_page.slack_px
     assert not once(Context.of(warm, plan, by_id, STYLE)), "the warm pass prints each story once"
-    wide = _station_frame("fullstory-2026-11-16", "a4")
+    wide = _station_frame("fullstory-2026-11-16", "a4", cache_root=station_cache)
     wide_bands = [
         (one.n, one.slack_px, len(_band_ids(one))) for one in wide.pages if _band_ids(one)
     ]
-    assert wide_bands == [(11, 18, 2)], wide_bands
-    assert len(wide.pages) == 21, len(wide.pages)
-    assert sum(one.slack_px for one in wide.pages) == 532
+    assert wide_bands == [(11, 18, 2), (16, 18, 1)], wide_bands
+    assert len(wide.pages) == 19, len(wide.pages)
+    assert sum(one.slack_px for one in wide.pages) == 424
     assert [(one.n, one.slack_px) for one in wide.pages if one.slack_px > 600] == []
     assert not once(Context.of(wide, plan, by_id, STYLE)), "a4 also prints each story once"
 
 
-def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> None:
+def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air(
+    station_cache: Path,
+) -> None:
     import pytest
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent: NOT MEASURED")
-    paper = _station_frame("fullstory-2026-11-16", "phone")
+    paper = _station_frame("fullstory-2026-11-16", "phone", cache_root=station_cache)
     pages = [one for one in paper.pages if one.section == "more"]
     rows = [one for page in pages for one in page.rids]
     count = len(rows)
@@ -200,6 +250,29 @@ def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:
         assert not [
             row for row in check(paper, plan, by_id, STYLE) if row.code == "length.over_sitting"
         ], name
+
+
+def test_the_withheld_pins_use_the_tracked_manifest_and_an_isolated_cache(
+    tmp_path: Path, station_cache: Path
+) -> None:
+    import pytest
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent: NOT MEASURED")
+    manifest = json.loads(PICTURES.read_text())
+    assert manifest["served"] == []
+    assert len(manifest["withheld"]) == 14
+    pictures = _fixture_pictures(tmp_path / "isolated")
+    assert pictures.resolve().is_relative_to(tmp_path.resolve())
+    expected = {
+        f"{hashlib.sha256(address.encode()).hexdigest()}.jpg" for address in manifest["served"]
+    }
+    assert {path.name for path in pictures.iterdir()} == expected
+    assert all(path.stat().st_size == 0 for path in pictures.iterdir())
+    paper = _station_frame("fullstory-2026-11-16", "phone", cache_root=station_cache)
+    page = next(one for one in paper.pages if one.n == 9)
+    assert page.slack_px == 18, page.slack_px
+    assert any(station_cache.rglob("fullstory-2026-11-16.json"))
 
 
 def test_a_briefings_cut_stories_wait_in_more_with_handles() -> None:

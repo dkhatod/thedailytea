@@ -329,11 +329,11 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         0.833333,
     ),
     "fullstory-2026-11-16": (
-        38,
+        37,
         "none",
         True,
         ("cover-lead-type", "cover:opening", "cover:cast"),
-        0.368421,
+        0.351351,
     ),
     "live-2026-11-16": (
         42,
@@ -343,18 +343,18 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         0.452381,
     ),
     "live-2026-11-28": (
-        29,
+        28,
         "none",
         True,
         ("cover-lead-type", "cover:opening", "cover:cast"),
-        0.310345,
+        0.321429,
     ),
     "live-2026-11-28-events": (
-        29,
+        28,
         "none",
         True,
         ("cover-lead-type", "cover:opening", "cover:cast"),
-        0.310345,
+        0.321429,
     ),
     "watching-2026-11-28": (
         4,
@@ -368,7 +368,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         "heading",
         True,
         ("cover-lead", "cover:cast"),
-        0.435897,
+        0.461538,
     ),
 }
 
@@ -424,13 +424,13 @@ FIXTURE_MEAN_PAIR = 0.45149853854712824
 # why: pre-d8a == HEAD; room-wire pair added, consecutive mean -> 0.4505 · curated-oracles-repin-1
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.398,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.682,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.437,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.69,
-    ("fullstory-2026-11-16", "live-2026-11-28"): 0.188,
-    ("live-2026-11-28", "room-wire-2026-12-02"): 0.308,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.679,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.434,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.689,
+    ("fullstory-2026-11-16", "live-2026-11-28"): 0.182,
+    ("live-2026-11-28", "room-wire-2026-12-02"): 0.316,
 }
-CONSECUTIVE_MEAN = 0.4504855578978821
+CONSECUTIVE_MEAN = 0.44971429999043644
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -473,7 +473,7 @@ PAIRS = {
     ("days-heavy", "days-reading"): 0.21,
     ("material-morning", "material-weekend"): 0.255,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.516,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.122,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.127,
 }
 
 

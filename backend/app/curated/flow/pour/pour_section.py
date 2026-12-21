@@ -24,7 +24,7 @@ from ..page_primitives import head_primitives, rule_primitive
 from ..placement_errors import FlowError
 from ..section_types import Section
 from ..tempo import TEMPO_YIELD, held_over
-from .pour_membership import _rows_left
+from .pour_membership import _rows_left, own_end
 from .pour_state import _PageState, _PourState, _Taken
 
 #: The room the style says a reader notices: above this many pixels an empty foot is a gap
@@ -186,7 +186,8 @@ class _PourSection(_PourState):
                 fresh = False
                 continue
             available = self.bottom - self.page.y
-            limit = available - reserve
+            finishes = own_end(items, index, self.page.own) >= len(items)
+            limit = available - (reserve if finishes else 0)
             filled = (
                 self._level(items, index, limit)
                 if limit >= self.style.tokens.spacing_px[1]
