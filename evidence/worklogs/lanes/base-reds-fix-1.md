@@ -1,7 +1,7 @@
 # base-reds-fix-1 — work log
 
 **Wall clock:** 2026-12-21T06:21:21-05:00 → (open)   **Commands:** 18   **Guarded seconds:** unknown
-**Tip at start:** e3301fa31   **Tip at end:** (this commit)   **Files touched:** 7
+**Tip at start:** e3301fa31   **Tip at end:** (this commit)   **Files touched:** 8
 
 ## LOG
 
@@ -16,6 +16,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/scripts_inventory.py --gate && uv run python scripts/reachable.py --check", "exit": 0, "why": "215 top-level scripts, all registered, ceiling holds; live 384 as pinned"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed e3301fa31 && uv run python scripts/check_comments.py --changed e3301fa31", "exit": 0, "why": "0 over budget/ceiling (rederive_docs 84/84); 0 unmarked comments"}
 {"t": null, "stamp": "none", "cmd": "uv run ruff check scripts/rederive_docs.py harness/core/rederive_step.py && uv run ruff format --check scripts/rederive_docs.py harness/core/rederive_step.py && uv run pyrefly check scripts/rederive_docs.py harness/core/rederive_step.py --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'", "exit": 0, "why": "lint/format/type green"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_land_suite_scope.py::test_corpus_quality_list_covers_every_corpus_referencing_test_and_argv -q", "exit": 1, "why": "pre-existing base red at e3301fa31: PR #135 added test_curated_desk_flow_oracle.py and test_night_compose_shared.py missing from CORPUS_QUALITY_FILES"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_land_suite_scope.py -q", "exit": 0, "why": "green after Main-directed 2-line list update: 14 passed"}
 ```
 
 ## 1. Where I started, and why there
@@ -36,7 +38,7 @@ Checked retiring `scratch_cleanup`: no invoker beyond its own tests, but deletin
 
 ## 5. What I could not find
 
-No duplicate top-level script with zero references; no tested script safe to retire. `make lane-start` timed out once under the guarded Makefile path, then ran directly via `uv run python scripts/evidence.py --lane-start base-reds-fix-1`.
+No duplicate top-level script with zero references; no tested script safe to retire. `make lane-start` timed out once under the guarded Makefile path, then ran directly via `uv run python scripts/evidence.py --lane-start base-reds-fix-1`. After the e3301fa31 rebase, verify-changed also surfaced a third pre-existing base red from PR #135: two new corpus-referencing backend tests were absent from `CORPUS_QUALITY_FILES`. Main directed the 2-line list update in `scripts/land_suite_config.py`; `test_land_suite_scope.py` passes (14), no gate or test changed.
 
 ## 6. Where I waited
 
@@ -68,4 +70,6 @@ Register and budget a new top-level script in the same commit. A shared no-argv 
 - `scripts_inventory.py --gate`: 215 top-level scripts, all registered, ceiling holds, inventory current; `reachable.py --check`: live 384/manual 8/one-shot 1/orphan 0 as pinned.
 - 64 passed in 40.12 s across inventory, rederive, docs, size pins, CLI imports, product facts, primitive duplication, p8 toy.
 - `check_sizes.py --changed e3301fa31` 0 over budget/ceiling (rederive_docs 84/84, moved seam under 50 exempt); `check_comments.py --changed e3301fa31` 0 unmarked comments; ruff/format/pyrefly green.
-- `rederive.py`: clean-tree run pending after committing this work log; report/stamps refresh to follow.
+- `rederive.py`: clean-tree green; parameter-proofs (84.5 s) and scenarios (11.1 s) walls re-read at 80c66629b; report unchanged; context-map green.
+- `make lane-finish LANE=base-reds-fix-1 BASE=e3301fa31`: green at 6440f55c4 (worklog blocks, derived pins, context map, log-lint, verify-static-changed); `make log-lint` green (349 enforced, 0 red).
+- `scripts/land_suite_config.py` 2-line repair: focused `test_land_suite_scope.py` 14 passed; full fresh `TDTOBS_VERIFY_CACHE=0 make verify-changed BASE=e3301fa31` rerun follows at the final clean tip.
