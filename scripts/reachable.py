@@ -117,9 +117,10 @@ def pass_cache() -> None:
 def _pass_cache_path(base: Path, entry_targets: Iterable[str] | None) -> Path | None:
     """File for a judged result shared inside one pass (env `TDT_PASS_CACHE_DIR`), else None.
 
-    The key hashes the tree's path/size/mtime stats and HEAD: any edit, commit or generator write
-    changes it, so a cached verdict from before the write is never returned. A pass sets the env
-    var for its child stages; without it (every other caller) this is a no-op and nothing is cached.
+    The key hashes the resolved root path, every judged file's content, and the full HEAD commit:
+    a same-size mtime-restored edit, another root, or a commit all change it, so a cached verdict
+    from before the write is never returned. A pass sets the env var for its child stages; without
+    it (every other caller) this is a no-op and nothing is cached.
     """
     directory = os.environ.get("TDT_PASS_CACHE_DIR")
     if not directory:
@@ -127,17 +128,19 @@ def _pass_cache_path(base: Path, entry_targets: Iterable[str] | None) -> Path | 
     from harness.core import proc  # pyrefly: ignore[missing-import] - the one subprocess seam
 
     digest = hashlib.sha256()
+    digest.update(f"root={os.path.realpath(base)}\n".encode())
     for dirpath, dirs, files in os.walk(base):
         dirs[:] = sorted(name for name in dirs if name not in _STAMP_SKIP)
         for name in sorted(files):
             path = os.path.join(dirpath, name)
-            try:
-                stat = os.stat(path)
-            except OSError:
-                continue
             rel = os.path.relpath(path, base)
-            digest.update(f"{rel}|{stat.st_size}|{stat.st_mtime_ns}\n".encode())
-    head = proc.run(("git", "rev-parse", "--short=9", "HEAD"), cwd=base, timeout=15)
+            try:
+                with open(path, "rb") as handle:
+                    content = hashlib.file_digest(handle, "sha256").hexdigest()
+            except OSError:
+                content = "unreadable"
+            digest.update(f"{rel}|{content}\n".encode())
+    head = proc.run(("git", "rev-parse", "HEAD"), cwd=base, timeout=15)
     entry = "" if entry_targets is None else "\n".join(sorted(entry_targets))
     digest.update(f"head={head.stdout.strip() if head.code == 0 else ''}\nentry={entry}".encode())
     return Path(directory) / f"judged-{digest.hexdigest()[:32]}.json"

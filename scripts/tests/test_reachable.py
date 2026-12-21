@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,6 +29,9 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_edges  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -369,3 +373,83 @@ def test_a_doc_that_only_discusses_a_module_is_not_a_command(tmp_path: Path) -> 
 def test_the_expiries_are_dated_ahead() -> None:
     """No manual row may be late on the tree that lands this: the count that lapses is 0."""
     assert reachable.expiring_soon(reachable.pins_of()) == []
+
+def _cache_tree(root: Path, live_one: str) -> Path:
+    (root / "harness").mkdir(parents=True, exist_ok=True)
+    (root / "harness" / "harness.toml").write_text(
+        '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+    )
+    (root / "scripts").mkdir(parents=True, exist_ok=True)
+    (root / "scripts" / "live_one.py").write_text(live_one)
+    (root / "scripts" / "quiet.py").write_text("")
+    (root / "Makefile").write_text("gate:\n\tuv run python scripts/live_one.py\n")
+    return root
+
+
+def _cache_states(root: Path) -> dict[str, str]:
+    verdicts, _live = reachable.judged(root, entry_targets=("gate",))
+    return {v.module: v.state for v in verdicts}
+
+
+def test_pass_cache_same_size_mtime_restored_edit_invalidates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A same-size content edit with mtime put back still reruns: no stale orphan or live state."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    monkeypatch.setenv("TDT_PASS_CACHE_DIR", str(cache))
+    root = _cache_tree(tmp_path / "repo", "import json   \n")
+    target = root / "scripts" / "live_one.py"
+    before = target.stat()
+    assert _cache_states(root)["scripts/quiet.py"] == reachable.ORPHAN
+    assert len(list(cache.glob("judged-*.json"))) == 1
+    target.write_text("import quiet  \n")
+    os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = target.stat()
+    assert after.st_size == before.st_size
+    assert after.st_mtime_ns == before.st_mtime_ns
+    assert _cache_states(root)["scripts/quiet.py"] == reachable.LIVE
+    assert not list(cache.glob("*.tmp"))
+
+
+def test_pass_cache_distinct_roots_and_same_size_content_do_not_collide(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Identical rel/size/mtime in two roots gets distinct keys; different content reruns."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    monkeypatch.setenv("TDT_PASS_CACHE_DIR", str(cache))
+    first = _cache_tree(tmp_path / "first", "import json   \n")
+    second = _cache_tree(tmp_path / "second", "import json   \n")
+    stamp = (first / "scripts" / "live_one.py").stat()
+    os.utime(
+        second / "scripts" / "live_one.py", ns=(stamp.st_atime_ns, stamp.st_mtime_ns)
+    )
+    assert _cache_states(first)["scripts/quiet.py"] == reachable.ORPHAN
+    assert _cache_states(second)["scripts/quiet.py"] == reachable.ORPHAN
+    assert len(list(cache.glob("judged-*.json"))) == 2
+    edited = second / "scripts" / "live_one.py"
+    edited.write_text("import quiet  \n")
+    os.utime(edited, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert edited.stat().st_size == (first / "scripts" / "live_one.py").stat().st_size
+    assert _cache_states(second)["scripts/quiet.py"] == reachable.LIVE
+    assert _cache_states(first)["scripts/quiet.py"] == reachable.ORPHAN
+
+
+def test_pass_cache_directory_is_removed_at_exit() -> None:
+    """A child that starts a pass leaves no cache directory behind when it exits."""
+    env = {k: v for k, v in os.environ.items() if k != "TDT_PASS_CACHE_DIR"}
+    code = (
+        "import os, sys; sys.path.insert(0, 'scripts'); import reachable; "
+        "reachable.pass_cache(); d = os.environ['TDT_PASS_CACHE_DIR']; "
+        "print(d, os.path.isdir(d), sep='|')"
+    )
+    run = proc.run(
+        [sys.executable, "-c", code], cwd=REPO, env=env, timeout=30
+    )
+    assert run.code == 0, run.stderr
+    directory, present = run.stdout.strip().split("|")
+    assert present == "True"
+    assert Path(directory).name.startswith("tdt-rederive-pass-")
+    assert not Path(directory).exists()
+
