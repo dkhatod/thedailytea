@@ -107,24 +107,25 @@ selected child, so the 900 s slow deadline is not the effective bound under `mak
 propagation lands first. **Order matters:** commit the resolution, *then* re-derive, because a pin
 derived from an uncommitted edit records the day before the commit and drifts the moment it lands.
 
-## What a PR run's land-check compares against
+## What a land-check run compares against
 
-**A PR run's `make land-check` compares against the last landed floor, not `main`**, while the seam
-gate keeps the PR base. The base comes from one owner, `scripts/land_floor.py`: the newest
-`chore(receipt): land-suite green at this tree` commit that is a strict ancestor of the
-checked-out PR head, and the PR base only when there is no such commit (a shallow clone, a branch
-with one receipt, or a failed `git log`). The walk is `git log --topo-order` from `head^@` — every
-strict ancestor, all parents of a merge head included — so a receipt merged in from a side branch
-is a candidate too, and a head that is itself a receipt compares with the receipt below it. Owner
-ruling 18 Dec, measured at `746ebe584`: `verify-changed --base db5085eb` (`main`, 4 086 commits
-back) is red on `8 389 unmarked comment(s) added since db5085eb` — comments that predate the
-why-marker rule — and `--base 8b4a44baa` (the land-77 receipt) is green. A push run keeps its
-`before` sha; the seam gate and the selector shadow row keep
-`github.event.pull_request.base.sha`, because they ask what *this* diff changed and not what landed
-since the last floor. **What it cannot see:** a floor that is not a land-suite receipt
-(`chore(receipt): walls green at this tree` is not one); a PR whose history has no receipt at all,
-or whose `git log` fails (a bad ref, not a repository), reads as no receipt and falls back to the
-PR base and prints why.
+**A `make land-check` run compares against the last landed floor, not `main` or a push's `before` sha**,
+while the seam gate and selector shadow row keep the PR base (`COMPARE_BASE`: the PR base sha on
+pull requests, the push's `before` sha on pushes). The base comes from one owner,
+`scripts/land_floor.py`: the newest `chore(receipt): land-suite green at this tree` commit that is
+a strict ancestor of the checked-out head, for PR and push runs alike. When there is no such commit
+(a shallow clone, a branch with one receipt, or a failed `git log`), a PR run falls back to its PR
+base and a push run to its `before` sha, each printing why. The walk is `git log --topo-order` from
+`head^@` — every strict ancestor, all parents of a merge head included — so a receipt merged in
+from a side branch is a candidate too, and a head that is itself a receipt compares with the receipt
+below it. Owner rulings, measured: PR #129 at `746ebe584` diffed against `db5085eb` (`main`, 4 086
+commits back) and redded on `8 389 unmarked comment(s) added since db5085eb` — comments that
+predate the why-marker rule — while `--base 8b4a44baa` (the land-77 receipt) was green; main push
+run 50850064662 after the PR #129 merge used its `before` sha `a66d9d7d5` and reported 7,973
+unmarked comments added since it while the tree equalled green `2765`. **What it cannot see:** a
+floor that is not a land-suite receipt (`chore(receipt): walls green at this tree` is not one); a
+history with no receipt at all, or a failed `git log` (a bad ref, not a repository), reads as no
+receipt and falls back with the reason printed.
 
 ## The whole-suite receipt, and what it costs
 

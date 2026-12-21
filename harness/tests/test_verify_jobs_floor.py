@@ -1,8 +1,10 @@
-"""A PR run's landing floor compares with the last landed floor, not `main`.
+"""A landing floor run compares with the last landed floor, not `main` or a push's before sha.
 
-Owner ruling (18 Dec): PR #129 at 746ebe584 ran `make land-check` with base `db5085eb` (`main`) and
-failed on 8 389 unmarked comment(s) added since it -- comments across the 4 086 commits from `main`
-that predate the why-marker rule -- while the land-77 receipt `8b4a44baa` is green. The floor step
+Owner rulings (18 Dec for PR runs, 21 Dec for push runs): PR #129 at 746ebe584 ran `make land-check`
+with base `db5085eb` (`main`) and failed on 8 389 unmarked comment(s) added since it -- comments
+across the 4 086 commits from `main` that predate the why-marker rule -- while the land-77 receipt
+`8b4a44baa` is green; main push run 50850064662 used its before sha `a66d9d7d5` and reported
+7,973 unmarked comments added since it while the tree equalled green `2765`. The floor step
 therefore hands its base to one owner (`scripts/land_floor.py`); the seam gate and the selector
 shadow row keep the PR base, because they ask what *this* diff changed. The derivation itself is
 proved on real git fixtures in `scripts/tests/test_land_floor.py`.
@@ -40,7 +42,8 @@ def test_the_floor_step_derives_a_pull_requests_base_from_the_last_landed_floor(
     _floor_at, floor = _step_at(backend, FLOOR_STEP)
     assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (
         "the floor step hands the PR base to its one derivation owner as PR_BASE (empty on a push "
-        f"run, where the base stays the push's `before` sha): {floor.get('env')!r}"
+        f"run, where the floor falls back to COMPARE_BASE only with no receipt): "
+        f"{floor.get('env')!r}"
     )
     body = [line.strip() for line in str(floor.get("run") or "").splitlines() if line.strip()]
     assert body == [

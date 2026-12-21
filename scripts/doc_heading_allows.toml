@@ -371,3 +371,10 @@ doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
 heading = "0. The Edition 1 milestone (owner, 1 December 2026)"
 why = """approved docs-rot cleanup (20 Dec 2026): §0 moved into docs/curated-edition-design.md §16;
   the archived file keeps §§1–10 only."""
+
+
+[[allow]]
+doc = "docs/harness/LANDING.md"
+heading = "What a PR run's land-check compares against"
+why = """owner ruling (21 Dec): push runs now use the same last landed land-suite receipt as PR runs,
+  so the section was retitled "What a land-check run compares against"; its facts and links stay."""

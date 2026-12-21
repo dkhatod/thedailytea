@@ -210,7 +210,8 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         when=(
             "in CI on every pull request and push (verify.yml's `Landing floor` step, BASE = "
-            "the PR base sha or the push's `before` sha), and locally before merging with "
+            "the last landed land-suite receipt, or the PR base / push `before` sha when none), "
+            "and locally before merging with "
             "BASE=<the sha this lane started from>"
         ),
         sha="9b6d5adb5",
