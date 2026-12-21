@@ -554,7 +554,8 @@
     "where"
    ],
    "importers": [
-    "scripts/context_budget.py"
+    "scripts/context_budget.py",
+    "scripts/rederive_docs.py"
    ],
    "ir": [
     "collected",
