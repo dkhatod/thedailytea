@@ -17,8 +17,9 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import pytest
 
@@ -47,9 +48,12 @@ def _baselines() -> dict[str, Any]:
     return cast(dict[str, Any], loaded["byte_baselines"])
 
 
-def _run(script: str, *args: str, cwd: Path = ROOT) -> proc.Ran:
+_READ_ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+
+
+def _run(script: str, *args: str, cwd: Path = ROOT, env: dict[str, str] | None = None) -> proc.Ran:
     """One real command, so the bytes compared are the bytes a lane's `make view` prints."""
-    return proc.run([sys.executable, script, *args], cwd=cwd, timeout=180)
+    return proc.run([sys.executable, script, *args], cwd=cwd, env=env, timeout=180)
 
 
 _RECORDER = """
@@ -72,6 +76,7 @@ def _recorded_run(
 ) -> tuple[proc.Ran, list[str]]:
     env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
     env["TD_VIEW_IMPORT_PROBE"] = str(probe)
+    env["GIT_OPTIONAL_LOCKS"] = "0"
     ran = proc.run(
         [sys.executable, "-B", "-c", _RECORDER, script, *args], cwd=cwd, env=env, timeout=180
     )
@@ -89,26 +94,75 @@ def _clean_tip_audit_page(stdout: str) -> bool:
     )
 
 
+class CensusBrief(NamedTuple):
+    """Real `view census` (recorded, with its imports) and `explain`'s brief."""
+
+    got: proc.Ran
+    loaded: list[str]
+    want: proc.Ran
+
+
+class CensusFull(NamedTuple):
+    """Real `view census --full` and `explain --map`."""
+
+    got: proc.Ran
+    want: proc.Ran
+
+
+class CleanWalls(NamedTuple):
+    """Real `view walls` (recorded), `tip_audit`, and `view walls --json` on one unchanged tree."""
+
+    page: proc.Ran
+    loaded: list[str]
+    tip: proc.Ran
+    rows: proc.Ran
+
+
+@pytest.fixture(scope="module")
+def census_brief(tmp_path_factory: pytest.TempPathFactory) -> CensusBrief:
+    probe = tmp_path_factory.mktemp("view-census") / "census.json"
+    got, loaded = _recorded_run(probe, "scripts/view.py", "census")
+    return CensusBrief(got, loaded, _run("scripts/explain.py"))
+
+
+@pytest.fixture(scope="module")
+def census_full() -> CensusFull:
+    return CensusFull(
+        _run("scripts/view.py", "census", "--full"), _run("scripts/explain.py", "--map")
+    )
+
+
+@pytest.fixture(scope="module")
+def clean_walls(tmp_path_factory: pytest.TempPathFactory) -> CleanWalls:
+    probe = tmp_path_factory.mktemp("view-walls") / "walls.json"
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        page_job = pool.submit(_recorded_run, probe, "scripts/view.py", "walls")
+        tip_job = pool.submit(_run, "scripts/tip_audit.py", env=_READ_ENV)
+        rows_job = pool.submit(_run, "scripts/view.py", "walls", "--json", env=_READ_ENV)
+        page, loaded = page_job.result()
+        tip, rows = tip_job.result(), rows_job.result()
+    return CleanWalls(page, loaded, tip, rows)
+
+
 # --- the census view: explain's brief and map, byte for byte --------------------------------
 
 
-def test_census_brief_is_explain_brief_byte_for_byte() -> None:
+def test_census_brief_is_explain_brief_byte_for_byte(census_brief: CensusBrief) -> None:
     """`make view ARGS=census` is `make explain`'s default page, down to the last byte."""
-    got, want = _run("scripts/view.py", "census"), _run("scripts/explain.py")
+    got, want = census_brief.got, census_brief.want
     assert got.code == want.code == 0, (got.stderr, want.stderr)
     assert got.stdout == want.stdout
 
 
-def test_census_full_is_explain_map_byte_for_byte() -> None:
+def test_census_full_is_explain_map_byte_for_byte(census_full: CensusFull) -> None:
     """`make view ARGS="census --full"` is `make explain ARGS=--map`, byte for byte."""
-    got = _run("scripts/view.py", "census", "--full")
-    want = _run("scripts/explain.py", "--map")
+    got, want = census_full.got, census_full.want
     assert got.code == want.code == 0, (got.stderr, want.stderr)
     assert got.stdout == want.stdout
 
 
-def test_census_cli_does_not_load_walls_or_failures_owners(tmp_path: Path) -> None:
-    ran, loaded = _recorded_run(tmp_path / "census.json", "scripts/view.py", "census")
+def test_census_cli_does_not_load_walls_or_failures_owners(census_brief: CensusBrief) -> None:
+    ran, loaded = census_brief.got, census_brief.loaded
     assert ran.code == 0, ran.stderr
     assert ran.stdout != ""
     assert ran.stderr == ""
@@ -117,18 +171,22 @@ def test_census_cli_does_not_load_walls_or_failures_owners(tmp_path: Path) -> No
     assert "escapes" not in loaded
 
 
-def test_map_and_brief_spellings_are_accepted_aliases() -> None:
+def test_map_and_brief_spellings_are_accepted_aliases(
+    census_brief: CensusBrief, census_full: CensusFull
+) -> None:
     """`--map` is `--full`'s alias and `--brief` is the default's no-op spelling (design §5)."""
-    brief, full = _run("scripts/explain.py"), _run("scripts/explain.py", "--map")
+    brief, full = census_brief.want, census_full.want
     assert _run("scripts/view.py", "census", "--brief").stdout == brief.stdout
     assert _run("scripts/view.py", "census", "--map").stdout == full.stdout
 
 
-def test_census_bytes_equal_the_recorded_baselines() -> None:
+def test_census_bytes_equal_the_recorded_baselines(
+    census_brief: CensusBrief, census_full: CensusFull
+) -> None:
     """The brief and the map are pinned to `evidence/projection/census.json`, re-derived live."""
     base = _baselines()
-    brief = _run("scripts/view.py", "census").stdout.encode("utf-8")
-    full = _run("scripts/view.py", "census", "--full").stdout.encode("utf-8")
+    brief = census_brief.got.stdout.encode("utf-8")
+    full = census_full.got.stdout.encode("utf-8")
     row = view.BY_NAME["census"]
     assert len(brief) == base["explain brief"], "census brief drifted from the census baseline"
     assert len(full) == base["explain map"] == row.full_budget_bytes, (
@@ -152,19 +210,18 @@ def test_a_drifted_page_reds_the_byte_comparison(monkeypatch: pytest.MonkeyPatch
 # --- the walls view: tip-audit's page, byte for byte ------------------------------------------
 
 
-def test_walls_page_is_tip_audit_page_byte_for_byte(tmp_path: Path) -> None:
+def test_walls_page_is_tip_audit_page_byte_for_byte(clean_walls: CleanWalls) -> None:
     """`make view ARGS=walls` is `make tip-audit`'s page and exit code, whatever the tree state."""
-    got, loaded = _recorded_run(tmp_path / "walls.json", "scripts/view.py", "walls")
-    want = _run("scripts/tip_audit.py")
+    got, loaded, want = clean_walls.page, clean_walls.loaded, clean_walls.tip
     assert "tip_audit" in loaded
     assert got.stdout == want.stdout
     assert got.code == want.code
 
 
-def test_walls_clean_page_equals_the_recorded_baseline() -> None:
+def test_walls_clean_page_equals_the_recorded_baseline(clean_walls: CleanWalls) -> None:
     """Clean tree with fresh certificates: the pinned 413 B and the derived check count."""
     base = _baselines()
-    got = _run("scripts/view.py", "walls")
+    got = clean_walls.page
     checks = int(base["tip-audit checks"])
     # The page's denominator is the recorded clean-tree count plus one `sha` red per wall whose
     # certificate is not ok (`certs`), so the pin is checked on *any* tree, a lane's dirty one
@@ -195,13 +252,16 @@ def test_walls_clean_page_equals_the_recorded_baseline() -> None:
 
 
 @pytest.mark.parametrize("name", sorted(view.BY_NAME))
-def test_json_is_valid_jsonl_one_object_per_row(name: str) -> None:
+def test_json_is_valid_jsonl_one_object_per_row(name: str, request: pytest.FixtureRequest) -> None:
     """`--json` prints the rows as data: one parseable object per line, stable keys."""
-    ran = _run("scripts/view.py", name, "--json")
     # Only `walls` stands in for tip-audit and carries its exit code; `census` and `failures`
     # exit 0 when they can read their rows, whatever reds the audit itself reports (a stale
     # receipt must not make this row test un-greenable, or `land-suite` could never write one).
-    want = _run("scripts/tip_audit.py").code if name == "walls" else 0
+    if name == "walls":
+        clean = cast(CleanWalls, request.getfixturevalue("clean_walls"))
+        ran, want = clean.rows, clean.tip.code
+    else:
+        ran, want = _run("scripts/view.py", name, "--json"), 0
     assert ran.code == want, ran.stderr
     lines = ran.stdout.splitlines()
     assert lines, f"view {name} --json printed no rows"
@@ -229,8 +289,8 @@ def test_census_rows_are_the_whole_explain_catalogue() -> None:
     )
 
 
-def test_walls_rows_are_the_four_walls() -> None:
-    rows = view.BY_NAME["walls"].query()
+def test_walls_rows_are_the_four_walls(clean_walls: CleanWalls) -> None:
+    rows = [json.loads(line) for line in clean_walls.rows.stdout.splitlines()]
     assert len(rows) == 4
     assert {str(row["wall"]) for row in rows} == {
         "sabotage",
@@ -318,16 +378,22 @@ def test_walls_json_empty_rows_refuse_with_named_stderr(
 # --- refusals: exit 2, absence named ----------------------------------------------------------
 
 
-def test_unknown_view_refuses_with_exit_2() -> None:
-    ran = _run("scripts/view.py", "no-such-view")
-    assert ran.code == 2
-    assert ran.stdout == "", "a refusal must not print a page"
-    assert "no-such-view" in ran.stderr and "census" in ran.stderr
+def test_unknown_view_refuses_with_exit_2(capsys: pytest.CaptureFixture[str]) -> None:
+    code = view.main(["no-such-view"])
+    out = capsys.readouterr()
+    assert code == 2
+    assert out.out == "", "a refusal must not print a page"
+    assert "no-such-view" in out.err and "census" in out.err
 
 
-def test_no_view_and_conflicting_flags_refuse_with_exit_2() -> None:
-    assert _run("scripts/view.py").code == 2
-    assert _run("scripts/view.py", "census", "--full", "--json").code == 2
+def test_no_view_and_conflicting_flags_refuse_with_exit_2(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert view.main([]) == 2
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as stopped:
+        view.main(["census", "--full", "--json"])
+    assert stopped.value.code == 2
 
 
 def test_empty_store_refuses_rather_than_answering_empty(tmp_path: Path, capsys) -> None:
@@ -387,6 +453,31 @@ def test_every_mode_carries_the_tools_exit_code(
     )
 
 
+_CORRUPT_PROBE = """
+import contextlib, io, json, os, sys
+sys.path.insert(0, os.path.join(os.getcwd(), "scripts"))
+import tip_audit
+seen = {}
+real = tip_audit.run_checks
+def spy(root=None):
+    audit = real() if root is None else real(root)
+    seen["audit"] = audit
+    return audit
+tip_audit.run_checks = spy
+buffer = io.StringIO()
+with contextlib.redirect_stdout(buffer):
+    code = tip_audit.main([])
+audit = seen["audit"]
+rows = "".join(
+    json.dumps({"wall": w, "number": n, "sha": s, "state": st, "read": r}, sort_keys=True)
+    + chr(10)
+    for w, n, s, st, r in audit.walls
+)
+with open(os.environ["TD_VIEW_CORRUPT_PROBE"], "w", encoding="utf-8") as fh:
+    json.dump({"code": code, "rows": rows}, fh)
+"""
+
+
 def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code(
     tmp_path: Path,
 ) -> None:
@@ -394,34 +485,36 @@ def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_cod
     with head_tree(tmp_path) as tree:
         stamps = tree / "scripts" / "tip_stamps.json"
         stamps.write_text('{"wall": "not a certificate"}', encoding="utf-8")
-        want = _run("scripts/tip_audit.py", cwd=tree).code
-        got = {
-            mode: _run("scripts/view.py", "walls", *flags, cwd=tree).code
-            for mode, flags in (
-                ("brief", ()),
-                ("full", ("--full",)),
-                ("json", ("--json",)),
-                ("map", ("--map",)),
-            )
+        probe_path = tmp_path / "probe.json"
+        env = {**_READ_ENV, "TD_VIEW_CORRUPT_PROBE": str(probe_path)}
+        modes = {
+            "brief": (),
+            "full": ("--full",),
+            "json": ("--json",),
+            "map": ("--map",),
         }
-        probe = proc.run(
-            [
-                sys.executable,
-                "-c",
-                "import json, sys; sys.path.insert(0, 'scripts'); import tip_audit; "
-                "a = tip_audit.run_checks(); tip_audit.certs(a); "
-                "print(''.join(json.dumps({'wall': w, 'number': n, 'sha': s, 'state': st, "
-                "'read': r}, sort_keys=True) + chr(10) for w, n, s, st, r in a.walls), end='')",
-            ],
-            cwd=tree,
-            timeout=180,
-        )
-        printed = _run("scripts/view.py", "walls", "--json", cwd=tree)
+        jobs: dict[str, list[str]] = {
+            "tip_audit": [sys.executable, "-c", _CORRUPT_PROBE],
+            **{
+                mode: [sys.executable, "scripts/view.py", "walls", *flags]
+                for mode, flags in modes.items()
+            },
+        }
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            pending: dict[str, Future[proc.Ran]] = {
+                name: pool.submit(proc.run, argv, cwd=tree, env=env, timeout=180)
+                for name, argv in jobs.items()
+            }
+            runs = {name: future.result() for name, future in pending.items()}
+        probe = json.loads(probe_path.read_text(encoding="utf-8"))
+        want = probe["code"]
+        got = {mode: runs[mode].code for mode in modes}
+        printed = runs["json"]
     assert want != 0, "a corrupt certificate must red tip_audit, or this parity proves nothing"
     assert set(got.values()) == {want}, f"view dropped tip_audit's exit {want}: {got}"
-    assert probe.code == 0, probe.stderr
+    assert runs["tip_audit"].code == 0, runs["tip_audit"].stderr
     assert printed.code == want
-    assert printed.stdout == probe.stdout
+    assert printed.stdout == probe["rows"]
 
 
 def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
