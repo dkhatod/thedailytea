@@ -10,8 +10,9 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from harness.core import proc  # pyrefly: ignore[missing-import]
 from reachable import pass_cache  # pyrefly: ignore[missing-import]
+
+from harness.core import proc  # pyrefly: ignore[missing-import]
 
 
 def step(
