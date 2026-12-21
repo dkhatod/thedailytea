@@ -14,6 +14,15 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def reachable(sha: str, root: Path = ROOT) -> bool:
+    """Whether `sha` is a commit reachable from `HEAD` -- an ancestor, not a dangling object."""
+    return bool(sha) and proc.run(
+        ["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=root, timeout=60
+    ).code == 0
+
 
 def signal(root: Path | None = None) -> int:
     """The cheap pre-push signal: name a stale wall stamp, the moved input and the file to commit.

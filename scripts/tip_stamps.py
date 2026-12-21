@@ -1,11 +1,8 @@
 """The certificate ceremony: where a wall's reading is recorded, and the one verb that takes it.
 
-`tip_audit.py` answers one question -- *is each wall's certificate true at this tree* -- and its
-`STALE` red used to end with a four-step recipe a lane had to remember (`make sabotage`,
-`make parameter-proofs`, `make scenarios`, `make verify-fast`) and then `--record`. One of those
-four no
-lane may run, and under pressure the `--record` arrives alone, which is worse than no check at all:
-it signs a certificate for a wall nobody re-read here. This module is the other half of that pair.
+`tip_audit.py` asks whether each wall's certificate is true at this tree; its `STALE` red used
+to end with a four-step recipe and `--record`. One of those steps no lane may run, and `--record`
+alone signs a certificate for a wall nobody re-read here -- this module is the other half.
 
 **What it owns, one fact each.**
 
@@ -17,37 +14,34 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   did not move keeps its older sha -- unless that reading was red at another tree, which a run
   re-reading the wall here replaces -- and `only` narrows the write further, to the walls a caller
   actually ran.
-- `refresh` -- the remedy as one verb. It says which walls are stale and what each cost the last
-  time it was read, runs exactly their own commands, and signs the ones that *reported*: a wall
-  whose run printed its own verdict is signed `state: red` or `green`, and a run that printed none
-  -- a crash, a timeout, a usage error -- signs nothing and keeps its old certificate byte for
-  byte. Signing happens after the loop and never inside it, so a partial refresh cannot sign for a
-  wall it did not read. It is safe to cancel and single-flight: the owner file in the git dir
-  refuses a second live refresh, each wall command runs in its own process group which is stopped
-  (SIGTERM, short grace, SIGKILL) on signal, timeout, KeyboardInterrupt or exception, and nothing
-  is signed when HEAD or the tracked worktree moved while the walls ran. `--refresh --detach`
-  starts the same run in a new session and prints the log path under the git dir.
+- `refresh` -- the remedy as one verb. It says which walls are stale and what each cost, runs
+  exactly their own commands, and signs the ones that *reported*: `state: red` or `green`; a
+  crash, timeout or usage error signs nothing and keeps its old certificate byte for byte.
+  Signing happens after the loop, never inside it, so a partial refresh cannot sign for a wall it
+  did not read. Single-flight and cancel-safe: the owner file in the git dir refuses a second live
+  refresh, each wall command runs in its own process group stopped (SIGTERM, short grace, SIGKILL)
+  on signal, timeout, KeyboardInterrupt or exception, and nothing is signed when HEAD or the
+  tracked worktree moved while the walls ran. `--refresh --detach` starts the same run in a new
+  session and prints the log path under the git dir.
 - `current` / `clause` -- whether one certificate is true at this tree and the sentence that
-  says why not: its inputs match `HEAD` *and* its `sha` names a commit whose tree has the recorded
-  digest. `tip_audit.walls` and `tip_audit.certs` read these, so a hand-edited `sha` is a red.
+  says why not: its inputs match `HEAD` *and* its `sha` is an ancestor of `HEAD` whose tree has
+  the recorded digest. `tip_audit.walls` and `tip_audit.certs` read these, so a dangling or
+  hand-edited `sha` is a red.
 - `signal` -- the cheap pre-push signal (`--signal`): it reads the certificate **at `HEAD`** and
-  reds when `HEAD`'s stamp is stale (a wall input moved in the branch's commits, or a refresh was
-  left uncommitted) -- naming the wall, the moved input and `scripts/tip_stamps.json` to commit.
-  It only reads; a hand signature may not clear what it names.
+  reds when `HEAD`'s stamp is stale (an input moved, or a refresh was left uncommitted), naming the
+  wall, the moved input and `scripts/tip_stamps.json` to commit; it only reads.
 - `main` -- `--record`, `--refresh` (with `--detach`) and `--signal`. The audit's own page stays in
   `tip_audit.py`, which delegates the writing modes here so that a documented
   `make tip-audit ARGS=--record` keeps working.
 
-**The import runs one way, and `tip_audit` is upstream.** A wall's command, its declared inputs,
-its digest and its staleness are the audit's vocabulary (`WALLS`, `wall_paths`, `inputs_digest`,
-`walls`), so this module never re-derives what a wall is. It imports `tip_audit` inside the two
-functions that need the table and not at module load: the audit imports *this* module to read the
-certificate it grades, so a module-level import here would be a cycle, and the direction keeps the
-verb a lane types from pulling the audit's page into its own startup.
+**The import runs one way, and `tip_audit` is upstream.** A wall's command, inputs, digest and
+staleness are the audit's vocabulary (`WALLS`, `wall_paths`, `inputs_digest`, `walls`), so this
+module never re-derives what a wall is. `tip_audit` is imported inside the functions that need the
+table, not at module load: the audit imports *this* module to read the certificate it grades, so a
+module-level import would be a cycle.
 
-Why a file at all, and why a reading is signed by a human's `--record` rather than by a run: see
-`tip_audit.py`'s docstring. In short, on 15 Dec four walls were quoted as current for three hours
-while each was green at its own sha, and a printed warning is what a manager scrolls past.
+Why a file at all, and why a reading is signed by `--record` rather than by a run: see
+`tip_audit.py`'s docstring; a printed warning is what a manager scrolls past.
 """
 
 from __future__ import annotations
@@ -70,7 +64,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import wall_process  # noqa: E402  # pyrefly: ignore[missing-import]
-from tip_signal import signal  # noqa: E402  # pyrefly: ignore[missing-import]
+from tip_signal import reachable, signal  # noqa: E402  # pyrefly: ignore[missing-import]
 
 if TYPE_CHECKING:  # the audit is imported at call time, so its name is needed only here
     import tip_audit
@@ -130,17 +124,17 @@ def at_ref(root: Path = ROOT, ref: str = "HEAD") -> dict[str, dict[str, str]]:
 def current(stamp: Mapping[str, str], paths: tuple[str, ...], root: Path = ROOT) -> bool:
     """Whether one certificate is true at this tree: inputs match `HEAD` and its sha names them.
 
-    Two questions, because the digest alone was blind to a hand-edited `sha`: `tip_audit` compared
-    the recorded `inputs` with `HEAD`'s tree, so swapping `sha` for any other value still printed
-    `ok` (the review's probe, 17 Dec). The second read asks `git ls-tree` at the stamp's own `sha`,
-    so a sha that names another tree, or no commit in this checkout, cannot keep the certificate.
+    The digest alone was blind to a hand-edited `sha`; the second read asks `git ls-tree` at the
+    stamp's own `sha`, and the sha must be an ancestor of `HEAD` so an object only a local
+    clone holds (a dangling pre-rebase commit) cannot keep the certificate.
     """
     import tip_audit
 
     recorded = str(stamp.get("inputs") or "")
+    sha = str(stamp.get("sha") or "")
     if not recorded or tip_audit.inputs_digest(paths, root) != recorded:
         return False
-    return tip_audit.inputs_digest(paths, root, str(stamp.get("sha") or "")) == recorded
+    return reachable(sha, root) and tip_audit.inputs_digest(paths, root, sha) == recorded
 
 
 def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | None:
@@ -164,16 +158,20 @@ def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | N
 def clause(stamp: Mapping[str, str], sha: str, paths: tuple[str, ...], root: Path = ROOT) -> str:
     """The accusation against a certificate that did not hold: moved inputs, or a lying sha.
 
-    `tip_audit.certs` prints this after the wall's stamp sha and `HEAD`. Order is the point: a
-    recorded input set that still matches `HEAD` can only mean the `sha` names no commit whose tree
-    carries it, which is the hand-edited provenance the audit could not see; otherwise the inputs
-    themselves moved and the sentence quantifies how many of how many, naming the first few.
+    `tip_audit.certs` prints this after the wall's stamp sha and `HEAD`. A sha that resolves locally
+    is refused when it is not reachable from `HEAD`; a digest match with a reachable sha names
+    another tree; otherwise the inputs moved, quantified and naming the first few.
     """
     import tip_audit
 
     recorded = str(stamp.get("inputs") or "")
+    named = tip_audit.git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root)
+    if named and not reachable(sha, root):
+        return (
+            f"its sha {sha} is not reachable from HEAD (a dangling or non-ancestor commit), so "
+            f"the recorded {recorded or '(none)'} were not read here"
+        )
     if tip_audit.inputs_digest(paths, root) == recorded:
-        named = tip_audit.git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root)
         if not named:
             return (
                 f"its sha {sha or '(none)'} names no commit in this checkout, so the recorded "
@@ -304,9 +302,9 @@ def record(
     A dirty tree is a refusal (2): the stamp names a commit, and a checkout mid-edit is not one.
     What the file asserts is that somebody read the wall here -- true or red, `make sabotage`'s
     own verdict stays the wall's -- so the next tree that moves an input has to read it again.
-    A wall whose inputs did *not* move keeps its older reading: `--record` may never upgrade a
-    certificate nobody re-read, which would let one lane's re-read sign for the other three. The
-    exception is a red reading taken at another tree: it is evidence about that tree, so a run
+    A wall whose inputs did *not* move keeps its older reading only when that sha is reachable from
+    `HEAD`; `--record` may never upgrade a certificate nobody re-read, which would let one lane's
+    re-read sign for the other three. The exception is a red reading taken at another tree: a run
     that re-read the wall here replaces it even when the digest matches.
 
     `only` narrows that further, to the walls a caller actually ran (`refresh` below), so a
@@ -354,7 +352,8 @@ def record(
         # when the digest matches -- a fix outside the declared table cannot move the digest.
         signed = bool(old.get("state"))
         red_elsewhere = old.get("state") == "red" and old.get("sha") != head
-        if old.get("inputs") == digest and (signed or not said) and not (said and red_elsewhere):
+        keep = old.get("inputs") == digest and reachable(str(old.get("sha") or ""), root)
+        if keep and (signed or not said) and not (said and red_elsewhere):
             rows[name] = old
             continue
         stamp = {"sha": head, "inputs": digest}

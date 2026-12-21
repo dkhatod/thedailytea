@@ -111,6 +111,14 @@ def _reader(
     return f"{sys.executable} {script}"
 
 
+def _dangling(root: Path) -> str:
+    """A local commit object with HEAD's tree and no ref: present here, reachable from no branch."""
+    head = tip_audit.git("rev-parse", "HEAD", root=root)
+    sha = tip_audit.git("commit-tree", f"{head}^{{tree}}", "-p", head, "-m", "dangling", root=root)
+    assert sha and tip_audit.git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root)
+    return sha
+
+
 def _stamps(root: Path) -> dict[str, dict[str, str]]:
     """The certificate file as a reader sees it, so an assertion compares the thing itself."""
     return json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]
@@ -490,3 +498,84 @@ def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monk
     assert after["parity"] == before, "a wall nobody read keeps its sha and its measured seconds"
     assert after["sabotage"]["seconds"] == 12.0, after
     assert after["sabotage"]["sha"] != before["sha"], "and the wall that ran is signed here"
+
+# --- a dangling object is not provenance: the stamp's sha must be an ancestor of HEAD ----------
+def test_current_requires_an_ancestor_and_rejects_local_unreachable_objects(tmp_path, monkeypatch) -> None:
+    """The CI root cause: a rewritten pre-rebase sha exists locally but is not in HEAD's history."""
+    root = _repo(tmp_path, monkeypatch)
+    paths = tip_audit.wall_paths(tip_audit.WALLS[0], root)
+    first = tip_audit.git("rev-parse", "--short=9", "HEAD", root=root)
+    digest = tip_audit.inputs_digest(paths, root)
+    (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "an unrelated commit")
+    stamp = {"sha": first, "inputs": digest, "state": "green"}
+    assert tip_stamps.current(stamp, paths, root) is True, "an ancestor still certifies the tree"
+
+    dangling = _dangling(root)
+    assert tip_audit.inputs_digest(paths, root, dangling) == digest, "local object, same tree"
+    short = tip_audit.git("rev-parse", "--short=9", dangling, root=root)
+    assert tip_stamps.current({**stamp, "sha": short}, paths, root) is False
+    assert "not reachable from HEAD" in tip_stamps.clause({**stamp, "sha": short}, short, paths, root)
+    tip_audit.git("update-ref", "refs/heads/side", dangling, root=root)
+    assert tip_stamps.current({**stamp, "sha": short}, paths, root) is False, (
+        "a sibling branch commit is not an ancestor of HEAD either"
+    )
+
+
+def test_record_and_refresh_do_not_keep_or_sign_a_dangling_sha(tmp_path, monkeypatch) -> None:
+    """Keep-old must reject a dangling sha, and refresh must sign a reachable HEAD."""
+    root = _repo(tmp_path, monkeypatch)
+    paths = tip_audit.wall_paths(tip_audit.WALLS[0], root)
+    assert _sign(root) == 0
+    _commit(root, "the certificate at the first commit")
+    dangling = _dangling(root)
+    table = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))
+    table["wall"]["sabotage"]["sha"] = tip_audit.git(
+        "rev-parse", "--short=9", dangling, root=root
+    )
+    (root / "tip_stamps.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
+    _commit(root, "the certificate now names a dangling local object")
+    assert tip_stamps.current(_stamps(root)["sabotage"], paths, root) is False
+
+    assert tip_stamps.record(root, states={"sabotage": "green"}) == 0
+    rewritten = _stamps(root)["sabotage"]
+    assert rewritten["sha"] == tip_audit.git("rev-parse", "--short", "HEAD", root=root), rewritten
+    assert rewritten["state"] == "green", rewritten
+    assert tip_stamps.current(rewritten, paths, root) is True
+
+    dangling = _dangling(root)
+    table = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))
+    table["wall"]["sabotage"]["sha"] = tip_audit.git(
+        "rev-parse", "--short=9", dangling, root=root
+    )
+    (root / "tip_stamps.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
+    _commit(root, "dangling again, now for refresh")
+    _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage")))
+    assert tip_stamps.refresh(root) == 0
+    refreshed = _stamps(root)["sabotage"]
+    assert refreshed["sha"] == tip_audit.git("rev-parse", "--short", "HEAD", root=root), refreshed
+    assert refreshed["state"] == "green", refreshed
+    assert tip_stamps.current(refreshed, paths, root) is True
+    assert "sabotage" in (root.parent / "ran.log").read_text(encoding="utf-8"), "it re-read"
+
+
+def test_the_tip_signal_reds_on_a_dangling_sha_and_names_it_unreachable(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """The exact pre-push signal names the dangling sha and refuses to call the stamp current."""
+    root = _repo(tmp_path, monkeypatch)
+    assert _sign(root) == 0
+    _commit(root, "the certificate at the first commit")
+    dangling = _dangling(root)
+    table = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))
+    table["wall"]["sabotage"]["sha"] = tip_audit.git(
+        "rev-parse", "--short=9", dangling, root=root
+    )
+    (root / "tip_stamps.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
+    _commit(root, "the certificate names a dangling local object")
+
+    assert tip_stamps.signal(root) == 1
+    out = capsys.readouterr().out
+    assert "wall-signal: RED" in out and "1 wall(s) need a fresh certificate" in out, out
+    assert "sabotage" in out and "not reachable from HEAD" in out, out
+    assert any("not reachable from HEAD" in line for line in _verdict(root)), _verdict(root)
