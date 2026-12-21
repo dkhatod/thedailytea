@@ -95,6 +95,25 @@ _STAMP_SKIP = frozenset(
 )
 
 
+def pass_cache() -> None:
+    """Give this pass's children one shared scan cache (fingerprint-keyed, atexit-cleaned).
+
+    A rederive pass runs six writer processes, census, then reachability in the parent; three judge
+    the same tree with the same inputs. One env directory lets each result be computed once and
+    reused while the content stat/HEAD fingerprint is unchanged (any edit, commit or generator write
+    is a new key). No file survives this process: atexit removes the directory.
+    """
+    import atexit
+    import shutil
+    import tempfile
+
+    if os.environ.get("TDT_PASS_CACHE_DIR"):
+        return
+    directory = tempfile.mkdtemp(prefix="tdt-rederive-pass-")
+    os.environ["TDT_PASS_CACHE_DIR"] = directory
+    atexit.register(shutil.rmtree, directory, True)
+
+
 def _pass_cache_path(base: Path, entry_targets: Iterable[str] | None) -> Path | None:
     """File for a judged result shared inside one pass (env `TDT_PASS_CACHE_DIR`), else None.
 
