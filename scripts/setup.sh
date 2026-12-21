@@ -10,9 +10,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 have_uv() {
-  command -v uv >/dev/null 2>&1
-  # The uv installer writes to these without updating the current shell's PATH.
-  [ -x "$HOME/.local/bin/uv" ] || [ -x "$HOME/.cargo/bin/uv" ]
+  command -v uv >/dev/null 2>&1 ||
+    # The uv installer writes to these without updating the current shell's PATH.
+    [ -x "$HOME/.local/bin/uv" ] ||
+    [ -x "$HOME/.cargo/bin/uv" ]
 }
 
 if ! have_uv; then
@@ -27,6 +28,17 @@ if ! have_uv; then
   fi
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
   echo "uv installed ($(command -v uv))"
+fi
+
+# --check is report-only: run under a Python already present, never let `uv run`
+# create a .venv as a side effect of a health check.
+if [ "${1:-}" = "--check" ]; then
+  if [ -x "$ROOT/.venv/bin/python" ]; then
+    exec "$ROOT/.venv/bin/python" "$ROOT/scripts/setup.py" "$@"
+  fi
+  if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    exec python3 "$ROOT/scripts/setup.py" "$@"
+  fi
 fi
 
 exec uv run python "$ROOT/scripts/setup.py" "$@"

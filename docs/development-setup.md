@@ -24,10 +24,12 @@ It asks two questions — where the app connects, and where the disposable test
 suite connects — then installs the pinned Python, syncs dependencies, creates
 `.env` with a generated `SECRETS_KEY`, brings up whatever you asked for, and
 **verifies** by running the test suite and the architecture contracts. It is
-safe to re-run, so it doubles as a health check:
+safe to re-run, so it doubles as a health check. `make setup-check` reports
+missing Python/frontend dependencies and `.env` with the exact fix command,
+exits 1 when any is missing, and changes nothing:
 
 ```bash
-make setup-check      # report what is missing, change nothing
+make setup-check      # report missing deps and .env with exact fixes; no changes
 ```
 
 A piped or agent-driven run never blocks on stdin. Answer with flags instead:

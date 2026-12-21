@@ -20,6 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.core import proc  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # pyrefly: ignore[missing-import]
 
+from scripts.probes import setup_readiness  # pyrefly: ignore[missing-import]
+
 INCLUDE = ".worktreeinclude"
 TREE_TIMEOUT_S = 300.0
 Runner = Callable[..., Ran]
@@ -51,10 +53,7 @@ def copy_entries(tree: Path, source: Path) -> tuple[str, ...]:
     for name in missing(tree, source):
         src, dst = source / name, tree / name
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_dir():
-            shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
-        else:
-            shutil.copy2(src, dst)
+        setup_readiness.place_entry(src, dst)
         placed.append(name)
     return tuple(placed)
 
