@@ -31,11 +31,10 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO))
 
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-
 import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_edges  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_graph  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _tree(root: Path, modules: dict[str, str], recipes: str = "", pins: dict | None = None) -> Path:
