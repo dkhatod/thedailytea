@@ -371,9 +371,6 @@ VERBS: tuple[Row, ...] = (
 #: line appears by itself and the row is **stale** — `test_the_unlanded_list_only_holds_targets_
 #: this_tree_lacks` reds, because a declaration that outlives its truth is how a live verb gets
 #: hidden for a month.
-#:
-#: Empty: the mechanism stays, proved by injection, so the next unlanded verb is honoured
-#: instead of printed.
 UNLANDED: dict[str, str] = {}
 
 #: The ref a hint must be true of. `make` exports a command-line variable into the recipe, so

@@ -328,7 +328,6 @@ def test_a_captured_artefact_without_a_sha_is_refused_by_name(tmp_path: Path) ->
     assert not cell.measured and "no sha" in cell.why, cell.why
 
 
-# --- interviews: the local qualitative file -------------------------------------------------
 def test_interviews_split_evidenced_from_unevidenced(tmp_path: Path) -> None:
     path = tmp_path / facts.INTERVIEWS
     path.parent.mkdir(parents=True)

@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/ scripts/explain.py scripts/cost.py scripts/defect_replay.py
-verified: 2026-12-20
+verified: 2026-12-21
 ---
 
 # The Daily Tea harness

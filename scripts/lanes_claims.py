@@ -280,7 +280,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
         # Stored, not recomputed: the routing is the trial's intervention, and a reader who
         # recomputes it gets today's table rather than the one this lane was handed. A widened
         # claim recomputes it for the widened set, because the promise is about the files it
-        # holds now. Additive: a record without it has no stored route.
+        # holds now. Additive: a record without it reads `unknown`, never `no match`.
         "routed": routed_verbs(paths),
     }
     directory.mkdir(parents=True, exist_ok=True)

@@ -510,7 +510,7 @@
     "claim_kit": {
       "role": "library",
       "owner": "harness",
-      "lines": 580,
+      "lines": 577,
       "callers": {
         "make": [],
         "scripts": [
@@ -4819,7 +4819,7 @@
     "vocab": {
       "role": "gate",
       "owner": "docs",
-      "lines": 525,
+      "lines": 518,
       "callers": {
         "make": [
           "verify-docs",
