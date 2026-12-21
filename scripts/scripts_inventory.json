@@ -1323,7 +1323,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 429,
+      "lines": 430,
       "callers": {
         "make": [],
         "scripts": [
@@ -1339,7 +1339,7 @@
         "state": "live",
         "via": "import from scripts/explain_gates.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "explain_gate_selfaudit": {
       "role": "library",
@@ -2380,7 +2380,7 @@
     "land_floor": {
       "role": "library",
       "owner": "landing",
-      "lines": 72,
+      "lines": 78,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2388,7 +2388,9 @@
           "scripts/tests/test_land_floor.py"
         ],
         "docs": [
-          "docs/harness/LANDING.md"
+          "docs/harness/HOWTO-tooling.md",
+          "docs/harness/LANDING.md",
+          "docs/testing-and-deployment.md"
         ],
         "ci": [
           ".github/workflows/verify.yml"
@@ -2400,7 +2402,7 @@
         "state": "live",
         "via": ".github/workflows/verify.yml"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "land_gate": {
       "role": "gate",
@@ -5679,7 +5681,7 @@
         "state": "live",
         "via": "make view"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "vocab": {
       "role": "gate",

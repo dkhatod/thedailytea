@@ -1,11 +1,13 @@
-"""Which base a PR run's landing floor compares against: the last landed floor, not `main`.
+"""Which base a landing floor compares against: the last landed floor, not `main` or a push before.
 
-Owner ruling (18 Dec), measured on PR #129 at `746ebe584`: the PR's `make land-check` ran with
-`github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on `check_comments` with
-"8 389 unmarked comment(s) added since db5085eb" — comments across the 4 086 commits from `main`
-that predate the why-marker rule. The land-77 receipt `8b4a44baa` is the last landed floor of the
-same tree and is green. Every case builds a real git repository in `tmp_path` and asks the one
-owner, `scripts/land_floor.py`.
+Owner rulings (18 Dec for PR runs, 21 Dec for push runs): PR #129 at `746ebe584` ran
+`make land-check` with `github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on
+`check_comments` with "8 389 unmarked comment(s) added since db5085eb" — comments across the 4 086
+commits from `main` that predate the why-marker rule; the land-77 receipt `8b4a44baa` is the last
+landed floor of the same tree and is green. Main push run 50850064662 used its before sha
+`a66d9d7d5` and reported 7,973 unmarked comments added since it while the tree equalled green
+`2765`. Every case builds a real git repository in `tmp_path` and asks the one owner,
+`scripts/land_floor.py`.
 
 The walls receipt is the trap this file pins: `chore(receipt): walls green at this tree` sits
 between two land-suite receipts on this tree (`fc47ac0f1` above `8b4a44baa`), so a loose
@@ -148,12 +150,47 @@ def test_a_git_error_falls_back_to_the_pr_base_like_no_receipt(repo: Path) -> No
     assert "no land-suite receipt" in line, line
 
 
-def test_a_push_run_keeps_its_before_sha(repo: Path) -> None:
+def test_a_push_run_compares_with_the_last_landed_receipt(repo: Path) -> None:
     _receipt(repo, "land-77")
-    _receipt(repo, "land-78")
+    floor = _receipt(repo, "land-78")
+    _work(repo, "the merged push head")
     base, line = land_floor.resolve(BEFORE, "", root=repo)
-    assert base == BEFORE, "a push run compares with the previous push, never with a receipt"
-    assert line == f"land-check base: {BEFORE} (push run: the before sha)", line
+    assert base == floor, "a push run compares with the last landed floor, not its before sha"
+    assert line == (
+        f"land-check base: {floor} (last landed floor; "
+        f"push before {BEFORE} reserved for the seam gate)"
+    ), line
+
+
+def test_a_push_run_without_a_receipt_falls_back_to_its_before_sha(repo: Path) -> None:
+    _work(repo, "a push with no land-suite receipt")
+    base, line = land_floor.resolve(BEFORE, "", root=repo)
+    assert base == BEFORE, "with no receipt before HEAD the push before sha is the only base left"
+    assert line == (
+        f"land-check base: {BEFORE} (no land-suite receipt before HEAD, push before sha fallback)"
+    ), line
+
+
+def test_a_shallow_push_clone_falls_back_to_its_before_sha(repo: Path, tmp_path: Path) -> None:
+    _receipt(repo, "land-77")
+    _work(repo, "the merged push head")
+    clone = tmp_path / "shallow"
+    ran = proc.run(
+        ("git", "clone", "-q", "--depth", "1", repo.as_uri(), str(clone)),
+        cwd=tmp_path,
+        timeout=60,
+    )
+    assert ran.code == 0, ran.stderr
+    base, line = land_floor.resolve(BEFORE, "", root=clone)
+    assert base == BEFORE, "depth-1 reaches no receipt; the push before sha is the fallback"
+    assert "no land-suite receipt" in line and "push before sha fallback" in line, line
+
+
+def test_a_git_error_on_a_push_falls_back_to_its_before_sha(repo: Path) -> None:
+    _receipt(repo, "land-77")
+    base, line = land_floor.resolve(BEFORE, "", head="no-such-ref", root=repo)
+    assert base == BEFORE, "a failed git log is no receipt, never a guessed base"
+    assert "no land-suite receipt" in line and "push before sha fallback" in line, line
 
 
 def test_the_cli_prints_the_floor_to_stdout_and_the_line_to_stderr(repo: Path) -> None:

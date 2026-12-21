@@ -28,9 +28,11 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   its fixtures and an explicit `xfail(strict=False)` fail the gate, in
   `backend/tests/test_the_suite_can_fail.py`.
 - **CI gates:** the **landing floor verb** first. On every pull request and push the
-  `backend` job runs `make land-check BASE="$COMPARE_BASE"` — the nine floor stages (HEAD-stamp
-  signal, owner tests, parity trio, `check_sizes --changed`, static delta, comment pins,
-  pins re-derived, `tip-audit --require-tip`, corpus-quality), one line each. `COMPARE_BASE` is the seam
+  `backend` job runs `make land-check` with its base from `scripts/land_floor.py` — the nine floor
+  stages (HEAD-stamp signal, owner tests, parity trio, `check_sizes --changed`, static delta,
+  comment pins, pins re-derived, `tip-audit --require-tip`, corpus-quality), one line each.
+  The base is the last landed land-suite receipt, or the PR base / push `before` sha fallback
+  ([floor base](harness/LANDING.md#what-a-land-check-run-compares-against)). `COMPARE_BASE` is the seam
   gate's own expression: the PR base sha for `pull_request`, the push's `before` sha for pushes
   (a new-branch `before` = `0000…` is refused exit 2 NOT MEASURED, never guessed; a force-push's
   old `before` may be absent from a fetch-depth: 0 checkout, which fetches refs and not

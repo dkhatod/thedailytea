@@ -644,16 +644,16 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 728,
-    "markdown_links": 391,
+    "documents": 729,
+    "markdown_links": 393,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
-      "docs/harness": 27,
-      "other": 411
+      "docs/harness": 26,
+      "other": 412
     },
-    "orphan_bytes": 5430393,
+    "orphan_bytes": 5415002,
     "orphan_docs": 582,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
@@ -824,7 +824,6 @@
       "docs/harness/FRAMEWORK.md",
       "docs/harness/HOWTO-change.md",
       "docs/harness/INCREMENTAL.md",
-      "docs/harness/LANDING.md",
       "docs/harness/LANE-RITUAL.md",
       "docs/harness/LAW-QUEUE.md",
       "docs/harness/LIFECYCLE.md",
@@ -1088,6 +1087,7 @@
       "evidence/worklogs/lanes/log-instrument.md",
       "evidence/worklogs/lanes/log-lint-preexisting-1.md",
       "evidence/worklogs/lanes/log-lint-preexisting-2.md",
+      "evidence/worklogs/lanes/main-push-floor-1.md",
       "evidence/worklogs/lanes/merge-heads.md",
       "evidence/worklogs/lanes/merge-resolution-audit-1-pass2.md",
       "evidence/worklogs/lanes/merge-resolution-audit-1.md",
@@ -1239,7 +1239,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 130,
+    "reachable_from_entries": 131,
     "top_inbound": [
       {
         "inbound": 13,

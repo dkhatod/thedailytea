@@ -81,8 +81,8 @@ def test_a_ci_step_calls_the_floor_verb_with_the_last_landed_floor_as_its_base()
         'base="$(uv run python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
     ), (
-        "the floor's base is derived by its one owner, scripts/land_floor.py (a PR's last landed "
-        f"floor; the PR base sha reserved for the seam gate): {_executed(step)}"
+        "the floor's base is derived by its one owner, scripts/land_floor.py (a PR or push run's "
+        f"last landed floor; the PR base sha reserved for the seam gate): {_executed(step)}"
     )
     assert not step.get("continue-on-error"), "a red floor must fail the job"
     compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
