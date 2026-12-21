@@ -132,14 +132,16 @@ def test_the_floor_recipe_and_its_sizes_stage_are_where_the_workflow_points() ->
     )
 
 
-def test_the_merge_candidate_runs_the_floor_full_suite_and_uploads_the_receipt() -> None:
+def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> None:
     workflow = _workflow()
     job = (workflow.get("jobs") or {}).get("land-suite")
-    assert job, "verify.yml has no land-suite job: the floor's full suite runs in no workflow"
+    assert job, "verify.yml has no optional land-suite truth job"
     condition = str(job.get("if") or "")
-    assert "github.event_name == 'push'" in condition and "refs/heads/land/" in condition, (
-        f"the full suite is the merge candidate's job only (push to land/**): {condition!r}"
+    assert condition.strip() == "github.event_name == 'workflow_dispatch'", (
+        "land-suite is manual workflow_dispatch truth only, never push/PR and never a landing "
+        f"gate: {condition!r}"
     )
+    assert "push" not in condition and "pull_request" not in condition, condition
     suite_steps = [step for step in job.get("steps") or [] if SUITE_VERB in _executed(step)]
     assert len(suite_steps) == 1 and _executed(suite_steps[0]) == [SUITE_VERB], (
         f"land-suite must be the bare verb `{SUITE_VERB}`: {suite_steps}"

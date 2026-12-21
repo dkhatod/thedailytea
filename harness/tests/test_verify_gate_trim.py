@@ -1,9 +1,10 @@
 """Option A gate trim: one per-change gate and one authoritative full Python suite.
 
-Owner decision 21 Dec 2026: `make verify-changed BASE=<sha>` is the lane/per-change gate;
-`land-check` stays the cheap structural floor including owner-tests=verify-changed; the whole
-Python suite runs once per landing in CI `land-suite` (push `land/**`) only. These assertions
-pin the workflow shape that implements it, against regression back to duplicate backend suites.
+Owner decision 21 Dec 2026: `make verify-changed BASE=<sha>` is the landing/per-change
+gate; `land-check` stays the cheap structural floor including owner-tests=verify-changed; the
+whole Python suite is an optional/manual truth run (`workflow_dispatch` only), never on push or
+pull request and never a landing gate. These assertions pin the workflow shape that implements
+it, against regression back to duplicate backend suites or a push-blocking land-suite.
 """
 
 from __future__ import annotations
@@ -56,10 +57,11 @@ def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> No
         "Seam gate (executable check per touched seam, explicit base)",
     ):
         assert present in section, present
-    # why: land-suite is the one authoritative full-suite job, push land/** only · r12-ci-time
+    # why: land-suite is optional/manual truth only, never push/PR and never blocking landing · r12-receipt
     land_suite = _verify_job("land-suite")
     assert "make land-suite" in land_suite
-    guard = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/land/')"
+    guard = "if: github.event_name == 'workflow_dispatch'"
     assert guard in land_suite
+    assert "refs/heads/land/" not in land_suite
     assert "timeout-minutes: 35" in land_suite
     assert verify.count("- name: Full suite and receipt (make land-suite)") == 1

@@ -969,14 +969,17 @@ walls-refresh:
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
 # GNU Make 3.81 exports a command-line override into the recipe environment as well as
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
-# `verify.yml` calls it on every pull request and push. `make land-suite` is the whole Python
-# suite (every pytest root in `land_suite_config.SUITE_PATHS`) on a clean
-# tree in parallel (`-n auto --dist loadfile -p no:randomly`; `LAND_SUITE_WORKERS=2` caps the width,
-# default `auto`, invalid refuses exit 2), writing `evidence/suite_green.json` `{digest, sha, scope,
-# passed, failed, skipped, xfail, corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps
-# the digest); the receipt is read by tip-audit's `suite green at this tree` check and never
-# re-read by `walls-refresh`, and CI calls it on the merge candidate (push to `land/**`). One
-# script hosts both modes and owns the argv nightly's `scripts/known_reds.py` reuses; the verbs
+# `verify.yml` calls it on every pull request and push; the landing gate is
+# `make verify-changed BASE=<sha>` and `land-check` keeps owner-tests=verify-changed. `make
+# land-suite` is an optional/manual whole Python truth run (every pytest root in
+# `land_suite_config.SUITE_PATHS`) on a clean tree in parallel (`-n auto --dist loadfile -p
+# no:randomly`; `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2),
+# writing `evidence/suite_green.json` `{digest, sha, scope, passed, failed, skipped, xfail,
+# corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the
+# receipt); it is not a landing obligation and no local floor or push/PR CI reads or requires the
+# receipt (verify.yml's land-suite job is workflow_dispatch-only). No check re-reads it and
+# `walls-refresh` never does. One script hosts both modes and owns the argv nightly's
+# `scripts/known_reds.py` reuses; the verbs
 # and gates are unchanged. `make land-corpus` runs the 20 corpus-backed curation-quality files
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).

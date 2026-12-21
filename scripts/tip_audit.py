@@ -14,7 +14,7 @@ whether the four of them still describe the same tree. This is that tool, and it
 cheap: **no proof is re-run** (the mutation wall costs minutes and this costs 0.2 s), because every
 defect above is visible in files the walls read.
 
-Six checks, one verdict each -- red means a certificate in somebody's report is not true here:
+Five checks, one verdict each -- red means a certificate in somebody's report is not true here:
 
 - **anchor** -- a catalogue entry whose `find` no longer occurs in its target proves nothing about
   its guard. `INEFFECTIVE` is the mutation engine's own word for it and it costs a full run to
@@ -42,9 +42,8 @@ Six checks, one verdict each -- red means a certificate in somebody's report is 
   `harness/core/capacity_guard.py`, without bumping `pinned.live`; both it and `lane/piped` graded
   45/45 green because no check here read the ratchet, and the composed tip landed at 281 against a
   pin of 280. A lane that adds a live module without its pin bump is red here, at its own tip.
-- **suite** -- `evidence/suite_green.json`'s digest must equal this tree's `git ls-files -s`
-  (receipt excluded), else red naming `make land-suite`; local digest compare, no wall inputs.
-  It is a digest compare over the tracked tree, so it adds nothing to a wall's input closure.
+
+No full-suite receipt check: verify-changed is the landing gate; land-suite is optional truth.
 
 **One line per wall: `wall · number · sha`** -- the metrology point of the review, and the shape
 the repo already has (`expires` in `evidence/reds.jsonl`, the claim base in
@@ -99,7 +98,6 @@ import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
-from land_check import suite_green  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 class Wall(NamedTuple):
@@ -528,19 +526,21 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
 
 
 def run_checks(root: Path = ROOT) -> Audit:
-    """The six tree checks the walls page grades, before `certs` adds one red per stale wall.
+    """The five tree checks the walls page grades, before `certs` adds one red per stale wall.
 
     One call site for the page (`main`), the view (`view._audit`) and the census writer
     (`checked_count`), so a check added here moves all three and none can count a shorter list.
+    The full-suite receipt is not a check here: `make verify-changed BASE=<sha>` is the landing
+    gate and `make land-suite` stays an optional/manual truth run.
     """
     audit = Audit()
-    for check in (anchors, census, agree, shared, reachability, suite_green):
+    for check in (anchors, census, agree, shared, reachability):
         check(audit, root)
     return audit
 
 
 def checked_count(root: Path = ROOT) -> int:
-    """The walls page's clean-tree denominator: how many findings those six checks record.
+    """The walls page's clean-tree denominator: how many findings those five checks record.
 
     `evidence/projection/census.py` reads this instead of a hand-recorded count, so a new
     sabotage catalogue or parameter-proofs row moves the pin through `rederive.py` instead of

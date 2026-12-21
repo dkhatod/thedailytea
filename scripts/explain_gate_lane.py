@@ -224,14 +224,12 @@ LANE_GATES: tuple[Gate, ...] = (
             "push has `before` = 0000... and is refused by design",
             "a dirty tree reds the pins stage: rederive rewrites a stale pin and names the files "
             "to commit",
-            "a suite red inside tip-audit means the committed receipt is older than this tree: "
-            "run `make land-suite` on a clean tree and commit the receipt",
             "an unattributable diff falls back to the whole `make verify-fast` in the "
             "owner-tests stage and says so",
         ),
         fix=(
             "read the one line of the red stage: its own verb prints the refusal - commit the "
-            "re-derivation or the fresh receipt it names, or pass the sha the lane started from"
+            "re-derivation it names, or pass the sha the lane started from"
         ),
         reproduce="make land-check BASE=9b6d5adb5",
         exits=(
@@ -274,36 +272,35 @@ LANE_GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-land-suite",
         kind="make",
-        decision="carry a suite receipt that certifies this tree's content, or commit a stale one",
+        decision="spend ~18 min on a manual whole-suite truth run, or trust verify-changed for landing",
         proves=(
             "the whole Python suite (`scripts/tests backend/tests harness/tests`) passed on a "
             "clean tree at this content and wrote `evidence/suite_green.json` with `scope` naming "
-            "those three dirs: the digest over `git ls-files -s` minus the receipt itself, so "
-            "committing only the receipt leaves the digest unchanged; `suite_green` refuses a "
-            "narrower scope"
+            "those dirs: the digest over `git ls-files -s` minus the receipt itself; `suite_green` "
+            "refuses a narrower scope"
         ),
         cost=(
             "~18 min of pytest at 4 workers in a fresh clone at floor 8b4a44baa (scripts 718 s, "
-            "backend/harness fast 239 s with TEST_DATABASE_URL, slow 117 s); not a per-PR cost - "
-            "CI runs it on the merge candidate only (the land-suite job, push to `land/**`)"
+            "backend/harness fast 239 s with TEST_DATABASE_URL, slow 117 s); optional/manual only, "
+            "never on pull requests or pushes"
         ),
         when=(
-            "on a clean tree at the commit that must carry a fresh receipt: a lane's last "
-            "commit, and CI's `land-suite` job on a push to `land/**`"
+            "on demand only (manual `workflow_dispatch` in verify.yml), and locally with the "
+            "Makefile whole-suite truth target; never on pull requests or pushes"
         ),
         sha="23033a3bd",
         prevents=(
-            "a receipt certifying a tree that moved: tip-audit's suite check recomputes the "
-            "digest and names the sha the old receipt was read at"
+            "mistaking a committed receipt for a landing gate: the landing gate is "
+            "`make verify-changed BASE=<sha>` and no local floor or by-push workflow reads it"
         ),
         causes=(
             "a dirty tree is refused exit 2 before pytest starts and writes no receipt",
             "a failing suite writes no receipt at all, so a red never leaves a green behind",
-            "the receipt is a tracked file: commit it alone and the digest does not move",
+            "a corpus-present skip refuses the receipt rather than hiding the skip",
         ),
         fix=(
-            "commit your change first, run `make land-suite` on the clean tree, then commit "
-            "evidence/suite_green.json"
+            "commit your change first, run `make land-suite` on the clean tree, then read the "
+            "optional receipt it writes"
         ),
         reproduce="make land-suite",
         exits=(

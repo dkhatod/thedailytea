@@ -105,9 +105,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
-            "per step; it adds no measurement of its own and its receipt check lives in "
-            "tip-audit. CI invokes it (verify.yml's `Landing floor` step): the floor is one verb "
-            "there, not a gate of its own"
+            "per step; it adds no measurement of its own and no suite receipt is required. CI "
+            "invokes it (verify.yml's `Landing floor` step): the floor is one verb there, not a "
+            "gate of its own; the landing gate is verify-changed BASE=<sha>"
         ),
     ),
     NonGate(
@@ -122,10 +122,10 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "at the tree's head sha (`observe affected --record`)"
         ),
         because=(
-            "its exit code is pytest's own and the answer is the receipt it writes, which "
-            "tip-audit's suite check grades; a dirty tree is refused (exit 2) and a failing "
-            "suite writes no receipt, so it is not a fourth verify-* gate. CI invokes it on the "
-            "merge candidate (verify.yml's land-suite job, push to `land/**`)"
+            "its exit code is pytest's own and the answer is an optional truth receipt, not a "
+            "landing gate: a dirty tree is refused (exit 2) and a failing suite writes no receipt. "
+            "verify.yml's land-suite job is manual workflow_dispatch only, never pull request or "
+            "push, so no landing is blocked on it"
         ),
     ),
     NonGate(
@@ -154,7 +154,7 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "it composes the existing floor verbs (`review_verdict`, `rederive`, `land_check`'s "
             "suite and floor checks) and its exit names the lane and stage in its own output; "
-            "the receipt it lands is tip-audit's to grade, so it adds no measurement of its own"
+            "its suite run is an optional local truth run, not a landing gate"
         ),
     ),
     NonGate(

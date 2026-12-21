@@ -10,10 +10,8 @@ these are the facts about the runner and the checked-out tree that made a green 
 - the backend job ran the landing floor before installing `node_modules`, so a frontend
   fallback (`make tests-fe`) would red on `Could not resolve 'vitest/config'` instead of on its
   own tests;
-- GitHub checks out the PR merge commit, whose tree digest differs from the suite receipt the
-  author committed the moment the base moves, so `tip-audit`'s `suite_green` check reds on every
-  PR whose base moved: the backend floor tests the PR head instead (the receipt is valid), and
-  `land-suite` re-earns the receipt on the pushed merge candidate;
+- the backend floor tests the PR head rather than GitHub's merge commit; `land-suite` is an
+  optional/manual truth job (`workflow_dispatch` only) and never runs on push or pull request;
 - GNU Make 4.3 auto-enables `--print-directory` for sub-makes (MAKELEVEL > 0), so every `make` a
   test spawns inside a recipe prints `make[1]: Entering directory` — over `make help`'s line cap
   (`test_tool_inventory::test_first_minute`) and into `test_ops_verdicts`' empty-output assertion.

@@ -148,7 +148,7 @@
     "registry",
     "tip_stamps"
    ],
-   "lines": 613,
+   "lines": 614,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -916,8 +916,7 @@
     "land-corpus",
     "land-suite",
     "land-train",
-    "tests",
-    "tip-audit"
+    "tests"
    ],
    "importers": [
     "scripts/known_reds.py",
@@ -926,15 +925,14 @@
     "scripts/land_precheck.py",
     "scripts/land_rows.py",
     "scripts/land_train.py",
-    "scripts/tests_cmd.py",
-    "scripts/tip_audit.py"
+    "scripts/tests_cmd.py"
    ],
    "ir": [
     "escalation",
     "receipts",
     "tip_stamps"
    ],
-   "lines": 692,
+   "lines": 696,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2305,10 +2303,10 @@
    ]
   },
   "tip-audit": {
-   "total": 76,
+   "total": 75,
    "code": 40,
    "docs": 7,
-   "tests": 28,
+   "tests": 27,
    "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2355,7 +2353,6 @@
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
     "harness/tests/test_primitive_duplication.py",
-    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
@@ -3377,9 +3374,9 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21836,
+  "explain map": 21740,
   "explain one gate": 1337,
-  "tip-audit checks": 98
+  "tip-audit checks": 97
  },
  "explain_catalogue": {
   "gates": 52,
@@ -3403,7 +3400,7 @@
    "renderer": 36,
    "printer": 62
   },
-  "orphan_lines": 45268,
+  "orphan_lines": 45272,
   "views_without_ir": 0
  }
 }

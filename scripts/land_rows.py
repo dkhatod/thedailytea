@@ -36,7 +36,6 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
 
 EVIDENCE = "evidence/precheck_obligations.json"
 EVIDENCE_WRITER = "scripts/land_precheck.py"
-LANDER_INVOKER = "lander:land-suite"
 PRECHECK_PREFIX = "land-precheck:"
 
 
@@ -383,31 +382,6 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
                 " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
             )
     passed = 0
-    for row in rows:
-        if row.invoker != LANDER_INVOKER:
-            continue
-        required = row.required_when == "always" or (
-            row.required_when == "corpus" and ledger is not None and lo.corpus_present(ledger, root)
-        )
-        if not required:
-            continue
-        value = statuses[row.id]
-        receipt_corpus = receipt.get("corpus_skipped")
-        fresh_clone_corpus = (
-            row.required_when == "corpus"
-            and value.get("state") == lo.UNKNOWN
-            and value.get("blocking") is False
-            and isinstance(receipt_corpus, int)
-            and not isinstance(receipt_corpus, bool)
-            and str(value.get("why") or "").startswith(lo.NOT_MEASURED_HERE)
-        )
-        if value.get("state") != lo.PASSED and not fresh_clone_corpus:
-            return (
-                f"required obligation {row.id!r} ({row.invoker}) is {value.get('state')}"
-                f" ({value.get('why')}): a green receipt cannot carry a blocking obligation"
-                " UNKNOWN or FAILED"
-            )
-        passed += 1
     anchor = block.get("precheck_sha256")
     found, why = read_precheck(root, anchor if isinstance(anchor, str) else "")
     for row in rows:

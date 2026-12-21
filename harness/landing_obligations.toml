@@ -37,8 +37,9 @@ version = 1
 
 # The local lander steps: commands the lander runs by hand (or through make) at the landed tree
 # that no CI job or floor stage owns. Naming one here is what gives it a landing invoker.
+# The full Python suite is not a local landing step: `make verify-changed BASE=<sha>` is the
+# landing gate and `make land-suite` stays an optional/manual truth run (not a landing gate).
 [lander_steps]
-land-suite = "make land-suite"
 comment-pins = "uv run python scripts/check_comments.py"
 walls-refresh = "make walls-refresh"
 
@@ -145,34 +146,7 @@ receipt_field = "obligations.statuses.doc-freshness"
 owner = "scripts/check_doc_freshness.py"
 required_when = "always"
 
-# --- The local lander's own steps: the suite receipt and what no floor stage runs ---
-
-[[obligation]]
-id = "suite-whole-python"
-claim = "The whole Python suite (scripts, backend, harness) passed on this clean tree and the receipt names it."
-gate = "make land-suite"
-invoker = "lander:land-suite"
-receipt_field = "obligations.statuses.suite-whole-python"
-owner = "scripts/land_check.py"
-required_when = "always"
-
-[[obligation]]
-id = "skip-guard-suite"
-claim = "No skipped test in the truth run names a missing required environment (a skip is not a pass)."
-gate = "uv run pytest scripts/tests/test_skip_guard.py -q"
-invoker = "lander:land-suite"
-receipt_field = "obligations.statuses.skip-guard-suite"
-owner = "scripts/skip_guard.py"
-required_when = "always"
-
-[[obligation]]
-id = "corpus-gated-quality"
-claim = "On a tree that carries the private corpus, the corpus-gated curated tests ran rather than skipped."
-gate = "uv run pytest backend/tests -q"
-invoker = "lander:land-suite"
-receipt_field = "obligations.statuses.corpus-gated-quality"
-owner = "backend/tests"
-required_when = "corpus"
+# --- The local lander's own steps: what no floor stage runs ---
 
 [[obligation]]
 id = "comment-pins-whole-tree"
@@ -200,15 +174,6 @@ claim = "CI's PR and push run of the landing floor passes on the comparison base
 gate = "make land-check BASE=<sha>"
 invoker = "verify:backend"
 unrecorded_reason = "No receipt field: a CI job's exit code is the record and the floor prints one line per stage."
-owner = "scripts/land_check.py"
-required_when = "always"
-
-[[obligation]]
-id = "ci-land-suite"
-claim = "CI's land-suite job re-earns the whole-suite receipt on the merge candidate."
-gate = "make land-suite"
-invoker = "verify:land-suite"
-receipt_field = "obligations.statuses.suite-whole-python"
 owner = "scripts/land_check.py"
 required_when = "always"
 

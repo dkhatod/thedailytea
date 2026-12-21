@@ -41,7 +41,7 @@ def _precheck_exits() -> dict[str, int]:
 
 def _realistic_block(root: Path, *, corpus: bool) -> dict[str, Any]:
     statuses = lo.evaluate(
-        _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
+        _ledger(), {"verify:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
     )
     block = lo.receipt_block(statuses)
     block["precheck_sha256"] = hashlib.sha256((root / land_rows.EVIDENCE).read_bytes()).hexdigest()
@@ -87,6 +87,7 @@ def test_receipt_refusal_refuses_unknown_blocking_false_for_required_rows(
     assert good["statuses"]["ci-land-check"]["blocking"] is False
     assert lo.receipt_refusal({"obligations": good}, root) == ""
     for row_id in ("suite-whole-python", "skip-guard-suite", "corpus-gated-quality"):
+        assert row_id not in good["statuses"], f"{row_id} must not be a landing obligation"
         tampered = json.loads(json.dumps(good))
         tampered["statuses"][row_id] = {
             "state": lo.UNKNOWN,
@@ -95,8 +96,7 @@ def test_receipt_refusal_refuses_unknown_blocking_false_for_required_rows(
             "receipt_field": f"obligations.statuses.{row_id}",
         }
         said = lo.receipt_refusal({"obligations": tampered}, root)
-        assert row_id in said and "lander:land-suite" in said, said
-        assert "UNKNOWN or FAILED" in said
+        assert row_id in said and "unknown obligation" in said, said
     for row_id in ("merge-audit", "static-changed", "doc-freshness"):
         tampered = json.loads(json.dumps(good))
         tampered["statuses"][row_id] = {
@@ -115,12 +115,12 @@ def test_receipt_refusal_refuses_a_zero_passed_receipt_and_summary_flags(tmp_pat
     assert zero["summary"] == {
         "passed": 0,
         "failed": 0,
-        "unknown": 23,
+        "unknown": 19,
         "blocking": 0,
-        "deferred": 23,
+        "deferred": 19,
     }
     said = lo.receipt_refusal({"obligations": zero}, root)
-    assert "suite-whole-python" in said and "UNKNOWN or FAILED" in said
+    assert "merge-audit" in said and "UNKNOWN or FAILED" in said
     statusless = {"local_green": True, "summary": {"blocking": 0}, "statuses": zero["statuses"]}
     assert lo.receipt_refusal({"obligations": statusless}, root)
 

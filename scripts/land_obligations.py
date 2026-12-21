@@ -6,9 +6,10 @@ while a row this report owns was skipped, never invoked, or exited non-zero. `la
 prints the accounting and writes `evidence/suite_green.json`; `land_precheck.py` prints the
 same accounting for the rows the precheck owns and persists them in
 `evidence/precheck_obligations.json` (`land_rows.write_precheck`); `suite_report` consumes that
-evidence and `receipt_refusal` refuses a receipt unless its required `lander:land-suite` rows and
-current `land-precheck:` evidence are PASSED (a genuinely deferred other-invoker row is named in
-`deferred`, never counted PASSED); `meta_gate_problems` refuses a declared gate that claims
+evidence and `receipt_refusal` refuses a receipt unless its current `land-precheck:` evidence is
+PASSED (a genuinely deferred other-invoker row is named in `deferred`, never counted PASSED; the
+full Python suite is not a landing obligation, so no suite row gates landing);
+`meta_gate_problems` refuses a declared gate that claims
 landing with no invoker; the owning test is `scripts/tests/test_landing_obligations.py`.
 
 The states, per row, in the report that executed its invoker:
@@ -656,9 +657,9 @@ def suite_report(
     on_tree = corpus_present(ledger, root)
     rows = land_rows.skipped_rows(run_id, strict=on_tree)
     skipped = None if rows is None else corpus_skips(rows)
-    statuses = evaluate(
-        ledger, {"lander:land-suite": 0}, corpus_on_tree=on_tree, corpus_skipped=skipped
-    )
+    # The full Python suite is not a landing obligation: an optional/manual truth run records
+    # the ledger's current statuses plus the merged precheck evidence, never a required suite row.
+    statuses = evaluate(ledger, {}, corpus_on_tree=on_tree, corpus_skipped=skipped)
     statuses = land_rows.merge_precheck(statuses, ledger, root)
     block = receipt_block(statuses)
     block["precheck_sha256"] = land_rows.precheck_anchor(root)

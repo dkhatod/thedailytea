@@ -44,6 +44,22 @@ def _with_row(ledger: lo.Ledger, row_id: str, **changes: str) -> lo.Ledger:
     return dataclasses.replace(ledger, obligations=rows)
 
 
+def _corpus_ledger() -> lo.Ledger:
+    """A synthetic corpus-required row for the corpus-status predicates the ledger still owns."""
+    base = _ledger()
+    row = lo.Obligation(
+        id="corpus-gated-quality",
+        claim="On a tree that carries the private corpus, the corpus-gated curated tests ran.",
+        gate="make land-suite",
+        invoker="verify:land-suite",
+        receipt_field="obligations.statuses.corpus-gated-quality",
+        unrecorded_reason="",
+        owner="backend/tests",
+        required_when="corpus",
+    )
+    return dataclasses.replace(base, obligations=(*base.obligations, row))
+
+
 def _land_check_exits(**overrides: int) -> dict[str, int]:
     exits = {f"land-check:{stage}": 0 for stage in land_check.CHECK_STAGES}
     for stage, code in overrides.items():
@@ -61,7 +77,7 @@ def _precheck_exits() -> dict[str, int]:
 
 def _realistic_block(root: Path, *, corpus: bool) -> dict[str, object]:
     statuses = lo.evaluate(
-        _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
+        _ledger(), {"verify:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
     )
     block = lo.receipt_block(statuses)
     block["precheck_sha256"] = land_rows.precheck_anchor(root)
@@ -157,13 +173,13 @@ def test_the_tracked_ledger_loads_with_landing_truths_and_no_meta_gate_problem()
         "tip-audit",
         "merge-audit",
         "doc-freshness",
-        "suite-whole-python",
-        "corpus-gated-quality",
         "comment-pins-whole-tree",
         "ci-land-check",
     ):
         assert expected in ids, f"seed row {expected} is missing from {lo.LEDGER}"
-    assert "land-suite" in ledger.lander_steps
+    for gone in ("suite-whole-python", "skip-guard-suite", "corpus-gated-quality", "ci-land-suite"):
+        assert gone not in ids, f"{gone} is not a landing obligation: verify-changed is the gate"
+    assert "land-suite" not in ledger.lander_steps, "the full suite is optional/manual truth only"
     assert ledger.hermeticity, "the ledger must name its ambient inputs"
     assert lo.meta_gate_problems(ledger) == []
 
@@ -237,7 +253,9 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
     )
     green = lo.receipt_block(clean)
     assert green["local_green"] is True and green["summary"]["blocking"] == 0
-    assert "suite-whole-python" in lo.receipt_refusal({"obligations": green})
+    said = lo.receipt_refusal({"obligations": green})
+    assert "merge-audit" in said and "precheck" in said
+    assert "suite-whole-python" not in green["statuses"]
 
     red = lo.evaluate(ledger, _land_check_exits(sizes=1))
     red_by_id = {one.id: one for one in red}
@@ -268,13 +286,13 @@ def test_a_report_with_no_ledger_is_red_not_silently_green(
 def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed(
     tmp_path: Path,
 ) -> None:
-    ledger = _ledger()
+    ledger = _corpus_ledger()
     root = _receipt_tree(tmp_path, corpus=False)
     statuses = {
         one.id: one
         for one in lo.evaluate(
             ledger,
-            {"lander:land-suite": 0, **_precheck_exits()},
+            {"verify:land-suite": 0, **_precheck_exits()},
             corpus_on_tree=False,
             corpus_skipped=279,
         )
@@ -284,11 +302,17 @@ def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed(
     assert corpus.blocking is False
     assert "not measured here — must be run on <tree>" in corpus.why
     assert "279 corpus-gated test(s) skipped here" in corpus.why
-    assert statuses["suite-whole-python"].state == lo.PASSED
+    assert "suite-whole-python" not in statuses
     block = lo.receipt_block(list(statuses.values()))
     block["precheck_sha256"] = land_rows.precheck_anchor(root)
     assert block["local_green"] is True
-    assert lo.receipt_refusal({"obligations": block}, root) == ""
+    real = lo.receipt_block(
+        lo.evaluate(
+            _ledger(), {"verify:land-suite": 0, **_precheck_exits()}, corpus_on_tree=False
+        )
+    )
+    real["precheck_sha256"] = land_rows.precheck_anchor(root)
+    assert lo.receipt_refusal({"obligations": real}, root) == ""
 
 
 def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green(
@@ -297,40 +321,29 @@ def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green(
     root = tmp_path / "tree"
     (root / "harness-local" / "corpus").mkdir(parents=True)
     (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
-    ledger = _ledger()
+    ledger = _corpus_ledger()
     block = lo.receipt_block(
-        lo.evaluate(ledger, {"lander:land-suite": 0}, corpus_on_tree=True, corpus_skipped=3)
+        lo.evaluate(ledger, {"verify:land-suite": 0}, corpus_on_tree=True, corpus_skipped=3)
     )
     assert block["local_green"] is False
     corpus = block["statuses"]["corpus-gated-quality"]
     assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is True
     assert "3 corpus-gated test(s) skipped" in corpus["why"]
-    refusal = lo.receipt_refusal({"obligations": block}, root)
-    assert "corpus-gated-quality" in refusal
-    assert "UNKNOWN or FAILED" in refusal
 
 
-def test_suite_report_records_a_corpus_skip_as_blocking_and_hermeticity(
+def test_suite_report_records_hermeticity_and_no_full_suite_obligations(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(lo, "corpus_present", lambda ledger, root: True)
-    monkeypatch.setattr(
-        land_rows,
-        "skipped_rows",
-        lambda run_id, strict=True: [
-            {
-                "outcome": "skipped",
-                "reason_code": "skip",
-                "skip_reason": "the private corpus is absent",
-            }
-        ],
-    )
     precheck = lo.receipt_block(lo.evaluate(_ledger(), _precheck_exits(), corpus_on_tree=True))
-    monkeypatch.setattr(land_rows, "read_precheck", lambda root: (precheck["statuses"], ""))
+    monkeypatch.setattr(
+        land_rows, "read_precheck", lambda root, anchor=None: (precheck["statuses"], "")
+    )
     report = lo.suite_report(ROOT, "run-1", "auto", environ={"HOME": "/home/t"})
-    assert report["obligations"]["local_green"] is False
-    assert report["obligations"]["statuses"]["corpus-gated-quality"]["blocking"] is True
-    assert "corpus-gated-quality" in lo.receipt_refusal(report)
+    assert report["obligations"]["local_green"] is True
+    for row_id in ("suite-whole-python", "skip-guard-suite", "corpus-gated-quality"):
+        assert row_id not in report["obligations"]["statuses"]
+    assert lo.receipt_refusal(report) == ""
     hermeticity = report["hermeticity"]
     assert hermeticity["declared"] == list(_ledger().hermeticity)
     assert "env:HOME" in hermeticity["present"]
@@ -338,32 +351,17 @@ def test_suite_report_records_a_corpus_skip_as_blocking_and_hermeticity(
     assert "workers" in hermeticity["present"]
 
 
-def test_suite_report_without_a_corpus_records_not_measured_here_and_missing_input(
+def test_suite_report_without_a_corpus_records_no_suite_obligation_and_missing_input(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(lo, "corpus_present", lambda ledger, root: False)
-    monkeypatch.setattr(
-        land_rows,
-        "skipped_rows",
-        lambda run_id, strict=True: (
-            [
-                {
-                    "outcome": "skipped",
-                    "reason_code": "skip",
-                    "skip_reason": "private corpus is absent",
-                }
-            ]
-            * 279
-        ),
-    )
     precheck = lo.receipt_block(lo.evaluate(_ledger(), _precheck_exits(), corpus_on_tree=False))
-    monkeypatch.setattr(land_rows, "read_precheck", lambda root: (precheck["statuses"], ""))
+    monkeypatch.setattr(
+        land_rows, "read_precheck", lambda root, anchor=None: (precheck["statuses"], "")
+    )
     report = lo.suite_report(ROOT, "run-1", "auto", environ={"TEST_DATABASE_URL": "postgres://s"})
     assert report["obligations"]["local_green"] is True
-    corpus = report["obligations"]["statuses"]["corpus-gated-quality"]
-    assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is False
-    assert "not measured here — must be run on <tree>" in corpus["why"]
-    assert "279 corpus-gated test(s) skipped here" in corpus["why"]
+    assert "corpus-gated-quality" not in report["obligations"]["statuses"]
     assert "corpus" in report["hermeticity"]["missing"]
     assert "postgres://s" not in json.dumps(report), "a secret value must never be recorded"
 
@@ -399,7 +397,7 @@ def test_a_ledger_hermeticity_input_must_be_a_known_probe(tmp_path: Path) -> Non
 
 def _blocked_block() -> dict[str, object]:
     return lo.receipt_block(
-        lo.evaluate(_ledger(), {"lander:land-suite": 0}, corpus_on_tree=True, corpus_skipped=3)
+        lo.evaluate(_ledger(), {"land-check:sizes": 1}, corpus_on_tree=True, corpus_skipped=3)
     )
 
 
@@ -411,7 +409,7 @@ def test_receipt_refusal_refuses_a_receipt_with_no_obligations_block_or_blocking
     (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
     assert "no obligations block" in lo.receipt_refusal({"digest": "x", "passed": 2}, root)
     said = lo.receipt_refusal({"obligations": _blocked_block()}, root)
-    assert "corpus-gated-quality" in said and "UNKNOWN or FAILED" in said
+    assert "sizes-changed" in said and "UNKNOWN or FAILED" in said
     assert lo.receipt_refusal({"obligations": {"local_green": False, "summary": {"blocking": 1}}})
 
 
@@ -437,7 +435,7 @@ def test_suite_green_reds_a_receipt_whose_obligations_are_blocking(
     audit = tip_audit.Audit()
     land_check.suite_green(audit, root)
     assert [one.state for one in audit.findings] == [tip_audit.RED], audit.findings
-    assert "corpus-gated-quality" in audit.findings[0].why
+    assert "sizes-changed" in audit.findings[0].why
     assert "UNKNOWN or FAILED" in audit.findings[0].why
 
 
@@ -482,27 +480,28 @@ def test_run_suite_refuses_to_write_a_receipt_when_an_obligation_blocks(
 
     assert land_check.run_suite(root=root, run=fake, python="py") == land_check.NOT_MEASURED
     out = capsys.readouterr().out
-    assert "NOT MEASURED" in out and "corpus-gated-quality" in out
+    assert "NOT MEASURED" in out and "sizes-changed" in out
     assert not (root / land_check.RECEIPT).exists(), "a blocking obligation writes no receipt"
 
 
 def test_an_owned_invoker_nonzero_exit_is_failed_and_blocking_for_every_required_when() -> None:
-    ledger = _ledger()
+    ledger = _corpus_ledger()
     for on_tree in (True, False):
         by_id = {
             one.id: one
             for one in lo.evaluate(
-                ledger, {"lander:land-suite": 1}, corpus_on_tree=on_tree, corpus_skipped=0
+                ledger, {"verify:land-suite": 1}, corpus_on_tree=on_tree, corpus_skipped=0
             )
         }
         corpus = by_id["corpus-gated-quality"]
         assert corpus.state == lo.FAILED, (on_tree, corpus)
         assert corpus.blocking is True
-        assert "lander:land-suite exited 1" in corpus.why
+        assert "verify:land-suite exited 1" in corpus.why
         block = lo.receipt_block(list(by_id.values()))
         assert block["local_green"] is False, on_tree
-        refusal = lo.receipt_refusal({"obligations": block})
-        assert "FAILED" in refusal and "blocking obligation UNKNOWN or FAILED" in refusal
+    failed = lo.receipt_block(lo.evaluate(_ledger(), {"land-check:sizes": 1}))
+    refusal = lo.receipt_refusal({"obligations": failed})
+    assert "FAILED" in refusal and "blocking obligation UNKNOWN or FAILED" in refusal
 
 
 def test_receipt_refusal_refuses_statusless_tampered_and_null_status_entries(
@@ -584,7 +583,7 @@ def test_skipped_reasons_reads_real_lake_rows_and_excludes_xfail(
     assert lo.corpus_skips(rows) == 1
 
 
-def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
+def test_unreadable_or_mismatched_skip_rows_fail_closed_and_no_suite_row_is_recorded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "tree"
@@ -593,10 +592,8 @@ def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
     assert land_rows.skipped_reasons("no-such-run") is None
     report = lo.suite_report(root, "no-such-run", "auto")
-    corpus = report["obligations"]["statuses"]["corpus-gated-quality"]
-    assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is True
+    assert "corpus-gated-quality" not in report["obligations"]["statuses"]
     assert report["obligations"]["local_green"] is False
-    assert "corpus-gated-quality" in lo.receipt_refusal(report, root)
     writer = lake.connect()
     writer.execute(
         "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
@@ -610,7 +607,8 @@ def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
     writer.close()
     assert land_rows.skipped_reasons("run-mismatch") is None
     mismatch = lo.suite_report(root, "run-mismatch", "auto")
-    assert mismatch["obligations"]["statuses"]["corpus-gated-quality"]["blocking"] is True
+    assert "corpus-gated-quality" not in mismatch["obligations"]["statuses"]
+    assert mismatch["obligations"]["local_green"] is False
 
 
 def test_run_suite_refuses_a_corpus_skip_read_through_the_real_lake(
@@ -622,11 +620,12 @@ def test_run_suite_refuses_a_corpus_skip_read_through_the_real_lake(
         ("backend/tests/test_curated.py", "the private corpus is absent", "skip", "skipped"),
         ("backend/tests/test_curated.py", "the private corpus is absent", "xfail", "skipped"),
     ]
+    (root / land_check.CORPUS_DIR).mkdir(parents=True, exist_ok=True)
     _truth_run(monkeypatch, tmp_path, root, rows, passed=1, skipped=1, xfail=1)
     assert land_check.run_suite(root=root, run=_fake_observed(), python="py") == 2
     out = capsys.readouterr().out
-    assert "NOT MEASURED" in out and "corpus-gated-quality" in out
-    assert "1 corpus-gated test(s) skipped" in out
+    assert "NOT MEASURED" in out and "corpus-guarded" in out
+    assert "1 corpus-guarded skip(s)" in out
     assert not (root / land_check.RECEIPT).exists()
 
 
@@ -648,7 +647,7 @@ def test_run_suite_writes_the_receipt_when_the_only_corpus_row_is_xfail(
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     block = receipt["obligations"]
     assert block["local_green"] is True
-    assert block["statuses"]["corpus-gated-quality"]["state"] == lo.PASSED
+    assert "corpus-gated-quality" not in block["statuses"]
     assert "ci-land-check" in block["deferred"]
     assert block["statuses"]["merge-audit"]["state"] == lo.PASSED
     assert lo.receipt_refusal(receipt, root) == ""

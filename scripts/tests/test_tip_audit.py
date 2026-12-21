@@ -277,7 +277,7 @@ def test_the_default_page_carries_the_pin_verdict_out_of_main(monkeypatch, capsy
 def test_the_derived_check_count_sums_the_checks_and_moves_with_a_catalogue_row(
     tmp_path, monkeypatch
 ) -> None:
-    """`checked_count` sums the six checks' findings; a new catalogue row moves it by one."""
+    """`checked_count` sums the five checks' findings; a new catalogue row moves it by one."""
     seen: list[str] = []
 
     def quiet(name: str):
@@ -287,13 +287,13 @@ def test_the_derived_check_count_sums_the_checks_and_moves_with_a_catalogue_row(
 
         return run
 
-    for name in ("census", "agree", "shared", "reachability", "suite_green"):
+    for name in ("census", "agree", "shared", "reachability"):
         monkeypatch.setattr(tip_audit, name, quiet(name))
     monkeypatch.setattr(tip_audit, "_catalogue", lambda: ([_row()], {}, ()))
-    assert tip_audit.checked_count(_tree(tmp_path)) == 6
+    assert tip_audit.checked_count(_tree(tmp_path)) == 5
     monkeypatch.setattr(tip_audit, "_catalogue", lambda: ([_row(), _row()], {}, ()))
-    assert tip_audit.checked_count(tmp_path) == 7
-    assert seen == ["census", "agree", "shared", "reachability", "suite_green"] * 2
+    assert tip_audit.checked_count(tmp_path) == 6
+    assert seen == ["census", "agree", "shared", "reachability"] * 2
 
 
 def test_an_argument_is_a_refusal() -> None:
@@ -339,7 +339,6 @@ def test_a_stale_certificate_reds_the_default_page(monkeypatch, capsys) -> None:
     first assertion fails; everything it checks was true of the stale tree and invisible.
     """
     monkeypatch.setattr(tip_audit, "walls", _stale_walls)
-    monkeypatch.setattr(tip_audit, "suite_green", lambda audit, root=tip_audit.ROOT: None)
     code = tip_audit.main([])
     page = capsys.readouterr().out
     assert code == 1, f"a page carrying a stale certificate may not exit 0:\n{page}"
@@ -360,10 +359,8 @@ def test_the_flag_and_the_default_are_one_gate(monkeypatch, capsys) -> None:
     wearing a gate's name -- not because it selects a different reading, and this assertion is
     what stops it drifting back into being the only gate.
     """
-    # The suite receipt is a tree digest that moves on every edit until `make land-suite` rewrites
-    # it; its own red/green pair is in `test_land_check.py`, and these wall assertions grade the
-    # four certificates, so the receipt check is stubbed ok here.
-    monkeypatch.setattr(tip_audit, "suite_green", lambda audit, root=tip_audit.ROOT: None)
+    # These wall assertions grade the four certificates; no suite receipt is a check here
+    # (the landing gate is verify-changed and land-suite stays an optional truth run).
     assert tip_audit.main([]) == 0
     default = capsys.readouterr().out
     assert tip_audit.main(["--require-tip"]) == 0
@@ -383,7 +380,6 @@ def test_a_page_that_skipped_the_comparison_cannot_read_green(monkeypatch, capsy
     sees 1 without a single finding.
     """
     monkeypatch.setattr(tip_audit, "certs", lambda audit, root=tip_audit.ROOT: None)
-    monkeypatch.setattr(tip_audit, "suite_green", lambda audit, root=tip_audit.ROOT: None)
     assert tip_audit.main([]) == 1, "a page that could not vouch must not exit 0"
     first = capsys.readouterr().out.splitlines()[0]
     assert "staleness NOT checked" in first, first
