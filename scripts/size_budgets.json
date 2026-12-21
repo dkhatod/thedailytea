@@ -11,7 +11,7 @@
   "backend/app/api/v1/auth.py": 173,
   "backend/app/api/v1/connections.py": 208,
   "backend/app/api/v1/edition_entries.py": 142,
-  "backend/app/api/v1/editions.py": 427,
+  "backend/app/api/v1/editions.py": 332,
   "backend/app/api/v1/highlights.py": 95,
   "backend/app/api/v1/instance.py": 70,
   "backend/app/api/v1/item_search.py": 27,

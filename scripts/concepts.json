@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1178,
-  "inline": 1564,
-  "total": 2742
+  "shared": 1182,
+  "inline": 1563,
+  "total": 2745
  },
  "concepts": [
   {
@@ -8704,7 +8704,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 33
   },
   {
@@ -8878,6 +8878,26 @@
    "lines": 41
   },
   {
+   "name": "EditionDetailReadRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_detail.py",
+   "symbol": "EditionDetailReadRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 37
+  },
+  {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 224
+  },
+  {
    "name": "LibraryRepository",
    "kind": "class",
    "path": "backend/app/repositories/library.py",
@@ -8956,6 +8976,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "EditionDetailResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/editions.py",
+   "symbol": "EditionDetailResponse",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 32
   },
   {
    "name": "EditionItemEntry",
@@ -9078,6 +9108,16 @@
    "lines": 211
   },
   {
+   "name": "PictureFactsStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_facts_store.py",
+   "symbol": "PictureFactsStore",
+   "area": "backend/services",
+   "purpose": "A directory of one JSON record per address.",
+   "consumers": 13,
+   "lines": 79
+  },
+  {
    "name": "DecodePasses",
    "kind": "class",
    "path": "backend/app/services/picture_passes.py",
@@ -9086,16 +9126,6 @@
    "purpose": "One run's allowance of the model passes a decode may spend: the subject and the cut-out.",
    "consumers": 12,
    "lines": 32
-  },
-  {
-   "name": "PictureFactsStore",
-   "kind": "class",
-   "path": "backend/app/services/picture_facts_store.py",
-   "symbol": "PictureFactsStore",
-   "area": "backend/services",
-   "purpose": "A directory of one JSON record per address.",
-   "consumers": 12,
-   "lines": 79
   },
   {
    "name": "Decoded",
@@ -9925,7 +9955,17 @@
    "area": "backend/services",
    "purpose": "How many distinct printed pictures still owe measured facts (the reader-visible count).",
    "consumers": 2,
-   "lines": 19
+   "lines": 7
+  },
+  {
+   "name": "printed_pictures",
+   "kind": "function",
+   "path": "backend/app/services/picture_page_need.py",
+   "symbol": "printed_pictures",
+   "area": "backend/services",
+   "purpose": "Every picture the plans print: composer-plan `picture` dicts, page-plan `picture` prims.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "probe_debt",
