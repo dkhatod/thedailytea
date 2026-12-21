@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 716,
+    "documents": 717,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 399
+      "other": 400
     },
-    "orphan_bytes": 5320170,
-    "orphan_docs": 570,
+    "orphan_bytes": 5324793,
+    "orphan_docs": 571,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1129,6 +1129,7 @@
       "evidence/worklogs/lanes/quick-verdict.md",
       "evidence/worklogs/lanes/r12-blind-inventory.md",
       "evidence/worklogs/lanes/r12-ci-time.md",
+      "evidence/worklogs/lanes/r12-integrator.md",
       "evidence/worklogs/lanes/r12-visibility-kill.md",
       "evidence/worklogs/lanes/read-path-1-pass2.md",
       "evidence/worklogs/lanes/read-path-1.md",
