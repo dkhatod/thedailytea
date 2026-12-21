@@ -10,7 +10,11 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from harness.core import proc  # pyrefly: ignore[missing-import]
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def step(
