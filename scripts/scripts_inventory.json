@@ -2490,7 +2490,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "land_rows": {
       "role": "library",
