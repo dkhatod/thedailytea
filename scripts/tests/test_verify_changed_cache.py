@@ -47,9 +47,10 @@ ENV: dict[str, Any] = {
 
 
 @pytest.fixture(autouse=True)
-def _owner_tests_cap_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    """land-check's cap is transport into the gate, never ambient input to these tests."""
+def _ambient_gate_env_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """land-check's cap and the fresh-evidence opt-out are gate transport, never test input."""
     monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    monkeypatch.delenv(verify_changed.CACHE_ENV, raising=False)
 
 
 def _no_fe(_root: Path, _base: str) -> Selection:
