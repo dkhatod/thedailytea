@@ -13,7 +13,7 @@
 {"t": null, "stamp": "none", "cmd": "pytest focused size/rederive/primitive_duplication tests", "exit": 0, "why": "passed after hardening"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "derived pins/report refreshed on clean tip"}
 {"t": null, "stamp": "none", "cmd": "matched ABBA base/tip on focused trio with load recorded", "exit": 0, "why": "all arms 39+21+33 passed; wall medians 339.0->217.2 s (-35.9%), user CPU -32/-37%, host load 7.4-16.25 (not quiet)"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=af43ddb42 (TDTOBS_VERIFY_CACHE=0)", "exit": 0, "why": "fresh exact-tip gate green"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9a86fbee7 (TDTOBS_VERIFY_CACHE=0)", "exit": 2, "why": "red: 795 passed, 2 failed pre-existing base-identical scripts_inventory reds (unregistered rederive_step + 216>215 ceiling); reproduced at base 9a86; no self-merge"}
 ```
 
 ## Reframe and ambition
@@ -97,6 +97,13 @@ The earlier reviewed contaminated numbers (31.9% etc.) are not used as evidence.
 - **Limits:** host load was not quiet during all measurements (concurrent lanes; load recorded per
   run); no production/CI full-suite telemetry; full private corpus not rerun here; caches remain
   pass-scoped only; wall certificate timing is host-local and provisional.
+- **Gate blocker (reported, not merged):** fresh `TDTOBS_VERIFY_CACHE=0 make verify-changed
+  BASE=9a86fbee7` on exact tip ca03ebd42 exited 2: 795 passed, 2 failed (0 skipped) in 730.2 s at
+  load 14.96 with 59/950 test files selected; both failures reproduce identically on base
+  9a86fbee7: `test_every_top_level_script_on_this_tree_is_registered` (unregistered
+  `rederive_step`) and `test_the_top_level_count_holds_the_ceiling` (216 > 215). They are
+  pre-existing base reds flagged in the prior review gap; this lane did not raise the ceiling or
+  weaken/delete the tests, so the lane is pushed/reviewable but not self-merged.
 
 ## Honest limits
 
