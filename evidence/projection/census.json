@@ -3073,7 +3073,7 @@
    ]
   },
   "scenarios": {
-   "paths": 295,
+   "paths": 297,
    "universe": 20,
    "command": "make scenarios",
    "declared": [
@@ -3154,6 +3154,7 @@
     "backend/tests/test_curated_cut_truth.py",
     "backend/tests/test_curated_desk_corpus.py",
     "backend/tests/test_curated_desk_flow.py",
+    "backend/tests/test_curated_desk_flow_oracle.py",
     "backend/tests/test_curated_desk_page_content.py",
     "backend/tests/test_curated_desk_paper_truth.py",
     "backend/tests/test_curated_desk_room.py",
@@ -3235,6 +3236,7 @@
     "backend/tests/test_facts_discussion.py",
     "backend/tests/test_facts_lead_frame.py",
     "backend/tests/test_facts_picture_kinds.py",
+    "backend/tests/test_night_compose_shared.py",
     "backend/tests/test_page_hashes.py",
     "backend/tests/test_picture_facts_family.py",
     "backend/tests/test_picture_kind.py",
