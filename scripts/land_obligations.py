@@ -657,8 +657,7 @@ def suite_report(
     on_tree = corpus_present(ledger, root)
     rows = land_rows.skipped_rows(run_id, strict=on_tree)
     skipped = None if rows is None else corpus_skips(rows)
-    # The full Python suite is not a landing obligation: an optional/manual truth run records
-    # the ledger's current statuses plus the merged precheck evidence, never a required suite row.
+    # why: suite is optional truth, not a landing obligation · r12-receipt
     statuses = evaluate(ledger, {}, corpus_on_tree=on_tree, corpus_skipped=skipped)
     statuses = land_rows.merge_precheck(statuses, ledger, root)
     block = receipt_block(statuses)

@@ -359,8 +359,7 @@ def test_the_flag_and_the_default_are_one_gate(monkeypatch, capsys) -> None:
     wearing a gate's name -- not because it selects a different reading, and this assertion is
     what stops it drifting back into being the only gate.
     """
-    # These wall assertions grade the four certificates; no suite receipt is a check here
-    # (the landing gate is verify-changed and land-suite stays an optional truth run).
+    # why: walls only; no suite receipt check · r12-receipt
     assert tip_audit.main([]) == 0
     default = capsys.readouterr().out
     assert tip_audit.main(["--require-tip"]) == 0

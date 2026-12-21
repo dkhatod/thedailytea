@@ -307,9 +307,7 @@ def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed(
     block["precheck_sha256"] = land_rows.precheck_anchor(root)
     assert block["local_green"] is True
     real = lo.receipt_block(
-        lo.evaluate(
-            _ledger(), {"verify:land-suite": 0, **_precheck_exits()}, corpus_on_tree=False
-        )
+        lo.evaluate(_ledger(), {"verify:land-suite": 0, **_precheck_exits()}, corpus_on_tree=False)
     )
     real["precheck_sha256"] = land_rows.precheck_anchor(root)
     assert lo.receipt_refusal({"obligations": real}, root) == ""
