@@ -653,7 +653,7 @@
       "docs/harness": 27,
       "other": 408
     },
-    "orphan_bytes": 5398063,
+    "orphan_bytes": 5400463,
     "orphan_docs": 579,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
