@@ -50,8 +50,8 @@ landing section states this caveat. A train of 1 is the single lander and behave
 train of 0 refuses (exit 2).
 
 **What it cannot see.** A red that only appears when two branches' *tests* interact (the suite at
-the tip sees it; the per-branch check does not). A verdict that was earned at another tree
-(`review_verdict` cannot see sha currency -- `scripts/reviews.py` owns that ledger). A remote
+the tip sees it; the per-branch check does not). A review whose `sha` is not the lane tip
+is refused STALE (delta review required); earnedness stays `reviews.py`'s ledger. A remote
 that moves between the `ls-remote` guard and the `push` (the server refuses a non-fast-forward;
 the train never forces). `merge-tree` in `--dry-run` writes tree objects into the object store
 (the plan predicts conflicts; no ref, worktree or branch changes).
@@ -219,12 +219,12 @@ def resolve_ref(root: Path, lane: str, run: Runner = proc.run) -> str | None:
 
 
 def review_file(root: Path, lane: str) -> Path:
-    """`reviews/<lane>.json`: the lane's basename under the reviews directory (REVIEW.md)."""
-    return root / REVIEWS / f"{lane.rsplit('/', 1)[-1]}.json"
+    """`reviews/<lane>.json` in the shared checkout or this tree, exact sha (REVIEW.md)."""
+    return review_verdict.review_path(root, lane)
 
 
-def verdict_status(root: Path, lane: str) -> tuple[int, str]:
-    """`review_verdict.check` on this lane's file: (0, OK line) or (exit code, refusal)."""
+def verdict_status(root: Path, lane: str, sha: str) -> tuple[int, str]:
+    """`review_verdict.check` on this lane's file at its tip: (0, OK) or (code, refusal)."""
     path = review_file(root, lane)
     try:
         data = review_verdict.load(path)
@@ -233,7 +233,7 @@ def verdict_status(root: Path, lane: str) -> tuple[int, str]:
     except review_verdict.Refused as refused:
         return REFUSED, f"{lane}: {refused.reason}"
     try:
-        return 0, review_verdict.check(data)
+        return 0, review_verdict.check(data, at=sha)
     except review_verdict.Refused as refused:
         blockers = len(data.get("blockers", []))
         if blockers and refused.reason.startswith("BLOCKED"):
@@ -283,7 +283,7 @@ def plan(
                 )
             )
             continue
-        code, say = verdict_status(root, lane)
+        code, say = verdict_status(root, lane, sha)
         if code != 0:
             leader = "land-train: exit 2 — " if code == NOT_MEASURED else "land-train: refused — "
             refused.append((code, f"{leader}{say}"))

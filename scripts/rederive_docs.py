@@ -1,4 +1,4 @@
-"""The generated pins `scripts/rederive.py` rewrites: sizes, ADRs, concepts, quotes, inventory.
+"""The generated pins `scripts/rederive.py` rewrites: sizes, ADRs, concepts, quotes, map.
 
 Each writer owns one file (or pair) and answers `--check` first: exit 0 means the committed copy
 matches the tree and nothing is written; exit 1 means drift, so `--write` rewrites it and a
@@ -6,11 +6,12 @@ second `--check` catches a writer that cannot satisfy its own check; any other e
 
 **Order.** `size_pins` runs first: it compares the merged budget table with the tree and refuses a
 raise before anything else rewrites a file (`scripts/size_budgets.json` does not feed the census).
-`adr_index` and `concepts` rewrite docs the census reads as consumers, and `scripts_inventory`
-writes a file naming page tools that the census counts, so `run` does all three before calling
-`census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
+`adr_index` and `concepts` rewrite docs the census reads as consumers, `scripts_inventory`
+writes a file naming page tools that the census counts, and `context_map` writes the path/link
+index inside `evidence/`, which the census counts as a record, so `run` does all four before
+calling `census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
 
-`PATHS` is the files these writers own (budgets and their pin test), `rederive.DOC_PINS`:
+`PATHS` is the files these writers own (budgets, their pin test, the map), `rederive.DOC_PINS`:
 `land_train.DERIVED` merges it so a train resolves a conflict on one to `--ours` and re-derives.
 """
 
@@ -26,8 +27,9 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import context_map  # noqa: E402  # pyrefly: ignore[missing-import]
 import projection_quotes  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from rederive_step import step as _step  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts_inventory import INVENTORY  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
@@ -38,6 +40,7 @@ SIZE_WRITER = "scripts/size_pins.py"
 SIZE_BUDGETS = "scripts/size_budgets.json"
 SIZE_PINS_TEST = "scripts/tests/test_check_sizes_write_tree.py"
 INVENTORY_WRITER = "scripts/scripts_inventory.py"
+CONTEXT_WRITER, CONTEXT_MAP = "scripts/context_map.py", context_map.DEFAULT_MAP
 
 #: Every path these writers own; the train treats a conflict on one as mechanical.
 PATHS = frozenset(
@@ -50,6 +53,7 @@ PATHS = frozenset(
         SIZE_BUDGETS,
         SIZE_PINS_TEST,
         INVENTORY,
+        CONTEXT_MAP,
     }
 )
 
@@ -59,44 +63,15 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("adr index", ADR_WRITER, (ADR_README,), ()),
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
+    ("context map", CONTEXT_WRITER, (CONTEXT_MAP,), ()),
     ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
 
 
-def _step(
-    root: Path,
-    say: Callable[[str, str], None],
-    name: str,
-    script: str,
-    paths: tuple[str, ...],
-    flags: tuple[str, ...] = (),
-) -> int:
-    """`--check` first, `--write` on drift, then `--check`; `flags` reach all three."""
-    checked = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
-    if checked.code == 0:
-        say(name, f"{', '.join(paths)} unchanged (--check green)")
-        return 0
-    if checked.code != 1:
-        detail = str(checked.stderr).strip()[-400:] or str(checked.stdout).strip()[-400:]
-        say(name, f"refused (--check exit {checked.code}): {detail}")
-        return 2
-    ran = proc.run([sys.executable, script, "--write", *flags], cwd=root, timeout=300)
-    if ran.code != 0:
-        detail = str(ran.stderr).strip()[-400:] or str(ran.stdout).strip()[-400:]
-        say(name, f"writer failed (exit {ran.code}): {detail}")
-        return 2
-    again = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
-    if again.code != 0:
-        say(name, f"still drifted after writing (--check exit {again.code})")
-        return 2
-    say(name, f"updated {', '.join(paths)} (--check drifted, now green)")
-    return 0
-
-
 #: The pins and docs rewritten before the census: its consumer counts read them.
-PRE = STEPS[:4]
+PRE = STEPS[:5]
 #: The projection quotes read the fresh `census.json`, so they run after the census.
-POST = STEPS[4:]
+POST = STEPS[5:]
 
 
 def _run(root: Path, say: Callable[[str, str], None], steps: tuple[Any, ...]) -> int:

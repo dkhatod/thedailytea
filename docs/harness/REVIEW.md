@@ -81,7 +81,10 @@ the manager's review of the row.
 
 The lander runs `uv run python scripts/review_verdict.py --check <verdict.json>` before merging; exit ≠ 0 refuses the
 landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absent). `--followups <verdict.json>`
-prints the rows ready to append.
+prints the rows ready to append. The verdict file is read from the shared checkout's
+`harness-local/agent-workflow/reviews/` first (`harness.core.home.shared_checkout`), then a worktree-local copy, so
+a stale clone cannot hide a newer verdict; the train passes the lane tip to `check` and refuses `STALE` when the
+verdict's `sha` is not that exact tip (a delta review at the tip is required).
 
 **The floor refuses a code lane without it**: `make land-check BASE=<sha> LANE=<lane>` (also
 `ARGS='--lane <lane>'`, or `scripts/land_check.py --base <sha> --lane <lane>`) answers first with

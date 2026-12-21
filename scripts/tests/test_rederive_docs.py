@@ -55,6 +55,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/size_budgets.json",
         "scripts/tests/test_check_sizes_write_tree.py",
         "scripts/scripts_inventory.json",
+        "evidence/context-map.json",
     }
     assert owned == rederive_docs.PATHS
     assert rederive_docs.PATHS <= land_train.DERIVED, "the train must resolve each owned path"
@@ -76,11 +77,7 @@ def test_drift_checks_writes_and_verifies_with_the_same_tree_source(tmp_path: Pa
         tmp_path, lambda s, m: said.append((s, m)), "concepts", script, ("p",), ("--worktree",)
     )
     assert code == 0
-    assert _calls(tmp_path) == [
-        "--check --worktree",
-        "--write --worktree",
-        "--check --worktree",
-    ]
+    assert _calls(tmp_path) == ["--check --worktree", "--write --worktree", "--check --worktree"]
     assert "updated" in said[0][1]
 
 
@@ -110,13 +107,14 @@ def test_a_failed_writer_or_a_still_drifted_file_returns_refused(tmp_path: Path)
     assert "still drifted" in said[0][1]
 
 
-def test_the_steps_are_size_pins_then_adr_then_concepts_then_projection_quotes() -> None:
+def test_the_steps_are_size_pins_then_adr_then_concepts_then_map_then_quotes() -> None:
     names = [step[0] for step in rederive_docs.STEPS]
     assert names == [
         "size pins",
         "adr index",
         "concepts",
         "scripts inventory",
+        "context map",
         "projection quotes",
     ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")

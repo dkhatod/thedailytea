@@ -322,6 +322,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             ),
             ([sys.executable, "scripts/concepts.py", "--check"], 200),
             ([sys.executable, "scripts/adr_index.py", "--check"], 200),
+            ([sys.executable, "scripts/context_map.py", "--check"], 200),
             ([sys.executable, "scripts/size_pins.py", "--check"], 200),
             (
                 [

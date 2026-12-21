@@ -59,6 +59,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "harness" / "bin"))
 
 import verify_tally  # pyrefly: ignore[missing-import]
 from harness.core import proc  # pyrefly: ignore[missing-import]
+from harness.core.home import shared_checkout  # pyrefly: ignore[missing-import]
 from tdt_test_visibility import lake as lake_mod  # pyrefly: ignore[missing-import]
 from tdt_test_visibility import runner_common  # pyrefly: ignore[missing-import]
 from verdict import (  # pyrefly: ignore[missing-import]
@@ -84,6 +85,7 @@ BLOCKER_KEYS = ("claim", "command", "exit")
 FOLLOWUP_KEYS = ("finding", "owner", "reversal")
 MARKERS = ("class", "one-off")
 ROSTER = Path(__file__).resolve().parent / "defect_classes.json"
+REVIEWS = Path("harness-local/agent-workflow/reviews")
 
 
 class Refused(Exception):
@@ -154,7 +156,19 @@ def roster_classes(path: Path = ROSTER) -> set[str]:
     }
 
 
-def check(data: dict[str, Any], *, roster: Path = ROSTER) -> str:
+def review_path(root: Path, lane: str) -> Path:
+    """The lane's verdict file: the shared checkout's reviews first, then this tree's copy."""
+    name = f"{lane.rsplit('/', 1)[-1]}.json"
+    local = root / REVIEWS / name
+    shared = shared_checkout(root).resolve()
+    if shared != root.resolve():
+        candidate = shared / REVIEWS / name
+        if candidate.is_file():
+            return candidate
+    return local
+
+
+def check(data: dict[str, Any], *, roster: Path = ROSTER, at: str | None = None) -> str:
     """Return the OK line, or raise `Refused` with the refusal a lander acts on."""
     verdict = data["verdict"]
     if verdict == NOT_LANDABLE:
@@ -166,6 +180,11 @@ def check(data: dict[str, Any], *, roster: Path = ROSTER) -> str:
             str(blocker.get("claim", "unnamed blocker")) for blocker in data["blockers"]
         )
         raise Refused(f"BLOCKED: blockers non-empty: {claims}")
+    if at is not None and data["sha"] != at:
+        raise Refused(
+            f"STALE: reviewed sha {data['sha'][:9]} is not the lane tip {at[:9]} — a delta "
+            "review at the tip is required"
+        )
     named = [(index, row["class"]) for index, row in enumerate(data["followups"]) if "class" in row]
     if named:
         known = roster_classes(roster)
