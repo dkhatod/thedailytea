@@ -499,6 +499,7 @@ def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monk
     assert after["sabotage"]["seconds"] == 12.0, after
     assert after["sabotage"]["sha"] != before["sha"], "and the wall that ran is signed here"
 
+
 # --- a dangling object is not provenance: the stamp's sha must be an ancestor of HEAD ----------
 def test_current_requires_an_ancestor_and_rejects_local_unreachable_objects(
     tmp_path, monkeypatch
@@ -533,9 +534,7 @@ def test_record_and_refresh_do_not_keep_or_sign_a_dangling_sha(tmp_path, monkeyp
     _commit(root, "the certificate at the first commit")
     dangling = _dangling(root)
     table = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))
-    table["wall"]["sabotage"]["sha"] = tip_audit.git(
-        "rev-parse", "--short=9", dangling, root=root
-    )
+    table["wall"]["sabotage"]["sha"] = tip_audit.git("rev-parse", "--short=9", dangling, root=root)
     (root / "tip_stamps.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
     _commit(root, "the certificate now names a dangling local object")
     assert tip_stamps.current(_stamps(root)["sabotage"], paths, root) is False
@@ -548,9 +547,7 @@ def test_record_and_refresh_do_not_keep_or_sign_a_dangling_sha(tmp_path, monkeyp
 
     dangling = _dangling(root)
     table = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))
-    table["wall"]["sabotage"]["sha"] = tip_audit.git(
-        "rev-parse", "--short=9", dangling, root=root
-    )
+    table["wall"]["sabotage"]["sha"] = tip_audit.git("rev-parse", "--short=9", dangling, root=root)
     (root / "tip_stamps.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
     _commit(root, "dangling again, now for refresh")
     _table(monkeypatch, ("sabotage", ("wall_dep.py",), _reader(root, "sabotage")))
@@ -571,9 +568,7 @@ def test_the_tip_signal_reds_on_a_dangling_sha_and_names_it_unreachable(
     _commit(root, "the certificate at the first commit")
     dangling = _dangling(root)
     table = json.loads((root / "tip_stamps.json").read_text(encoding="utf-8"))
-    table["wall"]["sabotage"]["sha"] = tip_audit.git(
-        "rev-parse", "--short=9", dangling, root=root
-    )
+    table["wall"]["sabotage"]["sha"] = tip_audit.git("rev-parse", "--short=9", dangling, root=root)
     (root / "tip_stamps.json").write_text(json.dumps(table, indent=2) + "\n", encoding="utf-8")
     _commit(root, "the certificate names a dangling local object")
 
