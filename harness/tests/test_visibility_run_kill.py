@@ -28,6 +28,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(TOOL_DIR))
 from harness.core import proc  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402
+from harness.tests.visibility_env import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    visibility_env as _env,
+)
 
 SLEEPER = "import time\n\n\ndef test_sleep():\n    time.sleep({seconds})\n"
 FAST = "def test_fast():\n    assert True\n"
@@ -38,31 +41,6 @@ HOG = (
     "        blob.append(bytearray(40 * 1024 * 1024))\n"
     "        time.sleep(0.05)\n"
 )
-
-
-#: Guard and observer settings a parent `make tests` run exports; a test owns its own.
-_INHERITED_GUARD_ENV = (
-    "MEMGUARD_RECEIPT",
-    "MEMGUARD_RECEIPTS",
-    "TDTOBS_RUN_ID_OUT",
-    "TDTOBS_TESTS_OBSERVE",
-    "TDTOBS_PYTEST_COUNTS",
-    "TDTOBS_RUN_DIR",
-    "TDTOBS_RUN_ID",
-    "TDTOBS_BINDING_ID",
-    "TDTOBS_STAGE",
-    "TDTOBS_ATTEMPT",
-)
-
-
-def _env(home: Path, **extra: str) -> dict[str, str]:
-    env = dict(os.environ)
-    env["VISIBILITY_HOME"] = str(home)
-    env.pop("VISIBILITY_HOME_HINT", None)
-    for key in _INHERITED_GUARD_ENV:
-        env.pop(key, None)
-    env.update(extra)
-    return env
 
 
 def _suite(tmp_path: Path, files: dict[str, str]) -> Path:
