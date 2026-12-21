@@ -3,8 +3,8 @@
 The 19 Dec audit measured 35 corpus-backed curation reds in a repo-context tree while CI and
 fresh clones skipped all of them. `land-corpus` refuses exit 2 NOT MEASURED when
 `harness-local/corpus/real` is absent, runs every corpus-referencing file from
-`land_suite_config` when it is present, reds on any red test and writes
-`evidence/corpus_quality.json` only when green.
+`land_suite_config` when it is present, refuses any non-xfail skip, reds on any red test and
+writes `evidence/corpus_quality.json` only when green.
 `run_checks` delegates to `corpus_step`: absent is a loud exit 0 NOT MEASURED (the CI arm); present
 runs the stage and reds on a red corpus test. Split from land_check.py for its 700-line ceiling.
 """
@@ -77,8 +77,9 @@ def _measure(root: Path, run, python: str | None) -> tuple[int, str, dict[str, o
     if gaps:
         return (
             NOT_MEASURED,
-            f"NOT MEASURED: corpus stage list misses {len(gaps)} corpus-referencing file(s):"
-            f" {', '.join(gaps)} — add them to CORPUS_QUALITY_FILES",
+            f"NOT MEASURED: corpus stage cannot measure {len(gaps)} corpus-referencing"
+            f" file(s): {', '.join(gaps)} — add them to CORPUS_QUALITY_FILES"
+            " and keep them readable and parseable",
             None,
         )
     exe = python or sys.executable
@@ -107,10 +108,11 @@ def _measure(root: Path, run, python: str | None) -> tuple[int, str, dict[str, o
             f"NOT MEASURED: pytest wrote no readable junit report at {CORPUS_JUNIT}",
             None,
         )
-    refusal = skip_guard.junit_refusal(junit_root)
+    refusal = skip_guard.corpus_stage_refusal(junit_root)
     if refusal:
         return NOT_MEASURED, f"NOT MEASURED: {refusal}", None
-    passed, failed, skipped = counts
+    passed, failed = counts[0], counts[1]
+    skipped, xfail = skip_guard.junit_skip_counts(junit_root)
     if failed or passed <= 0:
         return (
             NOT_MEASURED,
@@ -127,7 +129,8 @@ def _measure(root: Path, run, python: str | None) -> tuple[int, str, dict[str, o
         "passed": passed,
         "failed": failed,
         "skipped": skipped,
-        "tests": passed + failed + skipped,
+        "xfail": xfail,
+        "tests": passed + failed + skipped + xfail,
         "seconds": seconds,
         "workers": workers,
         "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

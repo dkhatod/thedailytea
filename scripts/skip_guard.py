@@ -262,6 +262,28 @@ def audit_rows(
     return Audit(True, passed, failed, skipped, "")
 
 
+def _junit_skip_rows(root: ET.Element) -> list[tuple[Skip, bool]]:
+    rows: list[tuple[Skip, bool]] = []
+    for case in root.iter("testcase"):
+        child = case.find("skipped")
+        if child is None:
+            continue
+        is_xfail = "xfail" in str(child.get("type") or "").lower()
+        message = str(child.get("message") or "").strip()
+        text = str(child.text or "").strip()
+        reason = "; ".join(part for part in (message, text) if part)
+        where = case.get("file") or case.get("classname") or case.get("name") or "(unknown)"
+        rows.append((Skip(file=str(where), reason=reason), is_xfail))
+    return rows
+
+
+def junit_skip_counts(root: ET.Element) -> tuple[int, int]:
+    """The junit `<skipped>` counts: `(non_xfail, xfail)`."""
+    rows = _junit_skip_rows(root)
+    xfail = sum(1 for _skip, one in rows if one)
+    return len(rows) - xfail, xfail
+
+
 def junit_refusal(root: ET.Element) -> str:
     """The env-required refusal for junit `<skipped>` messages, or "" (land-suite's reader).
 
@@ -271,16 +293,29 @@ def junit_refusal(root: ET.Element) -> str:
     the element text together: a module-level `pytest.skip(..., allow_module_level=True)` emits
     `message="collection skipped"` with the real reason only in the child text.
     """
-    skips: list[Skip] = []
-    for case in root.iter("testcase"):
-        child = case.find("skipped")
-        if child is None:
-            continue
-        if "xfail" in str(child.get("type") or "").lower():
-            continue
-        message = str(child.get("message") or "").strip()
-        text = str(child.text or "").strip()
-        reason = "; ".join(part for part in (message, text) if part)
-        where = case.get("file") or case.get("classname") or case.get("name") or "(unknown)"
-        skips.append(Skip(file=str(where), reason=reason))
+    skips = [skip for skip, is_xfail in _junit_skip_rows(root) if not is_xfail]
     return env_refusal(skips)
+
+
+def corpus_stage_refusal(root: ET.Element) -> str:
+    """The refusal for any non-xfail skip in the corpus-quality stage, or "".
+
+    The stage runs only in a corpus-present tree and owns every listed file, so a skipped test
+    there was not measured whatever the reason: no reason is allowlisted without a named
+    prerequisite. xfail is skipped by design and stays allowed.
+    """
+    skips = [skip for skip, is_xfail in _junit_skip_rows(root) if not is_xfail]
+    refusal = env_refusal(skips)
+    if refusal:
+        return refusal
+    if not skips:
+        return ""
+    grouped: dict[tuple[str, str], int] = {}
+    for one in skips:
+        key = (_norm(one.file), one.reason)
+        grouped[key] = grouped.get(key, 0) + 1
+    parts = []
+    for (file_name, reason), count in grouped.items():
+        many = f" ({count} tests)" if count > 1 else ""
+        parts.append(f'{file_name}{many} — "{reason}"')
+    return "skipped required corpus test(s) with no allowlisted prerequisite: " + _said(parts)

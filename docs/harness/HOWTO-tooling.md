@@ -80,9 +80,10 @@ acceptance receipt refuses NOT MEASURED). The lander runs `make land-corpus` (or
 `land_check.py --corpus`) in the repo-context tree: absent corpus refuses exit 2 NOT MEASURED;
 present corpus runs every corpus-referencing test file in
 `land_suite_config.CORPUS_QUALITY_FILES`, refuses NOT MEASURED if `corpus_coverage_gaps` finds an
-unlisted guarded file, reds on any red test and writes `evidence/corpus_quality.json` only when
-green, naming `sha`, tree `digest`, `hermeticity` and `wall_flag`; `suite_green` refuses a
-missing, stale or fieldless receipt with NOT MEASURED. `land-check`'s `corpus-quality` step is exit 0 with
+unlisted guarded file or the AST oracle cannot read or parse a test file, refuses any non-xfail
+skip in a listed file, reds on any red test and writes `evidence/corpus_quality.json` only when
+green, naming `sha`, tree `digest`, `hermeticity`, `skipped` (required 0) and `wall_flag`;
+`suite_green` refuses a missing, stale, fieldless or skipped receipt with NOT MEASURED. `land-check`'s `corpus-quality` step is exit 0 with
 a loud `NOT MEASURED — private corpus is not in this tree; the lander runs make land-corpus on the
 repo-context tree` line where CI has no corpus, and runs/reds with the named files where the corpus
 is present; CI cannot provide the private corpus.

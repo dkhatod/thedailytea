@@ -155,13 +155,22 @@ def skip_refusal(run_id: str | None) -> str:
 
 def corpus_receipt_refusal(root: Path, digest: str) -> str:
     path = root / CORPUS_RECEIPT
-    if not path.is_file():
+    try:
+        path.lstat()
+    except FileNotFoundError:
         if corpus_present(root):
             return (
                 f"{CORPUS_RECEIPT} is missing: NOT MEASURED — the private corpus is present;"
                 " run `make land-corpus` on the repo-context tree"
             )
         return ""
+    except OSError as exc:
+        return f"{CORPUS_RECEIPT} unreadable ({exc}): NOT MEASURED — run `make land-corpus`"
+    if not path.is_file():
+        return (
+            f"{CORPUS_RECEIPT} is not a regular file: NOT MEASURED —"
+            " run `make land-corpus` on the repo-context tree"
+        )
     try:
         receipt = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -182,6 +191,13 @@ def corpus_receipt_refusal(root: Path, digest: str) -> str:
         sha = str(receipt.get("sha") or "?")[:12]
         return (
             f"{CORPUS_RECEIPT} is stale (read at sha {sha}): NOT MEASURED — the tree moved since --"
+            " run `make land-corpus` on the repo-context tree"
+        )
+    skipped = receipt.get("skipped")
+    if not isinstance(skipped, int) or isinstance(skipped, bool) or skipped != 0:
+        return (
+            f"{CORPUS_RECEIPT} names skipped {skipped!r} instead of 0: NOT MEASURED —"
+            " a green corpus receipt cannot carry a non-xfail skipped test;"
             " run `make land-corpus` on the repo-context tree"
         )
     return ""

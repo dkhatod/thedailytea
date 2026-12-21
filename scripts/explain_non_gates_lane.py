@@ -133,8 +133,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         does=(
             "runs every corpus-referencing test file "
             "(`land_suite_config.CORPUS_QUALITY_FILES`) where `harness-local/corpus/real` "
-            "exists, refuses exit 2 NOT MEASURED without the private corpus, reds on any red "
-            "test and writes `evidence/corpus_quality.json` only when green; `land-check`'s "
+            "exists, refuses exit 2 NOT MEASURED without the private corpus, refuses any"
+            " non-xfail skip, reds on any red test and writes `evidence/corpus_quality.json`"
+            " only when green; `land-check`'s "
             "corpus-quality step is exit 0 NOT MEASURED where the corpus is absent (CI)"
         ),
         because=(

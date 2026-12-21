@@ -89,6 +89,7 @@ CORPUS_QUALITY_FILES: tuple[str, ...] = (
     "backend/tests/test_curated_every_item_once.py",
     "backend/tests/test_curated_exhibit_corpus.py",
     "backend/tests/test_curated_facts_corpus.py",
+    "backend/tests/test_curated_fixture_night.py",
     "backend/tests/test_curated_form.py",
     "backend/tests/test_curated_form_facts.py",
     "backend/tests/test_curated_frame_truth.py",
@@ -98,6 +99,7 @@ CORPUS_QUALITY_FILES: tuple[str, ...] = (
     "backend/tests/test_curated_j5_judge.py",
     "backend/tests/test_curated_lead_continuation.py",
     "backend/tests/test_curated_lead_rank.py",
+    "backend/tests/test_curated_measured_overlay.py",
     "backend/tests/test_curated_measured_plans.py",
     "backend/tests/test_curated_more.py",
     "backend/tests/test_curated_more_live.py",
@@ -187,6 +189,15 @@ CORPUS_STRING_RE = re.compile(
 )
 
 
+class CorpusScanError(ValueError):
+    """A corpus-referencing test file could not be read or parsed."""
+
+    def __init__(self, errors: dict[str, str]):
+        self.errors = dict(errors)
+        detail = "; ".join(f"{path}: {why}" for path, why in self.errors.items())
+        super().__init__(f"corpus reference scan failed: {detail}")
+
+
 def _docstring_ids(tree: ast.AST) -> set[int]:
     found: set[int] = set()
     for node in ast.walk(tree):
@@ -205,8 +216,8 @@ def _docstring_ids(tree: ast.AST) -> set[int]:
 def _corpus_lines(path: Path) -> tuple[int, ...]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError, ValueError):
-        return ()
+    except (OSError, SyntaxError, ValueError) as exc:
+        raise CorpusScanError({str(path): str(exc)}) from exc
     docs = _docstring_ids(tree)
     lines: set[int] = set()
     for node in ast.walk(tree):
@@ -216,15 +227,21 @@ def _corpus_lines(path: Path) -> tuple[int, ...]:
         elif isinstance(node, ast.Attribute):
             if node.attr in CORPUS_REFERENCE_NAMES or node.attr in CORPUS_API_NAMES:
                 lines.add(node.lineno)
+        elif isinstance(node, ast.Import):
+            if any(alias.name in CORPUS_MODULES for alias in node.names):
+                lines.add(node.lineno)
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
             if module in CORPUS_MODULES:
                 lines.add(node.lineno)
-            if any(
-                alias.name in CORPUS_REFERENCE_NAMES or alias.name in CORPUS_API_NAMES
-                for alias in node.names
-            ):
-                lines.add(node.lineno)
+            for alias in node.names:
+                imported = f"{module}.{alias.name}" if module else alias.name
+                if (
+                    imported in CORPUS_MODULES
+                    or alias.name in CORPUS_REFERENCE_NAMES
+                    or alias.name in CORPUS_API_NAMES
+                ):
+                    lines.add(node.lineno)
         elif (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
@@ -235,20 +252,34 @@ def _corpus_lines(path: Path) -> tuple[int, ...]:
     return tuple(sorted(lines))
 
 
-def corpus_reference_sites(root: Path = ROOT) -> dict[str, tuple[int, ...]]:
-    """Every test file that references private corpus material, mapped to its source lines."""
+def _scan_corpus(root: Path) -> tuple[dict[str, tuple[int, ...]], dict[str, str]]:
     tests = root / "backend" / "tests"
     found: dict[str, tuple[int, ...]] = {}
+    errors: dict[str, str] = {}
     for path in sorted(tests.rglob("test_*.py")):
-        lines = _corpus_lines(path)
+        rel = path.relative_to(root).as_posix()
+        try:
+            lines = _corpus_lines(path)
+        except CorpusScanError as exc:
+            errors[rel] = next(iter(exc.errors.values()), str(exc))
+            continue
         if lines:
-            found[str(path.relative_to(root))] = lines
+            found[rel] = lines
+    return found, errors
+
+
+def corpus_reference_sites(root: Path = ROOT) -> dict[str, tuple[int, ...]]:
+    """Every test file that references private corpus material, mapped to its source lines."""
+    found, errors = _scan_corpus(root)
+    if errors:
+        raise CorpusScanError(errors)
     return found
 
 
 def corpus_coverage_gaps(root: Path = ROOT) -> tuple[str, ...]:
-    """Corpus-referencing test files the stage selection does not name."""
-    return tuple(sorted(set(corpus_reference_sites(root)) - set(CORPUS_QUALITY_FILES)))
+    """Corpus-referencing test files the stage selection does not name or cannot scan."""
+    found, errors = _scan_corpus(root)
+    return tuple(sorted((set(found) - set(CORPUS_QUALITY_FILES)) | set(errors)))
 
 
 def corpus_present(root: Path = ROOT) -> bool:

@@ -106,6 +106,7 @@ def test_suite_check_reads_the_corpus_receipt_and_refuses_a_stale_one(tmp_path: 
                     "missing": [],
                     "values": {str(land_check.CORPUS_DIR): "present"},
                 },
+                "skipped": 0,
             }
         ),
         encoding="utf-8",
@@ -145,6 +146,7 @@ def test_suite_check_reads_the_corpus_receipt_and_refuses_a_stale_one(tmp_path: 
                     "missing": [],
                     "values": {str(land_check.CORPUS_DIR): "present"},
                 },
+                "skipped": 0,
             }
         ),
         encoding="utf-8",
@@ -380,6 +382,7 @@ def test_suite_check_is_silent_without_corpus_and_refuses_a_missing_corpus_recei
                     "missing": [],
                     "values": {str(land_check.CORPUS_DIR): "present"},
                 },
+                "skipped": 0,
             }
         ),
         encoding="utf-8",

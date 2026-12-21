@@ -193,12 +193,15 @@ skips from the observed `test_results` rows as `corpus_skipped`.
 - **`make land-corpus` / `land_check.py --corpus`:** refuses **exit 2 NOT MEASURED** when
   `harness-local/corpus/real` is absent; where it exists, runs every corpus-referencing test
   file in `land_suite_config.CORPUS_QUALITY_FILES`, refuses **NOT MEASURED** when
-  `corpus_coverage_gaps` finds a guarded file outside that list, reds on any red test, and writes
+  `corpus_coverage_gaps` finds a guarded file outside that list or the AST oracle cannot read or
+  parse a test file, refuses any non-xfail skip in a listed file, reds on any red test, and writes
   `evidence/corpus_quality.json` only when green. The receipt names `sha`, the tree `digest`
   (same `git ls-files -s` content digest as the suite receipt, all receipt artifacts excluded),
-  `hermeticity` (`declared`/`present`/`missing`/`values` for `harness-local/corpus/real`) and
-  `wall_flag` (true when the run exceeds the 600 s budget flag). `suite_green` refuses a
-  missing, stale or fieldless receipt with **NOT MEASURED** naming `make land-corpus`. Budget:
+  `hermeticity` (`declared`/`present`/`missing`/`values` for `harness-local/corpus/real`),
+  `skipped` (non-xfail count, required 0) and `wall_flag` (true when the run exceeds the 600 s
+  budget flag). `suite_green` refuses a missing, stale, fieldless or skipped receipt with
+  **NOT MEASURED** naming `make land-corpus`; a receipt path that exists as a directory, special
+  file or unreadable path refuses too. Budget:
   1800 s (two files exceeded 300 s under load: `test_curated_video_credit` 220.7 s,
   `test_curated_rhythm_corpus_order` 334.1 s untimed).
 - **`land-check`'s `corpus-quality` step:** in CI (corpus absent) it is **exit 0 with a loud

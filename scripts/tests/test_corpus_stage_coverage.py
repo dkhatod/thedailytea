@@ -123,6 +123,145 @@ def test_invalid_corpus_receipts_refuse_with_not_measured(tmp_path: Path, payloa
     assert why and "NOT MEASURED" in why and "make land-corpus" in why, why
 
 
+def _valid_corpus_receipt(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "sha": "abc123456789",
+        "digest": "digest",
+        "hermeticity": {"present": [str(land_suite_config.CORPUS_DIR)]},
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_corpus_receipt_with_zero_non_xfail_skips_is_accepted(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / land_suite_config.CORPUS_DIR).mkdir(parents=True)
+    path = root / land_rows.CORPUS_RECEIPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(_valid_corpus_receipt()), encoding="utf-8")
+    assert land_rows.corpus_receipt_refusal(root, "digest") == ""
+
+
+@pytest.mark.parametrize("skipped", (1, -1, True, "0", None))
+def test_corpus_receipt_with_nonzero_or_invalid_skipped_refuses(
+    tmp_path: Path, skipped: object
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / land_suite_config.CORPUS_DIR).mkdir(parents=True)
+    payload = _valid_corpus_receipt()
+    if skipped is None:
+        payload.pop("skipped")
+    else:
+        payload["skipped"] = skipped
+    path = root / land_rows.CORPUS_RECEIPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    why = land_rows.corpus_receipt_refusal(root, "digest")
+    assert why and "NOT MEASURED" in why and "skipped" in why, why
+
+
+@pytest.mark.parametrize(
+    "source",
+    (
+        "import app.curated.probes.review as review\n"
+        "def test_alias():\n    review.one_day_edition(None)\n",
+        "import tests.curated_real_nights\ndef test_import():\n    assert True\n",
+        "from app.curated.probes import review\n"
+        "def test_package():\n    assert review is not None\n",
+        "from tests import compose_cache\ndef test_package_import():\n    assert True\n",
+    ),
+)
+def test_corpus_oracle_detects_import_alias_and_package_import_forms(
+    tmp_path: Path, source: str
+) -> None:
+    root = tmp_path / "repo"
+    path = root / "backend" / "tests" / "test_alias.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(source, encoding="utf-8")
+    sites = land_suite_config.corpus_reference_sites(root)
+    assert "backend/tests/test_alias.py" in sites
+    assert sites["backend/tests/test_alias.py"]
+
+
+def test_corpus_oracle_fails_closed_on_a_malformed_test_file(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    path = root / "backend" / "tests" / "test_bad.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("def broken(:\n", encoding="utf-8")
+    rel = "backend/tests/test_bad.py"
+    with pytest.raises(land_suite_config.CorpusScanError):
+        land_suite_config.corpus_reference_sites(root)
+    assert rel in land_suite_config.corpus_coverage_gaps(root)
+    (root / land_suite_config.CORPUS_DIR).mkdir(parents=True)
+
+    def never(*_args, **_kwargs):
+        raise AssertionError("a malformed corpus test file must refuse before pytest")
+
+    code, detail = land_corpus.corpus_step(root=root, run=never, python="py")
+    assert code == 2, detail
+    assert "NOT MEASURED" in detail and rel in detail, detail
+
+
+def test_corpus_oracle_fails_closed_on_an_unreadable_path(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    path = root / "backend" / "tests" / "test_unreadable.py"
+    path.mkdir(parents=True)
+    rel = "backend/tests/test_unreadable.py"
+    with pytest.raises(land_suite_config.CorpusScanError):
+        land_suite_config.corpus_reference_sites(root)
+    assert rel in land_suite_config.corpus_coverage_gaps(root)
+
+
+@pytest.mark.parametrize("with_corpus", (False, True))
+def test_existing_directory_at_corpus_receipt_path_refuses(
+    tmp_path: Path, with_corpus: bool
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    if with_corpus:
+        (root / land_suite_config.CORPUS_DIR).mkdir(parents=True)
+    path = root / land_rows.CORPUS_RECEIPT
+    path.mkdir(parents=True)
+    why = land_rows.corpus_receipt_refusal(root, "digest")
+    assert why and "NOT MEASURED" in why and land_rows.CORPUS_RECEIPT in why, why
+    assert "not a regular file" in why, why
+
+
+def test_unreadable_corpus_receipt_file_refuses_even_without_corpus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    path = root / land_rows.CORPUS_RECEIPT
+    path.parent.mkdir(parents=True)
+    path.write_text("{}", encoding="utf-8")
+    original = Path.read_text
+
+    def deny(self: Path, *args, **kwargs):
+        if self == path:
+            raise PermissionError("denied")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny)
+    why = land_rows.corpus_receipt_refusal(root, "digest")
+    assert why and "NOT MEASURED" in why, why
+
+
+def test_dangling_corpus_receipt_symlink_refuses_even_without_corpus(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    path = root / land_rows.CORPUS_RECEIPT
+    path.parent.mkdir(parents=True)
+    path.symlink_to(root / "missing.json")
+    why = land_rows.corpus_receipt_refusal(root, "digest")
+    assert why and "NOT MEASURED" in why, why
+
+
 def test_corpus_wall_flag_marks_only_runs_over_600_seconds() -> None:
     assert land_corpus.wall_flag(0.0) is False
     assert land_corpus.wall_flag(600.0) is False
