@@ -511,14 +511,14 @@ def run(
                 flush=True,
             )
             return REFUSED
-    if _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc):
-        print(f"land-train: STOP at the tip: the re-derive refused ({tree})", flush=True)
-        return REFUSED
     if (tree / STATE).exists():
         (tree / STATE).write_text(state_page(active, base_sha), encoding="utf-8")
         if _commit(tree, f"docs(state): land train of {len(active)} lane(s)", run_proc) != 0:
             print(f"land-train: STOP at the tip: could not write {STATE} ({tree})", flush=True)
             return REFUSED
+    if _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc):
+        print(f"land-train: STOP at the tip: the re-derive refused ({tree})", flush=True)
+        return REFUSED
     suite_code = cmds.suite(tree)
     if suite_code != 0:
         print(
