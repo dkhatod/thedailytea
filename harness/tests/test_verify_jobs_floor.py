@@ -37,7 +37,7 @@ def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
     raise AssertionError(f"job has no step named {name!r}")
 
 
-def test_the_floor_step_derives_a_pull_requests_base_from_the_last_landed_floor() -> None:
+def test_the_floor_step_derives_a_pr_and_push_base_from_the_last_landed_floor() -> None:
     backend = _job("backend")
     _floor_at, floor = _step_at(backend, FLOOR_STEP)
     assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (

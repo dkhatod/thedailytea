@@ -1,11 +1,13 @@
-"""Which base a PR run's landing floor compares against: the last landed floor, not `main`.
+"""Which base a landing floor compares against: the last landed floor, not `main` or a push before.
 
-Owner ruling (18 Dec), measured on PR #129 at `746ebe584`: the PR's `make land-check` ran with
-`github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on `check_comments` with
-"8 389 unmarked comment(s) added since db5085eb" — comments across the 4 086 commits from `main`
-that predate the why-marker rule. The land-77 receipt `8b4a44baa` is the last landed floor of the
-same tree and is green. Every case builds a real git repository in `tmp_path` and asks the one
-owner, `scripts/land_floor.py`.
+Owner rulings (18 Dec for PR runs, 21 Dec for push runs): PR #129 at `746ebe584` ran
+`make land-check` with `github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on
+`check_comments` with "8 389 unmarked comment(s) added since db5085eb" — comments across the 4 086
+commits from `main` that predate the why-marker rule; the land-77 receipt `8b4a44baa` is the last
+landed floor of the same tree and is green. Main push run 50850064662 used its before sha
+`a66d9d7d5` and reported 7,973 unmarked comments added since it while the tree equalled green
+`2765`. Every case builds a real git repository in `tmp_path` and asks the one owner,
+`scripts/land_floor.py`.
 
 The walls receipt is the trap this file pins: `chore(receipt): walls green at this tree` sits
 between two land-suite receipts on this tree (`fc47ac0f1` above `8b4a44baa`), so a loose

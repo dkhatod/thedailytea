@@ -65,6 +65,14 @@ Delete the old push short-circuit and the stale docs/comment claim that a push k
 - make land-suite / make verify-fast / make verify-full — not_run (lane gate is `make verify-changed BASE=<base>`; no duplicate full-suite run)
 - `OptMem` — not_run (brief says skip)
 
+## Followup (21 Dec)
+
+Wording-only followup on the same branch so PR #138 gets a new head: `scripts/tests/test_land_floor.py`
+module docstring now states the PR+push rulings (18 Dec + 21 Dec, with the main push run evidence),
+and `harness/tests/test_verify_jobs_floor.py` test renamed from PR-only to
+`test_the_floor_step_derives_a_pr_and_push_base_from_the_last_landed_floor`. No behavior, docs,
+or workflow changes; focused floor tests and fresh `make verify-changed BASE=9bfd6bcab` below.
+
 ## Report block
 - **Reframe+Ambition:** the main-push red was a comparison-base defect, not a content regression; the push path now uses the same last landed land-suite receipt as PR runs, with push `before` sha only as a no-receipt fallback, one owner for both, seam gate and selector shadow unchanged. Ambition: no hidden check weakened and one fact owned once in LANDING/code.
 - **TDD commands/exits:** red `uv run pytest scripts/tests/test_land_floor.py -q` exit 1 (4 failed / 9 passed); green same command exit 0 (13 passed); focused floor/workflow/explain/docs/tip set exit 0 (157 passed).
