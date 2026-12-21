@@ -1322,7 +1322,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 427,
+      "lines": 429,
       "callers": {
         "make": [],
         "scripts": [
@@ -2431,7 +2431,7 @@
     "land_obligations": {
       "role": "library",
       "owner": "landing",
-      "lines": 669,
+      "lines": 668,
       "callers": {
         "make": [],
         "scripts": [
