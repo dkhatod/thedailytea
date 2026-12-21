@@ -139,45 +139,17 @@ def raw_spawns(path: Path) -> int:
     (`check_output`, `call`) is the same class, so the test is "an attribute of `subprocess`"
     rather than a list nobody maintains.
     """
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    modules, functions, results = _bound_to_subprocess(tree)
-    return sum(
-        1
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and not (
-            # `CompletedProcess` is what a spawn RETURNS, not a spawn: the counter asks for
-            # "an attribute of subprocess" to catch a method nobody has written yet, and this
-            # class is the one member that builds a result in-process. Counting it flagged a
-            # test double that returns the real type (measured 15 Dec) as a raw runner, and it
-            # was counted again when the same class was bound by name -- one defect in two
-            # spellings, which is why `results` is bound rather than compared to one spelling.
-            (isinstance(node.func, ast.Attribute) and node.func.attr == "CompletedProcess")
-            or (isinstance(node.func, ast.Name) and node.func.id in results)
-        )
-        and (
-            (
-                isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id in modules
-            )
-            or (isinstance(node.func, ast.Name) and node.func.id in functions)
-        )
-    )
-
-
-def _bound_to_subprocess(tree: ast.Module) -> tuple[set[str], set[str], set[str]]:
-    """The names this module binds to `subprocess` itself, its functions, and its result type.
-
-    A call is matched by the name it was imported under, not by the attribute spelling a reader
-    likes: `sp.Popen` and `r([...])` are the same spawner as `subprocess.run`. Function-local
-    imports count too, because `ast.walk` does not stop at a scope. The third set is the one
-    exception -- `CompletedProcess` is what a spawn returns -- and it is bound for the same
-    reason: the exclusion has to hold in every spelling the counter can see.
-    """
+    text = path.read_text(encoding="utf-8")
+    if "subprocess" not in text:  # no import can exist: a spawn needs the module named somewhere
+        return 0
+    tree = ast.parse(text)
+    # One walk: bindings are matched by the name imported, not by a spelling a reader likes;
+    # function-local imports count because ast.walk does not stop at a scope. `CompletedProcess`
+    # is what a spawn RETURNS, not a spawn, bound by every spelling the counter can see.
     modules: set[str] = {"subprocess"}
     functions: set[str] = set()
     results: set[str] = set()
+    calls: list[ast.Call] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -192,7 +164,19 @@ def _bound_to_subprocess(tree: ast.Module) -> tuple[set[str], set[str], set[str]
                     results.add(bound)
                 else:
                     functions.add(bound)
-    return modules, functions, results
+        elif isinstance(node, ast.Call):
+            calls.append(node)
+    count = 0
+    for node in calls:
+        func = node.func
+        if isinstance(func, ast.Attribute):
+            if func.attr != "CompletedProcess" and (
+                isinstance(func.value, ast.Name) and func.value.id in modules
+            ):
+                count += 1
+        elif isinstance(func, ast.Name) and func.id in functions and func.id not in results:
+            count += 1
+    return count
 
 
 def counted() -> dict[str, int]:

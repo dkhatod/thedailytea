@@ -117,24 +117,17 @@ def code_like(rel: str) -> bool:
     return rel.endswith(SUFFIXES) and not exempt(rel)
 
 
-def tracked_files(root: Path | None = None) -> list[tuple[str, int, int]]:
-    """(relative path, lines, ceiling) for every file in scope, under `root` (default ROOT)."""
+def tracked_files(root: Path | None = None, count: bool = True) -> list[tuple[str, int, int]]:
+    """(relative path, lines, ceiling) for every file in scope, under `root` (default ROOT).
+
+    `count=False` fills the size with -1: a changed-files run needs every in-scope path and ceiling
+    (dead budget keys, unscoped files) but must read only the changed files' line counts.
+    """
     scan_root = ROOT if root is None else root
-    found: list[tuple[str, int, int]] = []
-    seen: set[str] = set()
-    for root_name, suffix, ceiling in SCOPES:
-        base = scan_root / root_name
-        if not base.exists():
-            continue
-        for path in base.rglob(f"*{suffix}"):
-            rel = str(path.relative_to(scan_root))
-            # Scope roots nest (`harness` holds `harness/bin`): a nested file is measured once,
-            # under the narrower root that listed it first, never counted twice.
-            if exempt(rel) or not path.is_file() or rel in seen:
-                continue
-            seen.add(rel)
-            found.append((rel, lines(path), ceiling))
-    return sorted(found)
+    return [
+        (rel, lines(scan_root / rel) if count else -1, ceiling)
+        for rel, ceiling in check_sizes_paths.scoped_paths(root)
+    ]
 
 
 def changed_files(base: str) -> list[str]:
@@ -226,19 +219,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    files = tracked_files()
     budgets = json.loads(BUDGETS.read_text()) if BUDGETS.exists() else {}
-    if args.write is not None:
-        import check_sizes_write  # pyrefly: ignore[missing-import] - a sibling script
-
-        return check_sizes_write.record(args.write, files, budgets)
-    check_sizes_paths.refuse_dead_budget_keys({r: s for r, s, _ in files}, budgets)
     unmeasured: list[str] = []
     branch: set[str] = set()
     own: set[str] | None = None
     own_ref: str | None = None
     own_why = ""
-    if args.changed is not None:
+    if args.changed is None:
+        files = tracked_files()
+        scoped = {rel for rel, _size, _ceiling in files}
+    else:
         branch = set(changed_files(args.changed))
         own_ref, own_why = lane_base(args.base)
         # Same set when the caller named one base for both: there is nothing to split, and saying
@@ -246,30 +236,39 @@ def main(argv: list[str]) -> int:
         if own_ref is not None and own_ref != args.changed:
             own = set(changed_files(own_ref))
         touched = branch | (own or set())
-        scoped = {rel for rel, _size, _ceiling in files}
+        scope = tracked_files(count=False)
+        scoped = {rel for rel, _size, _ceiling in scope}
         # A changed code file in no scope root has no ceiling to test: say so, never "green".
         unmeasured = sorted(rel for rel in touched - scoped if code_like(rel))
-        files = [row for row in files if row[0] in touched]
-        if not files and not unmeasured:
-            head_form = check_sizes_base.is_head_spelling(args.changed)
-            if not branch and own is None and not args.base and head_form:
-                # Working-tree form (any spelling of HEAD) with nothing changed and no base or
-                # claim: its diff never sees committed growth, so no change set can be named. A
-                # named base's empty diff is every file since it -- vacuous green.
-                print(
-                    "size: refused (nothing changed: no diff against HEAD, no claim, no --base) "
-                    "— NOT MEASURED: nothing was checked"
-                )
-                print(f"size: name a base — {base_refusal.RULE}: pass BASE=<sha>")
-                print("or --base <sha> / --changed <sha>")
-                return 2
-            print("size: green (vacuous: nothing changed, so nothing was checked)")
-            return 0
+        # Measure only the touched files: reading the whole tree here was --changed's main cost.
+        files = [
+            (rel, lines(ROOT / rel), ceiling) for rel, _size, ceiling in scope if rel in touched
+        ]
+    if args.write is not None:
+        import check_sizes_write  # pyrefly: ignore[missing-import] - a sibling script
+
+        return check_sizes_write.record(args.write, files, budgets)
+    check_sizes_paths.refuse_dead_budget_keys(dict.fromkeys(scoped, 0), budgets)
+    if args.changed is not None and not files and not unmeasured:
+        head_form = check_sizes_base.is_head_spelling(args.changed)
+        if not branch and own is None and not args.base and head_form:
+            # Working-tree form (any spelling of HEAD) with nothing changed and no base or
+            # claim: its diff never sees committed growth, so no change set can be named. A
+            # named base's empty diff is every file since it -- vacuous green.
+            print(
+                "size: refused (nothing changed: no diff against HEAD, no claim, no --base) "
+                "— NOT MEASURED: nothing was checked"
+            )
+            print(f"size: name a base — {base_refusal.RULE}: pass BASE=<sha>")
+            print("or --base <sha> / --changed <sha>")
+            return 2
+        print("size: green (vacuous: nothing changed, so nothing was checked)")
+        return 0
 
     # The floor a file is measured from: the caller's `--base`, else this lane's own base. Both
     # are "the size before this change", which is why one ref answers both questions.
     floor_ref = args.base or (own_ref if own is not None else None)
-    base_counts = check_sizes_base.lines_at_ref(floor_ref) if floor_ref else {}
+    base_counts = check_sizes_base.floor_counts(floor_ref, files if args.changed else None)
     # Two different readings, named separately and counted per FILE: a recorded budget
     # is the ratchet (this file grew); a ceiling is the design cap, named as debt when a
     # budget is on file and fatal only for a file with none. A file can breach both, and

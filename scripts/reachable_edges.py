@@ -96,51 +96,6 @@ class Edge:
     kind: str
 
 
-def _launchers_of(tree: ast.AST) -> set[str]:
-    """The local names in one file that denote a process launcher, aliases followed.
-
-    `from harness.core.proc import run as proc_run` makes `proc_run` a launcher here, and
-    `from subprocess import check_output as co` makes `co` one; `import subprocess as sp` is the
-    attribute form and is handled by `_launcher` through `_modules_of`. The question is what the
-    name *is*, never what it is spelled: a name list is a guess about a file's imports.
-    """
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom) or node.level:
-            continue
-        allowed = LAUNCHER_ORIGINS.get(node.module or "")
-        if allowed is None:
-            continue
-        for alias in node.names:
-            if alias.name in allowed:
-                names.add(alias.asname or alias.name)
-    return names
-
-
-def _module_aliases(tree: ast.AST) -> dict[str, str]:
-    """Dotted prefix -> the origin module it names, for every prefix a launcher can come through.
-
-    Three spellings, one rule: `import subprocess as sp` binds `sp`; `import harness.core.proc`
-    binds the whole path (`harness.core.proc.run(...)`), and binds `harness` too so
-    `harness.core.proc.run` can be rewritten from its first segment; `from harness.core import proc`
-    binds `proc`. Whatever the caller wrote, the *prefix* resolves to an origin and the attribute
-    is checked against that origin's callables.
-    """
-    found: dict[str, str] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name in LAUNCHER_ORIGINS:
-                    found[alias.asname or alias.name] = alias.name
-                    found[alias.name] = alias.name
-        elif isinstance(node, ast.ImportFrom) and not node.level:
-            for alias in node.names:
-                dotted = f"{node.module}.{alias.name}" if node.module else alias.name
-                if dotted in LAUNCHER_ORIGINS:
-                    found[alias.asname or alias.name] = dotted
-    return found
-
-
 def _dotted(node: ast.expr) -> str | None:
     """`a.b.c` as a string, or `None` when the chain is not a bare name all the way down."""
     parts: list[str] = []
@@ -179,29 +134,6 @@ def _launcher(node: ast.Call, aliases: set[str], modules: dict[str, str]) -> boo
     if origin is None:
         return False
     return func.attr in LAUNCHER_ORIGINS.get(origin, frozenset())
-
-
-def _argv_strings(call: ast.Call) -> Iterator[str]:
-    """Every string constant in a launcher's arguments, at any depth (a list, a tuple, a join)."""
-    for arg in [*call.args, *(kw.value for kw in call.keywords)]:
-        for node in ast.walk(arg):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                yield node.value
-
-
-def _argv_names(call: ast.Call) -> Iterator[str]:
-    """Every bare name in a launcher's arguments: a module-level path constant is a command too.
-
-    `SCRIPT = REPO / "scripts" / "seam_impact.py"`, then
-    `subprocess.run([sys.executable, str(SCRIPT)])`, is the same invocation as spelling the path
-    inline one variable later. `harness/tests/test_seam_impact.py` does exactly that, and a scan
-    that read only literals put the module in the deletion queue -- the same "path assembled from
-    parts" class as a `spec_from_file_location` call.
-    """
-    for arg in [*call.args, *(kw.value for kw in call.keywords)]:
-        for node in ast.walk(arg):
-            if isinstance(node, ast.Name):
-                yield node.id
 
 
 def _module_path_constants(tree: ast.Module, names: Name) -> dict[str, set[str]]:
@@ -278,11 +210,11 @@ def _path_parts(node: ast.expr) -> list[str | None]:
     return [None]
 
 
-def _imports(tree: ast.AST, rel: str, names: Name) -> Iterator[str]:
-    """The modules one file imports: absolute and relative `import`/`from ... import` statements."""
+def _imports(nodes: Sequence[ast.AST], rel: str, names: Name) -> Iterator[str]:
+    """The modules one file imports from its already-collected Import/ImportFrom nodes."""
     own = names.dotted(rel)
     found: set[str] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 found |= names.resolve(alias.name, rel)
@@ -322,32 +254,80 @@ def _absolute_module(node: ast.ImportFrom, own: str, *, package_file: bool) -> s
     return f"{package}.{node.module}" if package else node.module
 
 
-def code_edges(rel: str, source: str, names: Name) -> Iterator[Edge]:
-    """The edges out of one module: its imports, then the command lines it builds.
+#: In-process memo: the edge list of one file is a pure function of its source and the Name
+#: universe. `scripts_inventory` asks for the same file's edges twice (callers, then reachability)
+#: and `reachable_edges` had no memory between them; keyed by content so a write is a new key.
+_EDGE_CACHE: dict[tuple[str, str, frozenset[str], tuple[str, ...]], tuple[Edge, ...]] = {}
+_CACHE_MAX = 4096
 
-    The AST is parsed once and never executed: a module that is not imported by anything is still
-    importable, and something that only runs at import time is not a fact this tool may rely on.
+
+def code_edges(rel: str, source: str, names: Name) -> Iterator[Edge]:
+    """The edges out of one module: its imports, then the command lines it builds."""
+    key = (rel, source, names.paths, names.roots)
+    hit = _EDGE_CACHE.get(key)
+    if hit is not None:
+        yield from hit
+        return
+    edges = tuple(_code_edges(rel, source, names))
+    if len(_EDGE_CACHE) >= _CACHE_MAX:
+        _EDGE_CACHE.clear()
+    _EDGE_CACHE[key] = edges
+    yield from edges
+
+
+def _code_edges(rel: str, source: str, names: Name) -> Iterator[Edge]:
+    """Parse once, one tree walk for imports + launcher bindings + calls, never execute.
+
+    A module not imported by anything is still importable, and something that only runs at import
+    time is not a fact this tool may rely on. Five separate full-tree walks per file were most of
+    `reachable.judged`'s and `scripts_inventory`'s seconds on this tree.
     """
     try:
         tree = ast.parse(source)
     except SyntaxError:  # pragma: no cover - a tree that does not parse fails pyrefly first
         return
+    imports: list[ast.AST] = []
+    calls: list[ast.Call] = []
+    aliases: set[str] = set()
+    modules: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imports.append(node)
+            for alias in node.names:
+                if alias.name in LAUNCHER_ORIGINS:
+                    modules[alias.asname or alias.name] = alias.name
+                    modules[alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            imports.append(node)
+            if node.level:
+                continue
+            allowed = LAUNCHER_ORIGINS.get(node.module or "")
+            for alias in node.names:
+                if allowed is not None and alias.name in allowed:
+                    aliases.add(alias.asname or alias.name)
+                dotted = f"{node.module}.{alias.name}" if node.module else alias.name
+                if dotted in LAUNCHER_ORIGINS:
+                    modules[alias.asname or alias.name] = dotted
+        elif isinstance(node, ast.Call):
+            calls.append(node)
     seen: set[tuple[str, str]] = set()
-    for dst in _imports(tree, rel, names):
+    for dst in _imports(imports, rel, names):
         if dst != rel and (dst, "import") not in seen:
             seen.add((dst, "import"))
             yield Edge(rel, dst, "import")
-    aliases = _launchers_of(tree)
-    modules = _module_aliases(tree)
     constants = _module_path_constants(tree, names)
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not _launcher(node, aliases, modules):
+    for node in calls:
+        if not _launcher(node, aliases, modules):
             continue
         reached: set[str] = set()
-        for text in _argv_strings(node):
-            reached |= _strings_to_modules(text, names)
-        for name in _argv_names(node):
-            reached |= constants.get(name, set())
+        # String constants and bare names in the launcher's arguments: one walk of each arg.
+        # A module-level path constant passed to a launcher is the same command one variable on.
+        for arg in [*node.args, *(kw.value for kw in node.keywords)]:
+            for sub in ast.walk(arg):
+                if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                    reached |= _strings_to_modules(sub.value, names)
+                elif isinstance(sub, ast.Name):
+                    reached |= constants.get(sub.id, set())
         for dst in sorted(reached):
             if dst != rel and (dst, "argv") not in seen:
                 seen.add((dst, "argv"))

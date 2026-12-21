@@ -21,27 +21,26 @@ def names_of(paths: list[str], limit: int = NAMED) -> str:
     return shown + (f" and {len(ordered) - limit} more" if len(ordered) > limit else "")
 
 
-def write_targets(raw_paths: list[str], files: list[tuple[str, int, int]]) -> list[str]:
-    """The in-scope files named by `--write` arguments: an exact path or a directory prefix.
+def scoped_paths(root: Path | None = None) -> list[tuple[str, int]]:
+    """(relative path, ceiling) for every in-scope file under `root`, reading no file.
 
-    A filter is what keeps one lane's re-record from writing down another lane's in-flight
-    growth as tomorrow's baseline: the untouched budgets stay exactly as they were.
+    A changed-files run needs every in-scope path (dead budget keys, unscoped files) and the
+    touched files' sizes — never every file's. Reading the whole tree to filter it was the cost.
     """
-    rels = [rel for rel, _size, _ceiling in files]
-    chosen: list[str] = []
-    for raw in raw_paths:
-        wanted = Path(raw)
-        if wanted.is_absolute():
-            try:
-                wanted = wanted.relative_to(check_sizes.ROOT)
-            except ValueError:
-                raise SystemExit(f"size: --write {raw}: no file in scope matches") from None
-        prefix = wanted.as_posix().removeprefix("./").rstrip("/")
-        matched = [rel for rel in rels if rel == prefix or rel.startswith(f"{prefix}/")]
-        if not matched:
-            raise SystemExit(f"size: --write {raw}: no file in scope matches")
-        chosen.extend(matched)
-    return sorted(set(chosen))
+    scan_root = check_sizes.ROOT if root is None else root
+    found: list[tuple[str, int]] = []
+    seen: set[str] = set()
+    for root_name, suffix, ceiling in check_sizes.SCOPES:
+        base = scan_root / root_name
+        if not base.exists():
+            continue
+        for path in base.rglob(f"*{suffix}"):
+            rel = str(path.relative_to(scan_root))
+            if check_sizes.exempt(rel) or not path.is_file() or rel in seen:
+                continue
+            seen.add(rel)
+            found.append((rel, ceiling))
+    return sorted(found)
 
 
 def refuse_dead_budget_keys(sizes: dict[str, int], budgets: dict[str, int]) -> None:

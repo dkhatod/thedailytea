@@ -26,21 +26,32 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling 
 from harness.core import proc  # noqa: E402 - after the repo root is on sys.path
 
 
-def lines_at_ref(ref: str) -> dict[str, int]:
+def lines_at_ref(ref: str, only: set[str] | None = None) -> dict[str, int]:
     """Per-path line counts at `ref`, through one throwaway worktree.
 
     The gate's own words are "no growth". A recorded budget remembers the last
     accepted size, but a file that was already over it before this branch has
     debt nobody in this branch caused; without this floor every lane inherits
     that debt as its own failure and the gate stops being about the change.
+    `only` names the paths the caller will read: a changed-files run asks about the touched files,
+    not every file in scope, so counting the rest only to discard it was pure wall time.
     """
     root = check_sizes.ROOT
+    if only is not None:
+        # A few touched paths: ask git for those blobs. A throwaway worktree checkout + remove was
+        # ~3 s of pure git overhead on every --changed --base call for one file's line count.
+        counts: dict[str, int] = {}
+        for rel in sorted(only):
+            blob = proc.run(("git", "show", f"{ref}:{rel}"), cwd=root)
+            if blob.code == 0:
+                counts[rel] = len(str(blob.stdout).splitlines())
+        return counts
     worktree = Path(tempfile.mkdtemp(prefix="size-base-"))
     try:
         add = proc.run(["git", "worktree", "add", "--detach", str(worktree), ref], cwd=root)
         if add.code != 0:
             raise SystemExit(f"size: git worktree add {ref} failed: {add.stderr.strip()}")
-        counts: dict[str, int] = {}
+        counts = {}
         for rel, _size, _ceiling in check_sizes.tracked_files(root=worktree):
             path = worktree / rel
             try:
@@ -51,6 +62,15 @@ def lines_at_ref(ref: str) -> dict[str, int]:
     finally:
         proc.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=root)
         shutil.rmtree(worktree, ignore_errors=True)
+
+
+def floor_counts(
+    ref: str | None, files: list[tuple[str, int, int]] | None = None
+) -> dict[str, int]:
+    """Line counts at `ref` for `files`, or for every in-scope file when `files` is None."""
+    if not ref:
+        return {}
+    return lines_at_ref(ref, None if files is None else {rel for rel, _s, _c in files})
 
 
 #: A ref that spells this checkout's HEAD itself: `HEAD`, `@`, `HEAD~0`, `@{0}`, `HEAD^0`.
