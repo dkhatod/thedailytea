@@ -1460,7 +1460,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 292,
+      "lines": 293,
       "callers": {
         "make": [],
         "scripts": [
@@ -2356,13 +2356,14 @@
     "land_corpus": {
       "role": "library",
       "owner": "landing",
-      "lines": 155,
+      "lines": 179,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/land_check.py"
         ],
         "tests": [
+          "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_corpus.py"
         ],
         "docs": [],
@@ -2374,7 +2375,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "land_floor": {
       "role": "library",
@@ -2496,7 +2497,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 600,
+      "lines": 623,
       "callers": {
         "make": [],
         "scripts": [
@@ -2505,6 +2506,7 @@
           "scripts/land_obligations.py"
         ],
         "tests": [
+          "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_check_red.py",
           "scripts/tests/test_land_suite_scope.py",
@@ -2527,7 +2529,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 185,
+      "lines": 400,
       "callers": {
         "make": [],
         "scripts": [
@@ -2537,6 +2539,7 @@
           "scripts/verify_changed.py"
         ],
         "tests": [
+          "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_corpus.py",
           "scripts/tests/test_land_suite_scope.py"
         ],
@@ -4618,7 +4621,7 @@
     "skip_guard": {
       "role": "library",
       "owner": "landing",
-      "lines": 286,
+      "lines": 321,
       "callers": {
         "make": [],
         "scripts": [
@@ -4641,7 +4644,7 @@
         "state": "live",
         "via": "import from scripts/land_rows.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "static_changed": {
       "role": "gate",

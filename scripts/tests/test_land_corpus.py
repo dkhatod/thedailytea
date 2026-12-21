@@ -3,7 +3,8 @@
 The audit on 19 Dec measured 35 corpus-backed curation reds in a repo-context worktree while
 every fresh-clone gate skipped those tests. These tests pin the stage's three behaviours: absent
 corpus is a loud exit 0 NOT MEASURED in run_checks but an exit 2 refusal for `make land-corpus`;
-present corpus runs the 20 named files and reds on a red test; a green run writes its receipt.
+present corpus runs every corpus-referencing file and reds on a red test; a green run
+writes its receipt.
 """
 
 from __future__ import annotations
@@ -153,6 +154,60 @@ def test_corpus_stage_refuses_a_junit_skip_that_names_a_required_env_var(
     out = capsys.readouterr().out
     assert "NOT MEASURED" in out and "TEST_DATABASE_URL" in out, out
     assert not (root / land_corpus.CORPUS_RECEIPT).exists()
+
+
+def test_corpus_stage_refuses_a_non_env_skip_when_the_corpus_is_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    _corpus_dir(root)
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        junit = next(Path(a.split("=", 1)[1]) for a in argv if a.startswith("--junitxml="))
+        junit.parent.mkdir(parents=True, exist_ok=True)
+        junit.write_text(
+            '<testsuite tests="2" failures="0" errors="0" skipped="1">'
+            '<testcase classname="backend.tests.test_page_hashes" name="test_a"/>'
+            '<testcase classname="backend.tests.test_picture_quality" name="test_b">'
+            '<skipped type="pytest.skip" message="the AniList label file is absent"/>'
+            "</testcase></testsuite>",
+            encoding="utf-8",
+        )
+        return Ran(0, "1 passed, 1 skipped\n", "", argv)
+
+    assert land_corpus.run_corpus(root=root, run=fake, python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "the AniList label file is absent" in out, out
+    assert "test_picture_quality" in out, out
+    assert not (root / land_corpus.CORPUS_RECEIPT).exists()
+
+
+def test_corpus_stage_green_receipt_counts_non_xfail_skips_as_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path)
+    _corpus_dir(root)
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        junit = next(Path(a.split("=", 1)[1]) for a in argv if a.startswith("--junitxml="))
+        junit.parent.mkdir(parents=True, exist_ok=True)
+        junit.write_text(
+            '<testsuite tests="2" failures="0" errors="0" skipped="1">'
+            '<testcase classname="backend.tests.test_page_hashes" name="test_a"/>'
+            '<testcase classname="backend.tests.test_page_hashes" name="test_b">'
+            '<skipped type="pytest.xfail" message="known bug">xfail</skipped>'
+            "</testcase></testsuite>",
+            encoding="utf-8",
+        )
+        return Ran(0, "1 passed, 1 xfailed\n", "", argv)
+
+    assert land_corpus.run_corpus(root=root, run=fake, python="py") == 0
+    receipt = json.loads((root / land_corpus.CORPUS_RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 0, receipt
 
 
 def test_run_checks_delegates_to_the_corpus_stage_and_reds_on_a_red_corpus_test(

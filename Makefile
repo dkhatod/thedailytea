@@ -979,8 +979,8 @@ walls-refresh:
 # receipt); it is not a landing obligation and no local floor or push/PR CI reads or requires the
 # receipt (verify.yml's land-suite job is workflow_dispatch-only). No check re-reads it and
 # `walls-refresh` never does. One script hosts both modes and owns the argv nightly's
-# `scripts/known_reds.py` reuses; the verbs
-# and gates are unchanged. `make land-corpus` runs the 20 corpus-backed curation-quality files
+# `scripts/known_reds.py` reuses; the verbs and gates are unchanged. `make land-corpus` runs
+# every corpus-referencing test file
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
 .PHONY: land-check land-suite land-corpus

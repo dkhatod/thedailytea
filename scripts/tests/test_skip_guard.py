@@ -288,6 +288,36 @@ def test_junit_module_level_skip_reads_the_reason_from_the_child_text() -> None:
     assert "test_briefs_lint" in refusal, refusal
 
 
+def test_corpus_stage_refuses_any_non_xfail_skip_with_its_reason() -> None:
+    present = ET.fromstring(  # noqa: S314 - a string literal written by this test
+        '<testsuite tests="2" failures="0" errors="0" skipped="1">'
+        '<testcase classname="backend.tests.test_x" name="test_a"/>'
+        '<testcase classname="backend.tests.test_picture_quality" name="test_b">'
+        '<skipped type="pytest.skip" message="the AniList label file is absent">skipped</skipped>'
+        "</testcase></testsuite>"
+    )
+    refusal = skip_guard.corpus_stage_refusal(present)
+    assert "test_picture_quality" in refusal, refusal
+    assert "the AniList label file is absent" in refusal, refusal
+    env = ET.fromstring(  # noqa: S314 - a string literal written by this test
+        '<testsuite tests="1" failures="0" errors="0" skipped="1">'
+        '<testcase classname="backend.tests.test_db" name="test_b">'
+        f'<skipped type="pytest.skip" message="{DB_REASON}">skipped</skipped>'
+        "</testcase></testsuite>"
+    )
+    assert "TEST_DATABASE_URL" in skip_guard.corpus_stage_refusal(env)
+
+
+def test_corpus_stage_allows_an_xfail_skip_by_design() -> None:
+    suite = ET.fromstring(  # noqa: S314 - a string literal written by this test
+        '<testsuite tests="1" failures="0" errors="0" skipped="1">'
+        '<testcase classname="backend.tests.test_x" name="test_y">'
+        '<skipped type="pytest.xfail" message="known bug">xfail</skipped>'
+        "</testcase></testsuite>"
+    )
+    assert skip_guard.corpus_stage_refusal(suite) == ""
+
+
 def test_runtime_env_and_bare_harness_local_reasons_are_not_private_material() -> None:
     for reason in NON_PRIVATE_REASONS:
         assert not skip_guard.is_private_material(reason), reason
