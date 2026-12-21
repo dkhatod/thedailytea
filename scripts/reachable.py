@@ -89,7 +89,7 @@ def inspect(root: Path | None = None) -> list[Verdict]:
     return judged(root)[0]
 
 
-#: Directories no judged input lives under; a fingerprint walk skips them.
+# why: no judged input lives under these dirs and walking them slows the fingerprint · tooling
 _STAMP_SKIP = frozenset(
     {".git", ".venv", "node_modules", "__pycache__", ".cache", "harness-local", ".pytest_cache"}
 )

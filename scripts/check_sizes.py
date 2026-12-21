@@ -240,7 +240,6 @@ def main(argv: list[str]) -> int:
         scoped = {rel for rel, _size, _ceiling in scope}
         # A changed code file in no scope root has no ceiling to test: say so, never "green".
         unmeasured = sorted(rel for rel in touched - scoped if code_like(rel))
-        # Measure only the touched files: reading the whole tree here was --changed's main cost.
         files = [
             (rel, lines(ROOT / rel), ceiling) for rel, _size, ceiling in scope if rel in touched
         ]

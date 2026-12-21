@@ -254,9 +254,7 @@ def _absolute_module(node: ast.ImportFrom, own: str, *, package_file: bool) -> s
     return f"{package}.{node.module}" if package else node.module
 
 
-#: In-process memo: the edge list of one file is a pure function of its source and the Name
-#: universe. `scripts_inventory` asks for the same file's edges twice (callers, then reachability)
-#: and `reachable_edges` had no memory between them; keyed by content so a write is a new key.
+# why: scripts_inventory asks a file's edges twice and parsing dominated; keyed by content · tooling
 _EDGE_CACHE: dict[tuple[str, str, frozenset[str], tuple[str, ...]], tuple[Edge, ...]] = {}
 _CACHE_MAX = 4096
 
@@ -320,8 +318,6 @@ def _code_edges(rel: str, source: str, names: Name) -> Iterator[Edge]:
         if not _launcher(node, aliases, modules):
             continue
         reached: set[str] = set()
-        # String constants and bare names in the launcher's arguments: one walk of each arg.
-        # A module-level path constant passed to a launcher is the same command one variable on.
         for arg in [*node.args, *(kw.value for kw in node.keywords)]:
             for sub in ast.walk(arg):
                 if isinstance(sub, ast.Constant) and isinstance(sub.value, str):

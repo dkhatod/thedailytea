@@ -140,12 +140,9 @@ def raw_spawns(path: Path) -> int:
     rather than a list nobody maintains.
     """
     text = path.read_text(encoding="utf-8")
-    if "subprocess" not in text:  # no import can exist: a spawn needs the module named somewhere
+    if "subprocess" not in text:
         return 0
     tree = ast.parse(text)
-    # One walk: bindings are matched by the name imported, not by a spelling a reader likes;
-    # function-local imports count because ast.walk does not stop at a scope. `CompletedProcess`
-    # is what a spawn RETURNS, not a spawn, bound by every spelling the counter can see.
     modules: set[str] = {"subprocess"}
     functions: set[str] = set()
     results: set[str] = set()

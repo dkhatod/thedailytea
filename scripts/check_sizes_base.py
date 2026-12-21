@@ -38,8 +38,6 @@ def lines_at_ref(ref: str, only: set[str] | None = None) -> dict[str, int]:
     """
     root = check_sizes.ROOT
     if only is not None:
-        # A few touched paths: ask git for those blobs. A throwaway worktree checkout + remove was
-        # ~3 s of pure git overhead on every --changed --base call for one file's line count.
         counts: dict[str, int] = {}
         for rel in sorted(only):
             blob = proc.run(("git", "show", f"{ref}:{rel}"), cwd=root)
