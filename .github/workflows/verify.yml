@@ -1,32 +1,61 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Four jobs:
-#   backend      ruff, pyrefly, import-linter, seam gate, pytest against
-#                Postgres 17 (never SQLite — queue/lock/retention are
-#                Postgres-only). Slow tests run here, against a service
-#                container, and can block a merge.
-#   frontend     svelte-check and Vitest.
+# Seven jobs:
+#   backend      the landing floor (`make land-check BASE=<base>`: one verb instead of a
+#                re-spelled check list — owner tests by the diff, parity trio, `check_sizes
+#                --changed`, static delta, whole-tree `check_comments.py`, pins re-derived,
+#                `tip-audit --require-tip`), plus the
+#                CI-only steps the floor does not cover: docs-drift, pip-audit, the fault drills
+#                D1/D2/D4, the seam gate, and the observer ingest/PR comment. The per-change
+#                test gate is `verify-changed` inside the floor (owner-tests): this job does
+#                not re-run the backend/harness fast or slow suites, because the whole Python
+#                suite has one authoritative run per landing in `land-suite` (option A, owner
+#                21 Dec 2026). The fallback paths (`make tests-fe` / `make verify-fast`) are
+#                why this job also installs frontend/node_modules, Chromium and ripgrep: the
+#                floor's needs, not only the happy path's.
+#   land-suite   optional/manual whole Python truth run (workflow_dispatch only, never
+#                pull_request or push): `make land-suite` runs every pytest root
+#                (`land_suite_config.SUITE_PATHS`) on a clean tree and writes the
+#                `evidence/suite_green.json` receipt (scope = those roots). It is NOT a
+#                landing gate: `verify-changed BASE=<sha>` is the landing gate and a
+#                push is never blocked on land-suite. Needs Postgres + a migrated disposable
+#                test database (backend DB tests), frontend node_modules (harness vitest tests
+#                and the edition_reel page shots), Chromium (`scripts/edition_reel/tests`
+#                launch Playwright) and ripgrep (`test_check_search_truth`).
+#   frontend     svelte-check, then Vitest through `observe run` so the run
+#                lands in the visibility lake (deferred verdict: tests failing
+#                or observation untrustworthy both fail the job). Unit tests only:
+#                no Playwright browser is needed (the e2e job owns Chromium).
 #   e2e          the `@smoke` Playwright subset: one flow per surface, for a
-#                fail-fast signal. The rest of the CI-eligible browser suite
-#                runs nightly (nightly.yml); the whole 358 run in
-#                `make verify-full` on the machine making the change.
+#                fail-fast signal. The full verification runs nightly
+#                (nightly.yml), the whole 358 and the slow Python lane
+#                included (owner ruling, 16 Dec: no `verify-full` per PR);
+#                `make verify-full` is the local equivalent, and the only
+#                place the local-only Playwright files run.
+#   security     workflow lint (zizmor) and a secret scan of full history.
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
-#   security     workflow lint (zizmor) and a secret scan of full history.
+#   env-matrix   the matte/picture subset under `env -i` (`make test-env-stripped`).
+#                Five DB-free backend test files: no node, browser or ripgrep.
 name: verify
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
+    # A lane and a land branch get the real gate. Before this, the only CI signal on a
+    # lane push was a zero-job `nightly` run that GitHub could not plan — a red that no
+    # change could cause, which is the same defect as a green that no test measured.
+    branches: [main, "lane/**", "land/**"]
 
 # Re-runs supersede older ones on the same branch/PR.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Least privilege: no job needs write access. The only token in play is the
-# auto-generated read-only GITHUB_TOKEN; no repository secrets are used.
+# Least privilege: the only write access is the backend job's scoped
+# `pull-requests: write` for its visibility comment step. Everywhere else
+# the token stays read-only; no repository secrets are used.
 permissions:
   contents: read
 
@@ -50,11 +79,33 @@ env:
   # libpq URL for the psql client step: psql does not parse SQLAlchemy-style
   # `+psycopg` driver specs (it silently fell back to the local socket).
   PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+  # The compare base for the seam gate and the push's floor: the PR base sha for pull requests,
+  # the push's `before` sha for pushes. The seam gate reads this expression directly. The landing
+  # floor reads it as its *fallback and push* base, because a PR run's floor compares with the last
+  # landed floor instead (`scripts/land_floor.py`): `main` is 4 086 commits of pre-rule history
+  # back (974 first-parent) and redded PR #129 at 746ebe584 on 8 389 unmarked comments, while the
+  # land-77 receipt 8b4a44baa is green.
+  COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+  # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
+  # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every
+  # sub-make a test spawns (test_first_minute's 18-line cap and test_ops_verdicts' empty-output
+  # assertion) then prints `Entering directory`. The flag is read from the child's environment,
+  # so one workflow-level value covers both jobs and every step they run; verify_stages.stage_env
+  # re-sets it after its jobserver scrub.
+  MAKEFLAGS: --no-print-directory
 
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 40 min, not 20: a diff the import graph cannot attribute makes land-check's owner-tests
+    # fall back to `make verify-fast` (1 364 s measured), which alone exceeds the old 1 200 s
+    # budget once the other five floor stages (~25 s) and the CI-only steps are added.
+    timeout-minutes: 40
+    # Scoped to this job only: the visibility PR-comment step updates one
+    # marked comment. All other jobs keep the top-level read-only token.
+    permissions:
+      contents: read
+      pull-requests: write
     services:
       postgres:
         image: postgres:17
@@ -76,6 +127,10 @@ jobs:
           # Full history: the seam gate diffs against an explicit base
           # commit, which a shallow checkout may not contain.
           fetch-depth: 0
+          # Pull requests: check out the head commit the author committed, not GitHub's merge
+          # commit (head + base), so the landing floor measures the author's tree. Pushes keep
+          # github.sha (the pushed commit).
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -134,20 +189,78 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
         run: uv run python scripts/migrate.py
-      # The Python half of `make verify-fast`, spelled out. `make verify-fast`
-      # also installs the frontend tree and runs svelte-check, which this job has
-      # no Node for and the frontend job already does. One gate, one owner.
-      - name: verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)
+      # The frontend tree, because `verify-changed` runs `make tests-fe` when `impact_frontend`
+      # cannot attribute a change (a deleted file, a new route, a missing vitest relation), and
+      # `make verify-fast` (whose frontend stage is `npm run check` in `frontend/`) when the
+      # import graph cannot attribute the python half. The npm cache restored above makes this
+      # `npm ci` cheap; without it an unattributable diff would red on a missing node_modules
+      # instead of on its own tests. Above the floor because the floor's own owner-tests stage
+      # calls verify-changed and hits the same missing tree first.
+      - name: Install frontend tree (verify-changed's whole-suite fallback)
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      # Chromium, because `make tests-fe` — its no-FILES floor and its selected `.e2e.ts` files
+      # alike — launches Playwright, and `land-check`'s owner-tests can reach that path whenever
+      # the diff touches frontend routes or the selection falls back. The e2e job installs the
+      # same browser; without it the fallback reds on `Executable doesn't exist` (PR #129:
+      # owner-tests exit 2, 362 s) instead of measuring the smoke floor. One engine, as in e2e.
+      - name: Install Chromium (verify-changed's tests-fe fallback)
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      # `ubuntu-latest` ships no ripgrep, and `scripts/check_search_truth.py` shells `rg`
+      # directly: the six `scripts/tests/test_check_search_truth.py` cases refused with exit 127
+      # whenever the floor's owner tests or its whole-suite fallback reached `scripts/tests`.
+      # One line, the apt command nightly's `guards` job already uses.
+      - name: Install ripgrep
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+      # The landing floor, in CI: one verb instead of a re-spelled check list. `make land-check`
+      # sequences the verbs the tree already owns -- the owner tests by the diff
+      # (`scripts/verify_changed.py`: the scoped linters and the tests the change reaches), the
+      # parity trio, `check_sizes --changed`, the static delta, whole-tree `check_comments.py`
+      # (the unmarked-comment pins: `verify-static` owns the same gate but is local-only, so
+      # 700 commits of drift passed CI unnoticed until the 18 Dec rebaseline), the pins
+      # re-derived from this tree and `tip-audit --require-tip` -- printing one line per step and
+      # exiting 0 only when all of them are green. It owns what this job used to spell out (ruff, pyrefly,
+      # lint-imports, check_sizes) and the tip-audit wall-certificate step, so neither is
+      # repeated: one gate, one owner. First gate, because its cheap stages (tip-audit 2.2 s,
+      # pins, sizes) are the fastest red this job can say.
+      # BASE is `scripts/land_floor.py`'s one answer, printed as `land-check base: <sha> (why)`:
+      # on a pull request the last landed floor (the nearest land-suite receipt below the
+      # checked-out PR head), on a push COMPARE_BASE (its `before` sha) unchanged. Owner ruling
+      # (18 Dec): the PR base is `main`, which carries comments written before the why-marker rule
+      # -- 8 389 unmarked ones at 746ebe584, red where the land-77 receipt 8b4a44baa is green.
+      # The seam gate below and the visibility row keep the PR base: they ask what *this* diff
+      # changed. A base not in this checkout (a brand-new branch push has `before` = 0000...) is
+      # refused exit 2 NOT MEASURED, never guessed. Full history is fetched above.
+      - name: Landing floor (make land-check BASE=…)
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          uv run ruff check .
-          # The two excludes are the Makefile's: harness-local/ is gitignored scratch
-          # under a separate interpreter; frontend/scripts/ is hand-run tooling
-          # (font subsetting) that imports deps the project env does not install.
-          # Pyrefly 1.3 ignores project-excludes in pyproject.toml (pyrefly#1389),
-          # so the list must stay identical to verify-fast or CI drifts from it.
-          uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
-          uv run lint-imports
-          uv run pytest backend/tests harness/tests -x -q -m "not slow"
+          base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
+          make land-check BASE="$base"
+      # The one static check the floor does not own: its stages cover ruff/format/pyrefly (scoped
+      # in `verify-static-changed`) and the delta of those four plus sizes, not import-linter.
+      # `docs/ARCHITECTURE.md` says the backend layering is enforced by import-linter in CI, and
+      # dropping this step with the re-spelled block would leave it run by no workflow at all.
+      # CI's own caller, not a second copy of a floor stage. 1.9 s warm.
+      - name: Import-linter (backend/app layering; CI-only, not a floor stage)
+        run: uv run lint-imports
+      # Fault drills (D1/D2/D4): prove the stated fallbacks -- absent
+      # corpus, absent models, drifted test DB -- that the regular suite
+      # cannot distinguish on a corpus-present dev machine, where the
+      # absence/drift paths never execute. D3's ceiling trio is redundant
+      # here, and D3/D5 remain nightly/full (`make drills`).
+      # D4 fits this job with no extra provisioning: it derives its
+      # server from the workflow-level TEST_DATABASE_URL above
+      # (localhost, inside its is-local guard) and creates/drops a
+      # scratch database as the service superuser, the same shape the
+      # nightly drills job runs against. Direct-fail, with no
+      # continue-on-error, so a drill failure fails the job here; placed
+      # before the seam gate so an env-class regression dies before its
+      # minutes are spent.
+      - name: Fault drills (absent corpus/models, drifted DB)
+        timeout-minutes: 10
+        run: uv run python scripts/run_drills.py --only D1,D2,D4
       # The seam gate the job description promises: a diff that touches a
       # reserved seam must pass that seam's configured executable check
       # (`[seam_checks]` in harness.toml). The comparison base is explicit:
@@ -157,10 +270,76 @@ jobs:
       # work); against a pushed branch it is `--base origin/main`.
       - name: Seam gate (executable check per touched seam, explicit base)
         env:
-          SEAM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          SEAM_BASE: ${{ env.COMPARE_BASE }}
         run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
-      - name: Run slow tests (fast tests already ran inside verify-fast)
-        run: uv run pytest backend/tests harness/tests -q -m slow
+      # Ingest and comment must never mask the test verdict, hence
+      # continue-on-error; they run even when tests failed so the evidence
+      # (and, on PRs, the diff comment) explains the failure. The floor's
+      # owner-tests selection runs through `observe run verify-changed`, so
+      # the lake still receives the observed diff-scoped truth run. The
+      # explicit ingest is normally a no-op -- kept anyway to guarantee
+      # spans sync + prune even if a future runner bypasses the wrapper.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe ingest
+      # Record what the selector would have run for this PR as
+      # shadow-only measurement (selection_runs in the lake), beside the
+      # observed verify-changed selection from the floor. Never gates,
+      # never skips a test: continue-on-error and no $GITHUB_ENV writes,
+      # like the error-budget warn step below.
+      # The uploaded lake's selection_runs are the dataset for the
+      # enforcement decision (~2 weeks of escapes vs thresholds: warn at
+      # >=1 per 30 PRs or >2%, hold at >5%). Runs after the explicit
+      # ingest so the lake it reads is fresh, and before the artifact
+      # upload so the recorded selection is packaged with it. PR-only:
+      # a push event has no base SHA to diff against. The checkout above
+      # already fetches full history (fetch-depth: 0) for the seam gate,
+      # so the base..head diff needs no second fetch.
+      - name: Record selector shadow selection
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: uv run python harness/bin/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
+      # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
+      # but budgets are shadow data until they earn gating trust, so this
+      # step must never fail the job. continue-on-error keeps its rc out of
+      # the job verdict, and it writes nothing to $GITHUB_ENV, so a BREACH
+      # here is a loud log line, not a red job. Runs after the explicit
+      # ingest above so the lake it reports on is fresh. Deliberately not in
+      # the PR comment: digest/agent-loop already surface budgets
+      # contextually.
+      - name: Error budget (warn-only)
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe report error-budget --strict --runs-window 20
+      - name: Post visibility PR comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run python harness/bin/observe pr-comment --post
+      # Federation step 3: the per-run set is digest-complete -- raw_digest
+      # binds events + manifest + native/pytest.xml + logs/*.log, and the
+      # observer scrubs the native/log files at finalize before publish,
+      # so a downloaded run dir re-ingests to the published verdict (the
+      # lake file below remains the primary federation unit; run dirs are
+      # the fallback when no lake file is present).
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
 
   frontend:
     runs-on: ubuntu-latest
@@ -185,8 +364,83 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: svelte-check
         run: npm run check
-      - name: Vitest
-        run: npm run test:unit -- --run
+      # The observer is Python, so this job now carries the Python toolchain
+      # too (the backend job's setup, same pins and cache). `npx vitest --run`
+      # is exactly what `npm run test:unit -- --run` resolves; the adapter
+      # needs a literal `vitest` token, which the npm spelling hides.
+      # v4 is an annotated tag: pin the commit it points to (see backend job).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install (Python toolchain for the observer)
+        run: uv sync --locked
+      # Observed gate run, deferred verdict exactly as in the backend job: the
+      # observer preserves a failing child's rc and returns rc=2 only when
+      # tests passed but observation was untrustworthy, so capture the rc and
+      # let the final gate step decide -- ingestion and the artifact upload
+      # still happen on red. A green Vitest run the observer could not vouch
+      # for is therefore never mistakable for a green gate.
+      - name: Vitest (observed)
+        run: |
+          ci_frontend_rc=0
+          uv run --locked python ../harness/bin/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
+          echo "CI_FRONTEND_RC=$ci_frontend_rc" >> "$GITHUB_ENV"
+          if [ "$ci_frontend_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The observe wrapper auto-ingests its run; this explicit ingest is the
+      # same belt as the backend job (spans sync + prune even if a future
+      # runner bypasses the wrapper). Never masks the verdict.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run --locked python ../harness/bin/observe ingest
+      # The run dir is digest-complete (manifest binds events + native reports
+      # + logs), but only the scrubbed-safe half is uploaded:
+      # `scrub_run_evidence` runs for pytest today, so a vitest run's
+      # `native/vitest.json`, `native/vitest.junit.xml` and `logs/*.log` still
+      # carry raw failure text (paths, tokens, item body). The lake is the
+      # primary federation unit and holds the scrubbed samples; the titles in
+      # `vitest-list.json`/`vitest-observer.json` are node identifiers, like
+      # the backend's pytest.xml. Paths are workspace-relative: `uses:` steps
+      # ignore defaults.run, and narrowing to this lane's files keeps a
+      # backend report out of frontend evidence.
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-visibility-fe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/vitest-list.json
+            .cache/tdt-visibility/runs/*/native/vitest-observer.json
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      # Verdict: fail iff tests failed OR observation was untrustworthy
+      # (observer rc=2) -- the backend job's rule, because a blind gate is
+      # worse than a red one. A step that already failed (install /
+      # svelte-check) keeps the job red regardless of this step's exit code.
+      - name: Test gate verdict (observed rc)
+        if: always()
+        run: |
+          # Missing is not green: an unset rc means the observed step never reported a
+          # verdict (skipped, renamed, partial re-run) and nothing measured the suite.
+          gate_rc=$(printenv CI_FRONTEND_RC || true)
+          case "$gate_rc" in
+            ''|*[!0-9]*)
+              echo "::error title=visibility gate did not run::CI_FRONTEND_RC is unset or non-numeric ('${gate_rc}'), so this job cannot vouch for the frontend tests. A missing measurement is not a pass."
+              gate_rc=2;;
+          esac
+          if [ "$gate_rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
+          fi
+          exit "$gate_rc"
 
   # The browser layer's post-push signal: ten `@smoke` flows, one per surface
   # (docs/testing-and-deployment.md §1) — entry, login, onboarding, the front
@@ -286,3 +540,108 @@ jobs:
       - name: Stack logs (on failure)
         if: failure()
         run: docker compose --profile app logs || true
+
+  # Env-stripped lane: the matte/picture subset under `env -i` (only PATH and
+  # HOME survive; see `make test-env-stripped`). Proves env-reading code
+  # (MATTE_MODEL_DIR, MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) behaves
+  # identically with no inherited environment, and that corpus- and
+  # model-gated tests skip cleanly instead of erroring. DB-free by
+  # construction, so no Postgres service: the workflow-level DATABASE_URL /
+  # SECRETS_KEY are scrubbed by the Makefile's `env -i` inside the run.
+  env-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Env-stripped subset (no inherited environment)
+        run: make test-env-stripped
+
+  # Optional/manual whole Python truth run, never on pull_request or push. `make land-suite` runs
+  # `scripts/tests`, `backend/tests` and `harness/tests` on a clean tree and writes
+  # `evidence/suite_green.json` with `scope = SUITE_PATHS` (rot #12: the receipt used to run
+  # `scripts/tests` only, hiding fresh-clone backend/harness reds). The landing gate is
+  # `verify-changed BASE=<sha>`; no landing path reads or requires this receipt, so push/PR
+  # CI cannot fail or block on land-suite. Manual workflow runs upload the receipt. Measured at floor
+  # 8b4a44baa with 4 xdist workers: scripts/tests 718 s (CI job 702 s) + backend/harness not-slow
+  # 239 s with TEST_DATABASE_URL + slow 117 s = ~18 min of pytest; Postgres service, migrations
+  # and npm ci add ~1-2 min = 19-23 min projected, inside the 35-minute budget (owner-approved
+  # 25 -> 35 on 18 Dec 2026, rot #15; at 25 the margin was 2-6 min). Full history: `test_explain`
+  # proves every cited sha is a commit, which a shallow checkout cannot answer; node_modules is
+  # needed by harness/tests' real-vitest cases.
+  land-suite:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # Owner-approved 18 Dec 2026 (rot #15): 25 -> 35 min. Measured whole suite at floor
+    # 8b4a44baa is 718 s scripts/tests (CI 702 s) + 239 s backend/harness fast with DB + 117 s
+    # slow = ~18 min pytest at 4 workers, plus ~1-2 min Postgres/migrations/npm ci = 19-23 min;
+    # 25 left 4-6 min, 35 leaves ~12-16 min. Do not raise silently; record the measured numbers.
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # v4 is an annotated tag: pin the commit it points to (see backend job).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      # v4 annotated tag pinned as in the backend job; harness/tests symlinks frontend/node_modules
+      # for its real-vitest cases (`test_visibility_vitest_e2e`).
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: uv sync --locked
+      - name: Install frontend tree (harness/tests vitest cases)
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      # why: edition_reel page shots launch Playwright chromium from frontend/node_modules · ci-playwright-install-1
+      - name: Install Chromium (edition_reel shots)
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      - name: Apply migrations to the disposable test database
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+      # `scripts/tests/test_check_search_truth.py` shells `rg` (scripts/check_search_truth.py);
+      # ubuntu-latest ships no ripgrep, so those cases refused with exit 127 on the runner rather
+      # than measuring the tree. One line, the apt command nightly's `guards` job already uses.
+      - name: Install ripgrep
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+      - name: Full suite and receipt (make land-suite)
+        run: make land-suite
+      - name: Upload the suite receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: suite-green-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/suite_green.json
+          if-no-files-found: warn
+          retention-days: 14

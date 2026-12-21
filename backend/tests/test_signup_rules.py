@@ -78,7 +78,7 @@ def test_unknown_timezone_is_rejected(bad: str) -> None:
 # -------------------------------------------------------- route: validation
 
 
-@pytest.fixture()
+@pytest.fixture()  # Local, not `api`: a sync TestClient for signup validation, no database.
 def client() -> Iterator[TestClient]:
     from app.main import create_app
 

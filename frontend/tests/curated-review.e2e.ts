@@ -173,7 +173,7 @@ test('an empty station states the one command that fills it', async ({ page }) =
 		await open(page, `${other.baseUrl}/dev/curated/review`);
 		await expect(page.locator('[data-empty]')).toBeVisible();
 		await expect(page.locator('[data-empty] pre')).toContainText(
-			'uv run python -m app.curated.dev.review'
+			'uv run python -m app.curated.probes.review'
 		);
 		await expect(page.locator('[data-empty]')).toContainText('harness-local/tmp/curated/empty-review');
 	} finally {

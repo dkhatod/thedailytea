@@ -16,9 +16,12 @@ import pytest
 from app.curated.contracts.facts import BodyBlock
 from app.curated.facts.body import cleaned
 from app.curated.facts.discussion import discussion_start
+from app.curated.probes.day_source import MEASURED
+from app.curated.probes.review import CORPUS as _REAL_CORPUS
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus"
+
+CORPUS = _REAL_CORPUS.parent
 
 
 def _para(text: str) -> BodyBlock:
@@ -73,7 +76,7 @@ def test_a_body_that_states_no_discussion_states_no_finding() -> None:
 
 def test_the_real_thinkpad_body_keeps_its_article_and_loses_its_comments() -> None:
     """The gate's finding, on the day it was found (live 2026-11-16)."""
-    path = CORPUS / "measured" / "live-2026-11-16.json"
+    path = MEASURED / "live-2026-11-16.json"
     if not path.is_file():
         pytest.skip("the owner's corpus is not in this checkout")
     document = json.loads(path.read_text())

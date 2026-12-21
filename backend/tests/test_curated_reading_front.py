@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow import compose, cuts_for
 from app.curated.styles import style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
@@ -163,7 +163,7 @@ def test_an_article_form_counts_printed_facts() -> None:
 
 
 def _corpus_day(name: str) -> tuple[Any, dict[str, Any]]:
-    from app.curated.dev.review import real_day_plans
+    from app.curated.probes.review import real_day_plans
 
     plan, pool = next((plan, pool) for found, plan, pool in real_day_plans() if found == name)
     return plan, {item.item_id: item for item in pool}
@@ -221,7 +221,7 @@ def test_one_news_story_owns_its_page_and_states_its_kicker() -> None:
         if primitive.form is not None and primitive.form.kicker == "reading_featured"
     ]
     assert kickers, "the kicker mark never reached the reader's plan"
-    assert any("Reading / News" in line.text for primitive in kickers for line in primitive.lines)
+    assert any(line.text == "News" for primitive in kickers for line in primitive.lines)
     for page in news_pages:
         assert (
             sum(

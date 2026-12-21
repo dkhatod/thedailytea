@@ -1,0 +1,58 @@
+"""A test's own environment instead of the machine's.
+
+All three fixtures remove a dependency on whatever else is set up around the
+run: a developer's `.env` and ambient `TDT_`/`DATABASE_*` variables, a live
+worker, and the edition ceiling's current default. Split out of `conftest.py`
+by subject: `conftest.py` imports these names, so the autouse fixtures keep
+firing and pytest still discovers them without any test changing.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_live_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests have no worker, so adding a source must not wait to check it.
+
+    The check is opted into in `test_source_check_db.py`, which runs the worker.
+    """
+
+    async def _dead(_: object) -> bool:
+        return False
+
+    monkeypatch.setattr("app.services.sources.worker_is_alive", _dead)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_from_local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    """Stop `.env` and ambient TDT_/DATABASE_* variables from reaching tests.
+
+    `chdir` into a temporary directory means pydantic-settings finds no `.env`
+    at the working directory, so each test states its own configuration
+    explicitly instead of inheriting one.
+    """
+    # Corpus-location parameters are explicit test configuration (like
+    # TEST_DATABASE_URL): a lane pointing them at an empty directory must see
+    # the absence it asked for, including in subprocess probes the tests spawn.
+    keep = {"TDT_CORPUS_DIR", "TDT_REFETCHED_CORPUS", "TDT_MEASURED_CORPUS"}
+    for name in list(os.environ):
+        if name in keep:
+            continue
+        if name.startswith(("TDT_", "DATABASE_")) or name in {
+            "SECRETS_KEY",
+            "SIGNUP_MODE",
+            "PLUGINS_DIR",
+            "MODELS_DIR",
+            "ENVIRONMENT",
+            "TIMEZONE",
+        }:
+            monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.chdir(tmp_path)
+    yield

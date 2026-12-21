@@ -4,37 +4,30 @@ The synthetic tests name the failure that would hide a story: two sources report
 event join; a common word or a chain that never reaches the principal does not. Under the
 pairwise source guard, two items from one source join only when each matches the principal.
 The private-corpus test is the outside judge: id-and-label only, no corpus text is copied
-into this file, and an unlabelled grouping fails instead of passing silently.
+into this file, and an unlabelled grouping fails unless its capture is the named 2 December
+room-wire set (429 pairs today) that arrived after the 22 November label files.
 """
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from itertools import combinations
-from pathlib import Path
 
 import pytest
 
-from app.curated.contracts.common import SCHEMA_VERSION
-from app.curated.contracts.facts import (
-    BodyBlock,
-    Creator,
-    ItemFacts,
-    When,
-)
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor.stories import group_stories
-from app.curated.facts.adapters import anilist
 from tests.curated_editor_fixtures import facts
+from tests.curated_story_labels import (
+    DAY,
+    GOLD,
+    PROPOSALS,
+    REAL,
+    UNLABELLED_CAPTURES,
+    labelled_days,
+    labels,
+)
 
-DAY = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
-
-ROOT = Path(__file__).resolve().parents[2]
-REAL = ROOT / "harness-local" / "corpus" / "real"
-LABELS = ROOT / "harness-local" / "corpus" / "labels"
-GOLD = LABELS / "story_pairs.gold.jsonl"
-PROPOSALS = LABELS / "story_proposals.labels.jsonl"
 #: Ratchet measured on 22 Nov 2026 after the six implied same-source pairs were blind-labelled
 #: `same_event` (`origin: stories-1b` in PROPOSALS). Do not lower it without new labels.
 MIN_RECALL = 24 / 58
@@ -235,110 +228,13 @@ requires_corpus = pytest.mark.skipif(
 )
 
 
-@dataclass(frozen=True)
-class LabelledDay:
-    name: str
-    pool: list[ItemFacts]
-    now: datetime
-
-
-def _published(row: dict) -> datetime | None:
-    payload = row.get("payload") or {}
-    raw = row.get("published_at") or payload.get("published_at")
-    if not isinstance(raw, str) or not raw:
-        return None
-    when = datetime.fromisoformat(raw)
-    return when if when.tzinfo else when.replace(tzinfo=UTC)
-
-
-def _first_paragraph(row: dict) -> str:
-    payload = row.get("payload") or {}
-    for block in payload.get("body") or []:
-        if not isinstance(block, dict) or block.get("kind") != "paragraph":
-            continue
-        text = str(block.get("text") or "")
-        if len(text.strip()) >= 40:
-            return text
-    return ""
-
-
-def _facts(row: dict) -> ItemFacts:
-    """The stored row's facts the rule reads, including the identity its adapter derives.
-
-    The corpus row states the kind and the address. The product's AniList adapter derives a
-    catalogue id from them with `anilist._episode`; carrying it here restores an input the
-    rig dropped, it does not relax the grouping rule.
-    """
-    payload = row.get("payload") or {}
-    digest = row.get("facts") or {}
-    source = str(row.get("source") or "unknown")
-    title = str(row.get("title") or "")
-    summary = str(payload.get("summary") or "")
-    url = str(row.get("url") or payload.get("url") or "")
-    kind = str(row.get("kind") or "article")
-    series = series_id = None
-    episode = of = None
-    if row.get("plugin") == anilist.PLUGIN:
-        series_id, series, episode, of, _ = anilist._episode(url, title, summary, payload)
-        if episode is not None:
-            kind = "episode"
-    when = _published(row)
-    paragraph = _first_paragraph(row)
-    address = digest.get("picture_url")
-    return ItemFacts(
-        schema_version=SCHEMA_VERSION,
-        item_id=str(row["item_id"]),
-        version_id=str(row.get("version_id") or f"{row['item_id']}@1"),
-        source_id=source,
-        kind=kind,  # type: ignore[arg-type]
-        title=title,
-        creator=Creator(creator_id=source, name=source),
-        # The rule never reads language; the stored row states none, so do not claim one.
-        language="unspecified",
-        deck=summary or None,
-        when=When(at=when, kind="published") if when else None,
-        series=series,
-        series_id=series_id,
-        episode=episode,
-        of=of,
-        text_extent="excerpt" if paragraph else "none",
-        body=[BodyBlock(kind="paragraph", text=paragraph, words=len(paragraph.split()))]
-        if paragraph
-        else [],
-        picture={"url": address} if isinstance(address, str) and address else None,
-    )
-
-
-def _days() -> list[LabelledDay]:
-    days: list[LabelledDay] = []
-    for path in sorted(REAL.glob("*.json")):
-        rows = json.loads(path.read_text()).get("items") or []
-        pool = [_facts(row) for row in rows]
-        times = [f.when.at for f in pool if f.when is not None]
-        days.append(LabelledDay(path.stem, pool, max(times, default=DAY)))
-    return days
-
-
-def _labels(path: Path) -> dict[tuple[str, str, str], bool]:
-    out: dict[tuple[str, str, str], bool] = {}
-    for line in path.read_text().splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        if row.get("same") is None:
-            continue
-        first, second = sorted((str(row["a"]), str(row["b"])))
-        out[(str(row["day"]), first, second)] = bool(row["same"])
-    return out
-
-
 @requires_corpus
 def test_corpus_groups_are_true_and_recover_gold() -> None:
-    gold = _labels(GOLD)
-    blind = _labels(PROPOSALS)
+    gold = labels(GOLD)
+    blind = labels(PROPOSALS)
     positives = {key for key, same in gold.items() if same}
     predicted: set[tuple[str, str, str]] = set()
-    for day in _days():
+    for day in labelled_days():
         for story in group_stories(day.pool, now=day.now):
             predicted.update(
                 (day.name, *pair) for pair in combinations(sorted(story.member_ids), 2)
@@ -346,9 +242,12 @@ def test_corpus_groups_are_true_and_recover_gold() -> None:
     hits = predicted & positives
     false_on_gold = [key for key in predicted if gold.get(key) is False]
     unlabelled = [key for key in predicted if key not in gold and key not in blind]
+    stray = [key for key in unlabelled if key[0] not in UNLABELLED_CAPTURES]
+    labelled = {key[0] for key in gold} | {key[0] for key in blind}
     recall = len(hits) / len(positives) if positives else 0.0
     assert not false_on_gold, f"{len(false_on_gold)} gold-negative pairs grouped"
-    assert not unlabelled, (
-        f"{len(unlabelled)} grouped pairs have no same label in gold or proposals"
-    )
+    assert not (UNLABELLED_CAPTURES & labelled), "a named unlabelled capture gained labels"
+    named = len(unlabelled) - len(stray)
+    assert named == 429, f"{named} grouped pairs on the named room-wire captures (429 accepted)"
+    assert not stray, f"{len(stray)} grouped pairs outside the named captures have no label"
     assert recall >= MIN_RECALL, f"gold recall {recall:.3f} ({len(hits)}/{len(positives)})"

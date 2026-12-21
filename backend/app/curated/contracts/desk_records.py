@@ -8,14 +8,16 @@ rule and no expression language are part of the contract.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from .block_language import Primitive
 from .common import CODE, CuratedModel, Reason
 from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
+from .page_parts import PagePart as PagePart
+from .page_parts import PlatePart as PlatePart
+from .page_parts import PlateSpec as PlateSpec
 
 DESK_FILE = "styles/magazine/desks.json"
 FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
@@ -55,6 +57,8 @@ class FormatSpec(CuratedModel):
     #: The block that opens a department with its dominant piece, and its narrow-frame form.
     module_block: str = Field(default="second-module")
     module_block_narrow: str = Field(default="second-module-narrow")
+    # why: style data selects the card material, not a format branch · ADR-0114
+    card_when: tuple[FormPredicate, ...] = ()
     #: A typed fact path the rows group under, with the words its head prints. Absent means
     #: the rows keep the order the plan already gave them.
     group_by: str | None = None
@@ -106,7 +110,7 @@ class WallSpec(CuratedModel):
     max_factor: float = Field(default=1.0, ge=0.5, le=4.0)
     #: The room the crop envelope keeps around a trusted subject, as a share of the frame.
     #: The envelope is the smallest box a still must survive in; a wider margin makes the
-    #: pictures demand squarer cells, so the same wall assigns them differently (the knob).
+    #: pictures demand squarer cells, so the same wall assigns them differently (the parameter).
     envelope_margin: float = Field(default=0.12, ge=0.0, le=0.5)
     #: How far a cell's shape may differ from its picture's envelope before the picture prints
     #: whole on a mat instead (1.0 = the envelope's own shape only).
@@ -181,44 +185,13 @@ class FeatureSpec(CuratedModel):
     strip_floor_px: dict[str, int] = Field(default_factory=lambda: {"a4": 120, "phone": 96})
 
 
-class PlatePart(CuratedModel):
-    """One measured box of a plate, and the style primitives it pours: FD1's own definition.
-
-    `box` is the page-space rectangle per frame — `{"a4": [74, 104, 646, 14], "phone": ...}` —
-    which is exactly the shape `evidence/foundation/showcases/atelier.json` states, so the
-    owner's atelier comp becomes a style row without being redrawn. `primitives` are
-    `contracts/block_language.py::Primitive` rows: the whole drawing vocabulary (`clip`,
-    `filter`, `stroke_only`, `writing_mode`, `z`, `transform`), so a designer writes the page
-    the way every other block is written.
-    """
-
-    box: dict[str, tuple[int, int, int, int]] = Field(min_length=1)
-    primitives: tuple[Primitive, ...] = Field(min_length=1)
-
-
-class PlateSpec(CuratedModel):
-    """A page drawn from boxes of style primitives: the page a designer writes.
-
-    The plate pours each part at its frame's own box through the composer's own functions
-    (`flow/block_layout.render_primitives` + `flow/composition_effects.compile_effects`), so a
-    page a designer wrote prints as the desk's page and no engine line names it. This is the
-    half the atelier lacked: FD1's definition printed only from the lane tool
-    `scripts/showcase_png.py`.
-    """
-
-    #: The page's boxes and their primitives, in drawing order.
-    parts: tuple[PlatePart, ...] = Field(min_length=1)
-    #: Which of the desk's items lends the plate its words (the desk's own order).
-    item_index: int = Field(default=0, ge=0)
-
-
 class RoomTier(CuratedModel):
     """One scale of a room: how large its words set when the lead is this broad (ADR-0121).
 
     A quiet night and a busy night are different forms, not one form with fewer rows: a lead two
     newsrooms filed sets its headline huge and prints a summary under every row, a lead fourteen
     filed sets it smaller and lists thirteen more. The tier is chosen by the lead's weight, and
-    the plan states it (`room.tier`) with the knob that chose it.
+    the plan states it (`room.tier`) with the parameter that chose it.
     """
 
     name: str = Field(pattern=CODE)
@@ -271,7 +244,7 @@ class PhotoSpec(CuratedModel):
 class RoomSpec(CuratedModel):
     """A followed topic as a room: a headline, a counted gauge, ranked rows and a dated axis.
 
-    One procedure draws every room (`flow/room.py`); a desk states which fact ranks its stories,
+    One procedure draws every room (`flow/topic_room.py`); a desk states which fact ranks a story,
     the tiers a night's breadth can take, the type rows its words set in, and the ground its
     sheet stands on. Breadth ranks and sizes the tier; it never headlines (a fact that ranks is
     not a fact that headlines), so the gauge and the outlets line are small by design.
@@ -468,6 +441,7 @@ class DeskRecord(CuratedModel):
     #: measured offers choose one (`flow/desk_compositions.py`), and the paper states the choice
     #: and every refusal. A row that states none falls back to `feature`/`wall` above.
     compositions: tuple[DeskComposition, ...] = ()
+    page_parts: tuple[PagePart, ...] = ()
 
     def claim_reason(
         self, desk: str, kind: str, *, rung: str = "desk.kind", **extra: str | int
@@ -482,48 +456,6 @@ class DeskRecord(CuratedModel):
         if self.parent is not None:
             params["parent"] = self.parent
         return Reason(kind="desk", code=rung, params=params)
-
-
-def validate_formats(rows: Mapping[str, FormatSpec]) -> None:
-    """Refuse a formats map without the form names every existing plan can print."""
-    for run, spec in rows.items():
-        if spec.body_shape not in BODY_SHAPES:
-            raise DeskRecordError(
-                key=f"formats[{run!r}].body_shape",
-                problem=f"body shape {spec.body_shape!r} is not a page shape",
-                allowed=BODY_SHAPES,
-                fix="Name a body shape, or add its drawing with the others.",
-            )
-        if spec.group_by is not None and spec.group_by not in ROW_PATHS:
-            raise DeskRecordError(
-                key=f"formats[{run!r}].group_by",
-                problem=f"unknown fact path {spec.group_by!r}",
-                allowed=sorted(ROW_PATHS),
-                fix="Name a typed fact path the rows may group under.",
-            )
-    missing = sorted(set(FORMAT_IDS) - set(rows))
-    if missing:
-        raise DeskRecordError(
-            key="formats",
-            problem=f"missing format rows: {', '.join(missing)}",
-            allowed=FORMAT_IDS,
-            fix="State a row for each format the paper can print.",
-        )
-
-
-def validate_format_words(formats: Collection[str], labels: Mapping[str, str]) -> None:
-    """Every format names a words.json key; style owns no English sentence here."""
-    for key in sorted(formats):
-        if key not in labels:
-            raise DeskRecordError(
-                key=f"formats[{key!r}].detail_key",
-                problem=f"no word row for {key!r}",
-                allowed=sorted(labels),
-                fix=(
-                    "State this sentence in words.json, or point detail_key "
-                    "at an existing word key."
-                ),
-            )
 
 
 def _check_compositions(row: DeskRecord, key: str) -> None:

@@ -1,7 +1,9 @@
 # The curated edition: page kit specification
 
-**Status:** draft specification, November 2026 (TASK-DK0363). It describes pages, not the
-engine. Nothing here is implemented in the product.
+**Status:** page kit specification, November 2026 (TASK-DK0363). It describes pages, not the
+engine; the built engine and its current contract are `docs/composition-engine.md` and the
+accepted ADR-0088 amendments. Where this specification and those contracts disagree, the ADR and
+engine win.
 
 **What this document is for.** A builder who has not seen the design conversation must be
 able to draw a correct edition from this document, the fixture, and nothing else.
@@ -11,7 +13,7 @@ able to draw a correct edition from this document, the fixture, and nothing else
 Where the mockup and this document disagree, this document is right and the mockup has a
 defect. `docs/mockups/curated-edition/check.mjs` tests a page against §9.
 
-**Desktop only.** The phone page is not specified yet (§11).
+**Desktop only.** The phone page is not specified yet (§12).
 
 ## 1. What we are making
 
@@ -132,8 +134,8 @@ A block states what it **needs**. Use a block only for an item that has those th
 
 ### continuation
 - **Needs:** the rest of a body.
-- **Order:** the body in two columns (no `Continued from` line: the page before it is the start) at the long-read size; the source's quotes set as pull quotes inside the column, in their place in the text; at the end, nothing more than the last line of the text.
-- **Rules:** every block of the body prints once, in order. A paragraph may break across a column or a page.
+- **Order:** the body in two columns (no `Continued from` line: the page before it is the start) at the long-read size; **at most `quotes_displayed` of the story's own quotations set large inside the column, and the rest read in the measure** (owner, 14 December 2026: two, unless the paper's `rules.json` says otherwise); at the end, nothing more than the last line of the text.
+- **Rules:** every block of the body prints once, in order. A paragraph may break across a column or a page. A quotation set inline is the author's words at the body size, under a paragraph's gap, with no rule: the cap chooses a treatment, never a wording.
 
 ### short
 - **Needs:** a whole article that fits in half a page.
@@ -172,13 +174,13 @@ The native form of something that is not an article.
 - **Rules:** one note for each reason. A note prints with its own feature only. Notes are numbered 1 to N through the edition in page order. A note sits in a side space or after the item. It never sits between a title, a deck, a picture and the text they belong to. The cover has none.
 
 ### rundown
-- **Needs:** every item that is not a feature and not a pairing line. The Coming up items
-  print in the end panel, not here.
-- **Order:** `The rundown` and `N more items` in the page head; then each group that has items: its name and `N items`; then one row for each item.
+- **Needs:** every eligible residual item not placed in the body (including a promoted gap band), one individually distinguishable, openable row per item. The Coming up items print in the end panel, not here. Residual membership and promotion ownership are [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)’s; this block owns the drawing.
+- **Order:** `The rundown` and `N more items` in the page head; then each group that has items: its name and `N items`; then one row for each item. A source heading groups rows and never replaces them with a count.
 - **A row:** the title at the body size on the left; the creator in meta text directly under the title, at the left; the length or the date right-aligned on the title's line. Six pixels or more between its text and the rules above and below. No deck. No kind label.
 - **A row, as built:** the title alone on the first line; the creator at the left and the length at the right on the second. A title then never breaks after every word.
+- **Title constraints:** a row title takes at most `more.row.title_max_lines` (4 lines); a longer title prints the fitting words with an ellipsis (`fitted.ellipsis`, colophon TITLES CUT) and the row still prints. Same-series episodes/versions carry a visible discriminator from supported facts; titles are never collapsed.
 - **Measure:** one column, 306 px. The rows run in two level columns.
-- **Rules:** it follows the last feature and does not start a page. When a feature page falls short, the rundown rows of that page's group start there (§7.5 step 4) and do not repeat. The count in its head is the count of rows still to print.
+- **Rules:** it follows the last feature and does not start a page. When a feature page falls short, the rundown rows of that page's group start there (§7.5 step 4) and do not repeat. The count in its head is the count of rows still to print. A continuation page states the continued head `The rundown, continued`; continuation rows are explicit labelled pointers, not second homes or extra selections.
 
 ### end
 - **Order:** on the stock colour: `The end of the edition` on one line; `N features, N in the rundown.`; the numbers; then `Coming up` and its rows (title, creator, date).
@@ -287,12 +289,36 @@ and that page is on the stock colour. Nothing else starts a page by rule.
 |---|---|---|
 | a text line | 24 | yes, but never leaving one line of a paragraph alone at a foot or at a top |
 | a heading in a body | 24 or 48 | no: it keeps the two lines after it |
-| a quote | measured | yes. **A quote that does not fit waits for the top of the next column and the text runs on.** |
+| a quote | measured | yes. **A quote that does not fit waits for the top of the next column and the text runs on.** Only `quotes_displayed` of a story's quotations (two on the house paper) take this row as a display quote: the rest print as body lines (§7.3a). |
 | a picture | the column width at its own aspect | yes |
 | a feature's title block in a mixed stream (picture, title, credit, deck) | measured | no: it keeps the first two lines of its text |
 | a note | measured | yes. The last two lines of a feature and its notes stay on one page. The notes may open the second column beside those lines; they never open a page alone. |
 | a pairing | measured | yes |
 | a group name in the rundown | 36 | no: it keeps two rows |
+
+### 7.3a How many of a story's quotations print large
+
+The owner ruled on 14 December 2026: **a reader sees at most two quotations set large on a story's
+page.** A quote-dense testimony can carry eleven; set large, each one fragments a column, and the
+page 26 of `day-2026-12-01` that started this rule left 363 px of a page empty beside two of them.
+
+- **The number is data.** `QUOTE_DISPLAY_SHOWN` (2) is the one statement of it; the style's row
+  `quotes_displayed` carries the paper's own answer, and the editor falls back to the constant when
+  it cuts without a style. Change the row and the paper changes.
+- **The editor decides, per story.** `editor.quotes.quote_display` picks the first `quotes_displayed`
+  quote blocks in reading order, and states `art.quotes_displayed` with
+  `{quotes_displayed, quotes}` (and `pull_slot` when one of them is the pull quote standing where
+  the author set it). The decision travels on `Feature.quotes`.
+- **The pull quote keeps a slot.** A 12-36 word quotation is the pull quote where it stands (owner
+  decision 23), so it takes one of the two and the last non-pull block gives way: the page shows two,
+  never three.
+- **The rest prints inline.** The same words, the body's block, a paragraph's gap, no rule, no
+  attribution the source did not state.
+- **How to check it.** `critic.rules.membership.quotes` fails a page that shows more than
+  `Style.quotes_displayed` for one story (`quotes.over_cap`, naming the count and the cap), and
+  `scripts/edition_reel/pages.py --day <day> --frame a4` counts the display quotes on every page of a
+  composed reel. A style whose `quote-block` prints no rule is invisible to the rule: the plan then
+  carries no mark of the treatment.
 | a rundown row | 60, or 84 when the title takes two lines | yes |
 | a gap or a rule | 6 to 48 | it is dropped at the top and at the foot of a column |
 

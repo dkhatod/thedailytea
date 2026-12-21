@@ -1,10 +1,16 @@
 /**
  * "Why here?" — the stored reasons, in a reader's words (TASK-DK0095, design §10).
  *
- * The composer stores `{kind, code, params}` on every placement and never prose
- * (`docs/composition.md` §5). This module is the one place those codes become
- * sentences, so a new code without copy fails `why.test.ts` instead of printing
- * a bare token on the page.
+ * The composer stores `{kind, code, params}` on every placement and never prose.
+ * This module is the one place those codes become sentences, so a code without
+ * copy fails `why.test.ts` instead of printing a bare token on the page.
+ *
+ * The legacy codes below are still what the reader's fixture editions and stored
+ * rows carry, and `why.test.ts` reads the fixtures for them. The curated engine
+ * records its own codes (`printed`,
+ * `editor.repeat_history`, `story_coverage`, `cut.lead_reassigned`), whose sentences
+ * the style owns (`styles/magazine/words.json` `reason_text`); that text is not on
+ * the reader wire yet, so whyFor says a reason was recorded rather than claiming none.
  *
  * Two rules the copy keeps:
  *
@@ -146,18 +152,25 @@ export function whyFor(item: EditionItem): WhyFacts {
 	// it against the edition's frozen snapshot, so a past edition keeps its name.
 	const source = item.source && item.source.trim() !== '' ? item.source : null;
 	const presented = presentedFacts(item.display);
-	const decidingReason = DECIDING_ORDER.map((code) => reasons.find((reason) => reason.code === code)).find(
-		(reason) => reason !== undefined
-	);
+	const translated = reasons
+		.map((reason) => ({ reason, sentence: sentenceFor(reason) }))
+		.filter((one) => one.sentence !== '');
+	// why: a stored reason this module cannot translate is never reported as absent · ADR-0088
+	const chosen =
+		DECIDING_ORDER.map((code) => translated.find((one) => one.reason.code === code)).find(
+			(one) => one !== undefined
+		) ?? translated[0];
 	const deciding =
-		(decidingReason ? sentenceFor(decidingReason) : '') ||
-		(item.placement || item.display
-			? 'The composer printed it here, and recorded no reason for this edition.'
-			: 'This edition kept no record of why this story is here.');
-	const supporting = reasons
-		.filter((reason) => reason !== decidingReason)
-		.map((reason) => sentenceFor(reason))
-		.filter((line, index, all) => line !== '' && all.indexOf(line) === index);
+		chosen?.sentence ??
+		(reasons.length > 0
+			? 'The paper recorded a reason for this story’s place, and this reader has no words for it yet.'
+			: item.placement || item.display
+				? 'The composer printed it here, and recorded no reason for this edition.'
+				: 'This edition kept no record of why this story is here.');
+	const supporting = translated
+		.filter((one) => one !== chosen)
+		.map((one) => one.sentence)
+		.filter((line, index, all) => all.indexOf(line) === index);
 	return { source, deciding, supporting, presented };
 }
 

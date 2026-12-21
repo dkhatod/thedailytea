@@ -29,7 +29,7 @@ from pydantic import Field
 from .common import CuratedModel, Px
 from .picture_facts import Box, PictureRendition
 
-#: The table this module reads; the knob test points the loader at another file.
+#: The table this module reads; the parameter test points the loader at another file.
 TABLE = Path(__file__).with_name("rendition_rules.json")
 
 #: The widest copy a rewrite may ask a CDN for, before a rule's own ceiling: the paper's widest
@@ -71,7 +71,7 @@ def rules(path: Path | None = None) -> tuple[RenditionRule, ...]:
 
 @cache
 def _loaded(path: Path) -> tuple[RenditionRule, ...]:
-    """One table read once per path: a knob test points `TABLE` at another file and reads it."""
+    """One table read once per path: a parameter test points `TABLE` elsewhere and reads it."""
     document = json.loads(path.read_text())
     return tuple(RenditionRule.model_validate(one) for one in document["rules"])
 
@@ -123,7 +123,7 @@ def exact_for(
 ) -> str | None:
     """The same address asking the host for exactly this width, or `None` when it takes no width.
 
-    The number the address already states is the knob: raise or lower that one and the CDN
+    The number the address already states is the parameter: raise or lower that one and the CDN
     resamples. A width outside the rule's own bounds is clamped to them, so a request never names
     a size no host serves.
     """
@@ -141,6 +141,18 @@ def width_in(url: str | None) -> int | None:
         return None
     found = list(WIDTH_DIRECTIVE.finditer(url))
     return int(found[-1].group("width")) if found else None
+
+
+def identity(url: str | None) -> str:
+    """One photograph across its widths: the address with every width directive blanked.
+
+    A page prints the width its box needs (`exact_for`), and a run that cannot serve a file knows
+    it by the address the source stated. The two are the same photograph, so the width a host was
+    asked for is not part of what identifies it: `…$s_!SIEz!,w_431,…` and `…$s_!SIEz!,w_1456,…`
+    are one identity. One rule, in the module that owns the width table, so a page and a run cannot
+    disagree about whether they mean the same picture.
+    """
+    return WIDTH_DIRECTIVE.sub("w_", url or "")
 
 
 def provable(
@@ -201,6 +213,7 @@ __all__ = [
     "exact_for",
     "exact_sized",
     "forms_for",
+    "identity",
     "provable",
     "rule_for",
     "rules",

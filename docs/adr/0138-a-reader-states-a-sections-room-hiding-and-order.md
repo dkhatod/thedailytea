@@ -26,6 +26,7 @@ reads, or move Listening up.
 2. **The compose service reads it.** `curated_compose._edition` builds `Edition.desk_rooms` from
    `room`, drops a desk whose row says `hidden`, and orders open desks by the row's `position`, then
    the style's. A hidden desk's items fall to the fallback desk, as an unopened opt-in desk's do today.
+   *Superseded in part by [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md) (#129, 20 December 2026):* a hidden winning claim's eligible item goes **strictly to More** (destination fallback/More), never promoted to the next open claim, lead, feature or band; a valid explicit open source assignment wins over a hidden topical match, and an assignment to an explicitly hidden desk goes to More only. An unopened opt-in desk is not a reader-hidden desk; exclusions and mutes are upstream and have no home, including More. Non-hideable fallback, outline order, user scope, old editions and structured reasons stand.
 3. **Choices are data, validated against the style.** `desk_id` must name a style desk; `room` is one
    of the engine's room names, read from `ROOM_WEIGHTS`, never retyped. The fallback desk cannot be
    hidden. The frontend mirrors desks and rooms and a parity test fails on drift, as `desks.parity`
@@ -76,4 +77,4 @@ reads, or move Listening up.
 ## References
 
 - `backend/app/curated/editor/ledger.py` (`ROOM_WEIGHTS`), `editor/desks.py` (`open_desks`)
-- `docs/paper-settings-v5-design.md`, `docs/mockups/curated-edition/settings-v6.html`
+- `docs/mockups/curated-edition/settings-v6.html`

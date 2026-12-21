@@ -63,7 +63,7 @@ pages print, so `ghost.hand_changed` is silent on the real day for that reason.
 
 ### 4. The face generator is a build step
 
-`make faces` makes the cuts and their tables (`scripts/instance_curated_fonts.py`) and writes
+`FACES_WRITE=1 make faces-check` makes the cuts and their tables (`scripts/instance_curated_fonts.py`) and writes
 the reader's sheet (`scripts/export_faces.py`). `make faces-check` proves the committed files
 are the ones the style's rows state, offline (`bytes` and `sha256` per row), and `verify-fast`
 runs it. `fonttools` (4.68.0, MIT, 3,067 KiB) and `brotli` (1.2.1, MIT, 841 KiB) are product
@@ -72,7 +72,7 @@ dependencies now, because the native face is cut at compose time.
 ## Consequences
 
 - A Japanese title prints in one hand on A4 and the phone, for one to twelve kilobytes.
-- The kana coverage has one authority (`typeset/coverage.py`); the generator reads it.
+- The kana coverage has one authority (`typeset/glyph_coverage.py`); the generator reads it.
 - The judge's ghost fixtures name Fraunces as "another hand" and must name a cut the house does
   not print (e.g. `newsreader-600-opsz16`); the data change makes those fixtures illegal.
 - Still open: no shape prints the native title yet (the poster rung is Layer 3), so the face's

@@ -1,12 +1,14 @@
 """Source-name resolution for edition items (ADR-0010).
 
 `source_name` maps the `matched_feed` reason's alias to the source's
-display name from the frozen source snapshot.
+display name from the frozen source snapshot. `source_id_of` maps the
+same alias to the snapshot's stable id (slice D/G2) — identity never
+comes from matching names.
 """
 
 from __future__ import annotations
 
-from app.api.v1.edition_entries import source_name
+from app.api.v1.edition_entries import source_id_of, source_name
 
 REASONS: list[dict[str, object]] = [
     {
@@ -41,3 +43,22 @@ def test_malformed_params_are_none() -> None:
         {"kind": "include", "code": "matched_feed", "params": "nope"}
     ]
     assert source_name(reasons, {"alpha": {"name": "X"}}) is None
+
+
+def test_id_from_frozen_source() -> None:
+    frozen: dict[str, object] = {"alpha": {"name": "Interconnects", "source_id": "src-1"}}
+    assert source_id_of(REASONS, frozen) == "src-1"
+
+
+def test_reused_alias_keeps_each_printings_own_id() -> None:
+    """Two outlets that held alias 'alpha' in different eras keep their
+    own frozen ids — the alias is a label, never identity."""
+    old: dict[str, object] = {"alpha": {"name": "Old Gazette", "source_id": "src-old"}}
+    new: dict[str, object] = {"alpha": {"name": "New Gazette", "source_id": "src-new"}}
+    assert source_id_of(REASONS, old) == "src-old"
+    assert source_id_of(REASONS, new) == "src-new"
+
+
+def test_id_absent_without_snapshot_or_reason() -> None:
+    assert source_id_of(REASONS, {"alpha": {"name": "X"}}) is None
+    assert source_id_of([], {"alpha": {"source_id": "src-1"}}) is None

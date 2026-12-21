@@ -4,7 +4,7 @@
 - **Date:** 2026-11-23
 - **Deciders:** owner (decisions 2, 8, 16, 18, 19, 20 and 21, 23 November); this draft proposes the seam below
 - **Related:** ADR-0088 amendment 10 §6b, §6d, §7; ADR-0092; ADR-0093; ADR-0094; ADR-0095;
-  ADR-0045; ADR-0037; `docs/plugins.md` §1 and §3; TASK-DK0465;
+  `docs/plugins.md` §1 and §3; TASK-DK0465;
   `harness-local/agent-workflow/evidence/showcase/report.md`;
   `harness-local/agent-workflow/evidence/shapes-adr/report.md`;
   `harness-local/agent-workflow/evidence/shapes-adr2/report.md`
@@ -34,7 +34,7 @@ Measured at `788135a5` on the open corpus and the Showcase lane's synthetic prob
   and a source label, with no time and no venue.
 - The live day's two episodes carry no typed payload keys; the adapter parses series, number and
   total from the title and sentence. One has a total. Neither prints.
-- `flow/pieces.py:328` formats `item.time` with `strftime("%H:%M")` on an aware UTC instant.
+- `flow/column_items.py:328` formats `item.time` with `strftime("%H:%M")` on an aware UTC instant.
   No zone prints beside it.
 - The watch front is a hero still plus tiles. It is the strongest non-article page in the paper;
   a change must keep its grammar, not replace it with a text list.

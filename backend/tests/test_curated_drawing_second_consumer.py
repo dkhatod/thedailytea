@@ -3,8 +3,8 @@
 `land.sh` refuses a lane without a second consumer, and the reason is in the law: a form that one
 desk can use is a feature, a form another desk gets for free is an engine. This file takes the
 atelier plate's own rows — a picture, its subject-mask cut-out at `z: 2`, a screentone panel, and
-a data series — and draws them for **two different hosts of the same night** (a Watching show's
-cover and a news feed's photograph). The block is the same text; only the facts differ.
+a data series — and draws them for **two different hosts of the same night** (two real articles
+on the news desk's reading form). The block is the same text; only the facts differ.
 
 Nothing here names the vocabulary in code: the rows are dictionaries, the two hosts are items
 from the corpus, and the composer's own `render_primitives` / `compile_effects` do the measuring.
@@ -23,12 +23,12 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.shapes import Metric
 from app.curated.contracts.style import Style
-from app.curated.dev.review import one_day_edition
-from app.curated.editor.plan import make_plan
-from app.curated.flow.block_layout import render_primitives
-from app.curated.flow.blocks import BlockContext
+from app.curated.editor.edition_plan import make_plan
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
+from app.curated.flow.measure.block_layout import render_primitives
+from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, styled_direction
 
@@ -156,7 +156,7 @@ def _page(item: ItemFacts, style: Style, entries: tuple[Entry, ...]) -> list[Pri
 
 
 def test_second_consumer_the_clip_and_z_stack_draws_a_second_host() -> None:
-    """The atelier's break-out rows draw a news photograph as they draw an anime cover."""
+    """The atelier's break-out rows draw two news articles on the news desk's reading form."""
     host_a, host_b = _hosts()
     style = _style_with(PLATE_ROWS)
     first = _page(host_a, style, _entries("duration", 2.51))
@@ -235,7 +235,7 @@ def _entries(code: str, value: float) -> tuple[Entry, ...]:
 def _direction(style: Style, item: ItemFacts) -> FormDirection:
     by_id = {item.item_id: item}
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 28)),
+        edition(item, source_desks={item.source_id: "news"}, day=date(2026, 11, 28)),
         cut_rule=HOUSE_RULE,
         style=style,
     )

@@ -214,7 +214,7 @@ def stored(day: str) -> list[dict]:
 
 def facts_of(item: dict):
     from app.curated.facts import build_facts
-    from app.curated.facts.types import StoredVersion
+    from app.curated.facts.adapter_types import StoredVersion
 
     return build_facts(
         StoredVersion(
@@ -253,7 +253,7 @@ def test_a_refused_card_promotes_the_storys_own_photograph() -> None:
 def test_no_qualifying_photograph_leaves_the_card_empty() -> None:
     """No picture is better than a bad one: small, tall and furniture pictures never qualify."""
     from app.curated.facts import build_facts
-    from app.curated.facts.types import StoredVersion
+    from app.curated.facts.adapter_types import StoredVersion
 
     def card(body: list[dict]) -> Picture | None:
         found = build_facts(

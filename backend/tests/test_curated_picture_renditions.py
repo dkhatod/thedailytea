@@ -1,18 +1,8 @@
 """A picture states its renditions, and the flow prints the smallest one that holds the box.
 
-ADR-0116 amendment 01 (D148, YT1). The known answer first: one picture offered at four sizes,
-and a box that only one of them can hold. The four are YouTube's documented still forms, because
-that is the source that made the gap visible: a paper gave a plate 600 px and the plate printed
-the 320 px form, so the still was either soft or small and no fact said which.
-
-The three questions this file is the falsifier for:
-
-1. **the chooser**: 600 px -> `sddefault` (640), 1000 px -> `maxresdefault` (1280), 400 px ->
-   `hqdefault` (480); a frame too small for every form takes the largest.
-2. **the letterbox**: a chosen 4:3 form prints its content box, never its bars — the picture's
-   `frame` is the content, the drawn aspect is the content's, and the scale stays under 1.0.
-3. **the source**: YouTube's still states all four forms (a payload's own list wins), and a
-   picture with no ladder states no rendition on the plan.
+ADR-0116 amendment 01 (D148, YT1). Falsifiers: the chooser takes the smallest form that holds
+the box; a chosen 4:3 form prints its content box, never its bars; a payload's stated ladder wins
+and a picture with no ladder states no rendition on the plan.
 """
 
 from __future__ import annotations
@@ -245,6 +235,15 @@ def test_a_width_request_stays_inside_the_rule_s_bounds() -> None:
     assert table.exact_sized("https://example.test/a.jpg", 400) is None
 
 
+def test_ownership_rejects_a_width_the_rule_cannot_reach() -> None:
+    """`owned` asks from the item's stated address to the printed one, not the reverse."""
+    from tests.picture_corpus_facts import owned
+
+    assert owned({SUBSTACK}, SUBSTACK)
+    assert owned({SUBSTACK}, SUBSTACK.replace(",w_1456,", ",w_2900,"))
+    assert not owned({SUBSTACK}, SUBSTACK.replace(",w_1456,", ",w_9999,"))
+
+
 def a_cover(px_w: int = 230, px_h: int = 326, url: str = ANILIST) -> Picture:
     """One AniList cover as the facts state it: 230x326 medium, with the ladder its host gives."""
     return Picture(
@@ -278,8 +277,8 @@ def test_second_consumer_anilist_cover_takes_its_rendition_by_data() -> None:
     assert small.picture.url == ANILIST, "a small cell keeps the small file"
 
 
-def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> None:
-    """Change one row of the table and the chosen file changes: the knob is the data (law 2/3)."""
+def test_parameter_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> None:
+    """Change one row of the table and the file changes: the parameter is the data (law 2/3)."""
     real = json.loads(table.TABLE.read_text())
     for rule in real["rules"]:
         if rule["id"] == "anilist-cover":
@@ -297,7 +296,7 @@ def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> 
     assert after.picture.facts.capacity.px_w == 400
 
 
-def test_knob_the_density_row_asks_for_twice_the_box() -> None:
+def test_parameter_the_density_row_asks_for_twice_the_box() -> None:
     """D187: the style's `picture_density` row decides the file, and 1x and 2x disagree.
 
     A 400 x 225 box holds at 480 px (hqdefault) at 1x and needs 800 at 2x, which only

@@ -2,7 +2,7 @@
 
 - **Status:** accepted (the owner approved it 18 November 2026; the code it covers is in the tree)
 - **Deciders:** the owner
-- **Related:** ADR-0088 (the curated engine), `docs/curated-edition-implementation-plan.md` §8.0,
+- **Related:** ADR-0088 (the curated engine), `docs/archive/curated-edition-implementation-plan-2026-11.md` §8.0,
   `docs/curated-covers.md`, `backend/app/curated/contracts/style.py`, `docs/mockups/curated-edition/covers.html`
 
 ## Context
@@ -65,6 +65,6 @@ measured.
 
 ## References
 
-- `docs/curated-edition-implementation-plan.md` §8.0 (the owner's decision, 17 November 2026)
+- `docs/archive/curated-edition-implementation-plan-2026-11.md` §8.0 (the owner's decision, 17 November 2026)
 - `docs/mockups/curated-edition/covers.html` (the approved cover, `.cap` and `.folio`)
 - ADR-0088 (the curated engine and its style contract)

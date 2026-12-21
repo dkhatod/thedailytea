@@ -1,4 +1,4 @@
-"""A paper's schedule: read it, change it (docs/composition.md §7; TASK-U0003).
+"""A paper's schedule: read it, change it (docs/composition-engine.md; TASK-U0003).
 
 The schedule is weekdays plus one local time, in the owner's account
 timezone; the request never sets the timezone. A write stores the schedule

@@ -4,28 +4,29 @@
 rows. An item is a feature, a pairing line or a row, once; a printed page number is the page
 the item is on; a full article prints every block once and in order; one note explains one
 reason of its own item; the three counted facts come from the whole pool; with the colour
-off nothing draws a tint; and a picture that is not beside words fills its column.
+off nothing draws a tint; a picture that is not beside words fills its column; and a story
+shows no more of its own quotations large than the paper allows (owner ruling, 14 Dec 2026).
 """
 
 from __future__ import annotations
 
 from app.curated.contracts.common import PROSE_KINDS
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.titles import title_key
+from app.curated.contracts.title_key import title_key
 
 from ..geometry import TOLERANCE_PX, Box, cell_px, column_index
 from ..reading import (
     NUMBER_KEYS,
     colour_choice,
     computed_numbers,
-    edition_items,
     group_of,
     neutral,
     printed,
     sentences,
     words_of,
 )
-from .base import Context, RuleRow, _row
+from .membership_once import once as once
+from .rule_finding import Context, RuleRow, _row
 
 #: Page kit §5a: a picture in a column is the column's width, and narrower than this share
 #: of it is only lawful when words share its lines.
@@ -34,23 +35,6 @@ PICFILL_SHARE = 0.95
 #: A `refs` key that starts with this names furniture, not an item: the contents page needs
 #: a page number for the rundown, which is a section and not an item.
 SENTINEL = "_"
-
-
-def once(ctx: Context) -> list[RuleRow]:
-    """`check.mjs` `once`: each item is a feature, a pairing line or a row, once (§9)."""
-    seen = printed(ctx.plan)
-    required = edition_items(ctx.editorial)
-    rows: list[RuleRow] = []
-    for item, mark in sorted(seen.items()):
-        if len(mark.groups) > 1:
-            rows.append(_row("once.twice", None, item=item, groups=",".join(sorted(mark.groups))))
-    missing = sorted(required - set(seen))
-    if missing:
-        rows.append(_row("once.missing", None, count=len(missing), item=missing[0]))
-    foreign = sorted(set(seen) - required)
-    if foreign:
-        rows.append(_row("once.foreign", None, count=len(foreign), item=foreign[0]))
-    return rows
 
 
 def refs(ctx: Context) -> list[RuleRow]:
@@ -107,7 +91,7 @@ def whole(ctx: Context) -> list[RuleRow]:
         else:
             expected = list(range(len(facts.body)))
         # A pull-quote may wait for the next column, and the source's own H1 heading
-        # is dropped where the card already printed the title (flow.pieces).
+        # is dropped where the card already printed the title (flow.column_items).
         skipped = {
             index
             for index in expected
@@ -268,6 +252,42 @@ def picfill(ctx: Context) -> list[RuleRow]:
 def _prints_words(box: Box) -> bool:
     """Does this box print text a reader reads?"""
     return box.primitive is not None and box.primitive.type in ("text", "rows")
+
+
+def quotes(ctx: Context) -> list[RuleRow]:
+    """Owner ruling, 14 December 2026: no story shows more large quotations than the paper allows.
+
+    The count is the page's and the limit is the style's (`quotes_displayed`), so a paper that
+    allows three is judged by three. A display quote is a `body:{block}` group that prints a
+    rule under the quotation's text: the style's `quote-block` is rule, text, rule, and a
+    paragraph prints no rule at all — so the plan says which treatment a block took without
+    this rule guessing at a size.
+
+    Named limit: a style whose `quote-block` prints no rule is invisible here, because the plan
+    then carries no mark of the treatment. The page kit says so beside the rule.
+    """
+    cap = ctx.style.quotes_displayed
+    rows: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        ruled = {
+            primitive.group_id
+            for primitive in page.primitives
+            if primitive.type == "rule" and primitive.group_id
+        }
+        per_item: dict[str, set[int]] = {}
+        for primitive in page.primitives:
+            group = primitive.group_id or ""
+            if primitive.type != "text" or primitive.kind != "quote" or group not in ruled:
+                continue
+            if not group.startswith("body:") or primitive.block_index is None:
+                continue
+            per_item.setdefault(primitive.item_id or "", set()).add(primitive.block_index)
+        for item_id, blocks in sorted(per_item.items()):
+            if len(blocks) > cap:
+                rows.append(
+                    _row("quotes.over_cap", page.n, item=item_id, shown=len(blocks), cap=cap)
+                )
+    return rows
 
 
 def _beside(picture: Box, other: Box) -> bool:

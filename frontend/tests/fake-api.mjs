@@ -1,3 +1,5 @@
+// @ts-nocheck -- a plain .mjs stand-in server, imported by fixture-roundtrip.test.ts only;
+// it was never in the tsconfig include, so it stays unchecked as it was before.
 /**
  * A stand-in for the edition endpoints, for the Playwright suite only.
  *
@@ -15,9 +17,11 @@
  */
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FIXTURES } from '../src/lib/server/fixtures.ts';
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
 
@@ -59,8 +63,7 @@ export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
 export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
-/** A paper saved before ADR-0046: it still carries `feed.types`, which the
- *  validator refuses and the preview must not send. */
+// why: a paper saved before tags replaced item kinds carries feed.types; the preview must not send it · docs/product-architecture.md
 export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 // Separate mutable settings for enhanced and native form submissions.
@@ -327,112 +330,19 @@ const sources = {
 };
 
 /**
- * The keys schema 3 no longer reads, reported the way the validator reports them
- * (`docs/adr/0046-tags-replace-item-kinds.md`). `feed.types` is the only one a
- * paper can still carry: it was in every preset before the filter was dropped.
- */
-function deadKeys(layout) {
-	const out = [];
-	(layout.sections ?? []).forEach((section, index) => {
-		if (section && typeof section === 'object') {
-			if ('types' in section) out.push({ field: `sections[${index}].types`, code: 'unknown_key' });
-			if (section.feed && 'types' in section.feed) {
-				out.push({ field: `sections[${index}].feed.types`, code: 'unknown_key' });
-			}
-			(section.blocks ?? []).forEach((block, at) => {
-				if (block?.selection && 'types' in block.selection) {
-					out.push({ field: `sections[${index}].blocks[${at}].selection.types`, code: 'unknown_key' });
-				}
-			});
-		}
-	});
-	return out;
-}
-
-/**
- * Paper layouts (ADR-0038; TASK-DK0098). The page saves through the SvelteKit
- * action, which merges the form into the stored layout and PUTs it. This double
- * stores what is saved and refuses a section titled "taken" so a test can see
- * the field sentence the API's `{field, code}` list produces. It does not
- * re-implement the rules: `backend/tests/test_layout_service.py` owns those.
- */
-const paperLayout = () => ({
-	schema: 3,
-	name: 'Front page',
-	// A preset paper fills its pages (ADR-0047): a section past its allowance
-	// continues at the back instead of being cut.
-	overflow: 'continue',
-	sections: [
-		{
-			key: 'front',
-			title: 'Front Page',
-			pages: 1,
-			// No `types`: ADR-0046 dropped the item-kind filter, and the validator
-			// refuses the key. The legacy paper below keeps it on purpose.
-			feed: {},
-			window: '7d',
-			rank: 'newest_first',
-			cap: 20,
-			empty: 'Nothing new since your last edition.',
-			blocks: [
-				{ key: 'lead', style: 'lead', max: 1 },
-				{ key: 'rail', style: 'brief', max: 4 }
-			]
-		},
-		{
-			key: 'latest',
-			title: 'Latest',
-			feed: {},
-			window: '7d',
-			rank: 'newest_first',
-			cap: 20,
-			empty: 'Nothing else in this window.',
-			// One block names a source, so a source card has somewhere to point
-			// at (TASK-DK0094: the look shortcut).
-			blocks: [
-				// The source card's look shortcut needs a block that names a source
-				// this fake can also open a settings card for (TASK-DK0094).
-				{ key: 'picks', selection: { aliases: ['Settings test source'] }, max: 4 }
-			]
-		}
-	]
-});
-/**
- * A paper saved before ADR-0046 dropped the item-kind filter: the stored layout
- * still carries `feed.types` and a block's `selection.types`. The real validator
- * refuses that key and the composer ignores it, so this shape is what proves the
- * preview strips it instead of answering 422.
- */
-const legacyLayout = () => {
-	const layout = paperLayout();
-	layout.sections[0].feed = { ...layout.sections[0].feed, types: ['article'] };
-	layout.sections[1].blocks[0].selection = {
-		...layout.sections[1].blocks[0].selection,
-		types: ['article']
-	};
-	return layout;
-};
-const presets = { front_page: paperLayout() };
-const paperLayouts = {
-	[PROFILE]: paperLayout(),
-	[SETTINGS_PROFILE]: paperLayout(),
-	[SAVE_PROFILE]: paperLayout(),
-	[LAYOUT_PROFILE]: paperLayout(),
-	[TAGS_PROFILE]: paperLayout(),
-	[OUTLINE_PROFILE]: paperLayout(),
-	[PAGE_PROFILE]: paperLayout(),
-	[WORKSPACE_PROFILE]: paperLayout(),
-	[PREVIEW_PROFILE]: paperLayout(),
-	[LEGACY_PROFILE]: legacyLayout()
-};
-/**
  * The v5 settings fixture (ADR-0126). One paper, in memory: a treatment or
  * desk write changes this paper's row only, and Forget changes this reader's
  * opens on this paper only. Only this id resolves; every other paper is a 404,
  * as it is in the API. `__layout-reset` restores the whole fixture.
  */
+const V5_ROOMS = ['less', 'usual', 'more'];
+const v5Desks = () => [
+	{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+];
 const v5Paper = () => ({
 	memory: { placed: 41, opened: 6, editions: 14 },
+	desks: v5Desks(),
 	sources: [
 		{
 			id: '30000000-0000-4000-8000-000000000001',
@@ -503,144 +413,6 @@ const paperSources = {
 };
 
 
-/**
- * A deterministic stand-in for the composer's preview (TASK-DK0103, DK0104).
- *
- * The real endpoint composes the draft through the solver; this one places the
- * draft's own blocks on a page so the drawn preview has frozen placements to
- * render. It is a double, so it does not try to be clever: a block's look and
- * width decide its span and height, which is enough to prove that a control
- * changes the drawing. The solver's arithmetic is proved in the backend tests.
- */
-const PREVIEW_COLUMNS = 12;
-const PREVIEW_ROWS = 37;
-const PREVIEW_ROW_PX = 26;
-
-function previewEdition(draft, mode = 'today') {
-	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-	const items = [];
-	// One section's blocks, packed into pages from `pageOffset`. Pulled out so
-	// the sketch can draw the same section again on the next sheet: the real
-	// composer copies the pool to fill an allowance, and the double mimics that
-	// by repeating the section until the allowance is spent.
-	const draw = (section, letter, pageOffset) => {
-		const drawn = [];
-		let page = 1 + pageOffset;
-		let row = 0;
-		for (const block of section.blocks ?? []) {
-			const look = block.look ?? 'auto';
-			const width = block.width ?? 'auto';
-			const span =
-				width === 'half' || look === 'tile' || look === 'row' ? 6 : width === 'third' ? 4 : 12;
-			const high =
-				look === 'line' ? 2 : look === 'tile' ? 8 : look === 'agenda' ? 6 : block.style === 'lead' ? 8 : 3;
-			const count = Math.max(1, Math.min(block.max ?? 1, 3));
-			let col = 0;
-			for (let at = 0; at < count; at += 1) {
-				if (col + span > PREVIEW_COLUMNS) {
-					col = 0;
-					row += high;
-				}
-				if (row + high > PREVIEW_ROWS) {
-					page += 1;
-					row = 0;
-					col = 0;
-				}
-				drawn.push({
-					section_key: section.key,
-					// Renumbered after every sheet is drawn: a sketch repeats a
-					// section, so a per-sheet index would collide.
-					position: 0,
-					title: `${section.title}: ${block.key} ${at + 1}`,
-					url: `https://example.com/${section.key}/${block.key}/${at + 1}?sketch=${pageOffset}`,
-					type: 'article',
-					// A sketch sends no prose: the pane draws placeholders in the
-					// rows the composer measured (ADR-0047 §4).
-					body:
-						mode === 'sketch'
-							? []
-							: [{ kind: 'paragraph', text: 'A paragraph of the composed draft.' }],
-					sketch: mode === 'sketch',
-					reasons: [{ kind: 'source', code: 'section', params: { alias: 'long-margin' } }],
-					display: { look },
-					page: `${letter}${page}`,
-					row,
-					col,
-					col_span: span,
-					row_span: high,
-					lines: high,
-					block_key: block.key,
-					role: block.style ?? 'story',
-					part: 1,
-					parts: 1
-				});
-				col += span;
-				if (col >= PREVIEW_COLUMNS) {
-					col = 0;
-					row += high;
-				}
-			}
-			if (col > 0) row += high;
-		}
-		return drawn;
-	};
-
-	draft.sections.forEach((section, sectionIndex) => {
-		const letter = letters[sectionIndex] ?? 'Z';
-		// The form sends numbers as strings, as the real API's model coerces them.
-		const allowance = Math.min(Number(section.pages) || 1, 20);
-		const sheets = mode === 'sketch' ? allowance : 1;
-		for (let sheet = 0; sheet < sheets; sheet += 1) {
-			items.push(...draw(section, letter, sheet));
-		}
-	});
-	items.forEach((one, at) => (one.position = at));
-	// The fill reading (`docs/paper-flow-design.md` §5). The double cannot
-	// compose, so it counts what it drew: pages a section starts a unit on, and
-	// the items it placed. `fullest` answers with one more item per section, which
-	// is how a test sees that the two tabs ask two different questions.
-	const fill = draft.sections.map((section) => {
-		const own = items.filter((one) => one.section_key === section.key);
-		const pages = new Set();
-		for (const one of own) {
-			if (!one.row || one.row === 0) pages.add(one.page);
-		}
-		const placed = own.length;
-		return {
-			section_key: section.key,
-			title: section.title ?? section.key,
-			pages_allowance: Number(section.pages) || null,
-			pages_used: pages.size,
-			items_placed: placed,
-			items_available: placed + (mode === 'fullest' ? 1 : 0),
-			quiet: placed === 0
-		};
-	});
-	return {
-		id: '',
-		profile_id: PROFILE,
-		number: 0,
-		composed_at: '2026-11-01T11:00:00+00:00',
-		status: 'preview',
-		mode,
-		fill,
-		frozen_layout: draft,
-		frozen_sources: sources,
-		cut_window_count: 0,
-		cut_seen_count: 0,
-		items,
-		page_count: new Set(items.map((one) => one.page)).size || 1,
-		geometry: {
-			columns: PREVIEW_COLUMNS,
-			gutter_px: 12,
-			content_width_px: 674,
-			content_height_px: PREVIEW_ROWS * PREVIEW_ROW_PX
-		},
-		type_spec: { size_px: 17, leading_px: PREVIEW_ROW_PX },
-		composer_version: 'e2e',
-		ms: 120
-	};
-}
 
 const DETAILS = {
 	'10000000-0000-4000-8000-000000000002': {
@@ -651,8 +423,7 @@ const DETAILS = {
 		status: 'ready',
 		frozen_layout: layout,
 		quiet_sections: [{ section_key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }],
-		// The same section as the printed line the composer charged (ADR-0047):
-		// below the Front Page's blocks, in one row of its own.
+		// why: the quiet section note is the same line the composer charged · docs/composition-engine.md
 		notes: [
 			{ section_key: 'latest', title: 'Latest', text: 'Nothing else in this window.', page: 'A1', row: 14 }
 		],
@@ -819,6 +590,161 @@ const PAGES = {
 };
 
 /**
+ * The reader's hand-built edition fixtures (`src/lib/server/fixtures.ts`), served by slug.
+ *
+ * The app's own loader no longer has a fixture path; the stand-in API answers for these
+ * editions like any other paper, one edition each under its own slug. The conversion restates
+ * `src/lib/layout/adapt.ts` in reverse so the production loader maps them back unchanged.
+ */
+function fixtureContract(contract) {
+	const snake = (name) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+	const brief = contract.brief ?? {};
+	return {
+		masthead_rows: contract.mastheadRows,
+		section_band_rows: contract.sectionBandRows,
+		shared_label_rows: contract.sharedLabelRows,
+		panel_header_rows: contract.panelHeaderRows,
+		panel_footer_rows: contract.panelFooterRows,
+		entry_max: contract.entryMax,
+		type_px: contract.typePx,
+		type_ladder: contract.typeLadder,
+		text_columns_min_span: contract.textColumnsMinSpan,
+		plate_aspect: contract.plateAspect,
+		brief: {
+			headline_lines: brief.headlineLines,
+			body_lines: brief.bodyLines,
+			source_rows: brief.sourceRows
+		},
+		...(contract.figure ? { figure: Object.fromEntries(Object.entries(contract.figure).map(([k, v]) => [snake(k), v])) } : {})
+	};
+}
+
+function fixtureFacets(facets) {
+	if (!facets) return null;
+	return {
+		title: facets.title,
+		subtitle: facets.subtitle,
+		art: facets.art ?? null,
+		when: facets.when,
+		when_kind: facets.whenKind ?? facets.when_kind,
+		duration_s: facets.durationS ?? facets.duration_s,
+		place: facets.place,
+		badge: facets.badge,
+		summary: facets.summary
+	};
+}
+
+function fixtureItem(item) {
+	const placed = item.placement;
+	return {
+		section_key: item.sectionKey,
+		position: item.position,
+		type: item.type,
+		title: item.title,
+		url: item.url,
+		open_at: item.openAt,
+		published_at: item.publishedAt ?? null,
+		source: item.source ?? null,
+		summary: item.summary ?? null,
+		author: item.byline ?? null,
+		body: item.body ?? null,
+		image: item.image ?? null,
+		facets: fixtureFacets(item.facets),
+		display: item.display ?? null,
+		item_version_id: item.itemVersionId ?? null,
+		item_id: item.itemId ?? null,
+		sketch: item.sketch === true ? true : undefined,
+		reasons: item.reasons ?? [],
+		...(placed
+			? {
+					page: placed.page,
+					row: placed.row,
+					col: placed.col,
+					col_span: placed.colSpan,
+					row_span: placed.rowSpan,
+					lines: placed.lines,
+					block_key: placed.blockKey,
+					role: placed.role,
+					part: placed.part,
+					parts: placed.parts,
+					block_start: placed.blockStart,
+					block_end: placed.blockEnd,
+					continues_on_page: placed.continuesOnPage ?? null,
+					continued_from_page: placed.continuedFromPage ?? null
+				}
+			: {})
+	};
+}
+
+export function fixtureDetail(slug, edition) {
+	const geometry = edition.geometry;
+	return {
+		id: `fixture-${slug}`,
+		profile_id: slug,
+		number: edition.number,
+		composed_at: edition.composedAt ?? `${edition.localDate}T10:00:00Z`,
+		status: edition.status,
+		frozen_layout: edition.layout,
+		frozen_sources: {},
+		cut_window_count: 0,
+		cut_seen_count: 0,
+		items: edition.items.map(fixtureItem),
+		...(edition.quietSections?.length
+			? {
+					quiet_sections: edition.quietSections.map((one) => ({
+						section_key: one.key,
+						title: one.title,
+						empty: one.empty
+					}))
+				}
+			: {}),
+		...(edition.notes?.length
+			? {
+					notes: edition.notes.map((one) => ({
+						section_key: one.key,
+						title: one.title,
+						text: one.text,
+						page: one.page,
+						row: one.row
+					}))
+				}
+			: {}),
+		page_count: edition.pageCount ?? null,
+		...(geometry
+			? {
+					geometry: {
+						page: geometry.page,
+						columns: geometry.columns,
+						gutter_px: geometry.gutterPx,
+						width_px: geometry.widthPx,
+						height_px: geometry.heightPx,
+						content_width_px: geometry.contentWidthPx,
+						content_height_px: geometry.contentHeightPx,
+						...(geometry.contract ? { contract: fixtureContract(geometry.contract) } : {})
+					}
+				}
+			: {}),
+		...(edition.typeSpec
+			? {
+					type_spec: {
+						family: edition.typeSpec.family,
+						weight: edition.typeSpec.weight,
+						size_px: edition.typeSpec.sizePx,
+						leading_px: edition.typeSpec.leadingPx,
+						column_px: edition.typeSpec.columnPx
+					}
+				}
+			: {}),
+		composer_version: edition.composerVersion ?? null
+	};
+}
+
+export const FIXTURE_DETAILS = Object.fromEntries(
+	Object.entries(FIXTURES).map(([slug, edition]) => [slug, fixtureDetail(slug, edition)])
+);
+for (const detail of Object.values(FIXTURE_DETAILS)) DETAILS[detail.id] = detail;
+
+/**
  * The composed-edition slice (`tests/reader-slice.e2e.ts`).
  *
  * The document served here is **the production adapter's own output**, not a plan and not a
@@ -876,7 +802,7 @@ DETAILS[SLICE_FAULT] = SLICE_BYTES ? sliceDetail(SLICE_FAULT, 2, true) : null;
  *
  * `READER_SLICE_MIXED_DAY_DTO` names a directory holding `mixed-day.edition.json` and its
  * `provenance.json`, as written by
- * `harness-local/agent-workflow/evidence/reader-slice/generate_mixed_day_dto.py`. Nothing is
+ * `harness-local/agent-workflow/scratch/reader-slice/generate_mixed_day_dto.py`. Nothing is
  * generated here and nothing is committed: the slice is off unless a caller supplies the path, so
  * the collected suite never depends on it. The document is served **unmodified** — its sha256 is
  * computed from the bytes on disk and reported by `GET /__slice` so a run can say which document
@@ -1038,7 +964,6 @@ const server = http.createServer(async (req, res) => {
 					V5_PROFILE
 				];
 		for (const id of ids) {
-			if (paperLayouts[id]) paperLayouts[id] = paperLayout();
 			// The schedule is settings too, and a spec that saves one must not
 			// change what another file reads next (TASK-DK0108).
 			if (schedules[id]) schedules[id] = defaultSchedule();
@@ -1667,6 +1592,26 @@ const server = http.createServer(async (req, res) => {
 		}
 	}
 	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
+	// The reader's open path resolves its edition by number (read-path-1).
+	const byNumber = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/by-number\/(\d+)$/);
+	if (byNumber && req.method === 'GET') {
+		const rows = Object.values(DETAILS)
+			.filter((detail) => detail?.profile_id === byNumber[1])
+			.map(summary)
+			.sort((a, b) => b.number - a.number);
+		const number = Number(byNumber[2]);
+		const edition = rows.find((row) => row.number === number);
+		if (!edition) return send(res, 404, { code: 'not_found' });
+		const older = rows.filter((row) => row.number < number).sort((a, b) => b.number - a.number);
+		const newer = rows.filter((row) => row.number > number).sort((a, b) => a.number - b.number);
+		return send(res, 200, {
+			edition,
+			previous: older[0] ?? null,
+			next: newer[0] ?? null,
+			recent: rows,
+			has_more: false
+		});
+	}
 	if (list && req.method === 'POST') {
 		// "Generate my paper": a fresh job id per press, so the tick fixture gives
 		// it two `running` polls and then success, like a real compose.
@@ -1692,6 +1637,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		// The v5 loader asks for one edition's number, not a cursor page.
 		if (v5Papers[list[1]]) return send(res, 200, [{ number: v5Papers[list[1]].memory.editions }]);
+		if (FIXTURE_DETAILS[list[1]]) return send(res, 200, { items: [summary(FIXTURE_DETAILS[list[1]])], next_cursor: null });
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
@@ -1713,13 +1659,31 @@ const server = http.createServer(async (req, res) => {
 			: [];
 		return send(res, 200, { status, notes });
 	}
-	const v5Desks = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
-	if (v5Desks && req.method === 'GET') {
-		if (!v5Papers[v5Desks[1]]) return send(res, 404, { code: 'not_found' });
-		return send(res, 200, { desks: [
-			{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
-			{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
-		] });
+	const v5DesksRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
+	if (v5DesksRoute) {
+		const paper = v5Papers[v5DesksRoute[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || typeof body !== 'object' || !Array.isArray(body.desks)) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			const byId = new Map(v5Desks().map((row) => [row.desk_id, row]));
+			const next = new Map(byId);
+			for (const choice of body.desks) {
+				const base = byId.get(choice?.desk_id);
+				if (!base || !V5_ROOMS.includes(choice.room) || typeof choice.hidden !== 'boolean' ||
+					(choice.position !== null && choice.position !== undefined && (!Number.isInteger(choice.position) || choice.position < 0 || choice.position > 999))) {
+					return send(res, 422, { code: 'validation_error' });
+				}
+				next.set(choice.desk_id, { ...base, room: choice.room, hidden: choice.hidden, position: choice.position ?? null });
+			}
+			// A section the body omits returns to the style's default (PUT replaces the choices).
+			paper.desks = [...next.values()];
+		} else if (req.method !== 'GET') {
+			return send(res, 405, { code: 'method_not_allowed' });
+		}
+		return send(res, 200, { rooms: V5_ROOMS, desks: paper.desks.map((row) => ({ ...row, recent_sources: row.recent_sources ?? [] })) });
 	}
 	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
 	if (v5Library) {
@@ -1792,48 +1756,6 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, schedules[id]);
 		}
 	}
-	const paperLayoutPath = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/layout$/);
-	if (paperLayoutPath && paperLayouts[paperLayoutPath[1]]) {
-		const id = paperLayoutPath[1];
-		if (req.method === 'GET') return send(res, 200, { layout: paperLayouts[id], presets });
-		if (req.method === 'PUT') {
-			const body = await readJson(req);
-			const sections = body?.layout?.sections;
-			if (!Array.isArray(sections) || sections.length === 0) {
-				return send(res, 422, { code: 'invalid_layout', errors: [{ field: 'sections', code: 'required' }] });
-			}
-			const dropped = deadKeys(body.layout);
-			if (dropped.length) {
-				return send(res, 422, { code: 'invalid_layout', errors: dropped });
-			}
-			if (sections.some((section) => section.title === 'taken')) {
-				return send(res, 422, {
-					code: 'invalid_layout',
-					errors: [{ field: 'sections[0].pages', code: 'out_of_range' }]
-				});
-			}
-			paperLayouts[id] = body.layout;
-			return send(res, 200, { layout: paperLayouts[id], presets });
-		}
-	}
-	const previewRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/preview$/);
-	if (previewRoute && req.method === 'POST') {
-		const body = await readJson(req);
-		const draft = body && typeof body === 'object' ? body.layout : null;
-		if (!draft || !Array.isArray(draft.sections)) return send(res, 422, { code: 'invalid_layout' });
-		// The real API validates the draft before composing it, so a key the model
-		// dropped is refused here too: a preview that quietly accepted it would hide
-		// a draft the save path will reject.
-		const dropped = deadKeys(draft);
-		if (dropped.length) {
-			return send(res, 422, { code: 'invalid_layout', errors: dropped });
-		}
-		const mode = body.mode ?? 'today';
-		if (mode !== 'today' && mode !== 'fullest' && mode !== 'sketch') {
-			return send(res, 422, { code: 'invalid_preview_mode' });
-		}
-		return send(res, 200, previewEdition(draft, mode));
-	}
 	const picture = url.pathname.match(/^\/v1\/items\/[^/]+\/picture$/);
 	if (picture && req.method === 'GET') {
 		// The reader's picture route asks for one picture of one of its items (ADR-0090 §4); this
@@ -1841,22 +1763,56 @@ const server = http.createServer(async (req, res) => {
 		res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private' });
 		return res.end(PIXEL);
 	}
+	const planWire = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan\/wire$/);
 	const plan = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan$/);
-	if (plan && req.method === 'GET') {
+	if ((plan || planWire) && req.method === 'GET') {
 		// Only the curated edition has a plan, and only one frame was composed: the API
-		// answers 404 for the other reader and for a frame that never existed.
-		const found = DETAILS[plan[1]];
+		// answers 404 for the other reader and for a frame that never existed. The wire
+		// is projected and split by page (ADR-0197); this stand-in serves its own fixture.
+		const editionId = (plan ?? planWire)[1];
+		const found = DETAILS[editionId];
 		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {
 			return send(res, 404, { code: 'not_found' });
 		}
 		if ((url.searchParams.get('frame') ?? 'a4') !== 'a4') {
 			return send(res, 404, { code: 'not_found' });
 		}
+		const full = CURATED_PLAN;
+		const rawPage = url.searchParams.get('page');
+		let document = { ...full, edition_id: editionId, page_count: full.pages.length };
+		if (rawPage !== null) {
+			const pageN = Number(rawPage);
+			const chosen = full.pages.filter((candidate) => candidate.n === pageN);
+			if (!chosen.length) return send(res, 404, { code: 'not_found' });
+			document = {
+				...document,
+				pages: chosen,
+				reading_order: (full.reading_order ?? []).filter((ref) => ref.page_n === pageN)
+			};
+		}
+		if (planWire) {
+			const encoding = url.searchParams.get('encoding') === 'identity' ? 'identity' : 'gzip';
+			const bytes =
+				encoding === 'gzip' ? gzipSync(Buffer.from(JSON.stringify(document))) : Buffer.from(JSON.stringify(document));
+			const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`;
+			const headers = {
+				'content-type': encoding === 'gzip' ? 'application/octet-stream' : 'application/json; charset=utf-8',
+				'cache-control': 'private, max-age=31536000, immutable',
+				'x-plan-encoding': encoding,
+				etag
+			};
+			if (req.headers['if-none-match'] === etag) {
+				res.writeHead(304, headers);
+				return res.end();
+			}
+			res.writeHead(200, headers);
+			return res.end(bytes);
+		}
 		return send(res, 200, {
-			edition_id: plan[1],
+			edition_id: editionId,
 			frame_id: 'a4',
 			schema_version: CURATED_PLAN.schema_version,
-			page_plan: { ...CURATED_PLAN, edition_id: plan[1] }
+			page_plan: document
 		});
 	}
 	const readsRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads$/);
@@ -1923,4 +1879,8 @@ const server = http.createServer(async (req, res) => {
 	return send(res, 404, { code: 'not_found' });
 });
 
-server.listen(PORT, () => console.log(`fake edition API on :${PORT}`));
+// Importable by a test (the fixture round-trip in src/lib/layout/fixture-roundtrip.test.ts)
+// without claiming the port; `node tests/fake-api.mjs` still starts the server.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	server.listen(PORT, () => console.log(`fake edition API on :${PORT}`));
+}

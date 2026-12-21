@@ -6,8 +6,8 @@
 	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
 	import SourceSettingsCard from '../../lib/settings/SourceSettingsCard.svelte';
 	import SourceSetupCard from '../../lib/settings/SourceSetupCard.svelte';
-	import SourceLookMenu from '../../lib/settings/SourceLookMenu.svelte';
 	import { type SourceSettings } from '../../lib/settings/schemaForm';
+	import { lastSuccessOf } from '../../lib/paper/sources';
 	import { type FieldError } from '../../lib/settings/validate';
 	import {
 		abortPrefetches,
@@ -47,11 +47,6 @@
 			: null
 	);
 	// The setup card's own result shape (a failed create keeps its drafts).
-	// Where the open card's source prints, from the page's one layout read. A card
-	// opened in place uses the same map as one opened from `?settings=`.
-	const lookResult = $derived(
-		form && form.action === 'blockLook' ? (form as { message?: string }) : null
-	);
 	const setupResult = $derived(
 		form && form.action === 'setupSource' ? (form as { message?: string; errors?: FieldError[] }) : null
 	);
@@ -178,21 +173,12 @@
 				<SourceSettingsCard
 					settings={popupSettings}
 					knownTags={data.tags}
+					lastSuccessAt={lastSuccessOf(data.sources, popupSettings.id)}
 					action={`?settings=${encodeURIComponent(popupSettings.id)}&/save`}
 					result={saveResult}
 					closeHref="/sources"
 					onclose={closeSettings}
 					onsaved={savedSettings}
-				/>
-				<!-- A sibling of the card, not a child: the card is one <form>, and a
-				     form inside a form is invalid HTML. The parser drops the inner one,
-				     so the server's markup and the hydrated DOM would disagree. -->
-				<SourceLookMenu
-					appearances={data.appearances[popupSettings.id] ?? []}
-					sourceId={popupSettings.id}
-					sourceName={popupSettings.name}
-					action={`?settings=${encodeURIComponent(popupSettings.id)}&/blockLook`}
-					result={lookResult}
 				/>
 			{/key}
 		{:else if setupOpen && data.openSetup}

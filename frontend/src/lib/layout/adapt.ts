@@ -30,12 +30,13 @@ import type {
   PageContract,
   PageGeometry,
   Placement,
+  PresentedAs,
   QuietSection,
   Reason,
   TypeSpec,
 } from "./types";
 
-export const DEFAULT_PAPER_NAME = "The Daily Tea";
+export const DEFAULT_PAPER_NAME = "My paper";
 export const DEFAULT_TIMEZONE = "UTC";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -245,9 +246,7 @@ export function toEdition(
       body: blocksFrom(entry.body),
       image: imageFrom(entry.image, entry.title),
       reasons,
-      // A frozen facet record wins: the composer recorded what it measured, so
-      // a past edition prints as composed even after an adapter changes
-      // (ADR-0039 D3).
+      // why: a frozen facet record wins, so a past edition prints as composed · ADR-0093
       facets: facetsFrom(displayOf(entry).facets) ?? facetsFrom(entry.facets),
       itemVersionId: text(entry.item_version_id) ?? undefined,
       itemId: text(entry.item_id) ?? undefined,
@@ -271,6 +270,8 @@ export function toEdition(
     // The plan's own count, when the API sends one. Absent (or null) on an edition composed
     // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     planIndexRows: numberOf(detail.plan_index_rows),
+    readGeneration: numberOf(detail.read_generation),
+    paperGeneration: numberOf(detail.paper_generation),
     // The plan's own count, when the API sends one. Absent (or null) on an edition composed
     // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     composerVersion: text(detail.composer_version) ?? undefined,
@@ -367,7 +368,7 @@ function geometryFrom(
 }
 
 /**
- * The page contract the composer froze on the edition (docs/page-contract.md).
+ * The page contract the composer froze on the edition (docs/composition-engine.md).
  * Absent on editions composed before it, which render with their old band.
  */
 function contractFrom(raw: unknown): PageContract | undefined {
@@ -443,21 +444,33 @@ function displayFrom(
       // The source line the composer charged: absent on older editions,
       // and then the renderer draws no source line (page-contract §4).
       ...(source ? { source } : {}),
+      // The compact pixel-charged brief (TASK-DK0093): the renderer selects the CSS
+      // from the stored flag, so it must survive the adapter.
+      ...(brief.compact === true ? { compact: true } : {}),
     };
   }
-  // The block label the composer charged on the first entry of a brief block
-  // (page-contract §7): the renderer draws it in the two rows above.
-  // The composer's resolved reading unit and look (ADR-0039 §5, TASK-DK0093),
-  // and the day header it charged to an agenda entry.
+  // The block label the composer charged in the rows above a brief block (page-contract §7).
+  const label = text(raw.label);
+  if (label) display.label = label;
+  // why: the frozen facts state why a block printed as it did · docs/composition-engine.md
+  const presented = isRecord(raw.presented_as) ? raw.presented_as : null;
+  if (presented) {
+    const as: PresentedAs = {};
+    for (const key of ['look', 'width', 'look_adjusted_from', 'look_because', 'width_because'] as const) {
+      const value = text(presented[key]);
+      if (value) as[key] = value;
+    }
+    if (typeof presented.span === 'number') as.span = presented.span;
+    if (Object.keys(as).length > 0) display.presented_as = as;
+  }
+  // why: the composer's resolved reading unit and look are frozen here · ADR-0093
   const look = text(raw.look);
   if (look) display.look = look;
   const unit = text(raw.unit);
   if (unit) display.unit = unit;
   const day = text(raw.day);
   if (day) display.day = day;
-  // The page a contents line names, resolved by the composer after the solve
-  // (ADR-0045). Absent on every other look, and on a pointer whose story was
-  // cut: the page would have nothing to show.
+  // why: the pointer is the page the composer resolved after the solve · ADR-0147
   const pointer = text(raw.pointer);
   if (pointer) display.pointer = pointer;
   const aspect = raw.aspect;
@@ -467,8 +480,7 @@ function displayFrom(
   }
   if (raw.truncated === true) display.truncated = true;
   if (raw.plate === false) display.plate = false;
-  // A pointer, not the story's printing (ADR-0065, proposed). Kept, not
-  // recomputed: the composer resolved the target page after the solve.
+  // why: a summary pointer is kept, never recomputed · ADR-0147
   if (raw.summary === true) display.summary = true;
   // The index sheet's own head and listing (`TASK-DK0340`). The stored edition writes them a row
   // whose `display.index` is the plan's record in words, and the drawer prints what it states.

@@ -40,7 +40,15 @@ class Break(CuratedModel):
 def divider_block_problem(block: Any) -> str | None:
     """The reason a body block breaks the divider rule, or None when it keeps it."""
     if block.kind == "divider":
-        content = (block.text, block.items, block.by, block.level, block.picture)
+        content = (
+            block.text,
+            block.items,
+            block.by,
+            block.level,
+            block.picture,
+            block.header,
+            block.rows,
+        )
         if any(value not in (None, "", []) for value in content):
             return "a divider carries no content"
     elif block.divider_copies is not None:
@@ -74,56 +82,20 @@ _THOUGHT_STOPS = frozenset(".!?")
 _DASHES = frozenset("-\u2013\u2014")
 
 
-def block_words(kind: str, text: str | None, items: Iterable[str] | None) -> int:
-    """The words of one body block: its text, or a list's items, or nothing."""
+def block_words(
+    kind: str,
+    text: str | None,
+    items: Iterable[str] | None,
+    extra_texts: Iterable[str] = (),
+) -> int:
+    """The words of one body block: its text, items, and compound payload.
+
+    `extra_texts` is a compound kind's header/rows/caption words (a table's
+    cells), counted exactly once alongside text/items.
+    """
     if kind not in PROSE_KINDS:
         return 0
-    return count_words(text, list(items) if items else None)
-
-
-def state_breaks(
-    blocks: Sequence[BodyBlock],
-    *,
-    words_per_minute: int,
-    source_id: str = "",
-    topic_shift_min: float = 0.02,
-) -> tuple[Break, ...]:
-    """Every legal break in a body, in body order, each with its score and reasons.
-
-    A body with no legal break returns `()`, which is the flow's cue to refuse the slot
-    rather than print a truncated opening. Ties keep body order, so the caller that wants
-    the best break in a range takes the first of the maximum.
-    """
-    if words_per_minute <= 0:
-        raise ValueError("words_per_minute must be positive")
-    words = [block_words(block.kind, block.text, block.items) for block in blocks]
-    total = sum(words)
-    found: list[Break] = []
-    before = 0
-    for index, block in enumerate(blocks):
-        before += words[index]
-        if block.kind != "paragraph" or not words[index]:
-            continue
-        if not _is_legal(index, blocks, words, before, total - before):
-            continue
-        score, reasons = _score(
-            index,
-            block.text,
-            blocks,
-            words,
-            source_id=source_id,
-            topic_shift_min=topic_shift_min,
-        )
-        found.append(
-            Break(
-                after_block=index,
-                words_before=before,
-                minutes_after=_minutes(total - before, words_per_minute),
-                score=score,
-                reasons=reasons,
-            )
-        )
-    return tuple(found)
+    return count_words(text, list(items) if items else None, *extra_texts)
 
 
 def _minutes(words: int, words_per_minute: int) -> int:
@@ -318,3 +290,6 @@ def _unclosed_quotes(text: str) -> int:
     character in extracted text, so counting them would refuse good paragraphs.
     """
     return (text.count('"') % 2) + max(0, text.count("\u201c") - text.count("\u201d"))
+
+
+from .breaks_memo import state_breaks as state_breaks  # noqa: E402 - re-export

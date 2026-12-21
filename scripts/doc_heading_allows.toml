@@ -1,0 +1,373 @@
+# A heading that a doc legitimately lost, recorded with its reason.
+#
+# `scripts/check_doc_headings.py` reads this file on every run — `make verify-static` (both forms),
+# `make verify-static-changed` (both branches), `make quick`, `make verify-docs` and CI — so a
+# correction survives the invocation that made it, and a fresh clone reads the same decisions as
+# the runner. It is a file and not a `--allow` flag for a measured reason: on 16 Dec a lane
+# corrected ADR-0095's heading, ran the sweep with `--allow`, went green, and left the tip red for
+# everyone else, because the gate calls the script bare.
+#
+# A row is a *decision*, not a suppression. The heading's identity is its words — the text after
+# the hashes, whitespace-collapsed and case-folded, at any level — so write the words, not the
+# `#`s. Every row this run honours is printed with its `why`; a row that matches nothing is named
+# on the last lines and does not fail, because a correction can land before or after the doc edit
+# that needs it, and making the merge order a red would be a new defect. Delete a row when the
+# heading is back or when the base no longer holds it.
+
+[[allow]]
+doc = "docs/adr/0095-a-source-has-one-name.md"
+heading = "backend/app/core/sources/names.py — pure: no database, no network, no imports from app.*"
+why = """the resolver moved to backend/app/curated/contracts/facts.py, so the heading's path was
+  wrong and the section was retitled. The words died with the path; the section did not. Recorded
+  from the tip that reds on this row alone (16 Dec)."""
+
+[[allow]]
+doc = "docs/harness/REVIEW.md"
+heading = "The verdict file — `harness-local/agent-workflow/evidence/reviews/<lane>.json`"
+why = """the `harness-local/agent-workflow` reorg (16 Dec) moved `evidence/reviews/` to
+  `reviews/`, so the heading named a directory no clone has. The convention and the section are
+  unchanged; only the path in the heading is corrected."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/api"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/composition"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/core"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/curated"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/fetch"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/onboarding"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/plugins"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/rankers"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/repositories"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/schemas"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/services"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/atlas"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/curated"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/layout"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/looks"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/nav"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/notes"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/onboarding"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/paper"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/reader"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/renderers"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/settings"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/studies"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "harness"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "harness/tdt_test_visibility"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "scripts"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "What this index cannot see"
+why = """the generated index retitled this section `## What the ledger cannot see`; the
+  limitations and counting rules are unchanged, only the heading words moved with the ledger."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Lane `land-train-derive-docs` — state"
+why = """STATE.md is the train-owned mutable page: every lane replaces its `# Lane <name> — state`
+  heading and body at its tip while the train keeps the latest one. The section is not lost; the
+  page names the lane that wrote it."""
+
+[[allow]]
+doc = "docs/adr/README.md"
+heading = "Everything else (199 ADRs, by number)"
+why = """scripts/adr_index.py owns this generated heading; the ADR count moved 199 -> 200 when the
+  next ADR landed after the lane base, and is 203 at the merged tip. The section and its rows
+  stayed; only the number in the heading changed."""
+
+[[allow]]
+doc = "docs/adr/README.md"
+heading = "Everything else (203 ADRs, by number)"
+why = """scripts/adr_index.py owns this generated heading; the ADR count moved 203 -> 204 when
+  ADR-0088 amendment 39 landed with page-plan-wire-1-pass3 after the lane base. The section and
+  its rows stayed; only the number in the heading changed."""
+
+[[allow]]
+doc = "docs/harness/TOOLBELT.md"
+heading = "The measured load, tonight"
+why = """the stale-counts lane retitled the snapshot section to name its date and base
+  (`## The measured load — a snapshot (14 December 2026, base 1084f1eaa)`); the snapshot and
+  its numbers stayed, the undated wording died."""
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "3. The 88 page-orphans — enumerated, classified, with IR"
+why = """scripts/projection_doc.py regenerates the census numbers in this heading; the merged
+  tip's census universe is 100 (was 96 at the lane base), so the page-orphans went 88 -> 92. The
+  section and its rows stayed; only the count in the heading moved."""
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "different things (38)"
+why = """scripts/projection_doc.py regenerates the count in this heading; the merged tip's census
+  puts 42 in the different-things bucket (38 at the lane base). The bucket and its rows stayed;
+  only the number in the heading moved."""
+
+
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane grab-completeness-2-pass2"
+why = """STATE.md is the train-owned mutable page: every lane replaces its heading and body at
+  its tip while the train keeps the latest one. The section is not lost; the page names the lane
+  that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Blockers closed (red -> green)"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Followups closed"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Checks at the final tree"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Next command"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "backend/app/core/CONTEXT.md"
+heading = "Subsystem: core — pure helpers, preference rules and the ONNX picture models"
+why = """pass2's L2 trim (f1548fc1b) shortened this heading to fit the 1,536 B per-page CONTEXT
+  budget; the section content stayed, the longer heading words went with the trim."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane/landing-floor (pass 2)"
+why = "STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit; the base heading is the previous lane's status headline, replaced by this lane's status with no section lost."
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane/projection-doc-derived-pass2"
+why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit;
+  the base heading is the previous lane's status headline, replaced by this lane's status with no
+  section lost. Recorded by the legacy-composer-s2-backend pass 2 lane (base 68bfd26f0)."""
+
+# --- docs/concepts.md: a module the S2 cutover deleted --------------------------------------
+# The generated concept ledger lists one section per module that holds shared concepts. The S2
+# backend cutover deletes `backend/app/rankers/`; its section disappears with the module and no
+# replacement module exists.
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/rankers"
+why = "the S2 backend cutover deletes app.rankers (legacy ranker module, no importers after the curated-only cutover); the generated concept ledger drops the section with the module."
+
+[[allow]]
+doc = "docs/adr/README.md"
+heading = "Everything else (208 ADRs, by number)"
+why = """scripts/adr_index.py owns this generated heading; the ADR count moved 208 -> 210 when
+  PR #129 added ADR-0101 amendment 01 and ADR-0102 amendment 01 (curated-129-contracts-1 lane).
+  The section and its rows stayed; only the number in the heading changed."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — land/land-79 steward integration"
+why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each
+  commit; the base heading is the previous lane's status headline, replaced by this lane's
+  status with no section lost (curated-129-contracts-1, base 9b62c56b7)."""
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "2. Scheduled compose"
+why = """approved docs-rot cleanup (20 Dec 2026): sections 2 and 3 described the retired legacy
+  composer (frozen layout, edition_cuts, page contract) and restated docs/composition-engine.md;
+  the current flows stay (1, 2a, 4, 5)."""
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "3. Reading an edition"
+why = """approved docs-rot cleanup (20 Dec 2026): the reading path is owned by
+  docs/composition-engine.md §14; the retired frozen-layout sequence went with the legacy engine."""
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "3a. Browsing past editions"
+why = """approved docs-rot cleanup (20 Dec 2026): nested under the removed historical §3; the reader
+  contract is owned by docs/composition-engine.md §14."""
+
+
+[[allow]]
+doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
+heading = "The curated edition: implementation plan"
+why = """approved docs-rot cleanup (20 Dec 2026): the current implementation plan was merged into
+  docs/curated-edition-design.md (Edition 1 milestone §16) and the retired file deleted; the
+  archived §§1–10 copy is titled as an archive."""
+
+[[allow]]
+doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
+heading = "0. The Edition 1 milestone (owner, 1 December 2026)"
+why = """approved docs-rot cleanup (20 Dec 2026): §0 moved into docs/curated-edition-design.md §16;
+  the archived file keeps §§1–10 only."""

@@ -23,12 +23,12 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
-from ..errors import FlowError
+from ..block_parts import Part
 from ..keyed import Keyed
-from ..write import parts_primitives
-from .page import render
-from .words import edition_words
+from ..page_primitives import parts_primitives
+from ..placement_errors import FlowError
+from .page_build import render
+from .page_words import edition_words
 
 #: The head's band: its line of type, 11 px under it, the rule, and 15 px before the flow.
 #: edition.html's own arithmetic: "24 + 11 + 1 + 15 = 51" — with the section's 20/23 role the
@@ -246,7 +246,7 @@ def _furnished(
     above: list[Primitive] = []
     # `page_names` reads this module's folio, so the section names come in at call time:
     # a module-level import would stand the two modules on each other's import line.
-    from ..page_names import section_label, section_name
+    from ..pages.page_names import section_label, section_name
 
     # A page the pour opened by overflow names no section of its own: it continues the page
     # before it, and its head says so (`carried`) instead of printing a rule with no words.

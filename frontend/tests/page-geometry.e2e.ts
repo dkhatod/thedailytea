@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * The geometry contract (docs/paper-page-design.md, rule 9): a composed page
+ * The geometry contract (docs/composition-engine.md, rule 9): a composed page
  * never clips. The fixture is a version-4 plan produced by the real solver, so
  * the browser is measured against composer numbers, not hand-written ones.
  *

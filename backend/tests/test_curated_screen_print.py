@@ -20,7 +20,7 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, legacy_picture
 from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, STILL, videos, walled_style
@@ -131,12 +131,12 @@ def test_a_screen_prints_from_the_rendition_its_box_needs() -> None:
         )
 
 
-def test_knob_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
+def test_parameter_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
     """The row says how far the wall may go for one dominant screen, and the sheet obeys it.
 
     `WallSpec.size_floor` is the stated share the least screen may print of the tallest. At the
     house's 0.62 the wall is a contact sheet of near-equal screens; at 0.25 one screen takes the
-    measure and the rest stand beside it. This is the knob the owner's "one dominant when its
+    measure and the rest stand beside it. This is the parameter the owner's "one dominant when its
     pixels allow" lives in — a row, not a line.
     """
     low_floor = {**FORM_DESK["wall"], "size_floor": 0.25}
@@ -228,7 +228,7 @@ def test_a_band_that_cannot_print_says_so_and_is_never_a_sliver() -> None:
     screen seated at one pixel. Every screen either prints at a size a reader can meet or the
     reason names it.
     """
-    from app.curated.flow.sheet import _board
+    from app.curated.flow.contact_sheet import _board
 
     # A box with room for no row at all, and twelve screens to seat: nothing can print whole.
     frames, _used, band = _board(

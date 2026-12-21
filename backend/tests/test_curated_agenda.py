@@ -20,7 +20,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from app.curated.contracts.facts import ItemFacts, When
 from app.curated.flow import cuts_for
-from app.curated.flow import desks as flow_desks
+from app.curated.flow import desk_format as flow_desks
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import DAY, edit, edition, facts
 

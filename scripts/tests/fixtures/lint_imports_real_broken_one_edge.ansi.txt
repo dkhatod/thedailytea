@@ -1,0 +1,45 @@
+[?25l∙∙∙ 🧱 Building graph...
+[?25h
+[1A[2K[?25l
+[2K🧐 Checking contracts                                           0/13
+
+[2K[1A[2K🧐 Checking contracts ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 13/13
+[2mChecking The curated flow pours with the typesetter only[0m
+[2K[1A[2K🧐 Checking contracts ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 13/13
+[?25h
+[1A[2K[1m---------[0m
+[1mContracts[0m
+[1m---------[0m
+
+[1mAnalyzed 672 files, 3057 dependencies.[0m
+[1m--------------------------------------[0m
+
+Plugins import only the plugin SDK KEPT
+Entry points do not touch repositories or models KEPT
+Core does not import features KEPT
+Repositories are reached through services KEPT
+The fetch layer does not depend on domain layers KEPT
+The curated contracts stand alone KEPT
+The curated engine does not import the legacy composers KEPT
+The curated editor imports only the contracts KEPT
+The curated critic reads only the contracts, never the flow KEPT
+The curated facts import only the contracts KEPT
+The curated styles import only the contracts KEPT
+The curated typeset stands alone KEPT
+The curated flow pours with the typesetter only BROKEN
+
+Contracts: 12 kept, 1 broken.
+
+
+[1m----------------[0m
+[1mBroken contracts[0m
+[1m----------------[0m
+
+[1mThe curated flow pours with the typesetter only[0m
+[1m-----------------------------------------------[0m
+
+[1mapp.curated.flow is not allowed to import app.curated.styles:[0m
+
+-   app.curated.flow.pages.page_air -> app.curated.styles (l.72)
+
+

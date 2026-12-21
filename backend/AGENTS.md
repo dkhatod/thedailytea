@@ -25,3 +25,9 @@ first.
   query or hot path before optimising it, keep queries scoped (root
   invariants), log no secrets or item content, and extend through the
   plugin SDK seam rather than around it.
+- DB tests (`slow`-marked) need a Postgres at Alembic head:
+  `TEST_DATABASE_URL="postgresql://tea_test@127.0.0.1:5433/thedailytea_slices_test" uv run pytest <file>`.
+  Fixtures provision/migrate worker and scratch databases themselves
+  (`tests/db_server.py`); a pre-existing database at the wrong revision
+  fails fast with the remedy in the message (`require_database_at_head`) —
+  follow it verbatim instead of debugging phantom failures.

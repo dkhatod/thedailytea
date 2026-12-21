@@ -28,9 +28,9 @@ from fontTools.ttLib import TTFont
 
 from app.curated.contracts.faces import FaceError, face_cut
 from app.curated.contracts.page_plan import NativeFace, Page, PagePlan, Primitive, TextLine
-from app.curated.flow.plan import Edition, page_plan
+from app.curated.flow.plan_assemble import Edition, page_plan
 from app.curated.styles import load_style
-from app.curated.typeset import coverage
+from app.curated.typeset import glyph_coverage
 from app.curated.typeset.native_face import SOURCES, native_face
 from tests.curated_editor_fixtures import facts
 
@@ -139,7 +139,7 @@ def test_the_kana_coverage_has_one_authority() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    assert module.coverage_sets is coverage
+    assert module.coverage_sets is glyph_coverage
     assert not [name for name in ("KANA_RANGES", "LATIN_RANGES") if name in vars(module)]
 
 
@@ -191,7 +191,7 @@ def _plan(ink: str, **item: object) -> PagePlan:
 
 
 def test_a_plan_that_prints_a_native_title_carries_the_face_that_draws_it() -> None:
-    """The attach (flow/plan.py): the page's ink decides, and the plan carries the cut.
+    """The attach (flow/plan_assemble.py): the page's ink decides, and the plan carries the cut.
 
     Falsifier for F2's compose-time attach: at the base no plan build ever calls
     `native_face`, so `page_plan(...).native_face` is None however the page prints.

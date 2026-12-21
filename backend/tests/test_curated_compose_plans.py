@@ -97,7 +97,7 @@ def test_the_composer_plan_holds_the_editorial_plan_and_a_summary_per_frame() ->
 
 
 def test_a_frozen_layout_names_the_style_and_carries_no_legacy_schema() -> None:
-    """A curated edition freezes its style. No `schema` key, so `layout_schema` stays NULL."""
+    """A curated edition freezes its style, not a placed layout."""
     style = load_style()
     frozen = frozen_style(style)
     assert frozen["engine"] == "curated"
@@ -141,7 +141,7 @@ def test_a_refusal_names_its_stage_and_carries_no_prose() -> None:
 
 
 def test_exhibit_refusal_has_a_specific_safe_reason() -> None:
-    from app.curated.flow.errors import ExhibitPlateTooTall, FlowError
+    from app.curated.flow.placement_errors import ExhibitPlateTooTall, FlowError
 
     reason = CuratedFailure("compose", ExhibitPlateTooTall("private text")).reason
     assert reason == {

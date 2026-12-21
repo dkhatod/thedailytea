@@ -1,5 +1,7 @@
 # The composition engine as built
 
+**TL;DR:** the curated composition engine as built: the run, the writer, the reader wire and its contracts.
+
 | | |
 |---|---|
 | **Status** | Current (2 December 2026). Describes the code on this branch, not the plan. |
@@ -11,17 +13,18 @@ The design lives in [`curated-edition-design.md`](curated-edition-design.md) and
 [`style-authoring.md`](style-authoring.md). This file answers a different question: **what does the
 code do now**.
 
-Two engines exist. `backend/app/curated/` composes a paper as **one page plan per frame**, drawn by
-the reader ([ADR-0088](adr/0088-the-curated-engine.md), [ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)).
-`backend/app/composition/` is the older pipeline. It still has live callers for legacy editions and
-[`composition.md`](composition.md) partly documents it; nothing here should be read as saying it is
-dead.
+One engine composes a paper. `backend/app/curated/` composes it as **one page plan per frame**, drawn
+by the reader ([ADR-0088](adr/0088-the-curated-engine.md),
+[ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)). The older `backend/app/composition/`
+pipeline and the legacy engine are deleted together with their stored editions
+([ADR-0088 amendment 38](adr/0088-amendment-38-the-legacy-engine-is-deleted.md)); there is no second
+engine and no stored edition the reader cannot render.
 
 ## The one law
 
 > The material offers; the layout asks; one negotiation chooses by measured fit. When nothing fits,
 > the layout changes, never the material by force. Every choice states `{kind, code, params}` and
-> names its knob.
+> names its parameter.
 > — [ADR-0121](adr/0121-the-page-negotiates-with-its-material.md)
 
 Three consequences hold everywhere below:
@@ -40,7 +43,7 @@ Three consequences hold everywhere below:
 |---|---|
 | **edition** | One day's paper. The paper numbers and dates it; the engine does not. |
 | **frame** | One device's page geometry: A4 (794 × 1123 px, two columns) and phone (346 × 844 px, one column). One plan per frame. |
-| **style** | The fourteen JSON fragments plus one token sheet the engine obeys. A designer writes it, and the engine follows it wherever a row exists. |
+| **style** | The JSON fragments in `styles/__init__.py::STYLE_PARTS` (15 fragments plus one token sheet here) the engine obeys. A designer writes it, and the engine follows it wherever a row exists. |
 | **row** | One entry in a style fragment: a block, a desk, a form rung, a picture treatment, a word, a number. "It is a row" means "it is data". |
 | **editorial plan** | The document that says what prints, in what order, and why. It knows no pixels. |
 | **page plan** (`PagePlan`) | The frozen display list the reader draws: pages, primitives with resolved boxes and lines, the palette, the reading order and the reasons. |
@@ -55,27 +58,27 @@ Three consequences hold everywhere below:
 
 | # | Stage | Entry point | It decides |
 |---|---|---|---|
-| 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py:1`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
-| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py:29`, `editor/plan.py:82`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py:595`) | The incumbent plan and every admissible form and lead of the day, as variants. |
-| 4 | Scale walk | `flow.book.compose` (`flow/book.py:71`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
-| 5 | Sections | `flow.sections.build` (`flow/sections.py:68`) | A section's heads, its stream of items, its notices and notes. |
-| 6 | Pour | `flow.pour.pour` (`flow/pour.py:636`) | Which column and page every part lands on; the page's slack. |
-| 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py:49`) | Which desks this day prints, in the reader's order, each printed once. |
-| 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py:113`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py:111`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
-| 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py:22`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
-| 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py:66`), `furniture.contents.contents_pages` (`flow/furniture/contents.py:89`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
-| 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py:160`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
-| 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py:363`) | The "continued on page N" rows and the reads that carry over. |
-| 13 | Page end | `flow.page_end.mark_cut_stories` (`flow/page_end.py:57`), `flow.page_end.fill_last_page` (`flow/page_end.py:241`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
-| 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py:105`), `furniture.more.more_pages` (`flow/furniture/more.py:76`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
-| 15 | Colophon | `flow.book._with_colophon` (`flow/book.py:264`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
-| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py:77`), `flow.page_names.align_folios` (`flow/page_names.py:100`), `flow.plan.page_plan` (`flow/plan.py:55`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
-| 17 | Critic | `critic.critique` (`critic/report.py:76`) | The structured findings and one badness number per page and per edition. |
+| 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
+| 2 | Editorial plan | `backend/app/curated/editor/__init__.py::edit`, `editor/edition_plan.py::make_plan` | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
+| 3 | Plan set | `backend/app/curated/editor/edition_plan.py::make_plan` | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
+| 5 | Sections | `flow.edition_sections.build` (`flow/edition_sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
+| 6 | Pour | `flow/pour/pour.py::pour` | Which column and page every part lands on; the page's slack. |
+| 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py::build_desks`) | Which desks this day prints, in the reader's order, each printed once. |
+| 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py::desk_forms`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py::chosen_compositions`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
+| 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py::stage_exhibits`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
+| 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py::cover_page`), `furniture.contents.contents_pages` (`flow/furniture/contents.py::contents_pages`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
+| 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py::render_composition`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.compile_form_marks.apply_form_marks` (`flow/compile_form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
+| 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
+| 13 | Page end | `flow/pages/page_end_mark.py::mark_cut_stories`, `flow/pages/page_end.py::fill_last_page` | The end mark a cut story closes on, and the one offer that fills the hole below it. |
+| 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
+| 15 | Colophon | `flow.book._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
+| 16 | Ground, folios, ledger | `flow/ground.py::printed_paper`, `flow/pages/page_names.py::align_folios`, `flow/plan_assemble.py::page_plan` | Each page's stock and palette, every folio number, the final `PagePlan`. |
+| 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
 
 One call site runs the whole chain for a paper: `CuratedComposeService.run`
-(`backend/app/services/curated_compose.py:417`) → `compose_plans` (`:283`) → `flow.book.compose`.
+(`backend/app/services/curated_compose.py::run`) → `compose_plans` (`curated_compose.py::compose_plans`) → `flow.book.compose`.
 
 ## 1. Facts
 
@@ -119,16 +122,21 @@ carries (for example the poster-cover margin) are still code constants in `edito
 ## 3. The plan set and the walk
 
 `make_plan_set` builds the incumbent and every admissible variant: another form, another lead
-(`editor/plan.py:595`). The book then composes each candidate at every scale step:
+(`editor/edition_plan.py:595`). The book then composes each candidate at every scale step:
 
 - `compose` walks `style.fit.scale_steps` (`flow/book.py:71-96`), composes one candidate at one step
   through `_compose_at` (`flow/book.py:324`), and keeps the cheapest edition by `_cost`
-  (`flow/arrangement_cost.py:25`): the paper's own change, its pages, the room it leaves and the room
+  (`flow/settle/arrangement_cost.py:25`): the paper's own change, its pages, the room it leaves and the room
   the end panel needs, weighted by the style. A strictly cheaper step has to beat the incumbent;
   `scale_step` records the winner on the plan.
-- Per desk the walk asks `arrange.walked` (`flow/arrange.py:129`) for its arrangement and
-  `flow.search.rank` (`flow/search.py:315`) for the ranked candidates. The judge is the critic's
+- Per desk the walk asks `arrange.walked` (`flow/settle/arrange.py:129`) for its arrangement and
+  `flow.candidate_walk.rank` (`flow/candidate_walk.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
+- **The template family composes only where it can change the page.** `flow/template_offers.py::template_offers`
+  probes desks with `filler_for`/`opens` (0–90 % body band) and offers names other than the first fit;
+  `arrange.walked` calls `candidate_walk.templates` only for a non-empty map. `templates_for(seed)` counts
+  once in `layout.candidate_budget` (axis trials stay 10/issue); desks state `page.template`
+  (ADR-0088 amendment 38, reopened 19 December 2026).
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.
@@ -140,13 +148,13 @@ story's end, and every later frame lays those same words out over the pages they
 
 ## 4. The pour
 
-`pour` is the port of `flow.js`'s `place()` (`flow/pour.py:1-9`): a section's head stays whole except
+`pour` is the port of `flow.js`'s `place()` (`flow/pour/pour.py:1-9`): a section's head stays whole except
 an oversized lead; its stream fills the first column to the foot, then the second, then the first
 column of the next page; where a stream ends its columns are made level; a rule separates two sections
 on one page. The page kit §7.2 gives the procedure and §7.5 the five moves that close a short page;
 the numbers come from the style. The pour chooses no size.
 
-`build` turns the plan into sections in reading order (`flow/sections.py:1-12`): notices are arranged
+`build` turns the plan into sections in reading order (`flow/edition_sections.py:1-12`): notices are arranged
 before they are placed, notes are numbered through the edition in page order, and a paired item prints
 as one line after the feature it belongs to.
 
@@ -156,7 +164,7 @@ as one line after the feature it belongs to.
 order, every day. A busy day gives a desk more room; it never moves the desk. A desk with nothing new
 prints one line in the contents and no page.
 
-`desk_page` (`flow/desks.py:98`) answers the page a desk starts on — the first page any of its items
+`desk_page` (`flow/desk_format.py:98`) answers the page a desk starts on — the first page any of its items
 prints on — and `flow/book.desk_pages` (`flow/book.py:610`) reads it, so the contents, the cover's
 digest and the desk's own front cannot disagree.
 
@@ -167,8 +175,8 @@ its group head, the words it prints (`styles/magazine/desks.json`; ADR-0088 amen
 
 A desk row states **candidate page compositions** (`contracts/desk_records.py` `DeskComposition`):
 each names the procedure that draws it, the typed facts it needs, the count band it holds and a
-preference. `offers_of` reads what the night holds (`flow/desk_compositions.py:60`);
-`chosen_compositions` (`:111`) picks the highest-preference candidate whose needs hold and whose shape
+preference. `offers_of` reads what the night holds (`flow/desk_offers.py:45`);
+`chosen_compositions` (`flow/desk_compositions.py:95`) picks the highest-preference candidate whose needs hold and whose shape
 fits, and states why every other candidate did not (`chosen`, `needs_unmet`, `recent` — ADR-0114 §2).
 
 `desk_forms` (`flow/desk_forms.py:1-30`) then:
@@ -179,10 +187,19 @@ fits, and states why every other candidate did not (`chosen`, `needs_unmet`, `re
 3. gives every page to a composition, renumbering everything after it so `PagePlan`'s rule (numbers
    run 1..N) holds;
 4. draws the composition in page space, over the desk's own folio and running head, with the desk's
-   own form marks.
+   own form marks; a procedure that draws nothing (a plate with no form direction states
+   `plate.unavailable`) keeps the desk's own page and states its reasons, an inserted blank page with
+   no content is dropped, and no desk page prints as letterhead only.
 
 Form routes state the same law for a route's **bands**: `contracts/form_route.py` `RungSpec`, and
 `flow/composition.py` is its chooser.
+
+A section row may also state **page parts** (`contracts/page_parts.py`, `flow/desk_parts.py`):
+boxes of style primitives any section, subsection or custom section declares with data alone.
+After the pour and the desk forms, `flow/desk_parts.py::apply` draws each part on the pages
+that section owns, bound to the page's own items whose typed facts resolve every slot the part
+names (distinct answers in print order, so repeated episodes of one show print one spine); a
+printed part states `page.part` and an unmatched part stays silent. No line names a desk.
 
 ## 7. Exhibits
 
@@ -220,38 +237,70 @@ recipes, the composition and the colophon have rebuilt their pages (`flow/ground
 
 `mark_cut_stories` runs after the pour, on the composed pages, so no later pass can lose a cut story's
 end mark. The authority is the printed body (`PrintedBody`), not the builder's request
-(`flow/page_end.py:57`).
+(`flow/pages/page_end_mark.py:47`).
 
-`fill_last_page` then fills the hole below the mark, in the owner's order (`flow/page_end.py:241`):
-balance the read's last spread; close it (the mark, then the coda); the article's own picture when the
-page still keeps too much air; the "From More" band within the edition's ration; designed air, stated
-as the choice it is. Every offer or refusal leaves a `page_end.*` reason naming the fact that decided
-it.
+`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/pages/page_end.py:213`):
+**a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/pages/page_end_hole.py`
+owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)):
+a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
+flowing family (`body`, `tail` — a breather's quote or a rundown row re-uses a story without continuing
+its run), and it keeps at least the shape's `band_min_share` of its foot; its ink is measured including
+the closing rule it leaves. `run_ended` is that answer's complement of `continues`, one backward pass
+returning the nearest later page that carries each run on, so the predicate and the page number a
+reader is given cannot come from two walks of the paper (`make page-end` prints it per page).
+`page_end_hole.unserved` names the holes the ladder may **not** serve — a page two desks share owns
+no material it could be offered — so a rundown page that closes with 637 px of foot and no body
+word is stated as the ladder's refusal and, as a page nobody owns, is the critic's finding
+(`room.unexplained`, by page and by slack px) and the air law's page
+(`flow/pages/page_air.py`, `page.slack_max_share` of the sheet, `unstated_air`) — never silence.
+The order: balance the read's last spread; close it (the mark, then the
+coda); the article's own picture when the page still keeps too much air; the "From More" band within
+the edition's ration, offered from the paper's real More rows and that desk's own remainders
+(`flow/band_rows.py`, `unprinted_pool`); designed air, stated as the choice it is
+(`mark: none` on a page whose run ended without one). Only “From More” gap bands are allowed as
+body previews in this PR (ADR-0101 amendment 01; ADR-0102 amendment 01). A promoted band is body
+placement, not a second home: taking a story strips its More row from More's primitives, `rids` and
+`refs` (a remaining reference repoints to the band's page), and More's counts, cue and ending
+reconcile on the post-promotion residual. Every offer or refusal leaves a `page_end.*` reason
+naming the fact that decided it.
 
 ## 11. More and the close
 
-`collect_more` (`flow/more_entries.py:105`) reads the front's cap, the fitter's room and the plan's
-reading order, and makes one immutable set: the strongest leftovers that fit the back page, a few per
-source, grouped by desk in edition order. Nothing disappears without a reason: a selected item states
-`more.to_more`, an item the back did not take states `more.curated_out` and the rule that left it out.
+Governing contract for #129: [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)
+(owner final ballot, 20 December 2026). In each frame every eligible new item has exactly one
+primary home — the selected body, including a promoted band, or More. More is the unbounded,
+measured residual, not a duplicate-all index or a cap-limited choice; continuations,
+cross-references, indexes and continuation rows are typed references and explicit labelled
+pointers, not second homes or extra selections, and no cross-source story/event synthesis is in
+this PR.
+
+`collect_more` (`flow/more_entries.py::collect_more`) reads the plan and the ids the body actually
+printed, makes one immutable residual set (desk in edition order, then source, then stably), and
+continues by measured capacity until the residual is exhausted; a finite page continues onto
+another, no eligible row is dropped for a count cap, and no empty tail page is left. Old terminal
+caps and `more.curated_out` causes are retired as omission rules and are not retained for
+decoding older editions or reasons. Source headings organise rows but never replace them
+with a count; every residual item is an individually identifiable, openable row, and same-series
+episodes/versions carry a visible discriminator from supported facts (never deduplicated by title).
+More's counts, headings, foot cue and one ending are reconciled after band promotions, and the back
+is uncharged in the sitting (ADR-0101 §6).
 
 `more_pages` draws that set. When the back page exists, the ending (the mark and the goodbye) travels
 to its last page (`furniture.more.move_close`, `:641`); otherwise `furniture.closing.close` closes the
 last body page. The colophon is appended once, after the arrangement search has chosen its paper
-(`flow/book.py:264`).
+(`flow/book_furniture.py::_with_colophon`).
 
 One row is one list line, so its title takes at most `more.row.title_max_lines` (4) lines. A title
-that needs more prints the most words that keep the cap, then an ellipsis, which the critic reports
-as `fitted.ellipsis` and the colophon prints as **TITLES CUT**. The cap is the tallest line count a
-captured title needs (10 of 10,177 titles take four lines; none takes five), so no captured row is
-shortened. It stops a title that no paper sets as a list line — an 80-word one is 27 lines — instead
-of pouring the row past the foot of its column.
+that needs more prints the most words that keep the cap, then an ellipsis, reported by the critic
+as `fitted.ellipsis` and printed by the colophon as **TITLES CUT**. This retained measured cap is
+a layout constraint on a row, not an omission rule; implementation is in `flow/more_entries.py`
+and `flow/furniture/more.py`, with evidence obligations in amendment 01.
 
 ## 12. The ledger, the reasons and the critic
 
 The editorial plan owns a ledger of every number the paper prints (`contracts/editorial.py`). The book
 adds the figures its own pages measured (`ledger_with`), the colophon's figures join it additively, and
-`flow/plan.py` stamps the numbers a page's text actually prints back into the plan. A page's count
+`flow/plan_assemble.py` stamps the numbers a page's text actually prints back into the plan. A page's count
 reads the ledger, never its own words (ADR-0088 amendment 10 §1).
 
 The critic is an outside judge: it reads a `PagePlan` and the style, and states structured findings,
@@ -285,15 +334,15 @@ The reader is the only surface that draws a curated paper. Its split:
 | The page | `frontend/src/lib/curated/Page.svelte` (`CuratedPage`) | One plan page: its stock, palette, primitives and drawing order. |
 | The primitives | `frontend/src/lib/curated/primitives/*.svelte` | Text, picture, rule, marks, rows, shape; the drawing vocabulary of ADR-0122. |
 | Drawing helpers | `frontend/src/lib/curated/drawing.ts`, `picture-src.ts`, `page-plan.ts`, `reader.ts` | CSS from a primitive's clip/transform/filter; picture and cut-out addresses; the plan's own lookups. |
-| The sheet | `frontend/src/lib/reader/Sheet.svelte` | The one place the two engines meet: a curated edition draws the plan's page, a legacy edition draws `PlacedSheet`. |
+| The sheet | `frontend/src/lib/reader/Sheet.svelte` | Every stored edition draws its plan page through `CuratedPage`; a local sample fixture without a plan falls back to `PlacedSheet`. |
 | The state | `frontend/src/lib/reader/state.svelte.ts` | Which frame, which page, the camera, and the plan read. |
 | The overlay | `frontend/src/lib/reader/ReaderModalArticle.svelte` → `ArticleReader.svelte` | The article a reader opens from the page. |
 
 **The frame split.** The reader asks for one frame from one url: `width < 700` asks for `phone`, else
-`a4` (`frontend/src/lib/reader/state.svelte.ts:831`). The plan is not inlined; the edition payload
-carries only its url (`frontend/src/lib/server/editions.ts:164`), which is
+`a4` (`frontend/src/lib/reader/state.svelte.ts:843`). The plan is not inlined; the edition payload
+carries only its url (`frontend/src/lib/server/editions.ts:162`), which is
 `/api/editions/<id>/plan/a4`. A phone request that answers 404 falls back to the A4 plan with a stated
-notice, and the A4 plan is also read for print (`state.svelte.ts:845-865`). The 700 px breakpoint is a
+notice, and the A4 plan is also read for print (`state.svelte.ts:860-880`). The 700 px breakpoint is a
 code constant today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 **The title is a button.** A title-level text primitive whose item is known draws as a real `<button>`
@@ -311,7 +360,7 @@ The two are different, and the difference is a decision, not drift.
   `provenance`. A plan that does not validate is not stored.
 - **The reader trusts the stored artifact.** `GET /api/editions/{id}/plan?frame=<frame>` serves the
   stored row **as it was written**, with no re-validation
-  (`backend/app/api/v1/editions.py:460-489`). A plan stored before a field was removed still carries
+  (`backend/app/api/v1/edition_plan.py::get_edition_plan`). A plan stored before a field was removed still carries
   that field; re-validating it through today's model would turn a readable edition into a 500 (the
   route's comment cites the dev paper's No. 5: a removed `hard_edge` on 477 primitives). The reader
   draws what it knows and ignores the rest.
@@ -345,6 +394,10 @@ against one token sheet (`backend/app/curated/styles/__init__.py:43-58,115`):
   ownership, bounds, predicates and the crop rule's target (`contracts/form_recipe.py:1-8`). Effects
   are recipes too: a closed stamp vocabulary and constant field writes, and a block that names an
   effect no recipe ships refuses to load (`contracts/effect_recipe.py:1-16`; `effects.json`).
+- **Page parts.** A section row states `page_parts`: boxes of style primitives drawn on the
+  pages it owns (Watching's two-margin native spine; any custom section or subsection with data
+  alone). The mechanism lives in `flow/desk_parts.py`; its slots are the block slots
+  (`{entry.native}`, `{entry.series}`, `{route.desk}`, …).
 - **Shots.** A crop is a shot the picture offers (ADR-0116). `ShotRules` states the camera operator's
   numbers and the measurement each came from (`contracts/picture_crop_rules.py:52-96`): `eye_line`
   0.33, the foot and side air that separate a `close` from a `medium`, and `keep_share` 0.99 — the
@@ -367,11 +420,11 @@ reproducible:
 
 | Claim | Probe |
 |---|---|
-| The two land-gate test names | `grep -n 'knob\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
+| The two land-gate test names | `grep -n 'parameter\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
-| The plan route serves the row unchanged | `backend/app/api/v1/editions.py:460-489` |
-| The frame split | `frontend/src/lib/reader/state.svelte.ts:831` |
+| The plan route serves the row unchanged | `backend/app/api/v1/edition_plan.py::get_edition_plan` |
+| The frame split | `frontend/src/lib/reader/state.svelte.ts:843` |
 
 The engine's known gaps, its deliberate omissions and the red tests on this tip are in
 [`composition-engine-gaps.md`](composition-engine-gaps.md). The commands a person runs to see a paper

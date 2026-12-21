@@ -338,7 +338,7 @@ def test_a_type_role_that_takes_the_page_states_its_reader_role() -> None:
     `head-label`, `contents-number`, ...); a role that is a headline or a body line is not,
     and must say so here.
     """
-    from app.curated.flow.blocks import ROLE_BY_TYPE
+    from app.curated.flow.block_parts import ROLE_BY_TYPE
 
     for role in ("cell-title", "row-summary", "cover-big-title", "cover-title", "cover-line-title"):
         assert ROLE_BY_TYPE.get(role) in ("title", "heading", "body"), role
@@ -369,30 +369,30 @@ def _text_parts(node: object):
 def test_no_editorial_copy_prints_in_the_furniture_colour() -> None:
     """Gold is furniture. A deck, a summary and a body line print in the page's ink.
 
-    The colour is resolved the way the flow resolves it (`blocks._text`): the part's own
-    `tone` when it states one, else the tone of its reader role, and a type role the
-    reader's table does not know falls back to `label` — which draws the accent. That
-    fallback is how the live day's code blocks and contents decks printed gold (Terra r5,
-    live A4 pp. 5-6 and 12): neither `code` nor `contents-deck` had a row in the table, so
-    the two editorial slots took the furniture's colour. This is the class, not the
-    instance: any editorial slot that resolves to the accent fails here.
+    The colour is resolved the way the flow resolves it (`block_text._text_role`): the part's
+    own `tone` when it states one, else the tone of its reader role, and a role the table does
+    not state is `UNKNOWN_ROLE` — ink, because the words a block set are read. That fallback is
+    ink only since round 5: while it was `label` the live day's code blocks and contents decks
+    printed gold (Terra r5, live A4 pp. 5-6 and 12). So an editorial slot states its role here:
+    ink that comes from the fallback is ink by accident, one palette decision from furniture.
     """
-    from app.curated.flow.blocks import ROLE_BY_TYPE, TONE_BY_ROLE
+    from app.curated.flow.block_parts import ROLE_BY_TYPE, TONE_BY_ROLE, UNKNOWN_ROLE
 
     document = style_document()
     blocks = {**document["blocks"], **document["body_blocks"]}
-    offenders: list[tuple[str, str, str]] = []
+    faults: list[tuple[str, str, str, str]] = []
     for block_id, block in blocks.items():
         for part in _text_parts(block):
             if part.get("text") not in EDITORIAL_SLOTS:
                 continue
-            tone = part.get("tone")
+            stated, tone = part.get("style") or "body", part.get("tone")
             if tone is None:
-                role = ROLE_BY_TYPE.get(part.get("style") or "body", "label")
-                tone = TONE_BY_ROLE[role]
+                tone = TONE_BY_ROLE[ROLE_BY_TYPE.get(stated, UNKNOWN_ROLE)]
+                if stated not in ROLE_BY_TYPE:
+                    faults.append((block_id, stated, part["text"], "role unstated: fallback ink"))
             if tone == "accent":
-                offenders.append((block_id, part.get("style") or "body", part["text"]))
-    assert offenders == []
+                faults.append((block_id, stated, part["text"], "accent: furniture, not ink"))
+    assert faults == []
 
 
 def test_the_cover_rows_carry_their_mass_against_the_masthead() -> None:
@@ -435,8 +435,8 @@ def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[floa
     A throwaway block with one word makes every role observable, including roles no shot day
     happens to print. The renderer -- not a copy of its arithmetic -- states the size.
     """
-    from app.curated.flow.block_layout import render
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
+    from app.curated.flow.measure.block_layout import render
 
     block = Block(needs=[], primitives=[Primitive(type="text", style=role, text="Sample")])
     styled = style.model_copy(update={"blocks": {**style.blocks, "type-floor-probe": block}})

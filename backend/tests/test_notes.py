@@ -16,6 +16,7 @@ Contract under test:
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -233,6 +234,38 @@ async def test_a_note_keeps_a_source(session: AsyncSession, reader: uuid.UUID) -
     await note_service.unkeep_source(session, user_id=reader, note_id=note.id, item_id=item_id)
     kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
     assert kept.sources == []
+
+
+async def test_a_kept_source_cites_the_version_it_cited_not_the_latest(
+    session: AsyncSession, reader: uuid.UUID
+) -> None:
+    """Slice E14: keeping a source pins the exact version it cited; a
+    later fetch appending a retitled version must not repoint the keep."""
+    from app.repositories.pool import PoolRepository
+
+    item_id, _version_id = await _seed_material(session, reader)
+    note = await note_service.create_note(session, user_id=reader, title="Pinned citation")
+    await note_service.keep_source(session, user_id=reader, note_id=note.id, item_id=item_id)
+
+    await PoolRepository(session, user_id=reader).insert_version(
+        item_id=item_id,
+        type="article",
+        schema_version=1,
+        title="Retitled later",
+        url="https://example.com/retitled",
+        canonical_url=None,
+        canonical_url_version=None,
+        published_at=None,
+        payload={},
+        content_hash=b"\x07" * 32,
+        content_hash_version=1,
+        fetched_at=datetime.now(UTC),
+    )
+    await session.commit()
+
+    kept = await note_service.kept_material(session, user_id=reader, note_id=note.id)
+    assert kept.sources[0].item_title == "An article"
+    assert kept.sources[0].item_url == "https://example.com/an-article"
 
 
 async def test_deleting_a_note_takes_its_kept_rows_with_it(

@@ -1,0 +1,151 @@
+"""The one adapter that is ours: a guarded run is a turn by a human or a lane.
+
+`scripts/memguard.sh` already appends one JSON line per guarded run to `<runs>/receipts.jsonl`
+(peak, seconds, exit, sha, command, sometimes the branch and the lane). That file is the only trace
+a contributor leaves when they fix something **without an agent** -- which is most of the people a
+harness-shaped report silently drops. So it becomes rows here rather than a second table in the
+report, and it obeys the same contract:
+
+- **`tokens` is `null` + `missing`.** A receipt has no token counts and never will; a `0` would say
+  the run was free.
+- **`turn` is `null` + `missing`.** A guarded run has a duration (`seconds`) and no ordinal.
+- **`lane` is the row's own `lane` when the guard wrote one, else resolved from the branch by the
+  lane registry, else `null` + `missing`.** That is the join key, so an unresolved lane is visible
+  rather than merged into a bucket called "other".
+
+`role` is `operator`, not `user`: nobody typed a prompt. Content never enters the row -- `cmd` is
+deliberately *not* copied, because a command line can carry a path or a token; the report reads
+counts, classes and exit codes only.
+
+**`kit` is what was typed, and `kit_corroborated` is the only thing that says it ran.** The guard
+takes the verb from `MEMGUARD_KIT`, which the make recipe sets and any lane can set:
+`MEMGUARD_KIT=find true` is a row that names a verb nothing ran. So the row carries the label *and*
+one boolean computed
+from `cmd` (the only witness, and a boolean that leaks no command line), and a reader that counts
+adoption counts `kit_corroborated is True`. Nothing else is allowed to be called adoption.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+# The classifier lives in `commands.py` -- the DuckDB lake's ingest imports it too, and
+# `lake_receipts` may not import this module (it would be a cycle). Re-exported here so the one
+# documented import site for a reader of receipts stays this module.
+from harness.bin.tdt_test_visibility import commands as _commands  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility.commands import (  # pyrefly: ignore[missing-import]
+    KILL_EXITS,
+    kit_corroborated,
+)
+from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
+    receipts_path,
+)
+
+from . import schema  # pyrefly: ignore[missing-import]
+
+#: Re-exported, not redefined: `harness/scorecard/facts.py` reads the verb set and its payloads
+#: here, and a second copy of that table is what the commands module exists to prevent.
+GUARDED = _commands.GUARDED
+KIT_WITNESS = _commands.KIT_WITNESS
+
+#: What a guarded run looks like as a tool. Named, so a reader can tell these rows from a turn.
+TOOL = "guarded-run"
+
+
+@dataclass(slots=True)
+class Receipts:
+    """The run rows and the cut they came from. `rows == []` means the lake was read and empty."""
+
+    path: Path
+    pin: dict[str, Any]
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    bad: int = 0
+
+
+def _lane_from_branch(branch: object) -> str | None:
+    """`lane/<name>` is the registry's own spelling, so the branch is the second resolution step."""
+    if not isinstance(branch, str) or not branch.startswith("lane/"):
+        return None
+    name = branch.removeprefix("lane/").split("/")[0].strip()
+    return name or None
+
+
+def row_from_receipt(receipt: dict[str, Any], pin: dict[str, Any]) -> dict[str, Any]:
+    """One guarded run, expressed as one contract row."""
+    lane = receipt.get("lane") or _lane_from_branch(receipt.get("branch"))
+    missing = ["tokens", "turn"]
+    if lane is None:
+        missing.append("lane")
+    seconds = receipt.get("seconds")
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
+        seconds = None
+        missing.append("seconds")
+    exit_code = receipt.get("exit")
+    killed = exit_code in KILL_EXITS
+    if killed:
+        missing.append("tool_ok")  # a killed run did not fail a test; it never got to run one
+    tool_ok = (
+        None
+        if killed or not isinstance(exit_code, int) or isinstance(exit_code, bool)
+        else exit_code == 0
+    )
+    if tool_ok is None:
+        missing.append("tool_ok")
+    kit = receipt.get("kit") if isinstance(receipt.get("kit"), str) else None
+    if not kit:
+        missing.append("kit")
+    return {
+        "schema": schema.SCHEMA_VERSION,
+        "source": {
+            "harness": "receipts",
+            "host": schema.host_hash(),
+            "user_hash": schema.user_hash(),
+            "session": "receipts",
+            "bytes": pin["bytes"],
+            "sha256": pin["sha256"],
+        },
+        "rev": {"repo": "tea-pgstack", "cwd": None, "branch": receipt.get("branch") or None},
+        "ts": receipt.get("ts"),
+        "turn": None,
+        "role": "operator",
+        "tokens": None,
+        "tool": TOOL,
+        "tool_ok": tool_ok,
+        "lane": lane,
+        "seconds": seconds,
+        "exit": exit_code,
+        "kit": kit,
+        "kit_corroborated": kit_corroborated(receipt),
+        "missing": missing,
+    }
+
+
+def load(explicit: str | Path | None = None) -> Receipts | None:
+    """Every parseable receipt as a row, plus the file's pin. None when the lake does not exist.
+
+    The lake is per checkout (`<runs>/receipts.jsonl`, `VISIBILITY_HOME` overrides), so a
+    fresh worktree has none: that returns None and the report says NOT MEASURED, naming the path it
+    looked at. Silence is not zero.
+    """
+    path = Path(explicit).expanduser() if explicit else receipts_path()
+    if not path.is_file():
+        return None
+    pin = schema.pin(path)
+    rows: list[dict[str, Any]] = []
+    bad = 0
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            receipt = json.loads(line)
+        except json.JSONDecodeError:
+            bad += 1
+            continue
+        if not isinstance(receipt, dict):
+            bad += 1
+            continue
+        rows.append(row_from_receipt(receipt, pin))
+    return Receipts(path=path, pin=pin, rows=rows, bad=bad)

@@ -48,10 +48,11 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from app.curated.contracts.blocks import without_edge_dividers
+from app.curated.contracts.blocks import TableRow, without_edge_dividers
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
+from .adapter_types import FactsError
 from .body_chrome import (
     SENTENCE_END,
     backref_mark,
@@ -105,7 +106,6 @@ from .frame_signals import (
 )
 from .page_frame import frame_run, shelf_block
 from .pictures import is_divider_band, photo_key, same_photograph, sized
-from .types import FactsError
 from .words import block_words
 
 #: The block kinds a plugin may emit (ADR-0010), and the fields each one needs.
@@ -116,6 +116,7 @@ _KINDS: dict[str, tuple[str, ...]] = {
     "list": ("items",),
     "image": ("url",),
     "code": ("text",),
+    "table": ("rows",),
 }
 
 
@@ -297,10 +298,10 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 if block.picture is not None
                 else None
             )
-            if refusal in ("author_image", "source_chrome", "beacon"):
+            if refusal in ("author_image", "source_chrome", "promotional_mark", "beacon"):
                 if refusal == "beacon" and address:
                     refused_beacons.add(address)
-                kind = "source_chrome" if refusal != "beacon" else "beacon"
+                kind = refusal if refusal in ("promotional_mark", "beacon") else "source_chrome"
                 edits.append((kind, address or ""))
                 continue
             if address and photo_key(address) in author_marks:
@@ -561,9 +562,6 @@ def _list_item(block: BodyBlock) -> str | None:
     if marked is not None:
         return block.text[marked.end() :].strip() or None
     if rundown_line(block.text):
-        # A week's rundown prints one item per line. Its rows are the publisher's own words,
-        # so nothing is removed: two or more rows become the list they are, and a cut never
-        # falls between them (`facts.breaks` never breaks after a list).
         return block.text.strip()
     words = block.text.split()
     if len(words) <= JOINED_ITEM_WORDS and not block.text.rstrip().endswith(SENTENCE_END):
@@ -887,7 +885,7 @@ def _shelf_end(blocks: list[BodyBlock], start: int) -> int:
 
 def _block_text(block: BodyBlock) -> str:
     """A block's words, wherever the block keeps them."""
-    return (block.text or " ".join(block.items)).strip()
+    return " ".join(block.word_texts()).strip()
 
 
 def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
@@ -928,6 +926,31 @@ def _one_block(entry: object) -> BodyBlock | None:
         stated = entry.get("figcaption")
         caption = readable(stated) if isinstance(stated, str) and stated.strip() else None
         return BodyBlock(kind=kind, picture=picture, words=0, caption=caption)
+    if kind == "table":
+        raw_rows = entry.get("rows")
+        if not isinstance(raw_rows, list) or not raw_rows:
+            return None
+        rows = []
+        for raw in raw_rows:
+            if not isinstance(raw, dict) or not isinstance(raw.get("cells"), list):
+                return None
+            rows.append(
+                TableRow(
+                    cells=[prose(str(cell)) for cell in raw["cells"]],
+                    band=bool(raw.get("band", False)),
+                )
+            )
+        header_raw = entry.get("header")
+        header = [prose(str(cell)) for cell in header_raw] if isinstance(header_raw, list) else []
+        caption_raw = entry.get("caption")
+        caption = (
+            prose(caption_raw) if isinstance(caption_raw, str) and caption_raw.strip() else None
+        )
+        table_block = BodyBlock(kind=kind, header=header, rows=rows, caption=caption)
+        words = block_words(kind, None, None, table_block.extra_word_texts())
+        if words == 0:
+            return None
+        return table_block.model_copy(update={"words": words})
     text = prose(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
     items = [prose(str(item)) for item in entry["items"]] if kind == "list" else []
     words = block_words(kind, text if isinstance(text, str) else None, items)

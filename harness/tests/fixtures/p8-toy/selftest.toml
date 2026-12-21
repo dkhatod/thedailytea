@@ -1,0 +1,26 @@
+# The toy's instrument registry: one row for its one instrument, and a registered line for every
+# harness entry point it copied and does not gate (selftest.py scans `harness/*/*.py` for them).
+[[instrument]]
+name = "toy-count"
+entry = "check.py"
+command = "make check"
+timeout = 15
+invoker = "the toy's `make check` recipe prints the count; nothing else calls it"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--n=zero"], expect = "refuses" }
+
+[[registered]]
+entry = "harness/bin/claims.py"
+why = "copied from the harness with the rest of `bin/`; the toy has no lane ledger to grade"
+
+[[registered]]
+entry = "harness/bin/harness.py"
+why = "the copied entry point this fixture drives through `check --fail-on-seam`, not a toy gate"
+
+[[registered]]
+entry = "harness/core/capacity.py"
+why = "copied capacity admission; the toy has no command classes to price"
+
+[[registered]]
+entry = "harness/core/selftest.py"
+why = "the copied gate this fixture runs, not a row inside itself"

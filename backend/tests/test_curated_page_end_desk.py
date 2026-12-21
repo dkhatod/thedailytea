@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 from typing import Any
 
-from app.curated.flow.page_end import more_pool
+from app.curated.flow.pages.page_end import more_pool
 from tests.curated_editor_fixtures import edit, edition, facts
 
 
@@ -16,7 +16,7 @@ def test_band_eligibility_filters_before_the_offer_limit() -> None:
 
 
 def test_desk_membership_is_data_not_a_hard_coded_name() -> None:
-    from app.curated.flow.page_end import desk_offer_ids
+    from app.curated.flow.pages.page_end import desk_offer_ids
 
     desks: Any = [
         SimpleNamespace(item_ids=["lead", "own"]),

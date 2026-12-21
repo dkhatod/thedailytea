@@ -20,7 +20,6 @@ from app.curated.editor.direction import (
     ART_ORDER,
     PLATE_ASPECT,
     build_direction,
-    earn_breathing_page,
     earn_day_accent,
     earn_poster_cover,
     earn_quote_spread,
@@ -72,9 +71,6 @@ def quoted(item_id: str = "essay", words: int = 20, *, stated: bool = True) -> I
 def code_of(move: ArtMove) -> str:
     """The reason's code, which states the move's state."""
     return move.reason.code
-
-
-# --- The record is a type, not a promise ------------------------------------------------
 
 
 def off_move(code: str) -> ArtMove:
@@ -139,9 +135,6 @@ def test_a_rundown_edition_states_one_refusal_per_code() -> None:
     assert [move.on for move in direction.moves] == [False] * len(ART_ORDER)
     assert all(code_of(move) == f"art.{move.code}_refused" for move in direction.moves)
     assert all(move.reason.params["why"] for move in direction.moves)
-
-
-# --- poster_cover (§2a) ------------------------------------------------------------------
 
 
 def test_a_poster_cover_turns_on_when_the_lead_leads_and_its_picture_holds_the_plate() -> None:
@@ -231,9 +224,6 @@ def test_the_crop_share_is_the_box_safe_crop_states() -> None:
     assert move.params["crop"] == pytest.approx(round(box, 3), abs=0.005)
 
 
-# --- day_accent (§2b) --------------------------------------------------------------------
-
-
 def test_the_day_accent_is_refused_because_no_colour_is_produced() -> None:
     """Today's state for every day: the contract has a home and no producer (Context)."""
     move = earn_day_accent(facts("lead"))
@@ -248,37 +238,6 @@ def test_the_day_accent_is_refused_when_a_colour_has_no_look_to_solve_against() 
     move = earn_day_accent(coloured)
     assert move.on is False
     assert move.params == {"why": "no_look", "colour": "#336699"}
-
-
-# --- breathing_page (§2c) ----------------------------------------------------------------
-
-
-def test_a_breathing_page_turns_on_between_two_dense_sections() -> None:
-    """Two consecutive sections of 8 items or more are a dense run (§2c)."""
-    move = earn_breathing_page([("news", 9), ("watching", 8), ("listening", 3)])
-    assert move.on is True
-    assert code_of(move) == "art.breathing_page"
-    # Pinned params changed with a traced cause (Direction2, phase 2 arc): the move now has
-    # two measured causes, the row wall and the text-run wall (§2c), so the record states
-    # which one it earned on. On this day the rows earn it, and the values are unchanged.
-    assert move.params == {"because": "rows", "slot": "news", "before": 9, "after": 8}
-
-
-def test_a_breathing_page_is_refused_when_no_two_sections_are_dense() -> None:
-    """A day of openers already leaves air; the refusal states the densest pair."""
-    move = earn_breathing_page([("read", 5), ("watch", 6), ("listen", 2)])
-    assert move.on is False
-    assert code_of(move) == "art.breathing_page_refused"
-    assert move.params["why"] == "no_dense_run"
-    assert move.params["before"] == 5
-    assert move.params["after"] == 6
-
-
-def test_a_breathing_page_is_refused_on_a_rundown_edition() -> None:
-    """A rundown edition's front is one wall by the owner's decision (§8.0, 16 November)."""
-    move = earn_breathing_page([("read", 9), ("watch", 9)], rundown=True)
-    assert move.on is False
-    assert move.params["why"] == "rundown"
 
 
 def test_the_sections_are_the_desks_a_desk_plan_prints() -> None:
@@ -299,9 +258,6 @@ def test_the_sections_are_the_desks_a_desk_plan_prints() -> None:
     for desk, (slot, count) in zip(plan.desks, counted, strict=True):
         assert slot == desk.desk_id
         assert count == len(desk.features) + len(desk.briefs) + len(desk.rows)
-
-
-# --- quote_spread (§2d) ------------------------------------------------------------------
 
 
 def test_a_quote_spread_turns_on_for_a_full_article_that_is_not_the_lead() -> None:
@@ -370,9 +326,6 @@ def test_a_quote_spread_needs_a_full_article_a_quote_prints() -> None:
     assert (move.on, move.params["why"]) == (False, "no_quote")
 
 
-# --- The print switch (§4) ---------------------------------------------------------------
-
-
 def test_print_turns_every_move_off_at_once_with_its_own_reason() -> None:
     """One flag, every move, no per-move switch (§4.1)."""
     pool = (facts("lead", picture=True), facts("second", source="src2"))
@@ -384,9 +337,6 @@ def test_print_turns_every_move_off_at_once_with_its_own_reason() -> None:
         f"art.{code}_print" for code in ART_ORDER
     ]
     assert all(move.params == {"why": "print_safe"} for move in direction.moves)
-
-
-# --- The record changes no page (the strongest test, §Phases) ---------------------------
 
 
 def page_bytes(style: Style, plan) -> dict[str, bytes]:
@@ -417,15 +367,11 @@ def test_attaching_art_moves_changes_no_body_page() -> None:
             moved = json.loads(after[frame])
             assert len(plain["pages"]) == len(moved["pages"]), (stored.edition_id, frame)
             assert plain["pages"][1:] == moved["pages"][1:], (stored.edition_id, frame)
-            # The cover:why line adds primitives on page 1, so its reading_order
-            # entries shift; every body entry keeps its page and index.
             assert [item for item in plain["reading_order"] if item["page_n"] > 1] == [
                 item for item in moved["reading_order"] if item["page_n"] > 1
             ], (stored.edition_id, frame)
             for key in set(plain) - {"pages", "reading_order"}:
                 assert plain[key] == moved[key], (stored.edition_id, frame, key)
-            # A cover family that states its rule prints it; the material, not the
-            # record, chose the family, so the record neither adds nor removes it.
             plain_front = plain["pages"][0]["primitives"]
             moved_front = moved["pages"][0]["primitives"]
             for group in ("cover:why",):

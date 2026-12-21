@@ -621,8 +621,8 @@ def test_the_live_days_fifth_spread_gives_the_reader_one_entry() -> None:
     engine rule yet prevents — so the count is pinned at three, named, and a fourth fails.
     It skips when the private corpus is absent.
     """
-    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow import compose, cuts_for
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")

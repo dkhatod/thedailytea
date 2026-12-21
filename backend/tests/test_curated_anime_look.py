@@ -14,7 +14,7 @@ from typing import Any, cast
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, EntryRelation
 from app.curated.editor.dedup import catalog_key
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.facts.franchise import canonical_id
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
@@ -292,10 +292,10 @@ def test_the_atelier_takes_one_night_from_the_show_s_own_art() -> None:
     so its marks carry ONE night, and the art still decides which. What survives is the property
     the old test was protecting: no mark prints without a night taken from the picture.
     """
-    # The real night's compose lives in one place: the lane's own oracle module.
-    from tests.test_curated_page_compositions import _compose as compose_real_nights
+    # The lane's own oracle module: one night's a4 plan, composed once and copied per reader.
+    from tests.test_curated_page_compositions import _night as compose_real_night
 
-    plan = compose_real_nights()["day-2026-12-01-refetched"]
+    plan = compose_real_night("day-2026-12-01-refetched")
     page = next(one for one in plan.pages if one.desk == "anime")
     marked = [one.form for one in page.primitives if one.form is not None]
     assert marked, "the atelier page carries no form marks at all"

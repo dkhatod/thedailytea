@@ -1,5 +1,5 @@
 /**
- * Turns an edition into rows of sections (layout-and-rendering.md §2).
+ * Turns an edition into rows of sections (docs/composition-engine.md §2).
  *
  * Pure, no I/O, so the grid rules are unit-tested rather than eyeballed.
  *
@@ -59,7 +59,7 @@ export function clampSpan(span: number): number {
 	return Math.min(GRID_COLUMNS, Math.max(1, Math.round(span)));
 }
 
-/** Unknown styles fall back to `list` (layout-and-rendering.md §2). */
+// why: unknown styles fall back to list · docs/composition-engine.md
 export function normalizeStyle(style: string): SectionStyle {
 	return (STYLES as readonly string[]).includes(style) ? (style as SectionStyle) : 'list';
 }
@@ -93,7 +93,7 @@ export function buildPagePlan(edition: Edition): PagePlan {
 	const itemCount = edition.items.length;
 	const sourceCount = new Set(edition.items.map((item) => item.source)).size;
 
-	// An edition with nothing new says so plainly (composition.md §10).
+	// An edition with nothing new says so plainly (docs/composition-engine.md §10).
 	if (itemCount === 0) {
 		return { format: 'quiet', notice: null, rows: [], narrow: false, itemCount, sourceCount };
 	}
@@ -232,7 +232,7 @@ export function assignColumns(heights: number[]): number[] {
 /**
  * One honest sentence on why an edition is thin, or null when nothing was cut.
  *
- * The composer cuts items with a structured reason (composition.md). Saying so
+ * The composer cuts items with a structured reason (docs/composition-engine.md). Saying so
  * on the page is the transparency principle: a short paper must explain itself
  * rather than look broken. Pure, so the wording is tested.
  */

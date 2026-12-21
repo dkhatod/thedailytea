@@ -7,7 +7,7 @@ properties make that real, and each has a falsifier here:
   plans they compose are the plans they composed before (the five-night byte oracle proves the
   pages; this file proves the mechanism on the composer's own call);
 * deleting a recipe **refuses the style at load** and names the block that lost its look — the
-  knob test: data changes the paper, and no Python changed;
+  parameter test: data changes the paper, and no Python changed;
 * a new recipe is a row: a block that names it draws the steps it states, with no engine edit.
 """
 
@@ -25,12 +25,12 @@ from app.curated.contracts.facts import Entry, EntryTitles
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
-from app.curated.flow.block_layout import render
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.editor.edition_plan import make_plan
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
-from app.curated.flow.errors import FlowError
+from app.curated.flow.measure.block_layout import render
+from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 
@@ -72,7 +72,7 @@ def _effects(block: Block) -> list[str]:
 
 
 def _style_with(recipes: dict[str, EffectRecipe], blocks: dict[str, Block] | None = None) -> Style:
-    """A real style document with a changed recipe table: the knob, as data."""
+    """A real style document with a changed recipe table: the parameter, as data."""
     document = style_document("magazine")
     document["effect_recipes"] = {
         key: recipe.model_dump(exclude_defaults=True) for key, recipe in recipes.items()
@@ -86,7 +86,7 @@ def _style_with(recipes: dict[str, EffectRecipe], blocks: dict[str, Block] | Non
 
 
 def test_deleting_a_recipe_refuses_the_style_and_names_the_block() -> None:
-    """The knob: remove the row and the load says which block lost its look."""
+    """The parameter: remove the row and the load says which block lost its look."""
     kept = {key: one for key, one in STYLE.effect_recipes.items() if key != "numeral.clip"}
     with pytest.raises(ValidationError) as refused:
         _style_with(kept)

@@ -15,7 +15,7 @@ from app.curated.contracts.facts import BodyBlock
 from app.curated.editor import PRESETS
 from app.curated.editor.modes import mode_of
 from app.curated.facts import StoredVersion, build_facts
-from app.curated.flow.pieces import item_words
+from app.curated.flow.column_items import item_words
 from app.curated.styles import load_style
 
 AT = datetime(2026, 11, 16, 7, 0, tzinfo=UTC)
@@ -82,7 +82,7 @@ def test_a_bare_domain_is_not_a_reader_facing_source_pointer() -> None:
 
 def test_the_recorded_reason_chooses_the_notice_even_with_a_full_preset() -> None:
     facts = build_facts(short_version())
-    assert mode_of(facts, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    assert mode_of(facts, PRESETS["Weekend"]) == "notice"
 
 
 def test_the_notice_is_chosen_from_the_field_not_from_an_empty_body() -> None:
@@ -91,7 +91,7 @@ def test_the_notice_is_chosen_from_the_field_not_from_an_empty_body() -> None:
     with_body = facts.model_copy(
         update={"body": [BodyBlock(kind="paragraph", text="The council met again.", words=5)]}
     )
-    assert mode_of(with_body, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    assert mode_of(with_body, PRESETS["Weekend"]) == "notice"
 
 
 def test_a_whole_article_states_no_short_entry_reason() -> None:

@@ -11,7 +11,7 @@ stage by being imported, and a module that imports a second stage's module pulls
 own closure, so the graph cannot be forgotten.
 
 `key(stage)` hashes the files of one stage. Style *data* is not here: it is the explicit style key
-(`compose_days.style_sha256`, `dev.real_cache.style_hash`), which both caches already carry, so a
+(`compose_days.style_sha256`, `probes.real_cache.style_hash`), which both caches already carry, so a
 tokens edit still busts what a tokens edit must.
 """
 
@@ -23,29 +23,23 @@ from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 
+from probes_digest import probes_files as probes_files
+from probes_digest import probes_key as probes_key
+
 REPO = Path(__file__).resolve().parents[2]
 CURATED = REPO / "backend" / "app" / "curated"
 
-#: The stages a cached compose passes through. `plan` includes `facts`: a plan is built from facts,
-#: so a facts edit must rebill the plan.
 STAGES: tuple[str, ...] = ("facts", "plan", "compose")
 
-#: The package each stage is entered through, relative to `CURATED`. `contracts` is stated in every
-#: stage because every stage validates against it: a validator is an input, and one of its modules
-#: (`contracts.rules`) reaches the process through a loader the source graph cannot see.
 ENTRIES: dict[str, tuple[str, ...]] = {
     "facts": ("contracts", "facts"),
     "plan": ("contracts", "facts", "editor"),
     "compose": ("contracts", "flow", "critic", "typeset", "styles"),
 }
 
-#: The station and its fixtures: a *consumer* of the engine, never an input to a compose, so it is
-#: the one package a stage does not bind.
-NON_STAGE_PACKAGES: tuple[str, ...] = ("app.curated.dev",)
+NON_STAGE_PACKAGES: tuple[str, ...] = ("app.curated.probes",)
 
-#: Data sits beside the code that reads it, except the style (its content is the explicit style
-#: key) and `dev/` (the station, not the engine).
-_NOT_DATA = ("styles", "dev")
+_NOT_DATA = ("styles", "probes")
 
 
 def _module_files(directory: Path) -> list[Path]:

@@ -45,6 +45,9 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts.probes import setup_readiness  # noqa: E402  # pyrefly: ignore[missing-import]
+
 MIN_NODE_MAJOR = 26
 DOCKER_HINT = "Docker Desktop, OrbStack, Colima or Podman"
 
@@ -985,7 +988,7 @@ def verify(report: Report, *, full: bool) -> bool:
         return False
 
     checks: list[tuple[str, list[str], Path | None]] = [
-        ("Python imports", ["uv", "run", "python", "-c", "import app.config, app.db"], ROOT),
+        ("Python imports", ["uv", "run", "python", "-c", setup_readiness.IMPORTS], ROOT),
         ("Fast tests", ["uv", "run", "pytest", "-q"], ROOT),
         ("Architecture contracts", ["uv", "run", "import-linter", "lint"], ROOT),
     ]
@@ -1104,15 +1107,11 @@ def main(argv: list[str] | None = None) -> int:
         return report_summary(report, 1)
 
     if args.check:
-        for label, path in [
-            ("Python dependencies", ROOT / ".venv"),
-            ("Frontend dependencies", ROOT / "frontend" / "node_modules"),
-            (".env", ROOT / ".env"),
-        ]:
-            if path.exists():
-                report.ok(f"{label} present")
+        for finding in setup_readiness.findings(ROOT):
+            if finding.ready:
+                report.ok(finding.message)
             else:
-                report.note(f"{label} missing; run without --check to create it")
+                report.fail(finding.message)
         return report_summary(report, 0 if not report.failed else 1)
 
     if args.no_db:
@@ -1147,10 +1146,11 @@ def report_summary(report: Report, code: int) -> int:
 
     if code == 0:
         print(
-            "\nReady. Start the two development servers:\n"
+            "\nReady. Start the three development servers:\n"
             "\n"
             "  uv run uvicorn app.main:create_app --factory --reload  # API on :8000\n"
             "  cd frontend && npm run dev               # Web on :5173\n"
+            "  make dev-worker                          # Worker (queued jobs, first edition)\n"
             "\n"
             "Then open http://localhost:5173\n"
             "\n"

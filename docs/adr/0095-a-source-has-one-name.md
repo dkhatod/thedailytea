@@ -20,17 +20,17 @@ label. The same source therefore has four different names in four places:
 
 | where it prints | code | today |
 |---|---|---|
-| the curated paper | `curated/facts/build.py:71,159-180` → `curated/flow/source_lines.py:17-29`, printed at `flow/desks.py:592` and `flow/furniture/end.py:339` | stated (per item) → domain. Correct order, no alias |
-| a stored edition, in the reader and the browser | `services/edition_header.py:56-69` freezes `frozen_sources[alias].name`; `api/v1/edition_entries.py:74,103-118`; `frontend/src/lib/reader/ReaderArticle.svelte:105` | the owner's label — `theverge`, `YouTube BBCNews` |
+| the curated paper | `curated/facts/build.py:71,159-180` → `curated/flow/source_lines.py:17-29`, printed at `flow/desk_format.py::_row` and `flow/furniture/end.py:339` | stated (per item) → domain. Correct order, no alias |
+| a stored edition, in the reader and the browser | `services/edition_header.py::edition_header` freezes `frozen_sources[alias].name`; `api/v1/edition_entries.py:74,103-118`; `frontend/src/lib/reader/ReaderArticle.svelte:105` | the owner's label — `theverge`, `YouTube BBCNews` |
 | the Library and the source settings card | `api/v1/source_shapes.py:81-85` (`SourceOut.name`); `frontend/src/lib/settings/data.ts:14`; `settings/SourceSettingsCard.svelte:226` | the owner's label, as the card's `<h1>` |
 | the notebook's stored-reading search | `repositories/item_search.py:21` (`s.name AS source_name`), matched at `:37`; `notes/SourceDiscovery.svelte:146` | the owner's label |
 | a curated "capped sources" note | `services/curated_compose.py:544,559` | the owner's label |
 
 The label is not a publisher. It is derived from the pasted address when the source is
 added: `core/sources/feed.py:50-51` takes the first label of the host
-(`label = host.removeprefix("www.").split(".")[0]`) and `core/sources/substack.py:89-95`
+(`label = host.removeprefix("www.").split(".")[0]`) and `core/sources/substack_links.py::normalize_substack`
 does the same for a handle, so `name` and the per-paper slug `profile_sources.alias`
-(`docs/schema.md:301-312`, `core/sources/substack.py:42-46`) are made from one string.
+(`docs/schema.md:301-312`, `core/sources/substack_links.py::alias_from`) are made from one string.
 `services/sources.py:207,234` write it to `sources.name`; `repositories/sources.py:80`
 stores it.
 
@@ -55,8 +55,9 @@ function, and print that resolver's answer everywhere.
 ### 1. One resolver
 
 ```python
-# backend/app/core/sources/names.py  — pure: no database, no network, no imports from app.*
-NameKind = Literal["alias", "stated", "domain", "omitted"]
+# backend/app/curated/contracts/facts.py::source_display_name — the tiers are the fact's own
+# source_name_kind, which is why the resolver reads a name and a kind, never a database
+NameKind = Literal["stated", "label", "domain", "omitted"]
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,7 @@ resolved `(text, kind)` prints it and does not call the resolver again:
   builds `ItemSearchResult`, so the row prints the name the reader sees. The keyword still
   matches the stored `s.name` (`:37`), so search keeps working for a slug the reader typed.
 
-`app/curated/dev/review.py:675-689` calls the resolver itself, since a hand-made JSON item
+`curated/probes/review.py:656-671` calls the resolver itself, since a hand-made JSON item
 has no database row.
 
 ### 2. The plugin reports the title, through the fetch result (the plugin boundary)
@@ -189,7 +190,7 @@ panel) and `:913-927` (the phone sheet). Today its title is the label (`${S.name
 ADR-0088's rule applies: the curated `SCHEMA_VERSION` rises and ADR-0088 amendment 10 §8
 records it. Two consumers already behave correctly and need only a case: the flow's
 `printed_source_name` (`flow/source_lines.py:26`) tests `!= "omitted"`, and the editor's read
-buckets the kind (`curated/dev/editors_read.py:88-104`: anything not `stated` or `domain`
+buckets the kind (`probes/editors_read.py:88-104`: anything not `stated` or `domain`
 is a label, so an alias is not mistaken for a slug). The tests that state the closed set
 extend: `backend/tests/test_{facts_subeditor,curated_clean_names,curated_ledger_source_lines,curated_desk_flow,edition_source_name,curated_editors_read}.py`.
 

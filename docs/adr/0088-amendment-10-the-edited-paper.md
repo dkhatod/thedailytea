@@ -15,12 +15,12 @@ does not see an edited paper. The draft shows five kinds of fault:
 
 1. **The numbers disagree.** The live cover says "Sixty minutes" and "44 min to read now".
    The contents say News is "40 briefs · 164 min" and that News holds "36 min of the
-   sitting". `flow/desks.py` sums the full stated length of every listed brief, so a brief
+   sitting". `flow/desk_format.py` sums the full stated length of every listed brief, so a brief
    is shown at its article's length. The cover, the contents and the end page read four
    different counts. The contents number desks 1, 3, 5.
 2. **Form is not judged.** An REI deals listicle leads the heavy day and pours across about
    ten A4 pages. Two 55-minute podcast transcripts print as reading features. Forced full
-   mode has no length cap (`editor/modes.py`, `flow/sections.py`).
+   mode has no length cap (`editor/modes.py`, `flow/edition_sections.py`).
 3. **One story prints many times.** The live day's air-traffic story prints as about five
    separate items across News, Watching and the cover. `editor/dedup.py` collapses only
    same-source items with the same title and summary.
@@ -77,6 +77,8 @@ text to find it. One limit stands while no desk-weight history exists: the day f
 1, so §14.4's weights are today's equal weights.
 
 ### 2. The front and the back
+
+> **Clarified (#129, 20 December 2026; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** The existing desk/source order from ADR-0101 (desk edition order, then source, then stable) governs; the older story-first wording for More below does not override it, and no cross-source story/event synthesis is introduced in this PR. “More may take two pages” is not a maximum: More is unbounded and continues until exhausted. Distinguish front caps from More membership. Keep the cited relationships, every member's own identity and headline, source continuation labels and valid ALSO links; do not reopen the full-text back policy of this amendment.
 
 An edition has a **front** and, in some modes, a **back**.
 
@@ -147,6 +149,8 @@ the text.
 no invented text. A scored break makes the cut feel chosen, not truncated.
 
 ### 4. Stories, not items
+
+> **Clarified by [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md).** Story grouping described here stays recorded for existing plans; #129 introduces no cross-source story or event synthesis. A story is not a second home: each member keeps one primary home per frame, and front member caps are body selection limits distinct from More membership.
 
 Before it scores, the editor groups items from different sources into **stories**.
 
@@ -417,7 +421,7 @@ From `docs/mockups/curated-edition/watching.html`:
 - The bar's contested-spread count stays as a secondary measure. The primary judge is
   the **editor's read** (TASK-DK0447): mechanical truth checks over every corpus day,
   plus a rubric read by an independent reviewer and the owner.
-- `flow/sections.py` (983 lines), `facts/body.py` (975) and `flow/blocks.py` (795) are
+- `flow/edition_sections.py` (983 lines), `facts/body.py` (975) and `flow/block_parts.py` (795) are
   past the ceiling. They split before this work extends them (TASK-DK0448).
 - The phone keeps its own design track (plan steps 7–8). This amendment does not design
   the phone.

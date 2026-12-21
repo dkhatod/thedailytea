@@ -7,10 +7,13 @@ and a desk's room must follow design §14.4.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
+from app.curated.editor.desks import open_desks
 from app.curated.editor.ledger import (
     printed_minutes,
     room_shares,
@@ -88,10 +91,25 @@ def test_a_full_item_costs_its_printed_body_words_not_its_stated_length() -> Non
 
 
 def _sitting() -> tuple[EditorialPlan, dict[str, ItemFacts]]:
-    """The contract fixture: one 714-word feature and one 120-word rundown row."""
+    """The contract fixture: one 714-word feature and one 120-word rundown row.
+
+    The reader leaves every minutes-costing desk but News out, so News is the one
+    reading desk and holds the whole sitting's room (§14.4 shares the sitting among
+    every minutes-costing desk the style opens; the house style opens three).
+    """
     item = facts("gap-i1", minutes=12, words=714, source="gap-src")
     short = facts("gap-i2", minutes=2, words=120, source="gap-src")
-    plan = make_plan(edition(item, short, source_desks={"gap-src": "news"}))
+    style = load_style()
+    costing = [
+        row.id
+        for row in open_desks(style)
+        if style.formats[row.format].costs_minutes and row.id != "news"
+    ]
+    sitting = replace(
+        edition(item, short, source_desks={"gap-src": "news"}),
+        desk_hidden=frozenset(costing),
+    )
+    plan = make_plan(sitting)
     return plan, {item.item_id: item, short.item_id: short}
 
 

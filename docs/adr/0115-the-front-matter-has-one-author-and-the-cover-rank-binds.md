@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 - **Deciders:** manager (gate 22), on D36, D40, D45
 - **Related:** ADR-0088 (the curated engine's contracts), ADR-0111 (a grid is a row),
-  `docs/composition.md` (structured reasons), gate 21 §3b, gate 22's census
+  `docs/composition-engine.md` (structured reasons), gate 21 §3b, gate 22's census
 
 ## Context
 
@@ -12,12 +12,12 @@ Gate 22's census searched the curated flow for one fact with two authors (set 20
 unchanged since). It found three, plus one decision the fit law made possible:
 
 1. **The printed-item count.** `flow/furniture/covers.py` counted features + rundown rows + the
-   rows inside the desks; `flow/furniture/words.py` counted features + rundown rows again for the
+   rows inside the desks; `flow/furniture/page_words.py` counted features + rundown rows again for the
    cover's `edition.items` when the ledger was silent. The two disagreed by every desk brief a
    day prints. The words copy was also unreachable in practice: `Keyed` is falsy only when its
    text is empty, and `edition_words` always states the ledger's `edition.items`.
 2. **"Does this day print a contents page."** `flow/book.py` answered
-   `not quiet and (desks or features > min_features)`; `flow/furniture/page.py` answered
+   `not quiet and (desks or features > min_features)`; `flow/furniture/page_build.py` answered
    `features > min_features` for the cap on the cover's own feature list. A quiet day that held
    more features than the floor would have printed a cover list nowhere near the truth; a desk
    day with few features could have listed features the contents page also listed.

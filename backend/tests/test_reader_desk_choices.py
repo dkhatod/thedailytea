@@ -18,7 +18,7 @@ from tests.test_curated_editor import edition, facts
 STYLE = load_style("magazine")
 
 
-def _topic_story(topic: str):
+def topic_story(topic: str):
     return build_facts(
         StoredVersion(
             item_id=f"i-{topic}",
@@ -59,14 +59,14 @@ def test_a_readers_order_moves_a_section_and_the_rest_keep_the_styles_order() ->
     ]
 
 
-def test_a_hidden_sections_story_falls_to_an_open_desk_and_says_why() -> None:
-    item = _topic_story("technology")
+def test_a_hidden_sections_story_goes_strictly_to_more_and_says_why() -> None:
+    item = topic_story("technology")
     shown, _ = desk_for(item, {}, HOUSE_RULE, STYLE)
     assert shown == "technology"
     desk, reason = desk_for(item, {}, HOUSE_RULE, STYLE, hidden={"technology"})
-    assert desk != "technology"
+    assert desk == "more"
     assert (reason.kind, reason.code) == ("desk", "desk.hidden")
-    assert reason.params["desk"] == "technology"
+    assert reason.params == {"desk": "technology", "into": "more"}
 
 
 def test_an_opted_in_section_opens_for_a_reader_who_shows_it() -> None:

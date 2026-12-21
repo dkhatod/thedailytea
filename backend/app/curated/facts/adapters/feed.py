@@ -7,15 +7,15 @@ feed-shaped source is a registry entry and nothing more.
 
 They differ in one fact: whether the source can prove the stored text is the
 whole article. Only Substack classifies its own posts (`payload.paywall`,
-`app.composition.paywall`), so only Substack can turn a body into an excerpt.
+`app.core.paywall`), so only Substack can turn a body into an excerpt.
 """
 
 from __future__ import annotations
 
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.pictures import lead_picture
-from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import text
 
 

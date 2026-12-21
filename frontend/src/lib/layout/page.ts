@@ -1,5 +1,5 @@
 /**
- * The stored placement, read as a page (docs/composer-design.md §5.1, §11).
+ * The stored placement, read as a page (docs/composition-engine.md §5.1, §11).
  *
  * Pure, no I/O: the browser draws where the composer said and computes nothing
  * about layout. Everything here is either a number frozen on the edition or a
@@ -191,11 +191,7 @@ export function pageOrder(page: string): number {
   return letters * 10000 + Number(match[2]);
 }
 
-/**
- * A story sets its body text in columns (docs/paper-page-design.md, ADR-0017).
- * The composer uses the same rule, so the line count it reserved is the line
- * count the browser draws: keep these two in step.
- */
+// why: a story sets its body in columns; the composer reserves the same lines · docs/composition-engine.md
 export function textColumns(span: number, minSpan = 6): number {
   return span >= minSpan ? 2 : 1;
 }
@@ -239,7 +235,7 @@ export function pageGrid(edition: Edition, page: string): PageBox {
 }
 
 /**
- * The type a block prints at (docs/paper-page-design.md, rule 2). The composer
+ * The type a block prints at (docs/composition-engine.md, rule 2). The composer
  * measures the same roles at the same sizes, so a headline's rows are the rows
  * it costs: keep the two in step.
  */
@@ -326,7 +322,7 @@ export function blockStyle(
 /** Rows the composer reserves above a panel's first tile for its header. */
 export const PANEL_HEADER_ROWS = CONTRACT.panelHeaderRows;
 
-/** A media panel on a page: one block, drawn as one unit (ADR-0017). */
+// why: a media panel on a page is one block drawn as one unit · docs/composition-engine.md
 export interface PanelGroup {
   blockKey: string;
   /** `video` or `audio`, from the items the block holds. */
@@ -431,11 +427,7 @@ export function placedPages(edition: Edition): DrawnPage[] {
   const titles = new Map(
     (edition.layout?.sections ?? []).map((section) => [section.key, section.title]),
   );
-  // Where each section begins, in reading order. A section that printed nothing
-  // is not in `byPage`, so it is not in the index: a map to nowhere is worse
-  // than a shorter map (ADR-0047).
-  // A section begins where its first item prints, which is not always the
-  // first item of the page: two sections can share a sheet (ADR-0018).
+  // why: a section starts where its first item prints; sections can share a sheet · docs/composition-engine.md
   const starts = new Map<string, string>();
   for (const key of keys) {
     for (const { item } of byPage.get(key) ?? []) {
@@ -592,19 +584,9 @@ export interface SectionLabel {
   title: string;
 }
 
-/**
- * The labels a sheet needs when it carries more than one section (ADR-0018).
- *
- * The composer starts a section below the previous one when a page ends short;
- * the reader has to see the department change, so every section after the first
- * one on a sheet gets a label in the rows the composer reserved for it.
- */
+// why: a sheet's later section gets a label in the rows the composer reserved · docs/composition-engine.md
 /**
  * The quiet sections' lines that print on this sheet, in row order.
- *
- * The composer charges one row for a section that printed nothing and stores
- * where (ADR-0047). The sheet draws each note at that row and measures nothing,
- * so a past edition reads exactly as it printed.
  */
 export function quietNotes(page: DrawnPage, edition: Edition): EditionNote[] {
   return (edition.notes ?? [])
@@ -640,7 +622,7 @@ export function sectionLabels(
 /**
  * The block labels a sheet needs, where the composer charged one: above the
  * first entry of a brief block, in the block's own columns
- * (docs/page-contract.md §7). The stored `display.label` is the draw signal —
+ * (docs/composition-engine.md §7). The stored `display.label` is the draw signal —
  * editions composed before the label has none, and the sheet stays as it was.
  */
 export function blockLabels(
@@ -683,11 +665,7 @@ export function gridStyle(placement: Placement): string {
   } / span ${placement.colSpan}`;
 }
 
-/**
- * The body blocks this row prints. A row with no stored range prints the whole
- * body: only a split carries a range (ADR-0013 §11). A range that runs past the
- * body prints nothing rather than the wrong paragraphs.
- */
+// why: a split row prints only its stored body-block range · ADR-0010
 export function partBlocks(item: EditionItem): BodyBlock[] {
   const body = item.body ?? [];
   const start = item.placement?.blockStart;

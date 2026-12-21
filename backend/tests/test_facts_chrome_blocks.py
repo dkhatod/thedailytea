@@ -26,10 +26,10 @@ from app.curated.facts.body import (
 )
 from app.curated.facts.body_chrome import page_chrome
 from app.curated.facts.body_summary import BRIEF_LABELS
+from app.curated.probes.review import CORPUS
 from tests.curated_editor_fixtures import legacy_picture
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
 
 #: The page's chrome, as the corpus stores it.
 CHROME = {

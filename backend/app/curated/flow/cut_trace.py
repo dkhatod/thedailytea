@@ -25,7 +25,7 @@ from app.curated.contracts.minutes import (
 )
 from app.curated.contracts.style import Style
 
-from .errors import FlowError
+from .placement_errors import FlowError
 
 
 def identity(

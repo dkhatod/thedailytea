@@ -65,7 +65,7 @@ def test_invalid_png_rejected(data):
         account.sanitize_png(data)
 
 
-@pytest.fixture
+@pytest.fixture  # Local, not `api`: one router on a bare FastAPI with a mocked session.
 async def client(tmp_path):
     app = FastAPI()
     settings = app_settings().model_copy(update={"avatars_dir": tmp_path, "max_avatar_bytes": 1024})

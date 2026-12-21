@@ -10,13 +10,14 @@ from typing import Any
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan
 
-from .block_layout import height_of
-from .desks import format_spec
+from .desk_format import format_spec
 from .exhibit import Exhibit, suite_exhibit
+from .exhibit_guard import prints_as_feature as _prints_as_feature
 from .furniture.head import inset
+from .makeup_row import preview_grid
+from .measure.block_layout import height_of
 from .more_entries import _pool
 from .printed import PrintedIds
-from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn
 from .suite_row import suite_head, suite_printed_ids
 
@@ -334,12 +335,6 @@ def _desk_order(state: Built, desk: DeskPlan) -> list[str]:
             seen.add(item_id)
             out.append(item_id)
     return out
-
-
-def _prints_as_feature(sections: Sequence[Section], exhibit: Exhibit) -> bool:
-    """Whether the desk printed one of the suite's items as its own feature section."""
-    ids = set(exhibit.item_ids)
-    return any(ids.intersection(section.features) for section in sections)
 
 
 def _crowns_a_suite(sections: Sequence[Section], exhibit: Exhibit) -> bool:

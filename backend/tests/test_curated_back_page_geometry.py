@@ -23,7 +23,7 @@ DAYS = ("live-2026-11-16", "live-2026-11-16-desks")
 @pytest.mark.parametrize("day", DAYS)
 def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
     """Ids and geometry only: no item content leaves the process."""
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     found = next((one for one in _real_days() if one[0] == day), None)
     if found is None:

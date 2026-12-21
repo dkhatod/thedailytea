@@ -9,6 +9,12 @@ A page may carry air only when it says so (`air`), which is how a cover or a del
 page states the intent; every other page either fills its foot, fills the air with a band, or is
 not opened.
 
+The measure is `app.curated.flow.pages.page_air` (`tests.page_air` re-reads it), one instrument for
+these fixture arms, the frame arm and the two measured nights: a share of the page the style's
+own frame says it is, never of a literal, and the style's own `page.slack_max_share` row as the
+floor. A page the ladder cannot serve is this measure's, not the ladder's — `page_end_hole`
+names those pages (`unserved`) and the air test below holds the law to them.
+
 Falsifier first: the two plans below are real editions, and they fail on page 3 today (46 % and
 42 % air). The pour's fill and the foot's preview grid closed them: both papers now print no body
 page over the floor, and the check keeps only the pages that state their own air. The signal
@@ -17,55 +23,23 @@ to delete the marker rather than keep a defect on record.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
-#: The share of a page's height that may stand empty under its last part. A designer's number,
-#: so it becomes a style row with the pour fix (`page.slack_max_share`); the test names the same
-#: number the fix will read, so the two cannot drift.
-AIR_SHARE = 0.25
-
-#: The page furniture that may not be counted as ink: the folio prints in the foot's own band.
-FURNITURE_ROLES = frozenset({"folio"})
-
-FIXTURES = Path(__file__).parent / "fixtures"
-
-
-def air_share(page: dict[str, object]) -> float:
-    """The share of this page's height that stands empty under its last part."""
-    height = float(page.get("h_px") or 1056)  # type: ignore[arg-type]
-    parts = [
-        one
-        for one in page.get("primitives") or []  # type: ignore[union-attr]
-        if one.get("role") not in FURNITURE_ROLES
-    ]
-    deepest = max(
-        (float(one.get("y_px") or 0) + float(one.get("h_px") or 0) for one in parts),
-        default=0.0,
-    )
-    return max(0.0, (height - deepest) / height)
-
-
-def pages_of(name: str) -> list[dict[str, object]]:
-    return json.loads((FIXTURES / f"plan_{name}.json").read_text())["pages"]
-
-
-#: The pages that state their own air: the cover says so (`air`), and a colophon's
-#: continuation page names its own field (`fit.colophon_page {units, field_px}`). A page that
-#: states its air is a decision the record explains; every other page must fill its foot.
-STATED_ROLES = frozenset({"colophon"})
+from tests.page_air import (
+    STATED_ROLES,
+    height_of,
+    law_share,
+    plan_of,
+    sheet_air_share,
+    unstated_air,
+)
 
 
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])
 def test_no_page_carries_more_air_than_it_defends(paper: str) -> None:
-    over = [
-        (page["n"], round(air_share(page), 3))
-        for page in pages_of(paper)
-        if not page.get("air") and page["role"] not in STATED_ROLES and air_share(page) > AIR_SHARE
-    ]
-    assert not over, f"{paper}: pages with air under the last part: {over}"
+    plan = plan_of(paper)
+    over = unstated_air(plan["pages"], height_of(plan), law_share())
+    assert not over, f"{paper}: pages with air under the last part: {sorted(over)}"
 
 
 def test_the_measure_sees_the_defect_the_owner_saw() -> None:
@@ -75,10 +49,12 @@ def test_the_measure_sees_the_defect_the_owner_saw() -> None:
     measure must see the same number the plan states — otherwise the check reads a layout that
     is not the one the reader gets.
     """
+    plan = plan_of("artpaper")
+    height = height_of(plan)
     stated = [
         one
-        for one in pages_of("artpaper")
-        if air_share(one) > AIR_SHARE and one["role"] in STATED_ROLES
+        for one in plan["pages"]
+        if sheet_air_share(one, height) > law_share() and one["role"] in STATED_ROLES
     ]
     assert stated, "no page reads as airy: the measure is broken, not the rule"
     for page in stated:
@@ -96,7 +72,7 @@ def test_a_paper_that_prints_items_prints_a_body(paper: str) -> None:
     prints nineteen pages with 189-361 body words on every reading page. So a paper whose
     bodies are all absent is a paper the composer lost, and this is the check that says so.
     """
-    plan = json.loads((FIXTURES / f"plan_{paper}.json").read_text())
+    plan = plan_of(paper)
     assert plan["printed_bodies"], f"{paper}: the edition printed no body at all"
     words = [
         len(line["text"].split())

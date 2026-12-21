@@ -10,8 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from .binding import candidate_hash, git_sha
+from .collection import facts
 from .common import canonical, digest_bytes, digest_file, raw_digest, read_json
+from .killer import for_summary, fresh_heartbeat, observer_dead
+from .killer import line as killer_line
 from .native import NativeReport, junit_key, parse_junit
+from .phase_pairing import phase_state
 from .reason_codes import VITEST_REASON_CODES
 
 EMPTY_COUNTS = {
@@ -117,45 +121,11 @@ def load_events(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     return events, issues
 
 
-def phase_state(events: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
-    begins: dict[str, dict[str, Any]] = {}
-    ends: set[str] = set()
-    issues: list[str] = []
-    for event in events:
-        kind = event.get("kind")
-        phase_id = event.get("phase_id")
-        if kind == "phase.begin":
-            if not phase_id or phase_id in begins:
-                issues.append("duplicate_phase_begin")
-                continue
-            begins[phase_id] = event
-        elif kind == "phase.end":
-            if not phase_id or phase_id not in begins:
-                issues.append("orphan_phase_end")
-                continue
-            ends.add(phase_id)
-    return [event for key, event in begins.items() if key not in ends], issues
-
-
 def _utc(event: dict[str, Any]) -> datetime | None:
     try:
         return datetime.fromisoformat(event["ts_utc"].replace("Z", "+00:00"))
     except (KeyError, ValueError, TypeError):
         return None
-
-
-def _fresh_heartbeat(events: list[dict[str, Any]]) -> bool:
-    stamps: list[datetime] = []
-    for event in events:
-        if event.get("kind") != "heartbeat":
-            continue
-        stamp = _utc(event)
-        if stamp is not None:
-            stamps.append(stamp)
-    if not stamps:
-        return False
-    age = (datetime.now(UTC) - max(stamps)).total_seconds()
-    return 0 <= age < 6
 
 
 def safe_location(file_name: Any, cwd: Path) -> str:
@@ -216,6 +186,11 @@ def _native_report(
     return report
 
 
+def facts_for_page(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """`collection.facts`, under the name the page reads (one import, no second parser)."""
+    return facts(events)
+
+
 def _discovered(
     events: list[dict[str, Any]], report: NativeReport | None
 ) -> dict[str, dict[str, Any]]:
@@ -254,6 +229,11 @@ def build_summary(
     events, issues = load_events(run_path / "events.jsonl")
     open_phases, phase_issues = phase_state(events)
     issues.extend(phase_issues)
+    # A file that could not be imported made this run measure nothing: say `unknown`, never
+    # count the missing tests as absent work.
+    collection = facts_for_page(events)
+    if collection:
+        issues.append("collection_error")
     report = _native_report(manifest, run_path, issues)
 
     digest_now = raw_digest(run_path)
@@ -276,18 +256,22 @@ def build_summary(
     exit_code: int | None = None
     termination: str | None = None
     wall_ms = 0
+    exit_payload: dict[str, Any] = {}
     for event in events:
         if event.get("kind") == "run.exit":
             payload = event.get("payload", {})
             exit_code = payload.get("exit")
             termination = payload.get("termination")
             wall_ms = int(payload.get("wall_ms", 0))
+            exit_payload = payload if isinstance(payload, dict) else {}
     if exit_code is not None and not isinstance(exit_code, int):
         issues.append("bad_exit")
         exit_code = None
     for event in events:
         if event.get("kind") == "stage.end" and event.get("stage") == manifest.get("stage"):
             wall_ms = int(event.get("payload", {}).get("wall_ms", wall_ms))
+    receipt = manifest.get("memguard_receipt")
+    receipt_path = receipt if isinstance(receipt, str) else None
 
     if manifest.get("runner") == "vitest":
         from .vtsummary import VitestContext, build_vt_summary
@@ -302,6 +286,7 @@ def build_summary(
                 exit_code=exit_code,
                 termination=termination,
                 wall_ms=wall_ms,
+                exit_payload=exit_payload,
                 open_phases=open_phases,
                 require_published=require_published,
                 digest_now=digest_now,
@@ -333,9 +318,12 @@ def build_summary(
                 },
             )
         )
-    heartbeat_live = _fresh_heartbeat(events)
+    heartbeat_live = fresh_heartbeat(events) and not observer_dead(events)
     terminated = exit_code in KILL_CODES or termination is not None
     killed = terminated or (bool(open_phases) and exit_code is None and not heartbeat_live)
+    killer = for_summary(exit_payload, receipt_path, killed=killed, wall_ms=wall_ms, events=events)
+    if killed and wall_ms <= 0 and isinstance(killer.get("elapsed_s"), (int, float)):
+        wall_ms = round(float(killer["elapsed_s"]) * 1000)
     killed_nodes = {event.get("payload", {}).get("nodeid") for event in open_phases}
     # A killed phase owns its unit; it is not also an unexecuted not_run unit.
     # Before stage exit, other discovered IDs are pending, not not_run.
@@ -382,6 +370,10 @@ def build_summary(
             and counts["not_run"] == 0
             and counts["failed"] == 0
             and bool(discovered)
+            # Nothing ran: every case skipped (corpus parameter unset, model absent, skip in a
+            # fixture). Zero passes with exit 0 is the blindest green the observer can issue,
+            # and its whole product is "a blind gate is worse than a red one".
+            and (counts["passed"] + counts["xfail"]) > 0
         )
         verdict = "green" if complete else "indeterminate"
     else:
@@ -442,6 +434,9 @@ def build_summary(
         "setup_ms": _phase_total(events, "setup"),
         "call_ms": _phase_total(events, "call"),
         "teardown_ms": _phase_total(events, "teardown"),
+        "setup_us": _phase_total_us(events, "setup"),
+        "call_us": _phase_total_us(events, "call"),
+        "teardown_us": _phase_total_us(events, "teardown"),
         "phase_sums_are_overlapping_worker_cost": True,
         "worker_sum_ms": sum(case.duration_ms for case in report.cases) if report else 0,
         "worker_sum_is_overlapping": True,
@@ -485,6 +480,8 @@ def build_summary(
         },
         "exit": exit_code,
         "termination": termination,
+        "killer": killer,
+        "killer_line": killer_line(killer) if killer else "",
         "wall_ms": wall_ms,
         "counts": counts,
         "timing": timing,
@@ -494,6 +491,7 @@ def build_summary(
             "not_run": not_run,
         },
         "first_failure": first_failure,
+        "collection_errors": collection,
         "last_open": last_open,
         "critical_path": [],
         "critical_path_status": "unknown",
@@ -534,29 +532,46 @@ def _top_cases(
     return result
 
 
+def _phase_rank_us(event: dict[str, Any]) -> int | None:
+    """Ranking key on the µs axis: reported µs when present, else legacy ms x 1000.
+
+    Exact ties keep input order (callers sort stably), so a legacy-only run
+    ranks exactly as the old ms sort did.
+    """
+    payload = event.get("payload", {})
+    us = payload.get("duration_us")
+    if isinstance(us, int) and not isinstance(us, bool):
+        return us
+    ms = payload.get("duration_ms")
+    return ms * 1000 if isinstance(ms, int) else None
+
+
+def _phase_display_ms(payload: dict[str, Any]) -> int:
+    """Displayed ms: derived from µs when present (µs // 1000), else reported ms."""
+    us = payload.get("duration_us")
+    if isinstance(us, int) and not isinstance(us, bool):
+        return us // 1000
+    return int(payload["duration_ms"])
+
+
 def _top_phases(
     events: list[dict[str, Any]], discovered: dict[str, dict[str, Any]], cwd: Path
 ) -> list[dict[str, Any]]:
-    phases = [
-        event
+    ranked: list[tuple[int, dict[str, Any]]] = [
+        (rank, event)
         for event in events
-        if event.get("kind") == "phase.end"
-        and isinstance(event.get("payload", {}).get("duration_ms"), int)
+        if event.get("kind") == "phase.end" and (rank := _phase_rank_us(event)) is not None
     ]
-    ranked = sorted(
-        phases,
-        key=lambda event: event["payload"]["duration_ms"],
-        reverse=True,
-    )[:10]
+    ranked.sort(key=lambda item: item[0], reverse=True)
     result: list[dict[str, Any]] = []
-    for event in ranked:
+    for _rank, event in ranked[:10]:
         payload = event["payload"]
         nodeid = str(payload.get("nodeid", ""))
         location = discovered.get(nodeid, {})
         result.append(
             {
                 "phase": sanitize(event.get("phase"), PHASES),
-                "duration_ms": payload["duration_ms"],
+                "duration_ms": _phase_display_ms(payload),
                 "file": safe_location(location.get("file") or payload.get("file"), cwd),
                 "line": location.get("line") or payload.get("line"),
                 "fingerprint": fingerprint(nodeid, "phase", payload.get("outcome", "")),
@@ -571,6 +586,20 @@ def _phase_total(events: list[dict[str, Any]], phase: str) -> int:
         for event in events
         if event.get("kind") == "phase.end" and sanitize(event.get("phase"), PHASES) == phase
     )
+
+
+def _phase_total_us(events: list[dict[str, Any]], phase: str) -> int | None:
+    # None when no event of this phase carries µs (legacy/unsigned events):
+    # a 0 would claim a measured zero the producer never reported.
+    values = [
+        payload["duration_us"]
+        for event in events
+        if event.get("kind") == "phase.end"
+        and sanitize(event.get("phase"), PHASES) == phase
+        and isinstance((payload := event.get("payload", {})).get("duration_us"), int)
+        and not isinstance(payload["duration_us"], bool)
+    ]
+    return sum(values) if values else None
 
 
 def with_staleness(

@@ -13,38 +13,19 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.facts import Picture
-from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
+from app.curated.probes.review import build_real_bundles, real_day_plans
 from app.curated.styles import load_style
+from tests.picture_corpus_facts import PAPER_ART, find_picture, pictures_by_day
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
 
-#: The legacy paper still crops a picture its facts cannot measure (DK0471 phase-1 §6).
-#: Pre-existing at the lane's base 788135a5 (28 unmeasured crops, evidence/shapes7/report.md);
-#: the merged tree prints more unmeasured pictures on the same day, so it names 35 unmeasured
-#: crops and 8 frames over budget — every one of them on the legacy fullstory-2026-11-16 paper,
-#: none on a `*-desks` paper. Owner: the shapes facts / legacy flow lane (the legacy paper
-#: retires after r11), not a re-pin: the law is right and the flow must meet it. `strict=True`
-#: so the marker fails the day the fix lands and whoever fixes it must delete the marker.
 LEGACY_UNMEASURED_CROP = (
-    "known debt: the legacy paper crops unmeasured pictures (28 at 788135a5; 35 unmeasured "
-    "crops + 8 over-budget frames on the merged tree, all on fullstory-2026-11-16 legacy)"
+    "known debt: 42 unmeasured crop overages, all on desks/refetched-desks papers "
+    "(fullstory-desks 1, live-desks 11, room-wire-desks 18, fullstory-refetched-desks 1, "
+    "live-refetched-desks 11; 0 on legacy days) out of 398 unmeasured primitives; owner: the "
+    "shapes facts / legacy flow lane, not a re-pin; strict=True fails the day the debt clears"
 )
-
-
-def _pictures() -> dict[str, Picture]:
-    """Every picture the day's pools state, by address: the facts behind the primitives."""
-    out: dict[str, Picture] = {}
-    for _name, _plan, pool in real_day_plans():
-        for item in pool:
-            pictures = [
-                item.picture,
-                *(block.picture for block in item.body if block.kind == "image"),
-            ]
-            for picture in pictures:
-                if picture is not None and picture.url:
-                    out[picture.url] = picture
-    return out
 
 
 #: Immutable key; the read itself lives in pytest's session stash, never in a module global.
@@ -65,22 +46,19 @@ def real_bundles(request: pytest.FixtureRequest) -> dict[str, dict[str, Any]]:
 
 
 @pytest.fixture(scope="session")
-def real_pictures() -> dict[str, Picture]:
-    """The shape facts behind the primitives, read once for both crop probes."""
-    return _pictures()
+def real_pictures() -> dict[str, dict[str, Picture]]:
+    """The shape facts behind the primitives, per day, read once for both crop probes."""
+    return pictures_by_day(real_day_plans())
 
 
 def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
-    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
+    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, dict[str, Picture]]
 ) -> None:
     bundles = real_bundles
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
-    pictures = real_pictures
     over: list[tuple[str, int, str, float]] = []
-    unknown = 0
-    drawn = 0
-    unsized = 0
+    unknown = paper = drawn = unsized = unmeasured = 0
     for name, bundle in bundles.items():
         for frame in bundle["frames"]:
             plan = frame["plan"]
@@ -90,30 +68,37 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
                 for part in page["primitives"]:
                     if part.get("type") != "picture":
                         continue
-                    picture = pictures.get(part.get("src") or "")
+                    if (part.get("src") or "").startswith(PAPER_ART):
+                        paper += 1
+                        continue
+                    picture = find_picture(real_pictures.get(name, {}), part.get("src") or "")
                     if picture is None:
                         unknown += 1
                         continue
                     if picture.shape is None or picture.shape.aspect is None:
-                        # No stated size: the frame takes the style's row for the kind, and
-                        # there is no aspect to compare. Counted, never called cropped.
                         unsized += 1
+                        continue
+                    if picture.shape.unmeasured:
+                        unmeasured += 1
                         continue
                     drawn += 1
                     spent = crop_spent(picture, part["w_px"], part["h_px"])
-                    whole = picture.shape.whole or picture.shape.unmeasured
-                    allowed = CROP_FLOOR if whole else CROP_BUDGET
+                    allowed = CROP_FLOOR if picture.shape.whole else CROP_BUDGET
                     if spent > allowed:
                         over.append((name, page["n"], picture.url or "", round(spent, 4)))
-    # Every drawn picture must be found in the facts: an unmatched address would skip a frame.
     assert unknown == 0, f"{unknown} picture primitives had no shape fact"
-    assert drawn > 0
+    assert (paper, unsized, unmeasured, drawn) == (95, 6, 398, 42), (
+        paper,
+        unsized,
+        unmeasured,
+        drawn,
+    )
     assert over == [], f"{len(over)} frames crop past budget: {over[:20]}"
 
 
 @pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
 def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
-    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
+    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, dict[str, Picture]]
 ) -> None:
     """A probe cannot claim 0% crop for a picture whose aspect it never read.
 
@@ -125,7 +110,6 @@ def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
     style = load_style()
-    pictures = real_pictures
     without_crop: list[tuple[str, int, str, str]] = []
     unmeasured_crop: list[tuple[str, int, str, float]] = []
     seen_unmeasured = 0
@@ -135,7 +119,9 @@ def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
                 for part in page["primitives"]:
                     if part.get("type") != "picture":
                         continue
-                    picture = pictures.get(part.get("src") or "")
+                    if (part.get("src") or "").startswith(PAPER_ART):
+                        continue
+                    picture = find_picture(real_pictures.get(name, {}), part.get("src") or "")
                     if picture is None:
                         continue
                     _aspect, source = aspect_and_source(style, picture)

@@ -14,6 +14,8 @@ class RunOptions:
     playwright_mode: str | None = None
     playwright_ports: tuple[int, ...] = ()
     vitest_mode: str | None = None
+    #: Seconds between progress lines in `observe run`; 0 disables them.
+    progress_every: float = 30.0
 
 
 def parse_run_options(args: list[str]) -> tuple[list[str], RunOptions]:
@@ -21,6 +23,7 @@ def parse_run_options(args: list[str]) -> tuple[list[str], RunOptions]:
     runner = "auto"
     mode: str | None = None
     vitest_mode: str | None = None
+    progress_every = 30.0
     ports: list[int] = []
     remaining: list[str] = []
     if not args:
@@ -40,6 +43,7 @@ def parse_run_options(args: list[str]) -> tuple[list[str], RunOptions]:
             "--playwright-mode",
             "--playwright-port",
             "--vitest-mode",
+            "--progress-every",
         }:
             raise ValueError(f"unknown run option: {flag}")
         if index + 1 >= len(args):
@@ -57,6 +61,13 @@ def parse_run_options(args: list[str]) -> tuple[list[str], RunOptions]:
             if value not in MODES:
                 raise ValueError(f"unknown vitest mode: {value}")
             vitest_mode = value
+        elif flag == "--progress-every":
+            try:
+                progress_every = float(value)
+            except ValueError as error:
+                raise ValueError(f"invalid progress interval: {value}") from error
+            if progress_every < 0:
+                raise ValueError(f"invalid progress interval: {value}")
         else:
             try:
                 port = int(value)
@@ -79,4 +90,5 @@ def parse_run_options(args: list[str]) -> tuple[list[str], RunOptions]:
         raise ValueError("--runner playwright requires --playwright-mode discovery|execute")
     if runner == "vitest" and vitest_mode is None:
         raise ValueError("--runner vitest requires --vitest-mode discovery|execute")
-    return [*remaining, *args[index:]], RunOptions(runner, mode, tuple(ports), vitest_mode)
+    options = RunOptions(runner, mode, tuple(ports), vitest_mode, progress_every)
+    return [*remaining, *args[index:]], options

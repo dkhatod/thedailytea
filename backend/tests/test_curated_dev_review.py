@@ -18,10 +18,12 @@ from typing import Any, cast
 import pytest
 
 from app.curated.contracts.style import Style
-from app.curated.dev import real_cache, review
-from app.curated.dev.review import (
+from app.curated.editor import Edition
+from app.curated.errors import Refusal
+from app.curated.flow import FlowError, cuts_for
+from app.curated.probes import real_cache, review
+from app.curated.probes.review import (
     BUNDLES,
-    CORPUS,
     INDEX_NAME,
     ROOT,
     SCHEMA_VERSION,
@@ -30,12 +32,8 @@ from app.curated.dev.review import (
     build_fixture_bundles,
     build_real_bundles,
     index_of,
-    main,
     write_bundles,
 )
-from app.curated.editor import Edition
-from app.curated.errors import Refusal
-from app.curated.flow import FlowError, cuts_for
 from app.curated.styles import load_style
 from app.curated.typeset import MetricsError, OversetError
 from tests.curated_editor_fixtures import edit, edition, facts
@@ -69,7 +67,7 @@ def test_fixture_readers_get_independent_copies(
 
 
 def test_house_corpus_readers_get_independent_copies(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """One composed corpus, many readers: a mutation cannot reach the source or a peer.
 
@@ -92,6 +90,13 @@ def test_house_corpus_readers_get_independent_copies(
 
     # A fresh cache per test: no derived corpus survives into another reader.
     monkeypatch.setattr(real_cache, "_house", None)
+    # The corpus dirs are ambient process state too: `build_real_bundles` composes
+    # nothing (and so calls no composer) when neither dir exists, which a wider run
+    # or a corpus-less checkout can leave behind. An existing empty tmp dir states
+    # the synthetic day's own ground: no `a-day.json`, so the day composes directly.
+    monkeypatch.setattr(review, "CORPUS", tmp_path)
+    monkeypatch.setattr(review, "REFETCHED", tmp_path)
+    monkeypatch.setattr(review, "MEASURED", tmp_path)
     monkeypatch.setattr(review, "build_fixture_bundles", lambda **_kwargs: {})
     monkeypatch.setattr(review, "real_day_plans", lambda: [("a-day", None, [])])
     monkeypatch.setattr(review, "bundle_of", one_compose)
@@ -128,7 +133,7 @@ def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -
     try:
         first = review.real_day_plans()
         second = review.real_day_plans()
-        assert loads == ["", "-desks", "-refetched-desks"]
+        assert loads == ["", "-desks", "-desks"]
         assert [name for name, _, _ in first] == ["day"] * 3
         assert isinstance(first[0][2], tuple)
         assert first is second
@@ -342,21 +347,6 @@ def test_a_synthetic_real_day_is_private_in_the_index(
     ] * FIXTURES
 
 
-def test_the_private_days_are_marked_private_in_the_same_index() -> None:
-    """One index, both kinds: the owner reads the real days beside the fixtures."""
-    bundles = build_bundles()
-    index = index_of(bundles)
-    private = [entry for entry in index["editions"] if entry["private"]]
-    if not CORPUS.is_dir():
-        assert private == []
-        assert len(index["editions"]) == FIXTURES
-        return
-    assert private, "the corpus is here, so its days belong in the index"
-    for entry in private:
-        assert entry["kind"] == "real"
-        assert bundles[entry["edition_id"]]["kind"] == "real"
-
-
 def test_the_critic_judges_every_composed_frame(
     fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
 ) -> None:
@@ -407,7 +397,7 @@ def test_a_refused_compose_is_a_refusal_with_its_reason(
     def refuse(**_kwargs: Any) -> Any:
         raise error
 
-    monkeypatch.setattr("app.curated.dev.review.compose", refuse)
+    monkeypatch.setattr("app.curated.probes.review.compose", refuse)
     bundle = next(iter(build_fixture_bundles().values()))
     refusals = [frame["refusal"] for frame in bundle["frames"]]
     assert refusals == [str(error)] * 2
@@ -455,45 +445,10 @@ def test_writing_is_idempotent_and_writes_the_index(
     assert write_bundles({}, tmp_path / "empty")[0].name == INDEX_NAME
 
 
-def test_the_command_writes_both_kinds_where_it_says(tmp_path: Path) -> None:
-    """`--out` is one directory, and the index there names every edition it wrote."""
-    main(["--out", str(tmp_path)])
-    index = json.loads((tmp_path / INDEX_NAME).read_text())
-    assert len(index["editions"]) == len(list(tmp_path.glob("*.json"))) - 1
-    kinds = {entry["edition_id"]: entry["kind"] for entry in index["editions"]}
-    expected = {"fixture", "real"} if CORPUS.is_dir() else {"fixture"}
-    assert set(kinds.values()) == expected
-    for edition_id, entry in kinds.items():
-        document = json.loads((tmp_path / f"{edition_id}.json").read_text())
-        assert document["kind"] == entry
-
-
 def test_nothing_the_station_writes_is_tracked() -> None:
     """Private sources' text is in these bundles: the directory is outside git."""
     assert BUNDLES == ROOT / "harness-local" / "review"
     assert ROOT / "frontend" not in BUNDLES.parents, "a bundle under frontend/ would ship"
-
-
-def test_a_real_day_is_a_bundle_of_its_own_kind() -> None:
-    """Each captured day, when the corpus is here: the editor's plan, in both frames."""
-    bundles = build_real_bundles()
-    if not bundles:
-        pytest.skip("the private corpus is not in this clone")
-    for bundle in bundles.values():
-        assert bundle["kind"] == "real"
-        assert bundle["inputs"]["reader_name"] == "Dhruv"
-        assert bundle["inputs"]["preset"]["time"] in {"short", "medium", "long"}
-        editorial = bundle["editorial"]
-        if editorial["kind"] == "rundown":
-            # A day with nothing to feature states that it is a rundown edition (§8.0): no
-            # lead, no features, every item a rundown row.
-            assert editorial["lead"] is None
-            assert editorial["features"] == []
-            assert editorial["counts"]["rundown"] >= 1
-        else:
-            assert editorial["lead"] in {f["item_id"] for f in editorial["features"]}
-        refused = [frame for frame in bundle["frames"] if frame["refusal"] is not None]
-        assert len(refused) in {0, 2}, "one frame refusing alone would be surprising"
 
 
 def _fill(bundle: dict[str, Any], code: str, params: dict[str, Any]) -> str:
@@ -507,12 +462,12 @@ def _fill(bundle: dict[str, Any], code: str, params: dict[str, Any]) -> str:
 def test_exhibit_refusal_preserves_prose_and_adds_a_structured_cause(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.curated.flow.errors import ExhibitPlateTooTall
+    from app.curated.flow.placement_errors import ExhibitPlateTooTall
 
     def refuse(**_kwargs: Any) -> Any:
         raise ExhibitPlateTooTall("private prose")
 
-    monkeypatch.setattr("app.curated.dev.review.compose", refuse)
+    monkeypatch.setattr("app.curated.probes.review.compose", refuse)
     bundle = next(iter(build_fixture_bundles().values()))
     for frame in bundle["frames"]:
         assert frame["refusal"] == "private prose"

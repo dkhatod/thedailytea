@@ -30,8 +30,8 @@ from app.curated.editor.longread import (
 )
 from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS, quotables
 from app.curated.flow import compose, cuts_for
+from app.curated.flow.column_items import body_items, src_key
 from app.curated.flow.exhibit import plate, story_exhibit
-from app.curated.flow.pieces import body_items, src_key
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import body_of, edit, edition, facts, legacy_picture
 

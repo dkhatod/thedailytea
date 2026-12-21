@@ -9,13 +9,13 @@ ranked stories, measures which fit, and names `band_max` of those. Each test sta
 
 - stories ranked first that cannot fit the cell no longer starve the band (the falsifier);
 - `band_pool` is a style row, so with a pool as shallow as `band_max` the old paper returns
-  (the knob test);
+  (the parameter test);
 - a second reading desk's page end takes the same deeper pool on data alone.
 """
 
 from __future__ import annotations
 
-from app.curated.flow import page_end
+from app.curated.flow import pages
 from app.curated.flow.book import compose
 from tests.test_curated_edition_shape import (
     STYLE,
@@ -48,14 +48,14 @@ def _with_pool(style, pool: int):
 def _paper(style, monkeypatch):
     """Compose the starved plan; return the paper and every pool the band was offered."""
     seen: list[list[str]] = []
-    real = page_end.more_pool
+    real = pages.page_end.more_pool
 
     def recording(*args, **kwargs):
         pool = real(*args, **kwargs)
         seen.append(pool)
         return pool
 
-    monkeypatch.setattr(page_end, "more_pool", recording)
+    monkeypatch.setattr(pages.page_end, "more_pool", recording)
     plan, item_facts = _starved(style)
     return compose(style=style, plan=plan, facts=item_facts, frame_id="a4"), seen
 
@@ -69,7 +69,7 @@ def test_stories_ranked_first_that_cannot_fit_no_longer_starve_the_band(monkeypa
 
 
 def test_a_pool_as_shallow_as_the_band_is_the_old_paper(monkeypatch) -> None:
-    """The knob test: only `band_pool` changes, and the starved band is back."""
+    """The parameter test: only `band_pool` changes, and the starved band is back."""
     shallow = _with_pool(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 3)
     paper, _ = _paper(shallow, monkeypatch)
     assert not _bands(paper)

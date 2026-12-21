@@ -13,22 +13,31 @@ cache (`real_cache.build_real_bundles`), which is the shared road every other re
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from copy import deepcopy
 from dataclasses import replace
 
 import pytest
 
-from app.curated.contracts.editorial import EditorialPlan, RundownMore
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.editorial import RundownMore
 from app.curated.critic import check
-from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
-from app.curated.flow.desks import detail, more
-from app.curated.flow.sections import build
+from app.curated.flow.desk_format import detail, more
+from app.curated.flow.edition_sections import build
 from app.curated.styles import load_style
+from tests.curated_desk_flow_oracle import (
+    FRAMES,
+    FROZEN_LEGACY_NO_DESKS,
+    SKIP_REASON,
+    WITNESS_DAY,
+    composed_copy,
+    day_reader,
+    desk_sections,
+    eligible_days,
+    legacy_name_for,
+    legacy_reader,
+)
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
@@ -37,7 +46,8 @@ pytestmark = pytest.mark.slow
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
 
-type CapturedDays = tuple[tuple[str, EditorialPlan, dict[str, ItemFacts]], ...]
+ABSENT = "<private corpus absent>"
+DAYS = eligible_days() or (ABSENT,)
 
 
 def _desk_plan(*pool):
@@ -163,12 +173,24 @@ def test_an_empty_desk_takes_one_contents_line_and_no_page() -> None:
     by_id = {item.item_id: item for item in pool}
     composed = compose(style=STYLE, plan=plan, facts=by_id)
     texts = _texts(composed)
+    # §14.7 (owner, 18 November; pinned by test_curated_contents_desks): the contents
+    # indexes the active day — an empty desk prints no row and no page, and the quiet
+    # desks share one line built from their `no_new_items` reasons. A desk the style
+    # mutes when quiet (`mute_when_quiet` in desks.json) is not named even there.
+    contents = [
+        text for page in composed.pages if page.role == "contents" for text in texts_of(page)
+    ]
+    muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
     for desk in empty:
         number = [one.desk_id for one in plan.desks].index(desk.desk_id) + 1
         assert not [text for text in texts if text.startswith(f"Desk {number} · ")], desk.name
-        assert any(desk.name in text for text in texts), f"{desk.name} keeps its line"
-    quiet = [text for text in texts if "nothing new today" in text.lower()]
-    assert len(quiet) <= len(empty), "an empty section prints one quiet line, or none when full"
+        assert not [page for page in composed.pages if page.desk == desk.desk_id], desk.name
+        if desk.desk_id in muted:
+            assert not any(desk.name in text for text in contents), desk.name
+        else:
+            assert any(desk.name in text for text in contents), f"{desk.name} keeps its line"
+    quiet = [text for text in contents if "quiet today" in text.lower()]
+    assert len(quiet) <= 1, "the quiet desks share one line, or none when full"
 
 
 def test_a_plan_without_desks_builds_the_legacy_sections() -> None:
@@ -187,99 +209,68 @@ def test_a_plan_without_desks_builds_the_legacy_sections() -> None:
     assert sections and all(section.desk_id is None for section in sections)
 
 
-@pytest.fixture(scope="module")
-def captured_days() -> Callable[[], CapturedDays]:
-    """The captured days, composed once; every reader takes its own copy."""
-    from app.curated.dev import review
-
-    if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
-        pytest.skip("the private corpus is not available")
-    snapshot: CapturedDays = tuple(
-        (name, plan, {item.item_id: item for item in pool})
-        for name, plan, pool in review.real_day_plans()
-    )
-
-    def read() -> CapturedDays:
-        return deepcopy(snapshot)
-
-    return read
-
-
-def test_each_captured_days_reader_gets_its_own_copy(
-    captured_days: Callable[[], CapturedDays],
-) -> None:
+def test_each_captured_days_reader_gets_its_own_copy() -> None:
     """A reader that edits its facts cannot reach a peer or the composed snapshot."""
-    first = captured_days()
-    second = captured_days()
+    if DAYS == (ABSENT,):
+        pytest.skip(SKIP_REASON)
+    first = day_reader(WITNESS_DAY)
+    second = day_reader(WITNESS_DAY)
     assert first == second, "both readers start from the same composed day"
-    first[0][2].clear()
-    assert second[0][2], "an edit to one reader's facts reached another"
-    assert captured_days()[0][2], "an edit reached the composed snapshot"
+    first[1].clear()
+    assert second[1], "an edit to one reader's facts reached another"
+    assert day_reader(WITNESS_DAY)[1], "an edit reached the composed snapshot"
 
 
-def _desk_sections(plan, facts, frame):
-    return build(
-        STYLE,
-        plan,
-        facts,
-        CUTS,
-        frame_width=frame.content_px,
-        column_width=frame.columns_px[0],
-    )
-
-
-@pytest.mark.parametrize("frame_id", ["a4", "phone"])
-def test_a_captured_days_desks_print_in_order_and_every_item_once(
-    frame_id: str, captured_days: Callable[[], CapturedDays]
-) -> None:
-    frame = next(one for one in STYLE.frames if one.frame_id == frame_id)
+@pytest.mark.parametrize("frame_id", FRAMES)
+@pytest.mark.parametrize("name", DAYS)
+def test_a_captured_days_desks_print_in_order_and_every_item_once(name: str, frame_id: str) -> None:
+    if name == ABSENT:
+        pytest.skip(SKIP_REASON)
+    plan, day_facts = day_reader(name)
+    if not plan.desks:
+        return
     failures: list[str] = []
-    for name, plan, day_facts in captured_days():
-        if not plan.desks:
-            continue
-        composed = compose(style=STYLE, plan=plan, facts=day_facts, frame_id=frame_id)
-        for row in once(Context.of(composed, plan, day_facts, STYLE)):
-            failures.append(f"{name}/{frame_id}: {row.code} {row.params}")
-        sections = _desk_sections(plan, day_facts, frame)
-        order: list[str] = []
-        for section in sections:
-            if section.desk_id is None:
-                failures.append(f"{name}/{frame_id}: `{section.name}` belongs to no desk")
-            elif not order or order[-1] != section.desk_id:
-                order.append(section.desk_id)
-        expected = [desk.desk_id for desk in plan.desks if desk.item_ids]
-        if order != expected:
-            failures.append(f"{name}/{frame_id}: desks ran {order}, the plan gives {expected}")
+    composed = composed_copy(name, frame_id)
+    for row in once(Context.of(composed, plan, day_facts, STYLE)):
+        failures.append(f"{name}/{frame_id}: {row.code} {row.params}")
+    sections = desk_sections(plan, day_facts, frame_id)
+    order: list[str] = []
+    for section in sections:
+        if section.desk_id is None:
+            failures.append(f"{name}/{frame_id}: `{section.name}` belongs to no desk")
+        elif not order or order[-1] != section.desk_id:
+            order.append(section.desk_id)
+    expected = [desk.desk_id for desk in plan.desks if desk.item_ids]
+    if order != expected:
+        failures.append(f"{name}/{frame_id}: desks ran {order}, the plan gives {expected}")
     assert not failures, failures
 
 
-@pytest.mark.parametrize("frame_id", ["a4", "phone"])
-def test_a_desk_paper_does_not_print_more_than_its_sitting(
-    frame_id: str, captured_days: Callable[[], CapturedDays]
-) -> None:
-    days = {name: (plan, day_facts) for name, plan, day_facts in captured_days()}
+@pytest.mark.parametrize("frame_id", FRAMES)
+@pytest.mark.parametrize("name", DAYS)
+def test_a_desk_paper_does_not_print_more_than_its_sitting(name: str, frame_id: str) -> None:
+    if name == ABSENT:
+        pytest.skip(SKIP_REASON)
+    if "-desks" not in name:
+        return
+    legacy_name = legacy_name_for(name)
+    if legacy_name not in FROZEN_LEGACY_NO_DESKS:
+        return
+    plan, day_facts = day_reader(name)
+    if plan.extent.read + plan.extent.watch + plan.extent.listen == 0:
+        # The desk editor states a zero extent for a rundown edition (out of this lane:
+        # `editor/desk_plan.py`), so there is no sitting to compare against until it does.
+        return
+    legacy_plan, legacy_facts = legacy_reader(legacy_name)
     failures: list[str] = []
-    for name, (plan, day_facts) in days.items():
-        if "-desks" not in name:
-            continue
-        legacy_name = name.replace("-desks", "").replace("-refetched", "")
-        legacy = days.get(legacy_name)
-        if legacy is None:
-            continue
-        if plan.extent.read + plan.extent.watch + plan.extent.listen == 0:
-            # The desk editor states a zero extent for a rundown edition (out of this lane:
-            # `editor/desk_plan.py`), so there is no sitting to compare against until it does.
-            continue
-        composed = compose(style=STYLE, plan=plan, facts=day_facts, frame_id=frame_id)
-        before = compose(style=STYLE, plan=legacy[0], facts=legacy[1], frame_id=frame_id)
-        was = [row.code for row in check(before, legacy[0], legacy[1], STYLE)].count(
-            "length.over_sitting"
-        )
-        now = [row.code for row in check(composed, plan, day_facts, STYLE)].count(
-            "length.over_sitting"
-        )
-        if now > was:
-            failures.append(f"{name}/{frame_id}: {now} editions over the sitting, was {was}")
+    composed = composed_copy(name, frame_id)
+    before = composed_copy(legacy_name, frame_id, desks=False)
+    was = [row.code for row in check(before, legacy_plan, legacy_facts, STYLE)].count(
+        "length.over_sitting"
+    )
+    now = [row.code for row in check(composed, plan, day_facts, STYLE)].count("length.over_sitting")
+    if now > was:
+        failures.append(f"{name}/{frame_id}: {now} editions over the sitting, was {was}")
     assert not failures, failures
 
 
@@ -321,8 +312,8 @@ def test_a_desk_prints_no_tail_line_and_the_end_panel_names_the_rest() -> None:
 def test_a_desks_tail_line_does_not_open_a_page_of_its_own() -> None:
     """One `source, N more` row is not a page: the live day's a4 p11 stood at fill 0.09.
 
-    A desk prints no tail line at all (`flow/desks.py::more`), so no page can stand on one: the
-    end panel names every source.
+    A desk prints no tail line at all (`flow/desk_format.py::more`), so no page can stand on one:
+    the end panel names every source.
     """
     pool = _pool()
     plan = _desk_plan(*pool)

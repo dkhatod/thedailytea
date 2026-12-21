@@ -1,11 +1,10 @@
 """The back page: the titles a reader can choose from, and the ending under them.
 
-
-These tests read the page the composer emits, not the plan that describes it. A capped
-front, a desk's leftover count and a fitter-held item must all reach the back with a desk, a
-source, a headline and a length; the set must be a page's worth with at most four rows from
-one source; and no two text boxes on the page may share a pixel. Every failed assertion here
-is either a silent disappearance or a page a reader cannot read.
+These tests read the page the composer emits, not the plan that describes it. A capped front, a
+desk's leftover count and a fitter-held item must all reach the back with a desk, a source, a
+headline and a length; the set must be a page's worth with at most four rows from one source; and no
+two text boxes on the page may share a pixel. Every failed assertion here is either a silent
+disappearance or a page a reader cannot read.
 """
 
 from __future__ import annotations
@@ -209,42 +208,36 @@ def test_a_more_row_prints_no_preview_picture() -> None:
 
 
 def test_a_column_that_fills_carries_its_remaining_rows_to_the_next_page() -> None:
-    """ADR-0101 §1: a day over the page's room continues, never drops a row."""
+    """Every row continues to later pages, never dropped."""
     from app.curated.flow.furniture.more import more_pages
-    from app.curated.flow.more_entries import PER_SOURCE_CAP, collect_more
+    from app.curated.flow.more_entries import collect_more
 
     plan, by_id = _overflow_plan()
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert len(entries.entries) > PER_SOURCE_CAP  # more than one source can supply
+    assert len(entries.entries) > 4
     for frame_id in ("a4", "phone"):
         pages = more_pages(STYLE, plan, by_id, entries, FRAMES[frame_id], CUTS)
         printed = [item_id for page in pages for item_id in page.rids]
         assert printed == list(entries.item_ids), (frame_id, len(printed), len(entries.entries))
 
 
-def test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_reason() -> None:
+def test_every_source_keeps_every_member_and_pages_state_their_own_set() -> None:
     from app.curated.flow.furniture.more import more_pages
-    from app.curated.flow.more_entries import PER_SOURCE_CAP, collect_more
+    from app.curated.flow.more_entries import collect_more
 
     plan, by_id = _busy_plan(per_source=7, sources=2)
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert entries.entries, "the desk held items and the back took none"
-    per_source: dict[str, int] = {}
-    for entry in entries.entries:
-        per_source[entry.source_id] = per_source.get(entry.source_id, 0) + 1
-    assert max(per_source.values()) <= PER_SOURCE_CAP
-    curated = [r for r in entries.reasons if r.code == "more.curated_out"]
-    assert curated, "the leftovers of a capped source must state why they are not here"
-    assert {r.params["cause"] for r in curated} <= {"over_source", "over_sources", "over_page"}
-    page = more_pages(STYLE, plan, by_id, entries, FRAMES["a4"], CUTS)[0]
-    # The page's own count of rows is the set, and no page prints a count of the rest.
+    assert len(entries.entries) == 14
+    assert not [r for r in entries.reasons if r.code == "more.curated_out"]
+    pages = more_pages(STYLE, plan, by_id, entries, FRAMES["a4"], CUTS)
+    rows = [item for page in pages for item in _rows(page)]
+    assert rows == list(entries.item_ids)
     head = next(
         p
-        for p in page.primitives
+        for p in pages[0].primitives
         if p.lines and "ITEMS" in " ".join(line.text for line in p.lines).upper()
     )
     assert str(len(entries.entries)) in " ".join(line.text for line in head.lines)
-    assert not [item for item in _rows(page) if item not in entries.item_ids]
 
 
 def test_the_page_head_counts_what_the_page_prints() -> None:
@@ -306,8 +299,8 @@ def test_the_phone_sets_one_column_and_may_turn_the_page() -> None:
     left = frame.margin_left_px
     for page in pages:
         for primitive in page.primitives:
-            # One column: every box stands inside it. A right-aligned count still starts
-            # inside the measure; a second column would start at its far edge.
+            # One column: every box stands inside it. A right-aligned count still starts inside the
+            # measure; a second column would start at its far edge.
             assert left - 1 <= primitive.x_px < left + frame.content_px
             assert primitive.x_px + primitive.w_px <= left + frame.content_px + 1
     printed = [item_id for page in pages for item_id in _rows(page)]
@@ -392,14 +385,14 @@ def test_compose_puts_the_back_last_with_the_fronts_spill_count(monkeypatch) -> 
     plan, by_id = _plan()
     spilled = {"desk.watching.spilled": _number("desk.watching.spilled", ("v1",))}
     monkeypatch.setattr(book, "spilled_from", lambda _sections: spilled)
-    # This base has no Fronts cap, so inject the post-pour truth at the seam: v1 did not
-    # reach a printed primitive. The real cap is proved in the Fronts-patch probe.
+    # This base has no Fronts cap, so inject the post-pour truth at the seam: v1 did not reach a
+    # printed primitive. The real cap is proved in the Fronts-patch probe.
     monkeypatch.setattr(book, "printed_ids", lambda *_pages: frozenset({"a1", "r1"}))
     composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id="a4")
-    # Decision 33 moves the edition's last page to the colophon; More stands immediately
-    # before it and still owns the mark and its rows. The record may take more than one page
-    # (it states its name, two charts with their sentences and the making-of), so the pin
-    # names the colophon's first page, not the paper's last.
+    # Decision 33 moves the edition's last page to the colophon; More stands immediately before it
+    # and still owns the mark and its rows. The record may take more than one page (it states its
+    # name, two charts with their sentences and the making-of), so the pin names the colophon's
+    # first page, not the paper's last.
     first_colophon = next(i for i, page in enumerate(composed.pages) if page.section == "colophon")
     last = composed.pages[first_colophon - 1]
     assert last.section == "more"
@@ -441,8 +434,8 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     finally:
         book.spilled_from = original  # type: ignore[assignment]
         book.printed_ids = original_ids  # type: ignore[assignment]
-    # The colophon follows More (decision 33): find the closing page by its mark, not
-    # by its index, so the pin keeps naming the ending after the extra page.
+    # The colophon follows More (decision 33): find the closing page by its mark, not by its index,
+    # so the pin keeps naming the ending after the extra page.
     last = next(
         page
         for page in reversed(composed.pages)
@@ -452,8 +445,8 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     words = _words(last)
     assert any(primitive.alt == END_MARK for primitive in last.primitives)
     assert goodbye in words
-    # Decision 33 adds the colophon after More; every page of it carries no mark, so the
-    # edition closes once however many pages the record takes.
+    # Decision 33 adds the colophon after More; every page of it carries no mark, so the edition
+    # closes once however many pages the record takes.
     assert not any(
         primitive.alt == END_MARK
         for page in composed.pages
@@ -465,8 +458,8 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     bye = next(p for p in last.primitives if goodbye in " ".join(line.text for line in p.lines))
     assert bye.y_px + bye.h_px <= mark.y_px, "the sentence looks forward, above the mark"
     assert mark.y_px + mark.h_px < END_FOOT_LIMIT["a4"], "the mark stands above the folio band"
-    # The folio on the back page names the page, not the preset: one folio, and it is the
-    # house one (the owner's fault 7).
+    # The folio on the back page names the page, not the preset: one folio, and it is the house one
+    # (the owner's fault 7).
     foot = [
         " ".join(line.text for line in primitive.lines)
         for primitive in last.primitives
@@ -503,8 +496,8 @@ def test_an_unprinted_leftover_keeps_the_editors_desk() -> None:
             },
         }
     )
-    # No ledger count names u1: the fitter held it, and the editor's reason is the only
-    # routing truth left (the real-day case the probe found on all 34 More rows).
+    # No ledger count names u1: the fitter held it, and the editor's reason is the only routing
+    # truth left (the real-day case the probe found on all 34 More rows).
     entries = collect_more(
         plan,
         by_id,
@@ -555,17 +548,16 @@ def test_a_row_with_no_printed_minutes_states_why() -> None:
     assert not any("min" in text for text in texts)
 
 
-def test_an_anilist_run_prints_one_keyed_line() -> None:
-    """Owner decision 7/45: a chart-worthy source is one line, never four feed rows."""
+def test_an_anilist_run_prints_every_member_as_its_own_row() -> None:
     from app.curated.flow.more_entries import collect_more
 
     pool = [facts(f"t{n}", minutes=2, source="src-anilist", group_rows=True) for n in range(5)]
     plan = edit(edition(*pool, source_desks={"src-anilist": "news"}))
     by_id = {item.item_id: item for item in pool}
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert entries.entries == (), "a group with no story row is not printed"
-    assert any(reason.code == "more.grouped_source" for reason in entries.reasons)
-    assert any(reason.code == "more.curated_out" for reason in entries.reasons)
+    assert set(entries.item_ids) == {item.item_id for item in pool}
+    assert all(entry.reason.code == "more.to_more" for entry in entries.entries)
+    assert all(item.group_rows for item in by_id.values())
 
 
 def test_the_mark_is_a_glyph_not_a_second_page_number() -> None:
@@ -670,9 +662,9 @@ def test_no_desk_page_prints_a_source_tail_line() -> None:
     source on a watch page, and the function's own docstring already said "none". The body
     now agrees, so no desk page can carry a tailless source (the end panel still names them).
     """
-    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow.book import cuts_for
-    from app.curated.flow.desks import more
+    from app.curated.flow.desk_format import more
+    from app.curated.probes.review import CORPUS, real_day_plans
     from app.curated.styles import load_style
 
     if not CORPUS.is_dir():
@@ -748,7 +740,8 @@ def test_a_title_no_list_row_sets_is_shortened_to_the_cap_it_is_given() -> None:
 
 
 def test_the_cap_is_style_data_so_moving_the_row_moves_the_paper() -> None:
-    """A knob test: only `more.row.title_max_lines` changes, and the same row prints differently.
+    """A parameter test: only `more.row.title_max_lines` changes, and the same row prints
+    differently.
 
     A three-line phone title prints whole at the shipped cap (4) and shortened at 2, so the choice
     is data a designer tunes, not a constant in the row's code.

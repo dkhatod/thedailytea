@@ -129,7 +129,7 @@ def test_syndicated_spellings_of_one_title_are_one_story() -> None:
     The owner's page 15 printed 'The Secret ThinkPad Powerbutton Code to Bring Dead Laptops
     Back to Life' twice. One spelling keeps the year the piece was first published, the other
     names the author after a slash; both are the same headline, so the title is compared in
-    the form the record itself supports (`contracts.titles`).
+    the form the record itself supports (`contracts.title_key`).
     """
     plan = _paper(
         _story("a", title="The Secret ThinkPad Powerbutton Code (2007)"),

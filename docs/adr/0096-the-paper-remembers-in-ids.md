@@ -42,14 +42,14 @@ Re-read at path:line for this ADR.
 |---|---|---|
 | what printed, and which version | `edition_items` (`docs/schema.md:524-569`); `curated_compose.item_rows` writes one placement-less row per printed item (`services/curated_compose.py:303-341`) | present, immutable |
 | the day and the number of an edition | `editions.local_date`, `editions.number` (`docs/schema.md:480-519`) | present, immutable |
-| each feature's selector weight | `editions.composer_plan -> 'editorial' -> 'features' -> [].weight` (`contracts/editorial.py:81-87`, written at `services/curated_compose.py:262-283` and `repositories/editions.py:307,330`) | present, 1–3 kB per edition (ADR-0089 §1 item 3) |
+| each feature's selector weight | `editions.composer_plan -> 'editorial' -> 'features' -> [].weight` (`contracts/editorial.py:81-87`, written at `services/curated_compose.py:262-283` and `repositories/edition_writes.py::insert_edition`) | present, 1–3 kB per edition (ADR-0089 §1 item 3) |
 | each desk's given minutes, lead and room reasons | `… -> 'desks' -> []` (`contracts/editorial.py:250-266`) | present |
 | **each desk's `W_today`** | nowhere | **absent** |
 | which page an item printed on | `edition_page_plans.page_plan -> 'pages' -> [] -> 'refs'` — "item id to the page number the edition prints for it" (`contracts/page_plan.py:239-241`; DDL `docs/schema.md:774-786`) | present; `edition_items.page` is **NULL** for a curated edition by design (`services/curated_compose.py:303-306`, ADR-0089 §5) |
 | the episode count a page draws | a `marks` primitive's `marks_filled` / `marks_of` (`contracts/page_plan.py:167-170`, its rule at `:180-195`) | present |
 | **the series an item belongs to, and its part** | derived in `facts/build.py:52` (`build_facts`) from the plugin payload; no column, no plan field | **absent** from the record |
-| what the reader opened | `item_reads (user_id, edition_id, item_id, read_at)` (`docs/schema.md:788-795`), written by `ReadRepository.mark` (`repositories/reads.py:36-58`) | present, but see below |
-| a source's name at print time | `editions.frozen_sources` (`services/edition_header.py:56-69`) | present |
+| what the reader opened | `item_reads (user_id, edition_id, item_id, read_at)` (`docs/schema.md:788-795`), written by `ReadRepository.mark` (`repositories/reads.py::record`) | present, but see below |
+| a source's name at print time | `editions.frozen_sources` (`services/edition_header.py::edition_header`) | present |
 
 **`item_reads` is empty in production.** The table and the routes exist
 (`backend/app/api/v1/reads.py:44,58`), but no SvelteKit route proxies `/v1/editions/{id}/reads`
@@ -248,7 +248,7 @@ def annotate(item: ItemFacts, edition: Edition) -> Reason | None:
     earlier part of a series, else None. No history, no sentence."""
 ```
 
-It is called where `Feature.reasons` is built (`editor/plan.py`), so the reason is stored with the
+It is called where `Feature.reasons` is built (`edition_plan.py`), so the reason is stored with
 feature (`services/curated_compose.py:303,382-385`) and reaches the page by the path every other
 reason takes. Both codes are `kind="signal"` — they are facts about the paper's own record, and
 they already have a `control` slot for "the setting that would change this" (none, for a fact).
@@ -275,9 +275,9 @@ as today. Two additions, both small:
 
 - **A writer.** The reader view marks an item when the article opens from the paper, through one
   new SvelteKit route `/api/editions/[id]/reads` that proxies the existing, idempotent
-  `POST /v1/editions/{id}/reads` (`api/v1/reads.py:58`, `repositories/reads.py:36-58`). Nothing
+  `POST /v1/editions/{id}/reads` (`api/v1/reads.py:58`, `repositories/reads.py::record`). Nothing
   new is stored and no repository changes.
-- **An evaluation read.** A dev-only script (`backend/app/curated/dev/outcomes.py`) joins
+- **An evaluation read.** A dev-only script (`backend/app/curated/probes/outcomes.py`) joins
   `item_reads` to `composer_plan -> editorial -> features` and answers "for the last N editions,
   which features the reader opened, with their desk and weight". That is the measure §7.3 names,
   and it is evidence tooling, not product code: it starts no route, writes no file, and holds no
@@ -352,7 +352,7 @@ phase ever changes an edition the reader already has. Editions composed before p
 | `backend/app/services/curated_compose.py` | no doc trigger; `seam_warn` off | review only |
 | `backend/app/api/v1/reads.py` (unchanged route, one new proxy), `frontend/src/routes/api/editions/[id]/reads/+server.ts`, the Memory settings row | API and auth | **auto** for the API (CI regenerates the client) + **gated** for `docs/auth-and-api.md` if the route's contract changes — it does not |
 | `docs/schema.md` (the plan's two new fields, no DDL change), `docs/data-model.md` (two retention rows) | the schema's and the retention's source of truth | **gated** (a `docs/` change) |
-| `docs/composition.md` §5 (reason codes) | the reason appendix | **gated** — this ADR records the two codes |
+| `docs/composition-engine.md` (reason codes) | the reason contract | **gated** — this ADR records the two codes |
 | `backend/app/core/retention.py` | the retention registry | **not touched**: nothing new pins `item_versions` |
 | `backend/migrations/` | schema | **not touched**: no table, no column |
 | `backend/app/features/`, `backend/app/decision/` | the §12 decision-model seam | **not touched**. A later model reads `EditionMemory` through §7.3's existing narrow output. Nothing here is `spec` tier, so this ADR needs no human review *for the seam* — it needs one because it changes a contract. |
@@ -432,9 +432,9 @@ phase ever changes an edition the reader already has. Editions composed before p
   value versions)
 - `harness-local/agent-workflow/evidence/r11-stories/phase1-handoff.md` (the 72 h matcher's recall
   on follow-ups 79–205 h apart)
-- Code re-read for this ADR: `repositories/curated_history.py:28-62`, `repositories/reads.py:36-58`,
+- Code re-read for this ADR: `repositories/curated_history.py:28-62`, `repositories/reads.py::record`,
   `repositories/page_plans.py:43-76`, `services/curated_compose.py:72,262-283,303-341,520-568`,
-  `services/edition_header.py:56-69`, `curated/editor/types.py:27-48`,
+  `services/edition_header.py::edition_header`, `curated/editor/types.py:27-48`,
   `curated/editor/signals.py:64-96`, `curated/editor/desk_plan.py:50,76-79,300-330`,
   `curated/editor/ledger.py:62-79`, `curated/contracts/editorial.py:81-87,250-266`,
   `curated/contracts/common.py:19-21,44-55`, `curated/contracts/page_plan.py:127,167-195,226-267`,

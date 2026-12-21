@@ -87,19 +87,19 @@ order. Each step emits one structured reason `{kind, code, params}`.
 
 | step | claim | reason | today |
 |---|---|---|---|
-| 1 | a source the reader moved to a section in this paper | `{kind: "desk", code: "desk.stated", params: {desk}}` | `desks.py:17` |
+| 1 | a source the reader moved to a section in this paper | `{kind: "desk", code: "desk.stated", params: {desk}}` | `editor/desks.py::desk_for` |
 | 2 | a record that names chosen sources, and holds this item's source | `{kind: "desk", code: "desk.sources", params: {desk, source}}` | none |
 | 3 | a record that names one bundle, and holds this item's bundle | `{kind: "desk", code: "desk.bundle", params: {desk, bundle}}` | none |
 | 4 | a record that accepts this item's stated ADR-0097 shape | `{kind: "desk", code: "desk.shape", params: {shape, desk}}` | none (no fact carries a shape) |
-| 5 | a record that accepts this kind **and** a length rule the item meets | `{kind: "desk", code: "desk.length", params: {kind, desk, minutes}}` | `desks.py:24` |
-| 6 | a record that accepts this kind | `{kind: "desk", code: "desk.kind", params: {kind, desk}}` | `desks.py:19-26` |
-| 7 | the record with `rule.everything` | `{kind: "desk", code: "desk.fallback", params: {kind, desk}}` | `desks.py:28` |
+| 5 | a record that accepts this kind **and** a length rule the item meets | `{kind: "desk", code: "desk.length", params: {kind, desk, minutes}}` | `editor/desks.py::rung_code` |
+| 6 | a record that accepts this kind | `{kind: "desk", code: "desk.kind", params: {kind, desk}}` | `editor/desks.py::rung_code` |
+| 7 | the record with `rule.everything` | `{kind: "desk", code: "desk.fallback", params: {kind, desk}}` | `editor/desks.py::desk_for` |
 
 Four rules make the ladder exact.
 
 1. **Step 1 covers a stated desk with an unknown id.** The item falls through the ladder, and
    the reason says what the paper stated:
-   `{kind: "desk", code: "desk.fallback", params: {stated, desk}}` (`desks.py:29-33`).
+   `{kind: "desk", code: "desk.fallback", params: {stated, desk}}` (`editor/desks.py::desk_for`).
 2. **A length-guarded claim outranks a bare kind claim.** This is why a fifteen-minute article
    reaches Long reads and a five-minute article reaches News, while News still prints first.
 3. **List order is the print order only.** Reordering never changes which items a section gets
@@ -110,6 +110,8 @@ Four rules make the ladder exact.
 5. **A hidden section claims, and prints nothing.** Its items leave the paper with
    `{kind: "limit", code: "desk.hidden", params: {desk, items}}`. They do not fall to More: a
    reader who hides Watching does not want the videos in More.
+
+   > **Superseded in part (20 December 2026 owner final ballot; #129; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** “They do not fall to More” is superseded: an eligible item whose winning destination is explicitly hidden goes **strictly to More** (destination More, reason `desk.hidden` with the actual hidden owner and fallback destination), never to another open desk, claim, lead, feature or band even when another claim matches. Source assignment precedence: user exclusions/mutes first (no home, including More); a valid explicit open source assignment wins over a hidden topical match; an assignment to an explicitly hidden desk goes to More only and never retries topics; otherwise rank applicable claims before visibility, where a hidden winner goes to More only and a hidden loser does not veto an open winner. Never-enabled opt-in is not explicitly hidden. Keep the non-hideable fallback, outline order, user scope, old editions and structured reasons. See also [ADR-0138](0138-a-reader-states-a-sections-room-hiding-and-order.md).
 6. **Two records may not claim the same kind unguarded.** Long reads guards `article` with a
    length rule, so News and Long reads both name `article`; that is the only allowed repeat.
    §5 refuses every other repeat at load.
@@ -120,6 +122,8 @@ unless the rule grows an exclusion, and an exclusion is specificity with a worse
 topics as a claim. A topic needs a classifier, and that is a separate ADR (decision 55).
 
 ### 3. Size comes from the form and the sitting
+
+> **Clarified (#129, 20 December 2026; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** No blanket expiry of briefing or row forms. Compulsory generic follow-on preview walls end; eligible briefs supporting a designed lead are a choice, never the mechanism that proves completeness. A booking ceiling is not a quota. Form-driven size rules and the absence of a cap field stand.
 
 The owner decided this (decision 54). No section has a size control. The paper states its own
 cut with a reason.
@@ -145,8 +149,8 @@ the reading desks are the records whose form costs reading minutes. The pending 
 
 Nothing in this ADR sets an item count. The paper still needs a stop, and it keeps the three
 stops it has today: `capped_briefs` reads a briefing's share of the minutes
-(`desk_plan.py:194`), `BRIEFS_PER_DESK` is the ceiling of that count (`constants.py:126`),
-and `RUNDOWN_ROWS` caps the rundown in total (`constants.py:134`). The Sitting editor
+(`desk_plan.py:194`), `BRIEFS_PER_DESK` is the ceiling of that count (`editor/constants.py::BRIEFS_PER_DESK`),
+and `RUNDOWN_ROWS` caps the rundown in total (`editor/constants.py::RUNDOWN_ROWS`). The Sitting editor
 (decision 48) will replace the first stop with "what the desk's minutes buy". This ADR gives
 that editor one input it cannot get today: `format` per record. Rejected: a count per record.
 It would freeze today's number into data on the day the Sitting editor removes it.

@@ -24,24 +24,16 @@ from app.curated.contracts.style import Frame, Style
 
 from .composition_facts import floor_of
 from .desk_forms import desk_forms, stated_forms
-from .errors import FlowError
+from .desk_parts import apply as apply_page_parts
 from .form_primitives import _lines, _text
-from .plan import palette_for_look
+from .franchise_marks import franchises as _franchises
+from .placement_errors import FlowError
+from .plan_assemble import palette_for_look
 
 FURNITURE = frozenset({"credit", "folio"})
 
 #: The room a page's ink leaves above the folio's band.
 FOLIO_GAP_PX = 24
-
-
-def _franchises(primitives: list[Primitive]) -> set[str]:
-    """The shows a page's art prints: a band marks `franchise:<id>:title`, a wall `wall:<id>`."""
-    out: set[str] = set()
-    for primitive in primitives:
-        parts = str(primitive.group_id or "").split(":")
-        if len(parts) >= 3 and parts[0] in ("franchise", "wall"):
-            out.add(":".join(parts[1:3]))
-    return out
 
 
 def _owns(page: Page, desk_id: str, section: str) -> bool:
@@ -248,8 +240,8 @@ def _proof_sheet(
     lifted back off the page (they are the sheet's frames), and the sheet is drawn in their
     place. One place, and the pour is untouched: the desk's own pages are the sheet's.
     """
+    from .page_primitives import parts_primitives  # noqa: F401  (a cycle, only a name)
     from .proof_sheet import proof_sheet
-    from .write import parts_primitives  # noqa: F401  (a cycle, broken where it is only a name)
 
     findings: list[Reason] = []
     tail = own[1:]
@@ -479,16 +471,16 @@ def with_continuation(
                     params={"desk": desk.desk_id, "unplaced": len(items) - cursor},
                 )
             )
-    if not findings:
-        return plan
-    return plan.model_copy(
-        update={
-            "pages": pages,
-            "reading_order": [
-                PrimitiveRef(page_n=page.n, index=index)
-                for page in pages
-                for index in range(len(page.primitives))
-            ],
-            "findings": [*plan.findings, *findings],
-        }
-    )
+    if findings:
+        plan = plan.model_copy(
+            update={
+                "pages": pages,
+                "reading_order": [
+                    PrimitiveRef(page_n=page.n, index=index)
+                    for page in pages
+                    for index in range(len(page.primitives))
+                ],
+                "findings": [*plan.findings, *findings],
+            }
+        )
+    return apply_page_parts(plan, editorial, facts, style)

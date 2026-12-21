@@ -3,7 +3,7 @@
 from app.curated.flow.book import cuts_for
 from app.curated.flow.columns import Item
 from app.curated.flow.feature_sections import _card_of
-from app.curated.flow.pour_membership import own_end
+from app.curated.flow.pour.pour_membership import own_end
 from app.curated.flow.section_types import Built
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts

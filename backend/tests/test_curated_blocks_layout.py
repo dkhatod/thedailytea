@@ -17,9 +17,9 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.style import Glue, Primitive
-from app.curated.flow.block_layout import height_of, render
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
+from app.curated.flow.measure.block_layout import height_of, render
 from app.curated.styles import load_style
 
 STYLE = load_style()
@@ -202,7 +202,7 @@ def test_a_fit_share_gives_a_child_its_natural_width() -> None:
     their squares and the spaces between them, and the words take what the row has left.
     """
     from app.curated.contracts.style import Primitive as StylePrimitive
-    from app.curated.flow.blocks import marks_width
+    from app.curated.flow.block_parts import marks_width
     from tests.curated_fixture import load_facts
 
     episode = next(
@@ -307,8 +307,8 @@ def test_an_open_block_drops_its_top_rule_and_the_space_above_it() -> None:
 
 def test_the_writer_places_a_block_s_part_where_the_block_put_it() -> None:
     """The page draws a row's parts side by side, not one under another (write.py)."""
-    from app.curated.flow.pieces import box_of
-    from app.curated.flow.write import item_primitives
+    from app.curated.flow.column_items import box_of
+    from app.curated.flow.page_primitives import item_primitives
 
     row = Primitive(
         type="row",
@@ -336,7 +336,7 @@ def test_a_column_picture_keeps_its_stated_gap_above_a_display_title() -> None:
     between the picture and the title, not the label's own property, so the title starts
     12 px under the picture on both frames.
     """
-    from app.curated.flow.pieces import item_words
+    from app.curated.flow.column_items import item_words
 
     item = picture_item()
     values = item_words(STYLE, item.model_copy(update={"series": None}))
@@ -365,8 +365,8 @@ def test_a_part_that_names_its_edge_says_so_in_the_plan() -> None:
     block's right edge. The style says which parts do, `Part` carries it, and the writer puts
     it on the primitive the reader draws from, so the reader aligns and measures nothing.
     """
-    from app.curated.flow.pieces import box_of
-    from app.curated.flow.write import item_primitives
+    from app.curated.flow.column_items import box_of
+    from app.curated.flow.page_primitives import item_primitives
 
     title = _text("body", "I fixed the door for a year")
     length = _text("label", "9 min to watch").model_copy(update={"align": "right"})
@@ -385,7 +385,7 @@ def test_a_shape_part_prints_a_shape_primitive_with_its_marks() -> None:
     block measured is what the page must get.
     """
     from app.curated.contracts.page_draw import ShapeGeometry
-    from app.curated.flow.write import parts_primitives
+    from app.curated.flow.page_primitives import parts_primitives
 
     ring = ShapeGeometry(kind="circle", cx=60, cy=60, r=60, fill="ink")
     parts = _parts(
@@ -407,8 +407,8 @@ def test_a_shape_part_with_no_geometry_is_refused_by_name() -> None:
     branch existed, fell through to the text writer and raised a field error that named a
     column width instead of the part.
     """
-    from app.curated.flow.errors import FlowError
-    from app.curated.flow.write import parts_primitives
+    from app.curated.flow.page_primitives import parts_primitives
+    from app.curated.flow.placement_errors import FlowError
 
     bare = Part("shape", "ground", "ink", "", 0, 0, 120, 80, group_id="a-bare-shape")
     with pytest.raises(FlowError, match="no geometry"):
@@ -420,14 +420,14 @@ def test_a_shape_part_with_no_geometry_is_refused_by_name() -> None:
 def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
     """A shape primitive that becomes a part and comes back is the same shape.
 
-    `page_parts.part_of` maps a desk page's primitives to parts for the pour, and the writer
+    `part_adapter.part_of` maps a desk page's primitives to parts for the pour, and the writer
     maps them back. The reverse mapping read every shape as text, so a page that stated a
     circle printed no circle (ADR-0122 item 1).
     """
     from app.curated.contracts.page_draw import ShapeGeometry
     from app.curated.contracts.page_plan import Primitive as PagePrimitive
-    from app.curated.flow.page_parts import items_of
-    from app.curated.flow.write import parts_primitives
+    from app.curated.flow.page_primitives import parts_primitives
+    from app.curated.flow.pages.part_adapter import items_of
 
     ring = ShapeGeometry(kind="circle", cx=30, cy=40, r=30, fill="accent")
     page = [
@@ -446,14 +446,14 @@ def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
 def test_a_half_pixel_type_size_round_trips_through_the_pour() -> None:
     """A type size and its line height are metrics (TypePx), not boxes: a half survives.
 
-    The sheet states 10.5 and 13.5 (`tokens.json`, `blocks._half_up` keeps them), so a page
+    The sheet states 10.5 and 13.5 (`tokens.json`, `block_text._half_up` keeps them), so a page
     primitive that a desk procedure states at those numbers must come back unchanged instead
     of being quantised to 11 and 14 by the round trip.
     """
     from app.curated.contracts.page_plan import Primitive as PagePrimitive
     from app.curated.contracts.page_plan import TextLine
-    from app.curated.flow.page_parts import items_of
-    from app.curated.flow.write import parts_primitives
+    from app.curated.flow.page_primitives import parts_primitives
+    from app.curated.flow.pages.part_adapter import items_of
 
     page = [
         PagePrimitive(
@@ -482,7 +482,7 @@ def test_a_half_pixel_line_lands_its_box_on_the_half_up_pixel() -> None:
     used for a coordinate. Python's `round` would give 12 and 14 (bankers), and a column's
     foot would then drift by a pixel on half the rows that state a half.
     """
-    from app.curated.flow.write import _pixel
+    from app.curated.flow.page_primitives import _pixel
 
     assert _pixel(12.5) == 13
     assert _pixel(13.5) == 14

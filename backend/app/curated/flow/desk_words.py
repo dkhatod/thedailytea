@@ -6,7 +6,7 @@ from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import SectionDef, Style
 
-from .errors import FlowError
+from .placement_errors import FlowError
 from .section_types import SECTION_MIXED
 
 

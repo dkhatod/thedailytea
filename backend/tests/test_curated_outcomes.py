@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from app.curated.dev.outcomes import EditionOutcome, print_outcomes, summarise
+from app.curated.probes.outcomes import EditionOutcome, print_outcomes, summarise
 
 DAY = date(2026, 11, 22)
 ONE, TWO, THREE = (str(uuid.uuid4()) for _ in range(3))

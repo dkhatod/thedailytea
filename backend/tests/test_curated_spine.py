@@ -26,8 +26,8 @@ from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.crown import CrownedFiller
+from app.curated.flow.page_templates import TEMPLATES, Band, Frame, Spine, Template, by_name
 from app.curated.flow.spine import SPINE_HOLE_PX, Measured
-from app.curated.flow.templates import TEMPLATES, Band, Frame, Spine, Template, by_name
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts
 
@@ -376,8 +376,8 @@ def test_the_corpus_pages_have_no_band_hole_over_the_limit() -> None:
     stands in.
     """
     from app.curated.critic.rhythm import score
-    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow import compose
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")

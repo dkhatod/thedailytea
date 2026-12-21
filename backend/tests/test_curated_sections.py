@@ -12,9 +12,9 @@ import pytest
 
 from app.curated.contracts.common import BlockKind
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.flow import sections
-from app.curated.flow.errors import FlowError
-from app.curated.flow.pieces import body_items
+from app.curated.flow import edition_sections
+from app.curated.flow.column_items import body_items
+from app.curated.flow.placement_errors import FlowError
 from app.curated.flow.section_types import Section, Sections
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -38,7 +38,7 @@ def build(edition: str = "reading") -> Sections:
     """The edition's sections in the a4 frame: 646 px of content, two 306 px columns."""
     style = load_style()
     frame = next(one for one in style.frames if one.frame_id == "a4")
-    return sections.build(
+    return edition_sections.build(
         style,
         _plan(edition),
         load_facts(),
@@ -59,7 +59,7 @@ def test_a_rundown_edition_builds_only_its_rundown() -> None:
     plan = next(e for e in load_editions() if e.edition_id.endswith("-rundown"))
     style = load_style()
     frame = next(one for one in style.frames if one.frame_id == "a4")
-    built = sections.build(
+    built = edition_sections.build(
         style,
         plan,
         load_facts(),
@@ -118,10 +118,10 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
     counts: the reader needs both the filled marks and the total, and they come from the
     episode's facts, never from a style (the owner's decision of 15 November).
     """
-    from app.curated.flow.block_layout import render
-    from app.curated.flow.blocks import BlockContext
-    from app.curated.flow.furniture.words import previously_words
-    from app.curated.flow.pieces import item_words
+    from app.curated.flow.block_parts import BlockContext
+    from app.curated.flow.column_items import item_words
+    from app.curated.flow.furniture.page_words import previously_words
+    from app.curated.flow.measure.block_layout import render
 
     facts = load_facts()
     episode = next(it for it in facts.values() if it.episode is not None and it.of is not None)
@@ -302,7 +302,7 @@ def test_a_section_that_has_no_rule_is_refused() -> None:
     """A style that cannot say where an item goes must fail, not guess a section."""
     style = load_style().model_copy(update={"section_rules": []})
     with pytest.raises(FlowError, match="section rule"):
-        sections.build(
+        edition_sections.build(
             style,
             _plan("reading"),
             load_facts(),
@@ -601,7 +601,7 @@ def test_a_body_picture_carries_its_source() -> None:
     fits the picture inside it (`object-fit: cover`), so the plan states the box and the url.
     """
     from app.curated.contracts.facts import BodyBlock
-    from app.curated.flow.write import item_primitives
+    from app.curated.flow.page_primitives import item_primitives
 
     style = load_style()
     facts = next(iter(load_facts().values()))

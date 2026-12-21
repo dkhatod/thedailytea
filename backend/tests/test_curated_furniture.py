@@ -22,10 +22,9 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
-from app.curated.flow.block_layout import height_of, render
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
-from app.curated.flow.errors import FlowError
+from app.curated.flow.column_items import length_label
 from app.curated.flow.furniture import (
     Panel,
     contents_page,
@@ -38,8 +37,9 @@ from app.curated.flow.furniture.contents import FOOT_AIR_PX
 from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import head, inset, print_box
-from app.curated.flow.furniture.words import edition_words, number_words
-from app.curated.flow.pieces import length_label
+from app.curated.flow.furniture.page_words import edition_words, number_words
+from app.curated.flow.measure.block_layout import height_of, render
+from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -266,7 +266,7 @@ def test_every_phone_cover_ends_above_its_folio() -> None:
     The fixtures, the four real days and the rundown fixture, which is the one that printed
     its rows and its statement on a page too short for them.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     style = load_style()
     facts = load_facts()
@@ -574,7 +574,7 @@ def test_each_furniture_block_heights_are_the_style_s_own() -> None:
         "rundown.groups": "To read 4 items",
     }
     for block in ("cover-head", "cover-lead", "cover-line", "cover-end", "contents-head"):
-        from app.curated.flow.blocks import BlockContext
+        from app.curated.flow.block_parts import BlockContext
 
         parts = render(style, block, BlockContext(values=ctx_values), FRAME.content_px, cuts)
         assert parts, block
@@ -621,7 +621,11 @@ def test_the_coming_up_rows_are_named_rundown_rows() -> None:
         entries = collect_more(
             plan, facts, plan.ledger, printed=frozenset(), spilled={}, style=STYLE
         )
-        page = more_pages(STYLE, plan, facts, entries, FRAME, CUTS)[-1]
+        more = more_pages(STYLE, plan, facts, entries, FRAME, CUTS)
+        page = more[-1] if plan.desks else _end_page(600, key)
+        hosts = [p for pg in more for p in pg.primitives]
+        if not plan.desks:
+            assert not any((p.group_id or "").startswith("rundown:ahead") for p in hosts), key
         named = {
             primitive.item_id
             for primitive in page.primitives
@@ -650,24 +654,20 @@ def test_a_coming_up_row_prints_its_date() -> None:
     facts[item_id] = facts[item_id].model_copy(
         update={"when": When(at=datetime(2026, 11, 20, tzinfo=UTC), kind="starts")}
     )
-    from app.curated.flow.furniture.more import more_pages
-    from app.curated.flow.more_entries import collect_more
-
-    entries = collect_more(plan, facts, plan.ledger, printed=frozenset(), spilled={}, style=style)
-    page = more_pages(style, plan, facts, entries, FRAME, cuts_for(style))[-1]
-    text = " ".join(line.text for part in page.primitives for line in part.lines)
+    panel = end_panel(style, plan, facts, cuts_for(style), FRAME, room_px=600)
+    text = " ".join(line.text for part in panel.primitives for line in part.lines)
     assert "2026-11-20" in text, text
 
 
 def test_the_pages_and_the_pour_read_one_item_s_words() -> None:
-    """One home for an item's slots: `pieces.item_words`, not a partial second copy beside it."""
-    from app.curated.flow import pieces
-    from app.curated.flow.furniture import contents, cover, end, words
+    """One home for an item's slots: `column_items.item_words`, not a partial second copy."""
+    from app.curated.flow import column_items
+    from app.curated.flow.furniture import contents, cover, end, page_words
 
-    assert cover.item_words is pieces.item_words
-    assert contents.item_words is pieces.item_words
-    assert end.item_words is pieces.item_words
-    assert not hasattr(words, "item_words"), "the furniture's own copy is gone"
+    assert cover.item_words is column_items.item_words
+    assert contents.item_words is column_items.item_words
+    assert end.item_words is column_items.item_words
+    assert not hasattr(page_words, "item_words"), "the furniture's own copy is gone"
 
 
 def test_the_page_inset_is_the_mockup_s_body_box() -> None:
@@ -1274,7 +1274,7 @@ def test_a_sitting_past_ninety_nine_minutes_still_prints(monkeypatch) -> None:
     DK0406 reached this when a desks tail returned no rows and a sitting's minutes ran to
     four figures: the date line is furniture, so a word it cannot spell must not stop a day.
     """
-    from app.curated.flow.furniture import words as word_module
+    from app.curated.flow.furniture import page_words as word_module
 
     plan = _plan("reading")
     monkeypatch.setitem(word_module.SITTING_MINUTES, "long", 1000)
@@ -1429,10 +1429,12 @@ def test_a_sections_cover_prints_each_pick_once(monkeypatch) -> None:
     facts = load_facts()
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     text = [line.text for one in page.primitives for line in one.lines]
+    # The pick's rung is the sheet's own list-row row (`row-title`), so the pin follows the page.
+    row_step = style.types["row-title"].size_px
     picks = [
         one
         for one in page.primitives
-        if one.type == "text" and one.group_id == "cover:cast" and (one.size_px or 0) == 24
+        if one.type == "text" and one.group_id == "cover:cast" and (one.size_px or 0) == row_step
     ]
     assert picks, "the sections cover prints no ranked picks"
     other = next(feature.item_id for feature in plan.features if feature.item_id != plan.lead)

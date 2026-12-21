@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 27
   (one front, one lead) and amendment 30 (one row language for claims)
-- **Related:** `docs/style-authoring.md` (the desk rows), `docs/composition.md` §5,
+- **Related:** `docs/style-authoring.md` (the desk rows), `docs/composition-engine.md`,
   ORDER.md C5, EXTENSIBILITY-GAPS G2–G5
 
 ## Context
@@ -66,7 +66,7 @@ the list had already printed.
   the five fields the same style is refused at load.
 - The 1 December cream continuation is fixed at its cause: a desk's sections carry its stock,
   so its slate and the pages after it print on the desk's ground.
-- `flow/desks.py`'s dead `watch_arrangement` and its four section-named arrangement constants
+- `flow/desk_format.py`'s dead `watch_arrangement` and its four section-named arrangement constants
   are deleted; `deskflow._spec` collapses into `desks.format_spec`.
 - The plan's `Page.section` for a composed desk is now the row's `section` (or the page's own),
   and a desk row with no `section` keeps the page's section — no style prints differently.

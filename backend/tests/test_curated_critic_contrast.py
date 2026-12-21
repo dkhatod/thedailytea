@@ -174,7 +174,7 @@ def test_text_contrast_skips_rules_pictures_and_marks() -> None:
 
 
 def test_text_contrast_reads_a_primitive_that_states_no_tone_as_ink() -> None:
-    """`flow/blocks.py` writes every text tone; a plan that omits one still reads as ink."""
+    """`flow/block_parts.py` writes every text tone; a plan that omits one still reads as ink."""
     bare = text(LEFT, TOP, tone="ink").model_copy(update={"tone": None})
     world = world_of([page(1, [bare])], palette=PAPER_PALETTE)
     assert contrast.text_contrast(world.context) == []

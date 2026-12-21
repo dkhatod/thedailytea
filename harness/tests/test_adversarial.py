@@ -105,7 +105,7 @@ def make_repo(tmp_path: Path, files: dict[str, str]) -> Path:
 
 def observer_env(tmp_path: Path) -> dict[str, str]:
     env = dict(os.environ)
-    env["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    env["VISIBILITY_HOME"] = str(tmp_path / "runs")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     for key in (
         "TDT_RUN_DIR",

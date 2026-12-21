@@ -25,7 +25,7 @@ from app.curated.contracts.board import (
     BoardPlan,
     BoardRules,
 )
-from app.curated.flow.board import band_height, band_widths, pack, pack_page
+from app.curated.flow.settle.pack_board import band_height, band_widths, pack, pack_page
 
 BOX = BoardBox(w=646, h=963)
 #: The block heights a caller measures for the widths a 646 px measure produces.
@@ -167,7 +167,7 @@ def test_the_page_fills_or_says_how_much_air_it_left() -> None:
     assert plan.bottom_px + int(air[0].params["px"]) == BOX.h  # type: ignore[call-overload]
 
 
-def test_the_rhythm_is_a_knob_and_moves_the_band_boundaries() -> None:
+def test_the_rhythm_is_a_parameter_and_moves_the_band_boundaries() -> None:
     """Change only the row: the bands cut somewhere else, and nothing in the engine moves."""
     entries = tuple(entry(index + 1, 1.1 + index * 0.12) for index in range(8))
     flat = pack_page(entries, BOX, BoardRules(band_targets=(200,)))

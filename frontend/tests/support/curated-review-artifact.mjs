@@ -93,7 +93,7 @@ export function buildInputManifest() {
 			product: filesUnder('backend/app/curated'),
 			fixtures: filesUnder('backend/tests/curated_fixture'),
 			contract: group([
-				'backend/app/curated/dev/review.py',
+				'backend/app/curated/probes/review.py',
 				'pyproject.toml',
 				'uv.lock',
 				'frontend/package.json',
@@ -144,7 +144,7 @@ export function validateArtifact({
 } = {}) {
 	if (!existsSync(outputManifestPath)) {
 		throw new Error(
-			`curated review artifact is missing: ${outputManifestPath}. Link harness-local/tmp/curated before the full gate (harness-local/agent-workflow/evidence/e2e-baseline/GATE-ENV.md).`
+			`curated review artifact is missing: ${outputManifestPath}. Link harness-local/tmp/curated before the full gate (harness-local/agent-workflow/scratch/e2e-baseline/GATE-ENV.md).`
 		);
 	}
 	const outputBytes = readFileSync(outputManifestPath);
@@ -207,7 +207,7 @@ export function prepareArtifact() {
 	rmSync(staging, { recursive: true, force: true });
 	mkdirSync(staging, { recursive: true });
 	try {
-		execFileSync('uv', ['run', 'python', '-m', 'app.curated.dev.review', '--out', staging], {
+		execFileSync('uv', ['run', 'python', '-m', 'app.curated.probes.review', '--out', staging], {
 			cwd: REPO,
 			stdio: 'inherit'
 		});

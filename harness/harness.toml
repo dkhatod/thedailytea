@@ -6,16 +6,484 @@ corpus = "harness/corpus"
 [domain_paths]
 # Display names for protected paths. The executable proof is per path.
 plugins     = ["backend/app/plugins/"]
-composition = ["backend/app/composition/"]
+curated     = ["backend/app/curated/"]
 api         = ["openapi.json"]
 schema      = ["backend/app/repositories/", "backend/migrations/"]
+
+[visibility]
+# Where python lives in this checkout, for the import graph in
+# `harness/bin/tdt_test_visibility/selector_closure.py` (the selector's reverse closure and
+# `make impact`). Both lists are facts about the *repository*, so they are data here and never
+# constants in that library: a library naming a product directory holds an edge with no import
+# statement, which no linter or type checker can see (`harness/tests/test_seam_paths.py`), and
+# `scripts/` was in two of its tuples until 21 Dec 2026.
+#
+# `path_roots` is every directory that is a `sys.path` root -- `backend/` for the app,
+# `harness/bin/` for the tool, `scripts/` because the scripts import each other by bare name,
+# `scripts/probes/` because the edition A/B rig adds its own directory to `sys.path` (so
+# `import engine_ab_compose` in a probe resolves the same way a gate's bare import does),
+# `harness/devx/` and `scripts/edition_reel/` because their tests add those directories to
+# `sys.path` (the same rule: `import worklog_lint`, `import loop`, `import pages`,
+# `import scenarios` resolve to their files), `harness/` for `harness.core.*`, `plugins/` for a
+# plugin installed by path, and `""` for a top-level module -- so a dotted import name can be
+# resolved to a file. `scan_roots` is every top-level directory that can hold an importer;
+# `frontend/` has no python module that can import a backend module, and `.venv` is never
+# walked. `harness/tests/test_visibility_impact.py` pins both lists, so a deletion or drift is a
+# red test and not a quietly emptier graph.
+path_roots = [
+  "backend/", "harness/bin/", "harness/", "scripts/", "scripts/probes/",
+  "harness/devx/", "scripts/edition_reel/", "plugins/", "",
+]
+scan_roots = ["backend", "harness", "scripts", "plugins"]
+
+# A file a test opens or launches by path -- a data file (`census.json`) or a python writer
+# (`census.py`) -- has no import statement naming it, so the import graph cannot attribute a
+# change to it and `scripts/impact.py` falls back to the whole suite. The edge is **declared**
+# here, one row per glob: `glob` matches the whole repo-relative path (`Path.full_match`, as
+# `selector_closure.LoadSite.glob` does), `tests` are the test files that consume it, and `why`
+# says why the edge is a declaration. `selector_closure.data_edges` is the one owner of reading
+# these rows, `scripts/impact.py` adds the `declared` rung, and
+# `scripts/tests/test_blind_inventory.py` fails if a row names a missing test or a glob matching
+# no tracked file (or if a new blind python file is neither declared nor pinned).
+[[visibility.data_edges]]
+glob = "backend/app/core/matte_worker.py"
+tests = [
+  "backend/tests/test_matte_process.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "launched as `python -m app.core.matte_worker` by app/core/matte_process.py; no import statement names the child entry point, and the child-process tests drive it"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census_page_tools.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+]
+why = "imported by evidence/projection/census.py, which the test launches by argv; evidence/ is outside the scan roots so no static importer reaches it"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "scripts/tests/test_projection_census_consumers.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "the test launches evidence/projection/census.py by argv; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census_classes*.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "the CLASSES table split out of evidence/projection/census.py; test_projection_census re-derives every class"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census.json"
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "scripts/tests/test_view.py",
+]
+why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census_classes.py"
+tests = [
+  "scripts/tests/test_census_classes.py",
+]
+why = "imported by evidence/projection/census.py after a sys.path insert (evidence/projection is no package); test_census_classes.py reads the map directly"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census_classes_different.py"
+tests = [
+  "scripts/tests/test_census_classes.py",
+  "scripts/tests/test_projection_census.py",
+]
+why = "the `different` rows of CLASSES split from census_classes.py; imported by it after a sys.path insert (evidence/projection is no package), read by test_census_classes.py and re-derived through census.py by test_projection_census.py"
+
+[[visibility.data_edges]]
+glob = "backend/vulture_whitelist.py"
+tests = [
+  "scripts/tests/test_vulture_ratchet.py",
+  "scripts/tests/test_static_argv_parity.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the vulture ratchet passes the whitelist on vulture's argv (scripts/vulture_ratchet.py and the Makefile); test_vulture_ratchet pins that argv, test_primitive_duplication reads it, and no pytest imports the file"
+
+[[visibility.data_edges]]
+glob = "scripts/brief_check.py"
+tests = [
+  "scripts/tests/test_brief_check.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/check_doc_freshness.py"
+tests = [
+  "scripts/tests/test_check_doc_freshness.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/check_doc_headings.py"
+tests = [
+  "scripts/tests/test_check_doc_headings.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/repo_search.py"
+tests = [
+  "scripts/tests/test_repo_search.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/review_verdict.py"
+tests = [
+  "scripts/tests/test_review_verdict.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test drives its CLI through subprocess argv; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/seam_impact.py"
+tests = [
+  "harness/tests/test_seam_impact.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test drives its CLI through subprocess argv; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/setup.py"
+tests = [
+  "backend/tests/test_setup.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by path and driven as a subprocess in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/gen_schema_doc.py"
+tests = [
+  "scripts/tests/test_gen_schema_doc.py",
+  "scripts/tests/test_blind_inventory.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/gen_page_roles.py"
+tests = [
+  "backend/tests/test_page_role_contract.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test runs `scripts/gen_page_roles.py --check` as a subprocess"
+
+[[visibility.data_edges]]
+glob = "scripts/pytest_counts.py"
+tests = [
+  "scripts/tests/test_tests_cmd.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test runs it through proc_run argv; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/export_faces.py"
+tests = [
+  "backend/tests/test_curated_faces.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/export_tokens.py"
+tests = [
+  "backend/tests/test_curated_tokens.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/instance_curated_fonts.py"
+tests = [
+  "backend/tests/test_curated_native_face.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/migrate.py"
+tests = [
+  "backend/tests/test_migrate.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test runs it as a subprocess (`--help`, `--check`); no import statement names it"
+
+[[visibility.data_edges]]
+glob = "scripts/view.py"
+tests = [
+  "scripts/tests/test_projection_quotes.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+]
+why = "both read view.py's source text with a regex (full_budget_bytes=), not import it: the census budget quote moved and the import closure never saw them"
+
+[[visibility.data_edges]]
+glob = "harness/bin/harness.py"
+tests = [
+  "harness/tests/test_friction.py",
+  "harness/tests/test_gate.py",
+  "harness/tests/test_gate_git.py",
+  "harness/tests/test_p8_toy.py",
+  "harness/tests/test_public_cli.py",
+  "harness/tests/test_seams_receipt.py",
+  "harness/tests/test_scrub.py",
+  "harness/tests/test_scrub_reserved.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "the CLI entry point tests spawn as a child (two through scrub_support.run); no import names it"
+
+[[visibility.data_edges]]
+glob = "harness/tests/fixtures/p8-toy/*.py"
+tests = [
+  "harness/tests/test_p8_toy.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the test copies the toy fixture and runs app.py and check.py as children"
+
+[[visibility.data_edges]]
+glob = "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py"
+tests = [
+  "backend/tests/test_migration_substack.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "loaded by spec_from_file_location; deferred so alembic never walks it"
+
+[[visibility.data_edges]]
+glob = "backend/migrations/versions/*.py"
+tests = [
+  "backend/tests/test_migration_graph.py",
+  "backend/tests/test_migration_curated_default.py",
+  "backend/tests/test_migration_curated_page_plans.py",
+  "backend/tests/test_migration_edition_status.py",
+  "backend/tests/test_migration_reader_depth.py",
+  "backend/tests/test_migration_source_names.py",
+  "backend/tests/test_retention.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "alembic loads a version file by filename, not by import; the graph test walks every revision and the migration DB tests apply head"
+
+[[visibility.data_edges]]
+glob = "backend/migrations/env.py"
+tests = [
+  "backend/tests/test_migration_curated_default.py",
+  "backend/tests/test_migration_curated_page_plans.py",
+  "backend/tests/test_migration_edition_status.py",
+  "backend/tests/test_migration_reader_depth.py",
+  "backend/tests/test_migration_source_names.py",
+  "backend/tests/test_migrate.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
+
+
+# all_events: the host opens plugins/all_events/all_events/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/all_events/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_all_events.py",
+  "backend/tests/test_plugin_all_events_live.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the all_events plugin itself"
+
+# anilist: the host opens plugins/anilist/anilist/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/anilist/**"
+tests = [
+  "backend/tests/test_anilist_art_fields.py",
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_anilist.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the anilist plugin itself"
+
+# google_news: the host opens plugins/google_news/google_news/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/google_news/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_google_news_topic_desks.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_google_news.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the google_news plugin itself"
+
+# rss: the host opens plugins/rss/rss/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/rss/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_parse_offload.py",
+  "backend/tests/test_plugin_rss.py",
+  "backend/tests/test_plugin_rss_paging.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the rss plugin itself"
+
+# spotify: the host opens plugins/spotify/spotify/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/spotify/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_spotify.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the spotify plugin itself"
+
+# substack: the host opens plugins/substack/substack/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/substack/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_parse_offload.py",
+  "backend/tests/test_plugin_substack.py",
+  "backend/tests/test_plugin_substack_archive.py",
+  "backend/tests/test_plugin_substack_login.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the substack plugin itself"
+
+# web_recipe: the host opens plugins/web_recipe/web_recipe/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/web_recipe/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_web_recipe.py",
+  "backend/tests/test_plugin_web_recipe_shape.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_recipes_api_db.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the web_recipe plugin itself"
+
+# youtube: the host opens plugins/youtube/youtube/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/youtube/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_source_name.py",
+  "backend/tests/test_plugin_youtube.py",
+  "backend/tests/test_plugin_youtube_owed.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_youtube_channel_cache.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the youtube plugin itself"
+
+[[visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/secretdemo/**"
+tests = [
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
+
+# workflow_eval: the process eval CLI. Its own test drives it through subprocess argv (the script
+# has no importer), so it is declared -> the test that runs it and the two whole-tree sweeps.
+[[visibility.data_edges]]
+glob = "scripts/workflow_eval.py"
+tests = [
+  "scripts/tests/test_workflow_eval.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test drives its CLI through subprocess argv; no import statement names it"
+
+# settle/arrange is reached through the `settle` package attribute (`from . import settle`, then
+# `settle.arrange.*` in flow/book.py and the walk tests); the subpackage __init__ loads its modules
+# lazily so cross-role import order cannot cycle, so no static import statement names this file.
+[[visibility.data_edges]]
+glob = "backend/app/curated/flow/settle/arrange.py"
+tests = [
+  "backend/tests/test_curated_book.py",
+  "backend/tests/test_curated_compose_settle.py",
+  "backend/tests/test_curated_crown.py",
+  "backend/tests/test_curated_j5_judge.py",
+]
+why = "loaded through the settle package attribute (settle.arrange) by flow/book.py and the walk tests; the lazy subpackage __init__ has no static import statement naming it"
+
+# probes/rhythm: a dev measure CLI (`python -m app.curated.probes.rhythm_report`) that scripts/measure.py
+# reads to name the `spreads` reporter; no import statement names it, and test_measure asserts the
+# row's path and command from the tree.
+[[visibility.data_edges]]
+glob = "backend/app/curated/probes/rhythm_report.py"
+tests = [
+  "scripts/tests/test_measure.py",
+]
+why = "scripts/measure.py reads its source to name the spreads reporter; scripts/tests/test_measure.py asserts that row, and no import statement names the CLI"
 
 [seam_warn]
 enabled = true
 warn_paths = [
   "backend/app/plugins/",
   "backend/app/repositories/",
-  "backend/app/composition/",
+  "backend/app/curated/",
   "backend/migrations/",
   "openapi.json",
 ]
@@ -31,7 +499,10 @@ warn_paths = [
   "uv run lint-imports",
   "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10",
 ]
-"backend/app/composition/" = ["uv run pytest backend/tests/test_composition_pipeline.py -q --durations=10"]
+"backend/app/curated/" = [
+  "uv run lint-imports",
+  "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q --durations=10",
+]
 "backend/migrations/"      = ["uv run pytest backend/tests/test_migration_graph.py -q --durations=10"]
 "openapi.json"             = ["uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"]
 
@@ -39,6 +510,49 @@ warn_paths = [
 # Destination for `gated` and `spec` doc triggers.
 dir      = "docs/adr"
 template = "docs/adr/TEMPLATE.md"
+
+[capacity]
+# CPU admission for heavy runs: `harness/core/capacity.py`, wired into `scripts/memguard.sh` (the
+# one place every suite, compose and `observe run` already passes through). The scarce resource is
+# CPU, not RAM -- on 13-14 Dec eight or nine lanes put load 31-33 on 18 cores and slowed the
+# owner's own work, while the 2.3 GB peaks never hurt anyone -- so `ram_mb` stays a per-run guard
+# and these numbers govern admission. Every one is a rung the owner turns; none is a constant in
+# the code, and `make capacity-report` prices the command classes these rungs are set against.
+cpu_budget    = 5      # owner rung 18 Dec: "we can up cpu to 5"; cores the fleet may hold at once
+wait_s        = 900    # queue rather than refuse, then name the holders and exit unknown (75)
+max_njobs     = 2      # `pytest -n` above this is capped, printed, and recorded as what ran
+nice          = 10     # a suite never outranks the owner's editor or build
+gate_slots    = 1      # a merge gate's own rung, so it never queues behind a lane's suite
+gate_priority = ["verdict", "static_delta", "verify-docs"]
+ram_mb        = 6000   # one run's hard cap (memguard kills at it)
+reserve_mb    = 2000   # never allocated: the owner's own work and the OS
+# load_ceiling = 6.3   # 0.35 x nproc. SHIPPED OFF, and that is a measurement: on 14 Dec this
+#                      machine ran load1 31.13 at 18 cores, so an absolute ceiling would have
+#                      refused every guarded run, and a queue that refuses everything is deleted
+#                      by its own kill criterion. Turn it on when the fleet you run is the load
+#                      you see; the line it prints names both blockers when it does.
+#
+# The rung this machine is on when nothing else says otherwise. `harness/core/capacity_profile.py`
+# selects `TDTOBS_PROFILE` > `CI` > the owner-hold file (`~/.tdt/owner-active`) > this key, and the
+# root `conftest.py` clamps `pytest -n` (auto, logical or an explicit 18) at the chosen profile's
+# `max_njobs` -- printed once, width only. Defaulted to the rung that protects a person at the
+# keyboard: a rebooted machine or a relaunched lane must not widen the fleet by saying nothing.
+profile       = "laptop-shared"
+
+[profile.laptop-shared]
+# A human is using this machine. One lane, two workers, and the clamp is the *source* rather than
+# `memguard.sh` alone: a lane that types `uv run pytest -n auto` gets 2, not one per core.
+max_njobs = 2
+
+[profile.laptop-solo]
+# The owner is away and the machine is a workshop. Reached by naming it (`TDTOBS_PROFILE=laptop-solo`).
+max_njobs = 4
+
+[profile.ci]
+# A runner with no owner to protect: this table names NO width, and that is how `ci` says "leave
+# `pytest -n` alone". An absent key is the mechanism, not an omission -- spelling `max_njobs = 2`
+# here would turn the one rung that must not clamp into a clamp, and the receipt would be right
+# about a run that CI does not want.
 
 [doc_triggers]
 [[doc_triggers.rule]]
@@ -52,7 +566,7 @@ tier  = "auto"
 note  = "Migration digest regenerates. Schema *decision*? Draft an ADR in docs/adr/."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/composition/", "backend/app/rankers/"]
+paths = ["backend/app/rankers/"]
 tier  = "gated"
 note  = "New reason code or ranker → contract test + reason-code appendix. Draft an ADR."
 
@@ -62,7 +576,7 @@ tier  = "gated"
 note  = "The curated engine's contracts (ADR-0088). A shape change → raise the schema version and amend the ADR."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/features/", "backend/app/decision/"]
+paths = ["backend/app/features/"]
 tier  = "spec"
 note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."
 
@@ -77,7 +591,7 @@ tier  = "gated"
 note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema change → ADR."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/core/layout/", "frontend/src/lib/renderers/"]
+paths = ["frontend/src/lib/renderers/"]
 tier  = "gated"
 note  = "Layout or renderer contract. Review docs/composition-engine.md for the writer and reader contracts."
 

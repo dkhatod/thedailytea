@@ -1,5 +1,7 @@
 # ADR-0088 amendment 16: one judge of the edition's shape
 
+**TL;DR:** one judge of the edition shape; this draft is proposed, not merged.
+
 - **Status:** tracked draft, proposed to the owner; **not merged**. Gated tier: the owner merges
   it with the code. It supersedes the untracked
   `harness-local/agent-workflow/evidence/one-judge/ADR-0088-amendment-16-DRAFT.md` in the main
@@ -8,7 +10,7 @@
 - **Deciders:** the owner (rulings cited below); proposal by the ONE JUDGE design lane
 - **Related:** ADR-0088 and amendments 10, 11, 15;
   `harness-local/agent-workflow/evidence/composition-audit/DECISIONS.md` rows #1, #7, #8, #15, #17;
-  `docs/curated-edition-design.md` §2, §7.1, §15; `flow/arrange.py`, `critic/rhythm.py`;
+  `docs/curated-edition-design.md` §2, §7.1, §15; `flow/settle/arrange.py`, `critic/rhythm.py`;
   `harness-local/agent-workflow/art-exploration-method.md` §12.
 - **Merge order:** after amendment 15. The J5 build carries this tracked draft with its code;
   the owner accepts or amends it before merge.
@@ -24,7 +26,7 @@ FormRoute form is an existing layout and that the critic becomes the one judge o
 template, form, cover and sequence.
 
 A fifth fact constrains the mechanism: form marks are stamped on plan primitives **after** the
-arrangement search (`flow/form_marks.py:136-152`, `services/curated_compose.py:258`). At this
+arrangement search (`flow/compile_form_marks.py:136-152`, `services/curated_compose.py:258`). At this
 base a form does not change the composed boxes, so today's rhythm score cannot tell two forms
 apart. A design that merely tries two forms and calls the existing judge would keep the first
 form every time.
@@ -38,7 +40,7 @@ form every time.
    incumbent and kept only on a strict rank improvement; no product of dimensions is composed.
 
 2. **Admissible sets with reasons.** `editor/route.py::select_routes`,
-   `editor/order.py::eligible_leads`, `editor/plan.py::make_plan_set` and
+   `editor/edition_plan.py::eligible_leads`, `editor/plan_set.py::make_plan_set` and
    `flow/furniture/covers.py::covers_for` emit every choice their existing rules allow, each with
    `{kind, code, params}` reasons. The first-match functions remain wrappers for callers that
    need one answer. A new reason code gains a sentence in the style's `words.json` and a
@@ -51,7 +53,7 @@ form every time.
 
 4. **The cover is judged by cover checks, not by body checks.** The front-matter spread stays
    exempt from rhythm's dominance and fill rules, because a designed cover keeps air by intent
-   (`critic/rhythm.py:154,426`; design §15 "Known limits"). `critic/cover.py` reads the cover
+   (`critic/rhythm.py:154,426`; design §15 "Known limits"). `critic/cover_reading.py` reads the cover
    primitives and findings on the composed plan: the composer stated the layout and lead, one
    lead primitive dominates the cover (or the cover is a rundown), and the cover's picture is not
    printed again in the body. Air is never failed.
@@ -62,13 +64,13 @@ form every time.
    params, never a failure that throws away a passing spread.
 
 6. **One rank, fixed order.** The existing keys keep their positions. `critic/rhythm.py::score`
-   appends form, cover and minus sequence cost; `flow/arrange.py::_rank` still inserts the
+   appends form, cover and minus sequence cost; `flow/candidate_walk.py::rank` still inserts the
    edition's cost second. Rank: pass share → cost → entry → clarity → cast → holes → zigzags →
    counterpoint → form → cover → sequence. No clearer page is bought with a looser one
    (design §15:1083-1084). The winner reason names the runner-up and the rank key that decided.
 
 7. **Form marks reach the judge.** The candidate's form marks are applied to its plan before it
-   is scored. `critic/form.py` reads one monumental, one crossing when called for, one resolved
+   is scored. `critic/form_reading.py` reads one monumental, one crossing when called for, one resolved
    fill or stated fallback, and one kicker. The five capabilities keep their one editor
    authority (amendment 15); the critic measures the printed record and does not choose a form
    element.
@@ -139,4 +141,4 @@ form every time.
 - `harness/harness.toml:101,103-106` (gated tier; new reason codes need a contract test).
 - `harness-local/agent-workflow/evidence/one-judge/DESIGN.md` (typed interfaces, falsifiers, cost,
   build lanes, decisions awaiting approval).
-- `docs/composition.md` (reasons are `{kind, code, params}`, never prose).
+- `docs/composition-engine.md` (reasons are `{kind, code, params}`, never prose).

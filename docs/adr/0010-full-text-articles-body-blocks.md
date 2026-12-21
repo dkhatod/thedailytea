@@ -5,7 +5,7 @@
 - **Deciders:** dkatod (design: dkatod + AI agent)
 - **Related:** issue #30, issue #18 (reader, in flight), issue #10, issue #24,
   issue #33 (feed full-content checker, follow-up), ADR-0009,
-  docs/plugins.md §2-3, docs/composition.md, docs/auth-and-api.md §4,
+  docs/plugins.md §2-3, docs/composition-engine.md, docs/auth-and-api.md §4,
   docs/data-model.md §5-8
 
 ## Context

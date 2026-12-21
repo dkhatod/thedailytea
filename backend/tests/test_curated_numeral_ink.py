@@ -252,7 +252,7 @@ def test_every_printed_numeral_and_masthead_shows_ink_on_a_stock_page() -> None:
     palette colour clears 3:1 against the page's stock.
     """
     from app.curated.contracts.common import contrast_ratio
-    from app.curated.flow.plan import palette_for_look
+    from app.curated.flow.plan_assemble import palette_for_look
     from tests.test_curated_anime_look import _compose
 
     look = STYLE.look("watch")
@@ -321,10 +321,21 @@ def test_the_diptych_masthead_is_a_sibling_of_the_plate_row() -> None:
             Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/blocks.json"
         ).read_text()
     )
+    # The shape was redrawn since this pin was written (981fb02c): the plates now stand
+    # in the `group` region's first row, each plate's layer holding its picture and its
+    # native spine. The rule itself is unchanged and is what is pinned here: the flag
+    # is a direct region beside the plates, never a word inside a plate's layer.
     shape = blocks["blocks"]["watch.diptych"]["primitives"][0]
-    figure = next(one for one in shape["children"] if one["id"] == "figure")
-    kinds = [one["type"] for one in figure["children"]]
-    assert kinds == ["row", "layer"], kinds
-    for half in figure["children"][0]["children"]:
-        for child in half["children"]:
-            assert child["type"] == "picture", f"a plate's layer holds a {child['type']}"
+    regions = {one.get("id"): one for one in shape["children"]}
+    assert "head" in regions and "group" in regions, regions.keys()
+
+    def walk(node: dict, inside_layer: bool = False):  # type: ignore[no-untyped-def]
+        yield node
+        if node.get("style") == "diptych.flag":
+            assert not inside_layer, "the masthead stands inside a plate's layer"
+        for child in node.get("children", []):
+            yield from walk(child, inside_layer or node.get("type") == "layer")
+
+    flags = [node for node in walk(regions["head"]) if node.get("style") == "diptych.flag"]
+    assert len(flags) == 1, flags
+    list(walk(regions["group"]))  # every plate layer: no flag inside, checked while walking

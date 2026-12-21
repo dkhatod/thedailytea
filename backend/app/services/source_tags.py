@@ -2,10 +2,10 @@
 
 The owner approved default origin and kind tags, and approved converting a
 custom tag that collides with a kind word into a renameable source label
-(ADR-0052). A change like that can alter what a stored section selects, so it
-runs behind a deterministic, per-user report. This module computes the report's
-per-source half. It is pure: the caller supplies the sources and the kinds each
-plugin declares. It reads nothing and writes nothing.
+(ADR-0088 am.30, `docs/composition-engine.md`). A change like that can alter what a
+stored section selects, so it runs behind a deterministic, per-user report. This module
+computes the report's per-source half. It is pure: the caller supplies the sources and
+the kinds each plugin declares. It reads nothing and writes nothing.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from app.composition.kinds import KIND_WORDS
+from app.core.item_kinds import KIND_WORDS
 
 # A converted label keeps the reader's word where possible, so a section that
 # used it still finds the source. This suffix marks the label as the reader's.

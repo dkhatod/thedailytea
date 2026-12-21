@@ -16,7 +16,7 @@ import pytest
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.dev.skeleton import FIXTURE, build_fixture, write_fixture
+from app.curated.probes.skeleton import FIXTURE, build_fixture, write_fixture
 from app.curated.typeset import MetricsError
 
 
@@ -50,7 +50,7 @@ def test_the_historical_v1_fixture_remains_readable() -> None:
 
 def test_the_committed_fixture_exists() -> None:
     """The route has a file to read; a missing fixture is the route's 500, not a 404."""
-    assert FIXTURE.is_file(), f"run `uv run python -m app.curated.dev.skeleton` (wrote {FIXTURE})"
+    assert FIXTURE.is_file(), "run `uv run python -m app.curated.probes.skeleton`"
 
 
 def test_the_command_refuses_a_cut_with_no_table(tmp_path: Path) -> None:

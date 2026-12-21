@@ -1,0 +1,21 @@
+{
+  "schema": "tdt.curated_desk_paper_truth_pictures.v1",
+  "day": "fullstory-2026-11-16",
+  "served": [],
+  "withheld": [
+    "https://cdn.arstechnica.net/wp-content/uploads/2026/11/MB-ADAS-day-1-of-5.jpg",
+    "https://cdn.arstechnica.net/wp-content/uploads/2026/11/MB-ADAS-day-3-of-5-1440x1080.jpg",
+    "https://i1.ytimg.com/vi/Hvs8vP0HeDM/maxresdefault.jpg",
+    "https://i1.ytimg.com/vi/Hvs8vP0HeDM/sddefault.jpg",
+    "https://i1.ytimg.com/vi/Lt8w1KVrBoI/mqdefault.jpg",
+    "https://i4.ytimg.com/vi/oDl0s5lcsc8/mqdefault.jpg",
+    "https://iter.ca/ubo-epicker.png",
+    "https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/268757_2026_gift_guides_UNDER_25_CVirginia_UNDER-100.jpg?quality=90&strip=all&crop=0.0058823529411782%2C0%2C99.988235294118%2C100&w=2400",
+    "https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304497345.jpg?quality=90&strip=all&crop=16.65%2C0%2C66.7%2C100&w=2400",
+    "https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304529219.jpg?quality=90&strip=all&crop=0.0043546420484191%2C0%2C99.991290715903%2C100&w=2400",
+    "https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305012177.jpg?quality=90&strip=all&crop=0%2C0%2C100%2C100&w=2400",
+    "https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305020762.jpg?quality=90&strip=all&crop=0%2C0.59288537549407%2C100%2C98.814229249012&w=2400",
+    "https://s2.dev/blog/dns-server-traffic.png",
+    "https://xenaproject.wordpress.com/wp-content/uploads/2018/10/cropped-light2.png"
+  ]
+}

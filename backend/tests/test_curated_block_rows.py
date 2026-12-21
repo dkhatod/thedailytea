@@ -31,8 +31,8 @@ from app.curated.contracts.block_rows import (
 )
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
-from app.curated.flow.errors import FlowError
+from app.curated.editor.edition_plan import make_plan
+from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, facts
 
@@ -119,6 +119,6 @@ def test_a_refused_style_raises_under_strict_and_is_stated_in_the_nightly() -> N
 
 
 def test_the_check_reads_the_data_so_a_row_change_changes_the_answer() -> None:
-    """The knob: change only the style's data and the outcome changes, with no code."""
+    """The parameter: change only the style's data and the outcome changes, with no code."""
     assert check(_style_with("cell-title", _rule("paper"))) != ()
     assert check(_style_with("cell-title", _rule("head"))) == ()

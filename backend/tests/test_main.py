@@ -31,12 +31,12 @@ VALID_KEY = "k" * 32
 
 
 def make_settings(**overrides: object) -> Settings:
-    base: dict = {"database_url": DEAD_URL, "secrets_key": VALID_KEY}
+    base: dict = {"database_url": DEAD_URL, "secrets_key": VALID_KEY, "telemetry": False}
     base.update(overrides)
     return Settings(**base)
 
 
-@pytest.fixture()
+@pytest.fixture()  # Local, not `api`: a sync TestClient over a settings-only app, no database.
 def client() -> Iterator[TestClient]:
     from app.main import create_app
 

@@ -15,9 +15,9 @@ from dataclasses import replace
 import pytest
 
 from app.curated.contracts.editorial import LedgerNumber, format_minutes
-from app.curated.flow import desks as desk_flow
+from app.curated.flow import desk_format as desk_flow
 from app.curated.flow.book import cuts_for
-from app.curated.flow.desks import format_name
+from app.curated.flow.desk_format import format_name
 from app.curated.flow.furniture.contents import FOOT_AIR_PX, contents_pages
 from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
@@ -219,7 +219,7 @@ def test_a_desk_with_zero_printed_minutes_has_no_bare_min_unit(frame_id: str) ->
     """AD cover3 auto-reject: a unit without a value prints no unit.
 
     Scoped Merge5 exception (OakNova, 24 Nov): the one owner of the contents row's
-    duration string, `flow.desks.detail`, drops the minutes segment when the printed
+    duration string, `flow.desk_format.detail`, drops the minutes segment when the printed
     figure rounds below a quarter minute. Both frames compose p02, so the reader never
     sees `Briefing · 9 stories · min`.
     """
@@ -298,7 +298,7 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
 
 
 def _live_days():
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")

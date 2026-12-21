@@ -1,7 +1,7 @@
 /**
  * Reading the review bundles off disk, for the development route only (DK0375).
  *
- * `uv run python -m app.curated.dev.review` writes every bundle — the seven fixture
+ * `uv run python -m app.curated.probes.review` writes every bundle — the seven fixture
  * editions and, when it is here, each private corpus day — into
  * `harness-local/review/`, with one index naming them all. Nothing is committed: a
  * minimal bundle carries real sources' text.
@@ -32,7 +32,7 @@ export function bundleSource(): string {
 }
 
 /** The state the station is in when nothing has been built yet: one command, one path. */
-export const EMPTY_HINT = 'uv run python -m app.curated.dev.review';
+export const EMPTY_HINT = 'uv run python -m app.curated.probes.review';
 
 /** An edition id, never a path: the directory is the station's own. */
 export function isEditionId(name: string): boolean {

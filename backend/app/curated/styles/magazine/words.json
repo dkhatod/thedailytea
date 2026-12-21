@@ -235,7 +235,6 @@
   "score.character.one_source.no": "Many sources carry it",
   "score.character.lead_tone.unmeasured": "Tone not yet measured",
   "form.commerce": "Deals",
-  "inside.elsewhere": "Elsewhere in the paper",
   "watch.episode.one": "Ep {episode:02d}",
   "watch.episode.range": "Ep {first:02d}–{last:02d}",
   "watch.when": "{weekday} {day:02d} {month} · {hour:02d}:{minute:02d}",
@@ -308,6 +307,8 @@
   "more.row.title_max_lines": "4",
   "flow.min_text_px": "150",
   "pour.fill_floor": "0.25",
+  "pour.max_trailing_slack_px": "220",
+  "page.slack_max_share": "0.25",
   "desk.detail.boards": "{n} to make · {minutes} min{in_more}",
   "coverage.ledger": "From {first} · Also {rest}{more}",
   "coverage.ledger_alone": "Filed by {first}",
@@ -327,6 +328,10 @@
   "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}"
  },
  "reason_text": {
+  "page.part": {
+   "says": "Section {desk} prints style part {part} on page frame {frame} for item {item}.",
+   "control": "The section row's page_parts."
+  },
   "cover.lead_refused": {
    "says": "The style's cover row does not admit desk {desk}, so story {item} does not lead the front.",
    "control": "The desk is named in cover.lead_desks."
@@ -703,6 +708,10 @@
    "says": "Layout {name} from the {family} family matched the day's {match} rule.",
    "control": "The layout cannot draw this day."
   },
+  "layout.cover.type_led": {
+   "says": "The front is set in type: the lead at {step} px, {bands} band of air ({band_px} px deep), and the standfirst is {deck}.",
+   "control": "Whether the lead's picture can be served."
+  },
   "layout.judge_comparison": {
    "says": "The judge chose {winner} over {runner_up}: its {key} was {winner_value} against {runner_value}.",
    "control": "The runner-up won or the key tied."
@@ -857,7 +866,7 @@
   },
   "fact.absent": {
    "says": "{versions} stored version(s) of {source} predate the field {field} (before {version_predates}), so the paper states no {field} for them.",
-   "control": "The rows in facts/predates.json decide which fields a night re-fetches, and the export states what is still absent in export-status.json."
+   "control": "The rows in facts/predates.json decide which fields a night re-fetches, so a field that stays absent is one the source never answered for."
   },
   "art": {
    "says": "Its picture is cut from its ground at {px} px, so the page can print the figure.",
@@ -930,6 +939,22 @@
   "topic.look_house": {
    "says": "No room is stated for {topic}: this page prints in the house Look.",
    "control": "Layout"
+  },
+  "critic.badness_floor": {
+   "says": "The settled paper costs {badness} badness, over the style's floor of {floor}, so the settle kept the paper it already had.",
+   "control": "The style's fit.badness_floor, or the page's findings."
+  },
+  "critic.measure_off": {
+   "says": "A body column sets {cpl} characters a line, outside the {floor}-{ceil} the page reads comfortably ({column_px} px wide).",
+   "control": "The column width or the body size."
+  },
+  "critic.axis_score": {
+   "says": "On the {axis} axis a {source} judge marked this page {score} of 5.",
+   "control": "The rubric in docs/art-direction.md, and the panel's mark."
+  },
+  "critic.variety_distance": {
+   "says": "This edition stands {distance} from the previous one ({parts}); 0 is the same paper, 1 fully apart.",
+   "control": "The page shapes and sections the paper prints."
   }
  },
  "options": [

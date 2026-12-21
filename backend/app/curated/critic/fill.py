@@ -32,7 +32,7 @@ from .geometry import (
     page_content,
 )
 from .piece import Block
-from .rules.base import Context, RuleRow, _row
+from .rules.rule_finding import Context, RuleRow, _row
 
 #: The share of a page's body box a column must fill to count as full (`FILL_SHARE`), and
 #: how many body lines the deepest empty band may be. The owner's numbers, 16 November: "a

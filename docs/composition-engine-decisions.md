@@ -1,3 +1,8 @@
+---
+governs: backend/app/curated/editor/ backend/app/curated/contracts/breaks.py backend/app/curated/facts/body_text.py backend/app/services/curated_compose.py
+verified: 2026-12-20
+---
+
 # Composition decisions: inputs, stories, cuts and pictures
 
 | | |
@@ -28,9 +33,11 @@ gates or the budget (`curated/editor/treatment.py`, `curated/editor/select.py`).
 
 The five editorial signals are favourite, continuity, rarity, freshness and sitting fit
 (`curated/editor/signals.py`). Style rows price them; a signal without the fact needed for its reason
-cannot claim it. Feature selection, the lead and page form are distinct: for example, picture capacity
-can affect lead ordering (`curated/editor/order.py`), even though it is not one of the five feature
-signals. Source and kind penalties encourage variety; they are not a guarantee of it.
+cannot claim it. Feature selection, the lead and page form are distinct: the lead's rank is the editor's weight
+alone (`curated/editor/lead.py`, re-exported by `order.py`), and a plate chooses the form the page
+draws, never admits or demotes a candidate (ADR-0123 decision 3) — picture capacity is recorded
+beside the rank as a form fact, and is not one of the five feature signals. Source and kind
+penalties encourage variety; they are not a guarantee of it.
 
 ## Duplicate, story, desk and pairing are different relationships
 
@@ -46,6 +53,10 @@ The story matcher uses weighted title/deck tokens and pool document frequency. C
 the principal directly; matching a member alone does not extend the group. It is not an embedding
 model and can miss paraphrases. The desk-plan integration is in `curated/editor/desk_plan.py`. See
 `backend/tests/test_curated_stories.py` for examples, not a production accuracy guarantee.
+
+Under [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md) (#129)
+a story is not a second home: no cross-source story/event synthesis is added in this PR, and
+continuations are typed labelled pointers, not another selection.
 
 ## How an article ends
 
@@ -64,8 +75,8 @@ prefix; column and page flow place that prefix. An article can span pages before
    end outside the editor's offered list when settling page constraints. Do not assume every settled
    end has all the editor's preferred signals.
 5. `curated/flow/cut_trace.py` records the printed body and reasons. The first frame supplies ending
-   decisions to later frames; each frame has its own layout. A More continuation is an offer subject to
-   More's selection, not a guarantee of a boundary-aware jump in the article reader.
+   decisions to later frames; each frame has its own layout. A More continuation is a typed pointer,
+   not a second home; the article reader does not promise a boundary-aware jump.
 
 The active style owns the policy values; read `curated/styles/magazine/rules.json` rather than an older
 ADR for current numbers. The accepted ADRs explain the design, but the settle code is the authority for
@@ -75,7 +86,7 @@ the current fallback.
 
 The picture path is not a single model or a required sequence for every item:
 
-- Source adapters state available pictures and renditions. `curated/facts/renditions.py` and
+- Source adapters state available pictures and renditions. `curated/facts/picture_sizes.py` and
   `curated/flow/picture_width.py` help choose a file that can hold the requested placement.
 - `core/subject_mask.py` can measure a subject. `core/matte.py` handles a separate cut-out/matte
   operation. A subject location and a clean alpha plate are different facts.
@@ -90,6 +101,9 @@ The picture path is not a single model or a required sequence for every item:
 Model availability, budgets and source facts determine which passes run. A plan or an ADR is not proof
 that a derived picture was produced or rendered in a particular edition. ADR-0125 states the
 cut-out's item-scoped delivery boundary and the browser verification deferred by that work.
+
+Picture selection refusals are structured reasons owned by these steps and ADR-0121; the refusal
+catalogue lives in [`picture-facts.md`](picture-facts.md).
 
 ## What confirms the result
 

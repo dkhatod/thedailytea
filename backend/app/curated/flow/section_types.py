@@ -11,10 +11,10 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import Part
+from .block_parts import Part
+from .column_items import src_key
 from .columns import Item
 from .notices import Notices
-from .pieces import src_key
 
 #: What a feature prints as. The style's section rules decide; these are the cases.
 SECTION_LEAD = "lead"
@@ -54,7 +54,7 @@ class Offers:
     `days` holds one tuple of items per day, each led by its gap, in time order. The pour
     prints whole days into the room the section's last page leaves, opens no page for them,
     and stops at the first day that does not fit (`pour._reach`). `window_days` and
-    `reach_days` are the format's two rows, carried so the reason can name its knobs.
+    `reach_days` are the format's two rows, carried so the reason can name its parameters.
     """
 
     days: tuple[tuple[Item, ...], ...]

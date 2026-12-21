@@ -8,9 +8,14 @@
 	import PagePlanView from '../../../lib/curated/PagePlanView.svelte';
 	import type { PagePlan } from '../../../lib/curated/page-plan';
 	import type { PageData } from './$types';
+	import { onMount } from 'svelte';
 
 	let { data }: { data: PageData } = $props();
 	const plan = $derived(data.plan as PagePlan);
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
 </script>
 
 <svelte:head>
@@ -18,7 +23,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="curated-dev" data-fixture={data.fixture} data-pages={plan.pages.length}>
+<main class="curated-dev" data-fixture={data.fixture} data-pages={plan.pages.length} data-hydrated={hydrated ? 'true' : undefined}>
 	<PagePlanView {plan} pictures={data.pictures} />
 </main>
 

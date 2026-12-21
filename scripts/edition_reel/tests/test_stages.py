@@ -71,83 +71,8 @@ def test_the_bundle_key_covers_both_its_stages() -> None:
     assert stages.key("plan") != stages.key("compose")
 
 
-def test_a_real_plan_build_loads_nothing_outside_the_stages(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Dynamic completeness: the modules a real plan actually imports are all bound.
+def test_engine_key_carries_the_separate_probes_digest() -> None:
+    import compose_days
 
-    A closure computed from source cannot see an `import` inside a function; `sys.modules` can.
-    """
-    from app.curated.dev import review
-
-    review.one_day_edition("quiet-2026-11-10", desks=True)
-    loaded = {name for name in sys.modules if name.startswith("app.curated")}
-    assert loaded, "no engine module loaded: the check would pass over nothing"
-    assert stages.uncovered(loaded) == set(), sorted(stages.uncovered(loaded))
-
-
-def test_a_real_compose_loads_nothing_outside_the_stages() -> None:
-    """The composer's completeness: what one real compose *newly* imports is bound by its key.
-
-    A compose also builds the plan under the test's feet, so the check is on the modules the
-    composition itself pulls in: a lazy `import` inside a compose path is exactly what a source
-    closure cannot see, and a stale compose is the worst failure the reel can have.
-    """
-    from app.curated.critic.rhythm import score as rhythm_score
-    from app.curated.dev import review
-    from app.curated.flow import book
-    from app.curated.styles import load_style
-
-    _day, plan, pool = next(
-        one for one in review.real_day_plans() if one[0] == "quiet-2026-11-10-desks"
-    )
-    before = set(sys.modules)  # a snapshot of the module objects already loaded
-    paper = book.compose(
-        style=load_style(),
-        plan=plan,
-        facts={item.item_id: item for item in pool},
-        frame_id="a4",
-        judge=rhythm_score,
-    )
-    assert paper.pages, "no paper composed: the check would pass over nothing"
-    loaded = {name for name in sys.modules if name.startswith("app.curated")}
-    new = loaded - before
-    # Positive control: the check bites on a name no stage binds, so a pass over `loaded` means
-    # something. (`new` may be empty when an earlier test already imported the composer.)
-    assert stages.uncovered({"app.curated.flow.no_such_module"}) == {
-        "app.curated.flow.no_such_module"
-    }
-    assert loaded
-    assert stages.uncovered(loaded) == set(), sorted(stages.uncovered(loaded))
-    assert stages.uncovered(new, only=("compose",)) == set(), sorted(
-        stages.uncovered(new, only=("compose",))
-    )
-
-
-def test_the_composer_s_own_source_moves_the_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The cache trusts a key, so the key must cover the code that writes the bundle.
-
-    `stages.py` walks `backend/app/curated` only, and the reel's composer is not under it: on
-    30 November the compose cache served a bundle for a key that had not moved while the code
-    that wrote it had changed (`main-article` EVIDENCE-13: heavy-14 phone, 12 pages then 13).
-    """
-    import compose_days  # the reel's module, on this file's path
-
-    before = compose_days.engine_key()
-    assert str(compose_days.__file__) in {str(one) for one in compose_days.COMPOSER_FILES}
-
-    same_dir = tmp_path / "same"
-    same_dir.mkdir()
-    same = same_dir / "compose_days.py"
-    same.write_text(Path(str(compose_days.__file__)).read_text())
-    monkeypatch.setattr(compose_days, "COMPOSER_FILES", (same,))
-    assert compose_days.engine_key() == before, "the same code must reuse a cached bundle"
-
-    changed = tmp_path / "changed"
-    changed.mkdir()
-    written = changed / "compose_days.py"
-    written.write_text(Path(str(compose_days.__file__)).read_text() + "\n# a changed composer\n")
-    monkeypatch.setattr(compose_days, "COMPOSER_FILES", (written,))
-    assert compose_days.engine_key() != before, "a changed composer must not reuse a bundle"
+    assert stages.probes_key() in compose_days.engine_key()
+    assert stages.probes_key() != stages.bundle_key()

@@ -11,6 +11,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.edition_cuts import (
+    EditionCutEntry as EditionCutEntry,
+)
+from app.schemas.edition_cuts import (
+    EditionCutsResponse as EditionCutsResponse,
+)
+
 
 class EditionSummary(BaseModel):
     id: str
@@ -36,7 +43,7 @@ class FacetArt(BaseModel):
 
 
 class FacetView(BaseModel):
-    """The one typed view of an item a look draws (ADR-0039, design §4.1)."""
+    """The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`)."""
 
     title: str
     subtitle: str | None = None
@@ -63,17 +70,15 @@ class EditionItemEntry(BaseModel):
     open_at: Literal["reader", "source"] = "reader"
     published_at: datetime | None = None
     source: str | None = None
+    # The frozen snapshot's stable source id (slice D/G2): identity for the
+    # Atlas comes from here, never from matching display names.
+    source_id: str | None = None
     summary: str | None = None
     body: list[dict[str, object]] | None = None
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
-    # A sample the preview's sketch composed, not a stored item: the reader draws
-    # placeholder type in the rows the composer measured (ADR-0047 §4). `body` is
-    # empty for it, because the words were borrowed to measure, not to print.
-    sketch: bool = False
-    # Where the composer placed this item (docs/composer-design.md §5.1). Null
-    # on editions composed before schema 3, which the reader still flows.
+    # why: where the composer placed this item; null before schema 3 · docs/data-model.md
     page: str | None = None
     # A page row: 0 is the paper's top edge, so the masthead band is included.
     row: int | None = None
@@ -86,7 +91,7 @@ class EditionItemEntry(BaseModel):
     parts: int | None = None
     continues_on_page: str | None = None
     continued_from_page: str | None = None
-    # The body blocks this row prints; the title is not a block (ADR-0013 §11).
+    # why: a row prints its stored body-block range; the title is not a block · ADR-0010
     block_start: int | None = None
     block_end: int | None = None
     lines: int | None = None
@@ -121,7 +126,7 @@ class SectionFill(BaseModel):
 
     The preview turns this into the sentence under the sheet ("2 of 4 pages —
     your sources hold 9 items since 12 October"), which is what separates a quiet
-    section from a broken source (`docs/paper-flow-design.md` §5).
+    section from a broken source (`docs/composition-engine.md` §5).
 
     `pages_allowance` is `null` for a section that may take the rest of the
     paper ("as needed", last section only), and `pages_used` counts the pages a
@@ -134,7 +139,7 @@ class SectionFill(BaseModel):
     pages_used: int
     # The letter the section begins at, derived after the page is solved. `None`
     # for a quiet section: the paper charges it no page, so there is no map to
-    # give (ADR-0047).
+    # why: a quiet section charges no page, so starts_on is None · docs/composition-engine.md
     starts_on: str | None = None
     items_placed: int
     # What the section could print before its cap and its pages, under the
@@ -155,7 +160,7 @@ class QuietSection(BaseModel):
 
 
 class EditionNote(BaseModel):
-    """A quiet section's line, where the composer charged it (ADR-0047).
+    """A quiet section's line, where the composer charged it (docs/composition-engine.md).
 
     A note is not an item: it names the section, the sentence the section itself
     carries, and the page and row it takes. The renderer draws it there and
@@ -186,6 +191,8 @@ class EditionDetailResponse(BaseModel):
     # The same quiet sections as a line each, with the page and row they print
     # on. Absent for an edition composed before notes existed.
     notes: list[EditionNote] = Field(default_factory=list)
+    # Distinct printed pictures still owed measured facts (ADR-0127): the reader-visible debt.
+    owed_pictures: int = 0
     # The page the edition was composed for, frozen with it.
     page_count: int | None = None
     geometry: dict[str, object] | None = None
@@ -194,6 +201,11 @@ class EditionDetailResponse(BaseModel):
     # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
     # states none, and then the reader counts them itself (`TASK-DK0351`).
     plan_index_rows: int | None = None
+    # The reader's clearing generations when this detail was read (slice D):
+    # act writes present them back, and a forget since then fences them out.
+    # `paper_generation` is scoped to this edition's paper.
+    read_generation: int = 0
+    paper_generation: int = 0
 
 
 class EditionPreviewResponse(EditionDetailResponse):
@@ -206,8 +218,7 @@ class EditionPreviewResponse(EditionDetailResponse):
 
     ms: int
     # Which question this preview answered: `today` (window and seen set as
-    # authored), `fullest` (both off, every cap kept, real items only) or
-    # `sketch` (the allowance met with sample type).
+    # authored) or `fullest` (one desk's window and seen set off, every cap kept).
     mode: str = "today"
     fill: list[SectionFill] = Field(default_factory=list)
     # A shape that needs more paper than any paper holds stops at the ceiling
@@ -215,17 +226,7 @@ class EditionPreviewResponse(EditionDetailResponse):
     # how many stories the last page could not take.
     page_ceiling: int
     ceiling_cuts: int = 0
-
-
-class EditionCutEntry(BaseModel):
-    section_key: str
-    item_id: str | None = None
-    item_version_id: str | None = None
-    source_id: str | None = None
-    title: str | None = None
-    url: str | None = None
-    reasons: list[dict[str, object]]
-
-
-class EditionCutsResponse(BaseModel):
-    items: list[EditionCutEntry]
+    # The curated paper's plan, inline, for the frame it counts its pages on (ADR-0089 §6):
+    # the plan *is* the page, so the preview draws it with no edition to ask. The whole set
+    # of frames is refused as too big to carry inline.
+    page_plans: dict[str, object] | None = None

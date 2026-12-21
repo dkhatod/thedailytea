@@ -11,7 +11,7 @@ knows how to draw.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -32,21 +32,12 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.type_ground import visible_share
 from app.curated.typeset import Cut
 
-from .errors import FlowError
 from .furniture.closing import panel_reserve
-from .plan import Edition
-from .pour import pour
+from .placement_errors import FlowError
+from .plan_assemble import Edition
+from .pour.pour import pour
+from .route_item_pages import RecipeResult, fresh_sections
 from .section_types import Section
-
-
-@dataclass(frozen=True)
-class RecipeResult:
-    """The body pages a recipe contributed, the ones it owns and its reasons."""
-
-    pages: list[Page] = field(default_factory=list)
-    owned: frozenset[int] = frozenset()
-    lead: int | None = None
-    findings: list[Reason] = field(default_factory=list)
 
 
 def recipe_admitted(
@@ -137,6 +128,7 @@ def compose_recipe(
     falls back to the composer's own bound and states why, so no article is cut
     short to satisfy a style number.
     """
+    built = fresh_sections(built)
     feature_ids = [
         feature.item_id
         for feature in editorial.features

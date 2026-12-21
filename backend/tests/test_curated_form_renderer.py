@@ -16,7 +16,7 @@ from typing import Any
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts
@@ -32,6 +32,10 @@ def _cover() -> Picture:
     `drawn_picture` states a picture the layout will print but no focal point, and the
     contract carries the focus in `capacity` beside the pixels, so this states the one fact
     record the numeral's fill reads (C1: a picture has no second fact record).
+    The palette is measured and dark against the anime desk's light stock, so the fill
+    clears the form's contrast floor (L2.2): unmeasured art is refused with
+    `numeral.contrast_low` and states no `fill_src` (test_curated_anime_look), which is
+    not the picture-filled numeral this file's name promises.
     """
     return Picture.model_validate(
         {
@@ -45,6 +49,13 @@ def _cover() -> Picture:
                     "focus": (0.5, 0.4),
                 },
                 "affordance": {"usable_work_art": True, "refusal": None, "measured": True},
+                "palette": {
+                    "night": "#262626",
+                    "accent": "#e4a128",
+                    "ink": "#262626",
+                    "chroma": 0.1,
+                    "clusters": [{"hex": "#262626", "share": 1.0, "L": 0.15, "C": 0.0, "H": 0.0}],
+                },
             },
         }
     )
@@ -114,7 +125,7 @@ def test_no_art_prints_no_fake_picture_frame() -> None:
     plans = _compose(2, art=False)
     for frame in ("a4", "phone"):
         primitives = _primitives(plans, frame)
-        assert not any(p.type == "picture" and p.src for p in primitives)
+        assert not any(p.src for p in primitives if p.type == "picture" and p.role != "ground")
         assert not any(p.role == "numeral" and p.src for p in primitives)
         assert any(p.form and p.form.fill_fallback is not None for p in primitives)
         assert any(p.role == "title" for p in primitives)

@@ -1,4 +1,4 @@
-"""Paper schedule routes (TASK-U0003; docs/composition.md §7).
+"""Paper schedule routes (TASK-U0003; docs/composition-engine.md).
 
 - `GET /v1/profiles/{id}/schedule` — days, local time, timezone and the next
   compose time.
@@ -78,7 +78,7 @@ async def put_paper_schedule(
 
 
 class StatusReason(BaseModel):
-    """A structured reason (docs/composition.md §5); the UI owns the sentence."""
+    """A structured reason (docs/composition-engine.md); the UI owns the sentence."""
 
     kind: str
     code: str

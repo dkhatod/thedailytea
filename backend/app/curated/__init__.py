@@ -1,6 +1,6 @@
 """The curated composition engine.
 
-Step 0 of `docs/curated-edition-implementation-plan.md` builds the four contracts
+Step 0 of `docs/archive/curated-edition-implementation-plan-2026-11.md` builds the four contracts
 only: facts, editorial plan, style, page plan. The decision record is
 `docs/adr/0088-the-curated-engine.md`.
 

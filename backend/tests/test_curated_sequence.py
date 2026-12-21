@@ -15,9 +15,9 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic import sequence
 from app.curated.critic.rhythm import flatness, rhythm, score
-from app.curated.dev.review import CORPUS, _day_of, _real_pool, measured_day
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.flow import compose, cuts_for
+from app.curated.probes.review import CORPUS, _day_of, _real_pool, measured_day
 from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import page, plan_of, text
 
@@ -93,7 +93,6 @@ def test_the_reason_names_pages_peaks_repeats_and_flatness() -> None:
 def test_the_new_key_decides_when_every_old_key_is_equal() -> None:
     """F4, isolated: keys 0..7 tie, key 10 must strictly prefer the contour."""
     flat, contoured = _plan(contoured=False), _plan(contoured=True)
-    # `arrange._rank` prepends -cost to the judge's ten numbers; key 10 is sequence.
     flat_rank = (0.0, *score(flat, FRAME))
     contour_rank = (0.0, *score(contoured, FRAME))
     assert flat_rank[:8] == contour_rank[:8], (flat_rank, contour_rank)

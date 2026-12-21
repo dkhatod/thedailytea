@@ -35,6 +35,8 @@ grouping, the numbers, the reasons and the last page. It invents no copy.
 
 ## Decision
 
+> **Superseded in part (20 December 2026, owner final ballot; #129; [amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** More is now the unbounded measured residual of every eligible item not placed in the body (including a promoted band); the terminal per-source, per-desk and total caps and the grouped-at-five rule in §1 and §3 no longer discharge an eligible item. `more.curated_out` causes `over_source`, `over_sources`, `over_page` and `grouped` are historical decoding only, not omission rules. See amendment 01 for the precedence, hidden-section rule and proof obligations; §2, §3 facts/ledger, §§4–6 and the measured title cap stand.
+
 ### 1. More is the paper's back page, and it prints the set
 
 `flow/more_entries.py:101` (`collect_more`) makes one immutable set from the plan, the facts,
@@ -69,13 +71,13 @@ front states a marker and a late pass rewrites the same words in the same face
 (`flow/desk_more_count.py:20`, `restated_details`).
 
 - The marker is the desk's `desk.<id>.left` ledger number (`flow/desk_more_count.py:33-40`).
-- The count is `more.desk.<id>`, which the More page wrote (`more_entries.py:529`).
+- The count is `more.desk.<id>`, which the More page wrote (`flow/more_entries.py:283`, `_counts`).
 - The words are the style's `desk.in_more`, " · {n} in More" (`flow/desk_more_count.py:28`).
 - A desk with no rows in More keeps its line without a trailing phrase. A count of zero prints
   no phrase. The rest is never named (decision 9).
 
 The pass runs after More's counts join the ledger (`flow/book.py:296-299`). The test
-`test_curated_more.py::test_the_front_counts_the_rows_more_prints` was red on the parent
+`test_curated_more_live.py::test_the_front_counts_the_rows_more_prints` was red on the parent
 revision with `Briefing · 27 stories · 30¾ min · 175 more` against ledger `more.desk.news = 17`.
 It is green now.
 
@@ -92,20 +94,19 @@ The ■ is a glyph, not a second page number (`test_curated_more.py::test_the_ma
 
 | code | kind | params | when |
 |---|---|---|---|
-| `more.to_more` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `why` | a row is on the back (`more_entries.py:393`) |
-| `more.grouped_source` | editor | `item`, `desk`, `source`, `count` | a source's title-only run prints as one keyed line (`more_entries.py:381`) |
-| `more.curated_out` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `cause` | the back did not take the item (`more_entries.py:331`) |
-| `more.fact_missing` | editor | `item` | a held item has no facts (`more_entries.py:127`) |
-| `more.length_unstated` | editor | `item`, `source`, `desk` | the row states no length (`more_entries.py:161-163`) |
-| `more.length_unprintable` | editor | `item`, `source`, `desk` | the row's stated length cannot print (`more_entries.py:161-163`) |
+| `more.to_more` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `why` | a row is on the back (`flow/more_row.py:36`) |
+| `more.grouped_source` | editor | `item`, `desk`, `source`, `count` | retired by amendment 01; a source's title-only run prints individual rows |
+| `more.curated_out` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `cause` | retired by amendment 01; no eligible residual is omitted by a cap |
+| `more.fact_missing` | editor | `item` | a held item has no facts (`flow/more_entries.py:109`) |
+| `more.length_unstated` | editor | `item`, `source`, `desk` | the row states no length (`flow/more_entries.py:148-156`) |
+| `more.length_unprintable` | editor | `item`, `source`, `desk` | the row's stated length cannot print (`flow/more_entries.py:148-156`) |
 
-`more.curated_out`'s `cause` is one word from `_cause` (`more_entries.py:351-358`):
-`over_source` (the source hit its cap), `over_sources` (the desk's source cap), `over_page` (the
-row budget) or `grouped` (the item stands inside its source's one line). A row whose facts state
+The cap causes `over_source`, `over_sources`, `over_page` and `grouped` are retired by amendment 01:
+no eligible residual loses its row to a count cap. A row whose facts state
 no length prints no invented minute, and the reason says why
 (`test_curated_more.py::test_a_row_with_no_printed_minutes_states_why`).
 
-The back writes the edition's ledger numbers (`more_entries.py:507-534`): `more.desk.<id>`,
+The back writes the edition's ledger numbers (`flow/more_entries.py:283`, `_counts`): `more.desk.<id>`,
 `more.items`, `more.sources`, `more.desks`. `ledger_with` merges them additively; a key an
 earlier page already owns is kept (`more_entries.py:195`). So the head's figure, the desk
 counts, the source counts and the fronts' closing lines cannot disagree.
@@ -147,7 +148,7 @@ small-cap labels from their own keys, never as raw codes
 ### 5. Every figure on the last page is a ledger number
 
 The merged critic's count law judges any count and any minute the paper prints
-(`critic/rules/ledger.py`, cited in `evidence/more6/report.md`). The colophon's figures are
+(`critic/rules/printed_ledger.py`, cited in `evidence/more6/report.md`). The colophon's figures are
 minted where the record is built, carried as keyed numbers, and merged into the plan's ledger
 (`flow/colophon_facts.py:200-214`, `_count`; `flow/book.py:166-169`).
 
@@ -217,8 +218,9 @@ added to the set. The comment in `length.py` states that debt.
 - **Compute More's count on the page after the pour:** rejected. The front's closing line must
   be exact before the back page is measured, so the collector bounds the set first
   (`more_entries.py:101-119`). The page then decides only how many rows fit a page.
-- **Print one row per leftover:** rejected. A back page is a choice, not one feed's archive.
+- **Print one row per leftover:** rejected. A back page is a choice, not one feed’s archive.
   Four rows say what a source has; a fifth pushes another desk out (`more_entries.py:30-34`).
+  *Superseded by [amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md): More holds every eligible residual item, one individually identifiable row under its source heading; measured continuation replaces the cap.*
 - **A separate API view for the colophon:** rejected. Decision 33 makes it a page of the paper,
   composed by flow from the ledger. Decision 14's link survives as the cue on More's foot.
 - **Price the colophon's words in `length.py`:** rejected. The colophon is the paper's record,
@@ -234,8 +236,8 @@ added to the set. The comment in `length.py` states that debt.
 | test | what it proves |
 |---|---|
 | `test_curated_more.py::test_every_held_item_gets_one_row_with_title_source_and_minutes` | a held item reaches one row with its own words |
-| `test_curated_more.py::test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_reason` | the per-source cap refuses with a reason |
-| `test_curated_more.py::test_the_front_counts_the_rows_more_prints` | the desk line equals the back's set |
+| `test_curated_more.py::test_every_source_keeps_every_member_and_pages_state_their_own_set` | every source member prints its own row |
+| `test_curated_more_live.py::test_the_front_counts_the_rows_more_prints` | the desk line equals the back's set |
 | `test_curated_more.py::test_compose_puts_the_back_last_with_the_fronts_spill_count` | More follows the body and reads the spill |
 | `test_curated_more.py::test_an_empty_back_prints_no_page` | a day that owes nothing prints nothing |
 | `test_curated_more.py::test_no_two_text_boxes_on_the_back_share_a_pixel_at_either_frame` | every block is measured |

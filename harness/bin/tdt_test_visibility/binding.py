@@ -11,7 +11,8 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
-from .common import canonical, digest_bytes, digest_file, run_root
+from .common import canonical, digest_bytes, digest_file
+from .home import run_root
 
 VALUE_OPTIONS = {
     "-n",
@@ -173,7 +174,7 @@ def inspect_command(command: list[str], native_path: Path, *, runner: str = "aut
     pytest_positions = [
         index
         for index, token in enumerate(tokens)
-        if os.path.basename(token) in {"pytest", "py.test"}
+        if os.path.basename(token) in {"pytest", "py.test", "pytest_counts.py"}
         and not (index > 0 and tokens[index - 1] == "--junitxml")
     ]
     if len(pytest_positions) > 1:

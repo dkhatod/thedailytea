@@ -5,7 +5,7 @@
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 25
   (release batches) and amendment 23 (one judge, one whole-plan route)
 - **Related:** `docs/curated-edition-design.md` §13 "Watching prints what aired";
-  `docs/composition.md` §5 (reason codes); ORDER.md C5 (desk character as data)
+  `docs/composition-engine.md` (reason codes); ORDER.md C5 (desk character as data)
 
 ## Context
 
@@ -52,7 +52,7 @@ Two engine rules caused it, and neither was a style value:
    reason `route.desk` (`{route_id, form, rung, entries, incumbent}`), whose sentence is a
    style row (`styles/magazine/words.json`).
 4. **What this amendment does not decide.** One `FormDirection` per decision and a composition
-   that draws a desk's own pages wait for their consumer: `flow/form_marks.py::apply_form_marks`
+   that draws a desk's own pages wait for their consumer: `flow/compile_form_marks.py::apply_form_marks`
    stamps **every** form on **every** page today, and `flow/composition.py::render_composition`
    returns the drawn sheets as the whole plan. Until those two read a page's desk, a second
    form in `art.forms` would repaint the news pages with the Watching kicker and palette. The

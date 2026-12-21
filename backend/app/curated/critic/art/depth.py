@@ -17,8 +17,8 @@ from __future__ import annotations
 from app.curated.contracts.page_plan import Primitive, drawn_box
 
 from ..piece import TITLE_ROLES
-from ..rules.base import Context, RuleRow
-from .base import row
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import row
 
 
 def _area(box: tuple[int, int, int, int]) -> int:

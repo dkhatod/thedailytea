@@ -4,9 +4,9 @@
 - **Related:** ADR-0088 (the curated engine), ADR-0088 amendment 05 (the crowned cast, and the
   stated-not-failed precedent), `docs/curated-edition-design.md` §12.4 (space and the heft law),
   §12.9 (the reader's path), §15 (the spread grammar, the staged grammar, the judges, the round's
-  judge), `backend/app/curated/flow/templates.py` (`Spine`, `TILE_SPINE`, `CELL_SPINE`,
-  `BRIEF_SPINE`), `flow/spine.py` (`SPINE_HOLE_PX`, `MAX_FILL_ROWS`), `flow/program.py`,
-  `flow/exhibit.py`, `flow/arrange.py` (the crowd floor's acceptance test), `critic/fill.py`
+  judge), `flow/page_templates.py` (`Spine`, `TILE_SPINE`, `CELL_SPINE`,
+  `BRIEF_SPINE`), `flow/spine.py` (`SPINE_HOLE_PX`, `MAX_FILL_ROWS`), `screening_room.py`,
+  `flow/exhibit.py`, `settle/arrange.py` (the crowd floor's acceptance test), `critic/fill.py`
   (`CELL_HOLE_PX`, `cell_holes`, `checkerboards`, `counterpoint`), `critic/piece.py` (`group_id`,
   `COMPOUND_STEMS`), `critic/rhythm.py` (`STATED_CODES`, `CAST_CODE`),
   `harness-local/agent-workflow/evidence/dk0416/` (the dead ends), `evidence/dk0419/` (the
@@ -87,7 +87,7 @@ cannot print). So the readings state, and the composer obeys the floor where the
   of the four; the rank's last keys are the charges.
 - **The crowd floor is absolute, and it acts where the page is chosen.** Four or more
   equal-weight unranked pieces never print (`MIN_EQUALS = 4`, `EQUAL_SHARE = 0.9`, from
-  amendment 05's `critic.piece.equals`). `rhythm.equal_cast` states the page; `flow.arrange`
+  amendment 05's `critic.piece.equals`). `rhythm.equal_cast` states the page; `flow.settle.arrange`
   refuses a candidate that carries it, so the violation is never a candidate rather than a
   failure the search pays for with passing spreads. The trade the floor forbids is the p11
   trade: no page buys a spread by printing a crowd. *Check:* no printed page carries four equal

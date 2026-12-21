@@ -1,10 +1,9 @@
-"""Edition repositories (docs/data-model.md invariants; TASK-DK0003 review).
+"""Edition reads: the compose loads and the API list (docs/data-model.md invariants).
 
-Persistence for the edition engine and its API, split by direction:
 `EditionReadRepo` is the compose loads (whose `FOR UPDATE` and `DISTINCT ON`
-read best as raw SQL) and the API list query; `EditionWriteRepo` is the compose's
-writes, all Core `insert()`/`update()` with executemany. JSONB columns accept
-Python dicts directly; no manual `json.dumps`.
+read best as raw SQL) and the API list query. The compose's writes live in
+`app.repositories.edition_writes`, re-exported here so every existing import
+(`from app.repositories.editions import EditionWriteRepo`) keeps working.
 
 Nothing here commits: the caller owns the transaction. Every read is scoped by
 `user_id`; another user's row is simply not found (404, never 403).
@@ -13,48 +12,32 @@ Nothing here commits: the caller owns the transaction. Every read is scoped by
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 
-from sqlalchemy import RowMapping, distinct, func, select, text, tuple_, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.itemtime import is_current, parse_event_time
-from app.composition.paywall import Tally, Verdict, classify, verdict
-from app.composition.pipeline import ItemRef
-from app.models import edition_cuts, edition_items, editions, profile_item_seen
+from app.core.item_ref import ItemRef
+from app.core.itemtime import is_current, parse_event_time
+from app.core.paywall import Tally, Verdict, classify, verdict
+from app.models import edition_cuts, edition_items, editions
+from app.repositories.edition_pool import PoolCandidate as PoolCandidate
+from app.repositories.edition_pool import PoolRead as PoolRead
 from app.repositories.edition_sources import Source
+from app.repositories.edition_writes import EditionWriteRepo
+
+__all__ = [
+    "EditionReadRepo",
+    "EditionWriteRepo",
+    "PoolCandidate",
+    "PoolRead",
+    "Profile",
+    "Source",
+]
 
 
-@dataclass(frozen=True)
-class PoolRead:
-    """The pool, and what the paywall gate refused on the way in.
-
-    `candidates` is the **printable** supply: an item whose stored body is not
-    the whole post is not in it (docs/adr/0070). The gate lives here rather than
-    in a selection step because four passes read the pool independently
-    (`select`, the archive fill, the hand-back, the sketch), and one of them
-    forgetting the rule would print half a story.
-
-    `refused` is what the gate turned away, kept for their **counts** only:
-    selection scopes them to a section (its feed, its window, the seen set), so
-    the preview can say why that section is short. Nothing may place one; they
-    are not candidates, and `candidates` is the only supply a placement reads.
-
-    `refused_counts` is the same set tallied by source alias. The edition
-    freezes it into its source snapshot, which is an audit fact about the store
-    ("this source holds N items the paper will not print"), not a claim about any
-    one section.
-    """
-
-    candidates: list[PoolCandidate]
-    refused: list[PoolCandidate]
-    refused_counts: dict[str, dict[str, int]]
-
-
-_PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
+_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 
 
@@ -65,25 +48,7 @@ class Profile:
     id: uuid.UUID
     user_id: uuid.UUID
     name: str
-    layout: dict[str, object]
     schedule: dict[str, object]
-    composer: str = "legacy"  # which engine composes this paper (ADR-0082)
-
-
-@dataclass(frozen=True)
-class PoolCandidate:
-    """A pool candidate plus the snapshot fields cut rows need."""
-
-    ref: ItemRef
-    source_id: uuid.UUID
-    title: str | None
-    url: str | None
-    # The item version's payload. The layout solve measures the text it holds;
-    # it is never stored in the edition.
-    payload: dict[str, object]
-    # The item's type, which names its default look (ADR-0039 §6). A caller
-    # that builds a candidate by hand (a test of selection) need not name one.
-    item_type: str = "article"
 
 
 class EditionReadRepo:
@@ -95,11 +60,6 @@ class EditionReadRepo:
         paper, so edition numbers stay sequential and never reused."""
         return await self._profile(profile_id, for_update=True)
 
-    async def read_profile(self, profile_id: uuid.UUID) -> Profile:
-        """The profile row without a lock: a preview must not serialise behind
-        a compose and must not hold a row lock while it draws."""
-        return await self._profile(profile_id, for_update=False)
-
     async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
         statement = _PROFILE_SQL_LOCKED if for_update else _PROFILE_SQL
         row = await self._session.execute(text(statement), {"p": profile_id})
@@ -110,9 +70,7 @@ class EditionReadRepo:
             id=record["id"],
             user_id=record["user_id"],
             name=record["name"],
-            layout=record["layout"],
             schedule=record["schedule"],
-            composer=record["composer"],
         )
 
     async def next_edition_number(self, profile_id: uuid.UUID) -> int:
@@ -127,8 +85,9 @@ class EditionReadRepo:
         rows = await self._session.execute(
             text(
                 "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
-                " ps.desk, ps.treatment"
+                " ps.desk, ps.treatment, st.next_fetch_at"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
+                " LEFT JOIN source_state st ON st.source_id = ps.source_id"
                 " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
                 " ORDER BY ps.alias"
@@ -145,6 +104,7 @@ class EditionReadRepo:
                 tags=tuple(r["tags"] or ()),
                 desk=r["desk"],
                 treatment=r["treatment"],
+                next_fetch_at=r["next_fetch_at"],
             )
             for r in rows.mappings()
         ]
@@ -162,12 +122,12 @@ class EditionReadRepo:
         An item whose own time axis is well past (an event that happened) is
         not in the pool: re-fetched listings would otherwise re-surface it
         forever. The rule is the composition layer's
-        (`app.composition.itemtime`, ADR-0037), applied here so no SQL string
+        (`app.core.itemtime`, docs/plugins.md), applied here so no SQL string
         owns a domain constant or a JSON payload's meaning. `now` is the
         composer's injected clock, never `now()`.
 
         An item whose body the paper cannot prove is whole is not in the pool
-        either, for the same reason: `app.composition.paywall` owns that rule,
+        either, for the same reason: `app.core.paywall` owns that rule,
         and this read is the one place it is applied (docs/adr/0070).
         """
         if not source_ids:
@@ -182,7 +142,7 @@ class EditionReadRepo:
                 " JOIN items i ON i.id = v.item_id"
                 " JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p"
                 " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
-                " ORDER BY i.id, v.fetched_at DESC, v.id DESC"
+                " ORDER BY i.id, v.revision DESC"
             ),
             {"p": profile_id, "u": user_id, "ids": source_ids},
         )
@@ -222,21 +182,6 @@ class EditionReadRepo:
             pool.append(candidate)
         counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
         return PoolRead(pool, refused, counts)
-
-    async def load_seen(
-        self, *, profile_id: uuid.UUID, user_id: uuid.UUID
-    ) -> tuple[frozenset[uuid.UUID], frozenset[str]]:
-        rows = await self._session.execute(
-            text(
-                "SELECT item_id, canonical_url FROM profile_item_seen"
-                " WHERE profile_id = :p AND user_id = :u"
-            ),
-            {"p": profile_id, "u": user_id},
-        )
-        seen_rows = rows.mappings().all()
-        ids = frozenset(r["item_id"] for r in seen_rows)
-        urls = frozenset(r["canonical_url"] for r in seen_rows if r["canonical_url"])
-        return ids, urls
 
     async def list_for_profile(
         self,
@@ -283,107 +228,3 @@ class EditionReadRepo:
                 tuple_(editions.c.composed_at, editions.c.id) < tuple_(composed_at, last_id)
             )
         return list((await self._session.execute(stmt)).mappings())
-
-
-class EditionWriteRepo:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def insert_edition(
-        self,
-        *,
-        edition_id: uuid.UUID,
-        profile_id: uuid.UUID,
-        number: int,
-        local_date: date,
-        composed_at: datetime,
-        trigger: str,
-        frozen_layout: Mapping[str, object],
-        frozen_sources: Mapping[str, object],
-        composer_version: str,
-        user_id: uuid.UUID,
-        notes: Sequence[Mapping[str, object]] | None = None,
-        composer_plan: Mapping[str, object] | None = None,
-        composer_reasons: Sequence[Mapping[str, object]] | None = None,
-    ) -> uuid.UUID:
-        """Insert the edition row the plan already named.
-
-        The id comes from the caller so a plan and its write agree even though
-        a plan can also be looked at without being written (a preview).
-        """
-        result = await self._session.execute(
-            insert(editions)
-            .values(
-                id=edition_id,
-                profile_id=profile_id,
-                number=number,
-                local_date=local_date,
-                composed_at=composed_at,
-                trigger=trigger,
-                status="ready",
-                frozen_layout=frozen_layout,
-                frozen_sources=frozen_sources,
-                composer_version=composer_version,
-                user_id=user_id,
-                notes=list(notes) if notes else None,
-                composer_plan=composer_plan,
-                composer_reasons=list(composer_reasons) if composer_reasons else None,
-            )
-            .returning(editions.c.id)
-        )
-        return uuid.UUID(str(result.scalar_one()))
-
-    async def add_items(self, rows: Sequence[Mapping[str, object]]) -> None:
-        """One executemany for every included item of the edition."""
-        if rows:
-            await self._session.execute(insert(edition_items), rows)
-
-    async def add_cuts(self, rows: Sequence[Mapping[str, object]]) -> None:
-        """One executemany for every cut row of the edition."""
-        if rows:
-            await self._session.execute(insert(edition_cuts), rows)
-
-    async def mark_seen(self, rows: Sequence[Mapping[str, object]]) -> None:
-        """Seen rows are idempotent per (profile, item): the PK carries it."""
-        if not rows:
-            return
-        stmt = insert(profile_item_seen).on_conflict_do_nothing(
-            index_elements=[profile_item_seen.c.profile_id, profile_item_seen.c.item_id]
-        )
-        await self._session.execute(stmt, rows)
-
-    async def set_cut_counts(
-        self, *, edition_id: uuid.UUID, window_cuts: int, seen_cuts: int
-    ) -> None:
-        # Counters live on the edition row; they are written before the caller
-        # commits, so no `UPDATE` of a *stored* edition ever happens.
-        await self._session.execute(
-            update(editions)
-            .where(editions.c.id == edition_id)
-            .values(cut_window_count=window_cuts, cut_seen_count=seen_cuts)
-        )
-
-    async def set_layout(
-        self,
-        *,
-        edition_id: uuid.UUID,
-        page_count: int,
-        geometry: Mapping[str, object],
-        type_spec: Mapping[str, object],
-    ) -> None:
-        """The page the layout solve produced: how many pages, on what grid,
-        in what type. Frozen with the edition, so a later settings change never
-        re-flows a printed paper."""
-        await self._session.execute(
-            update(editions)
-            .where(editions.c.id == edition_id)
-            .values(page_count=page_count, geometry=geometry, type_spec=type_spec)
-        )
-
-    async def set_next_compose_at(self, *, profile_id: uuid.UUID, slot: datetime) -> None:
-        updated = await self._session.scalar(
-            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p RETURNING 1"),
-            {"t": slot, "p": profile_id},
-        )
-        if updated is None:
-            raise KeyError(f"profile not found: {profile_id}")

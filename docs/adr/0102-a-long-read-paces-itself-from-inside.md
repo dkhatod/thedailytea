@@ -29,6 +29,8 @@ records what the merged code now does, at which file and line, and which tests p
 
 ## Decision
 
+> **Superseded in part (20 December 2026 owner final ballot, Option A; #129; [amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** The quote-only rest/page is removed from new composition, including the live quote page; do not relocate, relabel or manufacture a compensating opener. Qualifying stills/plate and a genuine text-run opener remain at their own seam. Section 6, its quote-only/compensating alternatives and tests below are superseded by amendment 01; §§1–5 and the kept limits stand.
+
 ### 1. Every printed long article is paced; this is a rule, not a move
 
 An article is a long read when it prints **full** in the paper, is not commerce, and sets at
@@ -42,14 +44,14 @@ least `LONG_READ_WORDS = 1200` printed body words, about two A4 pages at the pap
 - The pacing is **per item**, not one of the four moves in `ART_ORDER`
   (`editor/direction.py:36-41`). `test_curated_longread.py::test_the_long_read_is_not_a_fifth_art_move`
   proves it.
-- The decision reaches the plan as one reason per printed article and one `Feature.pull`
-  (`editor/plan.py:113-126`).
+- The decision reaches the plan as one reason per article and one `Feature.pull`
+  (`editor/edition_plan.py:113-126`).
 
 ### 2. The head prints one picture, at the picture's own aspect
 
 A paced article's head plate has **one frame**, not three. The first of the article's own
 undrawn pictures prints across the frame; the article's other pictures print down its body,
-where the source set them (`flow/sections.py:206`, `:316`; `flow/exhibit.py:129-140`,
+where the source set them (`flow/edition_sections.py:206`, `:316`; `flow/exhibit.py:129-140`,
 `story_exhibit(frames=...)`).
 
 A one-frame plate takes the same measured path as a three-frame plate: the picture's own box
@@ -58,7 +60,7 @@ The picture keeps its own aspect and is never cropped to fill the page. The head
 the count it really draws: `[1]` for one frame (`flow/exhibit.py:371`).
 
 The body pictures print in the flow, at their own block, through the normal image path
-(`flow/pieces.py:168-175`, `_image_item` at `:517`). Nothing is moved to the head.
+(`flow/column_items.py:168-175`, `_image_item` at `:517`). Nothing is moved to the head.
 
 Tests: `test_curated_longread.py::test_the_head_plate_of_a_long_read_draws_one_frame`,
 `::test_a_one_frame_plate_draws_one_picture_across_the_frame`,
@@ -88,9 +90,9 @@ from and the words before that block (`facts/quotables.py:1-10`; window at
 The plan carries numbers, never the source's prose: `PullQuote` is a character span into the
 body block, plus `at_words` and `in_place` (`contracts/editorial.py:191-215`). Flow slices
 exactly those characters and prints them in the style's quote grammar
-(`editor/longread.py:169-189`, `pull_quote_of`; `flow/pieces.py:194-216`,
+(`editor/longread.py:169-189`, `pull_quote_of`; `flow/column_items.py:194-216`,
 `_pull_quote_items`). The paper writes no attribution the article did not state
-(`flow/pieces.py:200-208`).
+(`flow/column_items.py:200-208`).
 
 Tests: `test_curated_longread.py::test_a_quotation_inside_the_window_is_taken_whole`,
 `::test_a_long_quotation_gives_a_verbatim_span_inside_the_window`,
@@ -104,10 +106,10 @@ Tests: `test_curated_longread.py::test_a_quotation_inside_the_window_is_taken_wh
 Owner decision 23(c): an author's subhead gets display type and air. The air above stays the
 style's 24 px, so the head separates from the paragraph it answers. The air below grows from
 6 px to 12 px, so the head binds to the column that follows and does not crowd its last line
-(`flow/pieces.py:117-123`).
+(`flow/column_items.py:117-123`).
 
 This is a measured step, not a new block: the same `heading` block prints, with one `gap(12)`
-after it (`flow/pieces.py:115-123`). The re-pin evidence is the regenerated
+after it (`flow/column_items.py:115-123`). The re-pin evidence is the regenerated
 `frontend/src/lib/curated/fixtures/lead.json` and the covers digest, both in `f293871e`. No
 dedicated test names this gap; the fixture digest and the six open days' page count are the
 evidence (see open questions).
@@ -127,6 +129,8 @@ Tests: `test_facts_chrome_blocks.py::test_a_caption_extracted_twice_prints_once`
 `::test_a_writer_s_refrain_is_not_a_doubled_caption`.
 
 ### 6. One page of air, when a printable form exists
+
+> **Superseded in part ([amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** A quote block inside the pull-quote window is no longer a printable form; there is no mandatory compensating opener. The rest is frame-local, vetoed at the same logical seam after body selection, and a cut-tail quotation is rejected. Without qualifying art or a genuine text run, decline. Keep the density thresholds, one edition-level intention, at most one rest, never first/last, numeric before/after, centred art, no running head, no duplicate moved head, no trial leaks and commerce/print restrictions. New pacing thresholds or a broader cross-frame policy remain the owner's decision.
 
 The edition's one page of air is the `breathing_page` move (`editor/direction.py:40`, `:267`).
 `earn_breathing_page` states one cause with its numbers.
@@ -154,7 +158,7 @@ own. The article keeps its body and prints no second head, so every word prints 
 
 At most one page of air per edition, at the seam, never the last section
 (`flow/furniture/breather.py:242-257`, `with_rest`;
-`test_curated_breather.py::test_a_rest_sits_after_the_section_it_answers_and_closes_its_page`,
+`test_curated_breather.py::test_the_rest_sits_after_the_section_it_answers_and_closes_its_page`,
 `::test_a_rest_is_never_the_last_section`). The rest never writes the edition's drawn-file
 registry: it reads it, so the composer's next trial is not poisoned
 (`flow/furniture/breather.py:47-57`; `test_curated_opener.py::test_the_rest_never_marks_a_file_drawn`).
@@ -177,7 +181,7 @@ Every reason is `{kind, code, params}`. The kind is `art` for both the pacing an
 | `art.breathing_page_refused` | `why`, and the numbers the refusal rested on | no page is earned, or no printable form exists | `editor/direction.py:107-115`, `:288-343` |
 | `art.breathing_page_print` | `why: print_safe` | a printed composition turns the page off | `editor/direction.py:137-148` |
 
-A long article's own reason is attached to its feature (`editor/plan.py:113-126`), so the
+A long article's reason rides its feature (`editor/edition_plan.py:113-126`), so the
 colophon can count it like any other code (ADR-0101 §4). `Feature.paced` reads the reason, not a
 second flag (`contracts/editorial.py:258-265`).
 
@@ -241,6 +245,8 @@ second flag (`contracts/editorial.py:258-265`).
   shared `art.commerce` reason.
 
 ## Tests
+
+> **Under [amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md):** the quote-only eligibility and compensating-opener cases are superseded; the still/plate and genuine text-run controls and the after-reflow neighbour proof govern.
 
 | test | what it proves |
 |---|---|

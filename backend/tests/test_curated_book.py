@@ -85,9 +85,9 @@ def test_the_phone_sets_each_role_from_its_own_cell() -> None:
     frame and compares them with the SHEET's own cells: no factor, no rounding, no default.
     """
     from app.curated.contracts.tokens import TokenSheet
-    from app.curated.flow.block_layout import render
-    from app.curated.flow.blocks import BlockContext
-    from app.curated.flow.pieces import body_items, item_words
+    from app.curated.flow.block_parts import BlockContext
+    from app.curated.flow.column_items import body_items, item_words
+    from app.curated.flow.measure.block_layout import render
 
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS["reading"])
     item = load_facts()[_lead_id(edition)]
@@ -231,9 +231,9 @@ def test_the_lead_s_notes_sit_beside_its_picture_in_a_rail() -> None:
     when the spread has one to give it (the cover shows the lead's own, §8.0), so this test
     hands the head a picture and asks where the rail stands: directly beside it.
     """
+    from app.curated.flow.column_items import item_words
+    from app.curated.flow.edition_sections import Note
     from app.curated.flow.leadhead import lead_head
-    from app.curated.flow.pieces import item_words
-    from app.curated.flow.sections import Note
 
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
     item = load_facts()[_lead_id(edition)]
@@ -425,7 +425,7 @@ def test_an_unreconcilable_folio_raises_in_dev_and_is_a_finding_in_the_nightly(
     paper still prints.
     """
     from app.curated.flow import folios
-    from app.curated.flow.errors import FlowError
+    from app.curated.flow.placement_errors import FlowError
 
     composed = plan()
     drawn = folios.folio

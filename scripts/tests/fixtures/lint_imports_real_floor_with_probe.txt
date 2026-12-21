@@ -1,0 +1,68 @@
+---------
+Contracts
+---------
+
+Analyzed 750 files, 3319 dependencies.
+--------------------------------------
+
+Plugins import only the plugin SDK KEPT
+Entry points do not touch repositories or models KEPT
+Core does not import features KEPT
+Repositories are reached through services KEPT
+The fetch layer does not depend on domain layers KEPT
+The curated contracts stand alone KEPT
+The curated engine does not import the legacy composers KEPT
+The curated engine imports no app layer BROKEN (3 ignored imports)
+The curated editor imports facts and contracts only BROKEN
+The curated critic reads only the contracts, never the flow KEPT
+The curated facts import only the contracts KEPT
+The curated styles import only the contracts KEPT
+The curated typeset stands alone KEPT
+The curated flow pours with the typesetter only BROKEN (3 ignored imports)
+Product code never imports telemetry KEPT
+
+Contracts: 12 kept, 3 broken.
+
+
+----------------
+Broken contracts
+----------------
+
+The curated engine imports no app layer
+---------------------------------------
+
+app.curated.editor is not allowed to import app.config:
+
+-   app.curated.editor.plan_set -> app.curated.fanout (l.13)
+    app.curated.fanout -> app.config (l.191)
+
+
+app.curated.flow is not allowed to import app.config:
+
+-   app.curated.flow.fill_ladder -> app.curated.fanout (l.14)
+    app.curated.fanout -> app.config (l.191)
+
+
+The curated editor imports facts and contracts only
+---------------------------------------------------
+
+app.curated.editor is not allowed to import app.config:
+
+-   app.curated.editor.plan_set -> app.curated.fanout (l.13)
+    app.curated.fanout -> app.config (l.191)
+
+
+The curated flow pours with the typesetter only
+-----------------------------------------------
+
+app.curated.flow is not allowed to import app.config:
+
+-   app.curated.flow.fill_ladder -> app.curated.fanout (l.14)
+    app.curated.fanout -> app.config (l.191)
+
+
+app.curated.flow is not allowed to import app.curated.critic:
+
+-   app.curated.flow.zz_probe -> app.curated.critic (l.1)
+
+

@@ -9,6 +9,9 @@ memory, and the server keeps no counter.
 Marking uses `INSERT … SELECT` over `edition_items`, in the same statement that reports whether the
 item is on the reader's edition: the check and the write are one statement, so there is no gap for
 a race to sit in, and another reader's edition inserts nothing and answers 404.
+
+What the state says back, and the clears that fence an in-flight act out, are
+`app.repositories.read_state`, which this class inherits.
 """
 
 from __future__ import annotations
@@ -17,12 +20,15 @@ import uuid
 
 from sqlalchemy import text
 
-from app.repositories.base import BaseRepository
+from app.repositories.read_state import ReadStateRepository
 
 #: One act on one printed piece, as the record stores it. `depth_bp=None` states no depth.
 _RECORD = text(
     """WITH target AS (
-           SELECT ei.edition_id, v.item_id
+           -- DISTINCT: one version may print in two sections (front + latest);
+           -- the read row is per item, and duplicate conflict rows would raise
+           -- CardinalityViolation instead of recording the act (QA D1).
+           SELECT DISTINCT ei.edition_id, v.item_id
            FROM edition_items ei
            JOIN item_versions v ON v.id = ei.item_version_id
            WHERE ei.edition_id = :edition_id AND v.item_id = :item_id
@@ -52,46 +58,8 @@ _RECORD = text(
        SELECT EXISTS (SELECT 1 FROM target) AS on_edition"""
 )
 
-#: `Forget what I opened` clears reads, passes *and* depth. A row left with no fact goes, so the
-#: statement never writes a row the record would refuse; a page seen and a dismissal are the
-#: reader's asks, so they survive.
-_FORGET_EMPTY = text(
-    """DELETE FROM item_reads
-       WHERE user_id = :user_id AND seen_at IS NULL AND dismissed_at IS NULL"""
-)
 
-_FORGET_READING = text(
-    """UPDATE item_reads
-       SET read_at = NULL, passed_at = NULL, depth_bp = 0
-       WHERE user_id = :user_id"""
-)
-
-
-class ReadRepository(BaseRepository):
-    async def edition_exists(self, edition_id: uuid.UUID) -> bool:
-        row = await self._session.execute(
-            text("SELECT 1 FROM editions WHERE id = :edition_id AND user_id = :user_id"),
-            {"edition_id": edition_id, "user_id": self._user_id},
-        )
-        return row.first() is not None
-
-    async def list_for_edition(self, edition_id: uuid.UUID) -> list[uuid.UUID]:
-        """The items this reader opened of that edition.
-
-        A row that exists because a page was seen unopened is not an open, so `read_at` is the
-        filter: `read_at IS NOT NULL`, or a pass would show as a read (amendment 1 §3.2).
-        """
-        rows = await self._session.execute(
-            text(
-                """SELECT item_id FROM item_reads
-                   WHERE user_id = :user_id AND edition_id = :edition_id
-                     AND read_at IS NOT NULL
-                   ORDER BY read_at"""
-            ),
-            {"user_id": self._user_id, "edition_id": edition_id},
-        )
-        return [record[0] for record in rows]
-
+class ReadRepository(ReadStateRepository):
     async def record(
         self,
         edition_id: uuid.UUID,
@@ -102,6 +70,8 @@ class ReadRepository(BaseRepository):
         passed: bool = False,
         depth_bp: int | None = None,
         dismissed: bool = False,
+        generation: int | None = None,
+        paper_generation: int | None = None,
     ) -> bool:
         """Store one act on one printed piece; answer whether the item is on this reader's edition.
 
@@ -109,7 +79,28 @@ class ReadRepository(BaseRepository):
         is not on the reader's edition, which is the route's 404. A depth-only write for an item
         that *is* on the edition is dropped and still answers `True`: the request was valid, the
         act had nothing to extend yet.
+
+        A write presenting a stale `generation` (issued before a forget
+        bumped the counter) is dropped here and still answers whether the
+        item is on the edition: cleared evidence is never recreated by an
+        in-flight write, and the 404 rule for foreign editions is unchanged.
+        Writes presenting no generation are outside the fence, as before.
         """
+        if generation is not None or paper_generation is not None:
+            stale = generation is not None and generation != await self.generation()
+            if not stale and paper_generation is not None:
+                profile_id = await self._session.scalar(
+                    text(
+                        "SELECT profile_id FROM editions"
+                        " WHERE id = :edition_id AND user_id = :user_id"
+                    ),
+                    {"edition_id": edition_id, "user_id": self._user_id},
+                )
+                if profile_id is None:
+                    return False
+                stale = paper_generation != await self.generation(f"paper:{profile_id}")
+            if stale:
+                return await self.edition_exists(edition_id)
         result = await self._session.execute(
             _RECORD,
             {
@@ -125,31 +116,22 @@ class ReadRepository(BaseRepository):
         )
         return bool(result.scalar_one())
 
-    async def mark(self, edition_id: uuid.UUID, item_id: uuid.UUID) -> bool:
+    async def mark(
+        self,
+        edition_id: uuid.UUID,
+        item_id: uuid.UUID,
+        *,
+        generation: int | None = None,
+        paper_generation: int | None = None,
+    ) -> bool:
         """True when the item is on the reader's edition (whether or not new).
 
         The shipped `POST …/reads` is one act — the open — of the same write path.
         """
-        return await self.record(edition_id, item_id, opened=True)
-
-    async def unmark(self, edition_id: uuid.UUID, item_id: uuid.UUID) -> bool:
-        if not await self.edition_exists(edition_id):
-            return False
-        await self._session.execute(
-            text(
-                """DELETE FROM item_reads
-                   WHERE user_id = :user_id AND edition_id = :edition_id
-                     AND item_id = :item_id"""
-            ),
-            {"user_id": self._user_id, "edition_id": edition_id, "item_id": item_id},
+        return await self.record(
+            edition_id,
+            item_id,
+            opened=True,
+            generation=generation,
+            paper_generation=paper_generation,
         )
-        return True
-
-    async def forget(self) -> None:
-        """Forget what the reader opened: reads, depth and passes. Dismissals survive.
-
-        The empty rows go before the update, not after: a row whose only act was an open has no
-        fact left once the reading is cleared, and `item_reads_act_check` would refuse to keep it.
-        """
-        await self._session.execute(_FORGET_EMPTY, {"user_id": self._user_id})
-        await self._session.execute(_FORGET_READING, {"user_id": self._user_id})

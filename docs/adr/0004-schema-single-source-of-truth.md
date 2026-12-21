@@ -31,10 +31,10 @@ Each path has produced drift, and each drift cost real work to find:
 - **A correct-looking but unusable column.** `sessions.absolute_expires_at` was
   `NOT NULL` because it was copied from the hand-built shape, while nothing in
   the application ever wrote it. Every session insert failed (fixed by `d10`,
-  `docs/KNOWN-ISSUES.md`).
+  recorded in the migration review).
 - **Prose.** `docs/schema.md` disagreed with the live schema in at least seven
   places, and its table count was wrong (18 documented vs 19 live). It is now
-  generated. See `docs/KNOWN-ISSUES.md` (resolved entry).
+  generated. See `docs/schema.md`.
 
 The common factor is not carelessness. It is that **nothing compared the three
 artifacts to each other**, so each one could be individually reasonable and
@@ -114,8 +114,11 @@ mutually wrong.
 **Steps 1 and 3 are done** (2026-10-09, TASK-0006). Steps 2 and 4 were the
 plan; step 2 turned out to be part of step 3.
 
-1. **CI check: done.** `scripts/gen_schema_doc.py --check` exits 1 when the file
-   is stale, and `make verify-fast` runs it. It exits 0 with a note when no
+1. **The check: done, and manual.** `scripts/gen_schema_doc.py --check` exits 1 when the file
+   is stale; `make schema-doc ARGS=--check` runs it. **No CI step runs it** (measured
+   2026-12-14: `git grep gen_schema_doc -- Makefile .github` finds the target and no workflow),
+   so a stale `docs/schema.md` passes every green gate; `docs/schema.md` says so in its own
+   header. It exits 0 with a note when no
    database is reachable, so a contributor without one sees a skip rather than a
    failure, matching the `slow` suite's rule. Verified to fail on a hand edit.
 2. **Generator: done** (as part of step 3). `scripts/gen_schema_doc.py` reads

@@ -16,46 +16,39 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth.tokens import new_session_token
 from app.db import Database
-from app.main import create_app
 from app.plugins.host import LoadedPlugin
 from app.services.plugins import record_loaded_plugins
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user, sweep_users
 
 pytestmark = pytest.mark.slow
 
 COOKIE = "tdt_session"
 
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
+#: The readers `_auth` committed, swept once the test ends.
+_CREATED: list[uuid.UUID] = []
 
 
 @pytest.fixture()
 async def client(
     database: Database, session: AsyncSession, plugins: dict[str, LoadedPlugin]
 ) -> AsyncIterator[httpx.AsyncClient]:
-    # The catalog the worker writes at start-up, so the API can list it.
+    # Local, not `api`: seeds the catalog the worker writes, and clears it after.
     await record_loaded_plugins(session, (p.manifest for p in plugins.values()))
     await session.commit()
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     await session.execute(text("DELETE FROM plugins"))
-    await session.execute(
-        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
-    )
+    # `_auth` commits, so the session rollback cannot clear these rows.
+    await session.rollback()
+    await sweep_users(session, _CREATED)
+    _CREATED.clear()
     await session.commit()
 
 
 async def _auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
     raw, digest = new_session_token()
+    _CREATED.append(user_id)
     await session.execute(
         text(
             "INSERT INTO sessions (user_id, token_hash, expires_at)"

@@ -40,6 +40,14 @@ def picture() -> dict[str, Any]:
 @pytest.fixture
 def store(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> CutoutStore:
     monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path))
+    # `choice()` refuses when the model file is absent from the machine-local
+    # cache (~/.cache/thedailytea/models is outside git, so CI has none) — and
+    # a cache hit never runs the model (matte_of below fails the test if
+    # called), so empty model files state the choice's precondition here.
+    monkeypatch.setenv("MATTE_MODEL_DIR", str(tmp_path / "models"))
+    for row in matte.tools().rows:
+        row.path.parent.mkdir(parents=True, exist_ok=True)
+        row.path.touch()
     monkeypatch.setattr(
         matte, "matte_of", lambda *_a, **_k: pytest.fail("a cache hit must not run the model")
     )

@@ -6,13 +6,8 @@ screentone, spine and numeral all stated in `blocks.json`. This module is the on
 prints such a page as a **desk's page** — the missing half, because until now the atelier was
 reachable only from the lane tool `scripts/showcase_png.py`.
 
-The contract is the block's own: every primitive of the named block states its `box` per frame
-(`contracts/block_language.py::Primitive.box`) in **page space**, and every part is measured by
-`flow/block_layout.render_primitives` and turned into a plan primitive by
-`flow/composition_effects.compile_effects` — the composer's own two functions, so the plate
-learns nothing new and a new hand-drawn page is a block in `blocks.json`.
-
-Nothing here names a desk, a block, a section or a composition. `PlateSpec` names the block.
+The contract is the block's own: every primitive states its `box` per frame in **page space**,
+measured by `flow/block_layout.render_primitives` and compiled by `composition_effects`.
 """
 
 from __future__ import annotations
@@ -29,10 +24,10 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .block_layout import render_primitives
-from .blocks import BlockContext
+from .block_parts import BlockContext
 from .composition_effects import compile_effects
 from .composition_facts import series_cover, title_of
+from .measure.block_layout import render_primitives
 
 
 @dataclass(frozen=True)
@@ -80,7 +75,7 @@ def plate_page(
     # the item that can print the page — one with a picture, then one with an entry to name —
     # and `item_index` chooses among those, so the row asks for the second-richest and gets it.
     offering = (
-        [one for one in items if one.entries and _usable(one)]
+        [one for one in items if one.entries and usable(one)]
         or [one for one in items if one.entries]
         or items
     )
@@ -99,9 +94,10 @@ def plate_page(
     # The art is the franchise's own cover, not only this item's: an airing row states the
     # show's words and a sibling row states its cover, and `composition_facts.series_cover`
     # is the one rule that already answers which cover a franchise offers (ADR-0121 item 1).
-    picture = item.picture if _usable(item) else series_cover(list(items), list(item.entries))
+    same = [one for one in items if one.series_id == item.series_id] if item.series_id else []
+    picture = item.picture if usable(item) else series_cover(same or [item], list(item.entries))
     ctx = BlockContext(
-        values=_values(style, list(item.entries), desk_id),
+        values=part_values(style, list(item.entries), desk_id),
         item=item,
         picture=picture,
         frame_id=frame.frame_id,
@@ -156,7 +152,7 @@ def plate_page(
     return Plate(primitives=primitives, chosen=item.item_id, reasons=reasons)
 
 
-def _usable(item: ItemFacts) -> bool:
+def usable(item: ItemFacts) -> bool:
     """Whether this item's own picture can print at all: unrefused and holding real pixels.
 
     ADR-0121 item 1: a picture states what it can give. Ingest states a file it could not fetch
@@ -169,7 +165,7 @@ def _usable(item: ItemFacts) -> bool:
     return of(picture).affordance.refusal is None
 
 
-def _values(style: Style, entries: Sequence[Entry], desk_id: str) -> dict[str, str]:
+def part_values(style: Style, entries: Sequence[Entry], desk_id: str) -> dict[str, str]:
     """The words a plate block may state, from the desk's own item and the style's labels.
 
     The same slot names every block already uses (`{entry.series}`, `{entry.episode}`,

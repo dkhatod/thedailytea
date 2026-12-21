@@ -6,8 +6,7 @@
 - **Related:** issue 84, TASK-C0004, ADR-0009 (the API never fetches),
   ADR-0013 (identity vs settings), ADR-0014 (secrets), ADR-0044 (a reader's
   login as a secret), ADR-0045 (AniList), ADR-0046 (YouTube),
-  docs/plugins.md §2 §4 §6, docs/looks-and-arrangement-design.md (new sources,
-  item 4), `docs/connect-spotify.md` (setup)
+  docs/plugins.md §2 §4 §6, `docs/connect-spotify.md` (setup)
 
 > **Numbering.** First numbered 0071 on 2026-11-10. Renumbered 0118 on 2026-12-01:
 > `main` had taken 0071, and another branch had taken 0111. The scout found
@@ -26,7 +25,7 @@ The story (issue 84): *"As a user I'd like to be able to add Spotify
 sources."* The ticket adds: "check out other music APIs if they offer better
 features, like lastfm, among many others."
 
-`docs/looks-and-arrangement-design.md` already lists Spotify: "new releases
+The new-sources list already named Spotify: "new releases
 from followed artists, a playlist, recently played. Needs per-user OAuth through
 the fetch layer, which is a plugin-auth design of its own." This ADR is that
 design.
@@ -294,7 +293,7 @@ the fake.
 
 ## References
 
-- Issue 84; `docs/looks-and-arrangement-design.md` (new sources, item 4).
+- Issue 84 (new sources, item 4).
 - Spotify Web API and the authorization guide (developer.spotify.com/documentation/web-api)
   and the platform and developer terms: **re-read before building**.
 - ADR-0009, ADR-0013, ADR-0014, ADR-0044, ADR-0045, ADR-0046.

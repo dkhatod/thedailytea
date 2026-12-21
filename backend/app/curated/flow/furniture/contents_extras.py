@@ -13,10 +13,10 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..desks import reading_minutes
+from ..desk_format import reading_minutes
 from ..keyed import keyed
 from .desk_contents import Tail
-from .page import render, stack
+from .page_build import render, stack
 
 
 def extras(

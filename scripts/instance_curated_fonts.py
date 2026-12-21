@@ -2,7 +2,7 @@
 """Make the curated edition's font cuts, and the width table each cut is measured with.
 
 The composer breaks every line on the server and the reader draws those lines
-(docs/curated-edition-implementation-plan.md §2.1). That only holds if the server
+(docs/archive/curated-edition-implementation-plan-2026-11.md §2.1). That only holds if the server
 measures the same file the reader draws (§2.6), so each cut and its table are made
 together here, from one instance of the variable font, and the table records the
 woff2's sha256 so a later edit to either cannot pass unseen.
@@ -10,15 +10,15 @@ woff2's sha256 so a later edit to either cannot pass unseen.
 The six cuts are the fixed interface of step 1 (DK0370): Fraunces at the titles'
 optical size (44) and at the masthead's (96), Newsreader at text size (16). Opsz is
 baked in — the reader sets `font-optical-sizing: none` and no variation settings — and
-the instancing is measured: `harness-local/agent-workflow/evidence/dk0370/font-cuts.md`.
+the instancing is measured: `harness-local/agent-workflow/scratch/dk0370/font-cuts.md`.
 
 Run by hand (deliberately NOT part of the build; fontTools is not a project dependency):
 
     uv run python scripts/instance_curated_fonts.py
 
-A BUILD STEP (`make faces`), not a hand run: `make faces-check` proves the committed files
-are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and `verify-fast`
-runs it. Rebuild when
+A BUILD STEP (`FACES_WRITE=1 make faces-check`), not a hand run: `make faces-check` proves the
+committed files are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and
+`verify-fast` runs it. Rebuild when
 - A cut id, weight, style or optical size changes (the fixed interface changes).
 - The upstream variable font is updated (Google Fonts `main`; a new version is a new look).
 
@@ -50,7 +50,7 @@ from fontTools.varLib import instancer
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.curated.typeset import coverage as coverage_sets  # noqa: E402
+from app.curated.typeset import glyph_coverage as coverage_sets  # noqa: E402
 
 OUT_FONTS = ROOT / "frontend" / "static" / "fonts" / "curated"
 OUT_TABLES = ROOT / "backend" / "app" / "curated" / "typeset" / "metrics"
@@ -97,7 +97,7 @@ CUTS: list[tuple[str, str, int, str, float | None, str]] = [
     ("shippori-mincho-kana-400", "shippori-mincho", 400, "normal", None, "kana"),
 ]
 
-#: The coverage a cut is subset to (`app.curated.typeset.coverage`). `latin` is Google's
+#: The coverage a cut is subset to (`app.curated.typeset.glyph_coverage`). `latin` is Google's
 #: `latin` and `latin-ext` ranges; `kana` is the kana, the Japanese punctuation and ASCII,
 #: which is what a Japanese title's *kana* needs. A kanji is not in it: the edition's own
 #: kanji are cut per edition (`app.curated.typeset.native_face`), because a title in two

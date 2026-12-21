@@ -24,19 +24,20 @@ from app.curated.contracts.form_route import (
     passes_predicate,
     resolve_fact,
 )
-from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
-from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
+from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 
+from .compile_form_marks import compile_form_marks, validate_form_marks
 from .composition_checks import with_furniture
 from .composition_facts import entries_for, items_for, token_for, values_for
 from .composition_types import Scene, Slots, item_scene_for, item_values, scene_for
-from .errors import FlowError
 from .form_compose import selected_recipe
-from .form_marks import compile_form_marks, validate_form_marks
-from .form_method import Arrangement, arrange, house_night
+from .form_material import Arrangement, arrange, house_night
 from .form_primitives import _desk, _floors, _groups, band_height
-from .plan import desk_of_group, palette_for_look
+from .placement_errors import FlowError
+from .plan_assemble import palette_for_look
+from .route_item_pages import mark_batch_items
+from .route_item_pages import replace_desk_pages as _replaced
 from .shape_layout import ShapeResult
 
 
@@ -127,6 +128,9 @@ def values_for_rows(rows: Sequence[Entry], scene: Scene) -> Slots:
     """
     total = scene.total or len(scene.rows)
     values = dict(values_for(rows, scene.style, scene.direction, scene.route, total))
+    # A repeat's `requires` reads the slots: `entries` states the scene's own rows, so a
+    # bands repeat that bills the followers passes exactly when the scene carries any.
+    values["entries"] = str(len(scene.rows) or len(rows))
     values["route.desk"] = _desk(
         scene.rows, total, route=scene.route, style=scene.style, episodes=scene.episodes
     )
@@ -153,18 +157,6 @@ def admitted_composition(
     if frame is None or not entries_for(editorial, facts, route):
         return None
     return route, direction, recipe, frame
-
-
-def will_render_composition(
-    editorial: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    style: Style,
-    frame_id: str,
-    *,
-    drawer: str | None = None,
-) -> bool:
-    """Whether a block composition, not a hand-drawn drawer, owns this route."""
-    return admitted_composition(editorial, facts, style, frame_id, drawer=drawer) is not None
 
 
 def render_composition(
@@ -300,7 +292,8 @@ def _draw_desk(
         )
         validate_form_marks(primitives)
         marked.append(page.model_copy(update={"primitives": primitives, "desk": route.desk_id}))
-    return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings)
+    mark_batch_items(editorial, entries, marked)
+    return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings, style=style)
 
 
 @dataclass(frozen=True)
@@ -600,51 +593,3 @@ def _refusal(
 def _kept(plan: PagePlan, route: RouteSelection, refusals: list[Reason]) -> PagePlan:
     """No rung fits: the pour's own pages print, and the paper states why it kept them."""
     return plan.model_copy(update={"findings": [*plan.findings, *refusals]})
-
-
-def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[Reason]) -> PagePlan:
-    """The desk's sheets in place of its own pages, and every other page kept and renumbered.
-
-    The sheets stand where the desk printed: at its first page. A desk the pour gave no page
-    (nothing to list because the composition took it all) stands before the paper's own back
-    matter, so a department never lands in front of the cover or behind the colophon. Page
-    numbers and reading order are the merged plan's. An untouched page keeps its own air.
-    """
-    pages = plan.pages
-    at = next((index for index, page in enumerate(pages) if page.desk == desk), None)
-    if at is None:
-        at = next(
-            (
-                index
-                for index, page in enumerate(pages)
-                if page.role in ("back-cover", "colophon") or page.section in BACK_MATTER_SECTIONS
-            ),
-            len(pages),
-        )
-    kept = [
-        page.model_copy(
-            update={
-                "primitives": [
-                    one for one in page.primitives if desk_of_group(one.group_id or "") != desk
-                ],
-            }
-        )
-        for page in pages
-        if page.desk != desk
-    ]
-    head, tail = kept[:at], kept[at:]
-    merged = [*head, *sheets, *tail]
-    numbered = [
-        page.model_copy(update={"n": number}) for number, page in enumerate(merged, start=1)
-    ]
-    return plan.model_copy(
-        update={
-            "pages": numbered,
-            "reading_order": [
-                PrimitiveRef(page_n=page.n, index=index)
-                for page in numbered
-                for index in range(len(page.primitives))
-            ],
-            "findings": [*plan.findings, *findings],
-        }
-    )

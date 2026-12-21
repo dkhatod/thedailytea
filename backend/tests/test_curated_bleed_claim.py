@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.curated.flow.write import claim_bleed
+from app.curated.flow.page_primitives import claim_bleed
 
 TRIM = (794, 1123)
 BOX = (74, 200, 646, 300)

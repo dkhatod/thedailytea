@@ -1,8 +1,8 @@
 """One page of one night, always at this worktree's engine: `--day`, `--pages`, PNGs.
 
 Every visual lane needs the same thing: "show me page N of night D, A4 and phone, as the reader
-draws it, from the code in this worktree". The nightly export answers it in seven minutes and
-shoots contact sheets; two of its PNGs disagreed with the `day-*.json` beside them (CV1b's
+draws it, from the code in this worktree". The nightly export answered it in seven minutes and
+shot contact sheets; two of its PNGs disagreed with the `day-*.json` beside them (CV1b's
 sighting), and lanes crop pages out of reel sheets. This command composes one day with THIS
 worktree's engine, writes the page plans the dev route draws, and saves each asked page at the
 frame's own pixels through the real SvelteKit reader.
@@ -14,15 +14,14 @@ A day is a corpus name (`live-2026-11-16`, `live-2026-11-16-refetched-desks`) or
 resolves to exactly one file (`day-2026-11-30` in `corpus/measured` or `corpus/nightly`, the real
 nights every lane uses). The compose is the reel's own (`compose_days.cached_compose`), so the
 cache key is the one that binds the day, its measured overlay, the engine's stage keys and the
-whole style sheet; `--no-cache` composes into a throwaway directory instead. Nothing is fetched:
-the shooter serves every picture from the warm cache, and a picture that is not there is counted,
-named and printed — an empty frame is never silent.
+whole style sheet; `--no-cache` composes into a throwaway directory instead. Offline, a picture
+not in the warm cache is counted, named and printed. `--fetch-pictures` fetches missing plan URLs
+into the cache first (bounded, content-checked, atomic) and reports each unavailable URL by cause.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
 import socket
@@ -41,17 +40,20 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from compose_days import (  # noqa: E402
     DEFAULT_COMPOSE_CACHE,
+    bundle_input_key,
     cached_compose,
     engine_key,
+    resolve_day_input,
     style_sha256,
     write_bundle,
 )
+from picture_fetch import picture_names, prefetch_pictures, report_lines  # noqa: E402
 
 CORPUS = ROOT / "harness-local" / "corpus"
 #: Where a day may live, in the order a bare name is looked for. `real` and `refetched` hold the
 #: review station's days; `measured` and `nightly` hold the real nights the export writes.
 DAY_DIRS = ("real", "refetched", "measured", "nightly")
-#: The picture cache the offline router serves from, warmed by `make reel-warm`.
+#: The picture cache the offline router serves from, warmed by `make reel REEL_MODE=warm`.
 PICTURE_CACHE = ROOT / "harness-local" / "cache" / "edition-reel-pictures"
 DEFAULT_OUT = ROOT / "harness-local" / "evidence" / "page-render" / "latest"
 PORT_SLOT = 4193
@@ -140,14 +142,15 @@ def lend_pictures(day: Day, lends: list[str]) -> Day:
     (corpus / f"{name}.json").write_text(_json.dumps(bundle))
     measured = corpus / "measured"
     measured.mkdir()
-    from compose_days import measured_overlay
 
-    # The loan wears the donor day's measurements when the day has none: a picture is measured by
-    # its address, so the donor's overlay is the one that knows this picture.
+    def selected(one: Day) -> Path | None:
+        found = resolve_day_input(one.name, one.corpus_dir, one.measured_dir)
+        return found.selected if found.selected_role == "measured" else None
+
     donors = [resolve_day(lend.partition("@")[2]) for lend in lends if "@" in lend]
-    overlay = measured_overlay(day.measured_dir, day.name)
+    overlay = selected(day)
     if overlay is None and donors:
-        overlay = measured_overlay(donors[0].measured_dir, donors[0].name)
+        overlay = selected(donors[0])
     if overlay is not None:
         shutil.copy(overlay, measured / f"{name}.json")
     return Day(name, corpus, measured)
@@ -168,16 +171,13 @@ def miss_reason(day: Day, *, no_cache: bool, cache_dir: Path, engine_sha: str, s
     """
     if no_cache:
         return "--no-cache"
-    from compose_days import file_sha256, input_key, measured_overlay
-
-    overlay = measured_overlay(day.measured_dir, day.name)
-    key = input_key(
-        day=day.name,
+    entry_input = resolve_day_input(day.name, day.corpus_dir, day.measured_dir)
+    key = bundle_input_key(
+        entry_input,
         engine_sha=engine_sha,
-        corpus_sha256=file_sha256(day.corpus_dir / f"{day.name}.json"),
-        overlay_sha256=file_sha256(overlay) if overlay is not None else None,
         style_sha256_value=style,
         desks=True,
+        strict=True,
     )
     entry = cache_dir / key
     if not entry.is_dir():
@@ -218,25 +218,6 @@ def section_pages(plan: dict[str, Any], asked: str) -> list[int]:
         for page in plan.get("pages") or ()
         if str(page.get("section") or "") in wanted or str(page.get("desk") or "") in wanted
     ]
-
-
-def picture_names(bundle: dict[str, Any]) -> dict[str, str]:
-    """Every picture's name on this day, by the hash of its address: alt, else its item.
-
-    The shooter reports a picture that did not draw by the hash of the URL it asked for (no URL
-    reaches a log). The plan knows which story that picture belongs to, so the report can name it.
-    """
-    names: dict[str, str] = {}
-    for frame in bundle["frames"]:
-        plan = frame.get("plan") or {}
-        for page in plan.get("pages", []):
-            for part in page["primitives"]:
-                src = part.get("src")
-                if not src:
-                    continue
-                name = part.get("alt") or part.get("picture_item_id") or part.get("item_id") or ""
-                names.setdefault(hashlib.sha256(src.encode()).hexdigest()[:16], name)
-    return names
 
 
 def engine_sha() -> str:
@@ -323,6 +304,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="exit 0 when a picture is not in the warm cache (it is still counted and named)",
     )
+    parser.add_argument(
+        "--fetch-pictures",
+        action="store_true",
+        help="fetch plan picture URLs missing from the warm cache before shooting",
+    )
     args = parser.parse_args(argv)
 
     started = time.perf_counter()
@@ -361,6 +347,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     verdict = "hit" if result["cache_hit"] else f"miss ({why})"
     print(f"cache   {verdict}  key {result['input_key'][:12]}")
+    names = picture_names(result["bundle"])
+    fetch_failed = 0
+    if args.fetch_pictures:
+        report = prefetch_pictures(result["bundle"], Path(args.cache).expanduser().resolve())
+        fetch_failed = len(report.failures)
+        for line in report_lines(report, names):
+            print(f"fetch   {line}")
 
     bundles = out / "bundles"
     write_bundle(bundles, result)
@@ -369,7 +362,6 @@ def main(argv: list[str] | None = None) -> int:
     print(f"plan    {plan_out}")
 
     port = args.port or free_port()
-    names = picture_names(result["bundle"])
     selected = {
         frame["frame"]["frame_id"]: section_pages(frame.get("plan") or {}, args.sections)
         for frame in result["bundle"]["frames"]
@@ -417,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"{frame:6}  {shot['uncached']} uncached picture request(s) this run"
                 " (pages this command did not shoot)"
             )
+    if fetch_failed:
+        failures += 0 if args.allow_missing_pictures else fetch_failed
     print(f"done    {time.perf_counter() - started:.1f}s -> {out}")
     if failures:
         print(

@@ -16,9 +16,9 @@ from dataclasses import replace
 
 import pytest
 
-from app.curated.flow.block_layout import render_primitives
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
+from app.curated.flow.measure.block_layout import render_primitives
 from app.curated.styles import load_style
 from tests.test_curated_board_route import _scene
 

@@ -15,10 +15,10 @@ from app.curated.contracts.editorial import EditorialPlan, format_minutes, spell
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..keyed import keyed
-from .page import render
-from .words import cover_words
+from .page_build import render
+from .page_words import cover_words
 
 #: The cover head a narrow frame sets its masthead smaller in (plan §8.0, the owner's decision).
 NARROW_COVER_HEAD = "cover-head-phone"

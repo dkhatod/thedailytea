@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
-from app.core.sources import config_hash, identity_config
+from app.core.sources import InvalidSourceError, config_hash, identity_config
 from app.core.sources.feed import normalize_feed
 from app.core.sources.settings import (
     apply_update,
@@ -21,7 +21,6 @@ from app.core.sources.settings import (
     validate_create,
 )
 from app.core.sources.substack import normalize_substack
-from app.repositories.errors import NotFoundError
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
@@ -33,10 +32,16 @@ from app.services.plugins import (
     catalog_entry,
     plugin_timeout_s,
 )
+from app.services.source_channels import CHANNEL_MAX as CHANNEL_MAX
+from app.services.source_channels import CHANNELS_MAX as CHANNELS_MAX
+from app.services.source_channels import RESERVED_TAGS as RESERVED_TAGS
+from app.services.source_channels import SUBSTACK_TAG, normalize_channels
+from app.services.source_channels import ChannelError as ChannelError
+from app.services.source_channels import assign_channels as assign_channels
+from app.services.source_channels import set_source_channels as set_source_channels
 
 RSS_PLUGIN = "rss"
 SUBSTACK_PLUGIN = "substack"
-SUBSTACK_TAG = "substack"
 # A source starts with tags that say where it came from and what it carries, so a
 # section can route to it before the reader has named a channel. Substack keeps
 # its own word; any other feed is a `feed`; a configured plugin is tagged with its
@@ -65,101 +70,6 @@ def kind_tags(produces: Sequence[str] | None) -> list[str]:
 #: it is written here because following a feed never loads the manifest.
 RSS_KINDS = ["article"]
 
-# A channel is a reader-named word, not a taxonomy path. These bounds keep the
-# list readable in the editor and refuse a paste that is really a document.
-CHANNEL_MAX = 40
-CHANNELS_MAX = 12
-
-# Tags the paper writes itself (the source manager groups a Substack by
-# `substack`). A reader never sees or edits them, so the channel API keeps them
-# and refuses the name.
-RESERVED_TAGS = frozenset({SUBSTACK_TAG})
-
-
-class ChannelError(AppError):
-    """A channel name the paper refuses, in the reader's terms.
-
-    `code` is `invalid_channel` (blank or too long) or `too_many_channels`
-    (more than `CHANNELS_MAX` on one source). The value is never echoed.
-    """
-
-    http_status = 422
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-def normalize_channels(names: list[str]) -> list[str]:
-    """Trim each name, drop blanks, and drop a repeat that differs in case.
-
-    The first spelling wins, so the reader keeps what they typed: `Tech` and
-    `tech` are one channel, shown as the first. Routing compares case-folded
-    names (`services.compose`), so a section written `tech` still matches.
-    """
-    out: list[str] = []
-    seen: set[str] = set()
-    for name in names:
-        clean = " ".join(name.split())
-        if not clean:
-            continue
-        if len(clean) > CHANNEL_MAX:
-            raise ChannelError("invalid_channel", f"a channel name is at most {CHANNEL_MAX}")
-        key = clean.casefold()
-        if key in RESERVED_TAGS:
-            raise ChannelError("reserved_channel", f"`{clean}` is set by the paper")
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(clean)
-    if len(out) > CHANNELS_MAX:
-        raise ChannelError("too_many_channels", f"a source has at most {CHANNELS_MAX} channels")
-    return out
-
-
-async def set_source_channels(
-    session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID, tags: list[str]
-) -> list[str]:
-    """Replace one source's channels, keeping the paper's own tags. The caller commits."""
-    repo = SourceRepository(session, user_id=user_id)
-    channels = normalize_channels(tags)
-    current = await repo.tags_of([source_id])
-    kept = [tag for tag in current.get(source_id, []) if tag.casefold() in RESERVED_TAGS]
-    await repo.set_tags(source_id, [*kept, *channels])
-    return channels
-
-
-async def assign_channels(
-    session: AsyncSession,
-    *,
-    user_id: uuid.UUID,
-    source_ids: list[uuid.UUID],
-    add: list[str],
-    remove: list[str],
-) -> int:
-    """Add and remove channels on many sources; returns sources changed.
-
-    One missing, archived or foreign source refuses the whole request with
-    `NotFoundError`, so a bulk write is all-or-nothing. The caller commits.
-    """
-    repo = SourceRepository(session, user_id=user_id)
-    wanted = list(dict.fromkeys(source_ids))
-    current = await repo.tags_of(wanted)
-    if len(current) != len(wanted):
-        raise NotFoundError("source")
-    adding = normalize_channels(add)
-    dropping = {name.casefold() for name in normalize_channels(remove)}
-    updates: dict[uuid.UUID, list[str]] = {}
-    for source_id in wanted:
-        reserved = [tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS]
-        channels = [tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS]
-        kept = [tag for tag in channels if tag.casefold() not in dropping]
-        merged = [*reserved, *normalize_channels([*kept, *adding])]
-        if merged != current[source_id]:
-            updates[source_id] = merged
-    await repo.set_tags_many(updates)
-    return len(updates)
-
 
 @dataclass(frozen=True)
 class FollowResult:
@@ -170,8 +80,11 @@ class FollowResult:
     # None for a configured plugin source: its address is not a feed.
     feed_url: str | None
     created: bool
-    # True only when the paper already followed it and nothing changed.
-    already_following: bool = False
+    already_following: bool
+    needs_first_fetch: bool
+    # The source's `updated_at` at follow time: the token a first-fetch
+    # check must still match before it may archive this source (brief A).
+    source_updated_at: dt.datetime
 
 
 async def add_substack(
@@ -301,6 +214,16 @@ async def _follow(
     tags: list[str],
     feed_url: str | None,
 ) -> FollowResult:
+    # `name` and `alias` land in Postgres text columns, which cannot hold a
+    # NUL byte; a caller-supplied one (a Substack follow's name, a plugin
+    # source's name or alias) is refused here — the one door every follow
+    # passes through — instead of reaching the insert as a 500. Feed and
+    # Substack-derived names and aliases are built from regex-checked hosts
+    # and cannot carry one. The value is never echoed.
+    if "\x00" in name:
+        raise InvalidSourceError("a source name cannot contain a NUL byte")
+    if "\x00" in alias:
+        raise InvalidSourceError("a source alias cannot contain a NUL byte")
     if profile_id is None:
         profile_id = (await get_or_create_default(session, user_id=user_id)).id
     else:
@@ -310,16 +233,19 @@ async def _follow(
     sources = SourceRepository(session, user_id=user_id)
     digest = config_hash(identity_config(plugin_id, config))
     # Following a source the user removed earlier reuses its row (`created` is
-    # False) but is a fresh follow, not "already following".
-    was_removed = await sources.was_removed(plugin_id=plugin_id, config_hash=digest)
-    source_id, created = await sources.create_or_unarchive(
+    # False) but is a fresh follow, not "already following". `restored` comes
+    # from the winning write itself (repository locks the row), never a
+    # preflight read here.
+    source_id, created, restored, source_updated_at = await sources.create_or_unarchive(
         plugin_id=plugin_id,
         name=name,
         config=config,
         config_hash=digest,
         tags=tags,
     )
-    linked_alias = await sources.link(profile_id=profile_id, source_id=source_id, alias=alias)
+    linked_alias, link_added = await sources.link(
+        profile_id=profile_id, source_id=source_id, alias=alias
+    )
     return FollowResult(
         source_id=source_id,
         profile_id=profile_id,
@@ -327,7 +253,9 @@ async def _follow(
         name=name,
         feed_url=feed_url,
         created=created,
-        already_following=not created and not was_removed,
+        already_following=not link_added and not restored,
+        needs_first_fetch=created or restored,
+        source_updated_at=source_updated_at,
     )
 
 
@@ -512,6 +440,7 @@ async def verify_new_source(
     wait_s: float | None = None,
     allow_empty: bool = False,
     keep_when_down: bool = False,
+    expected_updated_at: dt.datetime | None = None,
 ) -> bool:
     """Check a just-added source by fetching it once, through the worker.
 
@@ -547,16 +476,46 @@ async def verify_new_source(
     if result.source.last_run_status == "failed":
         if keep_when_down and result.source.last_run_error in TRANSIENT_FAILURES:
             return False
-        await remove_source(session, user_id=user_id, source_id=source_id)
-        await session.commit()
+        if not await _fail_check(
+            session, user_id=user_id, source_id=source_id, expected_updated_at=expected_updated_at
+        ):
+            return False  # superseded by a later follow: never archive it
         raise check_failure(result.source.last_run_error)
     if result.source.last_run_items == 0 and not allow_empty:
         # It reads fine but holds nothing the paper can print: the plugin keeps
         # only entries with full article text (ADR-0010), so a feed of headlines
         # and links would be followed forever and add nothing.
-        await remove_source(session, user_id=user_id, source_id=source_id)
-        await session.commit()
+        if not await _fail_check(
+            session, user_id=user_id, source_id=source_id, expected_updated_at=expected_updated_at
+        ):
+            return False  # superseded by a later follow: never archive it
         raise SourceCheckError("source_empty", "the feed has no full articles")
+    return True
+
+
+async def _fail_check(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+    expected_updated_at: dt.datetime | None,
+) -> bool:
+    """Archive a source whose first fetch failed — unless it changed since.
+
+    With a token (the API follow path), the archive is a CAS on
+    `sources.updated_at`: if the reader removed and re-followed the source
+    while this check ran, the stale failure archives nothing and the check
+    answers False (kept, unchecked) instead of refusing the new follow.
+    Without one (direct callers), the check archives as it always did.
+    Commits either way, like the refusal it stands in for.
+    """
+    repo = SourceRepository(session, user_id=user_id)
+    if expected_updated_at is None:
+        await repo.archive(source_id)
+    elif not await repo.archive_if_unchanged(source_id, expected_updated_at=expected_updated_at):
+        await session.commit()
+        return False
+    await session.commit()
     return True
 
 

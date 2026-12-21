@@ -1,7 +1,7 @@
 """What a bad page costs: one number per page and per edition, so a regression shows.
 
-`badness.py` is deliberately one small thing: a weight for each finding, and the fill
-cost the fit search already pays for (`docs/curated-edition-implementation-plan.md` §5,
+`badness.py` is one small thing: a weight for each finding, and the fill cost the fit
+search pays for (`docs/archive/curated-edition-implementation-plan-2026-11.md` §5):
 `|g| * 1500 + pages * 200 + sum(slack^2 / 10)`). Step 3 and later compare two editions by
 comparing this number, so it must move when a page gets worse and stay put when it does
 not.
@@ -46,11 +46,16 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     # A picture without its headline is the owner's first real-morning complaint.
     "picture_binding": 40,
     "colour": 40,
+    # Owner ruling, 14 Dec 2026: a story shows two of its quotations large, and a page that
+    # shows a third reads as shouting. The same tier as a repeated name or a stray rule.
+    "quotes": 40,
     "hole": 30,
     "air": 30,
     "touch": 25,
     "picfill": 25,
     "slack": 20,
+    # A room past the paper's own floor is a gap the reader sees, not air.
+    "room": 30,
     "balance": 20,
     # A decimal minute or a masthead that leaves the ledger breaks the same promise.
     "minute": 100,

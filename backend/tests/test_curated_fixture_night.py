@@ -14,7 +14,7 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from app.curated.dev import review
+from app.curated.probes import review
 from tests.curated_fixture import night
 
 #: The editions' own bundles, composed once: every call composes all eight, so a test that

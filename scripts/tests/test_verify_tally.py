@@ -8,6 +8,7 @@ directory per run so a total can be read back without guessing which files are t
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -15,6 +16,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def test_a_child_that_overruns_is_killed_with_its_whole_group() -> None:
@@ -189,3 +191,172 @@ def test_a_timed_out_test_is_reported_in_its_own_column(tmp_path: Path) -> None:
     assert (passed, failed) == (0.0, 1.0), "the alarm is not a failed test"
     assert [one.split(":", 1)[0] for one in causes] == ["test_real"]
     assert [one.split(":", 1)[0] for one in timeouts] == ["test_busy"]
+
+
+def test_owners_of_names_each_modules_own_tests_and_tests_for_is_their_union(
+    tmp_path: Path,
+) -> None:
+    """One partition, two answers: `owners_of` names the owner per module, `tests_for` unions it.
+
+    The gate needs the *per module* answer (which module has no executed test), and the tally's
+    `--changed` selection needs the union. If the two ever disagree, a change can be "covered"
+    by a file the selection never picked, so the union is asserted to be exactly the parts.
+    """
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "app").mkdir()
+    (tmp_path / "tests" / "test_orders.py").write_text(
+        "from app.orders import place\n", encoding="utf-8"
+    )
+    (tmp_path / "tests" / "test_both.py").write_text(
+        "import app.orders\nimport app.cart\n", encoding="utf-8"
+    )
+    files = ["tests/test_orders.py", "tests/test_both.py", "tests/test_cart.py"]
+    (tmp_path / "tests" / "test_cart.py").write_text("app/cart.py\n", encoding="utf-8")
+
+    owners = verify_tally.owners_of(["app/orders.py", "app/cart.py"], files, root=tmp_path)
+
+    assert list(owners) == ["app/orders.py", "app/cart.py"], "each module is its own row"
+    assert owners["app/orders.py"] == ("tests/test_both.py", "tests/test_orders.py")
+    assert owners["app/cart.py"] == ("tests/test_both.py", "tests/test_cart.py")
+    union = verify_tally.tests_for(["app/orders.py", "app/cart.py"], files, root=tmp_path)
+    assert union == sorted({one for found in owners.values() for one in found}), (
+        "tests_for must be the union of owners_of, never a second partition"
+    )
+
+
+def test_a_module_with_no_owner_test_has_an_empty_row_not_no_row(tmp_path: Path) -> None:
+    """`{}` and `{'m': ()}` are different claims: "asked" vs "no test names it at all"."""
+    (tmp_path / "test_one.py").write_text("nothing to see\n", encoding="utf-8")
+
+    owners = verify_tally.owners_of(["app/lonely.py"], ["test_one.py"], root=tmp_path)
+
+    assert owners == {"app/lonely.py": ()}
+
+
+def test_the_trees_are_the_ones_the_makefile_runs() -> None:
+    """The manifest and `make verify-fast` must name the same directories, or coverage lies.
+
+    Measured 14 Dec: `scripts/tests` (35 files) was in the Makefile's pytest line and missing
+    from `TREES`, so every `scripts/` module read as "no test names it" in the evidence gate and
+    `scripts/tests` sat in no coverage count. One list is the owner; the other is checked.
+    """
+    import re
+
+    makefile = (SCRIPTS.parent / "Makefile").read_text(encoding="utf-8")
+    exported = dict(re.findall(r"^export (\w+_TESTS) := (\S+)$", makefile, re.MULTILINE))
+    line = next(
+        one
+        for one in makefile.splitlines()
+        if one.startswith("\tuv run pytest") and "$(REEL_TESTS)" in one
+    )
+    for name, path in exported.items():
+        line = line.replace(f"$({name})", path)
+    named = set(re.findall(r"(?:backend|harness|scripts)/[\w/]*tests", line))
+
+    assert named == set(verify_tally.TREES), (
+        "verify_tally.TREES and the Makefile's pytest line disagree:"
+        f" {sorted(named)} against {sorted(verify_tally.TREES)}"
+    )
+
+
+def test_a_bare_stem_is_not_a_module_name(tmp_path: Path) -> None:
+    """`scripts/who.py` reduced to `who` matched 331 of 662 test files: a bare word owns nothing.
+
+    Measured 14 Dec in the evidence gate: every test that said "who owns this" counted as an
+    owner test of `scripts/who.py`, so one unrelated run would have read as evidence for it.
+    """
+    (tmp_path / "test_who_owns.py").write_text("who owns this fact?\n", encoding="utf-8")
+    (tmp_path / "test_names_it.py").write_text("backend/app/services/who.py\n", encoding="utf-8")
+
+    owners = verify_tally.owners_of(
+        ["backend/app/services/who.py"], ["test_who_owns.py", "test_names_it.py"], root=tmp_path
+    )
+
+    assert owners["backend/app/services/who.py"] == ("test_names_it.py",), (
+        "only a file that names the module (its dotted or slash path) owns it"
+    )
+
+
+def test_the_selection_reads_each_test_file_once_however_many_modules_changed(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Five changed modules and three test files cost three reads, not fifteen.
+
+    Measured 14 Dec 2026 on a PR-sized diff: `--changed` spent 17.7 s before the first test
+    started, because `tests_for` asked `owners_of` once per changed module and every call reads
+    every test file — 514 modules x 686 files. The union is identical either way, so the fix is
+    one pass over the files (`owners_of` already answers for many modules), and this is the
+    measurement that says so: a second pass is invisible in the answer and visible only here.
+    """
+    reads: list[str] = []
+    original = Path.read_text
+
+    def counted(self: Path, *args, **kwargs):
+        reads.append(self.name)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counted)
+    (tmp_path / "tests").mkdir()
+    for name in ("test_a", "test_b", "test_c"):
+        (tmp_path / "tests" / f"{name}.py").write_text("app/one.py\n", encoding="utf-8")
+    files = [f"tests/test_{one}.py" for one in ("a", "b", "c")]
+    modules = ["app/one.py", "app/two.py", "app/three.py", "app/four.py", "app/five.py"]
+
+    chosen = verify_tally.tests_for(modules, files, root=tmp_path)
+
+    assert chosen == files, "every file names app/one.py, so the union is all three"
+    assert len(reads) == len(files), (
+        f"{len(reads)} read(s) for {len(files)} file(s) and {len(modules)} module(s): the join is"
+        " one pass over the test files, never one pass per changed module"
+    )
+
+
+def _repo(tmp_path: Path) -> Path:
+    """A git repository with one commit: `git diff` needs a HEAD to answer against."""
+    git = shutil.which("git") or "git"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.py").write_text("one\n", encoding="utf-8")
+    (repo / "view.svelte").write_text("one\n", encoding="utf-8")
+    for command in (
+        ("init", "-q"),
+        ("config", "user.email", "lane@example.invalid"),
+        ("config", "user.name", "lane"),
+        ("add", "."),
+        ("commit", "-qm", "first"),
+    ):
+        assert proc_run((git, *command), cwd=repo).code == 0
+    return repo
+
+
+def test_the_changed_set_is_read_from_the_tree_it_is_given(tmp_path: Path) -> None:
+    """`root=` is what lets a detached tree be measured: the shared checkout's diff is not it.
+
+    A commit proved in a tree at its own sha must not have the diff of the lane that happens to
+    share the checkout. Before this argument existed, `changed_paths` always ran git in
+    `verify_tally.ROOT`, so a selection computed for a `/tmp` worktree was the caller's own
+    uncommitted work — the pollution `make verify-commit` exists to remove.
+    """
+    repo = _repo(tmp_path)
+    (repo / "a.py").write_text("two\n", encoding="utf-8")
+    (repo / "view.svelte").write_text("two\n", encoding="utf-8")
+
+    assert verify_tally.changed_paths("HEAD", root=repo) == ["a.py"]
+    assert verify_tally.changed_paths("HEAD", root=repo, suffixes=(".svelte", ".ts")) == [
+        "view.svelte"
+    ], "a frontend row asks the same git question with a different suffix"
+
+
+def test_the_test_file_list_can_be_read_from_another_tree(tmp_path: Path) -> None:
+    """`test_files(root=)` reports the tree's own files, so an old sha selects files it has."""
+    for tree in ("backend/tests", "scripts/tests"):
+        (tmp_path / tree).mkdir(parents=True)
+        (tmp_path / tree / "test_one.py").write_text("", encoding="utf-8")
+
+    assert verify_tally.test_files(root=tmp_path) == [
+        "backend/tests/test_one.py",
+        "scripts/tests/test_one.py",
+    ], "same trees, same order, now relative to the root it was given"
+    assert verify_tally.test_files(root=tmp_path / "missing") == [], (
+        "a tree with no tests answers an empty list, never the caller's own files"
+    )

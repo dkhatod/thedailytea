@@ -19,7 +19,7 @@ from app.curated.flow.furniture.covers import (
     lead_family,
 )
 from app.curated.flow.furniture.head import folio
-from app.curated.flow.plan import muted_ink, palette
+from app.curated.flow.plan_assemble import muted_ink, palette
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 from tests.test_curated_covers import _lead, _with_lead, first_cover

@@ -1,0 +1,28 @@
+{
+  "wall": {
+    "parameter-proofs": {
+      "inputs": "eb2043f277f97299",
+      "seconds": 71.2,
+      "sha": "9d578debc",
+      "state": "green"
+    },
+    "parity": {
+      "inputs": "af53c71f980af215",
+      "seconds": 8.7,
+      "sha": "9d578debc",
+      "state": "green"
+    },
+    "sabotage": {
+      "inputs": "3949b81294942e66",
+      "seconds": 188.7,
+      "sha": "9c6b6e363",
+      "state": "green"
+    },
+    "scenarios": {
+      "inputs": "24b31fe81e0ed710",
+      "seconds": 10.0,
+      "sha": "9d578debc",
+      "state": "green"
+    }
+  }
+}

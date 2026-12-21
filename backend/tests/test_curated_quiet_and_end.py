@@ -33,7 +33,7 @@ HEAVY = "live-2026-11-16-refetched-desks"
 
 
 def _days():
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")
@@ -189,7 +189,7 @@ def test_the_station_composes_the_close_from_its_stated_schedule() -> None:
     composes the goodbye the same way the service composes a real paper's. Before this the
     station's close was the bare mark and the sentence existed only in tests (Luna, r9).
     """
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")

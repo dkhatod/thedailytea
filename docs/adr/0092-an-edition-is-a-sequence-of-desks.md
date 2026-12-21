@@ -10,7 +10,7 @@
 
 The curated engine has one shape: a lead, features, notices, a rundown. The editorial plan
 (`backend/app/curated/contracts/editorial.py`) lists features in one reading order, and the style's
-sections (`flow/sections.py`) choose a section for a feature from its kind, mode and length. A paper cannot
+sections (`flow/edition_sections.py`) choose a section for a feature from its kind, mode and length. A paper cannot
 say "the news in short" and "what is on this week" in two different ways, and it cannot hold items that are
 not articles: the facts' `ItemKind` has no `event`, and the AllEvents plugin (`event@1`) is not read at all.
 
@@ -44,6 +44,8 @@ desk, and one line on the contents page for a desk with nothing new.
    opener, once. An event never leads.
 8. **An empty desk prints one line and no page** on the contents page, with a structured reason
    (`no_new_items`, `no_room`). A hidden desk prints nothing.
+
+   > **Clarified (#129, 20 December 2026; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** As `hidden` is now a reader opt-in row, an unopened opt-in desk claims nothing and is not a reader-hidden desk. A reader-hidden winning claim's eligible item goes strictly to More, never to the next open claim or featured surface; source assignment precedence is recorded in amendment 01. Briefing and row formats remain available as choices, not compulsory obligations; generic follow-on preview walls end. The empty-desk line and the rest of this decision stand.
 9. **The rundown is the last desk**, in the digest format. Features and the rundown still cover every item
    exactly once (design §5.1).
 10. **Plugin boundary is unchanged.** A plugin emits kinds and payloads, never a desk or a format. The facts

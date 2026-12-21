@@ -13,9 +13,8 @@ import pytest
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import BatchRange, Entry
 from app.curated.contracts.form_route import RouteSelection
-from app.curated.editor.desks import desk_for
+from app.curated.facts.adapter_types import StoredVersion
 from app.curated.facts.adapters import anilist
-from app.curated.facts.types import StoredVersion
 from app.curated.flow.composition_facts import entries_for
 from app.curated.flow.form_primitives import _desk, _meta
 from app.curated.styles import load_style
@@ -49,22 +48,13 @@ def test_the_count_line_counts_typed_batches_and_uses_words() -> None:
 
 
 def test_the_watching_look_is_a_dark_page_palette() -> None:
-    from app.curated.flow.plan import palette_for_look
+    from app.curated.flow.plan_assemble import palette_for_look
 
     look = STYLE.look("watch")
     assert look is not None
     page_palette = palette_for_look(STYLE, look)
     assert page_palette.stock == "#1b211c"
     assert page_palette.chalk == "#f2eee4"
-
-
-def test_a_reader_s_stated_desk_beats_every_claim() -> None:
-    """The reader's own move wins. A style row that named the source used to beat it, and that
-    is the drift this retirement removed (ADR-0134 §1.12): a fact claims, a name does not."""
-    item = facts(kind="article", source="src-AniList", series="Aoashi Season 2")
-    item = item.model_copy(update={"source_name": "AniList", "shape": "story"})
-    style = load_style()
-    assert desk_for(item, {"src-AniList": "news"}, HOUSE_RULE, style)[0] == "news"
 
 
 def test_the_editor_aired_batch_reaches_the_drawer() -> None:
@@ -303,7 +293,7 @@ def test_two_aired_episodes_of_one_show_reach_the_drawer_as_one_band() -> None:
 
 def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     """No cover anywhere means honest band art, not an empty half page or a stand-in."""
-    from app.curated.editor.plan import make_plan
+    from app.curated.editor.edition_plan import make_plan
     from app.services.curated_compose import compose_plans
     from tests.test_curated_anime_look import TITLE, _entries
 

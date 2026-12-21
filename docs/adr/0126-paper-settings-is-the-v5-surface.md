@@ -102,8 +102,7 @@ v5 design, and remove the old structural settings screen in the same change.
 ## References
 
 - `docs/mockups/curated-edition/settings-v5.html` — owner-approved design.
-- `docs/curated-edition-design.md` §6.4; `docs/curated-edition-implementation-plan.md` §8.0.
+- `docs/curated-edition-design.md` §6.4; `docs/archive/curated-edition-implementation-plan-2026-11.md` §8.0.
 - `docs/adr/0088-amendment-09-curated-only-cutover.md` — accepted cutover decision.
 - `docs/adr/0096-the-paper-remembers-in-ids.md` §4 — Memory row.
-- `docs/adr/0043-the-paper-settings-surface.md` — expired settings direction.
 - TASK-DK0442, TASK-DK0532.

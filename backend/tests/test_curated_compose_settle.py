@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 
 from app.curated.critic.rhythm import score as rhythm_score
-from app.curated.dev import review
-from app.curated.flow import arrange, book
+from app.curated.flow import book, settle
+from app.curated.probes import review
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
@@ -39,7 +39,7 @@ def _counted(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
     so "one composition per pass" is a measured ratio, not an inspection of the source.
     """
     counts: Counter[str] = Counter()
-    walked, compose_at, settle = arrange.walked, book._compose_at, book.settle_winner
+    walked, compose_at, winner = settle.arrange.walked, book._compose_at, book.settle_winner
     fingerprints = book.cut_trace.page_fingerprints
 
     @wraps(walked)
@@ -54,11 +54,11 @@ def _counted(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
             counts["settle_composes"] += 1
         return compose_at(*args, **kwargs)
 
-    @wraps(settle)
+    @wraps(winner)
     def counting_settle(**kwargs: Any) -> Any:
         counts["settling"] += 1
         try:
-            return settle(**kwargs)
+            return winner(**kwargs)
         finally:
             counts["settling"] -= 1
             counts["settle_calls"] += 1
@@ -68,7 +68,7 @@ def _counted(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
         counts["fingerprints"] += 1
         return fingerprints(*args, **kwargs)
 
-    monkeypatch.setattr(arrange, "walked", counting_walk)
+    monkeypatch.setattr(settle.arrange, "walked", counting_walk)
     monkeypatch.setattr(book, "_compose_at", counting_compose)
     monkeypatch.setattr(book, "settle_winner", counting_settle)
     monkeypatch.setattr(book.cut_trace, "page_fingerprints", counting_fingerprints)
@@ -139,7 +139,7 @@ def test_the_settled_paper_states_the_choice_it_made() -> None:
         frame_id="a4",
         judge=rhythm_score,
     )
-    chosen = [one for one in paper.findings if one.code == arrange.CHOSEN]
+    chosen = [one for one in paper.findings if one.code == settle.arrange.CHOSEN]
     assert len(chosen) == 1, [one.code for one in paper.findings]
     assert chosen[0].params["name"], chosen[0].params
     assert chosen[0].params["tried"], chosen[0].params

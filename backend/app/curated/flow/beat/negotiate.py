@@ -12,7 +12,7 @@ The material offers; the layout asks; one negotiation chooses by measured fit
 5. **Select** — the highest price; on a tie, the quieter scene, then the row's
    order in `beat.json` (the style states its own preference, so the core has
    no taste of its own). The choice is a `BeatDecision` carrying the geometry
-   and the `Reason` that names its knob, so the colophon can explain the page.
+   and the `Reason` that names its parameter, so the colophon can explain the page.
 
 The caller owns two numbers the core must not invent: **salience** (GAP-12 —
 the ranker has no per-story salience yet, so the signature takes it and says so)

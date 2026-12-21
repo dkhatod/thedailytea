@@ -18,7 +18,7 @@ from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app.composition.itemtime import ITEM_TIME_GRACE
+from app.core.itemtime import ITEM_TIME_GRACE
 from app.fetch.render import RenderService
 from app.plugins.host import PluginHost
 

@@ -19,7 +19,7 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow import book as flow_book
 from app.curated.flow import cut_trace
-from app.curated.flow.plan import page_plan
+from app.curated.flow.plan_assemble import page_plan
 from tests.curated_editor_fixtures import edition, facts, make_plan
 
 FIXTURE = Path(__file__).parent / "fixtures" / "body_cut" / "corpus.json"
@@ -108,8 +108,8 @@ def _paper(plan, item, style, frame, end: int, *, second_page: bool = False):
 
 def test_f1_the_editor_states_ordered_good_endings() -> None:
     """The real long article yields several endings, latest first, all legal and above the floor."""
+    from app.curated.contracts.breaks import state_breaks
     from app.curated.editor import cut as editor_cut
-    from app.curated.facts.breaks import state_breaks
 
     item = real_item()
     candidates = editor_cut.cut_candidates(item, TEST_RULE, 238, role="lead")  # type: ignore[arg-type]
@@ -196,14 +196,14 @@ def test_f4_a_stubby_or_hopping_body_is_refused() -> None:
 def test_f5_one_uniform_preview_grid_has_no_picture() -> None:
     """An early end is followed by one grid: same blocks, same height, no orphan art."""
     from app.curated.flow import book as flow_book
-    from app.curated.flow import row
+    from app.curated.flow import makeup_row
     from app.curated.styles import load_style
 
     style = load_style()
     cuts = flow_book.cuts_for(style)
     ids = ["a", "b", "c"]
     items = [facts(identifier, minutes=5, words=200, ways=4) for identifier in ids]
-    grid = row.preview_grid(
+    grid = makeup_row.preview_grid(
         style,
         cuts,
         {item.item_id: item for item in items},

@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.main import create_app
 from app.repositories.pictures import PictureScopeRepo
 from app.services import pictures
 from tests.compose_fixtures import seed_item, seed_source
-from tests.support import app_settings, make_user, sweep_users
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -32,60 +32,14 @@ OTHER = "https://example.test/somebody-elses.jpg"
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-# Shared by the three slow DB modules: the compose and job modules sit at their
-# recorded line budgets, and a fourth test file is outside this change's scope.
-async def sweep_user_rows(session: AsyncSession, ids: list[uuid.UUID]) -> None:
-    """Delete durable rows first, then the shared FK-ordered sweep."""
-    if not ids:
-        return
-    for table in ("edition_cuts", "edition_items"):
-        await session.execute(text(f"DELETE FROM {table} WHERE user_id = ANY(:ids)"), {"ids": ids})  # noqa: S608
-    for statement in (
-        "DELETE FROM editions WHERE user_id = ANY(:ids)",
-        "DELETE FROM jobs WHERE user_id = ANY(:ids)",
-    ):
-        await session.execute(text(statement), {"ids": ids})
-    await sweep_users(session, ids)
-    await session.commit()
-
-
-@pytest.fixture(autouse=True)
-async def _no_committed_row_leaks(
-    session: AsyncSession, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> AsyncIterator[None]:
-    """Track `make_user` in the case's own module; sweep only those ids."""
-    ids: list[uuid.UUID] = []
-    original = request.module.make_user
-
-    async def tracked(*args: object, **kwargs: object) -> uuid.UUID:
-        uid = await original(*args, **kwargs)
-        ids.append(uid)
-        return uid
-
-    monkeypatch.setattr(request.module, "make_user", tracked)
-    yield
-    await sweep_user_rows(session, ids)
-
-
-@pytest.fixture()
 async def client(
     database: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[httpx.AsyncClient]:
+    # Local, not `api`: it needs `tmp_path` for a per-test picture cache.
     # One cache per test, so a stored picture can never leak between cases.
     monkeypatch.setenv("PICTURE_CACHE_DIR", str(tmp_path / "pictures"))
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
 
 
 async def auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:

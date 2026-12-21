@@ -14,8 +14,8 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import AxisSpec, CheckPredicate, Style
 from app.curated.critic import checks
-from app.curated.editor.plan import make_plan, make_plan_set
-from app.curated.flow import arrange, axes
+from app.curated.editor.edition_plan import make_plan, make_plan_set
+from app.curated.flow import axes, settle
 from app.curated.flow.choices import Candidate
 from app.curated.flow.form_compose import selected_recipe
 from app.curated.styles import load_style
@@ -52,7 +52,7 @@ def _recipe_style() -> Style:
 
 @requires_corpus
 def test_a_real_desk_day_emits_a_lead_that_is_not_the_incumbent() -> None:
-    from app.curated.dev.review import one_day_edition
+    from app.curated.probes.review import one_day_edition
 
     day = one_day_edition("watching-2026-11-15", desks=True)
     style = load_style()
@@ -63,7 +63,7 @@ def test_a_real_desk_day_emits_a_lead_that_is_not_the_incumbent() -> None:
     for variant in variants:
         reason = next(
             one
-            for one in arrange.variant_reasons(variant, facts, style)
+            for one in settle.arrange.variant_reasons(variant, facts, style)
             if one.code == "editor.lead_eligible"
         )
         assert reason.params["item"] == variant.plan.lead
@@ -137,8 +137,8 @@ def test_the_recipe_pass_accepts_a_style_declared_drawer() -> None:
 @requires_corpus
 def test_a_trial_recipe_cannot_draw_on_another_routes_plane() -> None:
     """A judge trial with anime.grid may not render onto a news route's plane."""
-    from app.curated.dev import review
-    from app.curated.dev.review import one_day_edition
+    from app.curated.probes import review
+    from app.curated.probes.review import one_day_edition
 
     style = load_style()
     grab = Path(review.CORPUS).parent / "grab"
@@ -171,7 +171,7 @@ def test_the_comparison_names_the_axis_key() -> None:
     axis = AxisSpec(name="lead", source="plan_variant", slot=11)
     before = (1.0, -10.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     after = (*before[:11], 1.0)
-    reason = arrange._comparison(
+    reason = settle.arrange._comparison(
         Candidate({}, {}, {}, plan), Candidate({}, {}, {}, plan), before, after, axis
     )
     assert reason.params["key"] == "lead"
@@ -215,7 +215,7 @@ def test_the_judges_extra_slot_comes_from_the_declared_axis() -> None:
 
 
 def test_accepts_reads_an_axis_slot_not_a_hard_coded_axis() -> None:
-    from app.curated.flow.search import accepts
+    from app.curated.flow.candidate_walk import accepts
 
     base = (1.0, -10.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     better = (*base[:11], 1.0)

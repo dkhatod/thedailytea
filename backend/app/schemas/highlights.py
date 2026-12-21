@@ -38,6 +38,10 @@ class HighlightCreate(BaseModel):
     quote: str = Field(min_length=1, max_length=4000)
     colour: Colour = "amber"
     note: str | None = Field(default=None, max_length=4000)
+    # The edition this mark was made in, when the reader is reading one.
+    # Verified against actual inclusion at capture; absent stays honestly
+    # unattributed rather than guessed later (slice E2).
+    edition_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def range_must_be_ordered(self) -> HighlightCreate:

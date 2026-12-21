@@ -5,7 +5,7 @@ the third story shed) and left 329 px of the page empty. The row now offers the 
 cast first, and the page keeps it only when it fits the share of the body the style allows:
 
 - the real night prints all three stories on one poster page, the lead hung off the foot;
-- `suite.arrangement = across` is the old paper (the knob test: only data changes);
+- `suite.arrangement = across` is the old paper (the parameter test: only data changes);
 - a room share too small for the cast keeps the row across (the negotiation falls back).
 """
 

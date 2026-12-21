@@ -1,6 +1,6 @@
 /**
  * A paper's schedule: weekdays plus one local time, in the owner's timezone
- * (docs/composition.md §7). The API computes the next compose time; this
+ * (docs/composition-engine.md §7). The API computes the next compose time; this
  * module only formats it and reads the settings form.
  */
 import type { components } from '../api/generated/client';

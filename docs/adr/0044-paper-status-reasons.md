@@ -3,8 +3,8 @@
 - **Status:** proposed
 - **Date:** 2026-11-06
 - **Deciders:** unchangingConstant (review: pending)
-- **Related:** TASK-U0004, TASK-U0003 (schedules), docs/composition.md §5 §7,
-  docs/user-flows.md §2, docs/auth-and-api.md §3 §4
+- **Related:** TASK-U0004, TASK-U0003 (schedules), docs/composition-engine.md,
+  docs/auth-and-api.md §3 §4
 
 ## Context
 

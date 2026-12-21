@@ -495,30 +495,6 @@ def polluted(text: str) -> bool:
     return any(phrase in window for phrase in FEED_CHROME_PHRASES)
 
 
-# --- the furniture that reads as a truncated cut (TASK-DK0463) -------------------
-#
-# The preview cut is honest now, and that exposed the next lie: on 200 unique open-corpus
-# articles, every cut that read as truncation stood in front of a block the source's page
-# had printed, not the writer. Four shapes carry it, and none of them is a site's name:
-#
-# - **a byline widget.** "by Jess WeatherbedClose": a writer's byline with the control that
-#   dismisses the module welded to the last word. The weld is what convicts — "by Ruth
-#   Close" is a writer whose surname is Close and stays.
-# - **an app promo.** "Download the CNN App Politics 3 min read": a line that tells the
-#   reader to install the publisher's app, with the section and read time glued behind it.
-#   It lives in `facts.clean.promotion_kind`, which already owns a call to action.
-# - **a speaker-bio panel.** Two or more lines in a row, each a person's name, a dash, and
-#   the role the page prints beside them. One such line can be the writer attributing a
-#   quotation; a run of them with no sentence in any is the panel.
-# - **a rundown.** A week's items printed one paragraph per line, each opening with a
-#   weekday and an arrow. Its words are the publisher's and stay: it is joined into one
-#   list, which `facts.breaks` already refuses to cut inside, so no reader meets it as
-#   broken prose.
-#
-# Measured over the open corpus (322 unique items, ids only in `evidence/r11-clean2`): the
-# existing `chrome_kind`/`promotion_kind` rules caught 0 of the 156 best cuts' neighbours;
-# the byline widget stands in front of 6 of them, the rundown 2.
-
 BYLINE_CLOSE_WORDS = 8
 
 

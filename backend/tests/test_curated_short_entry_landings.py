@@ -147,8 +147,8 @@ def test_a_whole_article_keeps_the_pairing_row_it_has() -> None:
 
 def test_a_short_entry_in_the_rundown_prints_the_same_sentence() -> None:
     """The day with a short entry in its rundown; check the printed page, not the plan."""
-    from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
     from app.curated.flow import compose
+    from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
 
     pool = fixture_facts()
     short = build_facts(short_version())
@@ -182,8 +182,8 @@ def test_a_short_entry_in_the_rundown_prints_the_same_sentence() -> None:
 
 def test_the_legacy_remainder_rows_stack_instead_of_overprinting() -> None:
     """Decision 29: the legacy paper retires after r11, but must not ship broken."""
-    from app.curated.dev.review import _real_days
     from app.curated.flow import compose
+    from app.curated.probes.review import _real_days
 
     days = [day for day in _real_days() if day[0].startswith("live")]
     if not days:
@@ -202,11 +202,9 @@ def test_the_legacy_remainder_rows_stack_instead_of_overprinting() -> None:
         for part in page.primitives
         if (part.group_id or "").startswith("rundown:more:") and part.lines
     ]
-    # Owner decision 59 (25 November 2026): a domain beats nothing, so the five groups whose
-    # only name is a host print again (`theverge.com, 10 more` and its four companions).
-    # AD Keep2 M1: three AniList feeds state one name, so their 16/14/14 rows share one
-    # `AniList, 44 more` row: 19 -> 17. More6 had printed 6. The law this test states is the
-    # stacking, not the count; the count is pinned so a dropped pointer is named.
+    # why: decision 59 (25 Nov 2026) prints 10 host rows (`theverge.com, 18 more` + nine) · ADR-0101
+    # why: M1 merges three AniList feeds (10/7/6) into one `AniList, 23 more` row · ADR-0101
+    # why: 19 raw entries stack into 17 rows; the count pins a dropped pointer · ADR-0101
     assert len(rows) == 17
     counts = Counter(part.y_px for part in rows)
     assert counts and counts.most_common(1)[0][1] <= 2, counts.most_common(4)

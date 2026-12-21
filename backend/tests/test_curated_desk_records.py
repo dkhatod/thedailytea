@@ -41,12 +41,11 @@ def test_each_watching_room_claims_its_own_kind_from_its_style_record() -> None:
     assert youtube.format == "watch_channels" and youtube.parent == "watching"
     episode = facts(kind="episode", minutes=25, series="A show", series_id="anilist:1", episode=7)
     desk, reason = desk_for(episode, {}, HOUSE_RULE, style)
-    assert desk == "anime"
-    assert reason.code == "desk.claim"
-    video = facts(kind="video", minutes=5)
-    desk, reason = desk_for(video, {}, HOUSE_RULE, style)
-    assert desk == "youtube"
-    assert reason.code == "desk.kind"
+    assert (desk, reason.code) == ("watching", "desk.claim")
+    card = episode.model_copy(update={"kind": "article", "episode": None, "shape": "listing"})
+    assert desk_for(card, {}, HOUSE_RULE, style)[0] == "anime"
+    desk, reason = desk_for(facts(kind="video", minutes=5), {}, HOUSE_RULE, style)
+    assert (desk, reason.code) == ("youtube", "desk.kind")
 
 
 def test_unknown_format_names_file_key_allowed_set_and_fix() -> None:

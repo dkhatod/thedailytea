@@ -11,7 +11,7 @@
 ## Context
 
 A News article can print a teaser today. The teaser ends with the hard-coded sentence at
-`flow/pieces.py:365`. The label `preview.tail` in `words.json:29` is unused. The reader
+`flow/column_items.py:365`. The label `preview.tail` in `words.json:29` is unused. The reader
 receives an opening and a promise, not an edited piece. On the measured live day the lead
 prints 124 of 13,067 source words (`foundation-shots/REPORT.md` §3); the full-policy lead
 prints 12,626 words across 39 A4 pages (`paper-real-route-base/README.md:63-68`).
@@ -19,11 +19,11 @@ prints 12,626 words across 39 A4 pages (`paper-real-route-base/README.md:63-68`)
 Seven places decide how much of an article prints (EngineMap §4): `Preset.articles`,
 `modes.enough_to_read` and `more_to_read`, `modes.sits_well`, the `article`/`text_extent` gate,
 `contracts.minutes.preview_words` and its callers, `rules.json` `section_rules` and its fit
-move, and `flow.preview_cut` with `flow/settlement.py:74`. They can disagree. A fit step
-changes the count by one paragraph. A desk format can turn a feature into a row after the
-editor priced a body; amendment 12 then states minutes no frame printed.
+move, and `flow.preview_cut` with `settle/settlement.py:74`. They disagree. A fit step
+changes the count by a paragraph. A desk format can turn a feature into a row after the
+editor priced a body; amendment 12 states minutes no frame printed.
 
-`facts/breaks.py` already states every legal paragraph break with a score and reasons
+`contracts/breaks.py` already states every legal paragraph break with a score and reasons
 (`ItemFacts.breaks`). No production consumer reads that fact. Amendment 10 §3 specified
 fitted previews at scored breaks; the code never implemented the hand-off.
 
@@ -77,7 +77,7 @@ BodyCut:
   blocks:       tuple[BodyBlock, …]  # copied from ItemFacts in source order
   body_words:   int                  # one counter, over this printed prefix
   total_words:  int                  # one counter, over the whole source body
-  break_at:     Break | None         # a scored break from facts/breaks.py
+  break_at:     Break | None         # a scored break from contracts/breaks.py
   reason:       Reason               # kind="editor"
   label_key:    str                  # empty for a full cut
 
@@ -117,7 +117,7 @@ and may move the end only as §2 allows. Flow never re-decides the editorial cap
 
 A cut may continue across printed pages up to its edited end. The page kit already states
 the rule (`docs/curated-edition-page-kit.md:137-143`: no jump line; "every block of the body
-prints once, in order"), and `flow/pour.py:298-305` already runs the text onto the next page.
+prints once, in order"), and `pour_page.py` already runs the text onto the next page.
 A continuation prints no display title again and no new label until the cut's final block.
 The label primitive is `group_id="tail"`, which amendment 12 already excludes from the atom
 counter (`contracts/minutes.py:94-101`). The end panel and Reader seam are unchanged.
@@ -140,14 +140,14 @@ its prose or shrinking its type.
 
 ### 3. Scoring, legal breaks and the one threshold
 
-`facts/breaks.py` keeps one job: `state_breaks` states every legal paragraph break, its
+`contracts/breaks.py` keeps one job: `state_breaks` states every legal paragraph break, its
 words before, its minutes after, its score in milli and its `BreakReason`s. Scores and their
 reasons do not change.
 
 Legality gains one absolute rule. A break after a paragraph is legal only when a **later
 `paragraph` block with words** remains. A positive sum over `PROSE_KINDS` is not enough: a
 tail of `paragraph → subhead → image` currently passes because the subhead carries words
-(`facts/breaks.py:110-118`, `facts/words.py:30`). `_next_printed` stays solely for scoring
+(`contracts/breaks.py::_next_printed`, `facts/words.py:30`). `_next_printed` stays solely for scoring
 the next word-bearing block; it no longer decides legality. A `paragraph → subhead → image`
 tail is therefore not a legal end. The `paragraph → image`, image-only, quote/list boundary,
 colon, dash and 60-word controls stay in the same matrix.
@@ -181,7 +181,7 @@ A 15-minute medium has 3,570 words and spends 15 of a 60-minute sitting and of t
 (`editor/constants.py:18`, `editor/desk_plan.py:92`); it is not bounded by six minutes. A
 medium that cannot be seated stays a row with `room.medium_no_sitting`, and the edition
 features fewer items. It is never cut. The 4–6 window prices long cuts only. With integral
-minutes there is no hole between 3 and 4 (`facts/words.py:50-54`). CI pairs a derived
+minutes there is no hole between 3 and 4 (`facts/words.py::stated_minutes`). CI pairs a derived
 15-minute case with a real 16-minute item, both recorded with provenance (§Verification map).
 
 ### 4. One style key, and no second-class form
@@ -219,7 +219,7 @@ The cut does **not** use `Mode="preview"`:
   an article a desk prints as a row.
 - `editor/signals.py`'s `preview_reason` is retired. Its sentence and the `preview` colophon
   lines are deleted from `words.json`; neither says "prints the opening" again.
-- `flow/sections.py`'s mixed stream holds short full articles. The tail is printed only for
+- `flow/edition_sections.py`'s mixed stream holds short full articles. The tail is printed only for
   an `at_break` cut that this frame really prints as a body and that holds a remainder.
 
 `Preset.articles` is no longer a cut authority: no selector branch reads it, and a v5 compose
@@ -227,12 +227,12 @@ does not write it. The field stays optional on `Preset` so immutable v4 records 
 `setby.articles` is removed from the style.
 
 `preview_paragraphs` disappears from `Style`, `fit.moves[2].params`, every editor and service
-signature, `contracts/minutes.py` and `flow/settlement.py`. `fit.step=3` stays as
+signature, `contracts/minutes.py` and `settle/settlement.py`. `fit.step=3` stays as
 `fit.edition_scale` (`rules.json:225-231`); picture growth remains step 2.
 
 ### 5. Pricing, one counter and explicit keys
 
-`flow/settlement.py` keeps `_frame_mode`: a briefing, agenda, watch-grid or digest desk
+`settle/settlement.py` keeps `_frame_mode`: a briefing, agenda, watch-grid or digest desk
 prints its items as rows, so a cut feature on such a desk contributes only its headline and
 line. `printed_words(item, mode, cut)` prices the editor's cut blocks only when `_frame_mode`
 returns `"full"`; a row never inherits the cut's words.
@@ -260,7 +260,7 @@ The label's two numbers are `LedgerNumber`s carried on `PrintedBody`:
 - `item.<id>.cut.<cut_id>.total`, value `reading_minutes(BodyCut.total_words)`.
 
 `flow/printed_body.py` builds a `Keyed` with those two numbers and the style's label text.
-`flow/plan._stamp_numbers` leaves primitives that already carry numbers alone, and
+`flow/plan_assemble._stamp_numbers` leaves primitives that already carry numbers alone, and
 `_candidate_keys` returns no keys at all for `group_id="tail"`: a tail that arrives unkeyed
 stays unkeyed, so the critic's `number_unkeyed` refuses it. Text matching never decides a
 printed figure.
@@ -273,7 +273,7 @@ The label key is `labels.body_cut.tail` in `styles/magazine/words.json`:
 "Printed {printed} of {total} min · the rest in Reader"
 ```
 
-`labels.preview.tail` and the hard-coded sentence at `flow/pieces.py:365` are removed. No
+`labels.preview.tail` and the hard-coded sentence at `flow/column_items.py:365` are removed. No
 Python module holds the words. The label primitive carries the item id and `group_id="tail"`,
 so a tap opens the item version in the Reader from its start; exact resume stays out of scope
 and the phrase names availability, not position.
@@ -312,7 +312,7 @@ reinstating the larger head. The falsifier test asserts exactly that sequence an
 
 The rejected alternatives are "label from the previous pass" (a stale figure is possible),
 "pin the head to the stated length" (the paper would state minutes it did not print), and the
-old "monotone at fixed scale" claim (`flow/pieces.py:399-416` makes head length ledger-derived,
+old "monotone at fixed scale" claim (`flow/column_items.py:399-416` makes head length ledger-derived,
 so a shorter cut frees room for a later end). The ratchet wins because it needs only one cap
 per cut in `flow/cut_trace` and no new product-wide rule.
 
@@ -442,7 +442,7 @@ the decision. The build meets each one, and each has a named test or a grep chec
     `test_v4_plan_has_no_cut_findings`.
 11. **The audit is corrected.** The design's audit is corrected: the two stale lines are
     fixed, B is 33 entries, and the twin's best break is after block 25 at 1,395 words.
-12. **Size ceilings hold.** `flow/pieces.py` stays within its ceiling: show the net line
+12. **Size ceilings hold.** `flow/column_items.py` stays within its ceiling: show the net line
     count, or move the stamping into a small new `flow/` module. Check: `make check-sizes`.
 
 Source: `harness-local/agent-workflow/evidence/bodycut-design/DELTA-REVIEW.md`. The manager

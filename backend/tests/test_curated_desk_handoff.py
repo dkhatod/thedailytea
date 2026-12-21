@@ -27,9 +27,7 @@ async def test_editor_receives_source_membership(monkeypatch: pytest.MonkeyPatch
         lambda edition, **_kwargs: captured.append(edition) or editorial_plan(),
     )
     now = datetime(2026, 11, 16, tzinfo=UTC)
-    profile = curated_compose.Profile(
-        id=profile_id, user_id=user_id, name="Paper", layout={}, schedule={}
-    )
+    profile = curated_compose.Profile(id=profile_id, user_id=user_id, name="Paper", schedule={})
     source = curated_compose.Source(
         source_id=source_id, name="News", alias="news", priority=3, tags=(), desk="local"
     )

@@ -1,9 +1,4 @@
-/**
- * A look draws what the facets say, not what the raw item says (ADR-0039 §4).
- *
- * The item below carries deliberately different payload strings, so an
- * assertion on the facet value can only pass if the renderer reads facets.
- */
+// why: a look draws what the facets say, not what the raw item says · ADR-0093
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Article from './Article.svelte';

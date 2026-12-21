@@ -10,9 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.composition.facets import DEFAULT_ASPECT
-from app.composition.kinds import KIND_WORDS
-from app.composition.looks import DEFAULT_LOOKS
+from app.core.facets import DEFAULT_ASPECT
+from app.core.item_kinds import KIND_WORDS
 from app.plugins.manifest import load_manifest
 from app.services.sources import kind_tags
 
@@ -41,5 +40,4 @@ def test_every_installed_plugin_kind_is_a_kind_word() -> None:
 
 def test_every_type_the_app_prints_is_a_kind_word() -> None:
     """A type the app can print must be selectable by its own name."""
-    assert set(DEFAULT_LOOKS) <= KIND_WORDS
     assert set(DEFAULT_ASPECT) <= KIND_WORDS

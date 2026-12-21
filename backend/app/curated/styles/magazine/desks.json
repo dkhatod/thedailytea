@@ -35,7 +35,14 @@
    "costs_minutes": false,
    "rows_across": 3,
    "printed_minutes": false,
-   "body_shape": "program"
+   "body_shape": "program",
+   "card_when": [
+    {
+     "path": "facts.kind",
+     "op": "eq",
+     "value": "episode"
+    }
+   ]
   },
   "watch_channels": {
    "row_block": "watch-grid-cell",
@@ -1050,6 +1057,11 @@
       {
        "path": "facts.picture",
        "op": "present"
+      },
+      {
+       "path": "plan.form_direction",
+       "op": "eq",
+       "value": true
       }
      ],
      "plate": {
@@ -1404,6 +1416,38 @@
        }
       ]
      }
+    },
+    {
+     "name": "page.covers",
+     "form": "wall",
+     "pages": 1,
+     "preference": 5,
+     "min_items": 1,
+     "needs": [
+      {
+       "path": "facts.picture",
+       "op": "present"
+      },
+      {
+       "path": "plan.form_direction",
+       "op": "eq",
+       "value": false
+      }
+     ],
+     "wall": {
+      "weight": "facts.length",
+      "floor_px": {
+       "a4": 120,
+       "phone": 120
+      },
+      "mullion_px": 3,
+      "caption": "title_only",
+      "timecode": false,
+      "size_floor": 0.4,
+      "caption_px": 36,
+      "strip_px": 32,
+      "channel_word": "{name}"
+     }
     }
    ],
    "hidden": false,
@@ -1435,6 +1479,10 @@
    "position": 13,
    "claim": [
     {
+     "path": "facts.episode",
+     "op": "present"
+    },
+    {
      "path": "facts.kind",
      "op": "eq",
      "value": "episode"
@@ -1455,6 +1503,60 @@
    "section": "watch_grid",
    "continuation": true,
    "plane": "plane.watch",
+   "page_parts": [
+    {
+     "item_index": 0,
+     "box": {
+      "a4": [
+       735,
+       107,
+       44,
+       909
+      ],
+      "phone": [
+       368,
+       60,
+       22,
+       320
+      ]
+     },
+     "primitives": [
+      {
+       "type": "text",
+       "style": "section.spine",
+       "text": "{entry.native}",
+       "writing_mode": "vertical",
+       "z": 4
+      }
+     ]
+    },
+    {
+     "item_index": 1,
+     "box": {
+      "a4": [
+       15,
+       107,
+       44,
+       909
+      ],
+      "phone": [
+       0,
+       60,
+       22,
+       320
+      ]
+     },
+     "primitives": [
+      {
+       "type": "text",
+       "style": "section.spine",
+       "text": "{entry.native}",
+       "writing_mode": "vertical",
+       "z": 4
+      }
+     ]
+    }
+   ],
    "mute_when_quiet": true
   },
   {

@@ -9,12 +9,18 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 from __future__ import annotations
 
 from app.curated.contracts.breaks import state_breaks
-from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.editor import PRESETS
 from app.curated.flow import cut_trace
 from app.curated.flow.book import compose
 from app.curated.styles import load_style
+from tests.curated_band_fixtures import (
+    _bands,
+    _with_band_share,
+    _with_spares,
+    band_spares,
+    left_in_more,
+)
 from tests.curated_editor_fixtures import edit, with_a_stated_break
 from tests.test_curated_editor import edition, facts
 
@@ -110,7 +116,7 @@ def _short(style):
     return style.model_copy(update={"pages": short, "desks": desks}), frames["a4"]
 
 
-def test_knob_edition_shape_reshapes_the_paper() -> None:
+def test_parameter_edition_shape_reshapes_the_paper() -> None:
     """`page_target 25 -> 16`, `reads_max 6 -> 2`, `news page_cap 2 -> 1`: the paper obeys."""
     shipped = _composed(STYLE)
     short_style, numbers = _short(STYLE)
@@ -129,7 +135,7 @@ def test_knob_edition_shape_reshapes_the_paper() -> None:
         }
         assert len(pages) == 1, (item_id, pages)
 
-    # Every story the short paper demoted states the knob that demoted it.
+    # Every story the short paper demoted states the parameter that demoted it.
     demoted = [one for one in short.findings if one.code == "news.read_demoted"]
     assert demoted, "a shorter paper demotes reads, and says so"
     assert demoted[0].params["page_target"] == numbers.page_target
@@ -232,7 +238,7 @@ def _one_page_cap(style):
     return style.model_copy(update={"desks": desks})
 
 
-def test_knob_end_mark_look_draws_as_stated() -> None:
+def test_parameter_end_mark_look_draws_as_stated() -> None:
     """The mark's size and shape are the shape row's: change them and the plan changes."""
     shipped = _marked(_composed(_one_page_cap(STYLE)))
     assert shipped, "a cut read closes on its mark"
@@ -278,60 +284,8 @@ def test_second_consumer_a_desk_read_ends_on_the_same_mark() -> None:
     assert marks[0].size_px == style.pages.shape("short").end_mark.size_px
 
 
-def _with_spares(style, materials: int = 4, spares: int = 3):
-    """A plan whose reads fill the front AND whose More pool still holds `spares` stories."""
-    pool = [
-        with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"a{index}"))
-        for index in range(materials)
-    ]
-    # Two sentences: the whole line passes the band's blurb gate (80+ characters), and its
-    # first sentence fits the narrowest cell the family gives it (three across).
-    clean = (
-        "The pier is rebuilt. "
-        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
-    )
-    pool += [
-        facts(
-            f"m{index}",
-            minutes=2,
-            words=200,
-            ways=2,
-            source=f"m{index}",
-            title=f"A spare story {index}",
-        ).model_copy(
-            update={"body": (BodyBlock(kind="paragraph", text=clean, words=len(clean.split())),)}
-        )
-        for index in range(spares)
-    ]
-    plan = edit(edition(*pool, source_desks={item.source_id: "news" for item in pool}), style=style)
-    item_facts = {item.item_id: item for item in pool}
-    found = cut_trace.numbers(plan, item_facts, style, "a4")
-    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
-    return plan.model_copy(update={"ledger": ledger}), item_facts
-
-
-def _bands(paper) -> list:
-    """Every 'From More' band primitive the composed paper prints."""
-    return [
-        primitive
-        for page in paper.pages
-        for primitive in page.primitives
-        if (primitive.group_id or "").startswith("preview:band:")
-    ]
-
-
-def _with_band_share(style, share: float, *, per_edition: int = 2):
-    """The same style, asking for bands at another share of the sheet. Data only."""
-    shape = style.pages.shape("long")
-    changed = shape.model_copy(
-        update={"band_min_share": share, "band_max_per_edition": per_edition}
-    )
-    pages = style.pages.model_copy(update={"shapes": {"long": changed}})
-    return style.model_copy(update={"pages": pages})
-
-
-def test_knob_band_ration_prints_a_different_paper() -> None:
-    """`band_min_share` and `band_max_per_edition` are the knobs: change them, the paper changes."""
+def test_parameter_band_ration_prints_a_different_paper() -> None:
+    """`band_min_share` and `band_max_per_edition` are parameters: data alone changes the paper."""
     generous = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
     strict = _with_band_share(_one_page_cap(STYLE), 0.9, per_edition=1)
     open_plan, open_facts = _with_spares(generous)
@@ -340,7 +294,7 @@ def test_knob_band_ration_prints_a_different_paper() -> None:
     tight_paper = compose(style=strict, plan=tight_plan, facts=tight_facts, frame_id="a4")
     assert len(_bands(open_paper)) > 0, "a band at share 0 prints"
     assert len(_bands(tight_paper)) == 0, "no band at share 0.9"
-    # The refusal states its knob and its value, so the colophon can print it.
+    # The refusal states its parameter and its value, so the colophon can print it.
     refused = [one for one in tight_paper.findings if one.code == "page_end.band_rationed"]
     assert refused, "a refused band states why"
     assert refused[0].params["band_min_share"] == 0.9
@@ -350,8 +304,8 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     """A second reading desk's read takes the same rationed band, from the same rows."""
     style = _second_consumer(STYLE)
     shape = style.pages.shape("short")
-    # Two reads print, so one band can take the first page end and the ration must state
-    # the second: a one-read shape can never prove a per-edition ration.
+    # Two reads print, so one band can take the first page end and the ration must state the second:
+    # a one-read shape can never prove a per-edition ration.
     frames = dict(shape.frames)
     frames["a4"] = frames["a4"].model_copy(update={"reads_max": 2})
     generous = shape.model_copy(
@@ -364,8 +318,8 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     style = style.model_copy(
         update={"pages": style.pages.model_copy(update={"shapes": {"short": generous}})}
     )
-    # The band prints the story's own line: a word-salad fixture cannot bid (the blurb gate),
-    # so the essays state a real sentence that fits the cell the band will give it.
+    # The band prints the story's own line: a word-salad fixture cannot bid (the blurb gate), so the
+    # essays state a real sentence that fits the cell the band will give it.
     clean = (
         "The pier is rebuilt. "
         "The fleet came home to a quay that no longer leaked, and the town counted its boats."
@@ -377,19 +331,25 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
         ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
+    pool += band_spares(2)
     plan = edit(
         edition(
             *pool,
             preset=PRESETS["Morning tea"],
-            source_desks={f"e{index}": "essays" for index in range(3)},
+            source_desks={item.source_id: "essays" for item in pool},
         ),
         style=style,
     )
     found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    plan = left_in_more(
+        plan.model_copy(update={"ledger": ledger}),
+        [item.item_id for item in pool if item.item_id.startswith("m")],
+        {item.item_id: item for item in pool},
+    )
     paper = compose(
         style=style,
-        plan=plan.model_copy(update={"ledger": ledger}),
+        plan=plan,
         facts={item.item_id: item for item in pool},
         frame_id="a4",
     )
@@ -404,10 +364,9 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     assert chosen[0].params["form"] in {row.name for row in generous.band_forms}, (
         "the form is one the shape's own rows name"
     )
-    # The second band's refusal is not asserted here: the fixture's two reads no longer both
-    # leave a hole a band can fill (6 December scan of paragraph sizes found none, GAP-74), so
-    # only the first-desk ration test proves the refusal. The chosen band above is the
-    # second-consumer claim.
+    # The second band's refusal is not asserted here: the fixture's two reads no longer both leave a
+    # hole a band can fill (6 December scan of paragraph sizes found none, GAP-74), so only the
+    # first-desk ration test proves the refusal. The chosen band above is the second-consumer claim.
 
 
 def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
@@ -437,19 +396,25 @@ def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
         ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
+    pool += band_spares(2)
     plan = edit(
         edition(
             *pool,
             preset=PRESETS["Morning tea"],
-            source_desks={f"e{index}": "essays" for index in range(3)},
+            source_desks={item.source_id: "essays" for item in pool},
         ),
         style=style,
     )
     found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    plan = left_in_more(
+        plan.model_copy(update={"ledger": ledger}),
+        [item.item_id for item in pool if item.item_id.startswith("m")],
+        {item.item_id: item for item in pool},
+    )
     paper = compose(
         style=style,
-        plan=plan.model_copy(update={"ledger": ledger}),
+        plan=plan,
         facts={item.item_id: item for item in pool},
         frame_id="a4",
     )
@@ -508,7 +473,7 @@ def _with_band_family(style, *, rows_min: float | None = None, preferences=None)
     return style.model_copy(update={"pages": pages})
 
 
-def test_knob_band_family_preference_chooses_the_form() -> None:
+def test_parameter_band_family_preference_chooses_the_form() -> None:
     """Two forms fit the hole; the preference row alone decides which one prints."""
     base = _with_band_family(
         _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), rows_min=0.20
@@ -530,8 +495,8 @@ def test_knob_band_family_preference_chooses_the_form() -> None:
     assert forms[1] == ["briefs"], forms
 
 
-def test_knob_band_columns_reshape_the_band() -> None:
-    """`band_columns` is the knob: one column prints one cell, two print two, no code change."""
+def test_parameter_band_columns_reshape_the_band() -> None:
+    """`band_columns` is a parameter: one column prints one cell, two print two, no code."""
     wide = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 2)
     narrow = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 1)
     wide_plan, wide_facts = _with_spares(wide)
@@ -540,10 +505,10 @@ def test_knob_band_columns_reshape_the_band() -> None:
     narrow_paper = compose(style=narrow, plan=narrow_plan, facts=narrow_facts, frame_id="a4")
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
 
-    # The knob reshapes the band it cannot fit across. A one-column band now keeps the day's
-    # stories by stacking rows instead of dropping all but the first (edition 17 lost two pages
-    # that way: the layout "fixing" itself by deleting material). The count is the promise that
-    # matters here, and it is the same promise in both settings.
+    # The parameter reshapes the band it cannot fit across. A one-column band now keeps the day's
+    # stories by stacking rows instead of dropping all but the first (edition 17 lost two pages that
+    # way: the layout "fixing" itself by deleting material). The count is the promise that matters
+    # here, and it is the same promise in both settings.
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
     assert len(_band_cells(narrow_paper)) == 2, "one column keeps both stories, stacked"
 
@@ -619,7 +584,7 @@ def test_floor_move_keeps_the_pages_the_reader_keeps() -> None:
     The numbers are the 1 Dec home offices read: at end 13 it printed 218 words on its first
     page and 238 on its last; the floor lowered it to end 3, where the kept page held 115.
     """
-    from app.curated.flow.page_keep import keeps_pages
+    from app.curated.flow.pages.page_keep import keeps_pages
 
     before = _fake_paper((3, "a", 218), (4, "a", 238))
     one_page = _fake_paper((3, "a", 218))
@@ -673,9 +638,9 @@ def test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_
     )
     assert len(paper.printed_bodies) == 2
     # Re-pinned 6 December (first moved by cc6e8761, whose desk plan leaves wire rows out of the
-    # selector's pool): this fixture now settles on two reads without cycling, so `settle_cycle`
-    # is no longer stated. The guard that remains is that no cycle error is raised and the
-    # paper prints the richer two. The cycle path wants a new fixture (GAP-74).
+    # selector's pool): this fixture now settles on two reads without cycling, so `settle_cycle` is
+    # no longer stated. The guard that remains is that no cycle error is raised and the paper prints
+    # the richer two. The cycle path wants a new fixture (GAP-74).
     assert not any(one.code == "layout.cut.label_mismatch" for one in paper.findings)
 
 
@@ -703,7 +668,7 @@ def _band_stories(style) -> set[str]:
     return {one.item_id for one in _bands(paper) if one.item_id}
 
 
-def test_knob_band_rows_stack_pairs_into_the_hole() -> None:
+def test_parameter_band_rows_stack_pairs_into_the_hole() -> None:
     """A two-column form that states `rows` grows by whole rows into its hole (GAP-78)."""
     one_row = _band_stories(_only_rows(STYLE, 0))
     stacked = _band_stories(_only_rows(STYLE, 3))

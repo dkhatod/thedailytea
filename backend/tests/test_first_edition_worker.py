@@ -47,16 +47,16 @@ async def test_first_edition_refresh_waits_for_every_source(
     )
 
 
-def test_only_a_first_edition_waits_for_a_fetch() -> None:
-    """A normal compose prints the pool as it stands; refreshing here cost 20 s every time.
+def test_a_manual_press_refreshes_only_for_an_empty_pool_or_a_first_edition() -> None:
+    """ADR-0009 am. 01: a non-empty pool composes as it stands; a background ingest finishes.
 
-    The reader's "compose now" used to re-fetch every source and cancel it at the deadline, so
-    the paper waited on work whose result it mostly threw away (measured 2026-12-02: 20 s of a
-    95 s compose, every source cancelled mid-flight). The scheduler's ingest job fetches at
-    slot - lead, and one source can be fetched from its own screen, so the compose owes nothing.
+    An empty pool still waits (an empty edition must never print), a first edition gets the
+    long cold budget, and scheduled/catch-up composes never refresh (their ingest ran earlier).
     """
     from app.worker import refreshes_before_compose
 
-    assert refreshes_before_compose(trigger="manual", first_edition=True), "the pool is empty"
-    assert not refreshes_before_compose(trigger="manual", first_edition=False)
-    assert not refreshes_before_compose(trigger="schedule", first_edition=False)
+    assert refreshes_before_compose(trigger="manual", first_edition=True, pool_empty=True)
+    assert refreshes_before_compose(trigger="manual", first_edition=False, pool_empty=True)
+    assert not refreshes_before_compose(trigger="manual", first_edition=False, pool_empty=False)
+    assert not refreshes_before_compose(trigger="schedule", first_edition=False, pool_empty=True)
+    assert not refreshes_before_compose(trigger="catchup", first_edition=False, pool_empty=True)

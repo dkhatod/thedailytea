@@ -40,17 +40,12 @@ def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def run_root() -> Path:
-    override = os.environ.get("TDT_VISIBILITY_HOME")
-    return (
-        Path(override).resolve()
-        if override
-        else TOOL_DIR.parents[1] / ".cache" / "tdt-visibility" / "runs"
-    )
+# No intra-package import at any level: this module is loaded standalone by path
+# (`test_observer.py::_common_module`) as well as as a package member, and a relative import
+# here makes the standalone mode an ImportError. `run_root`'s owner is `home`; the one caller
+# that needs a fresh run dir passes the root in (`new_run_dir(root)`).
 
 
-# 20 keeps enough local history for current and last-stage comparison without
-# unbounded growth; older runs are removed oldest-first by directory name.
 def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:
     """Remove the oldest observer runs; keep pointer targets and protected paths."""
     if not root.is_dir():
@@ -91,8 +86,7 @@ def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> li
     return removed
 
 
-def new_run_dir() -> tuple[str, Path]:
-    root = run_root()
+def new_run_dir(root: Path) -> tuple[str, Path]:
     root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     for _ in range(100):

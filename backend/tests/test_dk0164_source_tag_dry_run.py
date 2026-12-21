@@ -1,4 +1,4 @@
-"""The dry run that must precede any default-tag change (ADR-0052)."""
+"""The dry run that must precede any default-tag change (docs/composition-engine.md)."""
 
 from __future__ import annotations
 

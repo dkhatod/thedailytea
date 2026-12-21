@@ -88,7 +88,9 @@ async def change_source(
 ) -> PaperSource:
     """Change one source's desk, treatment or mute on one paper."""
     await _own_paper(session, user_id=user_id, profile_id=profile_id)
-    if desk is not UNSET and desk is not None and not str(desk).strip():
+    # A blank desk and a desk carrying a NUL (which the text column cannot
+    # store) are the same refusal, as an unknown treatment is below.
+    if desk is not UNSET and desk is not None and (not str(desk).strip() or "\x00" in str(desk)):
         raise ValueError("desk")
     if treatment is not UNSET and treatment is not None and treatment not in TREATMENTS:
         raise ValueError("treatment")

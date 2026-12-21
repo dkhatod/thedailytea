@@ -1,4 +1,14 @@
+---
+governs: backend/app/curated/critic/art/ backend/app/curated/contracts/art.py backend/app/curated/contracts/type_ground.py
+verified: 2026-12-20
+---
+
 # Art direction: one paper, many voices
+
+**TL;DR:** the one direction every paper follows: §1 the house hand and where each material's
+voice enters, §2–§6 type, colour, numerals, movement, picture size and page structure, and
+§10–§12 the artist's process and how this becomes the engine. The art is free; type and
+furniture are strict.
 
 | | |
 |---|---|
@@ -24,10 +34,14 @@ Every page has two layers.
 Two tests follow, and both are measured, not judged:
 
 1. **The ghost test.** Remove every picture and every word. The skeleton that remains (margins,
-   baseline, running head, folio) is the same on every page of the edition, in every section,
-   on the paper stock and on the dark stock. Tolerance: zero. The test reads type and furniture
-   only: a picture may bleed, crop and cross anything, and a poster's title still sits on the
-   grid line nearest the art's quiet region. A grid is what makes a bold crop look intended.
+   baseline, running head, folio) is the same on every page that prints a running head, in every
+   section, on the paper stock and on the dark stock. Tolerance: zero. A page may instead state
+   that it prints no thin head — a back room (the contents, More) or a whole sheet the style names
+   in `beat.sheet_sections` (a rest, a desk's cinema or its wall) — and the test reads that
+   statement rather than charging the page: §4's opener rule is what a page states, not what a
+   reader assumes. The test reads type and furniture only: a picture may bleed, crop and cross
+   anything, and a poster's title still sits on the grid line nearest the art's quiet region. A
+   grid is what makes a bold crop look intended.
 2. **The cover test.** Remove the house hand. No two pages in the edition have the same
    composition. This is "no page feels reused" (§13), measured as the shape fingerprint.
 
@@ -243,7 +257,7 @@ a photograph speaks photography. The house hand (the folio, the running head, th
 **News is a calm reading experience.** The text is the spine. A picture in an article prints where its
 author placed it, sized by its role: a picture that a paragraph points at takes the column; a strong
 photograph at a natural break may take both columns as a pause; a minor picture may sit small in the
-margin with its caption. A pull quote comes from the story's own words and stands at a break. A
+margin with its caption. A pull quote comes from the story's own words and stands at a break, and a story shows at most two of its own quotations large: the ruled band is the page's voice, and a page that shouts three of them has stopped speaking and started quoting (owner, 14 December 2026; [page kit](curated-edition-page-kit.md#73a-how-many-of-a-storys-quotations-print-large) owns the number). The rest of the author's quotations are read in the measure. A
 figure prints only a number the story states, at most one per spread, and only when that number is the story's point; the text already carries the other numbers. A pull quote stands inside the article's own flow, as magazines set it: in the column, or across the columns at a break. A story may be visualized once, as one figure at the moment it happens (a timeline across the columns when time is the story), so the figure adds immersion and does not repeat the text beside it. No page keeps an empty margin rail. A long read is not set at the highest density the page allows: it uses one measure per page (one or two columns, each 45 to 65 characters, so the page width is used) and generous leading, and its details give the article depth, so the read is remembered. Cohesion comes from one structure: the measure never changes on a page; every detail (a modest pull quote, a chapter plate) stands between paragraphs, after the paragraph it belongs to, never inside one; all details share one treatment (a ruled band); and the page has two widths only, the reading column and the page frame. Boldness lives in the opener (a hero picture, or a
 type-led opener when no picture is strong) and in at most one chapter plate at a section break. The
 opener may bring a picture forward from later in the article for immersion, and its reason says so.
@@ -300,8 +314,8 @@ A page that passes every check and does not stop the reader is NOT PRINT.
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
 earns its size, no space wasted, the reader wants to read it, and the page surprises. A Watching
-page can hang on a wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
-NOT, and the owner's mark wins.
+page can hang on a wall. The checks above are necessary, not enough: the owner marks each page
+PRINT or NOT, and that mark wins.
 
 ## 12. How this becomes the engine
 
@@ -320,12 +334,71 @@ NOT, and the owner's mark wins.
 | Pages differ | a shape signature per page (ADR-0113) | `rhythm.repeat` |
 | A night chooses its form | candidate forms per count band (ADR-0114) | `form.chosen`, `form.needs_unmet`, `form.recent` |
 | A crop is a shot | the shot list a picture offers (ADR-0116) | `crop.subject`, `crop.subject_untrusted`, `crop.fit_whole`, `art.picture.whole_fit` (built: SC1, SC1b; the shot list itself is SH1) |
-| The edition holds | one check of the whole edition, last (ADR-0117) | `edition.folio_mismatch`, `edition.item_twice`, `edition.reading_page_foreign`, `edition.picture_missing`, `edition.dead_page`, `edition.glyph_overlap`, `edition.word_cut` |
+| The edition holds | one check of the whole edition, last (ADR-0117, accepted — the check is unbuilt: `flow/invariants.py` is absent) | only `edition.folio_mismatch` exists (`flow/folios.py`); proposed: `edition.item_twice`, `edition.reading_page_foreign`, `edition.picture_missing`, `edition.dead_page`, `edition.glyph_overlap`, `edition.word_cut` (the typesetter's word cut is `fit.word_wider_than_measure`, `typeset/lines.py`) |
 
-Every check above is one rule in `backend/app/curated/critic/art/`, run by the critic and
-stated as a structured reason. Its limits are style rows (`contracts/art.py`,
-`styles/magazine/art.json`) and each rule states a severity, so a finding reports before a
-later ruling decides whether it refuses (ADR-0088 amendment 32).
+Every built check above is one rule in the module its row names, run by the critic (the flow,
+for `edition.folio_mismatch`) and stated as a structured reason. Its limits are style rows
+(`contracts/art.py`, `styles/magazine/art.json`) and each rule states a severity, so a finding
+reports before a later ruling decides whether it refuses (ADR-0088 amendment 32).
 
 A new section inherits the house hand for free and states only its voice. That is what makes the
 paper extensible without losing its look.
+
+## 13. The quality rubric: eight axes, 0-5
+
+§10 asks the first question -- "does this page stop you?" -- and §11 states the bar. A list of
+defects answers neither, so the quality a page is judged on is stated here as eight reviewable
+axes with 0-5 anchors. The anchors are analytic: 0 and 5 are the poles, 1-4 interpolate, and
+each line describes what the reader sees, not what the composer did. A judge -- a person or a
+blind model, never the composer's own reasons -- marks the printed page at 100 %. The machine
+readings below are pointers to the modules that own them, never a second home for their values.
+
+| # | axis | 0 | 2 | 5 | what the machine reads today |
+|---:|---|---|---|---|---|
+| 1 | **Truth & completeness** (`truth_completeness`) | a number, page, item or reason contradicts the ledger or edition (once twice, wrong folio, wrong count, cut contradicts editor) | one soft disagreement (a reason misplaced, a label it does not own) | every item once in order; every number names its quantity and agrees; every reason belongs to its item | measured -- the structural rules (`critic/rules/`) and their report (`critic/report.py`); sentences in `styles/magazine/words.json` |
+| 2 | **Fit-to-story** (`fit_to_story`) | a shopping list or a thin item leads; the significant story is buried in a row | the lead is defensible but the second story is mis-sized | the lead is the day's most consequential story and the page's size and position prove it; the runner-up is clearly second | partial -- the lead facts (`critic/checks.py`); "consequential" is the editor's and owner's (`editor/taste_score.py`, `verdicts.json`) |
+| 3 | **Hierarchy & entry** (`hierarchy_entry`) | two entry points (contested entry, two equal stills) or a flat cast of equals; no entry | one entry, but a rival title or still competes, or the cast is one size | one unmistakable entry, nothing contests it, supporting cast in at least two sizes, the eye knows where to go in 0.5 s | largely -- the rhythm reader (`critic/rhythm.py`); the correctness of the hierarchy is human (`critic.axis_score`) |
+| 4 | **Legibility & comfort** (`legibility_comfort`) | unreadable type (below floor), contrast below floor, a heading orphaned, words breaking | readable flatness: text at the floor, cramped measure, few orphans | every run clears its floor with margin, measure, leading and paragraph colour are comfortable, no orphan, no touch, texture even | partly -- type floor, contrast and art legibility (`critic/rules/text.py`, `critic/contrast.py`, `critic/art/legible.py`); the printed measure is stated by `critic.measure_off` (`critic/rules/measure.py::measure_off`, range in `styles/magazine/tokens.json`); leading and paragraph colour are not measured yet |
+| 5 | **Balance & use of space** (`balance_space`) | overflow (a box outside the frame, past the foot), a hole, slack past the limit | a hole or air that reads as accidental, columns uneven at the foot | ink balanced around the page's centre, air planned (not leftover), every column ends cleanly | largely -- space, fill, grid, air and off-page readers (`critic/rules/space.py`, `critic/fill.py`, `critic/grid.py`, `critic/art/ma.py`, `critic/art/off_page.py`); whether the air is composed is human |
+| 6 | **Variety & rhythm across the paper** (`variety_rhythm`) | the same shape or signature repeated; flat pacing (never a peak, or three) | one repeated spread or one dominant signature; pacing almost flat | alternating loud and quiet, distinct shapes, at most two peaks, no adjacent peak, every spread has its own move | partly -- neighbour repeat and the sequence reader (`critic/rules/rhythm_variety.py`, `critic/sequence.py`); the cross-issue distance is stated by `critic.variety_distance` (`critic/variety.py`) |
+| 7 | **Restraint & the house hand** (`restraint_house_hand`) | the signature everywhere (numeral, native title or dominant over-rationed), untraceable colour, decoration | a signature or a colour used once too often | one numeral a spread, one native title a page, one dominant a page, every fill traced to the palette, no decoration it cannot justify, no more of a story's quotes printed large than the cap | largely -- the art rules (`critic/art/`) and membership rules (`critic/rules/membership.py`); restraint across a whole paper is only partly read |
+| 8 | **Surprise & the picture's fit** (`surprise_picture_fit`) | passes every rule and is inert; a picture irrelevant to its story | it does its job, nothing is remembered | it stops the reader; the page surprises; the picture is the one that belongs to that story and shows its subject whole | none -- out of reach of the rules (§10-11); the honest measure is a blind panel on this axis alone (`probes/pairwise.py`) |
+
+### What is machine-measurable now, and what needs a human or a judge
+
+| measurement | status | where the reading lives | reason code |
+|---|---|---|---|
+| truth, counts, folios, cuts, reasons, quotes, minutes | measured | structural rules (`critic/rules/`) | the rules' own codes (`critic.rule_of` names the rule) |
+| hierarchy, cast, fill, grid, air, contrast, lineage, ghost, rationing, movement | measured | `critic/rhythm.py`, `critic/fill.py`, `critic/grid.py`, `critic/contrast.py`, `critic/art/` | the rules' own codes |
+| measure (characters per line) | stated now, never charged | `critic/rules/measure.py::measure_off`; range in `styles/magazine/tokens.json` | `critic.measure_off` (params `cpl`, `floor`, `ceil`, `column_px`) |
+| variety distance against the previous issue | stated now, never charged | `critic/variety.py`; carried by `critic/readings.py` into `critic/report.py` | `critic.variety_distance` (params `distance`, `parts`) |
+| paragraph badness and typographic colour | not measured yet | plan line boxes and type metrics (`contracts/page_plan.py`, `contracts/type_spec.py`) | considered, not built (`critic.paragraph_badness`, `critic.typographic_colour`) |
+| hierarchy correctness (entry is the editor's lead) | partly | `critic/checks.py` lead facts beside `critic/rhythm.py` entry | considered, not built (`critic.hierarchy_match`) |
+| picture-to-story semantic fit | not measurable from facts | blind person or model judge, never derived | `critic.axis_score` on `surprise_picture_fit` |
+| surprise / "does this page stop you" | not measurable from facts | blind pairwise panel (`probes/pairwise.py`) | `critic.axis_score` on `surprise_picture_fit`; the pairwise record |
+| lead is the day's consequential story | not measurable from facts | editor reasons and the owner's verdicts | `critic.axis_score` on `fit_to_story`; owner marks (`editor/taste_score.py`) |
+
+### Recording a score, and the guard that is not an objective
+
+- **`critic.axis_score`** is a structured reason: `{kind: critic, code: critic.axis_score,
+  params: {axis, score, source}}`. The axis is one of the eight keys above, the score is a number
+  from 0 to 5, and the source is `human`, `vlm` or `owner` (`critic/readings.py` validates all
+  three). The report carries these under `stated`; each code has its sentence in
+  `styles/magazine/words.json`.
+- **Stated means never charged.** `critic.measure_off`, `critic.variety_distance` and
+  `critic.axis_score` are stated readings: they appear in `Report.stated`, never in
+  `Report.findings`, and never move `critic.badness`. Nothing new enters the walk's rank
+  (`flow/candidate_walk.py::rank`), and `PROVISIONAL_WEIGHTS` stays what it is.
+- **`critic.badness_floor`** is a guard, not an objective. `flow/compose_settle.py::settle_winner`
+  refuses a settling candidate whose badness exceeds the style's `fit.badness_floor`; the
+  incumbent is kept and the refusal is stated as `critic.badness_floor` with `{badness, floor}`.
+  The floor is style data and is unset until `critic-calibration-1` states the number, so the
+  guard is inert until then. The walk's rank tuple has no badness key and never reads this
+  guard.
+- **The calibration tool** is `probes/pairwise.py`: blind counterbalanced pairs, Bradley-Terry
+  ratings with intervals, Cohen's kappa and Krippendorff's alpha, rank correlation against
+  badness and each walk key, and per-rule predictiveness, proved on fixture data in
+  `tests/test_curated_pairwise.py`. The calibration run itself is `critic-calibration-1`.
+- The 0-2 checklist in `probes/editors_read.py` is the editor's defect read, not this rubric; it
+  stays where it is. Known false alarms and blindness are owned by
+  `docs/curated-edition-page-kit.md` §11 and `docs/curated-edition-design.md` §15.

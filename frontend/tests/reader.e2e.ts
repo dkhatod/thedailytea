@@ -1003,12 +1003,11 @@ test.describe('without JavaScript', () => {
  * sends the dismissal. Asserted against the stand-in API's `__reads` row, which is the fact the
  * record would hold (ADR-0096 amendment 1 §2, §4).
  *
- * FIXME: every fixture paper the reader suite can open (`src/lib/server/fixtures.ts`) is design-
- * review sample data — it carries no `editionId` — so `recordOpen`/`noteDepth`/`recordSeen`/
- * `dismiss` all refuse, which is the behaviour `openOutcome.test.ts` pins for a sample edition.
- * A browser read-back needs an API-served edition that also has a page plan; the stand-in API
- * serves neither by number today. Phase 6's panel case (counts from `GET /v1/reads/summary`) is
- * where the read-back belongs.
+ * FIXME: a browser read-back needs an API-served edition that also has a page plan; the stand-in
+ * API serves the placed fixture without a plan and the curated plan without an item version a
+ * mark can bind to, so `recordOpen`/`noteDepth`/`recordSeen`/`dismiss` cannot all be read back
+ * here yet. Phase 6's panel case (counts from `GET /v1/reads/summary`) is where the read-back
+ * belongs.
  */
 test.fixme('[Memory2] a scroll measures the reading, and "Not this one" records the refusal', async ({
 	page,

@@ -1,14 +1,4 @@
-/**
- * The look catalogue's names, mirrored from the backend (ADR-0039 §5).
- *
- * The backend table (`backend/app/composition/looks.py`) is the source of
- * truth for the closed set. `looks.parity.test.ts` reads that file and fails
- * when the two lists differ, so a look can never exist on one side only.
- *
- * `Line`, `Row`, `Tile`, `Agenda` and `Contents` are the stacked looks; `Story`
- * and `Brief` keep the page's own paths, which measure a body block
- * (TASK-DK0093). `Contents` prints pointers at other sections (ADR-0045).
- */
+// why: LOOK_NAMES is the reader's own vocabulary for stored looks; looks.parity.test.ts pins it · ADR-0088 am.38
 export const LOOK_NAMES = ['story', 'brief', 'line', 'row', 'tile', 'agenda', 'contents'] as const;
 
 export type LookName = (typeof LOOK_NAMES)[number];
@@ -21,9 +11,7 @@ export type EntryLook = (typeof ENTRY_LOOKS)[number];
 /**
  * The look this placement was composed with, or null when it printed none.
  *
- * Null means an edition composed before version 8, which stored no look: the
- * page keeps the role-based path it printed then, so an old paper is unchanged
- * (ADR-0039 D5).
+ * why: an edition before version 8 stored no look and keeps its role-based path · docs/composition-engine.md
  */
 export function lookFor(display: { look?: string } | undefined): LookName | null {
 	const name = display?.look;

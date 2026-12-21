@@ -16,7 +16,6 @@
 	import { frameOf } from '../curated/page-plan';
 	import { planPageOf } from '../curated/reader';
 	import PlacedSheet from './PlacedSheet.svelte';
-
 	interface Props {
 		/** The page as the camera names it; for a curated edition, `P<n>`. */
 		page: DrawnPage;
@@ -64,6 +63,7 @@
 	     number in the plan, so the sheet states the camera key itself. -->
 	<div
 		class="curated-sheet"
+		class:is-ready={ready}
 		data-sheet={page.key}
 		style:width="{width}px"
 		style:height="{height}px"

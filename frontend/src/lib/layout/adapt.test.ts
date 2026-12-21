@@ -62,7 +62,8 @@ describe('toEdition', () => {
 		expect(edition.number).toBe(7);
 		expect(edition.status).toBe('ready');
 		expect(edition.localDate).toBe('2026-10-13');
-		expect(edition.paperName).toBe('The Daily Tea');
+		// The product default (backend app.core.papers.DEFAULT_PAPER_NAME), not the toolbar wordmark.
+		expect(edition.paperName).toBe('My paper');
 		expect(edition.layout.sections.map((s) => s.key)).toEqual(['lead', 'side']);
 		expect(edition.items).toHaveLength(2);
 	});
@@ -198,6 +199,67 @@ describe('the reading fields (ADR-0010)', () => {
 	});
 });
 
+describe('the composer display (TASK-DK0093)', () => {
+	const displayOf = (display: Record<string, unknown>) =>
+		toEdition({
+			...DETAIL,
+			items: [{ ...DETAIL.items[0], display }]
+		} as EditionDetailDto).items[0].display;
+
+	it('carries the block label, the compact brief flag and presented_as', () => {
+		const display = displayOf({
+			label: 'The long read',
+			brief: {
+				headline: 'A headline',
+				text: 'A brief line.',
+				headline_lines: 2,
+				body_lines: 3,
+				truncated: true,
+				compact: true,
+				source: 'The Long Margin'
+			},
+			presented_as: {
+				look: 'column',
+				width: 'auto',
+				span: 4,
+				look_adjusted_from: 'lead',
+				look_because: 'fit',
+				width_because: 'space'
+			}
+		});
+		expect(display).toEqual({
+			label: 'The long read',
+			brief: {
+				headline: 'A headline',
+				text: 'A brief line.',
+				headline_lines: 2,
+				body_lines: 3,
+				truncated: true,
+				compact: true,
+				source: 'The Long Margin'
+			},
+			presented_as: {
+				look: 'column',
+				width: 'auto',
+				span: 4,
+				look_adjusted_from: 'lead',
+				look_because: 'fit',
+				width_because: 'space'
+			}
+		});
+	});
+
+	it('leaves label, compact and presented_as off when the display does not state them', () => {
+		const display = displayOf({
+			brief: { headline: 'A headline', text: 'A brief line.', headline_lines: 1, body_lines: 2, truncated: false },
+			presented_as: {}
+		});
+		expect(display).toEqual({
+			brief: { headline: 'A headline', text: 'A brief line.', headline_lines: 1, body_lines: 2, truncated: false }
+		});
+	});
+});
+
 describe('blocksFrom', () => {
 	it('keeps the six kinds and drops anything else', () => {
 		expect(
@@ -304,8 +366,7 @@ describe('the frozen page reaches the reader', () => {
 	});
 
 	it('reads the quiet sections\' printed lines, with the row they were charged', () => {
-		// ADR-0047: the composer charges one row for a quiet section, and stores
-		// where. The sheet draws it there without measuring anything.
+		// why: the composer charges one row for a quiet section and stores where · docs/composition-engine.md
 		const edition = toEdition({
 			...detail,
 			notes: [

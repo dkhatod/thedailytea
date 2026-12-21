@@ -93,12 +93,17 @@ Open <http://127.0.0.1:5173>. Without the worker, source refreshes and first edi
 
 See [development setup](docs/development-setup.md) for manual setup, database options and checks. Read [contributor rules](AGENTS.md) before making changes.
 
+## Working on it
+
+- `make help` — the four agent verbs, the full inventory command and the question router.
+- `make explain ARGS=--map` — every target and the decision it changes; `docs/harness/README.md` routes a question to its page.
+- `make verify-changed BASE=<ref>` — one gate over the tests and linters this change touches.
+
 ## Documentation
 
 - [Architecture and contracts](docs/README.md#start-by-task) — choose a task.
 - [Spotify](docs/connect-spotify.md) — connect an account and configure redirects.
 - [Testing and deployment](docs/testing-and-deployment.md) — checks, storage and operator responsibilities.
-- [Developer walkthrough (HTML)](docs/onboarding/index.html) — historical overview; use the [engine guide](docs/README.md#the-engine-as-built) for current composition.
 - [Product onboarding](docs/onboarding.md) — the guided first-paper flow.
 
 ## Contributing and security

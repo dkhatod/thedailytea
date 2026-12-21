@@ -25,7 +25,7 @@
 	src: url('/fonts/curated/archivo-narrow-400.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Archivo Narrow, OFL-1.1, 17,816 bytes */
@@ -34,7 +34,7 @@
 	src: url('/fonts/curated/archivo-narrow-600.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Fraunces, OFL-1.1, 26,824 bytes */
@@ -43,7 +43,7 @@
 	src: url('/fonts/curated/fraunces-400-opsz44.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Fraunces, OFL-1.1, 26,936 bytes */
@@ -52,7 +52,7 @@
 	src: url('/fonts/curated/fraunces-600-opsz44.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Fraunces, OFL-1.1, 25,832 bytes */
@@ -61,7 +61,7 @@
 	src: url('/fonts/curated/fraunces-600-opsz96.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Newsreader, OFL-1.1, 35,260 bytes */
@@ -70,7 +70,7 @@
 	src: url('/fonts/curated/newsreader-400-opsz16.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Newsreader, OFL-1.1, 38,448 bytes */
@@ -79,7 +79,7 @@
 	src: url('/fonts/curated/newsreader-400i-opsz16.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Newsreader, OFL-1.1, 38,188 bytes */
@@ -88,7 +88,7 @@
 	src: url('/fonts/curated/newsreader-600-opsz16.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 /* Shippori Mincho, OFL-1.1, 62,176 bytes */
@@ -97,7 +97,7 @@
 	src: url('/fonts/curated/shippori-mincho-kana-400.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
-	font-display: block;
+	font-display: swap;
 }
 
 :root {

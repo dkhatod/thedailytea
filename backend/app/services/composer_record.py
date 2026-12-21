@@ -1,23 +1,23 @@
 """Which engine composed an edition, and the one rule that binds the claim.
 
 `editions.composer_version` is a statement about **which engine produced this
-row** (ADR-0082). A constant that no artifact checks is a label, not a claim:
+row** (ADR-0089; ADR-0088 am.38). A constant that no artifact checks is a label, not a claim:
 three days of `--measured` estimated because nothing could make it refuse, and a
 `composer_version` that names the new engine while the stored paper came from the
 old one is the same defect wearing a version string.
 
 So the rule lives here, once, and `write_edition` enforces it at the boundary:
 
-- a version that names an engine which stores a plan (`intent/<schema>`,
-  `curated/<schema>`) is written only when that engine's plan is stored on the same row;
+- a version that names the curated engine (`curated/<schema>`) is written only
+  when that engine's plan is stored on the same row;
 - a legacy version is written only when no plan is stored.
 
 Which engine stores a plan is one table (`PLAN_PREFIXES`), not a chain of `startswith`
 calls: a third engine adds a line here, and a version naming an engine this code has
 never heard of cannot borrow another engine's rule.
 
-Nothing here composes. One function makes the version from the artifact, one
-checks the pair, and one builds a reason the edition can be read back with.
+Nothing here composes. One function checks the pair, and one reads the index
+count from the stored plan.
 """
 
 from __future__ import annotations
@@ -26,20 +26,17 @@ from collections.abc import Mapping
 
 from app.curated.contracts.common import SCHEMA_VERSION
 
-INTENT_PREFIX = "intent/"
-"""The prefix a version carries when the intent engine composed the edition."""
-
 CURATED_PREFIX = "curated/"
 """The prefix a version carries when the curated engine composed the edition (ADR-0089)."""
 
-PLAN_PREFIXES = (INTENT_PREFIX, CURATED_PREFIX)
-"""The engines that store a plan on the edition row, and so earn a version naming them."""
+CURRENT_VERSION = f"{CURATED_PREFIX}{SCHEMA_VERSION}"
+"""The version the curated composer writes today: the one a stored edition must carry to be read
+(`api/v1/editions.py` answers a plain 404 for any other, ADR-0088 am.38)."""
 
+PLAN_PREFIXES = (CURATED_PREFIX,)
+"""The engines that store a plan on the edition row, and so earn a version naming them."""
 REASON_KIND = "composer"
 """`{kind, code, params}`: every reason about *which engine decided* uses this."""
-
-FELL_BACK = "fell-back"
-"""The new engine refused and the legacy path printed the paper."""
 
 
 class ComposerBindingError(ValueError):
@@ -48,16 +45,6 @@ class ComposerBindingError(ValueError):
     Raised before a row is written, so an edition can never carry a claim about
     an engine whose work is not on it.
     """
-
-
-def intent_version(plan: Mapping[str, object]) -> str:
-    """The version string the intent engine's *stored plan* earns.
-
-    Derived from the plan, never typed beside it: the schema number is what the
-    reader of the record needs in order to parse it.
-    """
-    schema = plan.get("schema")
-    return f"{INTENT_PREFIX}{schema if isinstance(schema, int) else 0}"
 
 
 def plan_index_rows(plan: object) -> int | None:
@@ -108,8 +95,3 @@ def check_binding(
             raise ComposerBindingError(
                 "curated version must match editorial and every stored page plan"
             )
-
-
-def composer_reason(code: str, **params: object) -> dict[str, object]:
-    """A stored reason about the engine, in the shape every reason takes."""
-    return {"kind": REASON_KIND, "code": code, "params": params}

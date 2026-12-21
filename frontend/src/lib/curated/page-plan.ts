@@ -1,6 +1,6 @@
 /**
  * The page plan, as the reader sees it: the frozen display list the composer
- * measured (docs/curated-edition-implementation-plan.md §2.2, §2.10; the schema
+ * measured (docs/archive/curated-edition-implementation-plan-2026-11.md §2.2, §2.10; the schema
  * is `backend/app/curated/contracts/page_plan.py`).
  *
  * The reader draws these values and measures nothing. This module holds the
@@ -324,9 +324,12 @@ export interface PagePlan {
   print_palette?: Palette;
   pages: Page[];
   reading_order?: PrimitiveRef[];
-  /** The fit search's cost for the plan it kept, and the scale step (§2.3, §7.5 step 3). */
-  badness?: number | null;
-  scale_step?: number;
+  /**
+   * How many pages the whole plan has. The reader fetches one page at a time and
+   * learns the total from the first slice (`backend/app/services/reader_plan.py`);
+   * absent on an older or fixture plan, where `pages.length` is the count.
+   */
+  page_count?: number;
   /**
    * The Mincho cut to this frame's own native titles (art-direction §8). The composer
    * cuts the movement's face to exactly the edition's glyphs so a kanji title is one

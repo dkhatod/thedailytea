@@ -1,5 +1,7 @@
 # ADR-0088 amendment 11: one art-direction record per edition
 
+**TL;DR:** one art-direction record per edition; build to both bold moves, merging phase by phase.
+
 - **Status:** accepted in direction (owner, 23 November 2026: "build to both" after reviewing `bold-moves.html`); the owner merges each phase with its code
 - **Date:** 2026-11-23
 - **Deciders:** the owner
@@ -22,8 +24,8 @@ unrelated places:
   the day's shape;
 - the page template per desk is chosen at `flow/deskflow.py:342` (`_composer`), leaving
   `page.template` on the section;
-- the accent is a static property of a Look (`contracts/style.py:473` `Look.accent`,
-  `:474` `accent_paper`), resolved once per style at `flow/plan.py:208` (`palette`);
+- the accent is a static property of a Look (`contracts/looks.py::Look` `accent`,
+  `accent_paper`), resolved once per style at `contracts/palette.py::palette`;
 - the rhythm is measured after composition, on pages that already exist
   (`critic/rhythm.py:381` `rhythm`).
 
@@ -78,6 +80,8 @@ Three properties are types, not promises:
 
 ### 2. The four moves, and the test each one must pass
 
+> **Clarified in part (#129, 20 December 2026; [ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** For the `breathing_page` move, a quote block inside the pull-quote window is no longer a printable form and there is no mandatory compensating opener. A quote-only rest/page is removed from new composition, including the live quote page; qualifying stills/plate and a genuine text-run opener remain at their own seam. The row's other measurements and the other three moves stand.
+
 Each rule is a threshold on a number the engine already states. A move whose test fails is
 recorded `on=false` with the same `params`, so the refusal is as inspectable as the decision.
 
@@ -127,7 +131,7 @@ The method, in four steps:
    nothing produces the field (§Context). The screen keeps the Look's accent, so the paper
    looks exactly as it looks now until the producer lands.
 2. **Solve, do not pick.** Two values come from the one colour, by the walk that
-   `flow/plan.py:186` (`muted_ink`) already performs: mix in 2% steps until
+   `contracts/palette.py::muted_ink` already performs: mix in 2% steps until
    `contrast_ratio(value, ground) >= 4.5`. One direction does not fit, and this is the one
    part the composer must not get wrong. `muted_ink` mixes towards the **ground**, which
    darkens an ink on a light sheet. A picture's colour may sit on either side of the ground,
@@ -142,11 +146,13 @@ The method, in four steps:
 
 The day accent is not the reader's `colour` option (page kit §6). That option replaces the
 Look and its grounds. This move replaces two accent values inside a Look. When a style names
-no Looks, `flow/plan.py:230` resolves the palette from the option, and the move is
+no Looks, `contracts/palette.py::palette_for_look` resolves the palette from the option, and the move is
 `on=false`, `params={"why": "no_look"}`: the reader chose their own colour, and the paper
 does not overrule it.
 
 #### 2c. `breathing_page`
+
+> **Superseded in part ([ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** A page of air is decided after body selection by a frame-local veto at the same logical seam, on the actual printed neighbours; the page holds a qualifying still/plate or opens a genuine text run, never a lone quote, and a cut-tail quotation is rejected. Without qualifying art or a genuine text run, decline and do not install a substitute opener earlier. Keep at most one rest per edition, never cover/contents/last, no body text on a rest, and the one-decision record.
 
 The measure is **items, not minutes**, because the page this move answers is the wall of
 rows. Two consecutive sections in print order, each printing `>= 8` items, are a dense run,
@@ -187,14 +193,16 @@ deterministic. One per edition.
 
 ### 3. How flow reads each move
 
+> **Clarified by [ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md).** The `breathing_page` reader no longer offers a lone quote block; it offers a qualifying still/plate or a genuine text-run opener at its own seam. The print switch and the other three readers stand.
+
 Flow reads the record in four places, and each place takes one value:
 
 | move | flow reads it at | what changes |
 |---|---|---|
 | `poster_cover` | `flow/furniture/covers.py:140` `choose_cover` | a seventh `CoverLayout`, `poster-lead`, tried first when the move is on |
-| `day_accent` | `flow/plan.py:62` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
-| `breathing_page` | `flow/sections.py` `build`, then `flow/pour.py` | one head-only `Section` at the recorded slot |
-| `quote_spread` | `flow/sections.py` opener head | the opener prints the quote above the title |
+| `day_accent` | `flow/plan_assemble.py::page_plan` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
+| `breathing_page` | `flow/edition_sections.py` `build`, then `flow/pour/pour.py` | one head-only `Section` at the recorded slot |
+| `quote_spread` | `flow/edition_sections.py` opener head | the opener prints the quote above the title |
 
 Three of the four are data that already exists:
 
@@ -213,7 +221,7 @@ Three of the four are data that already exists:
   the same rule for both variants and one line of `breather.rest_item`, and it is a style
   question only when the page names its sheet: `beat.sheet_sections` holds the row that lifts
   the block off the head.
-- **The quote spread is one opener grammar.** `flow/sections.py` already chooses how an
+- **The quote spread is one opener grammar.** `flow/edition_sections.py` already chooses how an
   opener head is built. The move adds one grammar to that choice, and the grammar is a
   `stack` of two primitives the style already draws (`quote`, then the title parts).
 
@@ -412,7 +420,7 @@ one before it.
 **Phase 1 — the record, with every move off.** Scope: the type, the builder, the reason kind,
 the plan field. No page changes.
 Files: `contracts/common.py` (`"art"`), `contracts/editorial.py` (`ArtMove`,
-`ArtDirection`, `EditorialPlan.art`), `editor/direction.py`, `editor/plan.py` (call it).
+`ArtDirection`, `EditorialPlan.art`), `editor/direction.py`, `editor/edition_plan.py` (call it).
 Tests, red first: `backend/tests/test_curated_direction.py` — two moves of one code are
 refused; all four codes are present on a plan; a rundown edition states four refusals; the
 same plan gives the same record twice; **and the strongest test: every stored corpus plan
@@ -420,8 +428,8 @@ composes to a byte-identical `PagePlan` with the record attached**, because all 
 are off.
 
 **Phase 2 — flow reads the record.** Scope: four readers, each behind a move that is off.
-Files: `flow/furniture/covers.py` (`poster-lead`), `flow/plan.py` (`palette(style, art)`),
-`flow/sections.py` (the breath section, the quote opener), `flow/pour.py` (the slot).
+Files: `flow/furniture/covers.py` (`poster-lead`), `flow/plan_assemble.py` (`palette(style, art)`),
+`flow/edition_sections.py` (the breath section, the quote opener), `flow/pour/pour.py` (the slot).
 Tests, red first: `backend/tests/test_curated_covers.py` gains a poster case and a
 "no poster on a portrait still" case; `backend/tests/test_curated_direction.py` gains the
 palette override (an accent that clears 4.5:1 on both grounds, and one that does not); a
@@ -437,10 +445,10 @@ points inside it.
 
 **Phase 4 — the colophon.** Scope: one ledger key, one panel part, five words.
 Files: `editor/ledger.py` (`edition.sources`), `flow/furniture/end.py` and
-`flow/furniture/words.py`, `styles/magazine/words.json`, page kit §4 (five rows).
+`flow/furniture/page_words.py`, `styles/magazine/words.json`, page kit §4 (five rows).
 Tests, red first: the source count equals the distinct sources among the printed items; the
 colophon prints no Tomorrow line when memory is absent; the colophon's numbers all read a
-ledger key (`critic/rules/ledger.py` `number_disagrees` already proves the family).
+ledger key (`critic/rules/printed_ledger.py` `number_disagrees` already proves the family).
 
 **Phase 5 — turn them on and measure.** Scope: measure, do not tune by feel.
 Files: a study under `harness-local/agent-workflow/evidence/direction/`.

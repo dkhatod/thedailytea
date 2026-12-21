@@ -18,7 +18,9 @@
 `Style.Primitive` had flow nodes only: stack, row, flow and leaves. The Anime r7 look was
 hand-drawn in `flow/form_anime.py`, `form_geometry.py` and `form_render.py` (873 raw lines),
 so a new look needed Python. The page plan already carried roles and form marks; the gap was
-the hand that laid one mass over another, not the brain that chose the look (GAMEPLAN §49–75).
+the hand that laid one mass over another, not the brain that chose the look (GAMEPLAN §49–75;
+that page was pruned on 15 Dec 2026 — for the original sections use
+`git show e6b7a216c:docs/harness/GAMEPLAN.md`).
 Fixed templates were tried and rejected (implementation plan §2.4). The ruling makes the
 BASE engine's own r7 plans the parity oracle; those plans replace the whole department's
 pages, so this amendment keeps one whole-department composition path for a route whose

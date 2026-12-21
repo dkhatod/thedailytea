@@ -21,7 +21,7 @@ the budget cannot reach is not placed — it states itself (`desk.form_unplaced`
    reader paints a stock page from the page's own palette. The page then carries its desk's own
    form marks, so a composition page is a department's letterhead and not an orphan.
 
-A composition draws in **page space** (see `flow/page_parts.py`): the primitives it returns are
+A composition draws in **page space** (see `flow/pages/part_adapter.py`): primitives it returns are
 the ones the reader draws, already inside the frame's margins.
 """
 
@@ -45,16 +45,13 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
-from .desk_compositions import (
-    CHOSEN,
-    candidates,
-    chosen_compositions,
-    offers_of,
-    page_budget,
-)
-from .form_marks import compile_form_marks
-from .form_method import house_night
-from .plan import palette_for_look
+from .compile_form_marks import compile_form_marks
+from .desk_compositions import CHOSEN, candidates, chosen_compositions, page_budget
+from .desk_direction import direction_of as _direction_of
+from .desk_offers import offers_of
+from .form_material import house_night
+from .furniture.head import folio
+from .plan_assemble import palette_for_look
 
 #: The furniture a page keeps when a form draws over it: its folio and its credit line.
 FURNITURE = frozenset({"credit", "folio"})
@@ -113,11 +110,6 @@ def stated_forms(
     return out
 
 
-def pages_of(spec: object) -> int:
-    """The pages one composition asks for: its row's `pages`, one when the row states none."""
-    return max(1, int(getattr(spec, "pages", 1) or 1))
-
-
 def desk_forms(
     pages: Sequence[Page],
     editorial: EditorialPlan,
@@ -137,7 +129,10 @@ def desk_forms(
         record = style.desk_row(desk.desk_id)
         if record is None or not desk.item_ids or not candidates(record):
             continue
-        chosen, choice_reasons = chosen_compositions(record, offers_of(desk, facts, style))
+        direction = _direction_of(editorial, style, desk.desk_id)
+        chosen, choice_reasons = chosen_compositions(
+            record, offers_of(desk, facts, style, directed=direction is not None)
+        )
         findings.extend(choice_reasons)
         if not chosen:
             continue
@@ -191,11 +186,6 @@ def desk_forms(
             )
         )
     return _renumber(out), findings
-
-
-def _cap(record: DeskRecord) -> int:
-    """The desk's page budget: its row's `page_cap`, one when it states none."""
-    return page_budget(record)
 
 
 def _mentions(pages: Sequence[Page], desk: DeskPlan) -> int | None:
@@ -436,7 +426,7 @@ def _room_page(
     plate: _PlateAsk,
 ) -> Drawn:
     """The desk's page as a room: the headline leads, breadth is a counted gauge (DK0554)."""
-    from .room import room as draw_room
+    from .topic_room import room as draw_room
 
     if not isinstance(slot.spec, RoomSpec):
         return Drawn([], [])
@@ -492,6 +482,7 @@ def _draw(
     direction = _direction_of(editorial, style, desk.desk_id)
     taken = ""
     seated: list[str] = []
+    drop: set[int] = set()
     for slot in slots:
         for offset in range(slot.count):
             index = slot.first + offset
@@ -499,7 +490,9 @@ def _draw(
             kept = [
                 one
                 for one in page.primitives
-                if one.role in FURNITURE and not (one.item_id and one.item_id in desk.item_ids)
+                if one.role in FURNITURE
+                and one.role != "folio"
+                and not (one.item_id and one.item_id in desk.item_ids)
             ]
             procedure = PROCEDURES.get(slot.form)
             if procedure is None:
@@ -525,6 +518,15 @@ def _draw(
             taken = drawn.chosen or taken
             seated.extend(drawn.placed)
             printed = drawn.primitives
+            if not printed:
+                findings.extend(drawn.reasons)
+                if any(one.role not in FURNITURE for one in page.primitives):
+                    out[index] = page.model_copy(
+                        update={"reasons": [*page.reasons, *drawn.reasons]}
+                    )
+                else:
+                    drop.add(index)
+                continue
             paper = any(one.params.get("ink") == "paper" for one in drawn.reasons)
             if direction is not None:
                 printed = compile_form_marks(
@@ -534,9 +536,22 @@ def _draw(
                     ground=palette.paper if palette is not None else _plan_ground(style),
                     night=house_night(style),
                 )
+            foot = (
+                folio(
+                    style,
+                    editorial,
+                    frame,
+                    page.n,
+                    cuts=cuts,
+                    section=desk.name,
+                    cover=page.role == "cover",
+                )
+                if editorial is not None
+                else [one for one in page.primitives if one.role == "folio"]
+            )
             out[index] = page.model_copy(
                 update={
-                    "primitives": [*kept, *printed],
+                    "primitives": [*kept, *printed, *foot],
                     # A page that states its ink as the paper's prints in daylight (room.ledger).
                     "stock": page.stock if paper else record.stock or page.stock,
                     "palette": page.palette if paper else palette,
@@ -551,7 +566,7 @@ def _draw(
                     "feats": _feats_of(printed),
                 }
             )
-    return out
+    return [page for index, page in enumerate(out) if index not in drop]
 
 
 def _look_palette(style: Style, desk_id: str) -> Palette | None:
@@ -570,27 +585,6 @@ def _feats_of(printed: Sequence[Primitive]) -> list[str]:
             if one.item_id and "tape" not in str(one.group_id or "").split(":")[:2]
         )
     )
-
-
-def _direction_of(
-    editorial: EditorialPlan | None, style: Style, desk_id: str
-) -> FormDirection | None:
-    """The form direction this desk prints its letterhead in: its own, else the incumbent's.
-
-    A page a composition drew is a department's page, so it carries that department's marks. A
-    desk no route speaks for (a second paper's shape, a style without routes) falls back to the
-    incumbent's direction, which is the paper's own hand (`flow/form_marks.py::apply_form_marks`
-    states the same rule for a page no desk owns).
-    """
-    if editorial is None:
-        return None
-    art = editorial.art
-    route_of = {row.route_id: row.desk_id for row in style.form_routes}
-    # A desk marks its own pages and never another department's (G16), so a desk whose row states
-    # no route of its own prints no marks: borrowing a parent's letterhead would put the Watching
-    # hand on YouTube's page and make the mark lie about whose page it is. A desk that wants a
-    # letterhead states `form_routes` in its own row, and this finds it with no code.
-    return next((one for one in art.forms if route_of.get(one.route_id) == desk_id), None)
 
 
 def _plan_ground(style: Style) -> str:

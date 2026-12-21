@@ -804,6 +804,11 @@
   --type-phone-section-size: 23px;
   --type-phone-section-line: 25px;
   --type-phone-section-tracking: -0.23px;
+  --type-section.spine-cut: "curated-fraunces-600-opsz96";
+  --type-section.spine-size: 44px;
+  --type-section.spine-line: 54px;
+  --type-phone-section.spine-size: 36px;
+  --type-phone-section.spine-line: 44px;
   --type-setby-cut: "curated-newsreader-400i-opsz16";
   --type-setby-size: 12px;
   --type-setby-line: 15px;

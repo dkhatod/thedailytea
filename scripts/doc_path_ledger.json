@@ -1,0 +1,43 @@
+{
+  "_doc": "Whole-path absences the citation sweep licenses: doc -> paths that doc names and the tree no longer holds. Data here rather than stamps inside 18 accepted ADRs, so a record keeps what it decided, not a map. May only shrink: scripts/tests/test_doc_whole_paths.py pins the length and walks the tree for the opposite direction.",
+  "licenses": {
+    "docs/adr/0013-rss-extraction-settings-and-config-identity.md": [
+      "backend/app/core/sources/extraction.py",
+      "backend/tests/test_source_extraction_db.py"
+    ],
+    "docs/adr/0054-split-the-compose-service.md": [
+      "backend/tests/test_hand_back_limits.py",
+      "backend/tests/test_contents_reservation.py"
+    ],
+    "docs/adr/0056-release-a-duplicate-cut-that-guarded-nothing.md": [
+      "backend/tests/test_duplicate_release.py",
+      "backend/tests/test_hand_back_limits.py",
+      "backend/app/composition/recovery.py",
+      "backend/app/composition/release.py"
+    ],
+    "docs/adr/0070-a-body-prints-only-when-it-is-whole.md": [
+      "backend/tests/test_edition_preview.py"
+    ],
+    "docs/adr/0077-a-name-nothing-calls-is-a-gate.md": [
+      "backend/tests/test_composition_dead_names.py"
+    ],
+    "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md": [
+      "backend/tests/test_composition_dead_names.py"
+    ],
+    "docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md": [
+      "backend/app/composition/intent/trailer.py"
+    ],
+    "docs/adr/0096-amendment-1-what-the-memory-counts.md": [
+      "backend/app/curated/editor/memory.py",
+      "backend/migrations/versions/20261124_0900_0024_reader_depth.py",
+      "backend/tests/test_curated_memory_repo.py",
+      "backend/tests/test_curated_retirement.py",
+      "backend/tests/test_curated_tomorrow.py",
+      "backend/tests/test_read_summary.py"
+    ],
+    "docs/adr/0096-the-paper-remembers-in-ids.md": [
+      "backend/app/curated/editor/memory.py"
+    ]
+  },
+  "reason": "deleted before 16 Dec, when the whole-path rule first read it"
+}

@@ -2,7 +2,7 @@
 
 Owner decision 13 (23 November): known page faults — intersecting text boxes, an empty
 grid cell, a closing field past a limit, text under 4.5:1, more than one page number —
-fail the lane's gate. The rules live in the critic, and `app.curated.dev.pagelint` is the
+fail the lane's gate. The rules live in the critic, and `app.curated.probes.pagelint` is the
 one command a lane runs before it shoots a sheet. Each test here is the falsifier for
 one class: a plan that must fire, and a plan that must not.
 """
@@ -160,7 +160,7 @@ def test_a_word_under_the_floor_fires() -> None:
 
 def test_the_gate_names_each_page_it_fails() -> None:
     """The gate prints day, frame, page and params for every lint row, and fails."""
-    from app.curated.dev import pagelint
+    from app.curated.probes import pagelint
 
     world = world_of(
         [
@@ -187,7 +187,7 @@ KEY = "live-2026-11-16|a4|p48|overlap.two_boxes"
 
 def test_a_known_row_passes_the_ratchet() -> None:
     """The recorded debt is visible, but it cannot block a lane that did not add it."""
-    from app.curated.dev import pagelint
+    from app.curated.probes import pagelint
 
     code, out = pagelint.verdict([KNOWN, KNOWN], {KEY: 2})
     assert code == 0
@@ -196,7 +196,7 @@ def test_a_known_row_passes_the_ratchet() -> None:
 
 def test_a_new_or_increased_row_fails_the_ratchet() -> None:
     """A fault no baseline records, or more of a recorded fault, is a regression."""
-    from app.curated.dev import pagelint
+    from app.curated.probes import pagelint
 
     code, out = pagelint.verdict([KNOWN, KNOWN, KNOWN], {KEY: 2})
     assert code == 1
@@ -208,7 +208,7 @@ def test_a_new_or_increased_row_fails_the_ratchet() -> None:
 
 def test_a_fixed_row_tells_the_lane_to_shrink_the_baseline() -> None:
     """Fewer findings are a win, but the debt file must follow the fix."""
-    from app.curated.dev import pagelint
+    from app.curated.probes import pagelint
 
     code, out = pagelint.verdict([KNOWN], {KEY: 2})
     assert code == 0
@@ -218,7 +218,7 @@ def test_a_fixed_row_tells_the_lane_to_shrink_the_baseline() -> None:
 
 def test_strict_keeps_the_fail_at_head_behaviour(tmp_path) -> None:
     """A new page can still demand zero findings instead of the ratchet's debt."""
-    from app.curated.dev import pagelint
+    from app.curated.probes import pagelint
 
     code, out = pagelint.verdict([KNOWN], {KEY: 2}, strict=True)
     assert code == 1
@@ -227,7 +227,7 @@ def test_strict_keeps_the_fail_at_head_behaviour(tmp_path) -> None:
 
 def test_the_baseline_file_counts_a_day_frame_page_and_code(tmp_path) -> None:
     """The debt key drops params: two overlaps on one page are two rows of one key."""
-    from app.curated.dev import pagelint
+    from app.curated.probes import pagelint
 
     other = KNOWN.replace("y=143", "y=172")
     path = tmp_path / "baseline.json"

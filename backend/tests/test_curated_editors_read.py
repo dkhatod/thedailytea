@@ -2,7 +2,7 @@
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
-from app.curated.dev.editors_read import editors_read
+from app.curated.probes.editors_read import editors_read
 
 
 def primitive(role: str, text: str, item_id: str | None = None) -> Primitive:
@@ -577,8 +577,8 @@ def test_cli_records_refusals_and_coverage_without_local_rubric(tmp_path, monkey
     import sys
 
     from app.curated import flow
-    from app.curated.dev import review
-    from app.curated.dev.editors_read import main
+    from app.curated.probes import review
+    from app.curated.probes.editors_read import main
 
     class EditorialStub:
         def model_dump(self, *, mode):

@@ -17,8 +17,8 @@ from collections.abc import Iterator
 
 from app.curated.contracts.page_plan import Page
 
-from ..rules.base import Context, RuleRow
-from .base import row, words_of
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import row, words_of
 from .ghost import FLAG_ROLE, HEAD_STEMS
 
 

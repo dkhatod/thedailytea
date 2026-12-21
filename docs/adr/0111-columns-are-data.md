@@ -8,9 +8,7 @@
   "Choices are data; procedures are code", "The engine sets no limit on the art");
   `docs/mockups/curated-edition/mixed.html` (the house frame, the owner's model);
   `docs/extension-seams.md` §3 ("Page-mode geometry … is a core layout fact. Changing them is an
-  ADR" — this is that ADR); ADR-0017 (columnar page and media panels), ADR-0044 (a block's height
-  is a share of the page), ADR-0072 amendment 04 (the grid is the boxes), ADR-0107 (one token
-  sheet is the house style).
+  ADR" — this is that ADR); ADR-0107 (one token sheet is the house style).
 - **Evidence:** `harness-local/agent-workflow/evidence/news-study/B2-PLAN.md` §1 (the census of
   41 call sites and the migration order), `evidence/news-study/REVIEW-N2.html` §3 (the four
   measured widths the News shapes need, drawn), `evidence/news-study/study/` (the 11 frames that
@@ -31,11 +29,11 @@ became:
 
 | what the code assumes | where |
 |---|---|
-| the page's column count is the frame's | `flow/pages.py:106,112,129`; `flow/pour.py:92`; `critic/grid.py:199` |
-| the first column's width is *the* column width | `flow/furniture/more.py:216,464,526`; `flow/furniture/colophon.py:101,252`; `flow/main_article.py:123`; `flow/lead.py:58`; `flow/book.py:337` |
+| the page's column count is the frame's | `flow/pages/column_pour.py:106,112,129`; `pour/pour.py:92`; `critic/grid.py:199` |
+| the first column's width is *the* column width | `flow/furniture/more.py:216,464,526`; `flow/furniture/colophon.py:101,252`; `flow/main_article.py:123`; `flow/lead_section.py:58`; `flow/book.py:337` |
 | a page that needs one column **forges a frame** | `flow/furniture/more.py:92` — `frame.model_copy(update={"columns_px": [frame.content_px], "gutter_px": 0})` |
-| a page that needs another width for a whole section states `Section.width_px` (one width, one column) | `flow/pour.py:191-193` (`_columns_of`), swapped in at `:173` |
-| a band may span at most the frame's columns | `contracts/rules.py:114`; `flow/openers.py:55-57` |
+| a page needing a new width for a whole section states `Section.width_px` (one width, one column) | `pour/pour_section.py::_columns_of`, swapped in per section |
+| a band spans at most the frame's columns | `contracts/rules.py:114`; `flow/openers.py:55-57` |
 
 Three failures follow, and all three are measured in the News study:
 
@@ -77,7 +75,7 @@ it is filling.**
    field a `Section` already has at `contracts/rules.py:114`).
 3. **The pour takes a grid.** `_Pour.column_widths` becomes `_Pour.grid: Grid`, set by the caller
    per region (`pour.band(band)`), and `_Pour.column_x(index)` reads the grid it holds
-   (`flow/pages.py:129` already does the arithmetic — it moves onto `Grid`). `Section.width_px`
+   (`flow/pages/column_pour.py:129` already does the arithmetic — moves to `Grid`). `Section.width_px`
    and `more.py`'s forged frame both become a band with one column: **they are deleted, not
    kept**.
 4. **The grid is style data, and it is validated by one rule.** A style row states the frame's
@@ -92,7 +90,7 @@ it is filling.**
 
 ### The reason codes this adds (structured, never prose)
 
-The ADR adds no prose reasons. Three codes join the closed set in `docs/composition.md`:
+The ADR adds no prose reasons. Three codes join the closed reason set (`docs/composition-engine.md`):
 
 | code | params | when |
 |---|---|---|

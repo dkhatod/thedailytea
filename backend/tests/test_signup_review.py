@@ -8,7 +8,6 @@ contract so a later "fix" cannot silently switch to the first entry.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 
 import httpx
 import pytest
@@ -24,13 +23,6 @@ pytestmark = pytest.mark.slow
 
 def _name() -> str:
     return f"t{uuid.uuid4().hex[:12]}"
-
-
-@pytest.fixture()
-async def session(database: Database) -> AsyncIterator[AsyncSession]:
-    async with database.session_factory() as s:
-        yield s
-        await s.rollback()
 
 
 async def _signup(client: httpx.AsyncClient, xff: str, username: str | None = None) -> int:

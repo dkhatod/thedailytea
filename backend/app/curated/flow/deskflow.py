@@ -22,12 +22,12 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
 
-from . import program, templates
+from . import page_templates, screening_room, watch_cards
+from .column_items import block_item, gap, item_words
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
-from .desk_words import section_id
-from .desks import (
+from .desk_format import (
     DESK_BLOCK_PX,
     GROUP_GAP_PX,
     DeskPlan,
@@ -36,16 +36,18 @@ from .desks import (
     listed,
     returned_rows,
 )
-from .desks import more as desk_more
-from .desks import opener as desk_opener
-from .desks import rows as desk_rows
-from .errors import FlowError
+from .desk_format import more as desk_more
+from .desk_format import opener as desk_opener
+from .desk_format import rows as desk_rows
+from .desk_ids import desk_item_ids as _desk_item_ids
+from .desk_words import section_id
+from .edition_sections import _flush_notices, _mixed, _notices, _place
 from .feature_sections import _article, _lead, _ordered
-from .pieces import block_item, gap, item_words
+from .makeup_row import meta_words
+from .placement_errors import FlowError
 from .reading_front import reading_front
-from .row import meta_words
 from .section_types import SECTION_ARTICLE, Built, Offers, make_section
-from .sections import _flush_notices, _mixed, _notices, _place
+from .template_offers import filler_for, opens
 
 
 def build_desks(state: Built) -> None:
@@ -82,12 +84,14 @@ def build_desks(state: Built) -> None:
             # A feature desk is the old paper: the style's own sections, then its row list.
             print_features(state, features)
             _flush_notices(state)
+            groups = desk_groups(state, desk)
+            printed = {f.item_id for f in features} | {one for _label, ids in groups for one in ids}
             items = [
                 *desk_rows(
                     state.style,
                     desk,
                     state.facts,
-                    desk_groups(state, desk),
+                    groups,
                     width=width,
                     cuts=state.cuts,
                     type_scale=state.type_scale,
@@ -102,13 +106,18 @@ def build_desks(state: Built) -> None:
             # page cap, as many as its reading room allows — and prints the rest as briefs
             # (owner, D149: turning Long reads off never demotes the day's best articles to
             # rows). The count is the ledger's room, not a code number (ADR-0114: a count band).
-            print_features(state, reading_front(state, desk, features))
+            reads = reading_front(state, desk, features)
+            print_features(state, reads)
+            read_ids = {feature.item_id for feature in reads}
             ids = [
                 one
                 for one in _desk_item_ids(state, desk)
-                if (lead is None or one != lead.item_id) and one not in state.paired
+                if one not in read_ids
+                and (lead is None or one != lead.item_id)
+                and one not in state.paired
             ]
-            from .desk_compositions import chosen_compositions, offers_of
+            printed = read_ids | set(ids)
+            from .desk_compositions import chosen_for_desk
             from .desk_forms import PROCEDURES
             from .desk_pages import SECTION_PROCEDURES, form_section, unknown_form_section
 
@@ -117,7 +126,7 @@ def build_desks(state: Built) -> None:
             # and this pipeline only picks the adapter that turns a page procedure's primitives
             # into the section the pour places. A form with no section adapter states itself.
             chosen = (
-                chosen_compositions(record, offers_of(desk, state.facts, state.style))[0]
+                chosen_for_desk(record, desk, state.plan, state.facts, state.style)
                 if record is not None
                 else []
             )
@@ -135,9 +144,7 @@ def build_desks(state: Built) -> None:
                 ids = [one for one in ids if one not in seated]
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
-                if ids and format_spec(state.style, desk).prints_all:
-                    # A desk that prints every story it claims keeps the ones its page had no
-                    # room for as rows on the pages after it: nothing it claims is dropped.
+                if ids:
                     _append_rows(
                         state,
                         desk,
@@ -153,10 +160,9 @@ def build_desks(state: Built) -> None:
                         width,
                         after_form=True,
                     )
-            elif format_spec(state.style, desk).body_shape == "program":
+            elif watch_cards.prints_program(state, desk, ids):
                 # A format that states the programme slate is the Screening Room (§14.6, the
-                # owner's r10 plan): a marquee, then the numbered slate. It pours as one
-                # full-measure column, so no row ever stands beside a hole.
+                # why: a slate prints no picture, so cover art takes cards · ADR-0121
                 _watch_program(state, desk, ids, stage=_stocked(state, desk))
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
@@ -198,9 +204,9 @@ def build_desks(state: Built) -> None:
             _drop_tail(state, desk, lines=len(tail), start=start)
         # A cover that could not hold the lead's pairing hands its items here, after the lead
         # (`_lead` fills `state.returned` while it prints): the desk that owns them prints rows.
-        returned = [one for one in state.returned if one in owned]
+        returned = [one for one in state.returned if one in owned and one not in printed]
+        state.returned = [one for one in state.returned if one not in owned]
         if returned:
-            state.returned = [one for one in state.returned if one not in owned]
             _append_rows(
                 state,
                 desk,
@@ -300,7 +306,7 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     belongs. A desk with one item prints the marquee and no slate.
     """
     width = state.frame_width
-    lead = program.marquee(
+    lead = screening_room.marquee(
         state.style,
         state.facts,
         ids,
@@ -333,7 +339,7 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     _append_rows(
         state,
         desk,
-        program.slate(
+        screening_room.slate(
             state.style,
             state.facts,
             shown,
@@ -344,10 +350,6 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
         ),
         width,
     )
-    # A row the program printed is printed: the row `build_desks` prints for the lead's pairing
-    # would state the same video's title a second time, at another width.
-    printed = set(ids)
-    state.returned = [one for one in state.returned if one not in printed]
 
 
 def _stocked(state: Built, desk: DeskPlan) -> bool:
@@ -414,18 +416,6 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
     return None, ids
 
 
-def _desk_item_ids(state: Built, desk: DeskPlan) -> list[str]:
-    """Every item the desk owns, in the plan's reading order, once each."""
-    order = [*state.plan.order, *desk.item_ids]
-    seen: set[str] = set()
-    out: list[str] = []
-    for item_id in order:
-        if item_id in desk.item_ids and item_id not in seen and item_id in state.facts:
-            seen.add(item_id)
-            out.append(item_id)
-    return out
-
-
 def _append_rows(
     state: Built,
     desk: DeskPlan,
@@ -487,6 +477,7 @@ def _listing_offers(state: Built, desk: DeskPlan, width: int) -> Offers | None:
 #: still bands: a day with no still to open on opens on one piece of text at the page measure
 #: instead of on two brief rows of one weight, which is the mass `rhythm.dominance` wants.
 TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
+    "watch_grid": ("card_grid",),
     "briefing": ("still_hero", "second_still", "display_page", "briefing_lead"),
     "digest": ("second_still", "display_page", "briefing_lead", "grid_of_stills"),
     "feature": ("second_still", "display_page", "briefing_lead"),
@@ -497,58 +488,33 @@ TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
 def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller, int]:
     """The page compositor for one department, and the band it opens on's measured height.
 
-    The order is the one the judge would try (`TEMPLATE_ORDER`), and the material decides: a
-    department with no landscape still cannot open on a hero, a day of text with no deck to set
-    has no display piece, and the first name that answers is the page's shape — unless the
-    search chose one (`state.templates`), which is tried first and kept when it still fits.
+    The order is `TEMPLATE_ORDER`, and the material decides: a department with no landscape
+    still cannot open on a hero, a day of text with no deck to set has no display piece, and
+    the first name that answers is the page's shape — unless the walk named one
+    (`state.templates`), which is tried first and kept when it still fits.
     The choice leaves `page.template` on the section, so a reader of the record sees which
     template printed and what the search scored it (ADR-0088 amendment 01's layout reason).
     """
-    frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
-    filler = PageFiller(
-        style=state.style,
-        cuts=state.cuts,
-        facts=state.facts,
-        ids=tuple(ids),
-        template=templates.TEMPLATES[0],
-        content_px=state.frame_width,
-        column_px=state.column_width,
-        gutter_px=state.gutter_px,
-        desk_id=desk.desk_id,
-        line_px=frame.line_px if frame is not None else 24,
-        ledger=state.plan.ledger,
-        band_gap_px=state.style.tokens.spacing_px[1],
-        type_scale=state.type_scale,
-        drawn=state.drawn,
-    )
+    filler = filler_for(state, desk, ids)
     options = _options(state, desk)
-    # A band that fills more than nine tenths of the page cannot share it with its cast, so a
-    # template that opens on one is not a page this department can print (§15 rule 3).
     body_px = _body_px(state)
-    if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
-        # The crowned pass (arrange._search_crowned) asks this department to crown the lead of
-        # its first-fit page: the base template is chosen exactly as it would be without the
-        # sentinel, and the filler only changes the opener page's first band.
-        options = [one for one in options if one.name != templates.CROWNED_CAST]
+    if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
+        options = [one for one in options if one.name != page_templates.CROWNED_CAST]
     chosen = next(
-        (
-            (one, height)
-            for one in options
-            if 0 < (height := filler.opening_px(one)) <= body_px * 0.9
-        ),
+        ((one, height) for one in options if (height := opens(filler, one, body_px))),
         (options[0] if options else filler.template, 0),
     )
     if chosen[0] is not filler.template:
         filler = replace(filler, template=chosen[0])
-    if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
+    if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
         return CrownedFiller.from_filler(filler, crowns=state.crowns), chosen[1]
     return filler, chosen[1]
 
 
-def _options(state: Built, desk: DeskPlan) -> list[templates.Template]:
+def _options(state: Built, desk: DeskPlan) -> list[page_templates.Template]:
     """The templates this department's format offers, the searched one first.
 
-    The search (`arrange.choose`) hands its winner in by desk id; it leads, so a template that
+    The search (`arrange.walked`) hands its winner in by desk id; it leads, so a template that
     beat the first fit on the whole paper is the one that prints. It is not tried alone: the
     winner was composed against the same material, but a template the material cannot open on
     is not a page (the fit test below), and the format's order is the fallback.
@@ -556,7 +522,7 @@ def _options(state: Built, desk: DeskPlan) -> list[templates.Template]:
     named = state.templates.get(desk.desk_id)
     order = [named] if named else []
     order += [one for one in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",)) if one != named]
-    return [one for name in order if (one := templates.by_name(name)) is not None]
+    return [one for name in order if (one := page_templates.by_name(name)) is not None]
 
 
 def _append_pages(
@@ -590,7 +556,7 @@ def _body_px(state: Built) -> int:
     return frame.height_px - frame.margin_top_px - frame.margin_bottom_px
 
 
-def template_reason(template: templates.Template, height_px: int, body_px: int) -> Reason | None:
+def template_reason(template: page_templates.Template, height: int, body_px: int) -> Reason | None:
     """The layout reason a department's template leaves: its name and the band's own measure.
 
     `score` is the share of the page's body box the opening band fills — what the engine measured
@@ -602,7 +568,7 @@ def template_reason(template: templates.Template, height_px: int, body_px: int) 
     return Reason(
         kind="layout",
         code="page.template",
-        params={"name": template.name, "score": round(height_px / body_px, 3)},
+        params={"name": template.name, "score": round(height / body_px, 3)},
     )
 
 

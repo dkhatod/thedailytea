@@ -12,7 +12,7 @@
 A reader presses a story's title to open it. On 7 December 2026, page 3 of a live
 edition printed the lead's four-deck headline as an inert `h2`: the press did nothing,
 while the deck's small `heading` below it opened the story. The cause is one function.
-A section head is written by `flow.write.head_primitives`, which names no *column*
+A section head is written by `flow.page_primitives.head_primitives`, which names no *column*
 item, because a head names no block and no note (`write._NoItem`). The block renderer
 puts the item on the `Item`, not on its parts, so the head's title reached the plan
 with `item_id: null` — and `input.ts` opens an item only from a primitive that names
@@ -115,7 +115,7 @@ We will state both facts on the plan, as data, and let the reader only draw them
 - `backend/app/curated/contracts/page_plan.py` (`Primitive.open_item_id`,
   `Primitive.page_ref`)
 - `backend/app/curated/flow/leadhead.py`, `flow/feature_page.py`,
-  `flow/furniture/contents.py`, `flow/furniture/page.py`
+  `flow/furniture/contents.py`, `flow/furniture/page_build.py`
 - `frontend/src/lib/curated/primitives/Text.svelte`, `frontend/src/lib/reader/input.ts`
 - `backend/app/curated/critic/checks.py` (`lead.not_repeated`)
 - `backend/tests/test_curated_open_from_the_page.py`,

@@ -21,7 +21,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .folios import clear_folios_under_plates, refolio
-from .plan import palette_for_look
+from .plan_assemble import palette_for_look
 from .style_findings import with_style_findings
 
 
@@ -112,7 +112,7 @@ def _drawn_desk(page: Page) -> str:
     """
     for one in page.primitives:
         parts = str(one.group_id or "").split(":")
-        # `page_parts.items_of` prefixes every part with its desk: `<desk>:feature:<item>`.
+        # `part_adapter.items_of` prefixes every part with its desk: `<desk>:feature:<item>`.
         if len(parts) >= 3 and parts[1] in ("feature", "wall", "tape"):
             return parts[0]
     return ""

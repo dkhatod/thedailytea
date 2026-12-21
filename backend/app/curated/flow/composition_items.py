@@ -14,7 +14,7 @@ from .composition import shape_named
 from .composition_facts import items_for
 from .composition_types import item_scene_for
 from .form_compose import selected_recipe
-from .plan import desk_of_group
+from .plan_assemble import desk_of_group
 
 
 def render_item_compositions(

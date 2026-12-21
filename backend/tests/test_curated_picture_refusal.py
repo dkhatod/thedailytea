@@ -16,8 +16,8 @@ from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import VOID_CONTRAST_AT as CONTRACT_VOID_CONTRAST_AT
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
-from app.curated.flow.desks import has_still
-from app.curated.flow.templates import TEMPLATES, by_name
+from app.curated.flow.desk_format import has_still
+from app.curated.flow.page_templates import TEMPLATES, by_name
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
 from tests.test_curated_covers import first_cover
@@ -169,7 +169,7 @@ def _bar(height: int, y_px: int = 0):
     """One measured part, at the height and the offset a test states."""
     import dataclasses
 
-    from app.curated.flow.blocks import Part
+    from app.curated.flow.block_parts import Part
 
     part = Part(
         type="rule",
@@ -191,8 +191,8 @@ def test_a_rundown_cover_keeps_its_rows_glued_and_breathes_in_one_place() -> Non
     at 6 px: the rows floated apart under the masthead. A newspaper breathes in one place,
     and the rows are one block of type (the manager's routing note, 17 November).
     """
-    from app.curated.flow.block_layout import height_of
     from app.curated.flow.furniture.cover import breathe
+    from app.curated.flow.measure.block_layout import height_of
 
     head = [_bar(60, 0), _bar(20, 66)]
     parts = [*head]

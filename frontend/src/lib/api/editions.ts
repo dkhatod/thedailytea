@@ -41,13 +41,13 @@ export interface EditionItemEntryDto {
 	author?: string | null;
 	/** `payload.image`: `{url, alt?}`. */
 	image?: Record<string, unknown> | null;
-	/** The item's one typed view (ADR-0039 §4); `facetsFrom` validates it. */
+	// why: facetsFrom validates the item's one typed view · ADR-0093
 	facets?: Record<string, unknown> | null;
 	/** The version a mark in the margin is anchored to (ADR-0014). */
 	item_version_id?: string | null;
 	/** The item itself; keeping the whole article attaches by this id. */
 	item_id?: string | null;
-	/** Where the composer put this row (ADR-0013). Absent before schema 3. */
+	// why: where the composer put this row; absent before schema 3 · docs/data-model.md
 	page?: string | null;
 	row?: number | null;
 	col?: number | null;
@@ -62,12 +62,9 @@ export interface EditionItemEntryDto {
 	block_end?: number | null;
 	continues_on_page?: string | null;
 	continued_from_page?: string | null;
-	/** What a bounded reading unit prints (docs/page-contract.md). */
+	/** What a bounded reading unit prints (docs/composition-engine.md). */
 	display?: Record<string, unknown> | null;
-	/**
-	 * A sample the preview's sketch composed, not a stored story (ADR-0047 §4).
-	 * It carries no body: the pane draws placeholder type in the measured rows.
-	 */
+	// why: a sketch sample carries no body, only the composer's measured rows · docs/composition-engine.md
 	sketch?: boolean;
 }
 
@@ -78,7 +75,7 @@ export interface QuietSectionDto {
 	empty: string;
 }
 
-/** A quiet section's printed line, from `GET /v1/editions/{id}` (ADR-0047). */
+// why: a quiet section's printed line, from the edition detail · docs/composition-engine.md
 export interface EditionNoteDto {
 	section_key: string;
 	title: string;
@@ -103,7 +100,7 @@ export interface EditionDetailDto {
 	quiet_sections?: QuietSectionDto[];
 	/** The same sections as a line each, with the page and row they print on. */
 	notes?: EditionNoteDto[];
-	/** The frozen page grid (ADR-0013). Absent on editions before schema 3. */
+	// why: the frozen page grid; absent before schema 3 · docs/data-model.md
 	page_count?: number | null;
 	/**
 	 * The rows the plan reserved for the index line, from the stored plan's index sheet
@@ -111,6 +108,9 @@ export interface EditionDetailDto {
 	 * absent on an older API: the sheet then counts the rows itself.
 	 */
 	plan_index_rows?: number | null;
+	/** The reader's clearing generations when this detail was read (slice D fence). */
+	read_generation?: number;
+	paper_generation?: number;
 	geometry?: Record<string, unknown> | null;
 	type_spec?: Record<string, unknown> | null;
 	composer_version?: string | null;

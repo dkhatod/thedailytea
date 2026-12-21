@@ -166,7 +166,7 @@ def test_the_desks_together_never_spend_more_than_the_sitting() -> None:
     assert given == 8.25
     for desk in plan.desks:
         assert floor_quarter(desk.given_minutes) == desk.given_minutes, desk.name
-    assert plan.extent.read == 1.0
+    assert plan.extent.read == 9.25  # why: D149 reads keep selector mode pricing · ADR-0088
     for desk in plan.desks:
         if desk.lead is None:
             assert desk.given_minutes <= sitting * DESK_CAP, desk.name
@@ -190,7 +190,7 @@ def test_a_non_reading_desk_spends_no_sitting_minutes() -> None:
 
 
 def _captured_days():
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")

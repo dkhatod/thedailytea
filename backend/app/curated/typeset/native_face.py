@@ -36,14 +36,14 @@ from app.curated.contracts.faces import HOUSE_SCOPE, FaceError, face_cut
 from app.curated.contracts.page_plan import NativeFace
 from app.curated.contracts.style import Style
 
-from . import coverage
+from . import glyph_coverage
 
 #: The build inputs a face is struck from, beside the module that reads them. A source is
 #: not served: it is the parent file of the cut that ships (`faces.json` `source`).
 SOURCES = Path(__file__).resolve().parent / "sources"
 
 #: Every codepoint the shipped kana cut already draws, so the edition's face adds the rest.
-KANA = coverage.codepoints("kana")
+KANA = glyph_coverage.codepoints("kana")
 
 
 def _refuse(code: str, params: dict[str, JsonScalar], body: str) -> FaceError:

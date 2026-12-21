@@ -66,9 +66,9 @@ def test_no_section_is_only_a_desk_header() -> None:
     """A desk with no stories in its section leaves no head to leak onto a neighbouring page."""
     from pathlib import Path
 
-    from app.curated.dev import review
     from app.curated.flow import cuts_for
-    from app.curated.flow.sections import build
+    from app.curated.flow.edition_sections import build
+    from app.curated.probes import review
 
     corpus = Path(__file__).resolve().parents[2] / "harness-local/corpus"
     if not (corpus / "real/heavy-2026-11-14.json").is_file():

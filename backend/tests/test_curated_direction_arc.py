@@ -14,7 +14,6 @@ from app.curated.editor.direction import (
     TEXT_RUN_WORDS,
     build_direction,
     earn_breathing_page,
-    printable_form,
     text_run,
 )
 from app.curated.editor.longread import body_words
@@ -130,12 +129,9 @@ def test_a_rundown_edition_states_no_run() -> None:
 def test_a_long_text_run_earns_one_breather_and_states_its_cause() -> None:
     plan, by_id = printed(900, 1800, 1900)
     plan = ordered(plan, ["i1", "i2", "i0"], lead="i0")
-    # Decision 17: the move is earned only when the facts state a printable form, and this
-    # run's own next article carries the head the feature opener prints.
-    form, form_item = printable_form(text_run(plan, by_id), by_id)
-    move = earn_breathing_page([("news", 3), ("watching", 2)], run=text_run(plan, by_id), form=form)
-    assert form == "opener"
-    assert form_item == "i2", "the run's next article, whose head the opener prints"
+    recorded = text_run(plan, by_id)
+    plan = plan.model_copy(update={"text_run": recorded})
+    move = earn_breathing_page(plan, by_id, run=recorded)
     assert move.on is True
     assert move.reason.code == "art.breathing_page"
     assert move.params["because"] == "text_run"
@@ -147,7 +143,9 @@ def test_a_long_text_run_earns_one_breather_and_states_its_cause() -> None:
 def test_a_short_run_is_refused_with_the_distance_it_missed_by() -> None:
     plan, by_id = printed(900, 1200, 1300)
     plan = ordered(plan, ["i1", "i2", "i0"], lead="i0")
-    move = earn_breathing_page([("news", 3)], run=text_run(plan, by_id))
+    recorded = text_run(plan, by_id)
+    plan = plan.model_copy(update={"text_run": recorded})
+    move = earn_breathing_page(plan, by_id, run=recorded)
     assert move.on is False
     assert why(move) == "no_dense_run"
     assert move.params["run_words"] == 2500
@@ -155,31 +153,18 @@ def test_a_short_run_is_refused_with_the_distance_it_missed_by() -> None:
     assert move.params["need_words"] == TEXT_RUN_WORDS
 
 
-def test_the_row_run_still_earns_and_says_so() -> None:
-    move = earn_breathing_page([("news", 9), ("watching", 8), ("listening", 3)])
-    assert move.on is True
-    assert move.params["because"] == "rows"
-    assert (move.params["slot"], move.params["before"], move.params["after"]) == ("news", 9, 8)
-
-
-def test_the_row_run_wins_over_the_text_run_when_both_are_earned() -> None:
-    plan, by_id = printed(1900, 1900)
-    plan = ordered(plan, ["i0", "i1"], lead=None)
-    plan = plan.model_copy(update={"lead": "i0"})
-    move = earn_breathing_page([("news", 9), ("watching", 8)], run=text_run(plan, by_id))
-    assert move.params["because"] == "rows"
-
-
 def test_a_rundown_edition_refuses_even_with_a_long_run() -> None:
     plan, by_id = printed(3000, 3000)
-    plan = ordered(plan, ["i1", "i0"], lead="i0")
-    move = earn_breathing_page([("read", 2)], rundown=True, run=text_run(plan, by_id))
+    plan = ordered(plan, ["i1", "i0"], lead="i0").model_copy(update={"kind": "rundown"})
+    move = earn_breathing_page(plan, by_id, run=text_run(plan, by_id))
     assert move.on is False
     assert why(move) == "rundown"
 
 
 def test_no_run_at_all_states_zero_rather_than_nothing() -> None:
-    move = earn_breathing_page([("news", 1)])
+    plan, by_id = printed(900)
+    plan = plan.model_copy(update={"text_run": None})
+    move = earn_breathing_page(plan, by_id)
     assert move.on is False
     assert (move.params["run_words"], move.params["run_articles"]) == (0, 0)
 

@@ -23,7 +23,7 @@ from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from . import koma
-from .blocks import BlockContext, Part, leaf
+from .block_parts import BlockContext, Part, leaf
 from .column_widths import natural_part, widths_of
 
 
@@ -393,7 +393,7 @@ def _board(
     """
     from app.curated.contracts.board import BoardBox
 
-    from .board_cells import shelf_parts
+    from .settle.board_cells import shelf_parts
 
     room = ctx.box_h_px or 0
     if room <= 0 or w_px <= 0:

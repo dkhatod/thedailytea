@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+
 from app.curated.contracts.facts import BodyEdit
 from app.curated.facts import StoredVersion, build_facts
 
@@ -101,8 +103,28 @@ def test_an_unnamed_logo_line_is_kept_when_no_source_evidence_names_it() -> None
     assert not facts.body_edits
 
 
-def test_a_sentence_about_a_logo_is_kept() -> None:
-    line = "The museum keeps the old harbour logo in its archive."
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param(
+            "The museum keeps the old harbour logo in its archive.",
+            id="test_a_sentence_about_a_logo_is_kept",
+        ),
+        pytest.param(
+            "The map prints North // South along the faded margin.",
+            id="test_a_spaced_editorial_separator_is_kept",
+        ),
+        pytest.param(
+            "Ana Ruiz interviewed Ana Ruiz about the vote.",
+            id="test_a_writer_who_interviews_herself_is_kept",
+        ),
+        pytest.param(
+            "Politics watchers listen closely as the mayor signs the account bill.",
+            id="test_an_editorial_sentence_using_those_words_is_kept",
+        ),
+    ],
+)
+def test_a_sentence_that_resembles_furniture_is_kept(line: str) -> None:
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
@@ -126,18 +148,6 @@ def test_a_crumb_row_in_the_body_is_removed_with_an_edit() -> None:
     )
     assert crumbs not in text_of(facts)
     assert BodyEdit(kind="chrome", text=crumbs) in facts.body_edits
-
-
-def test_a_spaced_editorial_separator_is_kept() -> None:
-    line = "The map prints North // South along the faded margin."
-    facts = build_facts(
-        version(
-            [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary=STANDFIRST,
-        )
-    )
-    assert line in text_of(facts)
-    assert not facts.body_edits
 
 
 # --- footnote backrefs -----------------------------------------------------------
@@ -202,18 +212,6 @@ def test_a_doubled_author_line_is_removed_with_an_edit() -> None:
     assert BodyEdit(kind="chrome", text=byline) in facts.body_edits
 
 
-def test_a_writer_who_interviews_herself_is_kept() -> None:
-    line = "Ana Ruiz interviewed Ana Ruiz about the vote."
-    facts = build_facts(
-        version(
-            [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary=STANDFIRST,
-        )
-    )
-    assert line in text_of(facts)
-    assert not facts.body_edits
-
-
 def test_a_navigation_row_printed_as_body_is_removed_with_an_edit() -> None:
     row = "Politics Watch Listen Subscribe Sign in My Account"
     facts = build_facts(
@@ -228,18 +226,6 @@ def test_a_navigation_row_printed_as_body_is_removed_with_an_edit() -> None:
     )
     assert row not in text_of(facts)
     assert BodyEdit(kind="chrome", text=row) in facts.body_edits
-
-
-def test_an_editorial_sentence_using_those_words_is_kept() -> None:
-    line = "Politics watchers listen closely as the mayor signs the account bill."
-    facts = build_facts(
-        version(
-            [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary=STANDFIRST,
-        )
-    )
-    assert line in text_of(facts)
-    assert not facts.body_edits
 
 
 # --- a deck that repeats a non-paragraph first block -----------------------------

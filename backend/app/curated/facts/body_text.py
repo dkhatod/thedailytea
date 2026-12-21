@@ -12,7 +12,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from app.curated.contracts.titles import title_key
+from app.curated.contracts.title_key import title_key
 
 from .body_chrome import SENTENCE_END, page_chrome
 

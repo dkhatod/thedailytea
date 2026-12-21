@@ -22,7 +22,7 @@ from .constants import (
     RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
-from .plan import make_plan
+from .edition_plan import make_plan
 from .types import EditError, Edition, History, Placement, PreviewPresetRefused, Printed
 
 #: The editor pass, as one call.

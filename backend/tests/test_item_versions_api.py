@@ -112,10 +112,17 @@ async def test_latest_saved_version_is_deterministic(
 ) -> None:
     user_id = await _reader(api, session, cleanup)
     item_id, versions, payloads = await _versions(session, user_id, tied=tied)
-    expected = max(versions) if tied else versions[1]
+    # Revision decides, never the uuid: with a tied `fetched_at` the second
+    # insert is the latest version even when its uuid sorts lower. The old
+    # `max(versions)` assertion was a coin flip (4 pass / 10 runs).
+    expected = versions[1]
     response = await api.get(f"/v1/items/{item_id}/latest-version")
     assert response.status_code == 200
     assert response.json()["item_version_id"] == str(expected)
+    if tied:
+        # Make the tie meaningful: the winner must be the later revision, and
+        # the check must not pass merely because its uuid happened to be larger.
+        assert expected == versions[1]
     assert response.json()["payload"] == payloads[versions.index(expected)]
     assert response.headers["cache-control"] == "private, no-store"
 

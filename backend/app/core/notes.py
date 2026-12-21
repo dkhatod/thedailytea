@@ -25,6 +25,22 @@ from app.core.errors import AppError
 TITLE_MAX = 200
 
 
+class NoteTextError(AppError):
+    """A title, body or property carries a NUL byte Postgres cannot store.
+
+    The title's whitespace squeeze does not remove a NUL (it is not
+    whitespace), the body is free text, and `properties` is stored as
+    jsonb — so each is refused at the service door with the field named
+    in the detail, never the value.
+    """
+
+    code = "invalid_note"
+    http_status = 422
+
+    def __init__(self, field: str) -> None:
+        super().__init__(f"a note {field} cannot contain a NUL byte")
+
+
 class NoteTitleTaken(AppError):
     """This reader already has a note with this title (`notes_user_id_title_key`).
 
@@ -63,6 +79,8 @@ class KeptMark:
     colour: str
     item_title: str | None
     item_url: str | None
+    #: The source's name at capture time, snapshotted with the mark (slice E11).
+    source_name: str | None = None
 
 
 @dataclass(frozen=True)

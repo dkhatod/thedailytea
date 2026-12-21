@@ -25,10 +25,10 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from .. import desks
-from ..blocks import Part
+from .. import desk_format
+from ..block_parts import Part
 from ..keyed import Keyed, joined, keyed
-from .page import render
+from .page_build import render
 
 #: One rendered row: the item it names (None for a desk) and its measured parts.
 Row = tuple[str, list[Part]]
@@ -143,8 +143,8 @@ def desk_rows(
             "desk.detail": joined(
                 one
                 for one in (
-                    desks.format_name(style, desk),
-                    desks.detail(
+                    desk_format.format_name(style, desk),
+                    desk_format.detail(
                         style,
                         desk,
                         len(desk.item_ids),
@@ -324,4 +324,4 @@ def empty_line(style: Style, desk: DeskPlan) -> str:
         return style.labels.get(f"desk.empty.{code}.since", "Nothing new since {date}.").replace(
             "{date}", str(date)
         )
-    return desks.empty_line(style, desk)
+    return desk_format.empty_line(style, desk)

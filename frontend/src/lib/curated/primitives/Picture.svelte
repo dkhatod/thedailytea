@@ -10,6 +10,7 @@
 	import type { Palette, Primitive } from '../page-plan';
 	import { pictureMode } from '../picture-mode';
 	import { pictureSrc } from '../picture-src';
+	import { watchImage } from '../picture-watch';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
@@ -19,15 +20,9 @@
 	}
 
 	let { primitive, palette, eager = false }: Props = $props();
-
 	const pictures = pictureMode();
 	const drawn = $derived(drawingStyle(primitive, pictures));
 	let broken = $state(false);
-	$effect(() => {
-		// A different url is a different image: give it its own chance to load.
-		void primitive.src;
-		broken = false;
-	});
 	const showImage = $derived(!!primitive.src && !broken);
 	// G23b: a picture whose file does not arrive is a STATED state, never a lit empty frame.
 	// The plate is the page's own quiet tone with the plan's own words (alt, else credit), and
@@ -139,6 +134,7 @@
 	data-credit={primitive.credit ?? undefined}
 	data-hard-edge={borderWidth.includes('1px') ? hardEdges.join(' ') : undefined}
 	data-missing={missing ? 'true' : undefined}
+	use:watchImage={{ src: primitive.src, set: (value) => (broken = value) }}
 	style={drawn}
 	style:left="{primitive.x_px}px"
 	style:top="{primitive.y_px}px"
@@ -178,8 +174,8 @@
 			src={pictureSrc(primitive, pictures) ?? ''}
 			alt={primitive.alt ?? ''}
 			loading={eager ? 'eager' : 'lazy'}
+			fetchpriority={eager ? 'high' : undefined}
 			decoding="async"
-			onerror={() => (broken = true)}
 		/>
 	{:else if primitive.alt}
 		<span class="curated-picture-label">{primitive.alt}</span>

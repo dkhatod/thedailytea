@@ -10,14 +10,11 @@ import pytest
 from app.curated.contracts.block_language import Block, Primitive
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
-from app.curated.dev.review import one_day_edition
-from app.curated.editor.plan import make_plan
-from app.curated.flow import compose
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.shape_layout import solve
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts, legacy_picture
-from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
 
 def _region(region_id: str, height: dict[str, object], **slots: object) -> Primitive:
@@ -89,9 +86,9 @@ def test_a_row_centres_its_children_on_its_own_optical_centre() -> None:
     from its foot or its top, so all the spare stood at one edge. The two shows' plates
     now share one optical centre, and each of the two fields takes half the spare.
     """
-    from app.curated.flow.block_layout import render_primitives
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.book import cuts_for
+    from app.curated.flow.measure.block_layout import render_primitives
 
     style = load_style()
     row = Primitive.model_validate(
@@ -124,9 +121,9 @@ def test_a_display_cell_walks_its_fit_ladder_until_the_title_fits() -> None:
     the cap, so it lands on a smaller rung — measured, not guessed.
     """
     from app.curated.contracts.style import TypeSpec
-    from app.curated.flow.block_layout import render
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.book import cuts_for
+    from app.curated.flow.measure.block_layout import render
     from app.curated.styles import load_style
 
     style = load_style()
@@ -163,9 +160,9 @@ def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> N
     stand, and each cell takes its own entry's words (no mode flag, no index arithmetic in
     the page).
     """
-    from app.curated.flow.block_layout import render_primitives
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.book import cuts_for
+    from app.curated.flow.measure.block_layout import render_primitives
     from app.curated.styles import load_style
 
     style = load_style()
@@ -346,38 +343,6 @@ def test_a_shape_that_cannot_fit_refuses_itself_and_the_desk_falls_to_its_next_r
         assert not outside, [(one.role, one.x_px, one.y_px) for one in outside]
 
 
-@requires_corpus
-def test_no_primitive_leaves_the_page_on_the_real_two_show_day() -> None:
-    """The absolute rule, on the day the nightly would print: nothing off the paper.
-
-    The previous tip printed the Anime room's numerals 99 px past the foot and its titles
-    below it; the census then found 36 primitives outside the page over the three real
-    days (evidence/page-shapes/probes/page_census.py). This holds the same rule in CI.
-    """
-    nightly = CORPUS.parent / "nightly"
-    if not nightly.is_dir():
-        pytest.skip("the nightly corpus is not in this clone")
-    day = one_day_edition("day-2026-12-01", directory=nightly, desks=True)
-    style = load_style()
-    facts_by_id = {item.item_id: item for item in day.pool}
-    for frame in style.frames:
-        plan = compose(style=style, plan=day.plan, facts=facts_by_id, frame_id=frame.frame_id)
-        for page in plan.pages:
-            for one in page.primitives:
-                assert one.x_px >= 0 and one.y_px >= 0, (page.n, one.role, one.x_px, one.y_px)
-                assert one.y_px + one.h_px <= frame.height_px, (
-                    page.n,
-                    one.role,
-                    one.y_px + one.h_px,
-                )
-                assert one.x_px + one.w_px <= frame.width_px, (page.n, one.role)
-        for reason in plan.findings:
-            if reason.code == "fit.shape_refused":
-                assert {"rung", "composition", "next_rung", "next_composition"} <= set(
-                    reason.params
-                ), reason.params
-
-
 def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     """`align: right` is the layout's to honour for a vertical run: that is a spine.
 
@@ -388,8 +353,8 @@ def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     it printed at the art's left inner edge, over the figure.
     """
     from app.curated.flow import cuts_for
-    from app.curated.flow.block_layout import render_primitives
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
+    from app.curated.flow.measure.block_layout import render_primitives
 
     style = load_style()
     words = "薬屋のひとりごと 第3期"

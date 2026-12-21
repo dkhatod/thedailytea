@@ -20,12 +20,12 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
-from ..blocks import Part
+from ..block_parts import Part
 from ..colophon_facts import ColophonBar, ColophonChart, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
+from ..measure.block_layout import height_of
 from .imposition import imposition
-from .page import Owner, render, written
+from .page_build import Owner, render, written
 
 #: The page's own name and the group prefix of its furniture.
 SECTION = "colophon"
@@ -369,7 +369,7 @@ CHART_NOTE_AIR_PX = 5
 CHART_BLOCK_AIR_PX = 10
 #: The air a column keeps above the folio: a record that pours to the last pixel prints into the
 #: page's foot, and the critic's frame rule refuses it (measured on the 30 November render).
-COLOPHON_FOOT_AIR_PX = 26
+COLOPHON_FOOT_AIR_PX = 12
 
 #: The block one chart's sentence prints in: the record's own note, so its type is the page's.
 CHART_NOTE_BLOCK = "colophon-note"

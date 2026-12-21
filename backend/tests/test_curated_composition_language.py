@@ -20,13 +20,13 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Primitive as PagePrimitive
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
-from app.curated.dev.review import one_day_edition
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow import compose
-from app.curated.flow.block_layout import render
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
+from app.curated.flow.measure.block_layout import render
+from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 from tests.test_curated_editor_corpus import requires_corpus
@@ -50,7 +50,7 @@ def test_a_route_with_no_named_composition_prints_through_the_composer() -> None
     assert page.pages
 
 
-def test_the_house_night_is_a_knob_and_moves_the_colour_field() -> None:
+def test_the_house_night_is_a_parameter_and_moves_the_colour_field() -> None:
     """D165 law 2: a work with no usable art prints the sheet's night, and one row moves it.
 
     The falsifier is the reader's own field: the same slab, the same form and the same entry,

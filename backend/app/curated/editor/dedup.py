@@ -8,7 +8,7 @@ so every later pass sees two honest items and only the editor can tell they are 
 **The rule.** Two items from one source are one story when their `title_key` and their
 stated summary are exactly equal; the reason that records the merge names the rule and the
 item the paper kept. The title is the facts' own, which already lost its trims (`facts.titles`),
-read through `contracts.titles.title_key` so a feed that states one headline twice - once with
+read through `contracts.title_key.title_key` so a feed that states one headline twice - once with
 the publication year, once with the author after a slash - is one fact and not two. The summary
 is what a row prints: `brief`, else `deck`. No fuzzy matching: a near-duplicate is a different
 story this round (design §5.1, emphasis not exclusion).
@@ -36,7 +36,7 @@ from collections.abc import Sequence
 from urllib.parse import urlsplit
 
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.titles import title_key
+from app.curated.contracts.title_key import title_key
 from app.curated.facts.franchise import canonical_id
 
 #: The rule a merge is made by, named in the reason that records it. Two facts decide: the
@@ -89,7 +89,7 @@ def story_of(item: ItemFacts) -> tuple[str, str, str] | None:
     `None` means one fact is missing, so the pair can never be called a repeat
     (the second-fact rule above). The title enters as `title_key`, so two spellings of one
     headline - a feed that keeps the publication year, a feed that puts the author after a
-    slash - are the same fact (`contracts.titles`). The key is derived here and never written
+    slash - are the same fact (`contracts.title_key`). The key is derived here and never written
     back to the facts: the paper still prints the source's own words.
     """
     written = summary_of(item)

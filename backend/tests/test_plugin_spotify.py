@@ -65,7 +65,7 @@ def show(n: int, name: str) -> dict:
 
 
 class FakeApi:
-    """Spotify's Web API for one signed-in account, with knobs to misbehave."""
+    """Spotify's Web API for one signed-in account, with parameters to misbehave."""
 
     def __init__(self) -> None:
         self.artists = [artist(1), artist(2)]

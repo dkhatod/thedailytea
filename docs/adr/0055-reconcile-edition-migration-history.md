@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-07
-- **Related:** TASK-DK0167, ADR-0043, ADR-0047
+- **Related:** TASK-DK0167, docs/data-model.md
 
 ## Context
 

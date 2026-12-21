@@ -17,8 +17,8 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Length, Picture
-from app.curated.flow import sections
-from app.curated.flow.program import MARQUEE_ASPECT, TYPE_BLOCK, marquee_block
+from app.curated.flow import edition_sections
+from app.curated.flow.screening_room import MARQUEE_ASPECT, TYPE_BLOCK, marquee_block
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -93,7 +93,7 @@ def _paper(
 
 
 def _built(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> list[Section]:
-    return sections.build(
+    return edition_sections.build(
         STYLE,
         plan,
         facts,

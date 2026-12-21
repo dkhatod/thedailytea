@@ -1,12 +1,7 @@
 """The rundown's remainder on a real day: every unlisted item stays reachable by source.
 
-Moved from `test_curated_furniture.py` (size budget) when r11 Clean changed the source line
-to the stated name or literal domain (ADR-0088 amendment 10 §8).
-
-Slow, measured 30 November: this module composes captured days from scratch rather than
-reading the station cache, and one warm run costs 220 s (single process, warm corpus).
+Slow, measured 30 November: one warm run costs 220 s (single process, warm corpus).
 It runs under `make verify-full` until its fixtures read `real_cache.build_real_bundles`.
-
 """
 
 from __future__ import annotations
@@ -24,8 +19,8 @@ pytestmark = pytest.mark.slow
 
 def _live_panel() -> tuple[str, EditorialPlan, dict[str, ItemFacts]]:
     """The live day's end panel: the printed text and the facts, or nothing without a corpus."""
-    from app.curated.dev.review import _real_days
     from app.curated.flow import book
+    from app.curated.probes.review import _real_days
 
     style = load_style()
     live = next((day for day in _real_days() if day[0].startswith("live")), None)
@@ -43,13 +38,13 @@ def _live_panel() -> tuple[str, EditorialPlan, dict[str, ItemFacts]]:
 
 
 def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
-    """`rundown_more`: 259 items on live-2026-11-16 print nowhere unless the end panel says so.
+    """`rundown_more`: 257 items on live-2026-11-16 print nowhere unless the end panel says so.
 
     The owner's decision (plan §8.0): the rundown keeps the rows the paper can print, then one
     line a source — `BBC News, 24 more` — so every item stays reachable. The panel carries them,
     each line grouped by its printed source name (one row for the three AniList feeds).
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     if not any(day[0].startswith("live") for day in _real_days()):
         return  # the open corpus is private and absent
@@ -73,13 +68,13 @@ def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
 
 
 def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
-    """Owner decision 59: the live day keeps the four rows that name a host, and no more.
+    """Owner decision 59: the live day keeps the 10 raw domain rows; 17 merged rows print.
 
     These rows were the finding that ended Facts-keep F1: dropping them lost the reader's
-    only pointer to 22 items. The host is the source's own statement (ADR-0095), so the row
-    prints `theverge.com, 10 more` and never a name the paper invented.
+    only pointer to 138 items. The host is the source's own statement (ADR-0095), so the row
+    prints `theverge.com, 18 more` and never a name the paper invented.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     if not any(day[0].startswith("live") for day in _real_days()):
         return  # the open corpus is private and absent
@@ -90,10 +85,8 @@ def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
         if (item_ids := [one for one in entry.item_ids if one in facts])
         and facts[item_ids[0]].source_name_kind == "domain"
     )
-    # Amendment 13 §3/§7: a cut that cannot be seated leaves the item a row, so the
-    # edition features fewer items and four more Verge stories stay in More. Decision 59
-    # still requires the host to name its row; only the count changes.
-    assert "theverge.com, 14 more" in hosts, hosts
+    # why: a feature is priced by its printed cut, leaving 4 more Verge stories in More · 9820078f76
+    assert "theverge.com, 18 more" in hosts, hosts
     for row in hosts:
         assert row in text, row
 
@@ -104,8 +97,8 @@ def test_the_phone_back_cover_keeps_air_between_its_head_and_its_first_source_ro
     The back form gives the rows 24 px of air below the head. Keep2 briefly spent that
     air on the folio; the room now comes from the rows that M1 merges instead.
     """
-    from app.curated.dev.review import _real_days
     from app.curated.flow import book
+    from app.curated.probes.review import _real_days
 
     live = next((day for day in _real_days() if day[0].startswith("live")), None)
     if live is None:
@@ -140,14 +133,14 @@ def test_the_phone_back_cover_keeps_air_between_its_head_and_its_first_source_ro
 
 
 def test_the_phone_back_cover_keeps_its_last_source_row_clear_of_the_folio() -> None:
-    """Decision 59's 19 rows must not run into the folio on the one-column phone back (AD Keep2).
+    """Decision 59's 19 raw entries print 17 rows; none may run into the folio.
 
-    The a4 back sets the rows in two levels; the phone has one 342 px column and cannot split
-    a host name across two. The rows may be closer together, but the paper's own number must
-    stay readable. Ids only: no source text or item content leaves the process.
+    The one-column phone back (AD Keep2) has one 342 px column and cannot split a host name;
+    the a4 back sets the rows in two levels. The rows may be closer together, but the paper's
+    own number must stay readable. Ids only: no source text or item content leaves the process.
     """
-    from app.curated.dev.review import _real_days
     from app.curated.flow import book
+    from app.curated.probes.review import _real_days
 
     live = next((day for day in _real_days() if day[0].startswith("live")), None)
     if live is None:
@@ -184,3 +177,10 @@ def test_the_phone_back_cover_keeps_its_last_source_row_clear_of_the_folio() -> 
                     and folio.y_px < row.y_px + row.h_px
                 )
                 assert not overlap, "a source row runs into the paper's folio"
+    printed = [
+        part
+        for page in pages
+        for part in page.primitives
+        if part.type == "text" and str(part.group_id).startswith("rundown:more:")
+    ]
+    assert len(printed) == len({part.group_id for part in printed}) == 17

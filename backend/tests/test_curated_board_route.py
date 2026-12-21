@@ -24,9 +24,9 @@ from app.curated.contracts.picture_facts import (
     PictureCapacity,
     PictureFacts,
 )
-from app.curated.flow.blocks import BlockContext, Part
-from app.curated.flow.board_cells import shelf_parts
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
+from app.curated.flow.settle.board_cells import shelf_parts
 from app.curated.styles import load_style
 
 STYLE = load_style()
@@ -166,7 +166,7 @@ def test_a_picture_is_never_upscaled_past_its_own_pixels() -> None:
 
 
 def test_the_preset_a_block_names_is_the_rhythm_the_page_obeys() -> None:
-    """The knob test: one word in the block, a different page, and no code between the two."""
+    """The parameter test: one word in the block, a different page, and no code between the two."""
     box = BoardBox(w=646, h=900)
     shelf = _parts(_scene(7), _shelf("shelf"), box)
     wall = _parts(_scene(7), _shelf("wall"), box)
@@ -204,7 +204,7 @@ def test_the_shelf_page_a_style_ships_names_its_own_board() -> None:
 
 def test_the_shipped_composition_draws_a_shelf_into_a_page_box() -> None:
     """The tree the style ships, rendered by the renderer that prints it, prints a shelf."""
-    from app.curated.flow.block_layout import render_primitives
+    from app.curated.flow.measure.block_layout import render_primitives
 
     block = STYLE.blocks["procedure.board"]
     board = block.primitives[0].children[0].children[0]
@@ -314,7 +314,7 @@ def test_a_method_shaped_day_prints_a_shelf_on_the_composed_page() -> None:
     """The route must draw the real page, not merely select the board in the editor."""
     from app.curated.contracts.body_cut import HOUSE_RULE
     from app.curated.contracts.editorial import Preset
-    from app.curated.editor.plan import make_plan
+    from app.curated.editor.edition_plan import make_plan
     from app.curated.facts import StoredVersion, build_facts
     from app.services.curated_compose import compose_plans
     from tests.curated_editor_fixtures import edition, with_a_stated_break

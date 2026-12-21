@@ -116,6 +116,6 @@ async def test_fetch_drops_past_events_too(all_events) -> None:
 
 
 def test_past_grace_matches_the_composers_constant(all_events) -> None:
-    from app.composition.itemtime import ITEM_TIME_GRACE
+    from app.core.itemtime import ITEM_TIME_GRACE
 
     assert all_events.module.PAST_GRACE == ITEM_TIME_GRACE

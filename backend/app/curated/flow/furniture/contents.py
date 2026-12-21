@@ -51,15 +51,15 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
-from ..blocks import Part
+from ..block_parts import Part
+from ..column_items import item_words
 from ..keyed import Keyed
-from ..pieces import item_words
+from ..measure.block_layout import height_of
 from .contents_extras import extras
 from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
 from .head import head, inset
-from .page import Owner, own, render, side_by_side, written
-from .words import count, edition_words, fact, group_label
+from .page_build import Owner, own, render, side_by_side, written
+from .page_words import count, edition_words, fact, group_label
 
 #: What the contents records when it had to make itself fit, and the step the page kit gives
 #: the move that closes a page by sharing the room there is (§7.5 step 1).

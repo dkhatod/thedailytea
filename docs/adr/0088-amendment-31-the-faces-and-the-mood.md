@@ -5,7 +5,7 @@
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 11
   (art direction) and amendment 25 (the style's fragments)
 - **Related:** `docs/art-direction.md` §1 and §8, `docs/style-authoring.md` §5 and §6,
-  `docs/composition.md` §5 (reason codes), ORDER.md C3 and C4
+  `docs/composition-engine.md` (reason codes), ORDER.md C3 and C4
 
 ## Context
 

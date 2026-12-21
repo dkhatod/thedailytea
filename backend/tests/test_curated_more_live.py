@@ -1,8 +1,8 @@
-"""The back page on the live desk day: one corpus compose, read-only, checked twice.
+"""The back page on the live desk day: one named bundle, read-only, checked twice.
 
 Two checks need the owner's own day rather than a synthetic plan: the More view is one
 immutable read the whole paper shares, and the front's "N in More" counts the rows More
-prints. Both are `slow` because the fixture composes the corpus once per module.
+prints. Both are `slow` because the fixture composes the named live bundle once per module.
 """
 
 from __future__ import annotations
@@ -12,31 +12,24 @@ from typing import Any
 
 import pytest
 
-#: The live desk day whose More ledger and rows the back-page test reads.
-LIVE_DESK_DAY = "live-2026-11-16-refetched-desks"
+from tests.curated_fixture.live import LIVE_DESK_DAY, load_live_house_bundles
 
 
 @pytest.fixture(scope="module")
 def live_house_bundles() -> Mapping[str, Any]:
-    """One composed corpus for both live-day checks; the snapshot reader caches it."""
-    from app.curated.dev.review import read_house_bundles
-
-    bundles = read_house_bundles()
-    if not bundles:
-        pytest.skip("the captured corpus is not in this checkout")
-    return bundles
+    return load_live_house_bundles()
 
 
-@pytest.mark.slow  # one full house-corpus compose, even with the module fixture
+@pytest.mark.slow
 def test_the_back_page_shares_an_immutable_read_of_the_live_day(
     live_house_bundles: Mapping[str, Any],
 ) -> None:
     """The More reader shares the house snapshot; an edit must not reach a peer."""
-    from app.curated.dev.review import read_house_bundles
+    from app.curated.probes.review import read_house_bundles
 
     bundles = live_house_bundles
     read = bundles[LIVE_DESK_DAY]
-    again = read_house_bundles()[LIVE_DESK_DAY]
+    again = read_house_bundles((LIVE_DESK_DAY,))[LIVE_DESK_DAY]
     assert read is again, "one read-only view is shared, so it must refuse writes"
     assert read["editorial"]["ledger"] == again["editorial"]["ledger"]
     with pytest.raises(TypeError):
@@ -63,8 +56,6 @@ def test_the_front_counts_the_rows_more_prints(
     assertions that matter: every desk More prints is stated on the front, and no line
     states a count More does not print.
     """
-    # This test only reads the ledger and primitives, so it takes the frozen view.
-    # A caller that writes still uses `build_real_bundles()`, which copies on read.
     bundles = live_house_bundles
     bundle = bundles[LIVE_DESK_DAY]
     for frame in bundle["frames"]:
@@ -120,8 +111,6 @@ def test_the_front_counts_the_rows_more_prints(
                     continue
                 text = " ".join(line["text"] for line in part.get("lines") or ())
                 if " in More" in text:
-                    # A zero-left desk prints its line without the phrase, so it is no
-                    # surface for the count (flow/desk_more_count.py:109, decision 9).
                     seen.update(left)
                 for desk_id in left:
                     # The count now lives in its own numbered primitive; a desk

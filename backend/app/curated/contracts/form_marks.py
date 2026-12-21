@@ -1,7 +1,7 @@
 """The marks one form leaves on a plan primitive (ADR-0088 amendment 15 §2).
 
 A mark is not a primitive type: it is an optional field on an existing `Primitive`,
-stamped once by `flow.form_marks` from an `ArtDirection.forms` record. The reader
+stamped once by `flow.compile_form_marks` from an `ArtDirection.forms` record. The reader
 drawn after this contract needs no form id and makes no art decision.
 """
 

@@ -157,6 +157,6 @@ no CJK dependency of its own.
 
 - ADR-0088 amendment 11 (one art-direction record per edition), amendment 13 (one honest cut),
   amendment 14 (events plugin), ADR-0097 (non-article facts and forms), ADR-0100 (desks)
-- `docs/composition.md` (structured reasons), `docs/data-model.md` and `docs/auth-and-api.md`
+- `docs/composition-engine.md` (structured reasons), `docs/data-model.md` and `docs/auth-and-api.md`
   (user scoping, immutability)
 - Accepted design revision 3 and ruling `RULING-DESIGN-R3.md` in the formroute-design evidence

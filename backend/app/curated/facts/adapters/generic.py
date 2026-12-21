@@ -15,7 +15,7 @@ Two rules, and the rest is the builder's:
   contract does not carry is not guessed at: the item is an article, which `editor`
   prints as a notice or a row (`contracts.common.ItemKind`).
 
-The documented conventions are the ones `docs/looks-and-arrangement-design.md` §4.2
+The documented conventions are the ones `docs/drawing-vocabulary.md` §4.2
 names — `payload.summary`, `payload.description`, `payload.image{url,width,height}`,
 `payload.place` — plus `payload.location`, which an events plugin already writes.
 """
@@ -26,11 +26,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.curated.contracts.common import ItemKind
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import Body, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.clean import prose
 from app.curated.facts.pictures import lead_picture
-from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import mapping, positive, text
 
 #: The envelope types the contract already carries, and the kind each one prints as.

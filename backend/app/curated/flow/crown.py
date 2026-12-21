@@ -26,9 +26,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 
 from .compose_page import PageFiller
-from .row import MAX_BRIEF_LINES
+from .makeup_row import MAX_BRIEF_LINES
+from .page_templates import CROWN, Frame
 from .spine import Measured
-from .templates import CROWN, Frame
 
 
 @dataclass

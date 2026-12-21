@@ -28,7 +28,7 @@ from app.curated.contracts.picture_facts import (
 )
 from app.curated.critic import art
 from app.curated.critic.art import ART_RULES
-from app.curated.critic.art.base import spread_pages
+from app.curated.critic.art.art_finding import spread_pages
 from app.curated.critic.checks import Judge
 from tests.test_curated_critic_fixture import (
     COLS,

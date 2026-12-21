@@ -28,6 +28,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.facts import (
     BodyEdit,
@@ -42,11 +43,11 @@ from app.curated.contracts.facts import (
 from app.curated.contracts.picture_facts import with_refusal
 from app.curated.contracts.shapes import Coverage
 
+from .adapter_types import Draft, FactsError, StoredVersion
 from .adapters import ADAPTERS, capabilities, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
-from .breaks import state_breaks
 from .chrome_pictures import classify, load_rules
 from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture
@@ -54,7 +55,6 @@ from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
 from .titles import creator_id, trim_title
-from .types import Draft, FactsError, StoredVersion
 from .values import text
 from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
 
@@ -397,11 +397,11 @@ def _kept_picture(
     if picture is None:
         return None, None
     refusal = classify(picture, alt=alt, maker=maker, rules=load_rules()).refusal
-    if refusal in ("author_image", "source_chrome", "beacon"):
+    if refusal in ("author_image", "source_chrome", "promotional_mark", "beacon"):
         # Drop the refused card so the story's own photograph in the body can be promoted
         # (`build_facts` does that next). The refusal is recorded as a body edit; flow's
         # `fit.still_refused` states the same code when a zone asks for a refused still.
-        kind = "source_chrome" if refusal in ("author_image", "source_chrome") else "beacon"
+        kind = refusal if refusal in ("promotional_mark", "beacon") else "source_chrome"
         return None, BodyEdit(kind=kind, text=picture.url or "")
     if refusal is not picture.facts.affordance.refusal:
         picture = picture.model_copy(update={"facts": with_refusal(picture.facts, refusal)})

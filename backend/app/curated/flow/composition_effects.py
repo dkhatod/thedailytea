@@ -13,69 +13,25 @@ load (`effect.recipe_unknown`), never drawn as nothing.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from app.curated.contracts.block_language import Primitive as StylePrimitive
-from app.curated.contracts.common import InkSource, Reason, chord_for, contrast_ratio
+from app.curated.contracts.common import Reason, chord_for
 from app.curated.contracts.effect_recipe import SetStep, StampStep
-from app.curated.contracts.facts import Entry, Picture
+from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormTokenValues
-from app.curated.contracts.page_plan import Palette, Primitive, TextLine
+from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
-from .blocks import Part
+from .block_parts import Part
 from .draw import filter_of, transform_of
-from .errors import FlowError
-from .form_method import art_contrast, chord_of, house_night
-from .plan import palette_for_look
-
-
-def _fallback_ink(
-    scored: Sequence[tuple[float, Picture | None, str]],
-    *,
-    ink_order: tuple[InkSource, ...],
-    page: Palette | None,
-    plane: str | None,
-    floor: float,
-) -> tuple[str | None, str]:
-    """The show's own colour that clears the plane, else the page's paper.
-
-    `scored` is the show's printable art in measured-contrast order, so the first
-    colour is the art the numeral would have been cut from. `accent` and `ink` are the
-    palette values ingest already measured; `paper` is the page's own colour, from the
-    same palette the plane came from. Nothing is invented: a colour no source measured
-    is never printed, and the caller then keeps the stated tone.
-    """
-    for _ratio, picture, source in scored:
-        palette = of(picture).palette if picture is not None else None
-        if palette is None or plane is None:
-            continue
-        for name in ink_order:
-            colour = {
-                # The show's own colour prints as measured: a numeral is display type, so
-                # its floor is the large-text one, and the true hue beats a corrected hue.
-                "accent": (
-                    palette.accent if contrast_ratio(palette.accent, plane) >= floor else None
-                ),
-                # Under that floor the same hue is lifted only as far as it has to be:
-                # the capability the lead's own chord already uses.
-                "light": chord_for(palette.accent, contrast_floor=floor).accent,
-                "ink": palette.ink,
-            }.get(name)
-            if colour is not None and contrast_ratio(colour, plane) >= floor:
-                return colour, f"{source.partition('.')[2]}.{name}"
-    if (
-        "paper" in ink_order
-        and page is not None
-        and plane is not None
-        and contrast_ratio(page.paper, plane) >= floor
-    ):
-        return page.paper, "paper"
-    return None, "none"
+from .effect_ink import fallback_ink as _fallback_ink
+from .form_material import art_contrast, chord_of, house_night
+from .placement_errors import FlowError
+from .plan_assemble import palette_for_look
 
 
 @dataclass
@@ -314,18 +270,23 @@ def compile_effects(
     part: Part | Primitive,
     *,
     style: Style,
-    direction: FormDirection,
+    direction: FormDirection | None = None,
     frame: Frame,
     entry: Entry | None = None,
     token: FormTokenValues | None = None,
     desk_id: str = "",
 ) -> Primitive:
     """One measured part or drawn picture becomes a plan primitive with its effects."""
+    marks = (
+        FormMarks(route_id=direction.route_id, form=direction.form)
+        if direction is not None
+        else None
+    )
     if isinstance(part, Primitive):
         plan = part.model_copy(
             update={
                 "group_id": part.group_id or primitive.group,
-                "form": FormMarks(route_id=direction.route_id, form=direction.form),
+                "form": marks,
             }
         )
     else:
@@ -353,7 +314,7 @@ def compile_effects(
             tone=part.tone,
             align=part.align,
             group_id=part.group_id or primitive.group,
-            form=FormMarks(route_id=direction.route_id, form=direction.form),
+            form=marks,
             # A shape part's marks are built with it: the plan refuses a shape with none, so the
             # measured geometry must arrive before the drawing pass adds anything else.
             shape=part.drawn.shape if part.drawn is not None else (),
@@ -364,17 +325,25 @@ def compile_effects(
     if writes.fields:
         # The recipes read the plan the reader would draw: the row's own box and marks first.
         plan = plan.model_copy(update=writes.fields)
-    context = _Context(
-        plan=plan,
-        primitive=primitive,
-        style=style,
-        direction=direction,
-        frame=frame,
-        entry=entry,
-        token=token,
-        desk_id=desk_id,
+    if primitive.effects and direction is None:
+        raise FlowError(f"effect {primitive.effects[0]!r} needs the desk's form direction")
+    context = (
+        _Context(
+            plan=plan,
+            primitive=primitive,
+            style=style,
+            direction=direction,
+            frame=frame,
+            entry=entry,
+            token=token,
+            desk_id=desk_id,
+        )
+        if direction is not None
+        else None
     )
     for effect in primitive.effects:
+        if context is None:
+            raise FlowError(f"effect {effect!r} needs the desk's form direction")
         recipe = style.effect_recipes.get(effect)
         if recipe is None:
             # A style that names an effect it does not ship cannot be drawn as asked. The load
@@ -396,7 +365,8 @@ def compile_effects(
         # states none keeps the drawing it had (every edge hard).
         writes.fields["edges"] = primitive.edge
     if writes.effects:
-        mark = plan.form or FormMarks(route_id=direction.route_id, form=direction.form)
+        mark = plan.form or marks
         writes.marks["effects"] = tuple(dict.fromkeys(writes.effects))
-        writes.fields["form"] = mark.model_copy(update=writes.marks)
+        if mark is not None:
+            writes.fields["form"] = mark.model_copy(update=writes.marks)
     return plan.model_copy(update=writes.fields)

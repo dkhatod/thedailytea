@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.curated.dev.pool_census import census
+from app.curated.probes.pool_census import census
 from tests.curated_editor_fixtures import PRESETS, edit, edition, facts
 from tests.test_curated_exhibit import STYLE
 

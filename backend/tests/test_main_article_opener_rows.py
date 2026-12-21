@@ -7,9 +7,9 @@ so a reader draws exactly what the style asked for.
 
 from __future__ import annotations
 
-from app.curated.flow.block_layout import render
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
+from app.curated.flow.measure.block_layout import render
 from app.curated.styles import load_style
 
 STYLE = load_style()
@@ -78,7 +78,7 @@ def test_a_demoted_picture_is_a_column_figure() -> None:
     the figure is one column wide and the second column's text shares its y band.
     """
     from app.curated.contracts.facts import BodyBlock
-    from app.curated.flow.pieces import _image_item
+    from app.curated.flow.column_items import _image_item
     from tests.curated_editor_fixtures import facts
 
     item = facts("wide", minutes=6, words=900, picture=True)

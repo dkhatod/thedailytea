@@ -10,7 +10,6 @@ declared member from a story printed twice.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Protocol
 
 from app.curated.contracts.editorial import ALSO_PRINT_LIMIT, EditorialPlan, Feature
@@ -18,28 +17,12 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from ..column_items import block_item, gap
 from ..columns import Item
-from ..fits import fit_words
 from ..keyed import Keyed, joined, keyed
-from ..pieces import block_item, gap
+from ..measure.fits import fit_words
 
 LABEL_BLOCK = "story-also"
-MORE_BLOCK = "story-also-more"
-
-
-@dataclass(frozen=True)
-class MoreLineRequest:
-    """A typed request for the shared More-line printer (Fronts2, flow/furniture/more_line).
-
-    This module states what the plan owes the reader: how many members the page left out,
-    their ledger key and the block that prints them. It renders nothing; the shared printer
-    owns the words, the page pointer and the measure.
-    """
-
-    principal_id: str
-    count: int
-    ledger_key: str
-    block: str = MORE_BLOCK
 
 
 #: A member's headline sets on two lines before any of its source's words are cut.

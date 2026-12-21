@@ -24,8 +24,8 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.batches import aired_by, group_batches, morning
+from app.curated.editor.edition_plan import make_plan
 from app.curated.editor.form_direction import printed_items
-from app.curated.editor.plan import make_plan
 from app.curated.editor.route import seed_decision, seed_decisions, select_routes
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import WHEN, edition, facts
@@ -162,7 +162,7 @@ def test_the_real_first_of_december_prints_two_aired_shows_on_watching() -> None
     corpus = NIGHTLY / "day-2026-12-01.json"
     if not corpus.is_file():
         pytest.skip(f"no nightly corpus day at {corpus}")
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     previous = review.MEASURED
     try:
@@ -198,7 +198,7 @@ def test_the_anime_route_reaches_a_poster_rung_on_the_real_day() -> None:
     corpus = NIGHTLY / "day-2026-12-01.json"
     if not corpus.is_file():
         pytest.skip(f"no nightly corpus day at {corpus}")
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     previous = review.MEASURED
     try:

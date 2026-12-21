@@ -19,8 +19,8 @@ them, so those four pages are its real falsifier.
 from __future__ import annotations
 
 from ..geometry import BACK_ROLE, largest_hole, page_content
-from ..rules.base import Context, RuleRow
-from .base import row
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import row
 
 
 def ma(ctx: Context) -> list[RuleRow]:

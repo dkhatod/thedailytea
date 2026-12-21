@@ -1,6 +1,6 @@
 import type { EditionItem, SectionStyle } from '../layout/types';
 
-/** What every item renderer receives (layout-and-rendering.md §4). */
+// why: what every item renderer receives · docs/composition-engine.md
 export interface ItemProps {
 	item: EditionItem;
 	/** The section's presentation style; renderers size themselves from it. */

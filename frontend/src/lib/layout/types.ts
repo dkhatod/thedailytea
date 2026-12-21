@@ -2,7 +2,7 @@ import type { PagePlan } from "../curated/page-plan";
 
 /**
  * The shape the edition page renders (docs/schema.md §3.4,
- * docs/layout-and-rendering.md).
+ * docs/composition-engine.md).
  *
  * TEMPORARY: this is written by hand to mirror the schema. ARCHITECTURE.md §4
  * says the frontend uses a TS client generated from OpenAPI; that pipeline does
@@ -13,7 +13,7 @@ import type { PagePlan } from "../curated/page-plan";
  * payload keys yet, so the page draws them only when an item carries them.
  */
 
-/** Closed enum (layout-and-rendering.md §2). An unknown style falls back to `list`. */
+// why: closed block-style enum; an unknown style falls back to list · docs/composition-engine.md
 export type SectionStyle = "lead" | "list" | "grid" | "compact";
 
 export interface LayoutSection {
@@ -28,7 +28,7 @@ export interface LayoutSection {
   blocks?: LayoutBlock[];
 }
 
-/** Closed enum (docs/paper-page-design.md). An unknown style is derived. */
+// why: the closed block-style enum; an unknown style is derived · docs/drawing-vocabulary.md
 export type BlockStyle = "lead" | "story" | "brief" | "rail" | "panel";
 
 /**
@@ -60,7 +60,7 @@ export interface Reason {
 }
 
 /**
- * Where the composer placed this item (docs/composer-design.md §5.1). Absent
+ * Where the composer placed this item (docs/composition-engine.md §5.1). Absent
  * on editions composed before schema 3, which the reader still flows.
  */
 export interface Placement {
@@ -94,7 +94,7 @@ export interface Placement {
   role: string | null;
   part: number | null;
   parts: number | null;
-  /** Inclusive range of body blocks this row prints (ADR-0013 §11). */
+  // why: inclusive range of body blocks this row prints · ADR-0010
   blockStart: number | null;
   blockEnd: number | null;
   continuesOnPage: string | null;
@@ -103,7 +103,7 @@ export interface Placement {
 
 /**
  * The page contract's numbers, frozen on the edition by the composer
- * (docs/page-contract.md). The renderer reads these; it keeps no copy.
+ * (docs/composition-engine.md). The renderer reads these; it keeps no copy.
  */
 export interface PageContract {
   /** Rows of the paper's first page that carry the nameplate. */
@@ -221,7 +221,7 @@ export interface EditionItem {
 }
 
 /**
- * The composer's bounded output for one item (docs/page-contract.md, reading
+ * The composer's bounded output for one item (docs/composition-engine.md, reading
  * units). A brief stores the headline and body text it was charged for; the
  * renderer prints these strings instead of clipping the article again.
  */
@@ -235,7 +235,7 @@ export interface BriefDisplay {
   compact?: boolean;
   /**
    * The source's name, on the charged row beneath the body
-   * (docs/page-contract.md §4). Absent on editions composed before the
+   * (docs/composition-engine.md §4). Absent on editions composed before the
    * source row existed: the renderer then draws no source line, because the
    * composer never charged its row.
    */
@@ -243,7 +243,7 @@ export interface BriefDisplay {
 }
 
 /**
- * How one printed part draws its body (docs/page-contract.md §6). The composer
+ * How one printed part draws its body (docs/composition-engine.md §6). The composer
  * measured these runs, so the renderer follows them instead of deciding for
  * itself which picture breaks the text.
  */
@@ -252,7 +252,7 @@ export type PageRun =
   | { kind: "figure"; block: number; rows: number }
   | { kind: "inline"; block: number; rows: number };
 
-/** How the composer presented the block a placement belongs to (ADR-0040). */
+// why: how the composer presented the block a placement belongs to · docs/composition-engine.md
 export interface PresentedAs {
   /** The look that printed. */
   look?: string;
@@ -267,7 +267,7 @@ export interface PresentedAs {
 }
 
 export interface ItemDisplay {
-	/** A pointer, not the story's printing (ADR-0065, proposed). */
+	// why: a summary is a pointer, not the story's printing · ADR-0147
 	summary?: boolean;
   brief?: BriefDisplay;
   /**
@@ -283,25 +283,20 @@ export interface ItemDisplay {
   plate?: boolean;
   /**
    * The block label the composer charged in the two rows above this
-   * placement, in the block's own columns (docs/page-contract.md §7). Absent
+   * placement, in the block's own columns (docs/composition-engine.md §7). Absent
    * on every placement but the first entry of a brief block, and on editions
    * composed before the label existed.
    */
   label?: string;
-  /** The reading unit the composer resolved for this placement (ADR-0039 §5). */
+  // why: the reading unit the composer resolved for this placement · ADR-0093
   unit?: string;
-  /** The look the composer resolved and froze here (ADR-0039 §5, TASK-DK0093). */
+  // why: the look the composer resolved and froze here · docs/drawing-vocabulary.md
   look?: string;
   /** The day header this agenda entry opens, with its row charged here (design §5.6). */
   day?: string;
   /** The block's one tile aspect, `[width, height]` (design §5.5). */
   aspect?: [number, number];
-  /**
-   * The page a contents line or a summary placement points at, e.g. "B1": the
-   * page where its story prints in full (ADR-0045, ADR-0065). Stored by the
-   * composer after the solve, so the renderer prints the letter and never
-   * recomputes it.
-   */
+  // why: the pointer is the page the composer resolved after the solve · ADR-0147
   pointer?: string;
   /**
    * A sheet that states the edition's contents and prints no story (the index sheet).
@@ -356,7 +351,7 @@ export type BodyBlock =
   | { kind: "quote"; text: string }
   | { kind: "code"; text: string };
 
-/** A picture and the box it reserves, as `[width, height]` (ADR-0039 §4.1). */
+// why: a picture and the box it reserves, as [width, height] · docs/composition-engine.md
 export interface FacetArt {
   url: string;
   aspect: [number, number];
@@ -397,7 +392,7 @@ export interface QuietSection {
   empty: string;
 }
 
-/** A quiet section's line, where the composer charged it (ADR-0047). */
+// why: a quiet section's line, at the row the composer charged · docs/composition-engine.md
 export interface EditionNote {
   /** The section it stands for. */
   key: string;
@@ -453,7 +448,7 @@ export interface Edition {
    * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
    */
   planIndexRows?: number;
-  /** `profiles.name`, e.g. "flipersome's Daily Tea". */
+  /** `profiles.name`, e.g. "My paper". */
   paperName: string;
   number: number;
   /** `YYYY-MM-DD` in the owner's timezone. */
@@ -472,6 +467,9 @@ export interface Edition {
   notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
+  /** Clearing generations this detail was read under; act writes present them back. */
+  readGeneration?: number;
+  paperGeneration?: number;
   geometry?: PageGeometry;
   typeSpec?: TypeSpec;
 }
@@ -486,8 +484,8 @@ export interface EditionPageData {
   slug: string;
   /**
    * `editions.id`, so the reader can record that an article was opened from this paper
-   * (ADR-0096 §3c). Absent on a sample edition, which no API answers for: the reader then
-   * posts nothing, because there is no edition to record against.
+   * (ADR-0096 §3c). Absent when the reader has no edition id (the Library's article view):
+   * the reader then posts nothing, because there is no edition to record against.
    */
   editionId?: string;
   edition: Edition;

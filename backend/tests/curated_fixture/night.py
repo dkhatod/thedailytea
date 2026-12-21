@@ -35,14 +35,14 @@ PORTRAIT = (320, 400)
 
 def editions() -> tuple[str, ...]:
     """Every fixture edition the composer states, in a stable order."""
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     return tuple(sorted(review.build_fixture_bundles().keys()))
 
 
 def bundle(edition: str = NIGHT) -> dict[str, Any]:
     """One fixture edition, composed from the repository's own fixture facts."""
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     return review.build_fixture_bundles()[edition]
 
@@ -69,7 +69,7 @@ def addresses(one: dict[str, Any]) -> tuple[str, ...]:
 
 def urls(edition: str | None = None) -> tuple[str, ...]:
     """Every picture address the fixture editions print (one edition when `edition` is named)."""
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     bundles = review.build_fixture_bundles()
     chosen = {edition: bundles[edition]} if edition is not None else bundles

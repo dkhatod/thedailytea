@@ -69,7 +69,7 @@ switch moved **no size**.
 ### 4. The rule tones are data (D12)
 
 `Tone` gains `hair`, `mid`, `head`; `Palette` gains the six slots (each tone on the sheet and on
-the stock); `flow/plan.py` resolves each as one sRGB step from the page's own type over its own
+the stock); `plan_assemble.py` resolves each as one sRGB step from the page's own type over its own
 ground; `Page.svelte` picks the ground's slot and `Primitive.svelte` draws it unchanged. A
 mockup's ground override is one pair of declarations (`--type`/`--ground`), not a tone.
 
@@ -89,7 +89,7 @@ printing the 10.5 px label at 10 and putting furniture under its floor.
   alone when it fits the column and must keep company (`flow/columns.py`); an item taller than
   the column, and a line's widow need, are still left to the pour.
 - The pour's last resort now records "taller than the page" only when the item **is** taller
-  than the page. An item that fits the page prints (`flow/pour.py`): a widow rule may not burn a
+  than the page. An item that fits the page prints (`pour/pour.py`): a widow may not burn a
   page, and the reason must be true.
 
 ### 7. Compatibility
@@ -195,7 +195,8 @@ that referenced the JSON reads the sheet's own roles instead.
 - The cover plate's roles (`cover-lead` 44) are CRAFT2's wiring; the sheet holds the role name in
   `PENDING_ROLES` so it cannot be added before the plate uses it.
 - The long read's own standfirst (`longread-standfirst` 20/29, 17/27) is on the sheet and no
-  block prints it yet; `PENDING_WIRING` fails the moment one does.
+  longer pending: ADR-0115 amendment 01 wired it into the type front's opening, and
+  `test_curated_tokens.py`'s `WIRED` row pins the block and the sheet.
 - Picture fit and crop (D14, CRAFT4), fit slack (D15, CRAFT2/3), and the contents plate's
   two-column rung (unreachable at the 40 px head; CRAFT2 replaces or retires it).
 

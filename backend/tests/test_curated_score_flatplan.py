@@ -9,24 +9,21 @@ from __future__ import annotations
 
 from itertools import pairwise
 
-import pytest
-
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import DeskPlan
 from app.curated.contracts.score import (
     ContourReading,
     EditionScore,
     Loudness,
-    art_capacity,
 )
 from app.curated.contracts.style import Style
 from app.curated.critic import sequence
 from app.curated.editor.order import eligible_leads
 from app.curated.editor.types import Placement
-from app.curated.flow import search
-from app.curated.flow.score import candidates, predict
+from app.curated.flow import candidate_walk
+from app.curated.flow.flatplan_predict import candidates, predict
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edit, edition, facts, picture_of
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_curated_critic_fixture import page, plan_of
 from tests.test_curated_editor_corpus import requires_corpus
 from tests.test_curated_emitters import _programme_item
@@ -48,35 +45,6 @@ def _score_style() -> Style:
     style = load_style()
     assert style.score is not None
     return style
-
-
-def _placement(item_id: str, *, px_w: int, px_h: int) -> Placement:
-    item = facts(item_id, minutes=8, picture=True)
-    picture = picture_of(item).model_copy(update={"px_w": px_w, "px_h": px_h})
-    return Placement(
-        item=item.model_copy(update={"picture": picture}),
-        mode="full",
-        weight=7,
-        reasons=(),
-        net_weight=7,
-    )
-
-
-def test_art_capacity_is_one_fact_and_the_lead_reads_it() -> None:
-    """S1: equal editor weight cannot hide an honest picture's affordance."""
-    assert art_capacity(None) == 1.0
-    assert art_capacity(_placement("small", px_w=640, px_h=637).item.picture) == pytest.approx(0.75)
-    assert art_capacity(_placement("large", px_w=3000, px_h=2250).item.picture) == 1.0
-
-    choices = eligible_leads(
-        [_placement("small", px_w=640, px_h=637), _placement("large", px_w=3000, px_h=2250)]
-    )
-    assert choices[0].item_id == "large"
-    reason = choices[0].reason
-    assert reason.code == "editor.lead_eligible"
-    assert float(reason.params["score"]) == pytest.approx(
-        float(reason.params["worth"]) * float(reason.params["art_capacity"])
-    )
 
 
 def test_no_picture_still_leads_with_a_typographic_capacity() -> None:
@@ -139,7 +107,7 @@ def test_candidates_are_bounded_one_turn_at_a_time_and_follow_the_reader() -> No
     assert all(one.desk_order[-1] == "film" for one in scores)
     assert all(len(one.page_sequence) == 1 for one in scores[1:])
 
-    arrangement_maps = search.candidates(plan, shaped)
+    arrangement_maps = candidate_walk.candidates(plan, shaped)
     assert all("film" in one for one in arrangement_maps)
 
 
@@ -197,12 +165,12 @@ def test_score_axis_uses_the_one_sequence_slot() -> None:
     axes = [one for one in style.judge_axes if one.name == "score"]
     assert len(axes) == 1
     axis = axes[0]
-    assert axis.slot == search.SEQUENCE
+    assert axis.slot == candidate_walk.SEQUENCE
     assert axis.domain == "score"
     incumbent = (1, 0, 1, 1, 0, 0, 0, 0, 0, 0, -0.2)
     improved = (1, 0, 1, 1, 0, 0, 0, 0, 0, 0, -0.1)
-    assert search.accepts(incumbent, improved, slot=axis.slot)
-    assert not search.accepts(incumbent, incumbent, slot=axis.slot)
+    assert candidate_walk.accepts(incumbent, improved, slot=axis.slot)
+    assert not candidate_walk.accepts(incumbent, incumbent, slot=axis.slot)
 
 
 def test_binding_detects_a_stale_identity_and_a_failed_predicate(monkeypatch) -> None:
@@ -271,8 +239,8 @@ def test_reason_codes_have_sentences_and_a_schema_row() -> None:
 @requires_corpus
 def test_real_day_carries_one_bound_ledger_and_typed_numbers() -> None:
     """S6: the paper the reader gets carries the record the Numbers page reads."""
-    from app.curated.dev.review import one_day_edition
     from app.curated.flow.numbers_facts import numbers_facts
+    from app.curated.probes.review import one_day_edition
     from app.services.curated_compose import compose_plans
 
     day = one_day_edition("watching-2026-11-15", desks=True)

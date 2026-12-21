@@ -29,7 +29,7 @@ from .pool import BeatStill
 
 
 #: A frame the geometry measures against: the content box, its room and the
-#: style's knobs, stated by the caller as plain numbers (and the paper colour).
+#: style's parameters, stated by the caller as plain numbers (and the paper colour).
 class Frame(TypedDict, total=False):
     content_px: float
     content_height_px: float
@@ -74,7 +74,7 @@ class BeatForm:
 def _lead_geometry(still: BeatStill, row: BeatFormRow, frame: Frame) -> BeatGeometry:
     """The workhorse: head, picture over the top share of the page, text to the foot.
 
-    `lead_picture_share` is the knob the owner tunes in `beat.json`; the picture
+    `lead_picture_share` is the parameter the owner tunes in `beat.json`; the picture
     takes that share of the content height over the story's head, and the text
     runs below it to the foot. The page fills by construction, so no half page.
     """
@@ -92,7 +92,7 @@ def _lead_geometry(still: BeatStill, row: BeatFormRow, frame: Frame) -> BeatGeom
 def room_color_of(still: BeatStill, frame: Frame) -> str | None:
     """The room's ground: the still's own night tone over the paper, one measured mix.
 
-    The share is the style's `dark_room_mix` knob: 0.92 takes the scene's colour and the
+    The share is the style's `dark_room_mix` parameter: 0.92 takes the scene's colour and the
     leaf lands on its home ground; 0.0 is the paper. A still whose palette the engine
     cannot measure has no night tone to take, and the room it would print is a guess —
     `None`, and the gate refuses on the honest reason. The wash re-uses this colour at
@@ -124,7 +124,7 @@ def _dark_room_geometry(still: BeatStill, row: BeatFormRow, frame: Frame) -> Bea
 
     The owner's placement law: the room is the leaf's home page, so the leaf's own
     geometry decides it (a dedicated leaf whose palette votes prints on the room's
-    ground). This geometry exists so the row's knobs — its mix, its contrast — state the
+    ground). This geometry exists so the row's parameters — its mix, its contrast — state the
     one measurement either way, and the colophon can print the room's ground beside the
     leaf's reason. It is not a rival bid: a room the leaf did not earn does not print.
     """
@@ -197,7 +197,7 @@ def _jut_geometry(still: BeatStill, row: BeatFormRow, frame: Frame) -> BeatGeome
 def page_fill_of(still: BeatStill, frame: Frame) -> float:
     """The still's measured fill of the page it would take, in [0, ~]: its height at
     the content width, over the content height. The one number the fit compares
-    against the style's `page_fill_min` knob; the geometry states it in the
+    against the style's `page_fill_min` parameter; the geometry states it in the
     decision's reason, so the colophon can print the measurement."""
     capacity = still.facts.capacity
     if not capacity.px_w or not capacity.px_h:
@@ -213,7 +213,7 @@ def leaf_takes_page(still: BeatStill, frame: Frame) -> bool:
     """The leaf's fit, in one measurement: does the still fill the page it would take?
 
     The still's measured pixels answer: its height at the content width, over the
-    content height, against the style's `page_fill_min` knob. One function, two
+    content height, against the style's `page_fill_min` parameter. One function, two
     consumers: the geometry asks it for the slot's kind, the cap gate asks it whether
     the edition's one full-page slot is spent. A still the engine cannot measure
     cannot fill: the scene gate refuses it before this runs, so `False` here is the

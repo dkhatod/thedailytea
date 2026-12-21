@@ -24,10 +24,11 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.facts.form import judge_form
+from app.curated.contracts.pacing import is_commerce
 from app.curated.facts.quotables import Quotable, quotables
 
-from .eligibility import eligibility_of
+from .eligibility_rule import eligibility_of
+from .quotes import quote_blocks
 from .types import EditError
 
 #: The words a SOURCE states before the paper paces its article from inside (decision 23,
@@ -61,19 +62,6 @@ class LongRead:
     own place, so nothing repeats and flow inserts no second item. Only an excerpt of a
     longer quotation, or of the article's prose, repeats, and only once per article.
     """
-
-
-def is_commerce(item: ItemFacts) -> bool:
-    """Whether the facts state that this item sells something (owner decision 24)."""
-    return (
-        judge_form(
-            title=item.title,
-            deck=item.deck,
-            body=item.body,
-            kind=item.kind,
-        ).form
-        == "commerce"
-    )
 
 
 def prints_full(plan: EditorialPlan, item_id: str) -> bool:
@@ -131,7 +119,7 @@ def long_reads(
                 item_id=item_id,
                 words=words,
                 pictures=len(item_pictures(item)),
-                quotes=sum(1 for block in item.body if block.kind == "quote"),
+                quotes=len(quote_blocks(item)),
                 pull=pull,
                 pull_at=at,
                 pull_in_place=in_place,

@@ -17,9 +17,9 @@ from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .errors import FlowError
 from .furniture.head import folio
-from .page_names import _printed_folio_label
+from .pages.page_names import _printed_folio_label
+from .placement_errors import FlowError
 
 
 def refolio(
@@ -89,7 +89,7 @@ def refolio(
             # ADR-0117: an edition invariant is checked once, last. Under tests and dev it
             # raises, because a contradiction is a bug to fix. In the 05:30 nightly it never
             # stops the reader's paper over a page number: it is stated as a loud finding the
-            # morning and the review page print, like a missing picture.
+            # review page prints, like a missing picture.
             if strict:
                 raise FlowError(
                     f"page {page.n} prints the folio {printed[0]}: a page may not state "

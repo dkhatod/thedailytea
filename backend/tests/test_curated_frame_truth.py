@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.minutes import printed_words_by_item
-from app.curated.dev.review import CORPUS, real_day_plans
+from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 

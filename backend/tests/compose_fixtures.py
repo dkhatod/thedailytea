@@ -60,20 +60,18 @@ async def seed_profile(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    layout: dict | None = None,
     schedule: dict | None = None,
     next_compose_at: datetime | None = None,
 ) -> uuid.UUID:
     row = await session.execute(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout, next_compose_at)"
-            " VALUES (:u, 'Test paper', CAST(:s AS jsonb), CAST(:l AS jsonb), :n)"
+            "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+            " VALUES (:u, 'Test paper', CAST(:s AS jsonb), :n)"
             " RETURNING id"
         ),
         {
             "u": user_id,
             "s": _json(schedule or SCHEDULE),
-            "l": _json(layout or LAYOUT),
             "n": next_compose_at,
         },
     )
@@ -152,9 +150,9 @@ async def seed_item(
         text(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, title, url, canonical_url, canonical_url_version,"
-            "  published_at, payload, content_hash, content_hash_version, user_id)"
+            "  published_at, payload, content_hash, content_hash_version, user_id, revision)"
             " VALUES (:i, :t, 1, :title, :url, :c, :cv, :p, CAST(:payload AS jsonb),"
-            "  CAST(:h AS bytea), 1, :u) RETURNING id"
+            "  CAST(:h AS bytea), 1, :u, 1) RETURNING id"
         ),
         {
             "i": item_id,

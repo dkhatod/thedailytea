@@ -2,7 +2,7 @@
 - **Status:** accepted by the owner (2026-11-11)
 - **Date:** 2026-11-11
 - **Deciders:** Dhruv Khatod
-- **Related:** ADR-0079 (a boundary locates, it does not decide), ADR-0084 (a page states its head once), ADR-0083, TASK-DK0327, `docs/extension-seams.md`
+- **Related:** TASK-DK0327, `docs/extension-seams.md`
 
 ## Context
 
@@ -32,7 +32,7 @@ Two independent facts authorise the omission, and neither is enough alone
    `excluded.promo-run {position: "closing", run, blocks, why}` — a removal without a
    record is a silent omission.
 
-ADR-0079's rule is why the label cannot do this work: a boundary **locates** a run; it
+The boundary rule is why the label cannot do this work: a boundary **locates** a run; it
 never authorises deleting what is inside it. The second fact — the shape — is what
 authorises the omission, and the record names both.
 
@@ -40,7 +40,7 @@ The label itself is removed (`segments.LABELS`), not hidden: a closing run that 
 the item's own words prints under the item (`heads`, `own_title`), and a run that keeps
 only the item's photograph prints no chip. **A picture's credit inside the run's span is
 not the promotion**: its shape is a caption, so the shape fact is false and it stays.
-`credit.separated` (ADR-0084 rule 4) records the page-break case.
+`credit.separated` records the page-break case.
 
 ## Consequences
 
