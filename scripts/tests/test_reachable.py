@@ -434,17 +434,48 @@ def test_pass_cache_distinct_roots_and_same_size_content_do_not_collide(
     assert _cache_states(first)["scripts/quiet.py"] == reachable.ORPHAN
 
 
-def test_pass_cache_directory_is_removed_at_exit() -> None:
-    """A child that starts a pass leaves no cache directory behind when it exits."""
+def test_pass_cache_directory_is_removed_at_scope_exit() -> None:
+    """A pass scope leaves no cache directory or environment variable behind when it ends."""
     env = {k: v for k, v in os.environ.items() if k != "TDT_PASS_CACHE_DIR"}
     code = (
-        "import os, sys; sys.path.insert(0, 'scripts'); import reachable; "
-        "reachable.pass_cache(); d = os.environ['TDT_PASS_CACHE_DIR']; "
-        "print(d, os.path.isdir(d), sep='|')"
+        "import os, sys; sys.path.insert(0, 'scripts'); import reachable\n"
+        "with reachable.pass_cache():\n"
+        "    d = os.environ['TDT_PASS_CACHE_DIR']\n"
+        "    print(d, os.path.isdir(d), sep='|')\n"
+        "print(os.environ.get('TDT_PASS_CACHE_DIR') is None)\n"
     )
     run = proc.run([sys.executable, "-c", code], cwd=REPO, env=env, timeout=30)
     assert run.code == 0, run.stderr
-    directory, present = run.stdout.strip().split("|")
+    lines = run.stdout.strip().splitlines()
+    directory, present = lines[0].split("|")
     assert present == "True"
+    assert lines[-1] == "True"
     assert Path(directory).name.startswith("tdt-rederive-pass-")
     assert not Path(directory).exists()
+
+
+def test_a_rederive_step_restores_pass_cache_env_for_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rederive step run in-process must not leak TDT_PASS_CACHE_DIR into Settings."""
+    monkeypatch.delenv("TDT_PASS_CACHE_DIR", raising=False)
+    backend = REPO / "backend"
+    if str(backend) not in sys.path:
+        sys.path.append(str(backend))
+    from harness.core.rederive_step import step  # pyrefly: ignore[missing-import]
+
+    from app.config import Settings
+
+    script = tmp_path / "scripts" / "green.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("raise SystemExit(0)\n", encoding="utf-8")
+    assert step(tmp_path, lambda *_: None, "x", "scripts/green.py", ("p",)) == 0
+    assert "TDT_PASS_CACHE_DIR" not in os.environ
+    assert (
+        Settings(
+            telemetry_dir="",
+            database_url="postgresql://dead.invalid/db",
+            secrets_key="k" * 32,
+        ).environment
+        == "development"
+    )
