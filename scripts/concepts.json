@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1186,
-  "inline": 1565,
-  "total": 2751
+  "inline": 1573,
+  "total": 2759
  },
  "concepts": [
   {
@@ -474,7 +474,7 @@
    "symbol": "ItemRef",
    "area": "backend/core",
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 23
   },
   {
@@ -1678,16 +1678,6 @@
    "lines": 345
   },
   {
-   "name": "StoredVersion",
-   "kind": "class",
-   "path": "backend/app/curated/facts/adapter_types.py",
-   "symbol": "StoredVersion",
-   "area": "backend/curated",
-   "purpose": "One stored item version, and the source facts that sit beside it.",
-   "consumers": 19,
-   "lines": 20
-  },
-  {
    "name": "facts_for",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -1895,7 +1885,7 @@
    "area": "backend/curated",
    "purpose": "What one source states about one item, before the shared rules apply.",
    "consumers": 12,
-   "lines": 50
+   "lines": 51
   },
   {
    "name": "Edition",
@@ -2048,6 +2038,16 @@
    "lines": 105
   },
   {
+   "name": "text",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "text",
+   "area": "backend/curated",
+   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
+   "consumers": 10,
+   "lines": 5
+  },
+  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2166,16 +2166,6 @@
    "purpose": "Whether a crop may follow this picture's subject, and the fact that says not.",
    "consumers": 9,
    "lines": 17
-  },
-  {
-   "name": "text",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "text",
-   "area": "backend/curated",
-   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
-   "consumers": 9,
-   "lines": 5
   },
   {
    "name": "DeskRecord",
@@ -3258,6 +3248,16 @@
    "lines": 4
   },
   {
+   "name": "FactsError",
+   "kind": "class",
+   "path": "backend/app/curated/facts/adapter_types.py",
+   "symbol": "FactsError",
+   "area": "backend/curated",
+   "purpose": "A version cannot become facts: it names what is missing and refuses.",
+   "consumers": 4,
+   "lines": 6
+  },
+  {
    "name": "FormIds",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -4008,16 +4008,6 @@
    "lines": 10
   },
   {
-   "name": "FactsError",
-   "kind": "class",
-   "path": "backend/app/curated/facts/adapter_types.py",
-   "symbol": "FactsError",
-   "area": "backend/curated",
-   "purpose": "A version cannot become facts: it names what is missing and refuses.",
-   "consumers": 3,
-   "lines": 2
-  },
-  {
    "name": "Ingredient",
    "kind": "class",
    "path": "backend/app/curated/contracts/shapes.py",
@@ -4706,6 +4696,16 @@
    "purpose": "One entry per franchise, in source order, with its stated episode range.",
    "consumers": 3,
    "lines": 103
+  },
+  {
+   "name": "group_of_kind",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rundown_groups.py",
+   "symbol": "group_of_kind",
+   "area": "backend/curated",
+   "purpose": "The rundown group a kind prints in; an ungrouped kind falls back to read.",
+   "consumers": 3,
+   "lines": 3
   },
   {
    "name": "head",
@@ -6185,7 +6185,7 @@
    "area": "backend/curated",
    "purpose": "The facts of one stored item version, or `FactsError` if they cannot be stated.",
    "consumers": 2,
-   "lines": 178
+   "lines": 179
   },
   {
    "name": "build_real_bundles",
@@ -8318,6 +8318,16 @@
    "lines": 11
   },
   {
+   "name": "with_returned",
+   "kind": "function",
+   "path": "backend/app/curated/flow/returned_pairings.py",
+   "symbol": "with_returned",
+   "area": "backend/curated",
+   "purpose": "The plan's rundown groups, and the items the cover could not hold as rows in them.",
+   "consumers": 2,
+   "lines": 23
+  },
+  {
    "name": "words_kept",
    "kind": "function",
    "path": "backend/app/curated/contracts/windows.py",
@@ -8688,6 +8698,16 @@
    "lines": 478
   },
   {
+   "name": "EditionReadRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/editions.py",
+   "symbol": "EditionReadRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 12,
+   "lines": 179
+  },
+  {
    "name": "rowcount",
    "kind": "function",
    "path": "backend/app/repositories/base.py",
@@ -8696,16 +8716,6 @@
    "purpose": "Rows affected by a DML statement.",
    "consumers": 12,
    "lines": 10
-  },
-  {
-   "name": "EditionReadRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/editions.py",
-   "symbol": "EditionReadRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 177
   },
   {
    "name": "EditionPagePlanRepo",
@@ -8736,16 +8746,6 @@
    "purpose": "",
    "consumers": 8,
    "lines": 203
-  },
-  {
-   "name": "Profile",
-   "kind": "class",
-   "path": "backend/app/repositories/editions.py",
-   "symbol": "Profile",
-   "area": "backend/repositories",
-   "purpose": "The profile row as the composer needs it, locked.",
-   "consumers": 5,
-   "lines": 7
   },
   {
    "name": "Profile",
@@ -8925,7 +8925,7 @@
    "area": "backend/repositories",
    "purpose": "A pool candidate plus the snapshot fields cut rows need.",
    "consumers": 2,
-   "lines": 13
+   "lines": 14
   },
   {
    "name": "ProfileDeskRepository",
