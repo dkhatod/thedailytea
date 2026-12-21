@@ -561,7 +561,7 @@ def test_an_expired_doc_page_reds_the_freshness_stage(scratch_pool: ScratchPool)
     the gate fails on rather than a date.
     """
     with scratch_pool.case("fresh") as (tree, base):
-        page = tree / "docs" / "harness" / "WORKLOG.md"
+        page = tree / "docs" / "data-model.md"
         banner = (
             "> **Partly expired (13 November 2026).** These sections describe the last shape.\n\n"
         )
@@ -570,7 +570,7 @@ def test_an_expired_doc_page_reds_the_freshness_stage(scratch_pool: ScratchPool)
         ran, took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "doc-freshness")
-        assert "WORKLOG.md: EXPIRED" in line and "past the 14-day window" in line
+        assert "data-model.md: EXPIRED" in line and "past the 14-day window" in line
         assert "static-delta" not in str(ran.stdout), "the precheck ran past its own red"
         assert took < 60
 

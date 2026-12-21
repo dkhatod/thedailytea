@@ -304,7 +304,7 @@ def test_every_harness_target_is_a_tool_or_declared_not_a_tool() -> None:
     """A new harness verb cannot silently fall out of the discovery list (same lesson as
     parameters)."""
     targets = _harness_targets(SCRIPTS.parent / "Makefile")
-    assert {"tip-audit", "reds", "selftest", "search", "brief-check", "reachable"} <= targets
+    assert {"tip-audit", "selftest", "search", "brief-check", "reachable"} <= targets
     tools = _tool_targets()
     uncovered = sorted(
         target
