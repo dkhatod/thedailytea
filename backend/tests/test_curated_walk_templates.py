@@ -151,3 +151,27 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
     assert counts["template_calls"] == 1, "the walk did not compose the offered template"
     assert offers_seen == [{"news": ("briefing_lead",)}], offers_seen
     assert counts["composes_before_axes"] == (arrangements + 1) * len(steps), counts
+
+
+def test_settle_arrange_keeps_no_compatibility_surface() -> None:
+    """The walk and template offers own their names; settle.arrange carries no old aliases."""
+    import importlib.util
+
+    from app.curated.flow import template_offers
+
+    assert importlib.util.find_spec("app.curated.flow.settle.arrange_compat") is None
+    assert not hasattr(settle, "arrange_compat")
+    assert candidate_walk.templates_for is template_offers.templates_for
+    for name in (
+        "_candidate_compose",
+        "_crown_pins",
+        "_name",
+        "_rank",
+        "_search_crowned",
+        "_stated_a_crown",
+        "candidates",
+        "templates_for",
+        "CROWNED_CAST",
+        "OldComposeAt",
+    ):
+        assert not hasattr(settle.arrange, name), f"settle.arrange still exposes {name}"

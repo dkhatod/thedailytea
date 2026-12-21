@@ -64,7 +64,7 @@ form every time.
    params, never a failure that throws away a passing spread.
 
 6. **One rank, fixed order.** The existing keys keep their positions. `critic/rhythm.py::score`
-   appends form, cover and minus sequence cost; `flow/settle/arrange.py::_rank` still inserts the
+   appends form, cover and minus sequence cost; `flow/candidate_walk.py::rank` still inserts the
    edition's cost second. Rank: pass share → cost → entry → clarity → cast → holes → zigzags →
    counterpoint → form → cover → sequence. No clearer page is bought with a looser one
    (design §15:1083-1084). The winner reason names the runner-up and the rank key that decided.

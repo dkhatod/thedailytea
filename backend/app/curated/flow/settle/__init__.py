@@ -10,7 +10,6 @@ from typing import Any
 
 MODULES = (
     "arrange",
-    "arrange_compat",
     "arrangement_cost",
     "arrangement_offer",
     "board_cells",

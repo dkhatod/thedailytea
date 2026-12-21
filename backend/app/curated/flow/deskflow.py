@@ -499,9 +499,6 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
     options = _options(state, desk)
     body_px = _body_px(state)
     if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
-        # The crowned pass (arrange._search_crowned) asks this department to crown the lead of
-        # its first-fit page: the base template is chosen exactly as it would be without the
-        # sentinel, and the filler only changes the opener page's first band.
         options = [one for one in options if one.name != page_templates.CROWNED_CAST]
     chosen = next(
         ((one, height) for one in options if (height := opens(filler, one, body_px))),
