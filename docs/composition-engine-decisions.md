@@ -54,7 +54,7 @@ the principal directly; matching a member alone does not extend the group. It is
 model and can miss paraphrases. The desk-plan integration is in `curated/editor/desk_plan.py`. See
 `backend/tests/test_curated_stories.py` for examples, not a production accuracy guarantee.
 
-Under [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md) (#129)
+Under the one-home rule (#129)
 a story is not a second home: no cross-source story/event synthesis is added in this PR, and
 continuations are typed labelled pointers, not another selection.
 

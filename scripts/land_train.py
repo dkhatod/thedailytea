@@ -4,8 +4,8 @@ The floor's constraint is the serial lander: each landing today is rebase + re-d
 walls-refresh + `land-suite` (whole Python suite) + `land-check` + push, and the suite
 runs once per landing because the receipt digest covers the whole tree. A queue of 24 reviewed
 branches is ~3x the lander's capacity. A train merges k branches into one tree built on a fresh
-`land/final5` through `worktree_provision`, runs the suite **once at the tip**, commits the
-receipt alone, and pushes the k merge commits in one fast-forward push.
+`land/final5` through `worktree_provision`, runs the suite **once at the tip**, leaves its
+receipt ignored in `.cache/land/`, and pushes the k merge commits in one fast-forward push.
 
     uv run python scripts/land_train.py lane/a lane/b            # land the ordered list
     uv run python scripts/land_train.py lane/a --dry-run         # the plan, change nothing
@@ -20,10 +20,10 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 - a clean merge runs the diff-scoped half of the floor at the train tree -- `verify_changed.py
   --base <floor>` (owner tests) and `check_sizes.py --changed <floor> --base <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
-- a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs, the
-  `rederive.DOC_PINS` docs+budgets and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
-  mechanically (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and
-  the train commits them; the train writes its own `STATE.md` at the tip;
+- a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs and the
+  `rederive.DOC_PINS` docs+budgets) or `TRAIN_OWNED` (`STATE.md`) resolves so mechanically
+  (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and the train
+  commits them; the train writes its own `STATE.md` at the tip;
 - a conflict with **any** other path **stops**, names the lane and the files, and leaves the
   train at the last good merge. A train never hand-resolves a code conflict -- that is a pass-2
   lane's job.
@@ -36,18 +36,18 @@ and 15 on `scripts/size_budgets.json` -- docs and both budget files are in `rede
 
 **At the tip.** `scripts/rederive.py` on the clean tree (commit what it rewrote, derived only) ->
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the
-parallel argv from `lane/land-suite-parallel` arrives here when it lands) -> the receipt commits
-**alone** (anything else the suite left beside it is a refusal) -> `land_check.run_checks(floor,
-tree)` (owner tests, parity trio, sizes, static delta, comments, pins, tip-audit) -> `tip_audit.py
---require-tip` -> the remote must still be at the floor sha (if it moved: stop, never force) ->
-`git push` fast-forward into `land/final5` -> `git ls-remote` equals the pushed sha -> tip-audit
-and this script's owning tests again at the pushed sha.
+parallel argv from `lane/land-suite-parallel` arrives here when it lands) -> the suite leaves its
+receipt ignored in `.cache/land/` and the tree must otherwise be clean (a tracked, untracked or
+modified path is a refusal) -> `land_check.run_checks(floor, tree)` (owner tests, parity trio,
+sizes, static delta, comments, pins, tip-audit) -> `tip_audit.py --require-tip` -> the remote must
+still be at the floor sha (if it moved: stop, never force) -> `git push` fast-forward into
+`land/final5` -> `git ls-remote` equals the pushed sha -> tip-audit and this script's owning tests
+again at the pushed sha.
 
-**The trade-off, written down.** The intermediate merge commits carry **no** green receipt: the
-suite runs once at the tip and `tip-audit`/the receipt check read `HEAD` only. A bisect landing on
-an intermediate merge can run tests but has no suite receipt to check; `HOWTO-tooling.md`'s
-landing section states this caveat. A train of 1 is the single lander and behaves the same; a
-train of 0 refuses (exit 2).
+**The trade-off, written down.** No commit carries the local suite receipt: the suite runs once at
+the tip, the receipt stays ignored in `.cache/land/`, and `tip-audit`/the receipt check read the
+local tree at `HEAD`. A bisect landing on an intermediate merge can run tests but has no receipt
+to check. A train of 1 is the single lander and behaves the same; a train of 0 refuses (exit 2).
 
 **What it cannot see.** A red that only appears when two branches' *tests* interact (the suite at
 the tip sees it; the per-branch check does not). A review whose `sha` is not the lane tip
@@ -94,8 +94,8 @@ REFUSED, NOT_MEASURED = 1, 2
 Runner = Callable[..., Ran]
 
 #: Every path a mechanical conflict resolution may take, each owned by its writer: the re-derive
-#: outputs (`rederive.py`'s constants and `DOC_PINS`, `report`'s page, `tip_stamps`'s file) and the
-#: suite receipt (rewritten by the tip suite). Anything else is a code conflict and stops the train.
+#: outputs (`rederive.py`'s constants and `DOC_PINS`, `report`'s page, `tip_stamps`'s file).
+#: Anything else is a code conflict and stops the train.
 DERIVED = frozenset(
     {
         *rederive.DOC_PINS,
@@ -104,7 +104,6 @@ DERIVED = frozenset(
         f"{report.REPORT_DIR}/{report.MD_NAME}",
         f"{report.REPORT_DIR}/{report.HTML_NAME}",
         str(tip_stamps.STAMPS.relative_to(tip_stamps.ROOT)),
-        land_check.RECEIPT,
     }
 )
 
@@ -527,21 +526,13 @@ def run(
         )
         return REFUSED
     touched = changes(tree, run_proc)
-    stray = [path for path in touched if path != land_check.RECEIPT]
-    if not (tree / land_check.RECEIPT).is_file() or stray:
-        named = ", ".join(stray) if stray else "no receipt"
+    if touched or not (tree / land_check.RECEIPT).is_file():
+        named = ", ".join(touched) if touched else "no receipt"
         print(
-            f"land-train: STOP at the tip: the suite left {named} beside the receipt — the "
-            f"receipt must land alone ({tree})",
+            f"land-train: STOP at the tip: the suite left {named} — the tree must stay clean with "
+            f"only the ignored receipt in {land_check.RECEIPT} ({tree})",
             flush=True,
         )
-        return REFUSED
-    added = _git(tree, "add", "-f", "--", land_check.RECEIPT, run=run_proc)
-    committed = _git(
-        tree, "commit", "-qm", "chore(receipt): suite green at this tree", run=run_proc
-    )
-    if added.code != 0 or committed.code != 0:
-        print(f"land-train: STOP at the tip: could not commit the receipt ({tree})", flush=True)
         return REFUSED
     floor_code = cmds.floor_check(tree, base_sha)
     if floor_code != 0:
@@ -605,16 +596,16 @@ def run(
 
 
 def state_page(rows: Sequence[Row], base_sha: str) -> str:
-    """The train's own `STATE.md`: the lanes, the floor, and what the receipt on top means."""
+    """The train's own `STATE.md`: the lanes, the floor, and where the suite receipt lives."""
     lanes = "\n".join(f"- `{row.lane}` @ `{row.sha[:10]}`" for row in rows)
     return (
         "# Land train — state\n\n"
         f"One train on floor `{base_sha[:10]}`: {len(rows)} reviewed-clean lane(s) merged with "
-        "`--no-ff`, one `land-suite` at this tip, receipt committed alone on top of this page.\n\n"
+        "`--no-ff`, one `land-suite` at this tip; its receipt stays ignored in "
+        f"`{land_check.RECEIPT}` and is not committed.\n\n"
         f"{lanes}\n\n"
-        "Next: `make tip-audit ARGS=--require-tip` and `make land-check BASE=<floor>` at the "
-        "receipt commit; intermediate merges carry no green receipt (`tip-audit` reads HEAD "
-        "only — the bisect caveat in `docs/harness/HOWTO-tooling.md`).\n"
+        "Next: `make tip-audit ARGS=--require-tip` and `make land-check BASE=<floor>` at this "
+        "tree; intermediate merges carry no green receipt (`tip-audit` reads HEAD only).\n"
     )
 
 

@@ -140,7 +140,7 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "worktree, refuses the whole train on a missing or blocked verdict, resolves "
             "derived-only conflicts mechanically and re-derives, stops on any other conflict, "
             "runs `land-check`'s diff-scoped half per branch and the suite once at the tip, "
-            "commits the receipt alone, then pushes fast-forward"
+            "leaves its receipt ignored in `.cache/land/`, then pushes fast-forward"
         ),
         because=(
             "it composes the existing floor verbs (`review_verdict`, `rederive`, `land_check`'s "

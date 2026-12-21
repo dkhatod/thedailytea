@@ -6,8 +6,8 @@
 | **Audience** | Whoever runs an instance (the operator), and developers working on the feature. |
 | **Source of truth for** | Registering the Spotify app, the settings it needs, running it locally, and fixing the usual sign-in problems. |
 
-Not the source of truth for how it works. That is
-[ADR-0118](adr/0118-connected-accounts-and-the-spotify-plugin.md).
+Not the source of truth for how it works; the plugin boundary is
+[Plugin SDK and trust boundary](plugins.md).
 
 Things marked **(to confirm)** come from Spotify's documentation as understood on
 2026-11-10. Spotify changes these rules. Check them in the dashboard and in

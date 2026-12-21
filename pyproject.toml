@@ -404,14 +404,6 @@ forbidden_modules = ["app.repositories", "app.models"]
 # the transitive chain api -> services -> repositories is the intended shape.
 allow_indirect_imports = true
 
-# §5, §12: core never imports features; features never import each other.
-# Declared now so a later feature cannot quietly couple.
-[[tool.importlinter.contracts]]
-name = "Core does not import features"
-type = "forbidden"
-source_modules = ["app.core"]
-forbidden_modules = ["app.features"]
-
 # §5: repositories are the only code that touches SQL, so only services (and
 # other repositories) may import them.
 [[tool.importlinter.contracts]]

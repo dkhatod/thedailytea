@@ -1,6 +1,6 @@
 # PostgreSQL design review: twenty years of material, one morning paper
 
-**Proposal, not DDL.** Read [product boundaries](product-architecture.md) for intent, [data model](data-model.md) and [generated schema](schema.md) for today, and [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md) for the ownership alternatives. Names below describe candidate relations, not new APIs or a mandate to create every table. Keep the existing `profile` term for a paper in SQL examples.
+**Proposal, not DDL.** Read [product boundaries](product-architecture.md) for intent, [data model](data-model.md) and [generated schema](schema.md) for today, and [PostgreSQL architecture](postgres-architecture.md) for the ownership alternatives. Names below describe candidate relations, not new APIs or a mandate to create every table. Keep the existing `profile` term for a paper in SQL examples.
 
 For physical choices, alternatives and an executable integrity check, see [PostgreSQL architecture](postgres-architecture.md). For a repository change, [choose one implementation slice](postgres-implementation-brief.md#choose-the-slice).
 
@@ -12,7 +12,7 @@ The reader should be able to open the original page, find the exact clipping and
 
 ## Adding a capability
 
-Start with the reader’s question. [ADR-0188](adr/0188-preserve-evidence-at-the-decision-boundary.md) proposes a modular application, not a service per noun. One module writes each fact. Other modules use its typed commands or read contracts; owner-scoped SQL can still join across them. Put the transaction around the promise, not around each repository call. The names below describe responsibilities, not a required directory tree.
+Start with the reader’s question. This design proposes a modular application, not a service per noun. One module writes each fact. Other modules use its typed commands or read contracts; owner-scoped SQL can still join across them. Put the transaction around the promise, not around each repository call. The names below describe responsibilities, not a required directory tree.
 
 | Owner | Question it answers | What it must not decide |
 |---|---|---|
@@ -153,7 +153,7 @@ Use relational constraints for identity, authorization, ordering and frequent pr
 - **Agents and watches, later:** represent standing instructions separately from scoped authority, executions, evidence and idempotent actions. Bind the instruction revision, actor, resource scope, expiry, budget and approval requirement. Recheck permissions before effects, including retried execution; a retrieved page grants none. Use existing services, not raw SQL. A price watch needs dated, expiring offer evidence, not columns on every article. Keep expensive providers optional, user-managed and outside the pure ranker. Test a revoked task queued before revocation.
 - **Sharing and sync, later:** separate access grants from frozen share contents. Verify expiry and revocation without exposing private joins. A live board is not a shared snapshot. Removing an external representation must not silently erase the original. Introduce these relations only with reviewed consumers.
 
-Before any cross-account reuse, retain enough per-response evidence to check [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md): reviewed route, credential and personalization status, rights basis and validity for this input and derivative. A plugin’s public default is not evidence. Unknown stays account-local; external processing requires separate permission.
+Before any cross-account reuse, retain enough per-response evidence to check the [proposed reuse boundaries](postgres-architecture.md): reviewed route, credential and personalization status, rights basis and validity for this input and derivative. A plugin’s public default is not evidence. Unknown stays account-local; external processing requires separate permission.
 
 ## Qualification and adoption
 

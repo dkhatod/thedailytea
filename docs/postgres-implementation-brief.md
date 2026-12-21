@@ -4,7 +4,7 @@
 
 **Goal:** Deliver the [PostgreSQL target](postgres-architecture.md) incrementally when a feature needs it. Pick **one** relevant slice below. This is a reusable brief, not an instruction to implement the backlog, edit a shared checklist or replace a working path opportunistically.
 
-**Architecture:** One writer per fact in a modular application. Services coordinate transactions, repositories own scoped SQL, plugins use the SDK. [Evidence stays with the decision](adr/0188-preserve-evidence-at-the-decision-boundary.md); [reuse confers no rights](adr/0187-a-private-garden-with-reusable-public-work.md). Both ADRs are proposed. Current contracts win until a reviewed change lands.
+**Architecture:** One writer per fact in a modular application. Services coordinate transactions, repositories own scoped SQL, plugins use the SDK. Evidence stays with the decision; reuse confers no rights. Both are proposals. Current contracts win until a reviewed change lands.
 
 **Stack:** PostgreSQL 17, SQLAlchemy, Alembic, FastAPI behind SvelteKit. No new runtime service, extension or framework is implied.
 

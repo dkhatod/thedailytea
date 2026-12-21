@@ -10,7 +10,7 @@ Give the reader their papers and a way to open the edition they want. A cover an
 
 ## Source-management migration
 
-Manage follows in the chosen newspaper ([ADR-0140](adr/0140-sources-belong-to-a-paper.md)). When a paper is available, the [compatibility route](../frontend/src/routes/sources/+page.server.ts) forwards `/sources` to its paper and preserves the query. A shared handler does not imply a shared subscription. See [Paper Settings](product-architecture.md#paper-settings-decisions-under-pressure).
+Manage follows in the chosen newspaper. When a paper is available, the [compatibility route](../frontend/src/routes/sources/+page.server.ts) forwards `/sources` to its paper and preserves the query. A shared handler does not imply a shared subscription. See [Paper Settings](product-architecture.md#paper-settings-decisions-under-pressure).
 
 ## Weather and privacy
 

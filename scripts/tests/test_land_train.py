@@ -1,7 +1,7 @@
 """The train bites: k branches merge into one tree, one suite at the tip, refusal on every doubt.
 
-Two clean branches land with the receipt alone; a refused verdict, conflict, moved remote, red
-suite or stray file never pushes. Commands are injected so no test runs the real suite.
+Two clean branches land with the suite receipt ignored in `.cache/land`; a refused verdict,
+conflict, moved remote, red suite or stray file never pushes. Commands are injected.
 """
 
 from __future__ import annotations
@@ -191,7 +191,7 @@ def _train(root: Path, lanes: list[str], rec: Recorder, tmp_path: Path, **over: 
     )
 
 
-def test_two_clean_branches_land_with_one_suite_and_the_receipt_alone(
+def test_two_clean_branches_land_with_one_suite_and_the_receipt_ignored(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -210,9 +210,9 @@ def test_two_clean_branches_land_with_one_suite_and_the_receipt_alone(
     assert (tree / "a.py").read_text() == "VALUE = 2\n"
     assert (tree / "b.py").read_text() == "VALUE = 3\n"
     assert _git(tree, "rev-list", "--merges", "--count", f"{floor}..HEAD").strip() == "2"
-    assert _git(tree, "log", "-1", "--name-only", "--pretty=format:", "HEAD").split() == [
-        land_check.RECEIPT
-    ], "the receipt commit carries the receipt alone"
+    assert land_check.RECEIPT not in _git(tree, "ls-files"), "the receipt is never tracked"
+    assert _try_git(tree, "check-ignore", "-q", land_check.RECEIPT) == 0
+    assert _git(tree, "status", "--porcelain").strip() == "", "the train leaves a clean tree"
     receipt = json.loads((tree / land_check.RECEIPT).read_text())
     assert receipt["digest"] == land_check.tree_digest(tree)
     tip = _git(tree, "rev-parse", "HEAD").strip()
@@ -419,7 +419,7 @@ def test_a_red_suite_writes_no_receipt_and_pushes_nothing(
     assert "suite" in capsys.readouterr().out
 
 
-def test_a_stray_file_beside_the_receipt_refuses_the_receipt_commit(
+def test_a_stray_file_beside_the_receipt_refuses_the_push(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -492,7 +492,7 @@ def test_a_train_of_one_behaves_like_the_single_lander(tmp_path: Path) -> None:
     assert _remote(root) == _git(tree, "rev-parse", "HEAD").strip()
 
 
-def test_the_cli_suite_cmd_seam_runs_once_and_lands_the_receipt_alone(
+def test_the_cli_suite_cmd_seam_runs_once_and_leaves_the_receipt_ignored(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -540,9 +540,9 @@ def test_the_cli_suite_cmd_seam_runs_once_and_lands_the_receipt_alone(
             if line.startswith("land-train: train tree ")
         )
     )
-    assert _git(tree, "log", "-1", "--name-only", "--pretty=format:", "HEAD").split() == [
-        land_check.RECEIPT
-    ]
+    assert land_check.RECEIPT not in _git(tree, "ls-files")
+    assert _try_git(tree, "check-ignore", "-q", land_check.RECEIPT) == 0
+    assert _git(tree, "status", "--porcelain").strip() == ""
 
 
 def _make_dry(*args: str) -> str:

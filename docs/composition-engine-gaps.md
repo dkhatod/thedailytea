@@ -116,8 +116,8 @@ shrinking screens, and the judge did not prefer the page. The shipped Watching w
 refused (`contracts/shots.py:197-210`). The mask/cut-out vocabulary is built
 (`contracts/page_draw.py:160-200`, ADR-0122) and delivered (`services/cutouts.py`, ADR-0125), but **no
 shipping style block draws a mask or a cut-out clip**: `grep -c 'mask\|cutout'
-backend/app/curated/styles/magazine/blocks.json` is 0. [ADR-0114](adr/0114-a-count-band-holds-several-forms.md)
-§Consequences already says such forms "stay in the style with unmet needs".
+backend/app/curated/styles/magazine/blocks.json` is 0. Such forms "stay in the style with unmet
+needs".
 
 **Seam.** A mask that holds print size (the foundation the break-out needs), then the break-out as a
 form row with its needs stated. The 0.25 experiment has **no ADR and no shipped record**; the 0.4 row

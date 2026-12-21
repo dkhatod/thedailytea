@@ -964,7 +964,7 @@ walls-refresh:
 # land-suite` is an optional/manual whole Python truth run (every pytest root in
 # `land_suite_config.SUITE_PATHS`) on a clean tree in parallel (`-n auto --dist loadfile -p
 # no:randomly`; `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2),
-# writing `evidence/suite_green.json` `{digest, sha, scope, passed, failed, skipped, xfail,
+# writing `.cache/land/suite_green.json` `{digest, sha, scope, passed, failed, skipped, xfail,
 # corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the
 # receipt); it is not a landing obligation and no local floor or push/PR CI reads or requires the
 # receipt (verify.yml's land-suite job is workflow_dispatch-only). No check re-reads it and
@@ -986,7 +986,7 @@ land-corpus:
 # fresh `origin/land/final5` (fetched first) in its own worktree, refuses the whole train on any
 # lane's missing or blocked review verdict, resolves derived-only conflicts mechanically and
 # re-derives, stops on any other conflict naming the lane and files, then runs the suite once
-# at the tip, commits the receipt alone, runs `land-check` + `tip-audit --require-tip` and
+# at the tip, leaves its receipt ignored in `.cache/land/`, runs `land-check` + `tip-audit --require-tip` and
 # pushes fast-forward into `land/final5`. `ARGS=--dry-run` prints the plan and changes nothing.
 # Intermediate merge commits carry no green receipt (the suite runs once at the tip; tip-audit
 # reads HEAD only). `BASE=<sha>` is the floor; without it the recipe hands no base and the

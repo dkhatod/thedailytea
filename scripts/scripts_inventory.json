@@ -2096,7 +2096,7 @@
     "land_train": {
       "role": "gate",
       "owner": "landing",
-      "lines": 674,
+      "lines": 665,
       "callers": {
         "make": [
           "land-train"
@@ -4499,7 +4499,9 @@
           "scripts/tests/test_verdict_end_to_end.py",
           "scripts/tests/test_verdict_sources.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/development-setup.md"
+        ],
         "ci": []
       },
       "selftest": [

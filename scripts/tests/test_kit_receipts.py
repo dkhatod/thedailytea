@@ -1,9 +1,9 @@
 """Every kit verb the trial measures leaves a receipt line, or adoption is an attestation.
 
 Measured before this file: `receipts.jsonl` held **92 rows** and **0** of them named `make quick`,
-`make selftest`, `make lane-start`, `make law-check`, `make log-lint`, `make harness-docs` or
-`make lanes CLAIM=`. The recorder works (`cap_mb` in 92 of 92) and never saw a kit verb, so the
-owner's question -- *are agents using the toolbelt, when they need to* -- was read by hand.
+`make selftest` or `make lanes CLAIM=`. The recorder works (`cap_mb` in 92 of 92) and never
+saw a kit verb, so the owner's question -- *are agents using the toolbelt, when they need to* --
+was read by hand.
 
 Two halves, because one is cheap and the other is minutes:
 
@@ -40,20 +40,17 @@ from harness.core import (  # noqa: E402 - after REPO  # pyrefly: ignore[missing
     proc,
 )
 
-#: The kit verbs this file insists on, as the Makefile spells them.
+#: The guarded verbs this file insists on, as the Makefile spells them.
 #:
-#: Seven are the kit the trial scores. `verify-fast` is the eighth and a different kind of thing: it
-#: is the gate, and until it was guarded `make verify-fast` left three run dirs in the lake and
-#: **0** rows in `receipts.jsonl` — so the census read the gate as "no repo tool ran". A gate run is
-#: a repo tool run, and the row is the only record a lane leaves when it fixes something without an
-#: agent.
+#: Each is a target that intentionally records a receipt through `KIT_GUARD`: the fast gate
+#: (`quick`), the instrument checks (`selftest`, `parameter-proofs`, `search-selftest`), the lane
+#: helper (`lanes`) and the gate itself (`verify-fast`). `test_kit_wiring.py` pins the same parsed
+#: set by name.
 KIT = (
     "quick",
     "selftest",
-    "lane-start",
-    "law-check",
-    "log-lint",
-    "harness-docs",
+    "parameter-proofs",
+    "search-selftest",
     "lanes",
     "verify-fast",
 )
@@ -457,14 +454,14 @@ def test_a_name_the_app_reads_outside_the_scanned_dirs_is_popped(tmp_path: Path)
 
 
 def test_a_target_that_is_not_a_kit_verb_does_not_pay_for_the_guard() -> None:
-    """No blanket: `make verdict` reads a lake, it does not measure a run.
+    """No blanket: `make verdict` reads a lake; it is not a measured kit run.
 
     Wrapping every recipe would put a capacity slot and a guarded second in front of commands that
     answer in milliseconds -- the guard is a decision per target, and this asserts it stayed one.
     """
     found = recipes()
     assert "$(KIT_GUARD)" not in found["verdict"], found["verdict"]
-    assert "$(KIT_GUARD)" not in found["reds"], found["reds"]
+    assert "$(KIT_GUARD)" not in found["land-check"], found["land-check"]
 
 
 # --- 2. the row --------------------------------------------------------------

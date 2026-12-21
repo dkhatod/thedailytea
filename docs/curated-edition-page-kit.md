@@ -174,7 +174,7 @@ The native form of something that is not an article.
 - **Rules:** one note for each reason. A note prints with its own feature only. Notes are numbered 1 to N through the edition in page order. A note sits in a side space or after the item. It never sits between a title, a deck, a picture and the text they belong to. The cover has none.
 
 ### rundown
-- **Needs:** every eligible residual item not placed in the body (including a promoted gap band), one individually distinguishable, openable row per item. The Coming up items print in the end panel, not here. Residual membership and promotion ownership are [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)’s; this block owns the drawing.
+- **Needs:** every eligible residual item not placed in the body (including a promoted gap band), one individually distinguishable, openable row per item. The Coming up items print in the end panel, not here. Residual membership and promotion ownership belong to [More and the close](composition-engine.md#11-more-and-the-close); this block owns the drawing.
 - **Order:** `The rundown` and `N more items` in the page head; then each group that has items: its name and `N items`; then one row for each item. A source heading groups rows and never replaces them with a count.
 - **A row:** the title at the body size on the left; the creator in meta text directly under the title, at the left; the length or the date right-aligned on the title's line. Six pixels or more between its text and the rules above and below. No deck. No kind label.
 - **A row, as built:** the title alone on the first line; the creator at the left and the length at the right on the second. A title then never breaks after every word.

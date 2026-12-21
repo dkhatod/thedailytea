@@ -13,7 +13,7 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
 
 ## 1. Testing
 
-- Test evidence without rerunning suites: [testing-visibility.md](testing-visibility.md) — query the lake (`observe report|digest|brief|affected|sql`) first.
+- Test evidence without rerunning suites: query the lake (`observe report|digest|brief|affected|sql`) first.
 
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
@@ -32,13 +32,13 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   stages (HEAD-stamp signal, owner tests, parity trio, `check_sizes --changed`, static delta,
   comment pins, pins re-derived, `tip-audit --require-tip`, corpus-quality), one line each.
   The base is the last landed land-suite receipt, or the PR base / push `before` sha fallback
-  ([floor base](harness/LANDING.md#what-a-land-check-run-compares-against)). `COMPARE_BASE` is the seam
+  (`scripts/land_floor.py`). `COMPARE_BASE` is the seam
   gate's own expression: the PR base sha for `pull_request`, the push's `before` sha for pushes
   (a new-branch `before` = `0000…` is refused exit 2 NOT MEASURED, never guessed; a force-push's
   old `before` may be absent from a fetch-depth: 0 checkout, which fetches refs and not
   unreachable objects, so it refuses too). On a pull request the `backend` job checks out the
   head commit (`ref: github.event.pull_request.head.sha || github.sha`), not GitHub's merge
-  commit, so the floor tests the tree the author committed and the committed
+  commit, so the floor tests the tree the author committed and the local
   `.cache/land/suite_green.json` receipt stays valid when the base moves; pushes keep
   `github.sha`; `land-suite` re-earns the receipt on the pushed merge candidate. `verify.yml`
   spells no `ruff`/`pyrefly`/`check_sizes`/`tip-audit` step: the floor owns them and
@@ -114,9 +114,8 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `uv sync` in the worktree before the first test: `uv run` there builds its own `.venv`, while
   the main checkout's editable install points at the main tree — a worktree that borrows it
   silently derives 0 routes from `load_app()` and fails four route tests that are not broken.
-- **Where the full Playwright suite runs.** The full verification is nightly's (16 Dec
-  [ruling](testing-visibility.md#2b-one-block-that-answers-should-i-merge-this-change-make-verdict)),
-  with `make verify-full` as its local equivalent. On CI, pushes and PRs run only the cases
+- **Where the full Playwright suite runs.** The full verification is nightly's, with
+  `make verify-full` as its local equivalent. On CI, pushes and PRs run only the cases
   tagged `@smoke` (one flow per surface, ten today) in the `e2e` job of `verify.yml`, for a
   fail-fast signal; `nightly.yml` runs the whole CI-eligible suite on `main` every night, and
   on demand. A nightly failure is a report, not a merge gate.

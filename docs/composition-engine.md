@@ -14,18 +14,15 @@ The design lives in [`curated-edition-design.md`](curated-edition-design.md) and
 code do now**.
 
 One engine composes a paper. `backend/app/curated/` composes it as **one page plan per frame**, drawn
-by the reader ([ADR-0088](adr/0088-the-curated-engine.md),
-[ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)). The older `backend/app/composition/`
-pipeline and the legacy engine are deleted together with their stored editions
-([ADR-0088 amendment 38](adr/0088-amendment-38-the-legacy-engine-is-deleted.md)); there is no second
-engine and no stored edition the reader cannot render.
+by the reader. The older `backend/app/composition/` pipeline and the legacy engine are deleted
+together with their stored editions; there is no second engine and no stored edition the reader
+cannot render.
 
 ## The one law
 
 > The material offers; the layout asks; one negotiation chooses by measured fit. When nothing fits,
 > the layout changes, never the material by force. Every choice states `{kind, code, params}` and
 > names its parameter.
-> — [ADR-0121](adr/0121-the-page-negotiates-with-its-material.md)
 
 Three consequences hold everywhere below:
 
@@ -241,7 +238,7 @@ end mark. The authority is the printed body (`PrintedBody`), not the builder's r
 
 `fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/pages/page_end.py:213`):
 **a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/pages/page_end_hole.py`
-owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)):
+owns that predicate so the ladder is not written twice:
 a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
 flowing family (`body`, `tail` — a breather's quote or a rundown row re-uses a story without continuing
 its run), and it keeps at least the shape's `band_min_share` of its foot; its ink is measured including
@@ -266,7 +263,7 @@ naming the fact that decided it.
 
 ## 11. More and the close
 
-Governing contract for #129: [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)
+Governing contract for #129
 (owner final ballot, 20 December 2026). In each frame every eligible new item has exactly one
 primary home — the selected body, including a promoted band, or More. More is the unbounded,
 measured residual, not a duplicate-all index or a cap-limited choice; continuations,
