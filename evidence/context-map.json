@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 724,
+    "documents": 726,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 407
+      "other": 409
     },
-    "orphan_bytes": 5389347,
-    "orphan_docs": 578,
+    "orphan_bytes": 5405837,
+    "orphan_docs": 580,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1107,6 +1107,7 @@
       "evidence/worklogs/lanes/page-png-picture-fetch-1.md",
       "evidence/worklogs/lanes/pending-lanes-path-1-pass2.md",
       "evidence/worklogs/lanes/pending-lanes-path-1.md",
+      "evidence/worklogs/lanes/perf-edition-open-1.md",
       "evidence/worklogs/lanes/perf-home-1.md",
       "evidence/worklogs/lanes/perf-loop-a-stages-pass2.md",
       "evidence/worklogs/lanes/perf-loop-a-stages-pass3.md",
@@ -1115,6 +1116,7 @@
       "evidence/worklogs/lanes/perf-loop-b-bench-pass2.md",
       "evidence/worklogs/lanes/perf-loop-b-bench-pass3.md",
       "evidence/worklogs/lanes/perf-loop-b-bench.md",
+      "evidence/worklogs/lanes/perf-pictures-1.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
       "evidence/worklogs/lanes/pr-base-fallback-fit-1.md",
