@@ -21,12 +21,20 @@ serves a cache hit without it.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+
+from app.services.picture_bytes_store import remember_origin as _remember_origin
+from app.services.picture_bytes_store import stored_origin as _stored_origin
+from app.services.picture_sources import MAX_FETCH_BYTES as MAX_FETCH_BYTES
+from app.services.picture_sources import PictureUnavailable as PictureUnavailable
+from app.services.picture_sources import _derived as _derived
+from app.services.picture_sources import _fetch as _fetch
 
 #: The widths the paper draws at: a phone at 2x, a page at 1x, a page at 2x.
 WIDTHS: tuple[int, ...] = (480, 960, 1440)
@@ -155,18 +163,6 @@ def resize(body: bytes, width: int) -> bytes:
         return out.getvalue()
 
 
-#: What one fetch of a picture may cost: the fetch layer's own cap, tightened for images.
-MAX_FETCH_BYTES = 3 * 1024 * 1024
-
-
-class PictureUnavailable(Exception):
-    """The picture cannot be served: a refused destination, not an image, over the cap.
-
-    The route answers 404 for it, the same answer as an item that does not hold the url, so a
-    caller learns nothing about what exists behind another reader's account (ADR-0090 §6).
-    """
-
-
 async def served(
     *,
     cache: Cache,
@@ -189,9 +185,14 @@ async def served(
     cached = cache.read(url, snapped)
     if cached is not None:
         return cached
-    body = _derived(url) or await _fetch(url)
+    body = _derived(url)
+    if body is None:
+        body = await asyncio.to_thread(_stored_origin, url)
+        if body is None:
+            body = await _fetch(url)
+            await asyncio.to_thread(_remember_origin, url, body)
     try:
-        resized = resize(body, snapped)
+        resized = await asyncio.to_thread(resize, body, snapped)
     except Exception as error:  # Pillow raises a variety; a broken image is one answer.
         raise PictureUnavailable("not a decodable image") from error
     cache.write(url, snapped, resized)
@@ -232,39 +233,3 @@ async def served_for(
         url=url,
         width=width,
     )
-
-
-def _derived(url: str) -> bytes | None:
-    """The stored derived plate for this address, when one exists: the bytes the page wants.
-
-    An enlarged or cropped plate is made once at ingest and stored beside the served cache
-    (`services/derived_pictures.py`). Serving it is the whole point: the original is 460 px, and a
-    reader asking for 1600 would otherwise get an upscaled copy of a small file, or a re-enlargement
-    per view.
-    """
-    from app.services.derived_pictures import TRANSFORMS, Store
-
-    store = Store.at()
-    for transform in TRANSFORMS:
-        found = store.read(url, transform)
-        if found is not None:
-            return found
-    return None
-
-
-async def _fetch(url: str) -> bytes:
-    """The original bytes, through the fetch layer's guard: one client, one picture."""
-    from app.fetch import BlockedDestinationError, ResponseTooLargeError, build_client
-
-    try:
-        async with build_client(max_bytes=MAX_FETCH_BYTES) as http:
-            response = await http.get(url)
-    except (BlockedDestinationError, ResponseTooLargeError) as error:
-        raise PictureUnavailable(str(error)) from error
-    except Exception as error:  # a timeout, a refused connection, a bad certificate
-        raise PictureUnavailable("the picture could not be fetched") from error
-    if response.status_code >= 400:
-        raise PictureUnavailable(f"the source answered {response.status_code}")
-    if not response.headers.get("content-type", "").startswith("image/"):
-        raise PictureUnavailable("the source did not answer an image")
-    return response.content

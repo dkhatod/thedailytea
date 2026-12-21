@@ -285,6 +285,14 @@ Rules, each one a test (measured on the 16-source dev pool, `records/studies/vis
   attempts max); success is terminal. `owed_rows` skips a key inside its clock or out of attempts.
 - **The reader sees the debt.** `GET /v1/editions/{id}` carries `owed_pictures`: distinct pictures
   the edition's plan prints that still have no measured facts at the current version.
+- **A measured picture serves its first view with the origin down.** `_remember_facts` keeps the
+  original bytes it already read in the disposable `DERIVED_PICTURE_DIR/picture-bytes` store
+  (`PictureBytesStore`, keyed by address sha256 with a sha256 sidecar, capped by
+  `PICTURE_BYTES_MAX_BYTES`, default 512 MB, oldest-first eviction). `served` reads, verifies and
+  resizes stored bytes off the event loop before it asks the source host, and stores bytes it
+  fetches on a cold miss; the item scope check still runs first, and a measurement disk failure
+  only costs a refetch. The digest proves the on-disk file, not upstream freshness: stored bytes
+  can outlive an upstream content change until evicted.
 
 To see it: `make pictures-probe` on a scratch pool seeded by
 `records/studies/data/visuals-10x-2026-12-17/seed.py`; it refuses the dev `dailytea` database and

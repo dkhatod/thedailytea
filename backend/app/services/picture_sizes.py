@@ -30,7 +30,6 @@ Rules, and each one is a test:
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -44,6 +43,7 @@ from app.curated.contracts.picture_facts import (
     facts_for,
 )
 from app.curated.facts.pictures import size_in_url
+from app.services.picture_bytes_store import remember_facts as _remember_facts  # noqa: F401
 from app.services.picture_decode import measure_body as measure_body
 from app.services.picture_headers import (  # noqa: F401 - the header tools are re-exported
     MAX_CONCURRENT,
@@ -237,25 +237,6 @@ async def _measured(
     return measure_body(
         picture, read.body or b"", url=url, form_url=form_url, passes=passes, lead=lead
     )
-
-
-def _remember_facts(facts: dict[str, Any], url: str | None, body: bytes) -> None:
-    """Record this address's facts so a row that never measured them can still print (§ADR-0127).
-
-    A derived store is disposable: a disk that refuses the write costs a re-measure, never the
-    run, so this never raises. The digest states which bytes the facts are about, so a file that
-    changed at the same address is recognisable as stale instead of silently wrong.
-    """
-    from app.services.picture_facts_store import PictureFactsStore
-
-    if not url:
-        return
-    try:
-        PictureFactsStore.at().write(
-            url, facts, content_digest=hashlib.sha256(body).hexdigest() if body else None
-        )
-    except OSError as error:  # a full or read-only disk is not a picture's problem
-        logger.warning("picture facts not stored: %s", type(error).__name__)
 
 
 def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
