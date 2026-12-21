@@ -4037,7 +4037,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "reds": {
       "role": "view",
