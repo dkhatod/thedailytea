@@ -6,11 +6,30 @@ sat at its recorded line budget: one seam, imported as `rederive_docs._step`.
 
 from __future__ import annotations
 
+import atexit
+import os
+import shutil
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
 from harness.core import proc  # pyrefly: ignore[missing-import]
+
+
+def pass_cache() -> None:
+    """Give this pass's children one shared scan cache (`reachable.judged`, fingerprint-keyed).
+
+    A rederive pass runs six writer processes, then census, then reachability in the parent; three
+    of them judge the same tree with the same inputs. One env directory lets each result be computed
+    once and reused while the content stat/HEAD fingerprint is unchanged (any edit, commit or
+    generator write is a new key). No file survives this process: atexit removes the directory.
+    """
+    if os.environ.get("TDT_PASS_CACHE_DIR"):
+        return
+    directory = tempfile.mkdtemp(prefix="tdt-rederive-pass-")
+    os.environ["TDT_PASS_CACHE_DIR"] = directory
+    atexit.register(shutil.rmtree, directory, True)
 
 
 def step(
@@ -22,6 +41,7 @@ def step(
     flags: tuple[str, ...] = (),
 ) -> int:
     """`--check` first, `--write` on drift, then `--check`; `flags` reach all three."""
+    pass_cache()
     checked = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
     if checked.code == 0:
         say(name, f"{', '.join(paths)} unchanged (--check green)")

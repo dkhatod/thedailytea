@@ -44,7 +44,9 @@ this tree: 1.6 s including `uv run`, 1.4 s of it parsing 557 files (288 judged m
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -87,10 +89,74 @@ def inspect(root: Path | None = None) -> list[Verdict]:
     return judged(root)[0]
 
 
+#: Directories no judged input lives under; a fingerprint walk skips them.
+_STAMP_SKIP = frozenset(
+    {".git", ".venv", "node_modules", "__pycache__", ".cache", "harness-local", ".pytest_cache"}
+)
+
+
+def _pass_cache_path(base: Path, entry_targets: Iterable[str] | None) -> Path | None:
+    """File for a judged result shared inside one pass (env `TDT_PASS_CACHE_DIR`), else None.
+
+    The key hashes the tree's path/size/mtime stats and HEAD: any edit, commit or generator write
+    changes it, so a cached verdict from before the write is never returned. A pass sets the env
+    var for its child stages; without it (every other caller) this is a no-op and nothing is cached.
+    """
+    directory = os.environ.get("TDT_PASS_CACHE_DIR")
+    if not directory:
+        return None
+    from harness.core import proc  # pyrefly: ignore[missing-import] - the one subprocess seam
+
+    digest = hashlib.sha256()
+    for dirpath, dirs, files in os.walk(base):
+        dirs[:] = sorted(name for name in dirs if name not in _STAMP_SKIP)
+        for name in sorted(files):
+            path = os.path.join(dirpath, name)
+            try:
+                stat = os.stat(path)
+            except OSError:
+                continue
+            rel = os.path.relpath(path, base)
+            digest.update(f"{rel}|{stat.st_size}|{stat.st_mtime_ns}\n".encode())
+    head = proc.run(("git", "rev-parse", "--short=9", "HEAD"), cwd=base, timeout=15)
+    entry = "" if entry_targets is None else "\n".join(sorted(entry_targets))
+    digest.update(f"head={head.stdout.strip() if head.code == 0 else ''}\nentry={entry}".encode())
+    return Path(directory) / f"judged-{digest.hexdigest()[:32]}.json"
+
+
 def judged(
     root: Path | None = None, entry_targets: Iterable[str] | None = None
 ) -> tuple[list[Verdict], set[str]]:
     """Every module's verdict, and the set of modules a live root reaches (tests included)."""
+    base = root if root is not None else ROOT
+    cache = _pass_cache_path(base, entry_targets)
+    if cache is not None and cache.is_file():
+        try:
+            saved = json.loads(cache.read_text(encoding="utf-8"))
+            verdicts = [
+                Verdict(str(row["module"]), str(row["state"]), str(row["reason"]))
+                for row in saved["verdicts"]
+            ]
+            return verdicts, set(saved["live"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    verdicts, live = _judged(base, entry_targets)
+    if cache is not None:
+        try:
+            rows = [{"module": v.module, "state": v.state, "reason": v.reason} for v in verdicts]
+            body = {"verdicts": rows, "live": sorted(live)}
+            scratch = cache.with_name(f"{cache.name}.{os.getpid()}.tmp")
+            scratch.write_text(json.dumps(body), encoding="utf-8")
+            os.replace(scratch, cache)
+        except OSError:
+            pass
+    return verdicts, live
+
+
+def _judged(
+    root: Path | None = None, entry_targets: Iterable[str] | None = None
+) -> tuple[list[Verdict], set[str]]:
+    """The uncached judgement; `judged` adds the optional pass-scoped cache around it."""
     """Every module, judged. The one function `make reachable` and the guard both call.
 
     Two closures over one edge set, because the three states are two questions: *is a gate or a job
