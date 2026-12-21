@@ -4542,7 +4542,7 @@
         "state": "live",
         "via": "argv from backend/tests/test_setup.py"
       },
-      "last_change": "2026-10-21"
+      "last_change": "2026-12-21"
     },
     "showcase_png": {
       "role": "probe",
@@ -5840,7 +5840,7 @@
     "worktree_provision": {
       "role": "library",
       "owner": "landing",
-      "lines": 92,
+      "lines": 91,
       "callers": {
         "make": [],
         "scripts": [
@@ -5848,7 +5848,8 @@
           "scripts/verify_commit.py"
         ],
         "tests": [
-          "scripts/tests/test_land_train_tree.py"
+          "scripts/tests/test_land_train_tree.py",
+          "scripts/tests/test_setup_readiness.py"
         ],
         "docs": [
           "docs/harness/HOWTO-tooling.md"
@@ -5861,7 +5862,7 @@
         "state": "live",
         "via": "import from scripts/verify_commit.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-21"
     },
     "worktree_prune": {
       "role": null,

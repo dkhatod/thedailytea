@@ -1508,5 +1508,5 @@
   "scripts/verify_commit.py": 564,
   "scripts/verify_stages.py": 147,
   "scripts/verify_tally.py": 572,
-  "scripts/worktree_provision.py": 92
+  "scripts/worktree_provision.py": 91
 }
