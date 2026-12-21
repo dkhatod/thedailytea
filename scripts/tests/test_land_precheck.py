@@ -516,7 +516,7 @@ def test_the_precheck_report_passes_its_three_obligation_rows(
     out = capsys.readouterr().out
     for row_id in _OBLIGATION_ROW.values():
         assert f"land-precheck: obligation {row_id} · PASSED" in out
-    assert "land-precheck: obligations — 3 PASSED, 0 FAILED, 20 UNKNOWN" in out
+    assert "land-precheck: obligations — 3 PASSED, 0 FAILED, 16 UNKNOWN" in out
     assert "land-precheck: green — 7 of 7" in out
 
 

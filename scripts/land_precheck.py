@@ -33,8 +33,8 @@ and the pins stage is `land_check.pins` in its `pins_only` mode. A precheck that
 files would disagree with the gate that runs after it and the disagreement would be the expensive
 part.
 
-**It is a precheck, never a gate.** `make land-check` and `make land-suite` (clean tree, receipt)
-are unchanged and remain the receipt gates; nothing here relaxes them, and `land_check.py`'s
+**It is a precheck, never a gate.** `make land-check` and `make verify-changed` are the landing
+gates; `make land-suite` stays optional/manual truth. Nothing here relaxes them, and `land_check.py`'s
 step caps (900 s default, 1200 s owner-tests) are untouched. What this cannot see, by
 construction: the walls and the report page
 (the commit-pinned steps of `rederive` — a merged tree's stamps are the lander's next step), the
@@ -370,7 +370,7 @@ def run_precheck(base: str | None, root: Path = ROOT, run: Runner = proc.run) ->
     tail = f", {skipped} skipped" if skipped else ""
     print(
         f"land-precheck: green — {len(rows)} of {len(rows)} stage(s) green against "
-        f"{resolved[:9]} in {took:.1f} s{tail}; `make land-suite` is still the receipt gate"
+        f"{resolved[:9]} in {took:.1f} s{tail}; `make verify-changed` is the landing gate"
     )
     return 0
 
