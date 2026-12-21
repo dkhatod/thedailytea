@@ -272,17 +272,13 @@ def test_run_health(conn):
 
 def test_verify_workflow_wiring():
     text = (ROOT / ".github/workflows/verify.yml").read_text()
-    # RP0: both real pytest gate runs are observed, rc captured for the final gate.
-    assert (
-        "observe run ci-backend -- uv run pytest backend/tests harness/tests"
-        ' -x -q -m "not slow"' in text
-    )
-    slow_wrap = (
-        "observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow"
-    )
-    assert slow_wrap in text
-    assert "CI_BACKEND_FAST_RC" in text and "CI_BACKEND_SLOW_RC" in text
-    assert 'exit "$gate_rc"' in text
+    # Option A: the duplicate backend fast/slow suites and their deferred
+    # verdict are gone; the floor's owner-tests (verify-changed) is the
+    # per-change gate and carries the observed diff-scoped run.
+    assert "make land-check BASE=" in text
+    assert "make land-suite" in text
+    assert "observe run ci-backend" not in text
+    assert "CI_BACKEND_FAST_RC" not in text and "CI_BACKEND_SLOW_RC" not in text
     # Artifact upload runs even on failure, with retention.
     assert "actions/upload-artifact@" in text
     assert "retention-days: 14" in text
@@ -297,13 +293,12 @@ def test_verify_workflow_wiring():
     top_permissions = head.split("\npermissions:", 1)[1].split("\nenv:", 1)[0]
     assert "pull-requests:" not in top_permissions  # top level stays read-only
     backend = tail.split("\n  frontend:", 1)[0]
+    assert "Test gate verdict (observed rc)" not in backend
     assert "pull-requests: write" in backend
     assert "pull-requests:" not in tail.split("\n  frontend:", 1)[1].split("pull-requests: read")[0]
-    # Other jobs' gate commands untouched.
+    # Other jobs' gate commands untouched; no unobserved slow suite command remains.
     assert "npm run test:e2e:smoke" in text
-    assert "uv run pytest backend/tests harness/tests -q -m slow\n" not in text.replace(
-        "observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow", ""
-    )
+    assert "pytest backend/tests harness/tests" not in backend
 
 
 def test_verify_workflow_error_budget_warn_only_step():
@@ -321,28 +316,16 @@ def test_verify_workflow_error_budget_warn_only_step():
         "run: uv run python harness/bin/observe report error-budget "
         "--strict --runs-window 20" in eb_block
     )
-    # Gate safety: the step records no rc into $GITHUB_ENV (the only channel
-    # the final gate reads), so its --strict exit 1 cannot fail the job.
+    # Warn-only: the step records no rc into $GITHUB_ENV, so its --strict
+    # exit 1 cannot fail the job.
     assert "GITHUB_ENV" not in eb_block
     assert "CI_BACKEND_FAST_RC" not in eb_block
     assert "CI_BACKEND_SLOW_RC" not in eb_block
     # Placement: after the explicit ingest (fresh lake), before the
-    # PR-comment step; the final gate still comes last.
+    # PR-comment step. No deferred backend-suite gate remains to leak into.
     assert backend.index("observe ingest") < eb_start
     assert eb_start < backend.index("observe pr-comment --post")
-    gate_start = backend.index("- name: Test gate verdict (observed rc)")
-    assert eb_start < gate_start
-    # The final gate reads only the two recorded test/observer rcs and
-    # never references the error-budget strict result.
-    gate_block = backend[gate_start:]
-    # Since 13 Dec the gate reads each rc with `printenv` and refuses a MISSING one, so the
-    # `${VAR:-0}` form this test used to demand is exactly what was removed: `:-0` made a skipped
-    # or renamed step indistinguishable from green. The property is unchanged -- both rcs are
-    # read, nothing else is.
-    assert "CI_BACKEND_FAST_RC" in gate_block and "CI_BACKEND_SLOW_RC" in gate_block
-    assert ":-0}" not in gate_block, "a missing rc must fail the gate, not default to success"
-    for leak in ("error-budget", "error_budget", "ERROR_BUDGET", "--strict"):
-        assert leak not in gate_block
+    assert "Test gate verdict (observed rc)" not in backend
 
 
 def test_digest_route_clusters_failures_by_signature(conn):

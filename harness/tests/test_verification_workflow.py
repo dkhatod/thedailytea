@@ -175,7 +175,10 @@ def test_nightly_e2e_and_verify_shapes_survive_new_jobs() -> None:
     assert "test:e2e:smoke" not in e2e
     assert "playwright install --with-deps chromium webkit" in e2e
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
-    assert "observe run ci-backend" in verify
+    # Option A: the per-change gate is verify-changed inside the landing floor; the backend job
+    # does not run the duplicate fast/slow suites.
+    assert "make land-check BASE=" in verify
+    assert "observe run ci-backend" not in verify
     assert "npm run test:e2e:smoke" in verify
     assert "make test-env-stripped" in verify
 
@@ -237,17 +240,18 @@ def test_backend_records_selector_shadow_selection_after_ingest() -> None:
 
 
 def test_selector_shadow_step_cannot_leak_into_backend_gate() -> None:
-    # The final gate reads only the recorded test/observer rcs. A selector
-    # reference there would let shadow data fail (or pass) a job it must
-    # never influence -- the error-budget warn-step pattern, pinned.
+    # Shadow measurement writes no test rc: the backend job no longer runs a
+    # duplicate fast/slow suite with a deferred gate. The observed diff-scoped
+    # run is the floor's verify-changed selection, whose exit code gates the
+    # floor directly; the shadow step cannot influence it.
+    verify = (ROOT / ".github/workflows/verify.yml").read_text()
+    assert "observe run ci-backend" not in verify
+    assert "CI_BACKEND_FAST_RC" not in verify and "CI_BACKEND_SLOW_RC" not in verify
+    assert "Test gate verdict (observed rc)" not in _verify_job("backend")
     section = _verify_job("backend")
-    gate = _step_block(section, "Test gate verdict (observed rc)")
-    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
-    assert "affected" not in executable
-    assert "selector" not in executable
-    assert "selection" not in executable
-    assert "CI_BACKEND_FAST_RC" in executable
-    assert "CI_BACKEND_SLOW_RC" in executable
+    step = _step_block(section, "Record selector shadow selection")
+    executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "GITHUB_ENV" not in executable
 
 
 def test_backend_checkout_fetches_full_history_for_selector_diff() -> None:
@@ -384,16 +388,17 @@ def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
     assert "image: postgres:17" in section
     assert "TEST_DATABASE_URL: >-" in verify
     assert "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test" in verify
-    # Placement: after the observed fast step (its rc is already
-    # captured in $GITHUB_ENV, so the drills need no capture of their
-    # own) and before the seam gate, the slow suite and the final gate,
-    # so an env-class regression dies before their minutes are spent.
-    fast_at = section.index("- name: Fast tests (backend/tests")
+    # Placement: after the landing floor (owner-tests = verify-changed) and
+    # before the seam gate, so an env-class regression dies before the rest of
+    # the job's minutes are spent. The duplicate fast/slow suite steps and
+    # their deferred verdict are gone (option A).
+    floor_at = section.index("- name: Landing floor")
     drills_at = section.index(f"- name: {DRILLS_STEP}")
     seam_at = section.index("- name: Seam gate")
-    slow_at = section.index("- name: Run slow tests")
-    gate_at = section.index("- name: Test gate verdict (observed rc)")
-    assert fast_at < drills_at < seam_at < slow_at < gate_at
+    assert floor_at < drills_at < seam_at
+    assert "Fast tests (backend/tests" not in section
+    assert "Run slow tests" not in section
+    assert "Test gate verdict (observed rc)" not in section
     # The rationale travels with the step: fallbacks the corpus-present
     # suite cannot distinguish, and D3/D5 remaining nightly/full.
     assert "cannot distinguish" in section
@@ -420,18 +425,19 @@ def test_backend_upload_includes_scrubbed_digest_bound_evidence() -> None:
     assert "native/*" not in step
 
 
-def test_backend_drills_cannot_leak_into_gate_verdict() -> None:
-    # The final gate reads only the recorded test/observer rcs. The
-    # drills step fails the job directly and writes no *_RC, so a
-    # drills reference in the gate would let it influence a verdict
-    # that must stay a pure function of the observed suites.
+def test_backend_drills_remain_direct_fail_without_a_suite_gate() -> None:
+    # Option A removes the duplicate fast/slow suites and their deferred
+    # verdict: the drills stay direct-fail and cannot be laundered through a
+    # backend test rc because no such rc or gate step exists.
     section = _verify_job("backend")
-    gate = _step_block(section, "Test gate verdict (observed rc)")
-    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
-    assert "run_drills" not in executable
-    assert "drill" not in executable.lower()
-    assert "CI_BACKEND_FAST_RC" in executable
-    assert "CI_BACKEND_SLOW_RC" in executable
+    step = _step_block(section, DRILLS_STEP)
+    executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "GITHUB_ENV" not in executable
+    assert "CI_BACKEND" not in executable
+    assert "continue-on-error" not in step
+    assert "CI_BACKEND_FAST_RC" not in section
+    assert "CI_BACKEND_SLOW_RC" not in section
+    assert "Test gate verdict (observed rc)" not in section
 
 
 ESCAPES_STEP = "Compute selector escapes (shadow)"
@@ -751,32 +757,3 @@ def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     )
     assert "continue-on-error" not in executable
     assert "NIGHTLY_COVERAGE_RC" not in executable
-
-
-FAST_STEP = "Fast tests (backend/tests, harness/tests; observed)"
-SLOW_STEP = "Run slow tests (fast tests already ran above)"
-
-
-def test_gate_names_the_step_that_was_skipped_instead_of_blaming_itself() -> None:
-    # Run 49331920870: the docs-drift step failed, so the verify-fast step never
-    # ran, so CI_BACKEND_FAST_RC was never exported -- and the always() gate
-    # reported "the gate did not run" about a step that never had the chance. The
-    # gate must still fail (a missing measurement is not a pass), but it has to
-    # say which step was skipped and that a prior step is the failure, not it.
-    section = _verify_job("backend")
-    gate = _step_block(section, "Test gate verdict (observed rc)")
-    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
-    # Both measurement steps are addressable, and the gate reads their outcomes.
-    fast = _step_block(section, FAST_STEP)
-    slow = _step_block(section, SLOW_STEP)
-    assert "id: backend-fast" in fast
-    assert "id: backend-slow" in slow
-    assert "steps.backend-fast.outcome" in gate
-    assert "steps.backend-slow.outcome" in gate
-    # The skipped case names the step and points at the prior failure.
-    assert "skipped" in executable
-    assert "a prior step failed" in executable
-    assert "Fast tests (backend/tests, harness/tests; observed)" in executable
-    # Strictness kept: a missing rc that is *not* a skip still fails the gate.
-    assert "is unset or non-numeric" in executable
-    assert 'exit "$gate_rc"' in executable

@@ -594,9 +594,12 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(
 
 def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: ScratchPool) -> None:
     with scratch_pool.case("owning") as (tree, base):
-        module = tree / "scripts" / "context_map.py"
+        # A leaf module whose owning selection is one fast file (test_land_floor.py, 4 s local):
+        # the stage's red is the failing test, not the cost of its neighbours. context_map.py
+        # selected 5 files including test_view.py (75 s local), the slowest part of this suite.
+        module = tree / "scripts" / "land_floor.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# probe: a moved module\n")
-        owner = tree / "scripts" / "tests" / "test_context_map.py"
+        owner = tree / "scripts" / "tests" / "test_land_floor.py"
         owner.write_text(
             owner.read_text(encoding="utf-8")
             + '\n\ndef test_probe_fails() -> None:\n    assert 1 == 2, "probe red"\n'
@@ -612,7 +615,11 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: Scratch
 
 def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) -> None:
     with scratch_pool.case("clean") as (tree, base):
-        module = tree / "scripts" / "context_map.py"
+        # land_floor.py is a leaf: its owning selection is test_land_floor.py (4 s local). The
+        # earlier context_map.py probe selected 5 files including test_view.py (75 s local,
+        # measured 86.6 s owning-tests / 149 s body); under CI load the body crossed
+        # pytest-timeout's 300 s, killed its xdist worker mid-file, and was rescheduled.
+        module = tree / "scripts" / "land_floor.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
         _commit(tree, "docs(pin): a comment-only change to one module")
         # The lander's order, and the order is the point: the resolution is committed first, then

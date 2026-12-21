@@ -6,19 +6,21 @@
 #                --changed`, static delta, whole-tree `check_comments.py`, pins re-derived,
 #                `tip-audit --require-tip`), plus the
 #                CI-only steps the floor does not cover: docs-drift, pip-audit, the fault drills
-#                D1/D2/D4, the seam gate, and the fast and slow pytest suites under the
-#                visibility observer against Postgres 17 (never SQLite — queue/lock/retention
-#                are Postgres-only). Slow tests run here against a service container.
-#                The fallback paths (`make tests-fe` / `make verify-fast`) are why this job
-#                also installs frontend/node_modules, Chromium and ripgrep: the floor's needs,
-#                not only the happy path's.
-#   land-suite   the floor's whole Python suite on the merge candidate (push to `land/**` only):
-#                `make land-suite` runs every pytest root (`land_suite_config.SUITE_PATHS`) on a
-#                clean tree and writes the `evidence/suite_green.json` receipt (scope = those
-#                roots) tip-audit reads. Needs Postgres + a migrated disposable test database
-#                (backend DB tests), frontend node_modules (harness vitest tests and the
-#                edition_reel page shots), Chromium (`scripts/edition_reel/tests` launch
-#                Playwright) and ripgrep (`test_check_search_truth`).
+#                D1/D2/D4, the seam gate, and the observer ingest/PR comment. The per-change
+#                test gate is `verify-changed` inside the floor (owner-tests): this job does
+#                not re-run the backend/harness fast or slow suites, because the whole Python
+#                suite has one authoritative run per landing in `land-suite` (option A, owner
+#                21 Dec 2026). The fallback paths (`make tests-fe` / `make verify-fast`) are
+#                why this job also installs frontend/node_modules, Chromium and ripgrep: the
+#                floor's needs, not only the happy path's.
+#   land-suite   the ONE authoritative whole Python suite at landing/promotion (push to
+#                `land/**` only): `make land-suite` runs every pytest root
+#                (`land_suite_config.SUITE_PATHS`) on a clean tree and writes the
+#                `evidence/suite_green.json` receipt (scope = those roots). Needs Postgres + a
+#                migrated disposable test database (backend DB tests), frontend node_modules
+#                (harness vitest tests and the edition_reel page shots), Chromium
+#                (`scripts/edition_reel/tests` launch Playwright) and ripgrep
+#                (`test_check_search_truth`).
 #   frontend     svelte-check, then Vitest through `observe run` so the run
 #                lands in the visibility lake (deferred verdict: tests failing
 #                or observation untrustworthy both fail the job). Unit tests only:
@@ -244,38 +246,19 @@ jobs:
       # CI's own caller, not a second copy of a floor stage. 1.9 s warm.
       - name: Import-linter (backend/app layering; CI-only, not a floor stage)
         run: uv run lint-imports
-      # The fast suite under the visibility observer: CI-only, because the floor runs the tests
-      # the diff owns rather than the whole tree, and this is the run the lake and the PR comment
-      # read. The static checks it used to spell out are the floor's stage above.
-      - name: Fast tests (backend/tests, harness/tests; observed)
-        id: backend-fast
-        run: |
-          # Observed gate run: the observer preserves a failing child's rc,
-          # and returns rc=2 when tests passed but observation is
-          # untrustworthy. Capture the rc and defer the verdict to the final
-          # gate step so ingestion and artifact upload still happen.
-          ci_fast_rc=0
-          uv run python harness/bin/observe run ci-backend -- uv run pytest backend/tests harness/tests -x -q -m "not slow" || ci_fast_rc=$?
-          echo "CI_BACKEND_FAST_RC=$ci_fast_rc" >> "$GITHUB_ENV"
-          if [ "$ci_fast_rc" -eq 2 ]; then
-            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
-          fi
       # Fault drills (D1/D2/D4): prove the stated fallbacks -- absent
       # corpus, absent models, drifted test DB -- that the regular suite
       # cannot distinguish on a corpus-present dev machine, where the
       # absence/drift paths never execute. D3's ceiling trio is redundant
-      # in the PR suite, and D3/D5 remain nightly/full (`make drills`).
+      # here, and D3/D5 remain nightly/full (`make drills`).
       # D4 fits this job with no extra provisioning: it derives its
       # server from the workflow-level TEST_DATABASE_URL above
       # (localhost, inside its is-local guard) and creates/drops a
       # scratch database as the service superuser, the same shape the
-      # nightly drills job runs against. Direct-fail, unlike the
-      # observed steps: this step writes no CI_BACKEND_*_RC and carries
-      # no continue-on-error, so a drill failure fails the job here
-      # (the always() ingest/upload/gate steps still run; the seam gate
-      # and slow suite are skipped instead of spending their minutes on
-      # an env-class regression). Placed after the fast step, whose rc
-      # is already captured, and before the seam gate for that reason.
+      # nightly drills job runs against. Direct-fail, with no
+      # continue-on-error, so a drill failure fails the job here; placed
+      # before the seam gate so an env-class regression dies before its
+      # minutes are spent.
       - name: Fault drills (absent corpus/models, drifted DB)
         timeout-minutes: 10
         run: uv run python scripts/run_drills.py --only D1,D2,D4
@@ -290,31 +273,22 @@ jobs:
         env:
           SEAM_BASE: ${{ env.COMPARE_BASE }}
         run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
-      - name: Run slow tests (fast tests already ran above)
-        id: backend-slow
-        run: |
-          ci_slow_rc=0
-          uv run python harness/bin/observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow || ci_slow_rc=$?
-          echo "CI_BACKEND_SLOW_RC=$ci_slow_rc" >> "$GITHUB_ENV"
-          if [ "$ci_slow_rc" -eq 2 ]; then
-            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
-          fi
       # Ingest and comment must never mask the test verdict, hence
       # continue-on-error; they run even when tests failed so the evidence
-      # (and, on PRs, the diff comment) explains the failure. The observe
-      # wrapper auto-ingests each run, so this explicit ingest is normally
-      # a no-op -- kept anyway to guarantee spans sync + prune even if a
-      # future runner bypasses the wrapper.
+      # (and, on PRs, the diff comment) explains the failure. The floor's
+      # owner-tests selection runs through `observe run verify-changed`, so
+      # the lake still receives the observed diff-scoped truth run. The
+      # explicit ingest is normally a no-op -- kept anyway to guarantee
+      # spans sync + prune even if a future runner bypasses the wrapper.
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
         run: uv run python harness/bin/observe ingest
       # Record what the selector would have run for this PR as
-      # shadow-only measurement (selection_runs in the lake), beside
-      # the full suite above. Never gates, never skips a test:
-      # continue-on-error and no $GITHUB_ENV writes, like the
-      # error-budget warn step below, so
-      # the final gate reads only CI_BACKEND_FAST_RC / CI_BACKEND_SLOW_RC.
+      # shadow-only measurement (selection_runs in the lake), beside the
+      # observed verify-changed selection from the floor. Never gates,
+      # never skips a test: continue-on-error and no $GITHUB_ENV writes,
+      # like the error-budget warn step below.
       # The uploaded lake's selection_runs are the dataset for the
       # enforcement decision (~2 weeks of escapes vs thresholds: warn at
       # >=1 per 30 PRs or >2%, hold at >5%). Runs after the explicit
@@ -330,12 +304,11 @@ jobs:
       # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
       # but budgets are shadow data until they earn gating trust, so this
       # step must never fail the job. continue-on-error keeps its rc out of
-      # the verdict, and it writes nothing to $GITHUB_ENV -- the final gate
-      # below reads only the recorded test/observer rcs
-      # (CI_BACKEND_FAST_RC / CI_BACKEND_SLOW_RC), so a BREACH here is a loud
-      # log line, not a red job. Runs after the explicit ingest above so the
-      # lake it reports on is fresh. Deliberately not in the PR comment:
-      # digest/agent-loop already surface budgets contextually.
+      # the job verdict, and it writes nothing to $GITHUB_ENV, so a BREACH
+      # here is a loud log line, not a red job. Runs after the explicit
+      # ingest above so the lake it reports on is fresh. Deliberately not in
+      # the PR comment: digest/agent-loop already surface budgets
+      # contextually.
       - name: Error budget (warn-only)
         if: always()
         continue-on-error: true
@@ -368,49 +341,6 @@ jobs:
             .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 14
-      # Verdict: fail iff tests failed OR observation was untrustworthy
-      # (observer rc=2) -- a blind gate is worse than a red one, so an
-      # untrustworthy observation fails the job even if tests passed.
-      # A step that already failed (ruff/pyrefly/lint/seam) keeps the job
-      # red regardless of this step's exit code.
-      - name: Test gate verdict (observed rc)
-        if: always()
-        env:
-          # The measurement step's own outcome, so a skipped step can be told apart from a
-          # gate that had nothing to read. Run 49331920870: the docs-drift step failed, so the
-          # verify-fast step never ran and this gate blamed itself for the silence.
-          FAST_STEP_OUTCOME: ${{ steps.backend-fast.outcome }}
-          SLOW_STEP_OUTCOME: ${{ steps.backend-slow.outcome }}
-        run: |
-          # A MISSING rc is not a pass. `:-0` made a skipped, renamed or partially re-run
-          # step — the case where nothing measured anything — indistinguishable from green
-          # (red team, 13 Dec). Require both to be present and numeric; otherwise the gate
-          # cannot vouch for the run and fails.
-          gate_rc=0
-          for var in CI_BACKEND_FAST_RC CI_BACKEND_SLOW_RC; do
-            rc=$(printenv "$var" || true)
-            case "$rc" in
-              ''|*[!0-9]*)
-                if [ "$var" = "CI_BACKEND_FAST_RC" ]; then
-                  outcome="$FAST_STEP_OUTCOME"
-                  step="Fast tests (backend/tests, harness/tests; observed)"
-                else
-                  outcome="$SLOW_STEP_OUTCOME"
-                  step="Run slow tests (fast tests already ran above)"
-                fi
-                if [ "$outcome" = "skipped" ]; then
-                  echo "::error title=visibility gate did not run::$var is unset because the '$step' step was skipped (a prior step failed and named the failure above); this gate did not fail, that step did."
-                  gate_rc=2; break
-                fi
-                echo "::error title=visibility gate did not run::$var is unset or non-numeric ('${rc}'), so this job cannot vouch for the backend tests. A missing measurement is not a pass."
-                gate_rc=2; break;;
-            esac
-            if [ "$rc" != "0" ]; then gate_rc="$rc"; break; fi
-          done
-          if [ "$gate_rc" = "2" ]; then
-            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
-          fi
-          exit "$gate_rc"
 
   frontend:
     runs-on: ubuntu-latest

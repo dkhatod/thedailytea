@@ -49,7 +49,6 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "backend", "Install Chromium (verify-changed's tests-fe fallback)"),
         ("verify", "backend", "Create disposable test database"),
         ("verify", "backend", "Apply migrations to the disposable test database"),
-        ("verify", "backend", "Test gate verdict (observed rc)"),
         ("verify", "frontend", "Install"),
         ("verify", "frontend", "Install (Python toolchain for the observer)"),
         ("verify", "frontend", "Test gate verdict (observed rc)"),
