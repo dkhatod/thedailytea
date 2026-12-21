@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1175,
-  "inline": 1570,
-  "total": 2745
+  "inline": 1562,
+  "total": 2737
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 240,
+   "consumers": 239,
    "lines": 207
   },
   {
@@ -1354,7 +1354,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 225,
+   "consumers": 224,
    "lines": 310
   },
   {
@@ -1374,7 +1374,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 218,
+   "consumers": 217,
    "lines": 32
   },
   {
@@ -1384,7 +1384,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 132,
+   "consumers": 131,
    "lines": 235
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 111,
+   "consumers": 110,
    "lines": 77
   },
   {
@@ -1728,6 +1728,16 @@
    "lines": 8
   },
   {
+   "name": "Candidate",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Candidate",
+   "area": "backend/curated",
+   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
+   "consumers": 17,
+   "lines": 58
+  },
+  {
    "name": "Length",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -1746,16 +1756,6 @@
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
    "lines": 180
-  },
-  {
-   "name": "Candidate",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Candidate",
-   "area": "backend/curated",
-   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
-   "consumers": 16,
-   "lines": 58
   },
   {
    "name": "FormPredicate",
