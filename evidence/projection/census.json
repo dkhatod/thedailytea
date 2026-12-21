@@ -3072,7 +3072,7 @@
    ]
   },
   "scenarios": {
-   "paths": 293,
+   "paths": 295,
    "universe": 20,
    "command": "make scenarios",
    "declared": [
@@ -3171,6 +3171,7 @@
     "backend/tests/test_curated_every_item_once.py",
     "backend/tests/test_curated_exhibit_corpus.py",
     "backend/tests/test_curated_facts_corpus.py",
+    "backend/tests/test_curated_fixture_night.py",
     "backend/tests/test_curated_form.py",
     "backend/tests/test_curated_form_facts.py",
     "backend/tests/test_curated_frame_truth.py",
@@ -3180,6 +3181,7 @@
     "backend/tests/test_curated_j5_judge.py",
     "backend/tests/test_curated_lead_continuation.py",
     "backend/tests/test_curated_lead_rank.py",
+    "backend/tests/test_curated_measured_overlay.py",
     "backend/tests/test_curated_measured_plans.py",
     "backend/tests/test_curated_more.py",
     "backend/tests/test_curated_more_live.py",
