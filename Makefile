@@ -1,6 +1,6 @@
 # --- The kit, as one receipt line (scripts/memguard.sh) ---
 # MEASURED BEFORE THIS: `receipts.jsonl` held 92 rows and **0** named `make quick`, `make selftest`,
-# `make lane-start`, `make law-check`, `make log-lint`, `make harness-docs` or `make lanes CLAIM=`.
+# `make law-check`, `make harness-docs` or `make lanes CLAIM=`.
 # The recorder ran and never saw a kit verb, so "are lanes using the toolbelt, and when" was an
 # attestation read by hand. One variable in front of each kit recipe fixes that, and
 # `MEMGUARD_KIT=$@` means the row carries the target make actually ran -- not a second string that
@@ -142,8 +142,8 @@ verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam $(CALLER_BASE_ARG)
 	uv run harness/bin/harness.py scrub
 	uv run python scripts/check_doc_citations.py
-	uv run python scripts/adr_index.py --check
-	uv run python scripts/harness_docs.py
+	uv run python scripts/check_doc_headings.py
+	uv run python scripts/check_doc_freshness.py
 	uv run python scripts/vocab.py
 	uv run pytest harness/tests -q --durations=10
 
@@ -211,16 +211,8 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # exactly what an import-closure selection cannot see. Two lanes did that on 15 Dec (117 sites against
 # a pin of 115, plus one under `scripts/`) and only the whole suite said so. 2.3 s, both arms, because
 # the 0-changed arm returns early and a fixture is a file no change selects.
-SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py && uv run python scripts/check_doc_citations.py && uv run python scripts/context_map.py --check
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py && uv run python scripts/check_doc_citations.py
 
-# The context router's stored snapshot is a tracked fact about this tree, and no gate compared it
-# with the tree: measured 18 Dec at 08386e4eb, evidence/context-map.json was stale on 25 of 35
-# `visibility.data_edges` rows and `context_map.py --check` exited 1 on the real tree while no
-# Makefile arm, workflow or harness.toml trigger ran it (review worklog-census-decouple-1). 0.21 s
-# warm, whole-tree, no test, and ahead of the linters for the card's reason: a stale map is a page
-# fact a pyrefly red would otherwise hide. `MAP_CHECK` is its own shell line wherever it stands
-# alone, never inside an `&&` chain: a wrapper's `||` after a failing linter would blame the map.
-MAP_CHECK = uv run python scripts/context_map.py --check || { echo "verify-static: RED at context-map - evidence/context-map.json no longer matches this tree; the fix is uv run python scripts/context_map.py --write"; exit 1; }
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
@@ -247,7 +239,6 @@ ifeq ($(strip $(FILES)),)
 # every guard we owned while no gate read its answer). Whole-tree only, like the two doc sweeps: a
 # file list cannot select it. 1.6 s (557 files parsed), no suite.
 	uv run python scripts/reachable.py --check
-	$(MAP_CHECK)
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
@@ -367,7 +358,6 @@ verify-static-changed:
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
 		uv run python scripts/check_doc_citations.py || exit $$?; \
-		$(MAP_CHECK); \
 		$(CONTRACT_CHECK) --base "$$base" || exit $$?; \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
@@ -1081,49 +1071,6 @@ SCORECARD_LEGEND ?= 0 every fact measured; 2 a fact this page could not measure;
 .PHONY: scorecard
 scorecard:
 	uv run python -m harness.scorecard $(ARGS); rc=$$?; echo "scorecard: exit $$rc — $(SCORECARD_LEGEND)" >&2; exit $$rc
-# --- The reds ledger: fixed, or accepted with a reason and an expiry (scripts/reds.py) ---
-# `12 · REDS` on the page is the count; this is the table a reader checks it against. A red the
-# base carries is green-base debt: `fixed`, or `accepted` with a reason, an owner and an expiry in
-# `evidence/reds.jsonl`. "Pre-existing" is not a status -- three lanes in one night each spent a
-# turn proving a red was not theirs, and each was right and each still stood on a broken floor.
-# The run is the two suites that report reds (about 140 s), then the ledger; `--from <junit.xml>`
-# reuses a report instead of running, which is what a lane with no CPU to spare should use.
-#   make reds                       # run the suites, then read the ledger
-#   make reds ARGS=--json           # counts per ISO week, for a trend line
-#   make reds ARGS="--from /tmp/junit.xml"
-REDS_LEGEND ?= 0 nothing open and every acceptance valid; 1 an untracked, open, expired or regressed red; 2 it could not vouch for itself (dirty tree, no report)
-.PHONY: reds
-reds:
-	uv run python scripts/reds.py $(ARGS); rc=$$?; echo "reds: exit $$rc — $(REDS_LEGEND)" >&2; exit $$rc
-# --- The review ledger: a review is of a sha, it expires, a finding is a reds row (scripts/reviews.py) ---
-# The seventh artefact of the kit and the only one that can overrule an author: it DISAGREES. One
-# review on 14 Dec found seven checks running in no workflow, an `AGENTS.md` claim false in three
-# copies and a report printing `—` with exit 0, each time against a confident and wrong summary.
-# So a review is a row in `evidence/reviews.jsonl`, not a page: `subject_sha` is the bytes that
-# were read, `expires` is when the verdict stops being a claim about today, and a finding names a
-# `ref` that must be a row in `evidence/reds.jsonl` -- an unaddressed finding is a reds row, not a
-# paragraph. The three reviews that predate the ledger (docs, workflow, instruments) are
-# `backfilled: true` and quarantined from every coverage total, exactly like the claims register.
-#   make reviews                    # every row: verdict, expiry, findings, the sha it is of
-#   make reviews ARGS=--due         # stale or expiring rows; exit 1 when one is past its expiry
-#   make reviews ARGS=--check       # 1 on a missing sha, a broken row or an untracked finding
-#   make reviews ARGS=--json        # the same facts as data
-REVIEWS_LEGEND ?= 0 every row honoured and no review expired; 1 a row this reader cannot honour, or a review past its expiry; 2 it could not vouch for itself (unreadable ledger, no repository)
-.PHONY: reviews
-reviews:
-	uv run python scripts/reviews.py $(ARGS); rc=$$?; echo "reviews: exit $$rc — $(REVIEWS_LEGEND)" >&2; exit $$rc
-# --- The second number: escapes per landed gate per week (scripts/escapes.py) ---
-# For every gate that lands, how many defects of the class it was landed to kill still reach the
-# tree: derived from `evidence/reds.jsonl` + `evidence/reviews.jsonl` + git, never a hand-kept
-# list. A guard counts only when it is a gate the catalogue declares (a catalogue target, a script
-# a gate runs) or a test its file defines at the sha the defect entered, and `introduced_at` must
-# be a hex sha. `--since`/`--until` are YYYY-MM-DD; the reading is a LOWER BOUND over the rows the
-# ledgers and git can decide, and the undecidable ones are printed with why.
-#   make escapes                    # the reading over the window the reds ledger covers
-#   make escapes ARGS="--since 2026-12-14 --until 2026-12-15"
-.PHONY: escapes
-escapes:
-	uv run python scripts/escapes.py $(ARGS)
 # --- The escape rate at the landing: did the shadow selection miss a test the truth run failed? ---
 # The other escape question -- not "did the guard exist when the defect landed" (`make escapes`),
 # but "did the selector that would have run this test pick it"? `make land-suite BASE=<tip>`
@@ -1141,19 +1088,6 @@ escapes:
 .PHONY: escape-rate
 escape-rate:
 	uv run python scripts/escape_rate.py $(ARGS)
-# --- The art critique: the review that can overrule a pixel count (scripts/reviews.py crit) ---
-# Twenty minutes on one real page at 100 %, beside a world-class reference, no code. It prints the
-# five questions -- what did you SEE FIRST · what did you SKIP · what could you not TELL · what
-# would you CUT · what would you KEEP -- and records one row with `grid: "crit"` so the critique
-# exists in `make reviews` from the first second, as `not yet worth reading` until a human answers
-# it. It takes no screenshot and asks no model: the reviewer looks and writes. It refuses anything
-# that is not a rendered artefact on disk (`NOT MEASURED (no page at <path>)`, exit 2) and it will
-# not critique text, a directory or an empty file -- a critique of those is an essay about nothing.
-PAGE ?=
-.PHONY: crit
-crit:
-	@test "$(origin PAGE)" = "command line" || { echo 'usage: make crit PAGE=<a rendered .html/.png/.pdf on disk>'; exit 2; }
-	uv run python scripts/reviews.py crit "$(PAGE)" $(ARGS); rc=$$?; echo "crit: exit $$rc — 0 one critique row recorded · 2 NOT MEASURED (no page at $(PAGE)) or the row already exists and nothing was written" >&2; exit $$rc
 
 # --- The lane's life: how long work takes, and whether what landed stayed green (scripts/life.py)
 # Derives four event types from records that already exist -- `lane.claimed` from the claim
@@ -1256,7 +1190,7 @@ help:
 	@echo "check   \`make verify-changed BASE=<sha>\` -- tests and linters my change touches"
 	@echo "gate    \`make land-gate\` -- the final gate before integration"
 	@echo "Every target, and the decision it changes: \`make explain ARGS=--map\`"
-	@echo "The harness standard, routed by a question: docs/harness/README.md"
+	@echo "The task map: docs/README.md"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
 # The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
@@ -1316,18 +1250,6 @@ TERM ?=
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
 
-# --- Context for one path (`scripts/context_map.py`): owner docs, CONTEXT.md, seams, tests ---
-# `make where REL=<path>` prints the map record for one repository path. `PATH=` cannot work: make
-# exports it into the recipe, so uv and git no longer resolve; `REL=` is the spelling, as in
-# `make evidence REL=…`. The map itself is checked by `scripts/context_map.py --check`.
-.PHONY: where
-where:
-	@if [ "$(origin PATH)" = "command line" ]; then \
-		echo 'where: PATH= cannot work — make exports it, so uv/git no longer resolve. Use REL=…' >&2; \
-		exit 2; \
-	fi
-	@test -n "$(strip $(REL))" || { echo 'usage: make where REL=<path>'; exit 2; }
-	uv run python scripts/context_map.py "$(REL)"
 
 # --- Which module owns this word, and what is it called there (`scripts/owns.py`) ---
 # `make measure` answers "which command prints a number about it"; this answers the other question
@@ -1394,20 +1316,6 @@ measure:
 search-selftest:
 	$(KIT_GUARD) uv run python scripts/check_search_truth.py $(ARGS); rc=$$?; echo "search-selftest: exit $$rc — 0 every half held · 1 a half is blind · 2 not measured" >&2; exit $$rc
 
-# --- The premise index (`evidence/facts.jsonl`) ---
-# 28 of 30 lanes recorded a false brief premise and 44 of 55 were mechanical (22 a path that was
-# not there, 13 a number that moved, 7 a `make` target that does not exist). Each is answerable by
-# ONE command before the lane starts, so the index is generated from the tree and checked against
-# it, never written by hand: a premise that stops being true is a red row naming itself rather
-# than a paragraph nobody rechecks. A brief pastes one line (`make fact ID=...`) instead of the
-# paragraph it used to write -- 54 267 B read vs 273 B routed for the run-dir question, 199x.
-ID ?=
-.PHONY: facts fact
-facts:
-	uv run python scripts/facts.py $(ARGS)
-fact:
-	@test "$(origin ID)" = "command line" || { echo 'usage: make fact ID=<fact-id>   (every id: make facts ARGS=--list)'; exit 2; }
-	@uv run python scripts/facts.py --id "$(ID)"
 
 # --- A brief's own premise rows (`scripts/brief_check.py`) ---
 # Six of nine briefs in one night carried a false premise and four of those hid work: a fix
@@ -1421,28 +1329,6 @@ BRIEF ?=
 .PHONY: brief-check
 brief-check:
 	@uv run python scripts/brief_check.py $(BRIEF)
-
-# --- The law gate: a rule names where it is true, and only artefacts that exist (scripts/law_check.py) ---
-# `rev-law-2` measured the queue a reader treats as law: 12 hold, 10 stale, 6 unverifiable, and
-# 1 of 28 mechanically enforced -- the other 25 prose. The class it named is not "a rule was wrong"
-# (a rule may be wrong and be corrected) but "a rule asserts an artefact the tree does not have, and
-# nothing can tell that rule from one that landed": §42 named `make quick`, §49 a resolver, §60 and
-# §62 a clamp and a `reap` target, §63 three scripts. None exist at the head, and all of them read
-# exactly like §54, which does. A prose rule cannot be falsified, so this gate does not judge truth:
-# it judges that every rule's first line says LANDED @ <sha> / UNMERGED @ <branch> / PROSE, that the
-# paths and targets it names are in the tree at HEAD, and that a LANDED sha is an ancestor of HEAD.
-# An honest unlanded plan still passes: `UNMERGED @ <branch>` resolves its paths against that branch
-# and the page says which branch carries them. A path asserted *absent* is struck (`~~scripts/x.py~~`):
-# the strike is resolved against the tree like the path it names (basename in any directory, case
-# folded) and printed only when the tree has no such name, so §46 can name the phantom row it deleted
-# without re-asserting it.
-# Exit 2 on a dirty tree, because a path that exists only because you just created it is not a fact
-# about the tree -- the audit would pass on an uncommitted file and fail on the commit.
-# The legend is printed by the script itself (`law_check.LEGEND`), so this recipe keeps no copy of it:
-# two homes for one fact is how the "printed as struck" line above went stale against the code.
-.PHONY: law-check
-law-check:
-	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once a thing exists: where the value comes
@@ -1513,21 +1399,8 @@ verdict:
 # see: `scripts/denominator.py`'s `recordable_line`, the facts the deleted `quick` registry row held.
 .PHONY: quick
 quick:
-	@uv run --no-project python -c "from scripts.denominator import recordable_line; print(recordable_line())"
 	@$(KIT_GUARD) uv run python scripts/quick.py $(ARGS) $(if $(filter command line,$(origin BASE)),--base "$(strip $(BASE))",); rc=$$?; echo "quick: exit $$rc — 0 = green; 1 = red; 2 = could not be measured (and no stage is red) — see the named stage" >&2; exit $$rc
 
-# --- The tier census: the proposal's own number, re-derived from the table beside it ----------
-# `evidence/tier/counts.py` sums `table.tsv` and refuses to exit 0 unless `PROPOSAL.md` carries the
-# line it just computed. It had exactly that shape and **no invoker** for a day: a lane deleted nine
-# stale rows from the table, every gate on the tree stayed green, and the census alone went red —
-# 0 before, 1 after — because no target, workflow or harness row ran it. So it is a row in
-# `harness/selftest.toml` (`make selftest`, nightly) and it has this target to be run by. A census
-# that agrees with itself cannot report drift; it has to be checked by something that is not it.
-#
-# `python3`, not `uv run python`: stdlib only, and the selftest row runs this inside a 20 s cap.
-.PHONY: tier-census
-tier-census:
-	@python3 evidence/tier/counts.py $(ARGS)
 
 # --- Vocabulary: a page may not name a verb the tree does not have -------------------------------
 # 21 make targets were named in tooling pages and defined nowhere (`make board`, `make impact`,
@@ -1712,43 +1585,15 @@ CLAIM ?=
 lanes:
 	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) scripts/lanes.py $(if $(strip $(CLAIM)),--claim "$(strip $(CLAIM))",) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 
-# --- A lane's FIRST command: open the work log and its sidecar before the first probe (LAW-QUEUE 68) ---
-# The trial's strict rung read `## LOG` in 0 of 10 work logs and every surviving timestamp was
-# `null`, because the sidecar was opened *after* the first probe — a clock reading taken late has
-# to be remembered, and a remembered stamp is not evidence. `make lane-start LANE=<x>` writes the
-# `## LOG` header and its opening row with `"t": <ISO now>, "stamp": "observed"`, opens the
-# sidecar through the same resolver as `make evidence` (one writer, one root), and prints the three
-# rungs the trial scores. Idempotent: a second run in the same lane appends nothing.
-.PHONY: lane-start
-lane-start:
-	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-start LANE=<lane>   (run it FIRST, before the first probe)'; exit 2; }
-	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py --lane-start "$(strip $(LANE))"
-
 .PHONY: lane-finish
 lane-finish:
 	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-finish LANE=<lane> [BASE=<sha>] [ARGS=--check-only|--dry-run]'; exit 2; }
 	$(or $(wildcard .venv/bin/python),uv run python) harness/devx/lane_finish.py --lane "$(strip $(LANE))" $(CALLER_BASE_ARG) $(ARGS)
 
-# --- The work-log rules, as one command every caller shares (LAW-QUEUE 71) ---
-# §10 (one row per kit verb) and the `## LOG` block the trial's strict rung reads (LAW-QUEUE 68),
-# in `harness/devx/` — tracked since §71, because two rules over lane logs that lived in a
-# gitignored `tools/` directory were neither reviewable nor measured by `check_sizes`. **One
-# runner** so a lane, CI and the trial call the same command instead of three copies of it.
-# **Enforced means tracked**: `evidence/worklogs/lanes/*.md` is the set a red can be fixed in, and
-# the gitignored corpus under `harness-local/` is counted report-only — which is also why the same
-# commit answers the same in a worktree that never received a `harness-local/`. Exit 0 every
-# enforced log passes, 1 a tracked log is red (named, with its fix), 2 measured nothing.
-# `ARGS=--verbose` prints every log; `ARGS=--summary` is the per-verb roll-up. Its own tests:
-# `uv run pytest harness/devx/tests -q`. Declared non-gate in the census (`make explain log-lint`):
-# it reports on lane logs, not on the product, and no `verify-*` chain calls it.
-.PHONY: log-lint
-log-lint:
-	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) harness/devx/worklog_lint.py $(ARGS)
-
 # --- Where evidence goes: the clone's copy, never the worktree's (scripts/evidence.py) ---
 # `git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`), so a worktree has
 # a COPY of the evidence dir. A lane that writes there has written where no one reads: on 14 Dec
-# one lane's RESULT.md and its work log sat in a worktree copy and nearly went with the worktree.
+# one lane's RESULT.md sat in a worktree copy and nearly went with the worktree.
 # `make evidence REL=<path>` resolves under the SOURCE checkout's evidence dir, creates the
 # parents, and prints the absolute path and nothing else, so `P=$(make evidence REL=x.md)` works.
 # `ARGS=--touch` creates the file too.
@@ -1800,33 +1645,7 @@ OPS_LEGEND ?= 0 measured and green · 1 a hard failure (selftest red, or no page
 ops:
 	@$(or $(wildcard .venv/bin/python),uv run python) scripts/ops.py $(ARGS); rc=$$?; echo "ops: exit $$rc — $(OPS_LEGEND)" >&2; exit $$rc
 
-# --- The claim register (claims.jsonl + harness/bin/claims.py) ---
-# A prediction written after the fact is a story, and a story cannot be wrong. `make claims` lists the
-# open predictions; ARGS goes straight through, so `make claims ARGS=--score` is the calibration and
-# `make claims ARGS='--judge ID=held --evidence path:line'` appends an outcome as a new row. The real
-# exit code is repeated on the last stderr line, because a failed recipe reports 2 whatever the tool
-# returned.
-.PHONY: claims
-claims:
-	@$(or $(wildcard .venv/bin/python),uv run python) harness/bin/claims.py $(ARGS); rc=$$?; echo "claims: exit $$rc" >&2; exit $$rc
 
-# --- The denominator registry (scripts/denominator.py) ---
-# Six instruments in this tree print a rate; this one page prints each one's `measured/eligible`
-# and the verdict `harness/core/denominator.py` gives it, from the real store (never a constant).
-# A seventh (`quick`) left the registry: `? / ?` with no fraction is a status paragraph, and its
-# facts are `make quick`'s line above.
-# Four verdicts: DENOMINATED (above a floor the row declared over a population that can change),
-# PARTIAL (no floor: the fraction is the measurement), UNKNOWN (with its reason) and UNREGISTERED.
-# Every row that reads a store also prints the store's age, and the footer prints which shared lake
-# this tree read. Exit 0 when every row is a denominator or an UNKNOWN with a reason AND no bare
-# rate outside the baseline set; 1 on an UNREGISTERED row, a CONTRADICTION, a row whose producer
-# raised (`NOT MEASURED`), or a bare rate at a place the baseline does not hold. Two ratchets: the
-# row count may not rise without a row, and the bare-rate set may not grow without a reason.
-# `make` reports 2 for any failed recipe, so the gate's own code is repeated on the last stderr
-# line — `denominator: exit 1 — …` — and read from there, never from make's `$?`.
-.PHONY: denominator
-denominator:
-	@uv run --no-project --with duckdb python scripts/denominator.py $(ARGS); rc=$$?; echo "denominator: exit $$rc — 0 every rate carries its denominator or an UNKNOWN with a reason, and no new bare rate; 1 a row with no way to compute its numbers, a contradiction, a row whose producer crashed, or a bare rate added" >&2; exit $$rc
 
 # --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
 # `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
@@ -1834,16 +1653,6 @@ denominator:
 # when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
 # markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
 # read-first doc at or above 4 096 B, 2 when it measured nothing.
-# The standard moved into tracked `docs/harness/` (owner ruling, 14 Dec 2026). This is the guard
-# that keeps it one copy: a pointer past five lines, a page citing its own old path, a live link to
-# a redirect, or a page over the 8 KB read cut with no five-line TL;DR. `verify-docs` runs it,
-# because the drift arrives with a doc edit. Declared non-gate in
-# scripts/explain_non_gates.py: the
-# redirect half lives in gitignored harness-local/, so a fresh clone measures the pages only.
-.PHONY: harness-docs
-harness-docs:
-	$(KIT_GUARD) uv run python scripts/harness_docs.py
-
 .PHONY: briefs-lint
 briefs-lint:
 	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py

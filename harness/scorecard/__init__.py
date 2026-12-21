@@ -17,7 +17,8 @@ is never compared, because it moves with *use* rather than with a commit:
 - the five receipt rows read `<runs>/receipts.jsonl`, which gains a row every time a lane runs a
   guarded command;
 - `unlanded patches` is computed from `git worktree list` at render time and exists in no file;
-- `landing latency` and `interviews` read the lanes' own logs, which change while a lane works.
+- `landing latency` reads local lane handoffs, which change while a lane works, and
+  `interviews` reads the local interview file.
 
 Comparing them would red for the correct reason every thirty seconds, and a guard that is always
 red teaches people to ignore it. So the check prints *which* rows it refused to compare, and this
@@ -77,7 +78,7 @@ LEGEND = "0 every fact measured; 2 a fact this page could not measure"
 TITLE = "The harness's own bill"
 INTRO = (
     "What the harness costs and whether anyone uses it: one row per question, each read from the "
-    "artefact that owns it — the guarded runs' receipts, git, the lane logs, the study table. "
+    "artefact that owns it — the guarded runs' receipts, git, the lane handoffs, the study table. "
     "A row that could not be measured says so and names why. Reproduce any row with the command "
     "in its source column. The product's own facts are on `make report`; this page never "
     "restates them."
@@ -98,7 +99,7 @@ class Page(report.Page):
             else "Every fact on this page was measured."
         )
         return (
-            "Volatile rows — the receipts, git, the lane logs and the interviews — change with "
+            "Volatile rows — the receipts, git, the lane handoffs and the interviews — change with "
             "use, so `make scorecard ARGS=--check` never compares them: it compares the study "
             "row captured into `harness/scorecard/sources/`. Regenerate: `make scorecard` · "
             "re-take the captured row: `make scorecard ARGS=--capture` · guard: "
@@ -158,11 +159,6 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
                 "interviews",
                 "harness-local/agent-workflow/records/worklogs/interviews.jsonl",
                 (facts.interviews(root),),
-            ),
-            Row(
-                "work logs",
-                "harness-local/agent-workflow/records/worklogs/lanes/",
-                (facts.work_logs(root),),
             ),
         ),
     )

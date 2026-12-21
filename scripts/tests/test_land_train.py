@@ -1,12 +1,7 @@
 """The train bites: k branches merge into one tree, one suite at the tip, refusal on every doubt.
 
-Every test states the red on the same input the green uses: two clean branches land with one suite
-call and the receipt committed alone; a blocked or missing verdict refuses the whole train before
-a merge; a derived conflict resolves and re-derives; a non-derived conflict stops at the last good
-merge naming the lane and the files; an already-merged branch is skipped and named; `--dry-run`
-changes nothing; a moved remote stops without force; a red suite or a stray file beside the receipt
-never pushes. The suite/rederive/floor commands are injected callables (or `--suite-cmd` through
-`main`), so no test runs the real suite or touches a database.
+Two clean branches land with the receipt alone; a refused verdict, conflict, moved remote, red
+suite or stray file never pushes. Commands are injected so no test runs the real suite.
 """
 
 from __future__ import annotations
@@ -59,9 +54,9 @@ def _repo(tmp_path: Path) -> Path:
     _git(root, "init", "-q", "-b", TRUNK)
     _git(root, "remote", "add", "origin", str(origin))
     files = {
-        ".gitignore": "harness-local/\n",
+        ".gitignore": ".cache/\nharness-local/\n",
         "a.py": "VALUE = 1\n",
-        "evidence/projection/census.json": '{"n": 0}\n',
+        "docs/concepts.md": "floor ledger\n",
         "scripts/tests/test_script_cli_imports.py": "EXPECTED = 1\n",
         "scripts/reachable_pins.json": '{"pinned": {}}\n',
         "scripts/tip_stamps.json": "{}\n",
@@ -136,7 +131,7 @@ class Recorder:
 
     def rederive(self, tree: Path) -> int:
         self.rederive_calls += 1
-        (tree / "evidence/projection/census.json").write_text('{"rederived": true}\n')
+        (tree / "docs/concepts.md").write_text("derived ledger\n", encoding="utf-8")
         return 0
 
     def suite(self, tree: Path) -> int:
@@ -151,6 +146,7 @@ class Recorder:
             "failed": 0,
             "skipped": 0,
         }
+        (tree / land_check.RECEIPT).parent.mkdir(parents=True, exist_ok=True)
         (tree / land_check.RECEIPT).write_text(json.dumps(receipt, indent=2) + "\n")
         for rel in self.strays:
             (tree / rel).write_text("stray\n", encoding="utf-8")
@@ -267,15 +263,15 @@ def test_a_derived_conflict_resolves_mechanically_and_rederives(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
-    _lane(root, "lane/a", {"evidence/projection/census.json": '{"n": 1}\n'})
-    _lane(root, "lane/b", {"evidence/projection/census.json": '{"n": 2}\n'})
+    _lane(root, "lane/a", {"docs/concepts.md": "lane a ledger\n"})
+    _lane(root, "lane/b", {"docs/concepts.md": "lane b ledger\n"})
     _verdict(root, "lane/a")
     _verdict(root, "lane/b")
     rec = Recorder()
     assert _train(root, ["lane/a", "lane/b"], rec, tmp_path) == 0
     tree = rec.tree
     assert tree is not None
-    assert (tree / "evidence/projection/census.json").read_text() == '{"rederived": true}\n'
+    assert (tree / "docs/concepts.md").read_text() == "derived ledger\n"
     assert _git(tree, "rev-list", "--merges", "--count", "HEAD").strip() != "0"
     assert rec.rederive_calls == 2, "once after the conflict resolution and once at the tip"
     assert "derived" in capsys.readouterr().out.lower()
@@ -508,7 +504,8 @@ def test_the_cli_suite_cmd_seam_runs_once_and_lands_the_receipt_alone(
         f"from pathlib import Path; import json, sys; sys.path.insert(0, {str(SCRIPTS)!r}); "
         "import land_check; tree = Path.cwd(); "
         f"Path({str(marker)!r}).open('a').write('x'); "
-        "Path('evidence/suite_green.json').write_text(json.dumps({'digest': "
+        "Path(land_check.RECEIPT).parent.mkdir(parents=True, exist_ok=True); "
+        "Path(land_check.RECEIPT).write_text(json.dumps({'digest': "
         "land_check.tree_digest(tree), 'sha': land_check.head_sha(tree), 'passed': 1, "
         "'failed': 0, 'skipped': 0}))\""
     )

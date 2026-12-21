@@ -27,7 +27,6 @@ EXPECTED_LAYERS = {
     "api",
     "core",
     "curated",
-    "features",
     "fetch",
     "models",
     "onboarding",
@@ -41,7 +40,6 @@ EXPECTED_LAYERS = {
 REQUIRED_CONTRACTS = {
     "Plugins import only the plugin SDK",
     "Entry points do not touch repositories or models",
-    "Core does not import features",
     "Repositories are reached through services",
     "The fetch layer does not depend on domain layers",
 }
@@ -131,13 +129,6 @@ def test_layers_match_plan() -> None:
         f"layer drift: missing={sorted(EXPECTED_LAYERS - found)} "
         f"unexpected={sorted(found - EXPECTED_LAYERS)}"
     )
-
-
-def test_features_layer_is_empty_in_mvp() -> None:
-    """§12: features is a reserved seam. MVP code lives in core."""
-    features = BACKEND / "app" / "features"
-    entries = {p.name for p in features.iterdir() if p.name != "__init__.py"}
-    assert not entries, f"features is reserved for post-MVP work, found: {sorted(entries)}"
 
 
 def test_entry_point_contract_is_complete() -> None:

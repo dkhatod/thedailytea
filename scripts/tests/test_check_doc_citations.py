@@ -75,7 +75,7 @@ def test_the_sweep_reads_the_tree(check: Any) -> None:
     The count is a floor, not a census: an edit that adds citations only raises it, and a wrong
     root, suffix or regex drops it to zero and fails here instead of passing quietly.
     """
-    assert check.seen(ROOT) > 400
+    assert check.seen(ROOT) > 100
 
 
 def test_a_citation_on_a_root_page_is_read_and_a_phantom_there_is_a_finding(

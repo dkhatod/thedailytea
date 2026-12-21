@@ -242,15 +242,6 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             timeout=90,
         ),
         Step(
-            key="reds",
-            title="refresh the reds ledger and read its open count",
-            argv=["make", "reds"],
-            legend="0 nothing open · 1 an untracked, open or expired red · 2 it could not vouch "
-            "for itself",
-            timeout=200,
-            writes="evidence/reds.jsonl",
-        ),
-        Step(
             key="scorecard",
             title="regenerate the harness page, then check it",
             argv=["make", "scorecard"],
@@ -275,14 +266,6 @@ def plan(today: str, json_mode: bool) -> list[Step]:
             # `--no-append` on purpose: appending tonight's row is the recording step's decision,
             # not the loop's. A loop that writes its own history cannot be re-run to check itself,
             # and the whole value of step 3 is that the same tree renders the same page twice.
-        ),
-        Step(
-            key="claims",
-            title="the claim register: Brier score and open predictions",
-            argv=["make", "claims", "ARGS=--check --score"],
-            legend="0 every claim falsifiable · 1 a claim with no falsifier, no expiry or no "
-            "evidence",
-            timeout=60,
         ),
         Step(
             key="flakes",

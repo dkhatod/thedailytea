@@ -35,7 +35,7 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     corpus_present,
 )
 
-EVIDENCE = "evidence/precheck_obligations.json"
+EVIDENCE = ".cache/land/precheck_obligations.json"
 EVIDENCE_WRITER = "scripts/land_precheck.py"
 PRECHECK_PREFIX = "land-precheck:"
 

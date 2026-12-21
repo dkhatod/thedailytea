@@ -262,7 +262,7 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
 
 
 def tree_pins(root: Path = ROOT) -> tuple[int, str]:
-    """`rederive`'s three tree-derived steps — census, `EXPECTED`, reachable — in its own order.
+    """`rederive`'s tree-derived steps — docs/pins, `EXPECTED`, reachable — in its own order.
 
     Not a second opinion: each step is rederive's own function, and `--pins-only` is not a flag
     there because `scripts/rederive.py` sits at its recorded budget (214 lines) and a budget is
@@ -278,7 +278,7 @@ def tree_pins(root: Path = ROOT) -> tuple[int, str]:
     with redirect_stdout(box):
         worst = max(
             [
-                rederive._docs(root, rederive._say, lambda: rederive._census(root)),
+                rederive._docs(root, rederive._say),
                 rederive._script_count(root),
                 rederive._reachable(root),
             ]

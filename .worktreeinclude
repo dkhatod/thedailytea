@@ -27,8 +27,8 @@
 # brief and `BLIND-TEMPLATE.md`), `ADOPTION-TRIAL.md`, `claims.jsonl`, `HANDOFF-CURRENT.md`
 # and `evidence/` (14 GB of earlier lanes' work). Listing the directory whole put the trial's
 # design and the earlier lanes' briefs inside every blind lane's worktree (the P6 arm recon,
-# 16 Dec). A lane gets its own brief by absolute path in its prompt, writes its worklog to
-# the tracked `evidence/worklogs/lanes/<lane>.md`, and reads the law in tracked
+# 16 Dec). A lane gets its own brief by absolute path in its prompt, keeps any working notes
+# local and ignored, and reads the law in tracked
 # `docs/harness/*` — so only the door and the two pages it opens are carried here. Add a file
 # only when a lane cannot work without it; never the directory, because a new trial file
 # dropped in it would then reach the next blind lane unreviewed.

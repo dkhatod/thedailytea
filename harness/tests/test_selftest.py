@@ -637,7 +637,7 @@ def test_a_bad_manifest_refuses_by_name_and_never_tracebacks(
 
 def test_the_valid_manifest_in_this_checkout_loads_and_names_its_instruments() -> None:
     manifest = load_manifest(ROOT / "harness" / "selftest.toml")
-    assert {r.name for r in manifest.rows} >= {"capacity-report", "reviews", "facts", "life"}
+    assert {r.name for r in manifest.rows} >= {"capacity-report", "adoption", "life"}
     assert all(r.valid.args is not None and r.invalid.expect == "refuses" for r in manifest.rows)
 
 

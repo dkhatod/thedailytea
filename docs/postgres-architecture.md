@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/
-verified: 2026-12-20
+verified: 2026-12-21
 ---
 
 # PostgreSQL architecture: what must be true at commit

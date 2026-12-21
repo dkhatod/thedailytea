@@ -60,24 +60,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="claims",
-        does=(
-            "lists the open predictions soonest-expiry first; `--score` is the calibration (hit "
-            "rate + Brier per lane), `--judge` appends an outcome as a new row, `--check`"
-            " refuses a "
-            "claim with no falsifier, no expiry or a `written` later than its own commit, and "
-            "`--check|--score --lane <name>` answers one lane's close as a tally a report can "
-            "paste instead of describing"
-        ),
-        because=(
-            "a register, not a verdict on the tree: exit 1 from `--expired` or `--check` says a "
-            "prediction nobody measured, and the answer is the ledger (`claims.jsonl`) and the "
-            "number in it - no CI workflow and no `verify-*` gate runs it, so a green here would"
-            " be "
-            "claiming a review nobody did"
-        ),
-    ),
-    NonGate(
         target="upkeep",
         does=(
             "ranks every module by risk = churn/10 x lines/ceiling x (1 + fan-in/10) x contact, "
@@ -260,20 +242,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="reds",
-        does=(
-            "runs the two suites that can report reds, then reads `evidence/reds.jsonl`: one row "
-            "per red, `fixed` or `accepted` with a reason, an owner and an expiry"
-        ),
-        because=(
-            "it guards a record, not the tree: exit 1 says a red is untracked, open, expired or "
-            "marked fixed while still failing, and exit 2 says it could not vouch for itself (a "
-            "dirty tree, or a run that wrote no report). A landing is refused on a non-zero exit, "
-            "which is the manager's rule (MANAGER.md), not this target's"
-        ),
-        cost="~10-30 min (both suites); read: `make view ARGS=failures` (~2 s)",
-    ),
-    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
@@ -299,52 +267,11 @@ NON_GATES: tuple[NonGate, ...] = (
         because="a loop that never returns: there is no exit code to read as an answer",
     ),
     NonGate(
-        target="reviews",
-        does="reads `evidence/reviews.jsonl`; `ARGS=--due` and `--check` judge it",
-        because="as `reds` does, it guards a record: 1 is a row it cannot honour (MANAGER.md)",
-    ),
-    NonGate(
-        target="crit",
-        does='prints the five questions and records one `grid: "crit"` row, no shot, no model',
-        because="an unanswered critique reads `not yet worth reading` -- a state of the record",
-    ),
-    NonGate(
         target="explain",
         does="prints this catalogue: one line per gate, or one gate's full answer",
         because=(
             "it is the page about the gates; its red means the catalogue itself is broken, "
             "which the tests in scripts/tests own"
-        ),
-    ),
-    NonGate(
-        target="fact",
-        does="prints one `evidence/facts.jsonl` row: claim, source, and the command proving it",
-        because=(
-            "a reader for a brief to paste from, not a measurement: exit 1 is 'no such id', and "
-            "the verdict on the tree belongs to `make facts ARGS=--check`"
-        ),
-    ),
-    NonGate(
-        target="facts",
-        does="regenerates evidence/facts.jsonl from the tree, or re-runs every row's verify",
-        because=(
-            "both modes can exit 1, but neither is wired into a verify target on purpose: a fact "
-            "that moves when another lane lands is a pre-write check for the lane that cites it, "
-            "not a repo-wide red, and that wiring is the owner's call to make"
-        ),
-    ),
-    NonGate(
-        target="harness-docs",
-        does=(
-            "the standard's one-copy proof: every old path under "
-            "harness-local/agent-workflow/ is a pointer of five lines or fewer, no promoted page "
-            "cites its own old path, no shipping file links to a redirect, and a page over the "
-            "8 KB read cut opens with a five-line TL;DR"
-        ),
-        because=(
-            "half its subject is not versioned - the pointers live in gitignored "
-            "harness-local/, so a clone measures the pages and names the missing redirects "
-            "instead of failing - and it runs inside `make verify-docs`, which carries its code"
         ),
     ),
     NonGate(
@@ -415,18 +342,6 @@ NON_GATES: tuple[NonGate, ...] = (
         because="it prints a path and judges nothing: exit 2 is a usage question about REL",
     ),
     NonGate(
-        target="lane-start",
-        does=(
-            "a lane's first command: writes the work log's `## LOG` header with an opening row "
-            "stamped `observed`, opens the sidecar through the same resolver as `evidence`, "
-            "prints both paths and the three rungs the trial scores"
-        ),
-        because=(
-            "it opens two files and judges nothing, and its exit code answers only whether it "
-            "could write: the red for a missing `## LOG` is the work-log lint's, not this one's"
-        ),
-    ),
-    NonGate(
         target="lanes",
         does="claims, lists or releases the advisory path ledger shared by every worktree",
         because=(
@@ -444,22 +359,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "an oracle, not a verdict: it exits 2 only when it could measure nothing, and the "
             "answer is in the page (`NOT MEASURED (n 0 · no claim 16)` is a reading, not a "
             "failure). Making a missing end red would teach a lane to hide the lane it lost"
-        ),
-    ),
-    NonGate(
-        target="log-lint",
-        does=(
-            "two rules over lane work logs from one tracked home (`harness/devx/`): the §10 block "
-            "(one row per kit verb, seven values) and the `## LOG` block the trial's strict rung "
-            "reads, each naming the file and the fix; `ARGS='--summary'` is the per-verb roll-up "
-            "the beta report reads, `--verbose` prints every log"
-        ),
-        because=(
-            "it reports on the lane corpus, not on the product: enforced means the **tracked** "
-            "`evidence/worklogs/lanes/*.md`, and the gitignored `harness-local/` copy is counted "
-            "report-only, so exit 1 says a lane's log is thin - a lane commits the fix. No CI "
-            "workflow and no `verify-*` chain calls it, so a green here would be claiming a review "
-            "nobody did (LAW-QUEUE 71)"
         ),
     ),
     NonGate(

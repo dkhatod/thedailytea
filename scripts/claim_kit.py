@@ -349,10 +349,7 @@ VERBS: tuple[Row, ...] = (
     Row(
         "harness",
         prefixes=("scripts/", "harness/"),
-        verbs=(
-            Verb("explain", "ARGS=<gate>", "what does the gate that owns this prove?"),
-            Verb("fact", "ID=<id>", "what was ruled about this file, and still holds?"),
-        ),
+        verbs=(Verb("explain", "ARGS=<gate>", "what does the gate that owns this prove?"),),
     ),
     Row(
         "doc",
@@ -362,10 +359,7 @@ VERBS: tuple[Row, ...] = (
         # *does this exist, and is it current*, so naming them beside it is a duplicate of the
         # page in the lane's hands. Silent, per the standard's *silence is legal*.
         skip=("README",),
-        verbs=(
-            Verb("fact", "ID=<id>", "does the path or number you cite still hold?"),
-            Verb("search", "TERM=<term>", "has this page already been written?"),
-        ),
+        verbs=(Verb("search", "TERM=<term>", "has this page already been written?"),),
     ),
 )
 
@@ -378,11 +372,8 @@ VERBS: tuple[Row, ...] = (
 #: this_tree_lacks` reds, because a declaration that outlives its truth is how a live verb gets
 #: hidden for a month.
 #:
-#: Empty since 15 Dec: it held `fact` (`make fact` was on the unlanded `facts` branch, so a `.md`
-#: claim printed `make find` alone), and `Makefile` has declared `fact:` on every landing base —
-#: which is the clause above firing, not a defect. `evidence/trial/CONTROL.md` found the same row
-#: red before it was load-bearing; the mechanism stays, proved by injection, so the next
-#: unlanded verb is honoured instead of printed.
+#: Empty: the mechanism stays, proved by injection, so the next unlanded verb is honoured
+#: instead of printed.
 UNLANDED: dict[str, str] = {}
 
 #: The ref a hint must be true of. `make` exports a command-line variable into the recipe, so

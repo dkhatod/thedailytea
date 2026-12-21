@@ -99,7 +99,6 @@ Runner = Callable[..., Ran]
 DERIVED = frozenset(
     {
         *rederive.DOC_PINS,
-        rederive.CENSUS_JSON,
         rederive.CLI_IMPORTS,
         rederive.PINS,
         f"{report.REPORT_DIR}/{report.MD_NAME}",
@@ -529,7 +528,7 @@ def run(
         return REFUSED
     touched = changes(tree, run_proc)
     stray = [path for path in touched if path != land_check.RECEIPT]
-    if land_check.RECEIPT not in touched or stray:
+    if not (tree / land_check.RECEIPT).is_file() or stray:
         named = ", ".join(stray) if stray else "no receipt"
         print(
             f"land-train: STOP at the tip: the suite left {named} beside the receipt — the "
@@ -537,7 +536,7 @@ def run(
             flush=True,
         )
         return REFUSED
-    added = _git(tree, "add", "--", land_check.RECEIPT, run=run_proc)
+    added = _git(tree, "add", "-f", "--", land_check.RECEIPT, run=run_proc)
     committed = _git(
         tree, "commit", "-qm", "chore(receipt): suite green at this tree", run=run_proc
     )

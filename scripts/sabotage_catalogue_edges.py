@@ -96,15 +96,16 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
         " makes a scoped green say nothing about the file that moved.",
     ),
     Entry(
-        name="checkout-declares-census-edge",
-        guard=f"{IMPACT_TESTS}::test_this_checkout_declares_the_census_data_edge",
+        name="checkout-declares-vulture-edge",
+        guard=f"{IMPACT_TESTS}::test_this_checkout_declares_the_vulture_whitelist_data_edge",
         target="harness/harness.toml",
-        find='glob = "evidence/projection/census.json"\n',
-        replace='glob = "evidence/projection/census.example.json"  # sabotaged: row drifts\n',
-        gate=f"uv run pytest {IMPACT_TESTS}::test_this_checkout_declares_the_census_data_edge -q",
+        find='glob = "backend/vulture_whitelist.py"\n',
+        replace='glob = "backend/vulture_whitelist.example.py"  # sabotaged: row drifts\n',
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_this_checkout_declares_the_vulture_whitelist_data_edge -q",
         expect="no [visibility] data edge claims",
         note="a dropped or drifted row does not error -- it returns the branch to a selection"
-        " of zero for a census change, so this checkout's own row is pinned by a test.",
+        " of zero for a declared data file, so this checkout's own row is pinned by a test.",
     ),
 )
 

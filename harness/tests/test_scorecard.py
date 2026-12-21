@@ -1,7 +1,7 @@
 """The harness's own bill: a page that may only print what an artefact measured.
 
 `make scorecard` joins five owners — the guarded runs (`receipts.jsonl`), git (`worktree list`),
-the lane logs, `STUDIES.md` and the interviews — and its failure mode is not a crash: it is a
+the lane handoffs, `STUDIES.md` and the interviews — and its failure mode is not a crash: it is a
 plausible number that no artefact backs, or a *split* nobody measured. So the tests here pin the
 four rules the brief names, each on the smallest input that shows it:
 
@@ -29,8 +29,6 @@ sys.path.insert(0, str(REPO))
 import harness.scorecard as scorecard  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.scorecard import facts, worktree  # noqa: E402  # pyrefly: ignore[missing-import]
 
-LANES = Path("harness-local/agent-workflow/records/worklogs/lanes")
-
 
 def _ran(code: int = 0, out: str = "", err: str = "") -> scorecard.Ran:
     return scorecard.Ran(code=code, stdout=out, stderr=err)
@@ -55,12 +53,6 @@ class Tree:
         path.write_text(
             json.dumps({"via": "STUDIES.md", "sha": sha, "at": "now", "studies": studies})
         )
-        return self
-
-    def lane_log(self, name: str, text: str) -> Tree:
-        path = self.root / LANES / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
         return self
 
     @property
@@ -336,7 +328,7 @@ def test_a_captured_artefact_without_a_sha_is_refused_by_name(tmp_path: Path) ->
     assert not cell.measured and "no sha" in cell.why, cell.why
 
 
-# --- interviews and work logs: the qualitative half ----------------------------------------
+# --- interviews: the local qualitative file -------------------------------------------------
 def test_interviews_split_evidenced_from_unevidenced(tmp_path: Path) -> None:
     path = tmp_path / facts.INTERVIEWS
     path.parent.mkdir(parents=True)
@@ -355,14 +347,6 @@ def test_no_interviews_is_not_measured_with_the_sentence(tmp_path: Path) -> None
     assert not cell.measured and cell.why == "no interviews yet", cell.why
 
 
-def test_work_logs_count_lanes_and_unevidenced_estimates(tmp_path: Path) -> None:
-    Tree(tmp_path).lane_log("a.md", "## 9. Honest numbers\nsaved 30 s `evidenced`\n")
-    Tree(tmp_path).lane_log("b.md", "## 9. Honest numbers\nsaved 300 s `unevidenced`\n")
-    cell = facts.work_logs(tmp_path)
-    assert cell.measured
-    assert cell.text == "2 lane logs · 1 with an unevidenced estimate (b.md)", cell.text
-
-
 # --- the page: one row per question, and the nine the brief names ---------------------------
 def test_the_page_has_the_rows_the_brief_names(tmp_path: Path) -> None:
     page = scorecard.page(tmp_path)
@@ -377,7 +361,6 @@ def test_the_page_has_the_rows_the_brief_names(tmp_path: Path) -> None:
         "unlanded patches",
         "adoption",
         "interviews",
-        "work logs",
     ):
         assert label in labels, (label, labels)
     assert sum(label.startswith("trust · ") for label in labels) >= 1

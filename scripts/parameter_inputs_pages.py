@@ -32,11 +32,8 @@ outputs.
 
 from __future__ import annotations
 
-import contextlib
 import importlib.util
-import io
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -64,36 +61,11 @@ CITATIONS = ROOT / "scripts" / "check_doc_citations.py"
 #: stays one string — do not tidy it back into a literal.
 PHANTOM = "phonebook" + ".py::lookup"
 CAPACITY_REPORT = ROOT / "harness" / "core" / "capacity_report.py"
-CLAIMS = ROOT / "harness" / "bin" / "claims.py"
-DENOMINATOR = ROOT / "scripts" / "denominator.py"
-TIER = ROOT / "evidence" / "tier" / "counts.py"
-TIER_TABLE = ROOT / "evidence" / "tier" / "table.tsv"
 PARAMETER_MANIFEST = ROOT / "harness" / "parameter_proofs.toml"
 SPAWN_CASES = ROOT / "harness" / "scenarios" / "cases_spawn.py"
-ESCAPES = ROOT / "scripts" / "escapes.py"
-REDS_LEDGER = ROOT / "evidence" / "reds.jsonl"
 
 #: Three runs of 48 trees take 2.4 s measured; this is a lock or a hung child, not a slow disk.
 CORPUS_BUDGET_S = 120
-
-#: The one prediction + outcome a claims/denominator fixture carries. Written as data because the
-#: register's schema is `harness/bin/claims.py`'s, not this file's, and a fixture that drifts from
-#: it must fail on the register's own refusal rather than on a copy of its rules.
-PREDICTION = {
-    "id": "parameter-proof-1",
-    "lane": "parameter-proof",
-    "claim": "a fixture claim whose outcome is written beside it",
-    "predicted": {"effect": "the score counts one resolved row", "confidence": 0.9},
-    "falsifier": "the score counts 0 resolved rows with this register",
-    "written": "2026-01-01T00:00Z",
-    "expires": "2026-12-31",
-}
-JUDGEMENT = {
-    "outcome_of": "parameter-proof-1",
-    "verdict": "held",
-    "evidence": "a parameter proof wrote this row into a temp register",
-    "judged": "2026-01-02T00:00Z",
-}
 
 
 def _module(path: Path) -> ModuleType:
@@ -113,13 +85,6 @@ def _module(path: Path) -> ModuleType:
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
-
-
-def _register(path: Path, *, judged: bool) -> Path:
-    """A register with one prediction, and an outcome row when the parameter says so."""
-    rows = [PREDICTION] + ([JUDGEMENT] if judged else [])
-    path.write_text("".join(f"{json.dumps(row)}\n" for row in rows), encoding="utf-8")
-    return path
 
 
 # --- 1. the doc citation census ---------------------------------------------------------------
@@ -225,176 +190,6 @@ def a_receipt_moves_the_capacity_price() -> str:
     return (
         f"rows {start[0]} → {same_class[0]} → {other_class[0]}, `raw pytest` n {start[1]} → "
         f"{same_class[1]} → {other_class[1]} (a gate row is not a pytest row)"
-    )
-
-
-# --- 3. the claim score ------------------------------------------------------------------------
-
-
-def _claim_score(register: Path) -> tuple[int, str]:
-    """`(resolved rows, the OVERALL line)` — `make claims ARGS=--score --file <register>`."""
-    module = _module(CLAIMS)
-    page = io.StringIO()
-    with contextlib.redirect_stdout(page):
-        module.main(["--score", "--file", str(register), "--today", "2026-12-20"])
-    text = page.getvalue()
-    overall = next(
-        (line.strip() for line in text.splitlines() if line.strip().startswith("OVERALL")), ""
-    )
-    if not overall:
-        raise ProofFailed(f"the score printed no OVERALL row: {text[:300]}")
-    return int(overall.split()[1]), overall
-
-
-def a_judged_row_moves_the_claim_score() -> str:
-    """`make claims ARGS=--score`: the register's outcomes are the number, so one more is one more.
-
-    The page a lane quotes ("hit 60 %") is computed from resolved claims only, and an open
-    prediction must not move it — that is the whole distinction the quarantine exists for. So the
-    parameter is an outcome row in the same register: `0` resolved with the prediction alone, `1`
-    with
-    its judgement, `0` again when the outcome row is removed.
-    """
-    with tempfile.TemporaryDirectory(prefix="parameter-claims-") as tmp:
-        register = _register(Path(tmp) / "claims.jsonl", judged=False)
-        open_only = _claim_score(register)
-        if open_only[0] != 0:
-            raise ProofFailed(f"an unjudged prediction scored {open_only[0]} resolved, not 0")
-        _register(register, judged=True)
-        judged = _claim_score(register)
-        _register(register, judged=False)
-        back = _claim_score(register)
-    if judged[0] != 1:
-        raise ProofFailed(f"one outcome row scored {judged[0]} resolved, not 1")
-    if back[0] != open_only[0]:
-        raise ProofFailed(f"removing the outcome gave {back[0]}, not {open_only[0]}")
-    return (
-        f"resolved {open_only[0]} (open) → {judged[0]} judged → {back[0]} restored; "
-        f"OVERALL n {judged[1].split()[1]}"
-    )
-
-
-# --- 4. the denominator ------------------------------------------------------------------------
-
-
-def _denominator_claims_row(root: Path) -> tuple[str, str]:
-    """`(the header's census line, the claims row)` — `make denominator --root <tree>`."""
-    module = _module(DENOMINATOR)
-    lines, _code = module.render(module.INSTRUMENTS, root)
-    header = next(one for one in lines if one.startswith("denominator: "))
-    claims_row = next((one for one in lines if one.startswith("claims ")), "")
-    if not claims_row:
-        raise ProofFailed(f"the page printed no claims row: {lines[:3]}")
-    return header, claims_row
-
-
-def a_register_row_moves_the_denominator() -> str:
-    """`make denominator`: a rate with no store is UNKNOWN, and one measured row denominates it.
-
-    The page's contract is that a fraction is printed or a *reason* is, never a bare rate. The
-    claims row therefore reads `? / ? — UNKNOWN (no register …)` on a tree without one, and
-    `1/1 (100.0 %) — PARTIAL` as soon as a resolved prediction exists — the header's `PARTIAL`
-    count moving with it, which is the number the ratchet reads.
-    """
-    with tempfile.TemporaryDirectory(prefix="parameter-denominator-") as tmp:
-        root = Path(tmp)
-        before_header, before_row = _denominator_claims_row(root)
-        _register(root / "claims.jsonl", judged=True)
-        after_header, after_row = _denominator_claims_row(root)
-        (root / "claims.jsonl").unlink()
-        _back_header, back_row = _denominator_claims_row(root)
-    if "UNKNOWN" not in before_row:
-        raise ProofFailed(f"a tree with no register printed {before_row!r}, not an UNKNOWN")
-    if "1/1" not in after_row or "UNKNOWN" in after_row:
-        raise ProofFailed(f"one resolved row printed {after_row!r}, not `1/1`")
-    if back_row != before_row:
-        raise ProofFailed(f"removing the register printed {back_row!r}, not {before_row!r}")
-
-    def census(line: str) -> str:
-        """The `PARTIAL` cell of the header, by position: the ratchet's number, not a re-parse."""
-        return line.split("·")[2].strip()
-
-    if census(before_header) == census(after_header):
-        raise ProofFailed(
-            f"the header did not move: {census(before_header)!r} → {census(after_header)!r}"
-        )
-    return (
-        f"claims row `? / ? — UNKNOWN` → `1/1 (100.0 %) — PARTIAL` → UNKNOWN restored; "
-        f"header {census(before_header)} → {census(after_header)}"
-    )
-
-
-# --- 5. the tier census ------------------------------------------------------------------------
-
-
-def _tier_line(proposal: Path) -> tuple[str, int]:
-    """`(the counts line, exit code)` — `make tier-census ARGS=--proposal=<page>`."""
-    module = _module(TIER)
-    page, quiet = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(page), contextlib.redirect_stderr(quiet):
-        code = module.main([f"--proposal={proposal}"])
-    line = next(
-        (one for one in page.getvalue().splitlines() if one.startswith("tier: repo ")),
-        "",
-    )
-    if not line:
-        raise ProofFailed(f"the census printed no counts line: {page.getvalue()[:300]}")
-    return line, code
-
-
-def a_table_row_moves_the_tier_census() -> str:
-    """`make tier-census`: one row added to `table.tsv` is one more in its tier, and the pin reds.
-
-    This is the one page here with no path argument — `counts.py` reads `table.tsv` beside itself —
-    so the proof changes the tracked table and puts the bytes back (`restored` asserts
-    `git status --porcelain`). The pinned line lives in `PROPOSAL.md`, so a row the page does not
-    carry is also the red the row exists for: exit 0 before the parameter, 1 after it.
-    """
-    kept = TIER_TABLE.read_bytes()
-    with tempfile.TemporaryDirectory(prefix="parameter-tier-") as tmp:
-        proposal = Path(tmp) / "PROPOSAL.md"
-        before_line, before_code = _tier_line(proposal)
-        if before_code != 2:
-            raise ProofFailed(
-                f"a missing page exited {before_code}, not the 2 `counts.py` refuses with"
-            )
-        repo_before_match = re.search(r"tier: repo (\d+)", before_line)
-        if repo_before_match is None:
-            raise ProofFailed("the tier line printed no `tier: repo N`: this proof cannot read it")
-        repo_before = int(repo_before_match.group(1))
-        proposal.write_text(f"the pinned line: {before_line}\n", encoding="utf-8")
-        pinned_line, pinned_code = _tier_line(proposal)
-        if pinned_line != before_line or pinned_code != 0:
-            raise ProofFailed(
-                f"a page carrying the line answered {pinned_code} with {pinned_line!r}"
-            )
-        with restored(TIER_TABLE):
-            grown = TIER_TABLE.read_text(encoding="utf-8")
-            if grown and not grown.endswith("\n"):
-                grown += "\n"
-            TIER_TABLE.write_text(
-                grown + "script\tparameter_proof_phantom.py\trepo\ta row no audit lists\n",
-                encoding="utf-8",
-            )
-            after_line, after_code = _tier_line(proposal)
-            after_match = re.search(r"tier: repo (\d+)", after_line)
-            if after_match is None:
-                raise ProofFailed("the tier line printed no `tier: repo N` here either")
-            repo_after = int(after_match.group(1))
-    if repo_after != repo_before + 1:
-        raise ProofFailed(f"repo counted {repo_before} → {repo_after}, not one more")
-    if after_code != 1:
-        raise ProofFailed(
-            f"a page that does not carry the new line exited {after_code}, not the 1 a mismatch is"
-        )
-    if TIER_TABLE.read_bytes() != kept:
-        raise ProofFailed("the table was not put back byte for byte after the parameter")
-    again_line, _again_code = _tier_line(proposal)
-    if again_line != before_line:
-        raise ProofFailed(f"after the restore the line is {again_line!r}, not {before_line!r}")
-    return (
-        f"repo {repo_before} → {repo_after} with one table row → {repo_before} restored; "
-        "exit 2 (no page) → 0 (pinned) → 1 (stale pin)"
     )
 
 
@@ -532,66 +327,12 @@ def a_labelled_case_moves_the_scenario_count() -> str:
     )
 
 
-# --- 8. escapes: one more escaped reds row is one more escape ----------------------------------
-
-
-def _escape_reading() -> tuple[int, int, int]:
-    """`make escapes`'s headline numbers: escapes, decidable defects, defects observed."""
-    answer = _module(ESCAPES).read(ROOT)
-    if answer is None:
-        raise ProofFailed("`escapes.read` refused the ledgers: no reading to prove")
-    return len(answer.escaped), len(answer.decided), answer.observed
-
-
-def a_phantom_red_moves_the_escape_count() -> str:
-    """`scripts/escapes.py`: duplicating one escaped reds row is one more escape, not a typed 3.
-
-    The numerator is derived from `evidence/reds.jsonl` and asked of git whether the named guard
-    existed at the row's entry sha, so the parameter is one more row naming the same guard: the page
-    must print one more escape, one more decidable defect and one more observed defect, and
-    deleting the line must put the reading back.
-    """
-    module = _module(ESCAPES)
-    answer = module.read(ROOT)
-    if answer is None or not answer.escaped:
-        raise ProofFailed("`make escapes` printed no escape to duplicate: the fixture is wrong")
-    escaped, decided, observed = _escape_reading()
-    source_id = answer.escaped[0].id
-    lines = REDS_LEDGER.read_text(encoding="utf-8").splitlines()
-    rows = [json.loads(one) for one in lines if one.strip() and not one.lstrip().startswith("#")]
-    source = next((row for row in rows if row.get("id") == source_id), None)
-    if source is None:
-        raise ProofFailed(f"the escaped row {source_id} is not in {REDS_LEDGER.name}")
-    extra = json.dumps({**source, "id": "parameter-escape-proof"}, sort_keys=True) + "\n"
-    original = REDS_LEDGER.read_bytes()
-    with restored(REDS_LEDGER):
-        REDS_LEDGER.write_bytes(original + extra.encode("utf-8"))
-        after = _escape_reading()
-    back = _escape_reading()
-    if after != (escaped + 1, decided + 1, observed + 1):
-        raise ProofFailed(
-            f"one more escaped reds row moved escapes/decided/observed "
-            f"{escaped}/{decided}/{observed} → {after[0]}/{after[1]}/{after[2]}, not +1 each"
-        )
-    if back != (escaped, decided, observed):
-        raise ProofFailed(f"deleting the row gave {back}, not {(escaped, decided, observed)}")
-    return (
-        f"escapes {escaped} of {decided} (of {observed} observed) → "
-        f"{after[0]} of {after[1]} (of {after[2]} observed) → "
-        f"{back[0]} of {back[1]} restored"
-    )
-
-
 #: The proofs this module owns, by the name a row's `proof` field uses.
 #: `scripts/parameter_proofs.py`
 #: merges this with `parameter_inputs.PROOFS`; a row naming a name in neither is red.
 PROOFS: dict[str, Callable[[], str]] = {
     "a_phantom_citation_moves_the_doc_census": a_phantom_citation_moves_the_doc_census,
     "a_receipt_moves_the_capacity_price": a_receipt_moves_the_capacity_price,
-    "a_judged_row_moves_the_claim_score": a_judged_row_moves_the_claim_score,
-    "a_register_row_moves_the_denominator": a_register_row_moves_the_denominator,
-    "a_table_row_moves_the_tier_census": a_table_row_moves_the_tier_census,
     "a_phantom_row_moves_the_proof_count": a_phantom_row_moves_the_proof_count,
     "a_labelled_case_moves_the_scenario_count": a_labelled_case_moves_the_scenario_count,
-    "a_phantom_red_moves_the_escape_count": a_phantom_red_moves_the_escape_count,
 }

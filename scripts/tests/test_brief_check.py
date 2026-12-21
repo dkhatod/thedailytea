@@ -27,7 +27,7 @@ brief_check = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(brief_check)
 
 #: A real path (the premise index's own module) and a real symbol in it: the control row.
-REAL_PATH = "scripts/facts.py"
+REAL_PATH = "scripts/check_sizes.py"
 
 
 def _absent_target() -> str:
@@ -74,7 +74,7 @@ def test_an_absent_path_is_refused_and_the_neighbour_passes(tmp_path, capsys):
         tmp_path,
         capsys,
         "a resolver lives there | `backend/app/core/sources/names.py` |",
-        "the premise index lives there | `scripts/facts.py` |",
+        "the premise index lives there | `scripts/check_sizes.py` |",
     )
     assert code == 1
     assert lines[0].startswith("ABSENT") and "names.py" in lines[0], lines
@@ -112,7 +112,7 @@ def test_a_symbol_in_a_docstring_is_not_a_definition(tmp_path, capsys):
 
 
 def test_a_present_symbol_passes():
-    status, shape, detail, _ = brief_check.check(ROOT, "", "`scripts/facts.py::main`")
+    status, shape, detail, _ = brief_check.check(ROOT, "", "`scripts/check_sizes.py::main`")
     assert (status, shape) == ("RESOLVES", "symbol"), detail
 
 

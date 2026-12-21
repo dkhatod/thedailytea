@@ -54,55 +54,6 @@ tests = [
 why = "launched as `python -m app.core.matte_worker` by app/core/matte_process.py; no import statement names the child entry point, and the child-process tests drive it"
 
 [[visibility.data_edges]]
-glob = "evidence/projection/census_page_tools.py"
-tests = [
-  "scripts/tests/test_projection_census.py",
-]
-why = "imported by evidence/projection/census.py, which the test launches by argv; evidence/ is outside the scan roots so no static importer reaches it"
-
-[[visibility.data_edges]]
-glob = "evidence/projection/census.py"
-tests = [
-  "scripts/tests/test_projection_census.py",
-  "scripts/tests/test_projection_census_consumers.py",
-  "harness/tests/test_primitive_duplication.py",
-  "harness/tests/test_named_paths.py",
-]
-why = "the test launches evidence/projection/census.py by argv; no import statement names it"
-
-[[visibility.data_edges]]
-glob = "evidence/projection/census_classes*.py"
-tests = [
-  "scripts/tests/test_projection_census.py",
-  "harness/tests/test_primitive_duplication.py",
-  "harness/tests/test_named_paths.py",
-]
-why = "the CLASSES table split out of evidence/projection/census.py; test_projection_census re-derives every class"
-
-[[visibility.data_edges]]
-glob = "evidence/projection/census.json"
-tests = [
-  "scripts/tests/test_projection_census.py",
-  "scripts/tests/test_view.py",
-]
-why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
-
-[[visibility.data_edges]]
-glob = "evidence/projection/census_classes.py"
-tests = [
-  "scripts/tests/test_census_classes.py",
-]
-why = "imported by evidence/projection/census.py after a sys.path insert (evidence/projection is no package); test_census_classes.py reads the map directly"
-
-[[visibility.data_edges]]
-glob = "evidence/projection/census_classes_different.py"
-tests = [
-  "scripts/tests/test_census_classes.py",
-  "scripts/tests/test_projection_census.py",
-]
-why = "the `different` rows of CLASSES split from census_classes.py; imported by it after a sys.path insert (evidence/projection is no package), read by test_census_classes.py and re-derived through census.py by test_projection_census.py"
-
-[[visibility.data_edges]]
 glob = "backend/vulture_whitelist.py"
 tests = [
   "scripts/tests/test_vulture_ratchet.py",
@@ -252,10 +203,10 @@ why = "the test runs it as a subprocess (`--help`, `--check`); no import stateme
 [[visibility.data_edges]]
 glob = "scripts/view.py"
 tests = [
-  "scripts/tests/test_projection_quotes.py",
   "scripts/tests/test_land_train_derived_docs.py",
+  "scripts/tests/test_view.py",
 ]
-why = "both read view.py's source text with a regex (full_budget_bytes=), not import it: the census budget quote moved and the import closure never saw them"
+why = "both read view.py's source text and page output, not import it: the census budget quote and view output moved and the import closure never saw them"
 
 [[visibility.data_edges]]
 glob = "harness/bin/harness.py"
@@ -445,16 +396,6 @@ why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS)
 
 # workflow_eval: the process eval CLI. Its own test drives it through subprocess argv (the script
 # has no importer), so it is declared -> the test that runs it and the two whole-tree sweeps.
-[[visibility.data_edges]]
-glob = "scripts/workflow_eval.py"
-tests = [
-  "scripts/tests/test_workflow_eval.py",
-  "harness/tests/test_primitive_duplication.py",
-  "harness/tests/test_named_paths.py",
-  "scripts/tests/test_script_cli_imports.py",
-]
-why = "the test drives its CLI through subprocess argv; no import statement names it"
-
 # settle/arrange is reached through the `settle` package attribute (`from . import settle`, then
 # `settle.arrange.*` in flow/book.py and the walk tests); the subpackage __init__ loads its modules
 # lazily so cross-role import order cannot cycle, so no static import statement names this file.
@@ -505,11 +446,6 @@ warn_paths = [
 ]
 "backend/migrations/"      = ["uv run pytest backend/tests/test_migration_graph.py -q --durations=10"]
 "openapi.json"             = ["uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"]
-
-[adr]
-# Destination for `gated` and `spec` doc triggers.
-dir      = "docs/adr"
-template = "docs/adr/TEMPLATE.md"
 
 [capacity]
 # CPU admission for heavy runs: `harness/core/capacity.py`, wired into `scripts/memguard.sh` (the
@@ -563,32 +499,27 @@ note  = "Regenerate TS client; CI fails on drift (§10)."
 [[doc_triggers.rule]]
 paths = ["backend/migrations/"]
 tier  = "auto"
-note  = "Migration digest regenerates. Schema *decision*? Draft an ADR in docs/adr/."
+note  = "Migration digest regenerates; review docs/data-model.md and docs/schema.md."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/rankers/"]
 tier  = "gated"
-note  = "New reason code or ranker → contract test + reason-code appendix. Draft an ADR."
+note  = "New reason code or ranker → contract test + reason-code appendix."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/curated/"]
 tier  = "gated"
-note  = "The curated engine's contracts (ADR-0088). A shape change → raise the schema version and amend the ADR."
-
-[[doc_triggers.rule]]
-paths = ["backend/app/features/"]
-tier  = "spec"
-note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."
+note  = "The curated engine's contracts. A shape change → raise the schema version and update docs/composition-engine.md."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/plugins/", "backend/app/fetch/"]
 tier  = "gated"
-note  = "Plugin boundary. Review docs/plugins.md. New manifest field or SDK change → ADR."
+note  = "Plugin boundary. Review docs/plugins.md; update it for a manifest field or SDK change."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/repositories/", "backend/migrations/", "docs/schema.md"]
 tier  = "gated"
-note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema change → ADR."
+note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md."
 
 [[doc_triggers.rule]]
 paths = ["frontend/src/lib/renderers/"]

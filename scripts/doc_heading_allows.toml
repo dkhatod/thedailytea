@@ -15,20 +15,6 @@
 # heading is back or when the base no longer holds it.
 
 [[allow]]
-doc = "docs/adr/0095-a-source-has-one-name.md"
-heading = "backend/app/core/sources/names.py — pure: no database, no network, no imports from app.*"
-why = """the resolver moved to backend/app/curated/contracts/facts.py, so the heading's path was
-  wrong and the section was retitled. The words died with the path; the section did not. Recorded
-  from the tip that reds on this row alone (16 Dec)."""
-
-[[allow]]
-doc = "docs/harness/REVIEW.md"
-heading = "The verdict file — `harness-local/agent-workflow/evidence/reviews/<lane>.json`"
-why = """the `harness-local/agent-workflow` reorg (16 Dec) moved `evidence/reviews/` to
-  `reviews/`, so the heading named a directory no clone has. The convention and the section are
-  unchanged; only the path in the heading is corrected."""
-
-[[allow]]
 doc = "docs/concepts.md"
 heading = "backend"
 why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
@@ -224,120 +210,15 @@ why = """the generated index retitled this section `## What the ledger cannot se
   limitations and counting rules are unchanged, only the heading words moved with the ledger."""
 
 [[allow]]
-doc = "STATE.md"
-heading = "Lane `land-train-derive-docs` — state"
-why = """STATE.md is the train-owned mutable page: every lane replaces its `# Lane <name> — state`
-  heading and body at its tip while the train keeps the latest one. The section is not lost; the
-  page names the lane that wrote it."""
-
-[[allow]]
-doc = "docs/adr/README.md"
-heading = "Everything else (199 ADRs, by number)"
-why = """scripts/adr_index.py owns this generated heading; the ADR count moved 199 -> 200 when the
-  next ADR landed after the lane base, and is 203 at the merged tip. The section and its rows
-  stayed; only the number in the heading changed."""
-
-[[allow]]
-doc = "docs/adr/README.md"
-heading = "Everything else (203 ADRs, by number)"
-why = """scripts/adr_index.py owns this generated heading; the ADR count moved 203 -> 204 when
-  ADR-0088 amendment 39 landed with page-plan-wire-1-pass3 after the lane base. The section and
-  its rows stayed; only the number in the heading changed."""
-
-[[allow]]
-doc = "docs/harness/TOOLBELT.md"
-heading = "The measured load, tonight"
-why = """the stale-counts lane retitled the snapshot section to name its date and base
-  (`## The measured load — a snapshot (14 December 2026, base 1084f1eaa)`); the snapshot and
-  its numbers stayed, the undated wording died."""
-[[allow]]
-doc = "docs/projection-layer-design.md"
-heading = "3. The 88 page-orphans — enumerated, classified, with IR"
-why = """scripts/projection_doc.py regenerates the census numbers in this heading; the merged
-  tip's census universe is 100 (was 96 at the lane base), so the page-orphans went 88 -> 92. The
-  section and its rows stayed; only the count in the heading moved."""
-
-[[allow]]
-doc = "docs/projection-layer-design.md"
-heading = "different things (38)"
-why = """scripts/projection_doc.py regenerates the count in this heading; the merged tip's census
-  puts 42 in the different-things bucket (38 at the lane base). The bucket and its rows stayed;
-  only the number in the heading moved."""
-
-
-
-[[allow]]
-doc = "STATE.md"
-heading = "STATE — lane grab-completeness-2-pass2"
-why = """STATE.md is the train-owned mutable page: every lane replaces its heading and body at
-  its tip while the train keeps the latest one. The section is not lost; the page names the lane
-  that wrote it."""
-
-[[allow]]
-doc = "STATE.md"
-heading = "Blockers closed (red -> green)"
-why = """STATE.md is the train-owned mutable page and another lane's state section went with its
-  own tip. The section is not lost; the page names the lane that wrote it."""
-
-[[allow]]
-doc = "STATE.md"
-heading = "Followups closed"
-why = """STATE.md is the train-owned mutable page and another lane's state section went with its
-  own tip. The section is not lost; the page names the lane that wrote it."""
-
-[[allow]]
-doc = "STATE.md"
-heading = "Checks at the final tree"
-why = """STATE.md is the train-owned mutable page and another lane's state section went with its
-  own tip. The section is not lost; the page names the lane that wrote it."""
-
-[[allow]]
-doc = "STATE.md"
-heading = "Next command"
-why = """STATE.md is the train-owned mutable page and another lane's state section went with its
-  own tip. The section is not lost; the page names the lane that wrote it."""
-
-[[allow]]
 doc = "backend/app/core/CONTEXT.md"
 heading = "Subsystem: core — pure helpers, preference rules and the ONNX picture models"
 why = """pass2's L2 trim (f1548fc1b) shortened this heading to fit the 1,536 B per-page CONTEXT
   budget; the section content stayed, the longer heading words went with the trim."""
 
 [[allow]]
-doc = "STATE.md"
-heading = "STATE — lane/landing-floor (pass 2)"
-why = "STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit; the base heading is the previous lane's status headline, replaced by this lane's status with no section lost."
-
-[[allow]]
-doc = "STATE.md"
-heading = "STATE — lane/projection-doc-derived-pass2"
-why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit;
-  the base heading is the previous lane's status headline, replaced by this lane's status with no
-  section lost. Recorded by the legacy-composer-s2-backend pass 2 lane (base 68bfd26f0)."""
-
-# --- docs/concepts.md: a module the S2 cutover deleted --------------------------------------
-# The generated concept ledger lists one section per module that holds shared concepts. The S2
-# backend cutover deletes `backend/app/rankers/`; its section disappears with the module and no
-# replacement module exists.
-
-[[allow]]
 doc = "docs/concepts.md"
 heading = "backend/rankers"
 why = "the S2 backend cutover deletes app.rankers (legacy ranker module, no importers after the curated-only cutover); the generated concept ledger drops the section with the module."
-
-[[allow]]
-doc = "docs/adr/README.md"
-heading = "Everything else (208 ADRs, by number)"
-why = """scripts/adr_index.py owns this generated heading; the ADR count moved 208 -> 210 when
-  PR #129 added ADR-0101 amendment 01 and ADR-0102 amendment 01 (curated-129-contracts-1 lane).
-  The section and its rows stayed; only the number in the heading changed."""
-
-[[allow]]
-doc = "STATE.md"
-heading = "STATE — land/land-79 steward integration"
-why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each
-  commit; the base heading is the previous lane's status headline, replaced by this lane's
-  status with no section lost (curated-129-contracts-1, base 9b62c56b7)."""
 
 [[allow]]
 doc = "docs/user-flows.md"
@@ -374,7 +255,19 @@ why = """approved docs-rot cleanup (20 Dec 2026): §0 moved into docs/curated-ed
 
 
 [[allow]]
-doc = "docs/harness/LANDING.md"
-heading = "What a PR run's land-check compares against"
-why = """owner ruling (21 Dec): push runs now use the same last landed land-suite receipt as PR runs,
-  so the section was retitled "What a land-check run compares against"; its facts and links stay."""
+doc = "docs/agent-context/README.md"
+heading = "Reading the map: `make where REL=…`"
+why = """`make where` and scripts/context_map.py were removed with the tracked evidence/context-map.json;
+  the section documented that retired route."""
+
+[[allow]]
+doc = "docs/CONTEXT.md"
+heading = "Subsystem: docs — intent, contracts, decisions and the harness standard"
+why = """the ADR records and docs/harness process pages were removed by the 21 Dec owner directive; the
+  page now covers live product docs and the old heading is retired."""
+
+[[allow]]
+doc = "docs/README.md"
+heading = "Architecture decision records"
+why = """the ADR directory and decision log were removed by the 21 Dec owner directive; the task map no
+  longer has an ADR section."""

@@ -78,10 +78,6 @@ SCOPES = (
     ("harness/tests", ".py", 700),
     ("plugins", ".py", 700),
     ("scripts", ".py", 700),
-    # `evidence/projection/census.py` is a writer with a hand CLASSES map, and `evidence/tier/
-    # counts.py` a census script: both code-like `.py` a lane changes, previously in no scope at
-    # all, so `--changed` refused to measure them instead of holding a ceiling.
-    ("evidence", ".py", 700),
 )
 
 #: Written down because a rule with invisible exceptions is not a rule.

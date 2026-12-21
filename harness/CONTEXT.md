@@ -6,7 +6,7 @@ Relevant code: `harness/core/proc.py` · `harness/core/selftest.py` · `harness/
 ## Key contract/invariants
 - `harness/core/` is a library: imported, never typed at a shell, no argv, no product facts. `harness/bin/harness.py` is typed (`check`, `scrub`, `corpus`).
 - Facts live as data: `harness/harness.toml` owns seams, doc triggers and capacity rungs; `harness/selftest.toml`, `harness/parameter_proofs.toml` and `harness/quarantine.toml` own their registries.
-- `harness/README.md` frontmatter owns `governs:`/`verified:` for `harness/bin/`; `make harness-docs` proves the standard under `docs/harness/` has no second home.
+- `harness/README.md` frontmatter owns `governs:`/`verified:` for `harness/bin/`.
 - `harness/tests/` holds the harness's own gates.
 
 ## Call/data flow
@@ -20,5 +20,5 @@ Relevant code: `harness/core/proc.py` · `harness/core/selftest.py` · `harness/
 - `make selftest`
 
 ## Known risks or uncertainty
-- Editing `harness/harness.toml` can change a gate or trigger; `docs/harness/MAP.md` owns where a new thing goes.
+- Editing `harness/harness.toml` can change a gate or trigger; `harness/README.md` owns the harness layout.
 - An unregistered file under `harness/bin/` shows in the orphan sweep.

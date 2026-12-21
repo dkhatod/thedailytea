@@ -216,8 +216,8 @@ def test_a_derived_file_dropped_by_the_merge_is_reported_not_a_finding(
         repo,
         "lane/y",
         {
-            "STATE.md": "next: nothing\n",
-            "evidence/worklogs/lanes/lane-y.md": "# lane/y work log\n",
+            "docs/concepts.md": "next: nothing\n",
+            "scripts/concepts.json": "{}\n",
             "scripts/size_budgets.json": '{"f.txt": 7}\n',
         },
     )
@@ -231,8 +231,8 @@ def test_a_derived_file_dropped_by_the_merge_is_reported_not_a_finding(
     got = _report(repo, base)
     assert got.findings == ()
     assert sorted(one.path for one in got.derived) == [
-        "STATE.md",
-        "evidence/worklogs/lanes/lane-y.md",
+        "docs/concepts.md",
+        "scripts/concepts.json",
         "scripts/size_budgets.json",
     ]
 

@@ -3,7 +3,7 @@
 Every claim on the same fixture tree: a shrink lowers only its row; a raise refuses (exit 2) and
 writes nothing; a new `>= 50` file moves both pin hashes and removing it restores them; a
 synthetic train conflict on each budget path resolves mechanically, while one on a path kept out of
-DERIVED (`harness/harness.toml`, `evidence/projection/census.py`) still stops the train.
+DERIVED (`harness/harness.toml`, `docs/guide.md`) still stops the train.
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def test_the_two_budget_paths_are_in_the_trains_derived_set_and_kept_out_stays_o
     assert rederive_docs.PATHS == rederive.DOC_PINS
     assert {BUDGETS, TEST_REL} <= land_train.DERIVED
     assert "harness/harness.toml" not in land_train.DERIVED
-    assert "evidence/projection/census.py" not in land_train.DERIVED
+    assert "docs/guide.md" not in land_train.DERIVED
 
 
 def test_a_shrink_lowers_the_row_and_leaves_every_other_row_alone(
@@ -269,7 +269,7 @@ def _budget_repo(tmp_path: Path) -> Path:
     _write(root / BUDGETS, _table(BUDGETS_TABLE))
     _write(root / "scripts/size_debt_reasons.json", "{}\n")
     _write(root / "harness/harness.toml", "[x]\nvalue = 1\n")
-    _write(root / "evidence/projection/census.py", '"""census fixture."""\nVALUE = 1\n')
+    _write(root / "docs/guide.md", "hand-written guide\n")
     lt._git(root, "add", "-A")
     lt._git(root, "commit", "-qm", "floor: size gate and budget files")
     lt._git(root, "push", "-q", "origin", f"{lt.TRUNK}:refs/heads/{lt.TRUNK}")
@@ -334,7 +334,7 @@ def test_a_conflict_on_the_pin_test_resolves_and_the_pin_test_is_green(
     _pin_test_passes(tree)
 
 
-@pytest.mark.parametrize("rel", ["harness/harness.toml", "evidence/projection/census.py"])
+@pytest.mark.parametrize("rel", ["harness/harness.toml", "docs/guide.md"])
 def test_a_conflict_on_a_kept_out_path_still_stops_the_train(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], rel: str
 ) -> None:

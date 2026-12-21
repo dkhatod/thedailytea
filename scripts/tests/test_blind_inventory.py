@@ -29,7 +29,7 @@ PINS = ROOT / "scripts" / "blind_pins.json"
 #: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
 #: pin that recomputes itself pins nothing. The count may only fall; a new blind file needs a reason
 #: *and* this owner-visible bump argued in review.
-BLIND_PINNED = 11
+BLIND_PINNED = 8
 
 
 @pytest.fixture(autouse=True)
@@ -112,20 +112,15 @@ def test_every_pinned_row_gives_a_reason() -> None:
     assert not empty, f"pinned blind files with no reason: {empty}"
 
 
-def test_the_checkout_declares_valid_edges_and_the_census_writer_edge() -> None:
-    """Every row names existing tests and a real glob; `census.py` -> its guard is the point."""
+def test_the_checkout_declares_valid_edges() -> None:
+    """Every row names existing tests and a real glob."""
     problems = impact.declared_edge_problems(ROOT)
     assert not problems, "\n".join(problems)
     rows = {edge.glob: edge.tests for edge in impact.data_edges(ROOT)}
-    assert "evidence/projection/census.py" in rows, sorted(rows)
-    assert "scripts/tests/test_projection_census.py" in rows["evidence/projection/census.py"]
-    assert "evidence/projection/census.json" in rows, sorted(rows)
-    # The census budget quote is a literal in view.py that two tests read as *text* (a regex
-    # for `full_budget_bytes=`), never an import: the 19777 -> 19822 move selected neither, so
-    # both are declared here and the row is what puts them back in the selection.
+    assert "backend/vulture_whitelist.py" in rows, sorted(rows)
     assert sorted(rows["scripts/view.py"]) == [
         "scripts/tests/test_land_train_derived_docs.py",
-        "scripts/tests/test_projection_quotes.py",
+        "scripts/tests/test_view.py",
     ], sorted(rows)
 
 

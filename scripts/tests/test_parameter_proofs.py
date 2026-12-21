@@ -53,13 +53,6 @@ def _registry_counts_today() -> tuple[int, str]:
 FROZEN: tuple[tuple[str, str, object], ...] = (
     ("a_phantom_citation_moves_the_doc_census", "_citation_census", (0, 0)),
     ("a_receipt_moves_the_capacity_price", "_capacity_numbers", (1, 1)),
-    ("a_judged_row_moves_the_claim_score", "_claim_score", (0, "OVERALL 0 0% 0.0000")),
-    ("a_register_row_moves_the_denominator", "_denominator_claims_row", ("", "? / ? — UNKNOWN")),
-    (
-        "a_table_row_moves_the_tier_census",
-        "_tier_line",
-        ("tier: repo 496 · harness 9 · host 3 · unclassified 0", 0),
-    ),
     ("a_phantom_row_moves_the_proof_count", "_registry_counts", _registry_counts_today()),
     ("a_labelled_case_moves_the_scenario_count", "_scenario_numbers", (48, ())),
     # The owns proof is one of the gate proofs (`parameter_inputs.PROOFS`, not `pages.PROOFS`) and

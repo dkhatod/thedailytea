@@ -33,7 +33,7 @@ from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import
 def _provisioned_repo(tmp_path: Path) -> Path:
     """`lt._repo` plus a tracked `.worktreeinclude` and the ignored entries it names."""
     root = lt._repo(tmp_path)
-    (root / ".gitignore").write_text("harness-local/\n.env\n", encoding="utf-8")
+    (root / ".gitignore").write_text(".cache/\nharness-local/\n.env\n", encoding="utf-8")
     (root / ".worktreeinclude").write_text("harness-local/corpus\n.env\n", encoding="utf-8")
     lt._git(root, "add", "-A")
     lt._git(root, "commit", "-qm", "the include list")

@@ -34,7 +34,3 @@ frontend/.svelte-kit/
 *.pdf
 # The three history archives: findable by path, never walked by a default search.
 # (780 KB ≈ 195 k tokens with no reader; see harness-local/agent-workflow/CONTEXT-PLAN.md)
-# Moved to evidence/archive/ on 2026-12-14 (lane/lean-repo) with a pointer at each old path.
-# Root evidence/ is NOT gitignored, so the exclusion has to name the new directory — otherwise the
-# move makes 621 226 B greppable by default, which is the opposite of the intent. See CENSUS.md.
-/evidence/archive/

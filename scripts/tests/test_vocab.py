@@ -12,7 +12,6 @@ calling it.
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -285,52 +284,6 @@ def test_a_struck_span_cannot_cross_a_line(tmp_path: Path, capsys) -> None:
     assert "RED docs/harness/A.md:3 `make board`" in out, out
 
 
-def test_the_corrected_pages_name_the_command_that_does_the_job() -> None:
-    """Three pages were renamed onto real verbs that do another job. Semantics is a reviewer's call.
-
-    The gate proves a verb exists and cannot prove it does what the sentence says, so the commands
-    the three corrections name are pinned here, and against the Makefile where a pin can be
-    mechanical.
-    """
-    makefile = (vocab.ROOT / "Makefile").read_text(encoding="utf-8")
-    opens = re.search(r"^lane-start:\n((?:\t.*\n)+)", makefile, re.M)
-    assert opens is not None, "the lane-start recipe moved; this pin reads it"
-    assert "CLAIM" not in opens.group(1), (
-        "lane-start reads LANE only: it opens the log and records no claim, so a page that shows "
-        "`make lane-start LANE=x CLAIM=y` teaches an argument the target ignores"
-    )
-
-    ritual = (vocab.ROOT / "docs" / "harness" / "LANE-RITUAL.md").read_text(encoding="utf-8")
-    shown = [line for line in ritual.splitlines() if line.strip().startswith("make lane-start")]
-    assert shown, "the ritual page must still show the open command"
-    assert all("CLAIM=" not in line for line in shown), shown
-    assert 'make lanes CLAIM="a b c" LANE=cover-register' in ritual, "the claim is its own command"
-
-    incremental = (vocab.ROOT / "docs" / "harness" / "INCREMENTAL.md").read_text(encoding="utf-8")
-    assert "make land-gate" not in incremental, (
-        "land-gate re-runs the gate at a merge sha and selects no test; the cache page describes a "
-        "gate that runs tests"
-    )
-    assert "make verify-fast" in incremental, "the gate that runs tests today"
-
-    flakes = (vocab.ROOT / "docs" / "harness" / "FLAKES.md").read_text(encoding="utf-8")
-    assert "in `make land-gate`" not in flakes, "no gate runs a flake lint; land-gate runs no lint"
-    assert "`make flake-test`" in flakes and "`make flake-quarantine`" in flakes
-
-    placement = (vocab.ROOT / "docs" / "harness" / "PLACEMENT.md").read_text(encoding="utf-8")
-    assert "make land-gate`/`make impact` (planned)" not in placement, (
-        "land-gate exists (scripts/land_gate.py), so a page calling it planned is the same lie in "
-        "reverse; `impact` is the one that is planned"
-    )
-    assert "`make land-gate`" in placement, "it is the REPO tier's merge-sha gate"
-
-
-# --- The python surface: a docstring is instruction to the next agent too -------------------
-# The three shapes below are the whole rule, and the third was the one that cost a lane a turn:
-# `scripts/impact.py` promised `make impact` in its docstring for weeks before any recipe ran it,
-# and the page-shaped scan (backticks) never saw it because a docstring writes a command bare.
-
-
 def test_a_docstring_promising_a_target_the_tree_lacks_is_a_red(tmp_path: Path, capsys) -> None:
     """The phantom this class exists for: the file says run it, and `make` says no rule."""
     module = (
@@ -444,21 +397,3 @@ def test_a_target_the_gate_calls_defined_is_one_make_resolves() -> None:
         assert dry.code == 0 and "No rule to make target" not in dry.stderr, (
             f"`make -n {target}` does not resolve: {dry.stderr.strip()}"
         )
-
-
-def test_a_page_does_not_call_a_built_target_planned() -> None:
-    """The same lie in reverse, and it is the one the gate cannot see.
-
-    `vocab` compares a claim against the Makefile in one direction only: a target a page names
-    must exist. A page that calls a *built* target planned is the other direction, and it costs the
-    same turn -- the reader skips the command that works. Measured while wiring `make impact`: the
-    word `(planned)` stood beside it in `docs/harness/PLACEMENT.md` for as long as the target had
-    existed, so drift is not hypothetical. Pinned here because a paragraph-wide absence word
-    (`retired`, `no longer`) is ordinary prose, and a gate over that window was 78 false reds.
-    """
-    placement = (vocab.ROOT / "docs" / "harness" / "PLACEMENT.md").read_text(encoding="utf-8")
-    real = vocab.defined((vocab.ROOT / "Makefile").read_text(encoding="utf-8"))
-    assert "impact" in real and "impact-base" in real
-    assert "`make impact` (planned)" not in placement, (
-        "impact is built and has a recipe: a page calling it planned sends the reader past it"
-    )

@@ -1,6 +1,6 @@
 ---
 governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
-verified: 2026-12-20
+verified: 2026-12-21
 ---
 
 # Testing, deployment, observability
@@ -39,13 +39,13 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   unreachable objects, so it refuses too). On a pull request the `backend` job checks out the
   head commit (`ref: github.event.pull_request.head.sha || github.sha`), not GitHub's merge
   commit, so the floor tests the tree the author committed and the committed
-  `evidence/suite_green.json` receipt stays valid when the base moves; pushes keep
+  `.cache/land/suite_green.json` receipt stays valid when the base moves; pushes keep
   `github.sha`; `land-suite` re-earns the receipt on the pushed merge candidate. `verify.yml`
   spells no `ruff`/`pyrefly`/`check_sizes`/`tip-audit` step: the floor owns them and
   `harness/tests/test_ci_names_the_size_gate.py` refuses a re-spelled copy. The
   **merge candidate** (push to `land/**`) also runs the `land-suite` job:
   `make land-suite` = the whole Python suite (every pytest root,
-  `land_suite_config.SUITE_PATHS`) on a clean tree plus the `evidence/suite_green.json` receipt
+  `land_suite_config.SUITE_PATHS`) on a clean tree plus the `.cache/land/suite_green.json` receipt
   whose `scope` names those dirs (floor `8b4a44baa` fresh clone, 4 workers: 718+239+117 s ≈ 18 min pytest;
   job installs Postgres 17 + migrations + `frontend/node_modules` + Chromium) — not a per-PR cost. Then the
   **CI-only** steps the floor does not cover: the whole-tree fast and slow `pytest` suites
@@ -93,15 +93,6 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `make verify-static-changed` when the diff touches `backend/app`) call the same script. The
   baseline is data; triage deletes dead code or whitelists a proven false positive
   (`make explain ARGS=ci-vulture-triage`).
-- **The tracked context map is compared with the tree by the stage, not by memory.**
-  `evidence/context-map.json` is written by `uv run python scripts/context_map.py --write` and
-  checked by `MAP_CHECK` (`context_map.py --check`, 0.21 s warm) in `verify-static`, in the
-  shared `SCOPED_STATIC` chain and in `verify-static-changed`'s 0-changed arm, so a stale map
-  reds the lane's gate before a merge (measured 18 Dec at `08386e4eb`: 25 of 35
-  `visibility.data_edges` rows stale and no gate reading the file; review
-  `worklog-census-decouple-1`). The fix is `--write`, never a hand edit: a new lane worklog is
-  a doc the link graph counts, so the commit that adds one also refreshes the map (+1 546 B of
-  `orphan_bytes` measured 18 Dec, red until `--write`).
 - **The frontend gate runs `svelte-kit sync` first.** A direct `npx svelte-check` in a worktree that has never run sync reports every route's `./$types` import as missing (230 errors on 1 Dec): `frontend/.svelte-kit/types/` is generated and untracked. `npm run check` does both (`svelte-kit sync && svelte-check`), as does `make verify-fast`; a script calling `npx svelte-check` directly must run `npx svelte-kit sync` (or `npm run check`) first.
 - **A red set is compared by name, not by count.** `uv run python scripts/verify_tally.py
   --diff --changed lane/integration` runs only the test files that reach the modules a branch

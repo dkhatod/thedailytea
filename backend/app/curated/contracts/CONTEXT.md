@@ -6,7 +6,7 @@ Relevant code: `backend/app/curated/contracts/`
 ## Key contract/invariants
 - This stage owns the shared shapes; the enforceable boundary is `pyproject.toml` `[tool.importlinter]` (`The curated contracts stand alone`), read there.
 - A choice's reason type is `backend/app/curated/contracts/common.py::Reason`; a failure is `backend/app/curated/errors.py::Refusal`.
-- The live stage contract is `docs/composition-engine.md`; `docs/adr/0088-the-curated-engine.md` is the decision record; `docs/curated-edition-design.md` is a November proposal, not a contract.
+- The live stage contract is `docs/composition-engine.md`; `docs/curated-edition-design.md` is a November proposal, not a contract.
 - Style rows are designer data under `backend/app/curated/styles/`, not code (`AGENTS.md`).
 
 ## Call/data flow
@@ -19,4 +19,4 @@ Relevant code: `backend/app/curated/contracts/`
 
 ## Known risks or uncertainty
 - Renames and splits wait for the land queue; see `docs/agent-context/README.md` ("Deferred until the land queue drains").
-- A contract change is a decision: amend `docs/adr/0088-the-curated-engine.md` and raise the schema version named in `backend/app/curated/contracts/common.py::SCHEMA_VERSION`.
+- A contract change updates `docs/composition-engine.md` and raises the schema version named in `backend/app/curated/contracts/common.py::SCHEMA_VERSION`.

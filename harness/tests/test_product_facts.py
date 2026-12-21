@@ -32,7 +32,7 @@ PRODUCT_FACT = re.compile(r"backend|frontend|scripts/|evidence/|thedailytea|Tea"
 PINNED: dict[str, int] = {
     "harness/core": 47,
     "harness/bin top level": 2,
-    "harness/bin/tdt_test_visibility": 96,
+    "harness/bin/tdt_test_visibility": 93,
 }
 
 
@@ -88,4 +88,4 @@ def test_the_product_fact_count_only_falls() -> None:
         f"the product-fact count fell: {fell} (pinned, measured). "
         "Lower the pin in the same commit; the count only ever falls."
     )
-    assert sum(PINNED.values()) == 145
+    assert sum(PINNED.values()) == 142

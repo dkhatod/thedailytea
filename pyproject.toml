@@ -213,11 +213,9 @@ ignore = [
 # Silenced here, once, with the reason: seventeen per-call noqas would hide why they are safe.
 # Harness tests drive the real CLI through subprocess with a fixed argv list.
 "harness/tests/**" = ["S101", "S603", "S607", "T20"]
-# `harness/devx/` is the tracked home LAW-QUEUE 71 gave the work-log instruments: a print-and-exit
-# CLI whose page *is* its output (`make log-lint` is the one runner) and pytest tests that assert.
+# `harness/devx/` is a print-and-exit CLI whose page *is* its output and pytest tests that assert.
 # The same two reasons as `harness/bin/**` and `harness/tests/**`, not two new ones.
 "harness/devx/lane_finish.py" = ["T20"]
-"harness/devx/worklog_lint.py" = ["T20"]
 "harness/devx/tests/**" = ["S101"]
 # The harness CLI is a print-and-exit tool: stdout IS its interface, and every
 # subprocess call is a literal `git`/`make` argv it constructs itself. T20 and
@@ -339,7 +337,6 @@ ignore-missing-imports = [
   "harness.core.registry",
   "harness.core.selftest",
   "harness.core.selftest_page",
-  "harness.devx.worklog_log",
   "harness.scenarios",
   "harness.scenarios.cases",
   "harness.scenarios.cases_docs",
@@ -354,8 +351,8 @@ ignore-missing-imports = [
   "harness.tests.test_primitive_duplication",
   # 2. Imported after a runtime `sys.path.insert`, which no static checker sees: the harness entry
   #    points and the scripts add `scripts/`, `scripts/tests/` and `harness/bin` to the path before
-  #    importing, so `ops`, `life`, `impact_fixture`, `lanes_claims`, `worklog_log` and
-  #    `worklog_lint` have no static module to resolve against. Thirteen names.
+  #    importing, so `ops`, `life`, `impact_fixture` and `lanes_claims` have no static module to
+  #    resolve against. Eleven names.
   "explain_provenance",
   "impact_fixture",
   "lanes_claims",
@@ -367,8 +364,6 @@ ignore-missing-imports = [
   "reachable_graph",
   "selector_fixture",
   "tip_audit",
-  "worklog_lint",
-  "worklog_log",
 ]
 # project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
 # it from the config file (facebook/pyrefly#1389). The exclude lives on the
@@ -394,7 +389,6 @@ forbidden_modules = [
   "app.models",
   "app.api",
   "app.core",
-  "app.features",
   "app.db",
   "app.config",
 ]
@@ -431,15 +425,11 @@ forbidden_modules = ["app.api"]
 name = "The fetch layer does not depend on domain layers"
 type = "forbidden"
 source_modules = ["app.fetch"]
-forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api", "app.features"]
+forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api"]
 
-# --- The curated engine (ADR-0088) -------------------------------------------
-# `app.curated` is the engine; the legacy composers it was built beside were deleted
-# (ADR-0088 amendment 38), so no legacy composer module shapes it.
+# --- The curated engine -----------------------------------------------------
+# `app.curated` is the engine; the legacy composers are deleted and no legacy module shapes it.
 # The curated contracts are the only shapes the other modules share.
-#
-# Planned modules, named in ADR-0088 and forbidden below *as they appear*:
-#   curated.editor, curated.typeset, curated.flow, curated.critic
 # import-linter rejects a source module that does not exist, so each one joins
 # the contracts in the step that creates it (steps 1 to 4).
 [[tool.importlinter.contracts]]
@@ -480,7 +470,6 @@ forbidden_modules = [
   "app.config",
   "app.core",
   "app.db",
-  "app.features",
   "app.fetch",
   "app.models",
   "app.plugins",
@@ -506,7 +495,6 @@ forbidden_modules = [
   "app.config",
   "app.core",
   "app.db",
-  "app.features",
   "app.fetch",
   "app.models",
   "app.plugins",
@@ -532,7 +520,6 @@ forbidden_modules = [
   "app.config",
   "app.core",
   "app.db",
-  "app.features",
   "app.fetch",
   "app.models",
   "app.plugins",
@@ -555,7 +542,6 @@ forbidden_modules = [
   "app.config",
   "app.core",
   "app.db",
-  "app.features",
   "app.fetch",
   "app.models",
   "app.plugins",
@@ -579,7 +565,6 @@ forbidden_modules = [
   "app.config",
   "app.core",
   "app.db",
-  "app.features",
   "app.fetch",
   "app.models",
   "app.repositories",
@@ -617,7 +602,6 @@ forbidden_modules = [
   "app.config",
   "app.core",
   "app.db",
-  "app.features",
   "app.fetch",
   "app.models",
   "app.plugins",
@@ -649,7 +633,6 @@ source_modules = [
   "app.api",
   "app.core",
   "app.curated",
-  "app.features",
   "app.repositories",
   "app.services",
 ]

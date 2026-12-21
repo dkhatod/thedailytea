@@ -27,7 +27,7 @@ for entry in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "harness" / "bin")):
 
 import env  # noqa: E402  # pyrefly: ignore[missing-import] - `harness/bin` is a path root
 import scrub  # noqa: E402  # pyrefly: ignore[missing-import]
-from scripts import check_doc_citations, harness_docs, impact, verify_changed, vocab  # noqa: E402
+from scripts import check_doc_citations, impact, verify_changed, vocab  # noqa: E402
 
 from harness.scenarios.labels import Labelled  # noqa: E402
 
@@ -148,14 +148,6 @@ def _citations(row: Labelled, tree: Path) -> Answer:
     return answer
 
 
-def _read_cut(row: Labelled, tree: Path) -> Answer:
-    answer = Answer()
-    findings, _short, _long = harness_docs.check_read_cut(tree)
-    answer.items = tuple(f"{finding.path}:{finding.line}" for finding in findings)
-    answer.text = "\n".join(str(finding) for finding in findings)
-    return answer
-
-
 def _scrub(row: Labelled, tree: Path) -> Answer:
     answer = Answer()
     env.configure(tree)
@@ -182,7 +174,6 @@ _SWEEPS = {
     "impact": _impact,
     "vocab": _vocab,
     "citations": _citations,
-    "readcut": _read_cut,
     "scrub": _scrub,
     "spawn": _spawn,
 }

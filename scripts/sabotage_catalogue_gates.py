@@ -484,7 +484,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-unpinned-file",
         guard="scripts/tests/test_blind_inventory.py"
         "::test_no_new_blind_python_file_arrives_unpinned",
-        target="evidence/projection/zz_probe.py",
+        target="scripts/zz_blind_probe.py",
         create="VALUE = 1\n",
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_no_new_blind_python_file_arrives_unpinned -q",
@@ -507,22 +507,22 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     ),
     Entry(
         name="blind-inventory-malformed-edge-row",
-        guard="scripts/tests/test_blind_inventory.py"
-        "::test_the_checkout_declares_valid_edges_and_the_census_writer_edge",
+        guard="scripts/tests/test_blind_inventory.py::test_the_checkout_declares_valid_edges",
         target="harness/harness.toml",
         find=(
-            'glob = "evidence/projection/census.json"\n'
+            'glob = "backend/vulture_whitelist.py"\n'
             "tests = [\n"
-            '  "scripts/tests/test_projection_census.py",\n'
-            '  "scripts/tests/test_view.py",\n'
+            '  "scripts/tests/test_vulture_ratchet.py",\n'
+            '  "scripts/tests/test_static_argv_parity.py",\n'
+            '  "harness/tests/test_primitive_duplication.py",\n'
             "]\n"
         ),
         replace=(
-            'glob = "evidence/projection/census.json"\n'
-            'tests = "scripts/tests/test_projection_census.py"\n'
+            'glob = "backend/vulture_whitelist.py"\n'
+            'tests = "scripts/tests/test_vulture_ratchet.py"\n'
         ),
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
-        "::test_the_checkout_declares_valid_edges_and_the_census_writer_edge -q",
+        "::test_the_checkout_declares_valid_edges -q",
         expect="list of tests",
         note="a malformed row vanished from data_edges silently; the validator beside it names "
         "the shape defect so declared_edge_problems cannot pass over it.",
@@ -531,8 +531,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-pin-ratchet",
         guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
         target="scripts/blind_pins.json",
-        find='"pinned": 11,',
-        replace='"pinned": 12,',
+        find='"pinned": 10,',
+        replace='"pinned": 11,',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_the_pinned_inventory_may_only_shrink -q",
         expect="reviewed ceiling",
@@ -680,20 +680,6 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         expect="unmarked comment added",
         note="the whole-tree pin has room for one more comment until a sweep lowers it; the "
         "changed form is the half that names the line a lane added, and it must red on that line.",
-    ),
-    Entry(
-        name="context-map-check",
-        guard="Makefile::SCOPED_STATIC::uv run python scripts/context_map.py --check",
-        target="docs/testing-and-deployment.md",
-        find="verified: 2026-12-20",
-        replace="verified: 2026-12-19",
-        gate="make verify-static-changed BASE=HEAD",
-        expect="context-map: STALE",
-        note="the tracked router is a fact about this tree and no gate read it: 25 of 35 "
-        "visibility.data_edges rows were stale at 08386e4eb. A moved verified date -- the exact "
-        "cause measured twice on 18 Dec -- must red the lane gate, not the map file be edited: a "
-        "catalogue target is a sabotage-wall input, and evidence/context-map.json moves on every "
-        "doc or worklog commit (322 s of wall per lane).",
     ),
     *PLUGIN_EDGE_ENTRIES,
     *OVERFLOW_ENTRIES,

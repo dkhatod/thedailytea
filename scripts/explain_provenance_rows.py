@@ -119,47 +119,13 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("concepts", "docs/concepts.md", 2, "gate:selftest"),
     Provenance("config", "none", 1, "gate:selftest"),
     Provenance(
-        "claims",
-        "claims.jsonl",
-        2,
-        "gate:selftest",
-        declared="`harness/selftest.toml:126` runs `make claims ARGS=--score` for its valid "
-        "probe and reads a row back, so the row is invoker and reader. The second reader is code, "
-        "not prose: "
-        "`scripts/ops_page.py:60` (`claims_facts`) takes the Brier number and the open-claim count "
-        "off the page into the night's rows. A second invoker, `make ops` (`scripts/ops.py:282`), "
-        "is named `gate:selftest`'s shadow - `selftest` is what nightly.yml:713 runs, `ops` is "
-        "nobody's. The earlier cell read 0/manual, on the true-but-irrelevant ground that the "
-        "register's only in-code reader used to be its own writer",
-    ),
-    Provenance(
         "cost",
         "none",
         2,
         "ci:nightly.yml",
     ),
     Provenance("cover", "evidence/page-coverage", 1, "manual"),
-    Provenance(
-        "crit",
-        "evidence/reviews.jsonl, one row with grid: crit",
-        1,
-        "manual",
-        declared="read by `scripts/denominator.py`, which counts the ledger's rows; the `--due` "
-        "reader is `scripts/reviews.py`, the module that wrote the row, so it is not a second one",
-    ),
     Provenance("defect-replay", "none", 0, "manual"),
-    Provenance(
-        "denominator",
-        "none",
-        1,
-        "gate:selftest",
-        declared="`harness/selftest.toml:139` is its `[[instrument]]` row: `make selftest` runs "
-        "`make denominator`, requires a line carrying a number (valid) and a refusal on an unknown "
-        "name (invalid), so the row is invoker and reader - `capacity-report`'s shape exactly. "
-        "The earlier cell read 0/manual on the ground that 'no recipe runs it yet', which mistook "
-        "the registry's `invoker = manual:` (nobody is *claimed*, so nothing is grepped) for "
-        "nobody executing it",
-    ),
     Provenance("dev-api", "none", 0, "manual"),
     Provenance("dev-web", "none", 0, "manual"),
     Provenance("dev-worker", "none", 0, "manual"),
@@ -180,18 +146,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "it creates are the record, and no code consumes them",
     ),
     Provenance(
-        "escapes",
-        "none",
-        1,
-        "gate:selftest",
-        declared="read by `harness/selftest.toml`'s `[[instrument]]` row, which runs "
-        "`make escapes` and requires a line carrying the reading (valid) and an exit 2 on "
-        "`ARGS=--since 2099-01-01` (invalid), so `make selftest` is the invoker and its grading "
-        "is the code reader. It is no gate itself - it measures the ledgers and git rather than "
-        "judging the product, and stays a declared non-gate in the census; exits 2 when nothing "
-        "it read was decidable",
-    ),
-    Provenance(
         "explain",
         "none",
         1,
@@ -202,35 +156,9 @@ PROVENANCE: tuple[Provenance, ...] = (
         "row became a reader - the census counts the consumer, not the prose about the consumer",
     ),
     Provenance("faces-check", "none", 1, "gate:verify-fast"),
-    Provenance(
-        "fact",
-        "none",
-        0,
-        "manual",
-        declared="it prints one `evidence/facts.jsonl` row and writes nothing; `scripts/facts.py` "
-        "owns that file, so it is no reader of it, and the reader that matters is a lane pasting "
-        "the line into a brief - not code, so it shows in the deletion queue",
-    ),
-    Provenance(
-        "facts",
-        "evidence/facts.jsonl",
-        1,
-        "gate:selftest",
-        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `ARGS=--list` for its text "
-        "and `ARGS=--id no-such-fact` for its refusal; `make fact` reads the file through the same "
-        "module, so it is not a second reader",
-    ),
     Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
     Provenance("flake-test", "none", 1, "ci:nightly.yml"),
     Provenance("friction", "the shared inbox record", 0, "manual"),
-    Provenance(
-        "harness-docs",
-        "none",
-        0,
-        "gate:verify-docs",
-        declared="no `make` call names the target: the fifth stage of `make verify-docs` runs the "
-        "same script, and that gate's exit code is the answer",
-    ),
     Provenance(
         "help",
         "none",
@@ -270,27 +198,10 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("land-suite", "the suite-green receipt it writes", 1, "ci:verify.yml"),
     Provenance("land-train", "the suite-green receipt it lands at the train tip", 1, "manual"),
     Provenance(
-        "lane-start",
-        "the work log's `## LOG` header and the lane's sidecar",
-        1,
-        "manual",
-        declared="read by `harness/devx/worklog_lint.py`, which imports the block rule from "
-        "`harness/devx/worklog_log.py` and reds a tracked log with no `## LOG`; a lane runs it "
-        "first and nothing else does",
-    ),
-    Provenance(
         "lanes",
         "the lane ledger (git-common-dir/tea-lanes)",
         3,
         "ci:nightly.yml",
-    ),
-    Provenance(
-        "law-check",
-        "none",
-        1,
-        "gate:verify-fast",
-        unaudited="landed by the law-gate lanes after this table was cut; the row is a row so "
-        "the target is decided about, and the audit is the law-gate owner's",
     ),
     Provenance(
         "life",
@@ -303,16 +214,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "the page twice to compare. The earlier cell read 0/manual and said 'no gate and no "
         "workflow runs `make life`', which was true of neither the registry nor the night loop. "
         "Landed by queue4's lane/lifecycle after this table was cut",
-    ),
-    Provenance(
-        "log-lint",
-        "none",
-        0,
-        "manual",
-        declared="a report over the lane corpus and nothing consumes it: "
-        "`harness/devx/worklog_lint.py` prints it, `harness/selftest.toml` registers the entry "
-        "point instead of running it, and no workflow or `verify-*` calls it (LAW-QUEUE 71) - "
-        "manual with 0, so it enters the deletion queue",
     ),
     Provenance(
         "measure",
@@ -391,16 +292,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "receipt line into the page; `harness/selftest.toml` registers it rather than running it, "
         "so that step is the only invoker",
     ),
-    Provenance(
-        "reds",
-        "evidence/reds.jsonl",
-        1,
-        "gate:ops",
-        declared="`scripts/ops.py:247` runs `make reds` and `scripts/ops_page.py:54` "
-        "(`reds_facts`) reads the open count off its page into the night's rows - the code reader "
-        "this cell denied. 'The landing pass's rule is a decision, not a reader' is true of the "
-        "ledger's rows and false of the answer the loop folds",
-    ),
     Provenance("reel", "evidence/reel", 0, "manual"),
     Provenance(
         "reel-loop",
@@ -413,15 +304,6 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("reel-tests", "none", 0, "gate:verify-fast"),
     Provenance("report", "evidence/report.md + receipts", 2, "ci:nightly.yml"),
-    Provenance(
-        "reviews",
-        "evidence/reviews.jsonl",
-        2,
-        "gate:selftest",
-        declared="two readers: `harness/selftest.toml`'s `[[instrument]]` row runs `ARGS=--due` "
-        "for its text and a bad `crit` page for its refusal, and `scripts/denominator.py` counts "
-        "the ledger's rows and quarantines the backfilled ones",
-    ),
     Provenance("sabotage", "none", 0, "ci:nightly.yml"),
     Provenance(
         "search",
@@ -546,15 +428,6 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("test-visible", "none", 1, "manual"),
     Provenance("tests", "receipt + lake run row", 3, "ci:verify.yml"),
     Provenance("tests-fe", "receipt + lake run row", 3, "ci:verify.yml"),
-    Provenance(
-        "tier-census",
-        "none",
-        1,
-        "gate:selftest",
-        declared="its `[[instrument]]` row in harness/selftest.toml is both invoker and reader "
-        "(`make selftest`, nightly); `make verify-docs` reads the same PROPOSAL.md line, so a "
-        "stale pin is one red in two places and the number a person checks is the line it prints",
-    ),
     Provenance(
         "upkeep",
         "none",
