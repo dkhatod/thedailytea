@@ -14,7 +14,8 @@
 {"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=685f8aefd6a652c5be1bd22eebfbdf2b73d11fea", "exit": 0, "why": "green vacuous: changed files are .ts, outside size scopes"}
 {"t": null, "stamp": "none", "cmd": "make check-sizes", "exit": 0, "why": "whole tree 0 over budget, 28 pre-existing over ceiling"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=685f8aefd6a652c5be1bd22eebfbdf2b73d11fea", "exit": 143, "why": "killed after broad selection started; not claimed green"}
-{"t": null, "stamp": "none", "cmd": "git commit", "exit": 0, "why": "ef967faae final product commit"}
+{"t": null, "stamp": "none", "cmd": "cd frontend && npx vitest run home + summary tests with guard tests", "exit": 0, "why": "48 passed: status 401, account failure, later-page 401/failure, invalid row paging"}
+{"t": null, "stamp": "none", "cmd": "git commit", "exit": 0, "why": "ef967faae product commit, 705324526 worklog, 9aa2dbc56 context-map"} 
 ```
 
 **Wall clock:** unknown → unknown   **Commands:** 12   **Guarded seconds:** unknown
@@ -71,7 +72,7 @@ size scope before trusting a vacuous green.
 ## 9. Honest numbers
 
 - Evidenced: N=400 daily API calls 23→5, payload 62910→6558 B, loader p50 74.59→10.22 ms (3ms/API call probe).
-- Evidenced: 43 targeted tests pass; 0 svelte-check errors; 0 added comments.
+- Evidenced: 48 targeted tests pass; 0 svelte-check errors; 0 added comments.
 - Unevidenced: real browser TTFB improvement not measured.
 
 ## 10. Tools I did not use, and why
