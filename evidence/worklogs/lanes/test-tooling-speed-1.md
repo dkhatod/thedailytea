@@ -106,3 +106,12 @@ The earlier reviewed contaminated numbers (31.9% etc.) are not used as evidence.
   rerun in this lane (unchanged obligation, not claimed).
 - The pass cache still hashes the walked tree per cache lookup; correctness beats micro-cost and
   the win is avoiding the AST rebuild across the pass's children, not eliminating I/O.
+
+## 10. Tools I did not use, and why
+
+- make find — not_used (rg/git grep on known changed files)
+- make explain — not_used (no gate failure outside focused owner tests)
+- make cost — not_used (used directly timed pytest arms and recorded load)
+- make verdict — not_used (own stacked PR; no merge verdict needed)
+- make lanes CLAIM — not_used (single-lane worktree, no overlapping edits)
+- make lane-start — not_used (ran scripts/evidence.py --lane-start directly for the LOG block)
