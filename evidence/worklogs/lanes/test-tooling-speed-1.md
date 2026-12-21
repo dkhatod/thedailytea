@@ -1,6 +1,6 @@
 # test-tooling-speed-1 — work log
 
-**Base:** af43ddb42e999bc4bb30d95282716370a8a91ed6 (origin/land/final5) · **Branch:** lane/test-tooling-speed-1
+**Base:** 22e181814985cd221ecd18a78d770003bacc4e04 (origin/land/final5; rebased from 9a86fbee7 after PR #135 corpus and PR #136 base-reds fix landed) · **Branch:** lane/test-tooling-speed-1
 **Scope:** reviewed tooling pilot hardening + own stacked PR integration (no docs/ADR/engine/perf bundle)
 
 ## LOG
@@ -12,8 +12,10 @@
 {"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_reachable.py new hardened fingerprint", "exit": 0, "why": "21 passed; content hash + root + full HEAD invalidates, temp dir cleaned"}
 {"t": null, "stamp": "none", "cmd": "pytest focused size/rederive/primitive_duplication tests", "exit": 0, "why": "passed after hardening"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "derived pins/report refreshed on clean tip"}
+{"t": null, "stamp": "none", "cmd": "git rebase origin/land/final5 (9a86fbee7) resolving derived conflicts to upstream; re-derive after", "exit": 0, "why": "perf-pictures #131 landed; reviewed tooling changes preserved, derived regenerated"}
 {"t": null, "stamp": "none", "cmd": "matched ABBA base/tip on focused trio with load recorded", "exit": 0, "why": "all arms 39+21+33 passed; wall medians 339.0->217.2 s (-35.9%), user CPU -32/-37%, host load 7.4-16.25 (not quiet)"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9a86fbee7 (TDTOBS_VERIFY_CACHE=0)", "exit": 2, "why": "red: 795 passed, 2 failed pre-existing base-identical scripts_inventory reds (unregistered rederive_step + 216>215 ceiling); reproduced at base 9a86; no self-merge"}
+{"t": null, "stamp": "none", "cmd": "git rebase --onto 22e181814 9a86fbee7 dropping derived/report/walls commits and re-deriving at the final tip", "exit": 0, "why": "mechanical reintegration after PR #136 fixed the base reds; reviewed product blobs preserved, worklog restored, derived/walls regenerated last"}
 ```
 
 ## Reframe and ambition
@@ -43,11 +45,11 @@ current `origin/land/final5`, and keeps the pass cache pass-scoped (never a verd
 2. **Required lane worklog/report block added** at
    `evidence/worklogs/lanes/test-tooling-speed-1.md` (this file), tracked with LOG and §10 blocks.
 3. **Size-budget accounting corrected.** The reviewed branch's rederive lowered two rows
-   (`scripts/check_sizes.py` 431→430, `scripts/check_sizes_paths.py` 64→63) — tightening, never a
-   weakening — and re-pinned `PINNED_WRITTEN_50`. After rebasing onto af43ddb42 the written pin is
-   recomputed at `c4140422...` because perf's new ≥50 file and this refactor's
-   `scripts/check_sizes_write.py` crossing 50 lines join the written name set; recorded rows stay
-   lowered, no ceiling/budget was raised.
+   (`scripts/check_sizes.py` 431→429, `scripts/check_sizes_paths.py` 64→63) — tightening, never a
+   weakening — and re-pinned `PINNED_WRITTEN_50` (after rebase onto 9a86fbee7 it is
+   `0898ce4a...`, recomputed because perf-pictures' new ≥50 files, perf's earlier files, and this
+   refactor's `scripts/check_sizes_write.py` crossing 50 lines join the written name set);
+   recorded rows stay lowered, no ceiling/budget was raised.
 4. **Matched timing measured with load recorded; no ≥30% claim from contaminated samples.** See
    "Matched timing" below (honest deltas/gaps; host load recorded per run).
 5. **No test/proof deletion, no weakening, no runtime change.** `harness/tests/test_primitive_duplication.py`
@@ -58,8 +60,9 @@ current `origin/land/final5`, and keeps the pass cache pass-scoped (never a verd
 
 ## Matched timing
 
-Clean-tip matched ABBA (base = af43ddb42 clean worktree /private/tmp/wt-tts-af43; tip = clean
-2a7f0b753, same pytest argv per arm: `uv run pytest -q <file>`; order base→tip→tip→base; each run
+Clean-tip matched ABBA (base = af43ddb42 clean worktree /private/tmp/wt-tts-af43, removed
+after timing; tip = clean 2a7f0b753, the functional tip before rebase onto 9a86fbee7 and only
+unmarked-comment/import-format cleanup after it; same pytest argv per arm: `uv run pytest -q <file>`; order base→tip→tip→base; each run
 records `uptime` load before/after; host was **not quiet**: load 7.4–16.25 from concurrent lanes,
 so wall deltas are provisional and no clean quiet-window ≥30% claim is made).
 
@@ -104,6 +107,14 @@ The earlier reviewed contaminated numbers (31.9% etc.) are not used as evidence.
   `rederive_step`) and `test_the_top_level_count_holds_the_ceiling` (216 > 215). They are
   pre-existing base reds flagged in the prior review gap; this lane did not raise the ceiling or
   weaken/delete the tests, so the lane is pushed/reviewable but not self-merged.
+
+Superseded: PR #136 fixed both base reds at `22e181814` (ceiling 215 unchanged, `rederive_step` moved to `harness/core/`,
+PR #135 corpus list repaired). This branch is mechanically rebased onto that tip; the fresh
+exact-tip `TDTOBS_VERIFY_CACHE=0 make verify-changed BASE=22e181814` receipt lives in the review
+JSON/PR on the frozen final tip.
+
+Rederive at `22e181814` kept the lowered budget rows (`scripts/check_sizes.py` 429,
+`scripts/check_sizes_paths.py` 63) and re-pinned `PINNED_WRITTEN_50` to `2c2089c8...` (no raise).
 
 ## Honest limits
 
