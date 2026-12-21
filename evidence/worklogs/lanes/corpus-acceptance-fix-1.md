@@ -2,6 +2,7 @@
 
 **Wall clock:** 2026-12-20T19:06:31-05:00 → lane commit on 2b8bd7be0   **Commands:** 20+   **Guarded seconds:** unknown
 **Tip at start:** 2b8bd7be0   **Tip at end:** this lane commit   **Files touched:** 11
+**Pass2 lane:** lane/corpus-acceptance-fix-1-pass2 from 47a8bfbd6; status: fixes review-corpus-acceptance-fix-1 blockers 1-3; fresh review needed; no push/main merge.
 
 ## LOG
 
@@ -19,6 +20,18 @@
 {"t": null, "stamp": "none", "cmd": "TDT_CORPUS_DIR=... pytest tests/test_curated_variety.py -q", "exit": 1, "why": "10 passed 1 failed: room-wire picture share 0.435897 stale -> 0.461538; re-pinned from measured signatures"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=2b8bd7be0", "exit": 0, "why": "GREEN static after import fix and variety/page-composition re-pins"}
 {"t": null, "stamp": "none", "cmd": "make land-corpus", "exit": 124, "why": "real-corpus stage hit the 1800 s cap under the 2-worker laptop-shared profile on a loaded machine: 0 failed test(s) named, process killed, no evidence/corpus_quality.json written"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 ../.venv/bin/python -B -m pytest tests/test_curated_paging_reserve.py -q -p no:randomly --timeout=0", "exit": 1, "why": "pass2 RED before product fixes: 3 failed 2 passed - crowned last page 2 crowns vs 1, next_page crowned state extra trial records, non-composed last section earlier-page slack 94 vs 100 under reserve"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 ../.venv/bin/python -B -m pytest tests/test_curated_paging_reserve.py -q -p no:randomly --timeout=0", "exit": 0, "why": "pass2 GREEN after CrownedFiller state restore + last-page-only pour_section reserve: 5 passed in 0.21s"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 ../.venv/bin/python -B -m pytest tests/test_curated_paging_reserve.py tests/test_curated_compose_page.py tests/test_curated_pour.py tests/test_curated_pour_rundown.py -q -p no:randomly --timeout=0", "exit": 0, "why": "pass2 product/unit neighbors: 49 passed in 1.09s"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 ../.venv/bin/python -B -m pytest tests/test_curated_book.py -q -p no:randomly --timeout=0", "exit": 0, "why": "pass2 book neighbor: 27 passed in 1.82s"}
+{"t": null, "stamp": "none", "cmd": "TDT_CORPUS_DIR=... ../.venv/bin/python -B -m pytest tests/test_page_hashes.py -q -p no:randomly --timeout=0", "exit": 0, "why": "pass2 page hashes: 16 passed in 1.30s"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 TDT_CORPUS_DIR=... .venv/bin/python -B backend/tests/page_compositions_baseline.py", "exit": 0, "why": "pass2 baseline compare: 52/52 pinned pages match on day-2026-12-01-refetched and 52/52 on day-2026-11-30-refetched"}
+{"t": null, "stamp": "none", "cmd": "TDT_CORPUS_DIR=... ../.venv/bin/python -B -m pytest tests/test_curated_desk_paper_truth.py -q -p no:randomly --timeout=0", "exit": 1, "why": "pass2 truth first run: 5 passed 1 failed in 216.36s - new ambient guard test expected served-empty fixture dir to hold withheld files; test bug, fixed below"}
+{"t": null, "stamp": "none", "cmd": "TDT_CORPUS_DIR=... ../.venv/bin/python -B -m pytest tests/test_curated_desk_paper_truth.py -q -p no:randomly --timeout=0", "exit": 0, "why": "pass2 truth rerun at fixed tree: 6 passed in 220.90s; truth pins re-proven with tracked 14-withheld manifest + isolated tmp cache"}
+{"t": null, "stamp": "none", "cmd": "TDT_CORPUS_DIR=... ../.venv/bin/python -B -m pytest tests/test_curated_variety.py -q -p no:randomly --timeout=0", "exit": 0, "why": "pass2 variety: 11 passed in 188.97s; existing variety pins unchanged"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B scripts/context_map.py --check", "exit": 1, "why": "pass2 confirmed stale map before write (same blocker 2 at tip); regenerated LAST after worklog/commits below"}
+{"t": null, "stamp": "none", "cmd": "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B scripts/context_map.py --write && scripts/context_map.py --check", "exit": 0, "why": "pass2 regenerated map LAST after worklog: 707 docs, 561 orphans; --check green"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=2b8bd7be0", "exit": 0, "why": "pass2 static green for 8 changed python files: ruff/format/pyrefly, context-map, vulture 0 new, sizes 0 over budget/ceiling, import-contracts green, comments 0 unmarked added"}
 ```
 
 ## 1. Where I started, and why there
@@ -72,3 +85,34 @@ Delete the ambient-cache coupling in the truth pin (done) and the per-page reser
 - `make cost` — `not_needed`: focused timings measured directly.
 - `make verdict` — `not_used`: focused owner/neighbor tests and land-corpus only, no full suite.
 - `make lanes` — `not_used`: single-lane private worktree.
+
+## Report block — pass2 (corpus-acceptance-fix-1-pass2)
+
+### Lane status
+- Pass1 tip 47a8bfbd6 had 3 review blockers; pass2 fixes them at this tip: (1) CrownedFiller mutable state (`crowned`, `companions`) captured/restored in `paging_seam._filler_state`/`_restore_filler`, plus positive crowned-last-page and reserve-holds-last-page tests and last-page-only reserve for non-composed sections in `pour_section._place`; (2) `evidence/context-map.json` regenerated LAST and `--check` verified; (3) this report block and lane status added. Prior review JSON untouched; fresh review needed; no push/merge main.
+
+### Reframe + Ambition
+- Reframe: restore is a snapshot of every mutable filler field, not just the base class; the end-panel reserve belongs to the page that finishes the edition, not every page; a guard must bind the real capability key and tmp paths, not a dead global name.
+- Ambition: Altitude — make the three review blockers genuinely fixable-green, with the reviewer able to reproduce red→green from tests alone; Depth — probe with real `pour`, assert exact CrownedFiller state equality and positive reserve slack on a finishing last page, and align non-composed pour with the last-page-only docstring; Range skipped (narrow defect fix with deterministic tests).
+
+### TDD red → green (pass2)
+- RED before product code: `PYTHONDONTWRITEBYTECODE=1 ../.venv/bin/python -B -m pytest tests/test_curated_paging_reserve.py -q -p no:randomly --timeout=0` exit 1, 3 failed 2 passed (crowned last page gave 2 crowns vs 1; `next_page` restored state kept 2 extra crown records; non-composed earlier page slack 94 vs 100 under reserve). New positive-reserve test passed RED too and would fail if reserve were ignored (held[-1] 258 > base[-1] 149, held[-1] >= 200).
+- GREEN: same command exit 0, 5 passed in 0.21s.
+- Neighbors: `test_curated_paging_reserve.py test_curated_compose_page.py test_curated_pour.py test_curated_pour_rundown.py` exit 0, 49 passed in 1.09s; `test_curated_book.py` exit 0, 27 passed in 1.82s; `test_page_hashes.py` exit 0, 16 passed in 1.30s; `page_compositions_baseline.py` compare exit 0, 52/52 on both nights.
+- Truth: full `test_curated_desk_paper_truth.py` first run exit 1, 5 passed 1 failed in 216.36s (new ambient guard expected served-empty fixture dir to hold withheld files); fixed fixture-path assertion to manifest served hashes; rerun exit 0, 6 passed in 220.90s at fixed tree (truth pins re-proven, no guard weakened).
+- Static: `make verify-static-changed BASE=2b8bd7be0` exit 0 green for 8 changed Python files (ruff/format/pyrefly, vulture 0 new, sizes 0 over budget/ceiling, import-contracts, comments 0 unmarked added, context-map green after LAST regeneration 707 docs/561 orphans); context-map `--check` was exit 1 before regeneration.
+
+### Perf
+- No production hot-path perf claim; state capture adds two shallow list copies per reserve trial and pour_section uses one `own_end` check, bounded/negligible. Measured before/after behavior on same probes: duplicate crowns 2/3/3 at reserve 200/300/500 → 1 each; non-composed earlier page reserve-200 vs reserve-0 slack 94 vs 100 → 100 vs 100. Focused timings: unit 49 passed 1.09s; book 27 passed 1.82s; page_hashes 16 passed 1.30s; truth full 6 passed 220.90s under a loaded shared machine.
+
+### Cleanup
+- Removed dead `PICTURE_CACHE` monkeypatch; truth guard now asserts manifest served-empty fixture files under tmp and the real withheld `input_key` capability; no temp probe files tracked; .venv is ignored local bootstrap; no tracked file added after context-map; worktree clean; no receipt written; no push/merge main.
+
+### Friction
+- Dead `PICTURE_CACHE` monkeypatch in the truth test patched a name no code reads → the guard passed while proving nothing and cost a review followup/pass2 cycle → tie guards to the real manifest `input_key` and tmp fixture paths (done).
+
+### Limits and followups
+- No full suite, `make verify-fast`, browser, seam check, or observed lake run in pass2; prior lake brief remains UNKNOWN with 0 of 10 required test files executed at the reviewed sha (focused direct runs only). No `evidence/corpus_quality.json` receipt; pass2 did not rerun `make land-corpus` (pass1 exit 124 after 1800 s on the 2-worker laptop profile, 0 failed named, no receipt/digest). Receipt regeneration stays on the merged corpus-stage tree.
+- Live `desk_paper_truth` red owned here: pass2 keeps the tracked 14-withheld manifest and isolated tmp station cache; full truth file is 6 passed at tip.
+- Baseline provenance limit: pass1's baseline re-pin 7c33ddedb predates 549f/merges and rewrote all 52 pages/night (base 36/38 → 52/52; body 17/18 → 34/33; news 11 → 10); the write conflates prior-drift moves with this reserve fix and records no per-move desk attribution. Pass2 compare matches 52+52 and preserves the pins; followup for the composition/pin steward to re-pin from an integrated base and attribute moves per desk before treating the pins as this lane's proof.
+- `test_curated_spine.py::test_the_corpus_pages_have_no_band_hole_over_the_limit` was stopped during pass2 after a >60 s stuck-test report under CPU contention from concurrent lanes; not claimed green. Variety: `test_curated_variety.py` 11 passed in 188.97s at tip.

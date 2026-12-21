@@ -252,8 +252,8 @@ def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:
         ], name
 
 
-def test_the_withheld_pins_do_not_read_the_ambient_picture_cache(
-    tmp_path: Path, station_cache: Path, monkeypatch
+def test_the_withheld_pins_use_the_tracked_manifest_and_an_isolated_cache(
+    tmp_path: Path, station_cache: Path
 ) -> None:
     import pytest
 
@@ -262,28 +262,17 @@ def test_the_withheld_pins_do_not_read_the_ambient_picture_cache(
     manifest = json.loads(PICTURES.read_text())
     assert manifest["served"] == []
     assert len(manifest["withheld"]) == 14
-    absent = tmp_path / "ambient-absent"
-    empty = tmp_path / "ambient-empty"
-    empty.mkdir()
-    partial = tmp_path / "ambient-partial"
-    partial.mkdir()
-    warm = tmp_path / "ambient-warm"
-    warm.mkdir()
-    unrelated = tmp_path / "ambient-34-like"
-    unrelated.mkdir()
-    for index, address in enumerate(manifest["withheld"]):
-        digest = hashlib.sha256(address.encode()).hexdigest()
-        if index == 0:
-            (partial / f"{digest}.jpg").write_bytes(b"")
-        (warm / f"{digest}.jpg").write_bytes(b"")
-    for index in range(33):
-        digest = hashlib.sha256(f"unrelated-{index}".encode()).hexdigest()
-        (unrelated / f"{digest}.jpg").write_bytes(b"")
-    for ambient in (absent, empty, partial, warm, unrelated):
-        monkeypatch.setitem(globals(), "PICTURE_CACHE", ambient)
-        paper = _station_frame("fullstory-2026-11-16", "phone", cache_root=station_cache)
-        page = next(one for one in paper.pages if one.n == 9)
-        assert page.slack_px == 18, (ambient.name, page.slack_px)
+    pictures = _fixture_pictures(tmp_path / "isolated")
+    assert pictures.resolve().is_relative_to(tmp_path.resolve())
+    expected = {
+        f"{hashlib.sha256(address.encode()).hexdigest()}.jpg" for address in manifest["served"]
+    }
+    assert {path.name for path in pictures.iterdir()} == expected
+    assert all(path.stat().st_size == 0 for path in pictures.iterdir())
+    paper = _station_frame("fullstory-2026-11-16", "phone", cache_root=station_cache)
+    page = next(one for one in paper.pages if one.n == 9)
+    assert page.slack_px == 18, page.slack_px
+    assert any(station_cache.rglob("fullstory-2026-11-16.json"))
 
 
 def test_a_briefings_cut_stories_wait_in_more_with_handles() -> None:

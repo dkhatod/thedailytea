@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from app.curated.contracts.page_plan import Primitive
 
 from .compose_page import DOMINANT_SHARE, PageFiller
+from .crown import CrownedFiller
 
 
 def carries_a_dominant(parts: Sequence[Primitive], content_px: int, body_px: int) -> bool:
@@ -40,6 +41,8 @@ def sheet_carries_a_dominant(pour, body_px: int) -> bool:
 
 
 def _filler_state(filler: PageFiller) -> tuple:
+    crowned = list(filler.crowned) if isinstance(filler, CrownedFiller) else None
+    companions = list(filler.companions) if isinstance(filler, CrownedFiller) else None
     return (
         list(filler.remaining),
         list(filler.printed),
@@ -47,11 +50,13 @@ def _filler_state(filler: PageFiller) -> tuple:
         list(filler.still_refused),
         set(filler.drawn),
         dict(filler.fill_lines),
+        crowned,
+        companions,
     )
 
 
 def _restore_filler(filler: PageFiller, state: tuple) -> None:
-    remaining, printed, page, refused, drawn, fill_lines = state
+    remaining, printed, page, refused, drawn, fill_lines, crowned, companions = state
     filler.remaining = list(remaining)
     filler.printed = list(printed)
     filler.page = page
@@ -60,6 +65,9 @@ def _restore_filler(filler: PageFiller, state: tuple) -> None:
     filler.drawn.update(drawn)
     filler.fill_lines.clear()
     filler.fill_lines.update(fill_lines)
+    if isinstance(filler, CrownedFiller):
+        filler.crowned = list(crowned or [])
+        filler.companions = list(companions or [])
 
 
 def next_page(filler: PageFiller, room_px: int, reserve: int):
