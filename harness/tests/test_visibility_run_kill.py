@@ -40,10 +40,27 @@ HOG = (
 )
 
 
+#: Guard and observer settings a parent `make tests` run exports; a test owns its own.
+_INHERITED_GUARD_ENV = (
+    "MEMGUARD_RECEIPT",
+    "MEMGUARD_RECEIPTS",
+    "TDTOBS_RUN_ID_OUT",
+    "TDTOBS_TESTS_OBSERVE",
+    "TDTOBS_PYTEST_COUNTS",
+    "TDTOBS_RUN_DIR",
+    "TDTOBS_RUN_ID",
+    "TDTOBS_BINDING_ID",
+    "TDTOBS_STAGE",
+    "TDTOBS_ATTEMPT",
+)
+
+
 def _env(home: Path, **extra: str) -> dict[str, str]:
     env = dict(os.environ)
     env["VISIBILITY_HOME"] = str(home)
     env.pop("VISIBILITY_HOME_HINT", None)
+    for key in _INHERITED_GUARD_ENV:
+        env.pop(key, None)
     env.update(extra)
     return env
 
