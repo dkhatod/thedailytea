@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 724,
+    "documents": 725,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 407
+      "other": 408
     },
-    "orphan_bytes": 5390602,
-    "orphan_docs": 578,
+    "orphan_bytes": 5398063,
+    "orphan_docs": 579,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1115,6 +1115,7 @@
       "evidence/worklogs/lanes/perf-loop-b-bench-pass2.md",
       "evidence/worklogs/lanes/perf-loop-b-bench-pass3.md",
       "evidence/worklogs/lanes/perf-loop-b-bench.md",
+      "evidence/worklogs/lanes/perf-pictures-1.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
       "evidence/worklogs/lanes/pr-base-fallback-fit-1.md",

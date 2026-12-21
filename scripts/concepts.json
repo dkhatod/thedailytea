@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1182,
-  "inline": 1563,
-  "total": 2745
+  "shared": 1185,
+  "inline": 1567,
+  "total": 2752
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 39,
+   "consumers": 40,
    "lines": 31
   },
   {
@@ -9098,6 +9098,16 @@
    "lines": 134
   },
   {
+   "name": "PictureFactsStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_facts_store.py",
+   "symbol": "PictureFactsStore",
+   "area": "backend/services",
+   "purpose": "A directory of one JSON record per address.",
+   "consumers": 14,
+   "lines": 79
+  },
+  {
    "name": "run_ingest",
    "kind": "function",
    "path": "backend/app/services/ingest.py",
@@ -9106,16 +9116,6 @@
    "purpose": "Fetch one source and write what changed.",
    "consumers": 14,
    "lines": 211
-  },
-  {
-   "name": "PictureFactsStore",
-   "kind": "class",
-   "path": "backend/app/services/picture_facts_store.py",
-   "symbol": "PictureFactsStore",
-   "area": "backend/services",
-   "purpose": "A directory of one JSON record per address.",
-   "consumers": 13,
-   "lines": 79
   },
   {
    "name": "DecodePasses",
@@ -9268,6 +9268,16 @@
    "lines": 11
   },
   {
+   "name": "measure_body",
+   "kind": "function",
+   "path": "backend/app/services/picture_decode.py",
+   "symbol": "measure_body",
+   "area": "backend/services",
+   "purpose": "One picture's stated facts from its own bytes, and whether it stated any.",
+   "consumers": 4,
+   "lines": 68
+  },
+  {
    "name": "measure_owed",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -9276,6 +9286,16 @@
    "purpose": "Measure each owed picture once, stating its facts under its address.",
    "consumers": 4,
    "lines": 78
+  },
+  {
+   "name": "root_from_env",
+   "kind": "function",
+   "path": "backend/app/services/derived_pictures.py",
+   "symbol": "root_from_env",
+   "area": "backend/services",
+   "purpose": "The store the process writes and reads: one directory, configurable, disposable.",
+   "consumers": 4,
+   "lines": 3
   },
   {
    "name": "transition",
@@ -9418,16 +9438,6 @@
    "lines": 36
   },
   {
-   "name": "measure_body",
-   "kind": "function",
-   "path": "backend/app/services/picture_decode.py",
-   "symbol": "measure_body",
-   "area": "backend/services",
-   "purpose": "One picture's stated facts from its own bytes, and whether it stated any.",
-   "consumers": 3,
-   "lines": 68
-  },
-  {
    "name": "owed_addresses",
    "kind": "function",
    "path": "backend/app/services/picture_owed_walk.py",
@@ -9456,16 +9466,6 @@
    "purpose": "Fill each probe source row's completeness fields and score the paper.",
    "consumers": 3,
    "lines": 34
-  },
-  {
-   "name": "root_from_env",
-   "kind": "function",
-   "path": "backend/app/services/derived_pictures.py",
-   "symbol": "root_from_env",
-   "area": "backend/services",
-   "purpose": "The store the process writes and reads: one directory, configurable, disposable.",
-   "consumers": 3,
-   "lines": 3
   },
   {
    "name": "squeeze",
@@ -10008,6 +10008,26 @@
    "lines": 24
   },
   {
+   "name": "remember_facts",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_facts",
+   "area": "backend/services",
+   "purpose": "State one picture's facts, then keep the original bytes beside them.",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
+   "name": "remember_origin",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_origin",
+   "area": "backend/services",
+   "purpose": "Best effort: a refused disk costs a refetch, never the measurement.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "schedule_due",
    "kind": "function",
    "path": "backend/app/services/scheduler.py",
@@ -10046,6 +10066,16 @@
    "purpose": "Write the run's changed versions; returns how many were appended.",
    "consumers": 2,
    "lines": 70
+  },
+  {
+   "name": "stored_origin",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "stored_origin",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "wait_for_sources",
