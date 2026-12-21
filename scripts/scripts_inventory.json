@@ -1598,7 +1598,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 66,
+      "lines": 67,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1614,7 +1614,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_explain_setup_steps.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "explain_shape_ci": {
       "role": "library",
