@@ -17,11 +17,8 @@ import pytest
 from app.curated.contracts.editorial import DeskPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.probes import review
 from app.curated.probes.day_source import MEASURED as CORPUS
-from app.curated.probes.review import one_day_edition
-from app.curated.styles import load_style
-from app.services.curated_compose import compose_plans
+from tests.night_compose_shared import night_frames
 
 pytestmark = pytest.mark.slow
 
@@ -36,14 +33,7 @@ REASON = "the measured corpus is absent; harness-local/corpus/measured is not ca
 def _night(name: str) -> tuple[dict[str, PagePlan], dict[str, ItemFacts], dict[str, DeskPlan]]:
     if any(not (CORPUS / f"{one}.json").is_file() for one in NIGHTS):
         pytest.skip(REASON)
-    review.MEASURED = CORPUS
-    one = one_day_edition(name, directory=CORPUS, desks=True)
-    facts = {item.item_id: item for item in one.pool}
-    plans = compose_plans(
-        style=load_style(), editorial=one.plan, facts=facts, frames=("a4", "phone")
-    ).page_plans
-    desks = {desk.desk_id: desk for desk in one.plan.desks}
-    return dict(plans), facts, desks
+    return night_frames(name)
 
 
 @pytest.mark.parametrize("frame", ["a4", "phone"])

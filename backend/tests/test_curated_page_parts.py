@@ -21,13 +21,12 @@ from app.curated.contracts.facts import Entry, EntryTitles, ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.editor.edition_plan import make_plan
-from app.curated.probes import review
 from app.curated.probes.day_source import MEASURED as CORPUS
-from app.curated.probes.review import one_day_edition
-from app.curated.styles import load_style, style_document
+from app.curated.styles import style_document
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts
 from tests.native_title_oracle import native_title_problems
+from tests.night_compose_shared import night_frames
 from tests.test_curated_page_compositions import NIGHTS, REASON
 
 
@@ -150,13 +149,8 @@ def _compose_frames(
 def _night_frames(name: str) -> tuple[dict[str, PagePlan], dict[str, ItemFacts]]:
     if any(not (CORPUS / f"{one}.json").is_file() for one in NIGHTS):
         pytest.skip(REASON)
-    review.MEASURED = CORPUS
-    one = one_day_edition(name, directory=CORPUS, desks=True)
-    by_id = {item.item_id: item for item in one.pool}
-    plans = compose_plans(
-        style=load_style(), editorial=one.plan, facts=by_id, frames=("a4", "phone")
-    ).page_plans
-    return dict(plans), by_id
+    plans, by_id, _desks = night_frames(name)
+    return plans, by_id
 
 
 def _vertical(plan: PagePlan) -> list[tuple[str, str]]:
