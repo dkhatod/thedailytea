@@ -67,15 +67,12 @@ def printed_addresses(*plans: Any) -> frozenset[str]:
     )
 
 
-def printed_owed(*plans: Any, store: PictureFactsStore | None = None) -> int:
-    """How many distinct printed pictures still owe measured facts (the reader-visible count).
-
-    A picture the plan states `missing`/`absent` owes nothing: the frame will never fill, and the
-    facts say so. A picture whose facts are in the store at the current version is answered.
-    """
+def owed_from_pictures(
+    pictures: Iterable[Mapping[str, Any]], store: PictureFactsStore | None = None
+) -> int:
     facts = store or PictureFactsStore.at()
     owed: set[str] = set()
-    for picture in printed_pictures(*plans):
+    for picture in pictures:
         address = picture["url"].strip()
         if not address or address in owed:
             continue
@@ -86,6 +83,15 @@ def printed_owed(*plans: Any, store: PictureFactsStore | None = None) -> int:
             continue
         owed.add(address)
     return len(owed)
+
+
+def printed_owed(*plans: Any, store: PictureFactsStore | None = None) -> int:
+    """How many distinct printed pictures still owe measured facts (the reader-visible count).
+
+    A picture the plan states `missing`/`absent` owes nothing: the frame will never fill, and the
+    facts say so. A picture whose facts are in the store at the current version is answered.
+    """
+    return owed_from_pictures(printed_pictures(*plans), store=store)
 
 
 async def pay_page_need(
@@ -153,6 +159,7 @@ def page_need_hook(
 
 
 __all__ = [
+    "owed_from_pictures",
     "page_need_hook",
     "pay_page_need",
     "printed_addresses",

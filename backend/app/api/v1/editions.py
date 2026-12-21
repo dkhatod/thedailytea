@@ -12,9 +12,8 @@ from __future__ import annotations
 import base64
 import json
 import uuid
-from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal, cast
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -22,7 +21,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.api.v1.edition_entries import item_entry
 from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.edition_plan import router as edition_plan_router
 from app.api.v1.pictures import router as pictures_router
@@ -35,7 +33,6 @@ from app.schemas.editions import (
     EditionCutsResponse,
     EditionDetailResponse,
     EditionListResponse,
-    EditionNote,
     EditionPreviewResponse,
     EditionSummary,
 )
@@ -46,13 +43,11 @@ from app.schemas.jobs import (
     JobStatusResponse,
 )
 from app.services import curated_preview
-from app.services.composer_record import CURRENT_VERSION, plan_index_rows
+from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
-from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
-from app.services.picture_page_need import printed_owed
 
 # why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
 PREVIEW_MODES = frozenset({"today", "fullest"})
@@ -278,99 +273,9 @@ async def get_edition(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> Response:
-    row = await session.execute(
-        text(
-            "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
-            " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
-            " e.geometry, e.type_spec, e.composer_version, e.composer_plan, e.notes"
-            " FROM editions e WHERE e.id = :id AND e.user_id = :u"
-            " AND e.composer_version = :v"
-        ),
-        {"id": edition_id, "u": user.id, "v": CURRENT_VERSION},
-    )
-    edition = row.mappings().first()
-    if edition is None:
+    body = await read_edition_detail(session, user_id=user.id, edition_id=edition_id)
+    if body is None:
         raise NotFoundError("edition")
-    # A curated edition's detail holds no item text (ADR-0090/0089 §7): the *plan* draws the
-    # page, and the article view fetches one item when a title is opened
-    # (`GET /v1/item-versions/{id}`). Measured on the live dev paper, the unfiltered read was
-    # 27.8 MB for 283 items and the database dropped the connection mid-stream.
-    # An edition composed by another composer or an older schema is not readable here:
-    # the same plain 404 as an unknown id, never a second error shape (ADR-0088 am.38).
-    items = await session.execute(
-        text(
-            "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-            " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id,"
-            " ei.item_version_id,"
-            " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
-            " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
-            " ei.block_start, ei.block_end, ei.lines"
-            " FROM edition_items ei"
-            " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
-            " WHERE ei.edition_id = :id AND ei.user_id = :u"
-            " ORDER BY ei.section_key, ei.position"
-        ),
-        {"id": edition_id, "u": user.id},
-    )
-    entries = [
-        item_entry(
-            {
-                **cast("Mapping[str, Any]", r),
-                # No payload on a curated read: `item_entry` reads an absent body as none.
-                "payload": cast("Mapping[str, Any]", r).get("payload", {}),
-                # A curated row prints nothing from `display` either: the plan draws it.
-                "display": cast("Mapping[str, Any]", r).get("display"),
-                "frozen_sources": edition["frozen_sources"],
-            }
-        )
-        for r in items.mappings()
-    ]
-    generation_rows = await session.execute(
-        text(
-            "SELECT scope_key, generation FROM read_clearings"
-            " WHERE user_id = :u AND scope_key = ANY(:scopes)"
-        ),
-        {
-            "u": user.id,
-            "scopes": ["user", f"paper:{edition['profile_id']}"],
-        },
-    )
-    generations = {r[0]: int(r[1]) for r in generation_rows.all()}
-    read_generation = generations.get("user", 0)
-    paper_generation = generations.get(f"paper:{edition['profile_id']}", 0)
-    plan_rows = await session.execute(
-        text(
-            "SELECT page_plan FROM edition_page_plans"
-            " WHERE user_id = :u AND edition_id = :id ORDER BY frame_id"
-        ),
-        {"id": edition_id, "u": user.id},
-    )
-    plans: list[Any] = [edition["composer_plan"], *(row[0] for row in plan_rows.all())]
-    plans.extend({"picture": entry.image} for entry in entries if entry.image)
-    body = EditionDetailResponse(
-        id=str(edition_id),
-        profile_id=str(edition["profile_id"]),
-        number=edition["number"],
-        composed_at=edition["composed_at"],
-        status=edition["status"],
-        frozen_layout=edition["frozen_layout"],
-        frozen_sources=edition["frozen_sources"],
-        cut_window_count=edition["cut_window_count"],
-        cut_seen_count=edition["cut_seen_count"],
-        items=entries,
-        page_count=edition["page_count"],
-        geometry=edition["geometry"],
-        type_spec=edition["type_spec"],
-        composer_version=edition["composer_version"],
-        plan_index_rows=plan_index_rows(edition["composer_plan"]),
-        quiet_sections=quiet_sections(
-            edition["frozen_layout"], {entry.section_key for entry in entries}
-        ),
-        notes=cast("list[EditionNote]", edition["notes"] or []),
-        owed_pictures=printed_owed(*plans),
-        read_generation=read_generation,
-        paper_generation=paper_generation,
-    )
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
     drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}}
