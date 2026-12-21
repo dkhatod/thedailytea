@@ -1,20 +1,22 @@
 {
-  "digest": "cf3d39d0fcf5b7a796cac3826160528db939657338aae879e692aadfed9e3273",
-  "sha": "a9f2934103f1a05d58a186250e0fdc79c18fd239",
+  "digest": "86af658b2fa98a8dc3223e5033b14804ca88b0b17d93023c5cd6d44075465f70",
+  "sha": "7a1a13cd5c24eaafdcacf00d25ab23ccdf445267",
   "scope": [
     "scripts/tests",
     "backend/tests",
-    "harness/tests"
+    "harness/tests",
+    "scripts/edition_reel/tests",
+    "harness/devx/tests"
   ],
-  "passed": 9473,
+  "passed": 9687,
   "failed": 0,
-  "skipped": 323,
+  "skipped": 358,
   "xfail": 4,
-  "corpus_skipped": 256,
-  "tests": 9800,
-  "seconds": 1052.9,
+  "corpus_skipped": 276,
+  "tests": 10049,
+  "seconds": 1131.7,
   "workers": "auto",
-  "run": "20261220T222740-be808f0855",
+  "run": "20261221T011527-01a230ca39",
   "obligations": {
     "local_green": true,
     "summary": {
@@ -119,7 +121,7 @@
       },
       "corpus-gated-quality": {
         "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> that carries harness-local/corpus: absent on this tree (256 corpus-gated test(s) skipped here)",
+        "why": "not measured here \u2014 must be run on <tree> that carries harness-local/corpus: absent on this tree (276 corpus-gated test(s) skipped here)",
         "blocking": false,
         "receipt_field": "obligations.statuses.corpus-gated-quality"
       },
@@ -184,7 +186,7 @@
         "receipt_field": ""
       }
     },
-    "precheck_sha256": "b711bc96cce5c2bb4edc93f69383d7d4ceae8ec89236f59dcb92d54c5207645d"
+    "precheck_sha256": "a6fe4e8b2a1051081f84f6d16af51bd527c73432f516f1efe45c715b22e188ee"
   },
   "hermeticity": {
     "declared": [
@@ -204,12 +206,12 @@
       "corpus"
     ],
     "values": {
-      "git-ref": "a9f2934103f1",
+      "git-ref": "7a1a13cd5c24",
       "env:TEST_DATABASE_URL": "set",
       "env:HOME": "set",
       "corpus": "harness-local/corpus: absent",
       "workers": "auto"
     }
   },
-  "when": "2026-12-20T22:45:13Z"
+  "when": "2026-12-21T01:34:19Z"
 }
