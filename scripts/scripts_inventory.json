@@ -137,7 +137,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "check_doc_citations": {
       "role": "gate",
@@ -171,7 +171,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -529,7 +529,7 @@
         "state": "live",
         "via": "import from scripts/lanes_claims.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "comment_git": {
       "role": "library",
@@ -626,7 +626,7 @@
         "state": "live",
         "via": "make concepts"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "config_explain": {
       "role": "view",
@@ -899,7 +899,7 @@
         "state": "live",
         "via": "import from scripts/lanes_ledger.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "explain": {
       "role": "view",
@@ -998,7 +998,7 @@
         "state": "live",
         "via": "import from scripts/explain_gates.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-21"
     },
     "explain_gate_instruments": {
       "role": "library",
@@ -1061,7 +1061,7 @@
         "state": "live",
         "via": "import from scripts/explain_gates.py"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-21"
     },
     "explain_gate_shape": {
       "role": "library",
@@ -1146,7 +1146,7 @@
         "state": "live",
         "via": "import from scripts/explain_targets.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "explain_non_gates_lane": {
       "role": "library",
@@ -1167,7 +1167,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "explain_non_gates_probes": {
       "role": "library",
@@ -1209,7 +1209,7 @@
         "state": "live",
         "via": "import from scripts/explain_targets.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "explain_provenance_perf": {
       "role": "library",
@@ -1252,7 +1252,7 @@
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "explain_queue": {
       "role": "library",
@@ -1899,7 +1899,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "land_corpus": {
       "role": "library",
@@ -2031,7 +2031,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "land_rows": {
       "role": "library",
@@ -2063,7 +2063,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "land_suite_config": {
       "role": "library",
@@ -2120,7 +2120,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_size_pins.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "lanes": {
       "role": "view",
@@ -2174,7 +2174,7 @@
         "state": "live",
         "via": "import from scripts/lanes.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "lanes_content": {
       "role": "library",
@@ -2466,7 +2466,7 @@
         "state": "live",
         "via": "import from scripts/land_precheck.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "migrate": {
       "role": "probe",
@@ -2643,7 +2643,7 @@
         "state": "live",
         "via": "import from scripts/ops_queue.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "ops_page": {
       "role": "library",
@@ -2713,7 +2713,7 @@
         "state": "live",
         "via": "import from scripts/ops.py"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-21"
     },
     "owns": {
       "role": "view",
@@ -2902,7 +2902,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_parameter_proofs.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-21"
     },
     "parameter_proofs": {
       "role": "gate",
@@ -2929,7 +2929,7 @@
         "state": "live",
         "via": "make parameter-proofs"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "peak": {
       "role": "view",
@@ -3318,7 +3318,7 @@
         "state": "live",
         "via": "import from scripts/land_precheck.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-21"
     },
     "rederive_docs": {
       "role": "library",
@@ -3577,7 +3577,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue_gates.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "sabotage_catalogue_gates": {
       "role": "library",
@@ -3598,7 +3598,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "sabotage_catalogue_perf": {
       "role": "library",
@@ -3710,7 +3710,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-21"
     },
     "seam_impact": {
       "role": "library",
@@ -4844,7 +4844,7 @@
         "state": "live",
         "via": "make vocabulary"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-21"
     },
     "vulture_ratchet": {
       "role": "gate",
