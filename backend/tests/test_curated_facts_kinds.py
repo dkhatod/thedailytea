@@ -85,15 +85,19 @@ def test_an_album_missing_tracks_is_refused_by_facet() -> None:
     assert caught.value.facets == ("tracks",)
 
 
-def test_a_known_kind_at_an_unsupported_version_is_refused_by_version_facet() -> None:
+@pytest.mark.parametrize(
+    ("item_type", "payload"),
+    [
+        ("episode", {"title": "A show", "series": "A show", "series_id": "s1", "episode": 2}),
+        ("article", {"title": "A title"}),
+        ("album", {"title": "Salt Year", "tracks": ["One"]}),
+    ],
+)
+def test_a_known_kind_at_an_unsupported_version_is_refused_by_version_facet(
+    item_type: str, payload: dict[str, object]
+) -> None:
     with pytest.raises(FactsError) as caught:
-        build_facts(
-            version(
-                {"title": "A show", "series": "A show", "series_id": "s1", "episode": 2},
-                item_type="episode",
-                schema_version=2,
-            )
-        )
+        build_facts(version(payload, item_type=item_type, schema_version=2))
     assert caught.value.facets == ("schema_version",)
 
 
