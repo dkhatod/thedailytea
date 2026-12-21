@@ -272,7 +272,9 @@ LANE_GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-land-suite",
         kind="make",
-        decision="spend ~18 min on a manual whole-suite truth run, or trust verify-changed for landing",
+        decision=(
+            "spend ~18 min on a manual whole-suite truth run, or trust verify-changed for landing"
+        ),
         proves=(
             "the whole Python suite (`scripts/tests backend/tests harness/tests`) passed on a "
             "clean tree at this content and wrote `evidence/suite_green.json` with `scope` naming "

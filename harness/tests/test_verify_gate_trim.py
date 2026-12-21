@@ -57,7 +57,7 @@ def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> No
         "Seam gate (executable check per touched seam, explicit base)",
     ):
         assert present in section, present
-    # why: land-suite is optional/manual truth only, never push/PR and never blocking landing · r12-receipt
+    # why: land-suite is optional/manual truth only · r12-receipt
     land_suite = _verify_job("land-suite")
     assert "make land-suite" in land_suite
     guard = "if: github.event_name == 'workflow_dispatch'"
