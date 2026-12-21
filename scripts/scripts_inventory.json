@@ -3556,7 +3556,7 @@
         "state": "live",
         "via": "import from scripts/sabotage.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-21"
     },
     "sabotage_catalogue_edges": {
       "role": "library",
