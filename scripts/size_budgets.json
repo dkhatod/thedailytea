@@ -350,7 +350,7 @@
   "backend/app/curated/flow/numbers_facts.py": 113,
   "backend/app/curated/flow/openers.py": 145,
   "backend/app/curated/flow/page_end_band.py": 428,
-  "backend/app/curated/flow/paging.py": 128,
+  "backend/app/curated/flow/paging.py": 97,
   "backend/app/curated/flow/pairing.py": 170,
   "backend/app/curated/flow/pick_and_crop.py": 482,
   "backend/app/curated/flow/picture_frame.py": 124,

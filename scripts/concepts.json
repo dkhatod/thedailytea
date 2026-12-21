@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1175,
-  "inline": 1562,
-  "total": 2737
+  "shared": 1177,
+  "inline": 1561,
+  "total": 2738
  },
  "concepts": [
   {
@@ -1488,6 +1488,16 @@
    "lines": 26
   },
   {
+   "name": "Section",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Section",
+   "area": "backend/curated",
+   "purpose": "One section of the edition: its head (if any) and the items poured after it.",
+   "consumers": 38,
+   "lines": 56
+  },
+  {
    "name": "Item",
    "kind": "class",
    "path": "backend/app/curated/flow/columns.py",
@@ -1496,16 +1506,6 @@
    "purpose": "One thing a column may take, measured before the pour begins.",
    "consumers": 37,
    "lines": 48
-  },
-  {
-   "name": "Section",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Section",
-   "area": "backend/curated",
-   "purpose": "One section of the edition: its head (if any) and the items poured after it.",
-   "consumers": 37,
-   "lines": 56
   },
   {
    "name": "DeskPlan",
@@ -2078,6 +2078,16 @@
    "lines": 51
   },
   {
+   "name": "Edition",
+   "kind": "class",
+   "path": "backend/app/curated/flow/plan_assemble.py",
+   "symbol": "Edition",
+   "area": "backend/curated",
+   "purpose": "What the plan needs to name itself: the edition, its section and its item.",
+   "consumers": 9,
+   "lines": 6
+  },
+  {
    "name": "EntryTitles",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2178,16 +2188,6 @@
    "lines": 73
   },
   {
-   "name": "Edition",
-   "kind": "class",
-   "path": "backend/app/curated/flow/plan_assemble.py",
-   "symbol": "Edition",
-   "area": "backend/curated",
-   "purpose": "What the plan needs to name itself: the edition, its section and its item.",
-   "consumers": 8,
-   "lines": 6
-  },
-  {
    "name": "EligibilityRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/eligibility.py",
@@ -2196,6 +2196,16 @@
    "purpose": "The closed set of rows a style states, in rule order.",
    "consumers": 8,
    "lines": 8
+  },
+  {
+   "name": "PageFiller",
+   "kind": "class",
+   "path": "backend/app/curated/flow/compose_page.py",
+   "symbol": "PageFiller",
+   "area": "backend/curated",
+   "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
+   "consumers": 8,
+   "lines": 574
   },
   {
    "name": "PictureScale",
@@ -2248,6 +2258,16 @@
    "lines": 39
   },
   {
+   "name": "gap",
+   "kind": "function",
+   "path": "backend/app/curated/flow/column_items.py",
+   "symbol": "gap",
+   "area": "backend/curated",
+   "purpose": "Space between two items.",
+   "consumers": 8,
+   "lines": 3
+  },
+  {
    "name": "keyed",
    "kind": "function",
    "path": "backend/app/curated/flow/keyed.py",
@@ -2286,16 +2306,6 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
-  },
-  {
-   "name": "PageFiller",
-   "kind": "class",
-   "path": "backend/app/curated/flow/compose_page.py",
-   "symbol": "PageFiller",
-   "area": "backend/curated",
-   "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
-   "consumers": 7,
-   "lines": 574
   },
   {
    "name": "PictureCropRules",
@@ -2396,16 +2406,6 @@
    "purpose": "The foot: the paper's name at the left, the page's number, and the page's own label.",
    "consumers": 7,
    "lines": 33
-  },
-  {
-   "name": "gap",
-   "kind": "function",
-   "path": "backend/app/curated/flow/column_items.py",
-   "symbol": "gap",
-   "area": "backend/curated",
-   "purpose": "Space between two items.",
-   "consumers": 7,
-   "lines": 3
   },
   {
    "name": "inset",
@@ -2788,6 +2788,16 @@
    "lines": 18
   },
   {
+   "name": "CrownedFiller",
+   "kind": "class",
+   "path": "backend/app/curated/flow/crown.py",
+   "symbol": "CrownedFiller",
+   "area": "backend/curated",
+   "purpose": "A department's pages with the judged cast's lead crowned, the rest unchanged.",
+   "consumers": 5,
+   "lines": 104
+  },
+  {
    "name": "EditionScore",
    "kind": "class",
    "path": "backend/app/curated/contracts/score.py",
@@ -3028,6 +3038,16 @@
    "lines": 23
   },
   {
+   "name": "pour",
+   "kind": "function",
+   "path": "backend/app/curated/flow/pour/pour.py",
+   "symbol": "pour",
+   "area": "backend/curated",
+   "purpose": "Pour every section onto pages, and say what room the last page leaves.",
+   "consumers": 5,
+   "lines": 76
+  },
+  {
    "name": "printed_cost",
    "kind": "function",
    "path": "backend/app/curated/editor/modes.py",
@@ -3096,6 +3116,16 @@
    "purpose": "The blocks one under another, each starting where the one before it ended.",
    "consumers": 5,
    "lines": 8
+  },
+  {
+   "name": "stem",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/absence.py",
+   "symbol": "stem",
+   "area": "backend/curated",
+   "purpose": "The identity of one photograph across the widths its host serves it at (`renditions`).",
+   "consumers": 5,
+   "lines": 3
   },
   {
    "name": "title_key",
@@ -3708,16 +3738,6 @@
    "lines": 4
   },
   {
-   "name": "pour",
-   "kind": "function",
-   "path": "backend/app/curated/flow/pour/pour.py",
-   "symbol": "pour",
-   "area": "backend/curated",
-   "purpose": "Pour every section onto pages, and say what room the last page leaves.",
-   "consumers": 4,
-   "lines": 76
-  },
-  {
    "name": "previously_words",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page_words.py",
@@ -3816,16 +3836,6 @@
    "purpose": "The one shape verdict, computed from a capacity when no shape was stated.",
    "consumers": 4,
    "lines": 31
-  },
-  {
-   "name": "stem",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/absence.py",
-   "symbol": "stem",
-   "area": "backend/curated",
-   "purpose": "The identity of one photograph across the widths its host serves it at (`renditions`).",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "summary_of",
@@ -3946,16 +3956,6 @@
    "purpose": "Peaks, repeats and flatness at one resolution, with the cost they make.",
    "consumers": 3,
    "lines": 9
-  },
-  {
-   "name": "CrownedFiller",
-   "kind": "class",
-   "path": "backend/app/curated/flow/crown.py",
-   "symbol": "CrownedFiller",
-   "area": "backend/curated",
-   "purpose": "A department's pages with the judged cast's lead crowned, the rest unchanged.",
-   "consumers": 3,
-   "lines": 104
   },
   {
    "name": "DeskComposition",
@@ -4928,6 +4928,16 @@
    "lines": 6
   },
   {
+   "name": "own_end",
+   "kind": "function",
+   "path": "backend/app/curated/flow/pour/pour_membership.py",
+   "symbol": "own_end",
+   "area": "backend/curated",
+   "purpose": "Where the run of items that belong to the page's own piece ends (§13).",
+   "consumers": 3,
+   "lines": 20
+  },
+  {
    "name": "own_picture",
    "kind": "function",
    "path": "backend/app/curated/flow/pages/page_offers.py",
@@ -5735,7 +5745,7 @@
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
    "consumers": 2,
-   "lines": 461
+   "lines": 462
   },
   {
    "name": "_Taken",
@@ -7228,6 +7238,16 @@
    "lines": 97
   },
   {
+   "name": "next_page",
+   "kind": "function",
+   "path": "backend/app/curated/flow/paging_seam.py",
+   "symbol": "next_page",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
    "name": "no_main_reason",
    "kind": "function",
    "path": "backend/app/curated/flow/main_article.py",
@@ -7316,16 +7336,6 @@
    "purpose": "The trim edges column `number` (1-based) of `count` stands against.",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "own_end",
-   "kind": "function",
-   "path": "backend/app/curated/flow/pour/pour_membership.py",
-   "symbol": "own_end",
-   "area": "backend/curated",
-   "purpose": "Where the run of items that belong to the page's own piece ends (§13).",
-   "consumers": 2,
-   "lines": 20
   },
   {
    "name": "own_picture_reason",
@@ -7916,6 +7926,16 @@
    "purpose": "A picture's shape as its fact states it, else as its numbers give it.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "sheet_carries_a_dominant",
+   "kind": "function",
+   "path": "backend/app/curated/flow/paging_seam.py",
+   "symbol": "sheet_carries_a_dominant",
+   "area": "backend/curated",
+   "purpose": "Whether the sheet this page prints on already carries the spread's dominant.",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "shelf_parts",

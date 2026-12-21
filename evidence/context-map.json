@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 719,
+    "documents": 720,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 402
+      "other": 403
     },
-    "orphan_bytes": 5339280,
-    "orphan_docs": 573,
+    "orphan_bytes": 5357154,
+    "orphan_docs": 574,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -913,6 +913,7 @@
       "evidence/worklogs/lanes/composition-naming-context-1.md",
       "evidence/worklogs/lanes/config-explain.md",
       "evidence/worklogs/lanes/context-budget-floor-accept-1.md",
+      "evidence/worklogs/lanes/corpus-acceptance-fix-1.md",
       "evidence/worklogs/lanes/corpus-quality-gate-1-pass2.md",
       "evidence/worklogs/lanes/corpus-quality-gate-1.md",
       "evidence/worklogs/lanes/coverage-adapter-fix-1.md",
