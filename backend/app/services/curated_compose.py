@@ -427,12 +427,12 @@ class CuratedComposeService:
         now: datetime,
         fullest_desk: str | None = None,
         on_stage: OnStage | None = None,
+        followed: Style | None = None,
     ) -> CuratedRun:
         """Decide one curated edition: its header, its facts, its plan, its pages.
 
         `fullest_desk` is the preview's second question (composition-engine.md §5): one desk
-        shown without the paper's memory of it. It is the only desk whose history is dropped;
-        every other desk, and the 7-day carry-over rule itself, print what they print today.
+        loses its history, not the carry-over window; `followed` is an already-read style.
         """
         sources = await self._reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
         loaded = await self._reads.load_pool(
@@ -449,12 +449,12 @@ class CuratedComposeService:
             refused=loaded.refused_counts,
             now=now,
         )
-        style = load_style(self._style_name)
+        style = followed or load_style(self._style_name)
         candidates, capped = cap_source_pool(loaded.candidates, sources)
         with timed(on_stage, "compose.facts"):
             facts, left_out = await self.facts(candidates, sources)
         left_out.extend(capped)
-        style = await followed_style(
+        style = followed or await followed_style(
             self._session, user_id=profile.user_id, profile_id=profile.id, style=style
         )
         edition_id = uuid.uuid4()

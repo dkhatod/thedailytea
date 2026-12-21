@@ -444,7 +444,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 22,
+   "consumers": 23,
    "lines": 13
   },
   {
@@ -1354,7 +1354,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 224,
+   "consumers": 225,
    "lines": 310
   },
   {
@@ -8714,7 +8714,7 @@
    "symbol": "Profile",
    "area": "backend/repositories",
    "purpose": "The profile row as the composer needs it, locked.",
-   "consumers": 6,
+   "consumers": 5,
    "lines": 7
   },
   {
@@ -9045,7 +9045,7 @@
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
    "consumers": 18,
-   "lines": 144
+   "lines": 134
   },
   {
    "name": "run_ingest",

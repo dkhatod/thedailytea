@@ -107,8 +107,6 @@ async def preview(
 ) -> JSONResponse:
     """Answer a curated paper's preview, and write nothing."""
     _refused(draft)
-    # The style the run will read, follows included: the desk vocabulary a question may name,
-    # and the `page_cap` each fill line states. Read once, outside the timed run.
     style = await followed_style(session, user_id=user.id, profile_id=profile_id)
     if mode == "fullest":
         _desk_unknown(style, section)
@@ -119,6 +117,7 @@ async def preview(
         trigger="preview",
         fullest=mode == "fullest",
         subject=section if isinstance(section, str) else None,
+        followed=style,
     )
     ms = int((perf_counter() - started) * 1000)
     plans = composed.page_plans or {}

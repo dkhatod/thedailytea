@@ -26,10 +26,10 @@ from datetime import date, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compose_families import OnStage
+from app.curated.contracts.style import Style
 from app.repositories.editions import (
     EditionReadRepo,
     EditionWriteRepo,
-    Profile,
 )
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import curated_compose
@@ -148,6 +148,7 @@ class ComposeService:
         fullest: bool = False,
         sketch: bool = False,
         subject: str | None = None,
+        followed: Style | None = None,
     ) -> Composed:
         """Decide the curated edition. Reads only: no row is written.
 
@@ -157,7 +158,7 @@ class ComposeService:
         `today` is the paper as it stands. A draft `layout` and a `sketch` are
         legacy questions the curated engine never answers, so each is refused
         with a `{kind, code, params}` reason (never a silent fallback), as is
-        `fullest` without a desk.
+        `fullest` without a desk. `followed` is an already-read style.
         """
         if sketch:
             raise curated_compose.CuratedQuestionRefused("sketch")
@@ -167,20 +168,9 @@ class ComposeService:
             raise curated_compose.CuratedQuestionRefused("fullest")
         profile = await self._reads.lock_profile(profile_id)
         desk = subject if fullest else None
-        return await self._curated(profile, now=now, trigger=trigger, fullest_desk=desk)
-
-    async def _curated(
-        self, profile: Profile, *, now: datetime, trigger: str, fullest_desk: str | None = None
-    ) -> Composed:
-        """Decide a curated edition, and hand it to the same writer a legacy one uses.
-
-        The engine's refusal is not caught: a curated paper that cannot be printed fails
-        the job with its reason (ADR-0089 §2). A legacy edition under a `curated` flag
-        would claim an engine that did not draw it, which is worse than no edition.
-        """
         run = await curated_compose.CuratedComposeService(
             self._session, user_id=profile.user_id
-        ).run(profile, now=now, fullest_desk=fullest_desk, on_stage=self._on_stage)
+        ).run(profile, now=now, fullest_desk=desk, on_stage=self._on_stage, followed=followed)
         plans = run.plans
         return Composed(
             edition_id=run.edition_id,
