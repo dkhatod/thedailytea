@@ -13,6 +13,8 @@ from collections.abc import Mapping
 
 from app.curated.contracts.editorial import Preset
 from app.curated.contracts.facts import ItemKind
+from app.curated.contracts.rundown_groups import GROUP_ORDER as GROUP_ORDER
+from app.curated.contracts.rundown_groups import RUNDOWN_GROUPS as RUNDOWN_GROUPS
 
 #: The three sittings, in reading minutes (owner, plan §8.0: "5, 20 and 60").
 SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
@@ -86,14 +88,6 @@ BRIEFS_PER_DESK = 10
 #: 24. The alternative — deriving it from the style's row height — couples the editor to
 #: a look, and the plan says the editor knows no pixels.
 RUNDOWN_ROWS = 24
-
-#: How the rundown groups items (page kit §4 "To read", "To watch", "To listen").
-RUNDOWN_GROUPS: Mapping[str, tuple[ItemKind, ...]] = {
-    "read": ("article", "event"),
-    "watch": ("video", "episode"),
-    "listen": ("album", "track", "podcast"),
-}
-GROUP_ORDER: tuple[str, ...] = ("read", "watch", "listen")
 
 #: The kinds that print in the end panel's "Coming up", not in the rundown.
 COMING_UP_KINDS: tuple[ItemKind, ...] = ("upcoming",)

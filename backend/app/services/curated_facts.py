@@ -85,12 +85,13 @@ def facts_key(stored: StoredVersion, *, siblings: tuple[str, ...], context_key: 
     ).hexdigest()
     return json.dumps(
         [
-            "facts-v1",
+            "facts-v2",
             stored.item_id,
             stored.version_id,
             stored.source_id,
             stored.plugin_id,
             stored.type,
+            stored.schema_version,
             stored.title or "",
             stored.url or "",
             stored.published_at.isoformat() if stored.published_at is not None else "",
@@ -142,6 +143,13 @@ def facts_with_memo(
     return built
 
 
+def refusal_params(error: FactsError) -> dict[str, object]:
+    params: dict[str, object] = {"error_type": type(error).__name__}
+    if error.facets:
+        params["facet"] = ",".join(error.facets)
+    return params
+
+
 def _left_out(candidate: PoolCandidate, code: str, **params: object) -> dict[str, object]:
     """One item the engine could not read, in the shape every reason takes.
 
@@ -172,6 +180,7 @@ def _stored(
         plugin_id=plugin_id,
         type=candidate.item_type,
         payload=candidate.payload,
+        schema_version=candidate.schema_version,
         title=candidate.title,
         url=candidate.url,
         published_at=candidate.ref.published_at,

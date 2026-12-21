@@ -11,20 +11,9 @@ from collections.abc import Mapping, Sequence
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature, RundownGroup
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.rundown_groups import group_of_kind
 
 from .section_types import Built
-
-#: The rundown group each item kind sits in (the editor's `RUNDOWN_GROUPS`, which flow may not
-#: import; `test_curated_cover_pairing` holds the two equal).
-GROUP_OF_KIND = {
-    "article": "read",
-    "video": "watch",
-    "episode": "watch",
-    "album": "listen",
-    "track": "listen",
-    "podcast": "listen",
-    "event": "read",
-}
 
 
 def with_returned(
@@ -41,7 +30,7 @@ def with_returned(
     for item_id in returned:
         if item_id not in listed:
             kind = facts[item_id].kind
-            groups.setdefault(GROUP_OF_KIND.get(kind, "read"), []).append(item_id)
+            groups.setdefault(group_of_kind(kind), []).append(item_id)
     by_id = {group.group_id: group for group in plan.rundown}
     order = [*(g.group_id for g in plan.rundown), *(g for g in groups if g not in by_id)]
     return [

@@ -11,9 +11,10 @@ Two rules, and the rest is the builder's:
 - **No body.** The adapter states a title, a time, a summary, a place and a picture.
   It states no body, because no source text for one was read: the paper prints the
   row, never a story it does not have (`text_extent`, `contracts.facts`).
-- **The kind is the envelope's `type` when the contract carries it.** A type the
-  contract does not carry is not guessed at: the item is an article, which `editor`
-  prints as a notice or a row (`contracts.common.ItemKind`).
+- **The recognized pair is `type@version`, and the contract's kinds carry facts.**
+  A recognized episode or album states the facts its contract requires, or is refused
+  with the missing facet. A type the contract does not carry is not guessed at: the
+  item is an article (`contracts.common.ItemKind`).
 
 The documented conventions are the ones `docs/drawing-vocabulary.md` §4.2
 names — `payload.summary`, `payload.description`, `payload.image{url,width,height}`,
@@ -25,37 +26,27 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from app.curated.contracts.common import ItemKind
 from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import Body, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.clean import prose
 from app.curated.facts.pictures import lead_picture
-from app.curated.facts.values import mapping, positive, text
+from app.curated.facts.values import text
 
-#: The envelope types the contract already carries, and the kind each one prints as.
-#: A type absent here is not guessed at (`ItemKind` is the closed set the paper draws).
-KINDS: Mapping[str, ItemKind] = {
-    "article": "article",
-    "video": "video",
-    "event": "event",
-    "podcast": "podcast",
-    "track": "track",
-    "upcoming": "upcoming",
-}
-
-#: The kinds whose time is spent listening, so a stated duration in minutes is listening.
-LISTENING_KINDS = frozenset({"album", "podcast", "track"})
-
-#: The two shapes a `length_hint` is written in: the documented `{kind, value}` and the
-#: `{duration: seconds}` that the earlier composer read (`composition.facets`).
-HINT_KINDS = frozenset({"words", "duration"})
+from .generic_pairs import episode_fields, length_hint, pair_of, track_fields
 
 
 def draft(version: StoredVersion) -> Draft:
     """Whatever the envelope states about one item, and nothing it does not."""
     payload = version.payload
-    kind = KINDS.get(version.type, "article")
+    pair = pair_of(version)
+    kind = pair.kind
+    series = series_id = episode = of = watched = None
+    tracks: list[str] = []
+    if kind == "episode":
+        series, series_id, episode, of, watched = episode_fields(version, payload)
+    if kind == "album":
+        tracks = track_fields(version, payload)
     summary = summary_of(payload) or _description(payload)
     picture = lead_picture(payload)
     hint = length_hint(payload)
@@ -67,24 +58,14 @@ def draft(version: StoredVersion) -> Draft:
         picture=picture,
         stated_seconds=hint[1] if hint is not None and hint[0] == "duration" else None,
         stated_words=hint[1] if hint is not None and hint[0] == "words" else None,
-        stated_unit="listen" if kind in LISTENING_KINDS else "watch",
+        stated_unit="listen" if pair.listening else "watch",
+        series=series,
+        series_id=series_id,
+        episode=episode,
+        of=of,
+        watched=watched,
+        tracks=tracks,
     )
-
-
-def length_hint(payload: Mapping[str, Any]) -> tuple[str, int] | None:
-    """`payload.length_hint` as `(kind, value)`, or `None` when it states no length.
-
-    The documented shape is `{kind: "words" | "duration", value: number}`; a plugin
-    that writes the earlier `{duration: seconds}` is read too, because both name the
-    same fact. A value of the wrong type is no value at all, never a guess.
-    """
-    hint = mapping(payload.get("length_hint"))
-    kind = text(hint.get("kind"))
-    if kind in HINT_KINDS:
-        value = positive(hint.get("value"))
-        return (kind, value) if value is not None else None
-    seconds = positive(hint.get("duration"))
-    return ("duration", seconds) if seconds is not None else None
 
 
 def _description(payload: Mapping[str, Any]) -> str:

@@ -69,7 +69,7 @@ from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 from app.services.curated_facts import _left_out as _left_out
 from app.services.curated_facts import _stored as _stored
-from app.services.curated_facts import facts_with_memo
+from app.services.curated_facts import facts_with_memo, refusal_params
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).
@@ -544,7 +544,7 @@ class CuratedComposeService:
                     named_hosts=named,
                 )
             except FactsError as error:
-                left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))
+                left_out.append(_left_out(candidate, "facts", **refusal_params(error)))
                 continue
             built[facts.item_id] = facts
         return built, left_out

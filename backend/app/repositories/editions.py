@@ -12,7 +12,6 @@ Nothing here commits: the caller owns the transaction. Every read is scoped by
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
@@ -26,6 +25,7 @@ from app.repositories.edition_pool import PoolCandidate as PoolCandidate
 from app.repositories.edition_pool import PoolRead as PoolRead
 from app.repositories.edition_sources import Source
 from app.repositories.edition_writes import EditionWriteRepo
+from app.repositories.profile import Profile as Profile
 
 __all__ = [
     "EditionReadRepo",
@@ -39,16 +39,6 @@ __all__ = [
 
 _PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
-
-
-@dataclass(frozen=True)
-class Profile:
-    """The profile row as the composer needs it, locked."""
-
-    id: uuid.UUID
-    user_id: uuid.UUID
-    name: str
-    schedule: dict[str, object]
 
 
 class EditionReadRepo:
@@ -136,7 +126,8 @@ class EditionReadRepo:
             text(
                 "SELECT DISTINCT ON (i.id)"
                 " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
-                " i.created_at, v.type, v.title, v.url, v.fetched_at, v.payload,"
+                " i.created_at, v.type, v.schema_version, v.title, v.url, v.fetched_at,"
+                " v.payload,"
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
@@ -172,6 +163,7 @@ class EditionReadRepo:
                 ),
                 source_id=r["source_id"],
                 item_type=r["type"],
+                schema_version=int(r["schema_version"]),
                 title=r["title"],
                 url=r["url"],
                 payload=payload,

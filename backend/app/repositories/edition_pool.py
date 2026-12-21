@@ -26,6 +26,7 @@ class PoolCandidate:
     # why: item_type names the item's default look · ADR-0093
     # that builds a candidate by hand (a test of selection) need not name one.
     item_type: str = "article"
+    schema_version: int = 1
 
 
 @dataclass(frozen=True)

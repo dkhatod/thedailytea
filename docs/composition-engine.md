@@ -96,6 +96,14 @@ the paper does not refuse for one unreadable item (`services/curated_compose.py:
 `:364`). A plugin with no adapter of its own still prints, through the generic
 envelope adapter.
 
+`StoredVersion` carries the stored `type` and `schema_version`, read by
+`repositories/editions.py::load_pool` into `PoolCandidate` and included in
+`services/curated_facts.py::facts_key`, so a memo entry belongs to one `type@version`. The generic
+adapter accepts the recognized pairs in `facts/adapters/generic_pairs.py::ACCEPTED`: an episode requires
+`series`, `series_id` and `episode`, and an album requires `tracks`; a recognized kind missing its
+required fact is refused with `FactsError.facets` named in its left-out reason, while an unknown
+plugin type keeps the open article envelope.
+
 ## 2. The editorial plan
 
 `edit(edition)` accepts facts, a preset, favourites, source desks and treatments, and history. The
@@ -297,6 +305,9 @@ a layout constraint on a row, not an omission rule; implementation is in `flow/m
 and `flow/furniture/more.py`, with evidence obligations in amendment 01.
 
 ## 12. The ledger, the reasons and the critic
+
+The kind→rundown-group relation is owned once by `contracts/rundown_groups.py::RUNDOWN_GROUPS` and
+read by `editor/order.py::rundown` and `flow/pairing.py::_values`; flow holds no copy of it.
 
 The editorial plan owns a ledger of every number the paper prints (`contracts/editorial.py`). The book
 adds the figures its own pages measured (`ledger_with`), the colophon's figures join it additively, and

@@ -37,7 +37,6 @@ from app.curated.contracts.facts import (
     Length,
     LengthIssue,
     Picture,
-    StoryFetch,
     When,
 )
 from app.curated.contracts.picture_facts import with_refusal
@@ -54,6 +53,7 @@ from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
+from .story import story
 from .titles import creator_id, trim_title
 from .values import text
 from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
@@ -231,16 +231,13 @@ def build_facts(
         metrics=draft.metrics,
         generic=adapter is None,
         body=body,
+        tracks=draft.tracks,
         entries=draft.entries,
         relations=draft.relations,
         breaks=list(breaks),
-        story=_story(version.payload),
+        story=story(version.payload),
         picture=picture,
     )
-
-
-#: The outcomes a feed may state about its story fetch (ADR-0091 rule 7).
-_STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
 
 
 #: The most topic words one item keeps. A source that states more is a taxonomy, not a label.
@@ -406,26 +403,6 @@ def _kept_picture(
     if refusal is not picture.facts.affordance.refusal:
         picture = picture.model_copy(update={"facts": with_refusal(picture.facts, refusal)})
     return picture, None
-
-
-def _story(payload: object) -> StoryFetch | None:
-    """What the feed's story fetch came to, or `None` when it states nothing.
-
-    A payload is not trusted: a state the contract does not carry, or a shape it cannot
-    read, is a fact the record does not have, never a guessed one.
-    """
-    if not isinstance(payload, dict):
-        return None
-    raw = payload.get("story")
-    if not isinstance(raw, dict) or raw.get("state") not in _STORY_STATES:
-        return None
-    url = raw.get("url")
-    words = raw.get("words")
-    return StoryFetch(
-        state=raw["state"],
-        url=url if isinstance(url, str) and url else None,
-        words=words if isinstance(words, int) and not isinstance(words, bool) else None,
-    )
 
 
 def _when(version: StoredVersion) -> When | None:

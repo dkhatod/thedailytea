@@ -60,8 +60,8 @@ aired episode cannot lead the paper or print outside More." Today the adapter ma
 ### Negative
 
 - One stored fact more per item (`group_rows`), and a re-run before old items state it.
-- The listing is a shape, not an `ItemKind` member: a new kind would force the editor's
-  `RUNDOWN_GROUPS` and `flow/returned_pairings.py::GROUP_OF_KIND` (page-shapes' files). When a listing must
+- The listing is a shape, not an `ItemKind` member: a new kind would force the contract's
+  `contracts/rundown_groups.py::RUNDOWN_GROUPS` and `group_of_kind`. When a listing must
   change its rundown group or be outranked as a kind, that is the pair of lines to add.
 
 ### Neutral

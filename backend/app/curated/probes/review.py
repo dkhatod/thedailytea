@@ -668,6 +668,7 @@ def _version(item: Mapping[str, Any]) -> StoredVersion:
         source_id=f"src-{outlet}",
         plugin_id=str(item["plugin"]),
         type=str(item.get("kind") or "article"),
+        schema_version=int(item.get("schema_version") or 1),
         payload=item.get("payload") or {},
         title=item.get("title"),
         url=item.get("url"),

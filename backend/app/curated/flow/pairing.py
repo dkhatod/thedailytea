@@ -17,6 +17,7 @@ from dataclasses import replace
 
 from app.curated.contracts.editorial import Feature, Ledger, Pairing
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.rundown_groups import group_of_kind
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -25,7 +26,6 @@ from .column_items import block_item, item_words, length_label, part_words, shor
 from .columns import Item
 from .keyed import Keyed
 from .placement_errors import FlowError
-from .returned_pairings import GROUP_OF_KIND
 
 #: The style block that prints a pairing, by how many lines it carries (`flow.js` caps three).
 PAIRING_BLOCKS = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}
@@ -158,7 +158,7 @@ def _values(
         values[f"pairing.{index}.title"] = row.title
         # A kind locates an item in the rundown; it is not the word the paper prints.
         # The style's own section label is the reader's word for that kind.
-        group = GROUP_OF_KIND.get(row.kind, "read")
+        group = group_of_kind(row.kind)
         values[f"pairing.{index}.kind"] = style.labels.get(f"sections.{group}", group)
         values[f"pairing.{index}.length"] = length_label(style, row, ledger)
     return values
