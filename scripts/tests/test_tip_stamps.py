@@ -500,7 +500,9 @@ def test_record_alone_cannot_upgrade_a_certificate_nobody_re_read(tmp_path, monk
     assert after["sabotage"]["sha"] != before["sha"], "and the wall that ran is signed here"
 
 # --- a dangling object is not provenance: the stamp's sha must be an ancestor of HEAD ----------
-def test_current_requires_an_ancestor_and_rejects_local_unreachable_objects(tmp_path, monkeypatch) -> None:
+def test_current_requires_an_ancestor_and_rejects_local_unreachable_objects(
+    tmp_path, monkeypatch
+) -> None:
     """The CI root cause: a rewritten pre-rebase sha exists locally but is not in HEAD's history."""
     root = _repo(tmp_path, monkeypatch)
     paths = tip_audit.wall_paths(tip_audit.WALLS[0], root)
@@ -515,7 +517,8 @@ def test_current_requires_an_ancestor_and_rejects_local_unreachable_objects(tmp_
     assert tip_audit.inputs_digest(paths, root, dangling) == digest, "local object, same tree"
     short = tip_audit.git("rev-parse", "--short=9", dangling, root=root)
     assert tip_stamps.current({**stamp, "sha": short}, paths, root) is False
-    assert "not reachable from HEAD" in tip_stamps.clause({**stamp, "sha": short}, short, paths, root)
+    clause = tip_stamps.clause({**stamp, "sha": short}, short, paths, root)
+    assert "not reachable from HEAD" in clause
     tip_audit.git("update-ref", "refs/heads/side", dangling, root=root)
     assert tip_stamps.current({**stamp, "sha": short}, paths, root) is False, (
         "a sibling branch commit is not an ancestor of HEAD either"
