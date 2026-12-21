@@ -1322,7 +1322,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 430,
+      "lines": 427,
       "callers": {
         "make": [],
         "scripts": [
@@ -1479,7 +1479,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "explain_non_gates_probes": {
       "role": "library",
@@ -2316,8 +2316,7 @@
           "scripts/land_precheck.py",
           "scripts/land_rows.py",
           "scripts/land_train.py",
-          "scripts/tests_cmd.py",
-          "scripts/tip_audit.py"
+          "scripts/tests_cmd.py"
         ],
         "tests": [
           "scripts/tests/test_land_check.py",
@@ -2432,7 +2431,7 @@
     "land_obligations": {
       "role": "library",
       "owner": "landing",
-      "lines": 668,
+      "lines": 669,
       "callers": {
         "make": [],
         "scripts": [
@@ -2496,7 +2495,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 626,
+      "lines": 600,
       "callers": {
         "make": [],
         "scripts": [
@@ -5073,7 +5072,7 @@
         "state": "live",
         "via": "make tip-audit"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "tip_inputs": {
       "role": "library",

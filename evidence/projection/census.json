@@ -148,7 +148,7 @@
     "registry",
     "tip_stamps"
    ],
-   "lines": 614,
+   "lines": 613,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -932,7 +932,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 696,
+   "lines": 692,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3400,7 +3400,7 @@
    "renderer": 36,
    "printer": 62
   },
-  "orphan_lines": 45272,
+  "orphan_lines": 45268,
   "views_without_ir": 0
  }
 }
