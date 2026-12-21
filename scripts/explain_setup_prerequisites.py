@@ -58,6 +58,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "env-matrix", "Install"),
         ("verify", "land-suite", "Install"),
         ("verify", "land-suite", "Install frontend tree (harness/tests vitest cases)"),
+        ("verify", "land-suite", "Install Chromium (edition_reel shots)"),
         ("verify", "land-suite", "Create disposable test database"),
         ("verify", "land-suite", "Apply migrations to the disposable test database"),
         ("verify", "land-suite", "Install ripgrep"),
