@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1185,
-  "inline": 1567,
+  "shared": 1186,
+  "inline": 1566,
   "total": 2752
  },
  "concepts": [
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 239,
+   "consumers": 240,
    "lines": 207
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 110,
+   "consumers": 111,
    "lines": 77
   },
   {
@@ -1514,7 +1514,7 @@
    "symbol": "DeskPlan",
    "area": "backend/curated",
    "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 26
   },
   {
@@ -1678,16 +1678,6 @@
    "lines": 345
   },
   {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 20,
-   "lines": 7
-  },
-  {
    "name": "StoredVersion",
    "kind": "class",
    "path": "backend/app/curated/facts/adapter_types.py",
@@ -1706,6 +1696,16 @@
    "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
    "consumers": 19,
    "lines": 49
+  },
+  {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 19,
+   "lines": 7
   },
   {
    "name": "Built",
@@ -3458,6 +3458,16 @@
    "lines": 5
   },
   {
+   "name": "build",
+   "kind": "function",
+   "path": "backend/app/curated/flow/edition_sections.py",
+   "symbol": "build",
+   "area": "backend/curated",
+   "purpose": "The edition's sections, in the reading order the editorial plan gives.",
+   "consumers": 4,
+   "lines": 96
+  },
+  {
    "name": "canonical_id",
    "kind": "function",
    "path": "backend/app/curated/facts/franchise.py",
@@ -4446,16 +4456,6 @@
    "purpose": "No item, no group, no page: a part the plan names by its block only.",
    "consumers": 3,
    "lines": 3
-  },
-  {
-   "name": "build",
-   "kind": "function",
-   "path": "backend/app/curated/flow/edition_sections.py",
-   "symbol": "build",
-   "area": "backend/curated",
-   "purpose": "The edition's sections, in the reading order the editorial plan gives.",
-   "consumers": 3,
-   "lines": 96
   },
   {
    "name": "build_fixture_bundles",
@@ -7148,6 +7148,16 @@
    "lines": 13
   },
   {
+   "name": "measured_day",
+   "kind": "function",
+   "path": "backend/app/curated/probes/day_source.py",
+   "symbol": "measured_day",
+   "area": "backend/curated",
+   "purpose": "The measured copy of a captured day when this build can read one, else the capture.",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
    "name": "measured_refusal",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -9084,7 +9094,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 37,
+   "consumers": 36,
    "lines": 88
   },
   {

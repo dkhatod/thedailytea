@@ -697,7 +697,7 @@
   "backend/tests/test_curated_desk_contract.py": 145,
   "backend/tests/test_curated_desk_corpus.py": 81,
   "backend/tests/test_curated_desk_editor.py": 116,
-  "backend/tests/test_curated_desk_flow.py": 365,
+  "backend/tests/test_curated_desk_flow.py": 344,
   "backend/tests/test_curated_desk_forms.py": 320,
   "backend/tests/test_curated_desk_handoff.py": 45,
   "backend/tests/test_curated_desk_page_boundary.py": 34,
