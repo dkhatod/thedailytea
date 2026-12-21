@@ -69,7 +69,7 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
 
 #: The pins and docs rewritten before the census: its consumer counts read them.
 PRE = STEPS[:4]
-#: The quotes read the fresh `census.json` and the map measures the rewritten docs.
+#: The projection quotes read the fresh `census.json`, so they run after the census.
 POST = STEPS[4:]
 
 
