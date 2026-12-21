@@ -96,3 +96,22 @@ Commands and results:
   ignores it today, but the API contract and tests require it. No publish-time cached scalar was
   added, so facts changes remain reflected immediately.
 - No push or merge to main; rollback is the service/repository addition plus route delegation.
+
+
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "TEST_DATABASE_URL=postgresql://localhost:5432/perf_edition_open_test uv run --no-sync pytest backend/tests/test_edition_detail_compact.py backend/tests/test_picture_page_need.py backend/tests/test_edition_read_path.py backend/tests/test_edition_plan_wire.py backend/tests/test_edition_preview_curated.py -q --no-header", "exit": 0, "why": "reported 41 passed in the existing log"}
+{"t": null, "stamp": "none", "cmd": "ruff check && ruff format --check && pyrefly check on the five changed files", "exit": 0, "why": "reported green in the existing log"}
+{"t": null, "stamp": "none", "cmd": "python scripts/import_contracts.py --base 685f8aef…", "exit": 0, "why": "reported green in the existing log"}
+{"t": null, "stamp": "none", "cmd": "python scripts/check_sizes.py --changed 685f8aef…", "exit": 0, "why": "reported 5 files, 0 over budget, 0 over ceiling"}
+{"t": null, "stamp": "none", "cmd": "python scripts/check_comments.py --changed 685f8aef…", "exit": 0, "why": "reported 0 unmarked comments added"}
+```
+
+## 10. Tools I did not use, and why
+
+- `make explain` — not_known: the lane's existing log records the scope from the brief.
+- `make cost` — not_run: no repeated expensive command recorded.
+- `make verdict` — not_run: no merge verdict recorded.
+- `make lanes` — not_used: isolated lane, no shared-checkout claims recorded.
