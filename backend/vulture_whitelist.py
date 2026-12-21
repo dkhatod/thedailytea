@@ -194,3 +194,13 @@ _ = PREVIEW  # unused variable (backend/app/core/paywall.py:63)
 # why: lazy flow subpackages resolve modules through __getattr__ · backend/app/curated/flow
 __getattr__ = None
 _ = __getattr__  # why: lazy flow subpackages resolve modules · backend/app/curated/flow
+
+# why: plan_index_rows is a pydantic response field serialised dynamically not read in code · vulture
+# why: composer_record.plan_index_rows is the parity reference our compact-detail tests import · vulture
+plan_index_rows = None
+_ = plan_index_rows  # why: serialised schema field and test parity helper are scan-set false positives · vulture
+
+# why: read_generation is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
+read_generation = None
+_ = read_generation  # why: serialised schema field is a scan-set false positive · vulture
