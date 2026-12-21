@@ -34,8 +34,9 @@ files would disagree with the gate that runs after it and the disagreement would
 part.
 
 **It is a precheck, never a gate.** `make land-check` and `make verify-changed` are the landing
-gates; `make land-suite` stays optional/manual truth. Nothing here relaxes them, and `land_check.py`'s
-step caps (900 s default, 1200 s owner-tests) are untouched. What this cannot see, by
+gates; `make land-suite` stays optional/manual truth. Nothing here relaxes them, and
+`land_check.py`'s step caps (900 s default, 1200 s owner-tests) are untouched. What this cannot
+see, by
 construction: the walls and the report page
 (the commit-pinned steps of `rederive` — a merged tree's stamps are the lander's next step), the
 whole suite (when the selector falls back, the stage says so and runs nothing: `route()` refuses
