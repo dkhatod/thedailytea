@@ -63,6 +63,10 @@ get_default_paper = None
 _ = get_default_paper  # why: FastAPI route handler · vulture
 get_owned_paper = None
 _ = get_owned_paper  # why: FastAPI route handler · vulture
+put_source_tags = None
+_ = put_source_tags  # why: FastAPI route handler · vulture
+put_tags_bulk = None
+_ = put_tags_bulk  # why: FastAPI route handler · vulture
 # why: pydantic validators and serialized fields are scan-set invisible · vulture
 reject_null = None
 _ = reject_null  # why: pydantic model validator · vulture
