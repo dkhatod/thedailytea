@@ -24,23 +24,23 @@ def step(
     flags: tuple[str, ...] = (),
 ) -> int:
     """`--check` first, `--write` on drift, then `--check`; `flags` reach all three."""
-    pass_cache()
-    checked = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
-    if checked.code == 0:
-        say(name, f"{', '.join(paths)} unchanged (--check green)")
+    with pass_cache():
+        checked = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
+        if checked.code == 0:
+            say(name, f"{', '.join(paths)} unchanged (--check green)")
+            return 0
+        if checked.code != 1:
+            detail = str(checked.stderr).strip()[-400:] or str(checked.stdout).strip()[-400:]
+            say(name, f"refused (--check exit {checked.code}): {detail}")
+            return 2
+        ran = proc.run([sys.executable, script, "--write", *flags], cwd=root, timeout=300)
+        if ran.code != 0:
+            detail = str(ran.stderr).strip()[-400:] or str(ran.stdout).strip()[-400:]
+            say(name, f"writer failed (exit {ran.code}): {detail}")
+            return 2
+        again = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
+        if again.code != 0:
+            say(name, f"still drifted after writing (--check exit {again.code})")
+            return 2
+        say(name, f"updated {', '.join(paths)} (--check drifted, now green)")
         return 0
-    if checked.code != 1:
-        detail = str(checked.stderr).strip()[-400:] or str(checked.stdout).strip()[-400:]
-        say(name, f"refused (--check exit {checked.code}): {detail}")
-        return 2
-    ran = proc.run([sys.executable, script, "--write", *flags], cwd=root, timeout=300)
-    if ran.code != 0:
-        detail = str(ran.stderr).strip()[-400:] or str(ran.stdout).strip()[-400:]
-        say(name, f"writer failed (exit {ran.code}): {detail}")
-        return 2
-    again = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
-    if again.code != 0:
-        say(name, f"still drifted after writing (--check exit {again.code})")
-        return 2
-    say(name, f"updated {', '.join(paths)} (--check drifted, now green)")
-    return 0
