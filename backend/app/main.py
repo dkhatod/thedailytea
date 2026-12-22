@@ -121,8 +121,6 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.clock = clock or SYSTEM_CLOCK
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    # The client for calls to a provider's account service (the sign-in code
-    # exchange). The shared fetch layer and its guard; tests swap in a fake.
     app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
     # The off-path session touch (TASK-DK0064): one shared scheduler, and a
     # set keeping the fire-and-forget tasks alive until they finish.
