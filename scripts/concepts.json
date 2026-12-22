@@ -1384,7 +1384,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 226,
+   "consumers": 227,
    "lines": 310
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 224,
+   "consumers": 225,
    "lines": 9
   },
   {
@@ -1404,7 +1404,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 217,
+   "consumers": 218,
    "lines": 32
   },
   {
@@ -1434,7 +1434,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 99,
+   "consumers": 100,
    "lines": 346
   },
   {
@@ -1444,7 +1444,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 97,
+   "consumers": 98,
    "lines": 45
   },
   {
@@ -1474,7 +1474,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 58,
+   "consumers": 59,
    "lines": 4
   },
   {
@@ -1548,6 +1548,16 @@
    "lines": 26
   },
   {
+   "name": "make_plan",
+   "kind": "function",
+   "path": "backend/app/curated/editor/edition_plan.py",
+   "symbol": "make_plan",
+   "area": "backend/curated",
+   "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
+   "consumers": 31,
+   "lines": 165
+  },
+  {
    "name": "Feature",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -1566,16 +1576,6 @@
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
    "consumers": 30,
    "lines": 25
-  },
-  {
-   "name": "make_plan",
-   "kind": "function",
-   "path": "backend/app/curated/editor/edition_plan.py",
-   "symbol": "make_plan",
-   "area": "backend/curated",
-   "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
-   "consumers": 30,
-   "lines": 165
   },
   {
    "name": "Ledger",
@@ -1898,6 +1898,16 @@
    "lines": 44
   },
   {
+   "name": "_text",
+   "kind": "function",
+   "path": "backend/app/curated/flow/form_primitives.py",
+   "symbol": "_text",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 13,
+   "lines": 44
+  },
+  {
    "name": "BodyCut",
    "kind": "class",
    "path": "backend/app/curated/contracts/body_cut.py",
@@ -1956,16 +1966,6 @@
    "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
    "consumers": 12,
    "lines": 3
-  },
-  {
-   "name": "_text",
-   "kind": "function",
-   "path": "backend/app/curated/flow/form_primitives.py",
-   "symbol": "_text",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 12,
-   "lines": 44
   },
   {
    "name": "block_item",
@@ -2908,6 +2908,16 @@
    "lines": 53
   },
   {
+   "name": "WallSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/wall_spec.py",
+   "symbol": "WallSpec",
+   "area": "backend/curated",
+   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
+   "consumers": 5,
+   "lines": 38
+  },
+  {
    "name": "aspect_of",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -2946,6 +2956,16 @@
    "purpose": "One column's primitives, and the deepest y they reach.",
    "consumers": 5,
    "lines": 37
+  },
+  {
+   "name": "cut_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/screen_furniture.py",
+   "symbol": "cut_of",
+   "area": "backend/curated",
+   "purpose": "The cut a type row names, or the fallback row's: a face is never written in code here.",
+   "consumers": 5,
+   "lines": 4
   },
   {
    "name": "edition_words",
@@ -3438,16 +3458,6 @@
    "lines": 14
   },
   {
-   "name": "WallSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "WallSpec",
-   "area": "backend/curated",
-   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
-   "consumers": 4,
-   "lines": 56
-  },
-  {
    "name": "_PageState",
    "kind": "class",
    "path": "backend/app/curated/flow/pour/pour_state.py",
@@ -3556,16 +3566,6 @@
    "purpose": "Whether a block is a picture's attribution and nothing else.",
    "consumers": 4,
    "lines": 12
-  },
-  {
-   "name": "cut_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/screen_furniture.py",
-   "symbol": "cut_of",
-   "area": "backend/curated",
-   "purpose": "The cut a type row names, or the fallback row's: a face is never written in code here.",
-   "consumers": 4,
-   "lines": 4
   },
   {
    "name": "deepest_ink",
@@ -3916,6 +3916,16 @@
    "purpose": "A video's still, with every size YouTube offers for it.",
    "consumers": 4,
    "lines": 43
+  },
+  {
+   "name": "wall",
+   "kind": "function",
+   "path": "backend/app/curated/flow/wall.py",
+   "symbol": "wall",
+   "area": "backend/curated",
+   "purpose": "The wall: every item that earns a screen, sized by the spec's weight fact.",
+   "consumers": 4,
+   "lines": 249
   },
   {
    "name": "whole_fit_scale",
@@ -5148,6 +5158,16 @@
    "lines": 11
   },
   {
+   "name": "size_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/screen_furniture.py",
+   "symbol": "size_of",
+   "area": "backend/curated",
+   "purpose": "The size a type row states for this frame: the page sets the words at the designer's row.",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
    "name": "stated_at",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -5196,16 +5216,6 @@
    "purpose": "The plane token the route names: one style-owned home for composition values.",
    "consumers": 3,
    "lines": 3
-  },
-  {
-   "name": "wall",
-   "kind": "function",
-   "path": "backend/app/curated/flow/wall.py",
-   "symbol": "wall",
-   "area": "backend/curated",
-   "purpose": "The wall: every item that earns a screen, sized by the spec's weight fact.",
-   "consumers": 3,
-   "lines": 247
   },
   {
    "name": "weights_for",
@@ -5815,7 +5825,7 @@
    "area": "backend/curated",
    "purpose": "The sheet: screens at their pictures' own shapes, filled to the page, one lead if it earns.",
    "consumers": 2,
-   "lines": 83
+   "lines": 85
   },
   {
    "name": "_card_of",
@@ -8028,16 +8038,6 @@
    "lines": 22
   },
   {
-   "name": "size_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/screen_furniture.py",
-   "symbol": "size_of",
-   "area": "backend/curated",
-   "purpose": "The size a type row states for this frame: the page sets the words at the designer's row.",
-   "consumers": 2,
-   "lines": 11
-  },
-  {
    "name": "smallest_that_holds",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -9204,7 +9204,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 88
   },
   {

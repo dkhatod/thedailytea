@@ -18,6 +18,7 @@ from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
 from .page_parts import PagePart as PagePart
 from .page_parts import PlatePart as PlatePart
 from .page_parts import PlateSpec as PlateSpec
+from .wall_spec import WallSpec as WallSpec
 
 DESK_FILE = "styles/magazine/desks.json"
 FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
@@ -86,64 +87,6 @@ class FormatSpec(CuratedModel):
     #: Where the desk's row ids land in the plan: its briefs (a briefing) or its rows. The
     #: form states it, so a desk's name never chooses which list its items are read from.
     list_form: Literal["briefs", "rows"] = "rows"
-
-
-class WallSpec(CuratedModel):
-    """A wall of screens sized by one fact: the procedure's whole vocabulary, as data.
-
-    One procedure draws every wall (`flow/wall.py`); a desk states what sizes its screens, the
-    narrowest a screen may print, the mullion between two, and the furniture a cell carries.
-    A moodboard sizes by colour, an anime desk by episodes, a video desk by running time.
-    """
-
-    #: The typed fact whose value sizes a screen, larger is bigger. Never a field name in code.
-    weight: str = Field(min_length=1)
-    #: The narrowest a screen may print on each frame, in px: an item under it leaves the wall.
-    floor_px: dict[str, int] = Field(default_factory=lambda: {"a4": 160, "phone": 120})
-    #: The gap between two screens, in px: a wall's mullion.
-    mullion_px: int = Field(default=3, ge=0, le=24)
-    #: What a cell carries: a broadcast lower-third, its title alone, or nothing.
-    caption: Literal["lower_third", "title_only", "none"] = "lower_third"
-    #: Whether the running time prints in the screen's corner.
-    timecode: bool = True
-    #: The most a screen may draw of its still's own pixels (1.0 today: no upscale).
-    max_factor: float = Field(default=1.0, ge=0.5, le=4.0)
-    #: The room the crop envelope keeps around a trusted subject, as a share of the frame.
-    #: The envelope is the smallest box a still must survive in; a wider margin makes the
-    #: pictures demand squarer cells, so the same wall assigns them differently (the parameter).
-    envelope_margin: float = Field(default=0.12, ge=0.0, le=0.5)
-    #: How far a cell's shape may differ from its picture's envelope before the picture prints
-    #: whole on a mat instead (1.0 = the envelope's own shape only).
-    envelope_tolerance: float = Field(default=1.6, ge=1.0, le=3.0)
-    #: How a picture earns the feature print: its measured sharpness and its desk rank.
-    sharpness_weight: float = Field(default=0.6, ge=0.0, le=1.0)
-    rank_weight: float = Field(default=0.4, ge=0.0, le=1.0)
-    #: The word a lower-third prints over a channel's number: `CH 03 · NAME`.
-    channel_word: str = "CH {number:02d} · {name}"
-    #: The type rows a screen's words set in (a token row's name, never a face in code): the
-    #: caption's title, its channel, its corner timecode, and the wall's running head.
-    title_type: str = "screen-title"
-    meta_type: str = "screen-meta"
-    timecode_type: str = "screen-timecode"
-    head_type: str = "wall-head"
-    #: The pages the wall needs: a board of thirty screens states two, and the screens are dealt
-    #: across them in the desk's own order. The desk's `page_cap` is the budget every one of
-    #: them is counted against, so a form never prints more pages than its desk's row allows.
-    pages: int = Field(default=1, ge=1, le=6)
-    #: How small the least-watched screen may print beside the most-watched, as a share of the
-    #: most-watched one's height. A wall of near-equal screens reads as a contact sheet; a
-    #: floor near 0 lets a one-minute clip become a stamp.
-    size_floor: float = Field(default=0.62, gt=0.1, le=1.0)
-    #: The height of the short-clips strip under the wall: the screens the sheet had no room
-    #: for, one frame each, so a clip under the floor still prints on the page.
-    strip_px: int = Field(default=44, ge=24, le=120)
-    #: The height of the words under each screen. A caption stands on the page's ground under
-    #: its picture, never over the still: a thumbnail's own burned-in title is its art.
-    caption_px: int = Field(default=52, ge=24, le=160)
-    #: The share of a caption's measure a line may fill. The reader's face draws wider than the
-    #: committed metrics (the same gap the film title hits), so a line fitted to 100 % runs
-    #: past its box; the share keeps every caption inside its frame.
-    caption_fit_share: float = Field(default=0.86, gt=0.4, le=1.0)
 
 
 class FeatureSpec(CuratedModel):

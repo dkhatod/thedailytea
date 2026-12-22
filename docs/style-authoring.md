@@ -111,6 +111,8 @@ A route's `format` metadata in `forms.json` need not equal the desk's `format`
 on `briefing`); there is no route-format equality validator, and the composer reads the
 format row, not the route name.
 
+**A wall's row floor.** A desk's `wall` row (`contracts/wall_spec.py::WallSpec`) states the contact sheet's `row_floor_share` (default 0.62): a row the page would squeeze below that share of its wanted height sends its frames to the band at the foot instead of printing as stamps. Change that row alone and the printed wall moves; `size_floor` stays a separate dominance floor (shortest screen against tallest). A share outside `0 < share <= 1` is refused at load. Proof: `backend/tests/test_curated_wall_row_floor.py` (default, override on two desks and both frames, second desk, both packer passes, refusal).
+
 **A tested twin, then one parameter change.** Copy a format row under a new key (a twin) and
 point one desk at it: the paper must be identical to the original (same outputs, pricing,
 template eligibility and order, rendered result and reasons modulo intentional identity). Then
