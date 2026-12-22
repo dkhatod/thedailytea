@@ -1147,7 +1147,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_view.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "explain_non_gates": {
       "role": "library",
@@ -1342,7 +1342,7 @@
         "state": "live",
         "via": "import from scripts/explain_shape_steps.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "explain_shape_setup": {
       "role": "library",
@@ -1652,7 +1652,7 @@
         "state": "manual",
         "via": "`make schema-doc`"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "impact": {
       "role": "view",
@@ -3494,7 +3494,7 @@
         "state": "live",
         "via": "import from backend/tests/test_reset_dev_db.py"
       },
-      "last_change": null
+      "last_change": "2026-12-22"
     },
     "review_verdict": {
       "role": "library",
@@ -3547,7 +3547,7 @@
         "state": "live",
         "via": ".github/workflows/verify.yml"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-22"
     },
     "sabotage": {
       "role": "gate",
@@ -3803,7 +3803,7 @@
         "state": "live",
         "via": "argv from backend/tests/test_setup.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "setup_db": {
       "role": "library",
@@ -3824,7 +3824,7 @@
         "state": "live",
         "via": "import from scripts/setup.py"
       },
-      "last_change": null
+      "last_change": "2026-12-22"
     },
     "showcase_png": {
       "role": "probe",
@@ -4887,7 +4887,7 @@
         "state": "live",
         "via": "make view"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "vocab": {
       "role": "gate",
