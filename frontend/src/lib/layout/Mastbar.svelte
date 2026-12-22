@@ -1,14 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
+	import { isCurrent, navLinks } from './nav';
 
 	let { weatherControl, inert = false }: { weatherControl?: Snippet; inert?: boolean } = $props();
-
-	const links = [
-		{ href: '/home', label: 'Home', path: '/home' },
-		{ href: '/archive', label: 'Archive', path: '/archive' },
-		{ href: '/profile', label: 'Profile', path: '/profile' }
-	];
 
 	const dateValue = $derived(
 		'today' in page.data && typeof page.data.today === 'string'
@@ -25,9 +20,6 @@
 		}).format(new Date(dateValue))
 	);
 
-	function isCurrent(link: (typeof links)[number]) {
-		return page.url.pathname === link.path;
-	}
 </script>
 
 <header class="mastbar" {inert}>
@@ -42,8 +34,8 @@
 		</div>
 		<div class="hair" aria-hidden="true"></div>
 		<nav aria-label="Primary">
-			{#each links as link (link.href)}
-				<a href={link.href} aria-current={isCurrent(link) ? 'page' : undefined}>{link.label}</a>
+			{#each navLinks as link (link.href)}
+				<a href={link.href} aria-current={isCurrent(page.url.pathname, link) ? 'page' : undefined}>{link.label}</a>
 			{/each}
 		</nav>
 					<div class="hair" aria-hidden="true"></div>

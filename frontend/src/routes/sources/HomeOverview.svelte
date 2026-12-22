@@ -16,10 +16,10 @@
 		onsettings,
 		onsettingsdown,
 		onsettinghover,
-		onsettinghoverleave
+		onsettinghoverleave, actionPath = '/sources'
 	}: {
 		data: PaperOverview;
-		form?: ActionData;
+		form?: ActionData; actionPath?: string;
 		/** Omit to leave the Settings links as plain navigation. */
 		onsettings?: (event: MouseEvent) => void;
 		/** Opens on press. A later click from the same pointer is ignored. */
@@ -50,7 +50,7 @@
 			</div>
 
 			{#if !data.error}
-				<form method="POST" action="/sources?/generate" class="generate">
+				<form method="POST" action={`${actionPath}?/generate`} class="generate">
 					<button class="btn" disabled={working}>
 						{working ? 'Composing your paper…' : 'Generate my paper'}
 					</button>
@@ -84,7 +84,7 @@
 				connections={data.connections}
 				notice={data.notice}
 				{form}
-				actionPath="/sources"
+				actionPath={actionPath}
 				showHeading={false}
 				{onsettings}
 				{onsettingsdown}

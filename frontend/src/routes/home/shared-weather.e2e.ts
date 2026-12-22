@@ -21,7 +21,9 @@ const motionButton = (page: Page, paused: boolean) =>
 	});
 
 async function expectRoute(page: Page, route: WeatherRoute) {
-	await expect(page).toHaveURL(route.path);
+	await expect(page).toHaveURL(
+		route.path === '/sources' ? /\/papers\/[0-9a-f-]+\/sources$/ : route.path
+	);
 	await expect(
 		page.getByRole('navigation', { name: 'Primary', exact: true })
 			.getByRole('link', { name: route.label, exact: true })

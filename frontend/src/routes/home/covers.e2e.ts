@@ -288,7 +288,7 @@ test("primary navigation opens sources", async ({ page }) => {
   ).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Paper settings", exact: true })).toHaveCount(0);
   await nav.getByRole("link", { name: "My Sources", exact: true }).click();
-  await expect(page).toHaveURL("/sources");
+  await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await expect(page.locator('details.weather-settings')).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "The Daily Tea" })).toBeVisible();
   await expect(

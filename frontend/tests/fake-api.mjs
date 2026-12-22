@@ -367,7 +367,7 @@ const v5Paper = () => ({
 		}
 	]
 });
-const v5Papers = { [V5_PROFILE]: v5Paper() };
+const v5Papers = { [V5_PROFILE]: v5Paper(), [TAGS_PROFILE]: v5Paper() };
 
 function v5LibraryPage(paper, url) {
 	const all = url.searchParams.get('all_sources') === 'true';
@@ -1313,8 +1313,8 @@ const server = http.createServer(async (req, res) => {
 			...(anySources[1] === PROFILE ? connectionsFor(req).sources : [])
 		]);
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
-		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
-		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
+		{ alias: 'platformer', name: 'Platformer', plugin_id: 'substack', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
+		{ alias: 'doomberg', name: 'Doomberg', plugin_id: 'substack', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
 	]);
 	// --- the recipe box: one page, read once, asked many times (ADR-0069) ---
 	if (url.pathname === '/v1/recipes' && req.method === 'GET') return send(res, 200, RECIPES);
@@ -1655,7 +1655,7 @@ const server = http.createServer(async (req, res) => {
 		};
 		const status = reasons[scenario] ? { kind: 'paper_status', ...reasons[scenario] } : null;
 		const notes = scenario === 'catchup'
-			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 2, composed_at: '2026-11-06T09:12:00+00:00' } }]
+			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 3, composed_at: '2026-11-06T09:12:00+00:00' } }]
 			: [];
 		return send(res, 200, { status, notes });
 	}
