@@ -8528,6 +8528,16 @@
    "lines": 11
   },
   {
+   "name": "LoadedPlugin",
+   "kind": "class",
+   "path": "backend/app/plugins/host.py",
+   "symbol": "LoadedPlugin",
+   "area": "backend/plugins",
+   "purpose": "A plugin that validated and imported cleanly.",
+   "consumers": 32,
+   "lines": 7
+  },
+  {
    "name": "TypedFailure",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8538,23 +8548,13 @@
    "lines": 13
   },
   {
-   "name": "LoadedPlugin",
-   "kind": "class",
-   "path": "backend/app/plugins/host.py",
-   "symbol": "LoadedPlugin",
-   "area": "backend/plugins",
-   "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 31,
-   "lines": 7
-  },
-  {
    "name": "PluginHost",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 74
   },
   {
