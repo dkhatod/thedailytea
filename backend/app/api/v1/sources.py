@@ -6,8 +6,6 @@
   schema, and which secrets are stored (never their values; docs/adr/0014).
 - `PUT /v1/sources/{id}/settings` — replace the config; set, keep or clear
   secrets.
-- `PUT /v1/sources/{id}/tags` — replace one source's channels.
-- `PUT /v1/sources/tags` — add or remove one channel across many sources.
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
 - `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
   the worker and answers with the source's new status.
@@ -260,6 +258,9 @@ async def post_recipe_source(
     return await _followed(session, user, result, now=now, verify=body.verify, allow_empty=True)
 
 
+router.include_router(source_tags_router)
+
+
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)
 async def get_settings_route(
     source_id: uuid.UUID,
@@ -319,7 +320,6 @@ async def post_fetch_now(
 
 
 router.include_router(paper_router)
-router.include_router(source_tags_router)
 
 
 @router.post("/profiles/{profile_id}/settings/sources/lookup", response_model=SettingsLookupOut)

@@ -7,7 +7,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import current_user, get_session, require_same_origin
+from app.api.deps import current_user, get_session
 from app.api.v1.source_shapes import (
     AssignTagsRequest,
     AssignTagsResponse,
@@ -17,7 +17,7 @@ from app.api.v1.source_shapes import (
 from app.core.auth.service import AuthenticatedUser
 from app.services.source_channels import assign_channels, set_source_channels
 
-router = APIRouter(tags=["sources"], dependencies=[Depends(require_same_origin)])
+router = APIRouter()
 
 
 @router.put("/sources/{source_id}/tags", response_model=SourceTagsOut)
