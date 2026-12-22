@@ -344,8 +344,10 @@ declared. The allowlist covers the envelope fields and the payload keys the
 facts builder reads: `source_name`, `language`, `story`, `description`,
 `coverage`, `topics`, `open_at`, `paywall`, AllEvents event fields,
 AniList episode, entry, credit and ranking keys, web-recipe method fields, and
-`video` without its volatile `stats`. A change in any of them appends a
-version; a `video.stats` or tracking-only change does not.
+`video` without its volatile `stats` and channel counters (`subscribers`,
+`videos`, `views`). A change in any of them appends a version; a `video.stats`,
+`video.channel` counter or tracking-only change does not. Facts metrics read
+from `video.stats` refresh only when another field appends a version.
 
 `app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently
 6). Changing the allowlist appends one extra version to an existing item on its

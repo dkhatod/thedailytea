@@ -360,8 +360,8 @@ def _belongs(block: dict[str, object], article_text: str) -> bool | None:
     """Whether a plain block is part of the article the extractor found.
 
     `None` means undecided: images are not decided here. Text membership never
-    auto-keeps a picture; the image policy (``_drop_orphan_images``) is the
-    gate for pictures. A list belongs only when a majority of its items appear
+    auto-keeps a picture; the image policy (``app.plugins.feedads.drop_orphan_images``)
+    is the gate for pictures. A list belongs only when a majority of its items appear
     in the extracted article — one matching item no longer smuggles a promo
     list through. An empty or unreadable block is kept (fail open) so
     uncertainty never costs words.

@@ -104,6 +104,37 @@ def test_a_video_stats_change_hashes_equal_and_leaves_the_payload_alone() -> Non
     assert right_video["stats"] == other
 
 
+@pytest.mark.parametrize("counter", ["subscribers", "videos", "views"])
+def test_each_video_channel_counter_is_volatile(counter: str) -> None:
+    left = {
+        **_base(),
+        "video": {"id": "abc123", "channel": {"title": "Channel", counter: 1}},
+    }
+    right = {
+        **_base(),
+        "video": {"id": "abc123", "channel": {"title": "Channel", counter: 2}},
+    }
+    assert content_hash(left) == content_hash(right)
+
+
+def test_video_channel_counters_do_not_mutate_the_payload() -> None:
+    channel = {"title": "Channel", "subscribers": 1, "videos": 2, "views": 3}
+    bumped = {**channel, "subscribers": 10, "videos": 20, "views": 30}
+    left_video = {"id": "abc123", "duration_s": 100, "channel": channel}
+    right_video = {"id": "abc123", "duration_s": 100, "channel": bumped}
+    assert content_hash({**_base(), "video": left_video}) == content_hash(
+        {**_base(), "video": right_video}
+    )
+    assert left_video["channel"] == channel
+    assert right_video["channel"] == bumped
+
+
+def test_a_video_channel_title_change_hashes_differently() -> None:
+    left = {**_base(), "video": {"id": "abc123", "channel": {"title": "One"}}}
+    right = {**_base(), "video": {"id": "abc123", "channel": {"title": "Two"}}}
+    assert content_hash(left) != content_hash(right)
+
+
 @pytest.mark.parametrize(
     ("key", "before", "after"),
     [

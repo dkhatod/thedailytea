@@ -109,6 +109,24 @@ STABLE_FIELDS: frozenset[str] = frozenset(
 )
 
 
+_VOLATILE_VIDEO_FIELDS = frozenset({"stats"})
+_VOLATILE_CHANNEL_FIELDS = frozenset({"subscribers", "videos", "views"})
+
+
+def _canonical_video(value: dict[str, Any]) -> dict[str, Any]:
+    stable = {name: field for name, field in value.items() if name not in _VOLATILE_VIDEO_FIELDS}
+    channel = stable.get("channel")
+    if isinstance(channel, dict):
+        kept = {
+            name: field for name, field in channel.items() if name not in _VOLATILE_CHANNEL_FIELDS
+        }
+        if kept:
+            stable["channel"] = kept
+        else:
+            stable.pop("channel", None)
+    return stable
+
+
 def content_hash(payload: dict[str, Any]) -> bytes:
     """Hash the declared stable fields of a normalized payload.
 
@@ -122,7 +140,7 @@ def content_hash(payload: dict[str, Any]) -> bytes:
             continue
         value = payload[key]
         if key == "video" and isinstance(value, dict):
-            value = {name: field for name, field in value.items() if name != "stats"}
+            value = _canonical_video(value)
             if not value:
                 continue
         stable[key] = value
