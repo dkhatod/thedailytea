@@ -399,7 +399,7 @@ def _python_targets(line: str) -> list[str]:
 #: proved on the citation sweep's single sum). Slack one each: one honest de-claim stays green, and
 #: one is below the smallest blindness worth catching (every page in `_PAGE_GLOBS` holds at least
 #: one claim, so a page leaving `markdown` moves it by one or more).
-# why: docs revamp slimmed/archived pages cut markdown claims to 75 (docs integration; deleted stubs/process pages) · docs/tooling owner
+# why: docs revamp cut markdown claims to 75 (stubs/process pages deleted) · docs/tooling owner
 # why: python claims 95 kept, floor stays 90 · docs revamp integration
 FLOOR_CLAIMS = {"markdown": 73, "python": 90}
 

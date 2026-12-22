@@ -53,7 +53,7 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: so they cannot agree with a blinded sweep: a citation spelled `reads.py :: forget` leaves
 #: `_walk` without a finding and a doc renamed `.mdx` leaves `_documents`.
 #:
-# why: docs/ floor 879->175 after ADR/harness/evidence removal; 175->90 docs revamp integration (92 seen, ADRs/decisions/process stubs cut) · plan 20 Dec
+# why: docs/ floor 879->90 after record/revamp cuts (92 seen, ADR/stubs gone) · plan 20 Dec
 #: Three floors rather than one sum of 1801, because the review cancelled blindness in one
 #: population with noise in another: it blinded the two citations a page held and added three
 #: citation-shaped comments to `scripts/vocab.py`, and the total gate read the same sentence.
