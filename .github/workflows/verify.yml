@@ -173,9 +173,17 @@ jobs:
           # on PyPI (3.13.0 is latest, all 3.x affected). Pulled by scrapling[fetchers]
           # for the render path, which the product uses. Remove when a fixed release
           # ships or scrapling is replaced. PYSEC-2026-4403..4406.
+          # OWNER-APPROVED 2026-12-22 (narrow exception for this advisory only):
+          # Pillow 13.0.0 is latest on PyPI and the advisory's last_affected for
+          # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (ImageMath INT32_MIN / -1), so no
+          # fixed release exists. App exposure: no code in this tree imports
+          # ImageMath or divides/mods mode-I TIFF pixels; Pillow is used for
+          # decode/resize/filter/quantize only. Expiry/review 2027-01-31; remove
+          # this --ignore-vuln as soon as a fixed Pillow release ships.
           uvx pip-audit@2.10.1 --disable-pip \
             --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940 \
             -r /tmp/tdt-reqs.txt
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
