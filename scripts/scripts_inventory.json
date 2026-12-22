@@ -4038,7 +4038,7 @@
     "test_taxonomy": {
       "role": "view",
       "owner": "lake",
-      "lines": 653,
+      "lines": 658,
       "callers": {
         "make": [
           "test-taxonomy"
