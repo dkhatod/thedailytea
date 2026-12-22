@@ -38,6 +38,10 @@ def _repo(tmp_path: Path, monkeypatch) -> Path:
     """A one-file git repo whose single wall depends on that file, and nothing else."""
     root = tmp_path / "repo"
     root.mkdir()
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n',
+        encoding="utf-8",
+    )
     for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
         tip_audit.git(*args, root=root)
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
