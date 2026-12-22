@@ -9,8 +9,7 @@ schedule in paper settings. The reader can leave to full settings at any point.
 
 ## 1. Steps
 
-1. **Account:** username, password, timezone (detected, editable). Email is
-   optional and editable later in settings (ADR-0001).
+1. **Account:** username, password, timezone (detected, editable).
 2. **Welcome:** one screen, not a wizard. Opening `/onboarding` opens on the
    default paper, already made, with the starter set already followed: the six
    Substack publications below plus the configured YouTube, Google News, RSS and
