@@ -1263,7 +1263,7 @@
   "harness/tests/schemathesis_app.py": 272,
   "harness/tests/test_friction.py": 444,
   "harness/tests/test_friction_instruction.py": 81,
-  "harness/tests/test_gate.py": 205,
+  "harness/tests/test_gate.py": 204,
   "harness/tests/test_gate_git.py": 163,
   "harness/tests/test_nightly_lake.py": 215,
   "harness/tests/test_parameter_guards.py": 54,

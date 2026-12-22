@@ -1632,7 +1632,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 698,
+      "lines": 699,
       "callers": {
         "make": [
           "impact",
