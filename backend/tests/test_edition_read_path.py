@@ -18,44 +18,19 @@ from __future__ import annotations
 import gzip
 import hashlib
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import tokens
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.edition_lookup_fixtures import NOW, auth, domain_statements, payload
+from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
-
-NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
-COOKIE = "tdt_session"
-
-
-async def auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
-    raw, digest = tokens.new_session_token()
-    await session.execute(
-        text(
-            "INSERT INTO sessions (user_id, token_hash, expires_at)"
-            " VALUES (:u, CAST(:h AS bytea), :e)"
-        ),
-        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
-    )
-    await session.commit()
-    client.cookies.set(COOKIE, raw)
-
-
-def payload(title: str) -> dict[str, object]:
-    return {
-        "title": title,
-        "summary": f"{title}: the harbour board met.",
-        "author": "Ana Ruiz",
-        "published_at": "2026-11-13T07:00:00+00:00",
-        "body": [{"kind": "paragraph", "text": f"{title}: the harbour board met on Tuesday."}],
-    }
 
 
 async def paper_with_item(
@@ -364,13 +339,15 @@ async def test_a_wildcard_accept_encoding_answers_gzip_on_edition_and_plan(
 
 
 async def test_by_number_lookup_returns_the_edition_its_neighbours_and_the_sidebar(
-    client: httpx.AsyncClient, session: AsyncSession
+    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = await make_user(session)
     profile, ids = await three_editions(session, user_id=user)
     await auth(client, session, user)
 
-    response = await client.get(f"/v1/profiles/{profile}/editions/by-number/2")
+    async with domain_statements(client, monkeypatch) as statements:
+        response = await client.get(f"/v1/profiles/{profile}/editions/by-number/2")
+    assert len(statements) == 1, [statement[:80] for statement in statements]
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["edition"]["id"] == str(ids[1])
@@ -417,7 +394,11 @@ async def test_by_number_lookup_is_scoped_to_the_owner(
     assert (await client.get(f"/v1/profiles/{profile}/editions/by-number/1")).status_code == 404
 
 
-async def test_by_number_lookup_requires_a_session(client: httpx.AsyncClient) -> None:
+async def test_by_number_lookup_requires_a_session(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     profile = uuid.uuid4()
-    response = await client.get(f"/v1/profiles/{profile}/editions/by-number/1")
+    async with domain_statements(client, monkeypatch) as statements:
+        response = await client.get(f"/v1/profiles/{profile}/editions/by-number/1")
     assert response.status_code == 401
+    assert statements == []
