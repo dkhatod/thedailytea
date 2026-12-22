@@ -466,7 +466,9 @@ def _run_stage(
                 f"  cap hit: {len(found.cap_hit)} file(s) sit more than {cap} import edges away"
                 " and are NOT selected: " + ", ".join(found.cap_hit[:MAX_LIST])
             )
-        code, seconds = _run([_suite_target(found)], run, env=_child_env(run_file))
+        code, seconds = _run(
+            [_suite_target(found)], run, env={**_child_env(run_file), "VERIFY_FAIL_FAST": "0"}
+        )
         _record_selection(found, kind, run_file, pr)
         audit = _audit_run(found, kind, run_file)
         refusal = _refusal_for(code, audit)

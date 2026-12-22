@@ -87,6 +87,33 @@ def test_a_red_step_prints_the_failing_nodeids_the_one_line_summary_hid(
     assert "red:" not in green_detail, green_detail
 
 
+def test_a_red_step_prints_bounded_assertion_lines_beside_its_nodeids(tmp_path: Path) -> None:
+    """The CI log named only nodeids; a red row now also carries the failing assertion text."""
+    lines = "\n".join(f"E   AssertionError: case {index} != {index + 1}" for index in range(12))
+
+    def red(argv, *, cwd=None, env=None, timeout=None):
+        return Ran(
+            1,
+            f"{lines}\nFAILED backend/tests/test_http_telemetry.py::test_x - "
+            "AssertionError: 41 != 15\n1 failed, 0 passed in 0.4s\n",
+            "",
+            tuple(str(a) for a in argv),
+        )
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 1
+    assert "red: backend/tests/test_http_telemetry.py::test_x" in detail
+    assert detail.count("assertion:") == land_rows.ASSERT_TAIL, detail
+    assert "assertion: AssertionError: case 0 != 1" in detail, detail
+    assert len([line for line in detail.splitlines() if len(line) > 220]) == 0, detail
+
+    def long_line(argv, *, cwd=None, env=None, timeout=None):
+        return Ran(1, "E   AssertionError: " + "x" * 400 + "\n", "", tuple(str(a) for a in argv))
+
+    _, capped = land_check._step("owner-tests", ("py", "x"), tmp_path, long_line)
+    assert f"assertion: AssertionError: {'x' * (land_rows.ASSERT_WIDTH - 17)}" in capped, capped
+
+
 def test_a_red_suite_prints_its_failing_nodeids_from_the_output_or_the_junit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

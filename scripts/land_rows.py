@@ -528,6 +528,47 @@ def red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
     return ids[:limit]
 
 
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+ASSERT_TAIL = 6
+ASSERT_WIDTH = 200
+_E_LINE = re.compile(r"^\s*E\s+(?P<body>.+?)\s*$")
+_FAILED_REASON = re.compile(r"^\s*(?:FAILED|ERROR)\s+\S+\s+-\s+(?P<body>.+?)\s*$")
+_EXC_LINE = re.compile(r"^\s*[A-Za-z_][\w.]*(?:Error|Exception)\s*:\s*(?P<body>.+?)\s*$")
+
+
+def assertion_lines(output: str, limit: int = ASSERT_TAIL) -> list[str]:
+    """Bounded assertion/exception excerpts a red child printed, deduped and capped."""
+    found: list[str] = []
+    for raw in output.splitlines():
+        line = ANSI.sub("", raw).strip()
+        body = ""
+        for pattern in (_FAILED_REASON, _E_LINE, _EXC_LINE):
+            match = pattern.match(line)
+            if match:
+                body = str(match.groupdict().get("body") or match.group(0)).strip()
+                break
+        if body and body[:ASSERT_WIDTH] not in found:
+            found.append(body[:ASSERT_WIDTH])
+        if len(found) >= limit:
+            break
+    return found
+
+
+def red_detail(output: str, limit: int = RED_TAIL) -> str:
+    """The indented red nodeids and bounded assertion lines for a failed step row."""
+    ids = red_nodeids(output, limit)
+    lines = assertion_lines(output)
+    return "".join(f"\n  red: {one}" for one in ids) + "".join(
+        f"\n  assertion: {one}" for one in lines
+    )
+
+
+def code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
+    """A `_step` result as the `(exit code, detail)` row this floor prints."""
+    ran, detail = step
+    return ran.code, detail
+
+
 def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
     """`classname::name` per failing or erroring testcase in a junit report, or `[]`."""
     try:
