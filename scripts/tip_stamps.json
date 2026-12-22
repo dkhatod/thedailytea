@@ -1,9 +1,9 @@
 {
   "wall": {
     "parameter-proofs": {
-      "inputs": "80d234f7071bb85f",
-      "seconds": 42.2,
-      "sha": "b1793bce6",
+      "inputs": "cfc848e0e937ea19",
+      "seconds": 40.6,
+      "sha": "2a405f1b4",
       "state": "green"
     },
     "parity": {
@@ -19,9 +19,9 @@
       "state": "green"
     },
     "scenarios": {
-      "inputs": "c54f13cd8077d50e",
-      "seconds": 8.5,
-      "sha": "b1793bce6",
+      "inputs": "e03b25f5213e7f4b",
+      "seconds": 8.9,
+      "sha": "2a405f1b4",
       "state": "green"
     }
   }
