@@ -63,6 +63,7 @@ def _harness(toy: Path, *args: str) -> proc.Ran:
 def test_the_copy_boundary_leaves_the_teas_product_behind(tmp_path: Path) -> None:
     toy = _toy(tmp_path)
     assert (ROOT / "tools" / "test_visibility" / "__init__.py").is_file()
+    assert not (toy / "tools").exists()
     assert not (toy / "tools" / "test_visibility").exists()
     assert not (toy / "harness" / "bin" / "tdt_test_visibility").exists()
     assert not (toy / "harness" / "corpus").exists()
