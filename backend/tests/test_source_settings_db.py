@@ -95,6 +95,7 @@ async def test_get_returns_schema_and_config(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["plugin_id"] == "substack"
+    # Where it came from, then the kind the plugin emits (ADR-0046 §3).
     assert body["tags"] == ["substack", "article"]
     assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
@@ -229,6 +230,7 @@ async def test_a_secret_is_kept_when_left_out_and_cleared_with_null(
     assert r.status_code == 200, r.text
     assert r.json()["secrets"] == {"token": {"set": True}}
 
+    # Clearing a required secret is refused; the stored one stays.
     r = await api.put(url, json={"config": {}, "secrets": {"token": None}})
     assert r.status_code == 422
     assert r.json()["errors"] == [REQUIRED_ERROR]

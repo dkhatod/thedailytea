@@ -1,7 +1,8 @@
 """Paper settings v5 routes (ADR-0126): one Library page, one source link, Memory.
 
-The routes stay thin: the service owns the paper scope and the repository owns the SQL;
-each mutation commits here, and another reader's paper or source is a 404.
+The routes stay thin: the service owns the paper scope and the repository owns
+the SQL. Each mutation commits here; the service never does. Another reader's
+paper or source is a 404, never a 403.
 """
 
 from __future__ import annotations

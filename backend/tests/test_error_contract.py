@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -305,6 +306,40 @@ async def test_unknown_code_and_unexpected_error_do_not_echo(
     assert "CANARY" not in caplog.text
 
 
+async def test_unhandled_error_log_keeps_the_returned_request_id() -> None:
+    from app.main import _JsonFormatter
+
+    app = create_app(Settings(database_url=DEAD_URL, secrets_key="k" * 32))
+
+    @app.get("/probe-crash")
+    async def crash() -> None:
+        raise RuntimeError("CANARY-secret")
+
+    formatted: list[str] = []
+
+    class CaptureHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            formatted.append(self.format(record))
+
+    handler = CaptureHandler()
+    handler.setFormatter(_JsonFormatter())
+    logger = logging.getLogger("app.platform.errors")
+    logger.addHandler(handler)
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+            base_url="http://test",
+        ) as client:
+            response = await client.get("/probe-crash", headers={"X-Request-ID": "crash-id"})
+    finally:
+        logger.removeHandler(handler)
+    assert response.status_code == 500
+    assert response.headers["x-request-id"] == response.json()["request_id"] == "crash-id"
+    record = json.loads(next(line for line in formatted if "unhandled error" in line))
+    assert record["request_id"] == "crash-id"
+    assert "CANARY" not in "\n".join(formatted)
+
+
 async def test_framework_404_405_400_413_415_and_allow() -> None:
     app = _bare_app()
 
@@ -453,8 +488,12 @@ def test_openapi_declares_problem_default_and_no_validation_schema() -> None:
     assert set(problem_schema["properties"]["category"]["enum"]) == CATEGORIES
     assert set(schemas["ProblemFieldError"]["required"]) == {"field", "code", "pointer"}
     assert "errors_truncated" in problem_schema["properties"]
+    for health_path in ("/healthz", "/readyz"):
+        assert "default" not in spec["paths"][health_path]["get"]["responses"]
     operation_count = 0
-    for path_item in spec["paths"].values():
+    for path, path_item in spec["paths"].items():
+        if path in ("/healthz", "/readyz"):
+            continue
         for method, operation in path_item.items():
             if method not in ("get", "put", "post", "delete", "patch", "options", "head", "trace"):
                 continue
@@ -466,6 +505,7 @@ def test_openapi_declares_problem_default_and_no_validation_schema() -> None:
             assert default_content["application/problem+json"]["schema"] == {
                 "$ref": "#/components/schemas/Problem"
             }
+            assert "X-Request-ID" in responses["default"]["headers"]
             for status, response in responses.items():
                 content = response.get("content", {})
                 assert "HTTPValidationError" not in json.dumps(content)
@@ -474,8 +514,10 @@ def test_openapi_declares_problem_default_and_no_validation_schema() -> None:
                     assert content["application/problem+json"]["schema"] == {
                         "$ref": "#/components/schemas/Problem"
                     }
+                    assert "X-Request-ID" in response.get("headers", {})
                 if status == "401":
                     assert "WWW-Authenticate" in response.get("headers", {})
+                    assert "X-Request-ID" in response.get("headers", {})
     assert operation_count > 0
 
 

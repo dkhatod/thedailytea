@@ -1,4 +1,14 @@
-"""The NUL-byte class across free-text creation paths (real Postgres, real routes)."""
+"""The NUL-byte class across free-text creation paths (real Postgres, real routes).
+
+Postgres text/jsonb cannot store a NUL byte, and schemathesis now generates
+them. A schema-valid string carrying one must answer the coded 4xx its
+surface already uses — never the psycopg 500 the fuzz found on paper
+creation (seed 777) — and must store nothing. Each case tries the NUL at
+the start, middle and end of the value, then proves normal text still
+works. Surfaces that already refuse or sanitize by construction (closed
+sets, host regexes, encrypted secrets) are pinned where the class could
+regress into them.
+"""
 
 from __future__ import annotations
 

@@ -3629,6 +3629,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3640,6 +3642,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3677,6 +3681,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3688,6 +3694,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3719,6 +3727,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3730,6 +3740,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3763,6 +3775,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3774,6 +3788,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3811,6 +3827,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3822,6 +3840,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3855,6 +3875,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3866,6 +3888,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3901,6 +3925,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3912,6 +3938,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3943,6 +3971,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3954,6 +3984,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3989,6 +4021,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4000,6 +4034,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4033,6 +4069,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4044,6 +4082,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4085,6 +4125,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4096,6 +4138,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4107,6 +4151,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4118,6 +4164,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4151,6 +4199,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4162,6 +4212,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4202,6 +4254,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4213,6 +4267,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4224,6 +4280,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4261,6 +4319,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4272,6 +4332,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4309,6 +4371,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4320,6 +4384,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4357,6 +4423,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4368,6 +4436,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4405,6 +4475,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4416,6 +4488,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4455,6 +4529,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4466,6 +4542,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4503,6 +4581,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4514,6 +4594,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4549,6 +4631,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4560,6 +4644,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4599,6 +4685,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4610,6 +4698,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4643,6 +4733,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4654,6 +4746,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4689,6 +4783,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4700,6 +4796,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4733,6 +4831,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4744,6 +4844,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4781,6 +4883,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4792,6 +4896,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4825,6 +4931,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4836,6 +4944,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4871,6 +4981,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4882,6 +4994,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4921,6 +5035,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4932,6 +5048,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4971,6 +5089,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4982,6 +5102,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5021,6 +5143,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5032,6 +5156,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5071,6 +5197,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5082,6 +5210,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5117,6 +5247,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5128,6 +5260,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5175,6 +5309,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5186,6 +5322,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5226,6 +5364,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5237,6 +5377,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5271,6 +5413,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5282,6 +5426,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5317,6 +5463,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5328,6 +5476,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5361,6 +5511,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5372,6 +5524,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5405,6 +5559,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5416,6 +5572,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5449,6 +5607,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5460,6 +5620,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5499,6 +5661,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5510,6 +5674,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5549,6 +5715,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5560,6 +5728,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5595,6 +5765,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5606,6 +5778,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5641,6 +5815,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5652,6 +5828,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5683,6 +5861,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5694,6 +5874,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5732,6 +5914,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5743,6 +5927,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5780,6 +5966,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5791,6 +5979,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5846,6 +6036,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     /** @description Authentication challenge */
                     "WWW-Authenticate"?: string;
                     [name: string]: unknown;
@@ -5859,6 +6051,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5870,6 +6064,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5881,6 +6077,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5919,6 +6117,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5930,6 +6130,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5970,6 +6172,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5981,6 +6185,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6019,6 +6225,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6030,6 +6238,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6065,6 +6275,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6076,6 +6288,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6111,6 +6325,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6122,6 +6338,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6160,6 +6378,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6171,6 +6391,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6206,6 +6428,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6217,6 +6441,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6252,6 +6478,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6263,6 +6491,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6298,6 +6528,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6309,6 +6541,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6342,6 +6576,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6353,6 +6589,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6386,6 +6624,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6397,6 +6637,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6443,6 +6685,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6454,6 +6698,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6487,6 +6733,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6498,6 +6746,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6531,6 +6781,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6542,6 +6794,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6579,6 +6833,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6590,6 +6846,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6627,6 +6885,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6638,6 +6898,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6675,6 +6937,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6686,6 +6950,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6723,6 +6989,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6734,6 +7002,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6767,6 +7037,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6778,6 +7050,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6817,6 +7091,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6828,6 +7104,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6861,6 +7139,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6872,6 +7152,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6909,6 +7191,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6920,6 +7204,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6953,6 +7239,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6964,6 +7252,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7003,6 +7293,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7014,6 +7306,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7049,6 +7343,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7060,6 +7356,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7097,6 +7395,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7108,6 +7408,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7141,6 +7443,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7152,6 +7456,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7191,6 +7497,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7202,6 +7510,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7237,6 +7547,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7248,6 +7560,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7283,6 +7597,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7294,6 +7610,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7331,6 +7649,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7342,6 +7662,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7375,6 +7697,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7386,6 +7710,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7423,6 +7749,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7434,6 +7762,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7469,6 +7799,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7480,6 +7812,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7513,6 +7847,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7524,6 +7860,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7563,6 +7901,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7574,6 +7914,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7609,6 +7951,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7620,6 +7964,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7654,6 +8000,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7665,6 +8013,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7699,6 +8049,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7710,6 +8062,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7744,6 +8098,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7755,6 +8111,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7789,6 +8147,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7800,6 +8160,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7834,6 +8196,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7845,6 +8209,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7879,6 +8245,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7890,6 +8258,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7925,6 +8295,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7936,6 +8308,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7973,6 +8347,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7984,6 +8360,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8022,6 +8400,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8033,6 +8413,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8067,6 +8449,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8078,6 +8462,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8109,6 +8495,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8120,6 +8508,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8155,6 +8545,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8166,6 +8558,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8205,6 +8599,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8216,6 +8612,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8251,6 +8649,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8262,6 +8662,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8297,6 +8699,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8308,6 +8712,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8347,6 +8753,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8358,6 +8766,8 @@ export interface operations {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8386,17 +8796,6 @@ export interface operations {
                     };
                 };
             };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
     readyz_readyz_get: {
@@ -8415,17 +8814,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

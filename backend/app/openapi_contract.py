@@ -21,6 +21,11 @@ _CHALLENGE_HEADER = {
     "description": "Authentication challenge",
     "schema": {"type": "string"},
 }
+_REQUEST_ID_HEADER = {
+    "description": "Request correlation id equal to the Problem request_id",
+    "schema": {"type": "string"},
+}
+_HEALTH_PATHS = frozenset({"/healthz", "/readyz"})
 
 
 def _problem_components() -> dict[str, Any]:
@@ -58,13 +63,16 @@ def _normalize_operation(operation: dict[str, Any]) -> None:
         response.update(_problem_content(response.get("description")))
         headers = response.setdefault("headers", {})
         headers.setdefault("Cache-Control", _CACHE_HEADER)
+        headers.setdefault("X-Request-ID", _REQUEST_ID_HEADER)
         if status == "401":
             headers.setdefault("WWW-Authenticate", _CHALLENGE_HEADER)
     default = responses.get("default")
     if not isinstance(default, dict):
         default = {}
     default.update(_problem_content(default.get("description", "Unexpected error")))
-    default.setdefault("headers", {}).setdefault("Cache-Control", _CACHE_HEADER)
+    default_headers = default.setdefault("headers", {})
+    default_headers.setdefault("Cache-Control", _CACHE_HEADER)
+    default_headers.setdefault("X-Request-ID", _REQUEST_ID_HEADER)
     responses["default"] = default
 
 
@@ -82,8 +90,8 @@ def install_openapi_contract(app: FastAPI) -> None:
         schemas = components.setdefault("schemas", {})
         for name, definition in _problem_components().items():
             schemas.setdefault(name, definition)
-        for path_item in schema.get("paths", {}).values():
-            if not isinstance(path_item, dict):
+        for path, path_item in schema.get("paths", {}).items():
+            if path in _HEALTH_PATHS or not isinstance(path_item, dict):
                 continue
             for method in _METHODS:
                 operation = path_item.get(method)

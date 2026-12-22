@@ -13,7 +13,7 @@ from app.core.errors import AppError
 
 from .fields import normalize_app_errors, normalize_validation_errors
 from .registry import REGISTRY
-from .request_ids import ensure_request_id
+from .request_ids import ensure_request_id, request_id_var
 from .spec import ErrorRegistry
 from .wire import problem
 
@@ -109,5 +109,9 @@ def install_error_handlers(app: FastAPI, registry: ErrorRegistry = REGISTRY) -> 
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception):
         request_id = ensure_request_id(request)
-        logger.error("unhandled error: %s request_id=%s", type(exc).__name__, request_id)
+        token = request_id_var.set(request_id)
+        try:
+            logger.error("unhandled error: %s request_id=%s", type(exc).__name__, request_id)
+        finally:
+            request_id_var.reset(token)
         return problem(request, 500, "internal_error", registry=registry)

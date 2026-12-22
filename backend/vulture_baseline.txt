@@ -13,9 +13,6 @@
 # already gates verify-static). The nightly job fails only on findings NOT
 # in this file; a finding leaving the set is a notice, and regenerating this
 # file to shrink it is the welcome direction.
-backend/app/api/errors.py: unused function '_app_error'
-backend/app/api/errors.py: unused function '_unexpected'
-backend/app/api/errors.py: unused function '_validation_error'
 backend/app/api/v1/account.py: unused function 'delete_avatar'
 backend/app/api/v1/account.py: unused function 'get_avatar'
 backend/app/api/v1/account.py: unused function 'get_me'
@@ -398,7 +395,6 @@ backend/app/curated/typeset/native_face.py: unused attribute 'recalcTimestamp'
 backend/app/db.py: unused class 'Database'
 backend/app/main.py: unused function 'healthz'
 backend/app/main.py: unused function 'readyz'
-backend/app/main.py: unused function 'request_id_middleware'
 backend/app/migrations.py: unused function 'assert_direct_connection'
 backend/app/migrations.py: unused function 'run_migrations'
 backend/app/migrations.py: unused variable 'ALEMBIC_INI'

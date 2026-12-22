@@ -135,10 +135,17 @@ async def test_missing_and_foreign_sources_are_indistinguishable(
     item_id, versions, _ = await _versions(session, owner)
     await _reader(api, session, cleanup)
     foreign_id = versions[0] if path.startswith("item-versions") else item_id
-    foreign = await api.get("/v1/" + path.format(id=foreign_id))
-    missing = await api.get("/v1/" + path.format(id=uuid.uuid4()))
+    headers = {"X-Request-ID": "missing-or-foreign"}
+    foreign = await api.get("/v1/" + path.format(id=foreign_id), headers=headers)
+    missing = await api.get("/v1/" + path.format(id=uuid.uuid4()), headers=headers)
     assert foreign.status_code == missing.status_code == 404
+    assert (
+        foreign.headers["x-request-id"]
+        == missing.headers["x-request-id"]
+        == headers["X-Request-ID"]
+    )
     assert foreign.json() == missing.json()
+    assert foreign.json()["request_id"] == headers["X-Request-ID"]
 
 
 @pytest.mark.parametrize("path", ["item-versions/{id}", "items/{id}/latest-version"])

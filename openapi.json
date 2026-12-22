@@ -48,6 +48,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -63,6 +69,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -133,6 +145,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -148,6 +166,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -201,6 +225,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -216,6 +246,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -276,6 +312,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -291,6 +333,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -359,6 +407,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -374,6 +428,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -430,6 +490,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -445,6 +511,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -496,6 +568,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -511,6 +589,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -573,6 +657,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -588,6 +678,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -644,6 +740,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -659,6 +761,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -719,6 +827,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -734,6 +848,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -828,6 +948,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -843,6 +969,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -864,6 +996,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -879,6 +1017,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -939,6 +1083,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -954,6 +1104,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1031,6 +1187,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1049,6 +1211,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1064,6 +1232,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1134,6 +1308,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1149,6 +1329,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1219,6 +1405,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1234,6 +1426,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1305,6 +1503,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1320,6 +1524,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1391,6 +1601,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1406,6 +1622,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1487,6 +1709,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1502,6 +1730,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1573,6 +1807,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1588,6 +1828,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1658,6 +1904,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1673,6 +1925,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1751,6 +2009,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1766,6 +2030,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1829,6 +2099,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1844,6 +2120,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -1914,6 +2196,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -1929,6 +2217,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2000,6 +2294,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2015,6 +2315,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2077,6 +2383,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2092,6 +2404,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2152,6 +2470,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2167,6 +2491,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2237,6 +2567,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2252,6 +2588,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2332,6 +2674,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2347,6 +2695,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2427,6 +2781,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2442,6 +2802,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2552,6 +2918,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2567,6 +2939,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2677,6 +3055,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2692,6 +3076,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2766,6 +3156,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2781,6 +3177,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -2994,6 +3396,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3009,6 +3417,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3100,6 +3514,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3115,6 +3535,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3187,6 +3613,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3202,6 +3634,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3273,6 +3711,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3288,6 +3732,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3350,6 +3800,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3365,6 +3821,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3430,6 +3892,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3445,6 +3913,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3509,6 +3983,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3524,6 +4004,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3603,6 +4089,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3618,6 +4110,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3697,6 +4195,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3712,6 +4216,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3782,6 +4292,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3797,6 +4313,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3861,6 +4383,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3876,6 +4404,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -3928,6 +4462,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -3943,6 +4483,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4036,6 +4582,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4051,6 +4603,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4132,6 +4690,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4147,6 +4711,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4267,6 +4837,12 @@
                   "type": "string"
                 }
               },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "WWW-Authenticate": {
                 "description": "Authentication challenge",
                 "schema": {
@@ -4290,6 +4866,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4308,6 +4890,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4323,6 +4911,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4426,6 +5020,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4441,6 +5041,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4559,6 +5165,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4574,6 +5186,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4642,6 +5260,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4657,6 +5281,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4753,6 +5383,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4768,6 +5404,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4839,6 +5481,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4854,6 +5502,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -4970,6 +5624,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -4985,6 +5645,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5054,6 +5720,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5069,6 +5741,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5139,6 +5817,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5154,6 +5838,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5222,6 +5912,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5237,6 +5933,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5302,6 +6004,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5317,6 +6025,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5378,6 +6092,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5393,6 +6113,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5473,6 +6199,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5488,6 +6220,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5553,6 +6291,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5568,6 +6312,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5632,6 +6382,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5647,6 +6403,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5715,6 +6477,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5730,6 +6498,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5801,6 +6575,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5816,6 +6596,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5887,6 +6673,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5902,6 +6694,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -5973,6 +6771,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -5988,6 +6792,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6068,6 +6878,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6083,6 +6899,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6144,6 +6966,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6159,6 +6987,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6219,6 +7053,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6234,6 +7074,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6302,6 +7148,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6317,6 +7169,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6377,6 +7235,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6392,6 +7256,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6470,6 +7340,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6485,6 +7361,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6555,6 +7437,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6570,6 +7458,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6640,6 +7534,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6655,6 +7555,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6735,6 +7641,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6750,6 +7662,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6811,6 +7729,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6826,6 +7750,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6896,6 +7826,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6911,6 +7847,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -6981,6 +7923,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -6996,6 +7944,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7066,6 +8020,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7081,6 +8041,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7141,6 +8107,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7156,6 +8128,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7224,6 +8202,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7239,6 +8223,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7309,6 +8299,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7324,6 +8320,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7402,6 +8404,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7417,6 +8425,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7478,6 +8492,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7493,6 +8513,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7563,6 +8589,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7578,6 +8610,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7651,6 +8689,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7666,6 +8710,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7737,6 +8787,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7752,6 +8808,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7825,6 +8887,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7840,6 +8908,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7911,6 +8985,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -7926,6 +9006,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -7999,6 +9085,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8014,6 +9106,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8085,6 +9183,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8100,6 +9204,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8170,6 +9280,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8185,6 +9301,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8256,6 +9378,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8271,6 +9399,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8354,6 +9488,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8369,6 +9509,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8440,6 +9586,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8455,6 +9607,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8509,6 +9667,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8524,6 +9688,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8594,6 +9764,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8609,6 +9785,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8687,6 +9869,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8702,6 +9890,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8772,6 +9966,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8787,6 +9987,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8857,6 +10063,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8872,6 +10084,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8950,6 +10168,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -8965,6 +10189,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
                 "schema": {
                   "type": "string"
                 }
@@ -8992,24 +10222,6 @@
                 }
               }
             }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
           }
         }
       }
@@ -9024,24 +10236,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
               }
             }
           }

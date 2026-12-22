@@ -47,6 +47,7 @@ class DeskOut(BaseModel):
     room: str
     hidden: bool
     position: int | None
+    #: The section this one sits under (a topic under News), from the style's `parent`.
     parent: str | None
     #: What the style does with no choice: an opt-in desk starts hidden.
     default_hidden: bool
