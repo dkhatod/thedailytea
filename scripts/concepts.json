@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1207,
-  "inline": 1569,
-  "total": 2776
+  "inline": 1570,
+  "total": 2777
  },
  "concepts": [
   {
@@ -1384,7 +1384,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 226,
+   "consumers": 227,
    "lines": 310
   },
   {
@@ -2878,6 +2878,16 @@
    "lines": 62
   },
   {
+   "name": "NativeFace",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "NativeFace",
+   "area": "backend/curated",
+   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
+   "consumers": 5,
+   "lines": 44
+  },
+  {
    "name": "PaletteCluster",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -3356,16 +3366,6 @@
    "purpose": "One item the back page names: its desk, its source, its own words and its decision.",
    "consumers": 4,
    "lines": 10
-  },
-  {
-   "name": "NativeFace",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "NativeFace",
-   "area": "backend/curated",
-   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
-   "consumers": 4,
-   "lines": 44
   },
   {
    "name": "Note",
