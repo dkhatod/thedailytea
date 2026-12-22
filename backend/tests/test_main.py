@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -25,6 +24,7 @@ from app.main import (
     setup_logging,
 )
 from app.worker import RUN_WORKER_ENV, register_plugins, worker_main
+from tests.db_server import db_url
 
 DEAD_URL = "postgresql://user:pass@localhost:1/nodb"  # port 1: connection refused
 VALID_KEY = "k" * 32
@@ -58,26 +58,10 @@ def test_readyz_reports_503_without_a_database(client: TestClient) -> None:
     assert body["migration_head"] is None
 
 
-def _db_url() -> str | None:
-    """Use only the disposable local Postgres test database, never .env DATABASE_URL."""
-    url = os.environ.get("TEST_DATABASE_URL")
-    if url:
-        return url
-    env = Path(__file__).resolve().parents[2] / ".env"
-    if not env.exists():
-        return None
-    for line in env.read_text(encoding="utf-8").splitlines():
-        if line.startswith("TEST_DATABASE_URL="):
-            return line.split("=", 1)[1].strip()
-    return None
-
-
 @pytest.mark.slow
 def test_readyz_reports_200_against_a_real_database() -> None:
     """slow: needs a live Postgres (local container) with migrations applied."""
-    url = _db_url()
-    if not url:
-        pytest.skip("no DATABASE_URL in .env or the environment")
+    url = db_url()
     from app.db import event_loop_factory
     from app.main import create_app
 

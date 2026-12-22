@@ -21,100 +21,50 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import lru_cache
-from pathlib import Path
 
 import pytest
-from pydantic import PostgresDsn
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL
 from sqlalchemy.exc import OperationalError
 
-from app.db import to_sync_url
 from tests.db_lifecycle import create_database, drop_database
+from tests.db_urls import (
+    ENV_FILE,
+    IDENTIFIER_LIMIT,
+    LOCAL_HOSTS,
+    REPO_ROOT,
+    configured_test_url,
+    dsn,
+    is_local,
+    sync_test_url,
+    sync_test_url_or_none,
+    worker_database_name,
+    worker_url,
+)
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = REPO_ROOT / ".env"
-
-#: Postgres truncates identifiers past this many bytes.
-IDENTIFIER_LIMIT = 63
-
-#: A Postgres server on this machine, which is ours to create databases on.
-#: A test database on any other host belongs to someone else.
-LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-
-
-def configured_test_url() -> str | None:
-    """`TEST_DATABASE_URL` from the environment or `.env`, or `None` when unset.
-
-    Separate from `db_url` because `pytest_configure` asks before the session
-    starts, where a skip is not an answer.
-    """
-    # conftest chdir's into a temp directory and strips DATABASE_* to isolate
-    # tests from the developer's shell. Point at the real .env.
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url and ENV_FILE.exists():
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            if line.startswith("TEST_DATABASE_URL="):
-                url = line.split("=", 1)[1].strip()
-                break
-    return url or None
+__all__ = [
+    "ENV_FILE",
+    "IDENTIFIER_LIMIT",
+    "LOCAL_HOSTS",
+    "configured_test_url",
+    "db_url",
+    "is_local",
+    "sync_test_url_or_none",
+    "worker_database_name",
+    "worker_url",
+]
 
 
 def db_url() -> str:
-    """The disposable test database (`.env`: `TEST_DATABASE_URL`).
+    """The disposable test database (`.env`: `TEST_DATABASE_URL`), password intact.
 
-    The value is validated as a Postgres URL. Skips when unset: a contributor
-    without a database should see skips, not failures (§1).
+    Skips when unset: a contributor without a database should see skips, not
+    failures (§1). A configured database must prove it is at head first; the
+    verdict is cached per database by `require_database_at_head`.
     """
-    url = configured_test_url()
-    if not url:
-        pytest.skip("no TEST_DATABASE_URL (set it to a disposable Postgres)")
-    resolved = str(PostgresDsn(url))
-    # The pre-existing-database path: whoever asks for this URL is about to run
-    # database tests against it, so it must prove it is at head first. Cached
-    # per database (see `require_database_at_head`), so this is one SELECT per
-    # session, and unit tests that never call `db_url` never pay it.
-    require_database_at_head(make_url(to_sync_url(resolved)))
-    return resolved
-
-
-def sync_test_url() -> URL:
-    """`TEST_DATABASE_URL` in sync-driver form, for `CREATE DATABASE` and Alembic.
-
-    Skips when no test database is configured, as `db_url` does.
-    """
-    url = sync_test_url_or_none()
-    if url is None:
-        pytest.skip("no TEST_DATABASE_URL (set it to a disposable Postgres)")
-    return url
-
-
-def sync_test_url_or_none() -> URL | None:
-    """`sync_test_url` without the skip, for `pytest_configure`."""
-    raw = configured_test_url()
-    return make_url(to_sync_url(raw)) if raw else None
-
-
-def is_local(url: URL) -> bool:
-    """Whether `url` is a database on this machine."""
-    return url.host in LOCAL_HOSTS
-
-
-def worker_database_name(base: str | None, worker: str) -> str:
-    """The name of one xdist worker's copy of the test database.
-
-    The pid keeps two runs that overlap on this machine (a gate and a full run,
-    two agents) from dropping each other's databases; `worker` makes a leftover
-    database name readable when a run dies. Postgres truncates identifiers past
-    `IDENTIFIER_LIMIT`, so a long base name is shortened to fit.
-    """
-    suffix = f"_{worker}_{os.getpid()}"
-    return (base or "dt_test")[: IDENTIFIER_LIMIT - len(suffix)] + suffix
-
-
-def worker_url(server: URL, name: str) -> str:
-    """The URL a test connects to: the database `name` on `server`."""
-    return server.set(database=name).render_as_string(hide_password=False)
+    url = sync_test_url()
+    require_database_at_head(url)
+    return dsn(url)
 
 
 def database_exists(server: URL, name: str) -> bool:

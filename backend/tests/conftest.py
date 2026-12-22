@@ -7,30 +7,25 @@ test outcomes, which makes failures unreproducible in CI.
 
 Database tests are marked `slow` and excluded from `verify-fast` (§13).
 
-This file is the hooks plus one import list. The fixtures live one subject per
-module — `tests.fixtures_db`, `tests.fixtures_app`, `tests.fixtures_doubles` and
-`tests.fixtures_isolation` — and pytest discovers them from *this* module's
+This file is the hook wiring plus one import list. The fixtures live one subject
+per module — `tests.fixtures_db`, `tests.fixtures_app`, `tests.fixtures_doubles`
+and `tests.fixtures_isolation` — and pytest discovers them from *this* module's
 namespace, so a new fixture belongs in one of those modules and its name in the
-import list below.
+import list below. The xdist worker hooks live in `tests.db_workers`.
 `tests/test_test_architecture.py` and `test_the_suite_can_fail.py` fail on a copy
 of one of these in a test module or a nested `conftest.py`.
 """
 
 from __future__ import annotations
 
-import os
 import sys
 
 import pytest
-from sqlalchemy.engine import URL
 
 from app.db import event_loop_factory
 from tests.connect_support import stack as stack
-from tests.db_server import (
-    drop_database,
-    provision_worker_database,
-    worker_url,
-)
+from tests.db_urls import require_database_marker
+from tests.db_workers import pytest_configure, pytest_unconfigure
 from tests.fixtures_app import api, client, users
 from tests.fixtures_clock import pin_press_clock
 from tests.fixtures_db import cleanup, database, session
@@ -46,53 +41,17 @@ __all__ = [
     "database",
     "pin_press_clock",
     "plugins",
+    "pytest_configure",
+    "pytest_unconfigure",
     "session",
     "users",
     "web",
 ]
 
-# --- Each xdist worker owns its database --------------------------------------
 
-#: The database this worker created for itself: `(server, name)`, or None.
-_worker_database: tuple[URL, str] | None = None
-
-
-def pytest_configure(config: pytest.Config) -> None:
-    """Under xdist, point every worker at a database of its own.
-
-    They all start on `TEST_DATABASE_URL`, so without this one worker's writes
-    land in another's rows: a wildcard `DELETE FROM users`, two whole-table
-    `UPDATE papers` deadlocking, and `work_tick` claiming another worker's
-    queued job. `db_server.provision_worker_database` names each failure and why
-    a private database is the fix. Serial semantics are what it restores: a
-    file's tests still run in order and see each other's leftovers, and nothing
-    crosses a process.
-    """
-    global _worker_database
-
-    worker = os.environ.get("PYTEST_XDIST_WORKER")
-    if not worker or _worker_database is not None:
-        return
-    _worker_database = provision_worker_database(
-        worker,
-        lambda reason: config.issue_config_time_warning(
-            UserWarning(
-                f"{worker} shares the test database instead of owning one: {reason}."
-                " Parallel database tests can bleed."
-            ),
-            stacklevel=2,
-        ),
-    )
-    if _worker_database is not None:
-        os.environ["TEST_DATABASE_URL"] = worker_url(*_worker_database)
-
-
-def pytest_unconfigure(config: pytest.Config) -> None:
-    """Drop the database `pytest_configure` created for this worker."""
-    global _worker_database
-    if _worker_database is not None:
-        drop_database(*_worker_database)
-        _worker_database = None
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    require_database_marker(item)
 
 
 if sys.platform == "win32":
