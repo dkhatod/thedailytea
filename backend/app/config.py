@@ -23,6 +23,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config_connections import ConnectedAccountsConfig
 from app.config_env import EnvNamespaceConfig
+from app.config_schedule import SchedulerConfig
 from app.config_telemetry import TelemetryConfig
 
 # Argon2id output is stored as a string; the key length below guards the
@@ -47,7 +48,9 @@ class SignupMode(StrEnum):
     CLOSED = "closed"
 
 
-class Settings(ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, BaseSettings):
+class Settings(
+    ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, SchedulerConfig, BaseSettings
+):
     """Resolved instance configuration.
 
     Field names map to upper-case environment variables (`DATABASE_URL`,
@@ -193,11 +196,6 @@ class Settings(ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, Bas
             "would pass it rather than quietly truncating (docs/composition-engine.md). "
             "The operator parameter behind core.edition_limits.edition_pages_max()."
         ),
-    )
-    ingest_lead_time_minutes: int = Field(
-        default=15,
-        ge=0,
-        description="How long before compose time ingest jobs are enqueued (§8).",
     )
     compose_workers: int = Field(
         default=0,

@@ -6,7 +6,7 @@ workers and future route modules without pulling in the router.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -17,22 +17,6 @@ from app.schemas.edition_cuts import (
 from app.schemas.edition_cuts import (
     EditionCutsResponse as EditionCutsResponse,
 )
-
-
-class EditionSummary(BaseModel):
-    id: str
-    number: int
-    composed_at: datetime
-    status: str
-    item_count: int
-    cut_window_count: int
-    cut_seen_count: int
-    cut_count: int
-
-
-class EditionListResponse(BaseModel):
-    items: list[EditionSummary]
-    next_cursor: str | None = None
 
 
 class FacetArt(BaseModel):
@@ -178,6 +162,7 @@ class EditionDetailResponse(BaseModel):
     id: str
     profile_id: str
     number: int
+    local_date: date
     composed_at: datetime
     status: str
     frozen_layout: dict[str, object]

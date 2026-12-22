@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from app.schemas.editions import EditionSummary
+from app.schemas.edition_summary import EditionSummary
 
 
 class EditionLookupResponse(BaseModel):

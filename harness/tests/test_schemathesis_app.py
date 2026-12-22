@@ -8,7 +8,7 @@ from types import ModuleType
 from typing import Any
 
 from app.main import create_app
-from app.schemas.editions import EditionListResponse
+from app.schemas.edition_summary import EditionListResponse
 
 # Loaded by path, as the other harness suites load their subjects: pytest's
 # importlib mode never puts the repo root on sys.path, so `harness.tests`

@@ -47,6 +47,7 @@ async def read_edition_detail(
         id=str(edition_id),
         profile_id=str(edition["profile_id"]),
         number=edition["number"],
+        local_date=edition["local_date"],
         composed_at=edition["composed_at"],
         status=edition["status"],
         frozen_layout=edition["frozen_layout"],

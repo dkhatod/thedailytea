@@ -21,9 +21,9 @@ from app.curated.flow.block_parts import fill
 from app.curated.flow.exhibit import FRAMES, Exhibit, story_head
 from app.curated.flow.keyed import Keyed, joined, keyed
 from app.curated.styles import load_style
+from tests.curated_critic_fixture import page as page_of
+from tests.curated_critic_fixture import plan_of, text
 from tests.curated_editor_fixtures import edition, facts, legacy_picture, make_plan
-from tests.test_curated_critic_fixture import page as page_of
-from tests.test_curated_critic_fixture import plan_of, text
 
 ITEM = facts("keyed-i1", minutes=12, words=714, source="keyed-src", outlet="Keyed Notes")
 SHORT = facts("keyed-i2", minutes=2, words=120, source="keyed-src", outlet="Keyed Notes")

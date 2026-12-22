@@ -20,8 +20,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,65 +33,8 @@ from app.repositories.editions import (
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import curated_compose
 from app.services.compose_key import evaluation_key as evaluation_key
+from app.services.composed import Composed as Composed
 from app.services.edition_writer import write_edition
-
-
-@dataclass(frozen=True)
-class Composed:
-    """Everything one compose decided, before a single row is written.
-
-    `compose()` is `persist(plan())`. A preview stops after `plan()`, so the
-    page it draws is the page the scheduler would make, from the same reads and
-    the same solver, with no edition, no cut and no seen row written.
-    """
-
-    edition_id: uuid.UUID
-    profile_id: uuid.UUID
-    user_id: uuid.UUID
-    number: int
-    local_date: date
-    composed_at: datetime
-    trigger: str
-    frozen_layout: Mapping[str, object]
-    frozen_sources: Mapping[str, object]
-    composer_version: str
-    item_rows: list[dict[str, object]]
-    cut_rows: list[dict[str, object]]
-    seen_rows: list[dict[str, object]]
-    window_cuts: int
-    seen_cuts: int
-    page_count: int
-    # Stories a sketch had to leave off the paper's last page. A real compose
-    # refuses this (`EditionPageLimitError`); a shape reports it, because the
-    # answer to "how full could this be" may honestly be "fuller than the paper".
-    ceiling_cuts: int
-    geometry: Mapping[str, object]
-    type_spec: Mapping[str, object]
-    # Per section: the pages it may spend, the pages it spent, what it placed and
-    # what its sources held (docs/composition-engine.md §5). The preview reads it
-    # to tell a quiet section from a broken source; a stored edition ignores it.
-    fill: tuple[Mapping[str, object], ...] = ()
-    # why: stored editions keep each quiet section's charged note row · docs/composition-engine.md
-    notes: tuple[Mapping[str, object], ...] = ()
-    # why: composer_plan is the engine's own plan, stored beside the edition · ADR-0089 §4
-    composer_plan: Mapping[str, object] | None = None
-    # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
-    # with the edition and never updated.
-    page_plans: Mapping[str, Mapping[str, object]] | None = None
-    # Fingerprint of the effective inputs this edition was decided under
-    # (layout + per-source priority): the evidence key its qualification
-    # decisions are stored under (slice B3). "" = not fingerprinted (direct
-    # constructions in tests/tools write no decisions).
-    evaluation_key: str = ""
-
-    @property
-    def item_version_ids(self) -> tuple[uuid.UUID, ...]:
-        """The versions the page prints, in no particular order."""
-        return tuple(
-            version
-            for version in (row.get("item_version_id") for row in self.item_rows)
-            if isinstance(version, uuid.UUID)
-        )
 
 
 class ComposeService:
@@ -118,13 +60,17 @@ class ComposeService:
         trigger: str,
         request_key: str | None = None,
         after_plan: Callable[[Composed], Awaitable[None]] | None = None,
+        slot: datetime | None = None,
+        pinned_timezone: str | None = None,
     ) -> uuid.UUID:
         """Compose one edition and write it.
 
         `request_key` names the publication act (the worker passes its job
         id): a retry of the same act returns the prior edition instead of
         printing a second issue (slice C). Without a key, every call is its
-        own act, as before.
+        own act, as before. `slot` is the intended schedule slot for
+        scheduled/catch-up editions (D2-A); `pinned_timezone` keeps a claimed
+        job's paper-zone snapshot under captured facts.
         """
         if request_key is not None:
             profile = await self._reads.lock_profile(profile_id)
@@ -133,7 +79,9 @@ class ComposeService:
             )
             if prior is not None:
                 return prior
-        composed = await self.plan(profile_id, now=now, trigger=trigger)
+        composed = await self.plan(
+            profile_id, now=now, trigger=trigger, slot=slot, pinned_timezone=pinned_timezone
+        )
         if after_plan is not None:
             await after_plan(composed)
         return await self.persist(composed, request_key=request_key)
@@ -144,6 +92,8 @@ class ComposeService:
         *,
         now: datetime,
         trigger: str,
+        slot: datetime | None = None,
+        pinned_timezone: str | None = None,
         layout: Mapping[str, object] | None = None,
         fullest: bool = False,
         sketch: bool = False,
@@ -170,7 +120,16 @@ class ComposeService:
         desk = subject if fullest else None
         run = await curated_compose.CuratedComposeService(
             self._session, user_id=profile.user_id
-        ).run(profile, now=now, fullest_desk=desk, on_stage=self._on_stage, followed=followed)
+        ).run(
+            profile,
+            now=now,
+            fullest_desk=desk,
+            on_stage=self._on_stage,
+            followed=followed,
+            trigger=trigger,
+            slot=slot,
+            pinned_timezone=pinned_timezone,
+        )
         plans = run.plans
         return Composed(
             edition_id=run.edition_id,

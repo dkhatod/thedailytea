@@ -79,8 +79,29 @@ def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
     assert "red: scripts.tests.test_x::test_y" in detail, detail
 
 
-def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap(tmp_path: Path) -> None:
-    """Owner-approved 18 Dec: the fallback measured ~995 s (> 900 s); only this step rises."""
+def test_the_owner_tests_summary_prefers_a_refusal_over_a_later_selected_line(
+    tmp_path: Path,
+) -> None:
+    output = (
+        "verify-changed: selected 707 of 709 test file(s); 2 not selected\n"
+        "verify-changed: red, exit 2 (make's code, not a count) · 6910 passed, 0 failed,"
+        " 326 skipped\n"
+        "verify-changed: exit 2 — NOT MEASURED: selected test file(s) measured nothing —"
+        " backend/tests/test_curated_owner_findings.py\n"
+        "verify-changed: selected 4 of 235 test file(s); 231 not selected, none of them reached\n"
+        "verify-changed: green · skips not measured · selected by vitest\n"
+    )
+
+    def red(argv, *, cwd=None, env=None, timeout=None):
+        return Ran(2, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 2
+    assert "NOT MEASURED" in detail and "test_curated_owner_findings.py" in detail, detail
+
+
+def test_owner_tests_step_runs_under_the_1500_s_cap(tmp_path: Path) -> None:
+    """PR #146 push measured ~1185 s (960 Python + 190 frontend + 35 static); 1200 killed it."""
     sha = "a" * 40
     seen: dict[str, Any] = {}
 
@@ -103,7 +124,7 @@ def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap(tmp_path: Pat
         return Ran(0, "ok\n", "", argv)
 
     assert land_check.run_checks(sha, root=tmp_path, run=fake) == 0
-    assert seen["owner-tests"] == 1200, seen
+    assert seen["owner-tests"] == 1500, seen
     env: dict[str, str] = seen["owner-env"]
-    assert env.get(land_check.OWNER_TESTS_CAP_ENV) == "1200", seen
+    assert env.get(land_check.OWNER_TESTS_CAP_ENV) == "1500", seen
     assert seen["wall-signal"] == 900, "the other stages keep the 900 s default"

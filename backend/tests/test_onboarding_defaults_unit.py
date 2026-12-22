@@ -1,5 +1,7 @@
 """Default provisioning uses all configured examples without a running worker."""
 
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -10,12 +12,12 @@ from app.services import onboarding_setup
 async def test_configured_defaults_are_followed_with_owner_and_profile(monkeypatch) -> None:
     follow = AsyncMock()
     monkeypatch.setattr(onboarding_setup, "_follow", follow)
-    user_id, profile_id = uuid4(), uuid4()
+    user_id, profile_id, now = uuid4(), uuid4(), datetime(2026, 10, 13, tzinfo=UTC)
     session = AsyncMock()
     session.execute.return_value = MagicMock()
     session.execute.return_value.mappings.return_value = []
     await onboarding_setup.follow_configured_defaults(
-        session, user_id=user_id, profile_id=profile_id
+        session, user_id=user_id, profile_id=profile_id, now=now
     )
     assert follow.await_count == len(CONFIGURED_DEFAULTS)
     for call, source in zip(follow.await_args_list, CONFIGURED_DEFAULTS, strict=True):
@@ -23,15 +25,13 @@ async def test_configured_defaults_are_followed_with_owner_and_profile(monkeypat
         assert call.kwargs["profile_id"] == profile_id
         assert call.kwargs["plugin_id"] == source.plugin_id
         assert call.kwargs["config"] == source.config
-        assert call.kwargs["alias"] == source.alias
+        assert call.kwargs["alias"] == source.alias and call.kwargs["now"] == now
 
 
 async def test_prepare_first_paper_adds_mixed_defaults_only_once(monkeypatch) -> None:
-    from types import SimpleNamespace
-
     from app.services import onboarding_prepare as onboarding
 
-    user_id, profile_id = uuid4(), uuid4()
+    user_id, profile_id, now = uuid4(), uuid4(), datetime(2026, 10, 13, tzinfo=UTC)
     profile = SimpleNamespace(id=profile_id)
     session = AsyncMock()
     session.execute.return_value = MagicMock()
@@ -49,9 +49,9 @@ async def test_prepare_first_paper_adds_mixed_defaults_only_once(monkeypatch) ->
     monkeypatch.setattr(onboarding, "add_substack", add_substack)
     monkeypatch.setattr(onboarding, "follow_configured_defaults", configured)
 
-    await onboarding.prepare_first_paper(session, user_id=user_id)
-    await onboarding.prepare_first_paper(session, user_id=user_id)
+    await onboarding.prepare_first_paper(session, user_id=user_id, now=now)
+    await onboarding.prepare_first_paper(session, user_id=user_id, now=now)
 
     assert add_substack.await_count == len(onboarding.STARTER_SOURCES)
     assert configured.await_count == 2
-    configured.assert_awaited_with(session, user_id=user_id, profile_id=profile_id)
+    configured.assert_awaited_with(session, user_id=user_id, profile_id=profile_id, now=now)

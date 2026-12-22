@@ -28,7 +28,7 @@ from app.services.refresh import refresh_profile_sources
 from app.worker import work_tick
 from tests.feeds import PUBLIC, sign_up
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 STORIES = 6
 AT = dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.UTC)

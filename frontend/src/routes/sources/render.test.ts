@@ -44,7 +44,7 @@ function html(
 	return render(Home, {
 		props: {
 			data: {
-				paper: { id: PAPER, name: 'My Tea' },
+				paper: { id: PAPER, name: 'My Tea', timezone: 'UTC', as_of: '2026-10-23T10:00:00Z', today: '2026-10-23' },
 				sources,
 				tags: [],
 				catalog: CATALOG,

@@ -1900,7 +1900,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "land_corpus": {
       "role": "library",
@@ -2037,7 +2037,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 652,
+      "lines": 655,
       "callers": {
         "make": [],
         "scripts": [
@@ -2064,7 +2064,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "land_suite_config": {
       "role": "library",
@@ -2081,7 +2081,8 @@
         "tests": [
           "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_corpus.py",
-          "scripts/tests/test_land_suite_scope.py"
+          "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_skip_guard.py"
         ],
         "docs": [],
         "ci": []
@@ -3809,7 +3810,7 @@
     "skip_guard": {
       "role": "library",
       "owner": "landing",
-      "lines": 321,
+      "lines": 322,
       "callers": {
         "make": [],
         "scripts": [
@@ -3830,7 +3831,7 @@
         "state": "live",
         "via": "import from scripts/land_rows.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-22"
     },
     "static_changed": {
       "role": "gate",
@@ -4671,7 +4672,7 @@
         "state": "live",
         "via": "make verify-changed"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-22"
     },
     "verify_commit": {
       "role": "gate",

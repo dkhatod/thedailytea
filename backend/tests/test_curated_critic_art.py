@@ -1,7 +1,7 @@
 """The art judge: one falsifier a rule — a page that breaks it fires, a page that obeys is silent.
 
 `docs/art-direction.md` is the law and each test names the section it falsifies. The fixtures
-are hand-built plans (`test_curated_critic_fixture`), so the one thing wrong on a page is the
+are hand-built plans (`curated_critic_fixture`), so the one thing wrong on a page is the
 thing the test put there. Two rules need measured picture facts, and those are built the way
 ingest builds them (`contracts.picture_facts.facts_for`), never guessed.
 
@@ -30,7 +30,7 @@ from app.curated.critic import art
 from app.curated.critic.art import ART_RULES
 from app.curated.critic.art.art_finding import spread_pages
 from app.curated.critic.checks import Judge
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     COLS,
     FRAME,
     TOP,
@@ -231,7 +231,7 @@ def test_legible_reads_the_pages_own_ink_not_the_editions() -> None:
     and the article's violet on the page; measuring the edition's ink reported three failures
     for a colour the reader never saw (found 2 December).
     """
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
     run = text(COLS[0], TOP + 100, w=300, role="label", size=12).model_copy(
@@ -267,7 +267,7 @@ def test_lineage_fires_on_a_colour_that_traces_to_nothing() -> None:
         chroma=0.4,
     )
     brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     honest = page(1, [brake])
     honest = honest.model_copy(
@@ -288,7 +288,7 @@ def test_lineage_traces_the_mount_a_page_tints_from_its_own_accent() -> None:
     measured deep `#2f2b93`, and the mount the plan resolved, `#dfdce1`. Without the recipe in
     the traced set every article that takes a colour prints a mount the judge calls invented.
     """
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     measured = PicturePalette(night="#0b0d12", accent="#2f2b93", ink="#f4f1e8", chroma=0.4)
     house = palette_of(
@@ -321,7 +321,7 @@ def test_lineage_reads_the_articles_own_pictures_on_a_page_that_prints_none() ->
     The second page of a two-page feature prints no picture and takes the article's colour:
     it is measured, not unmeasured, and the mount it tints traces to the same photographs.
     """
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     measured = PicturePalette(night="#0b0d12", accent="#2f2b93", ink="#f4f1e8", chroma=0.4)
     house = palette_of(
@@ -345,7 +345,7 @@ def test_lineage_traces_a_chord_to_the_house_night_it_is_mixed_from() -> None:
     """
     from app.curated.contracts.common import chord_for
     from app.curated.contracts.form_marks import FormMarks
-    from tests.test_curated_critic_fixture import STYLE
+    from tests.curated_critic_fixture import STYLE
 
     night = chord_for(STYLE.tokens.colours["house-night"])
 
