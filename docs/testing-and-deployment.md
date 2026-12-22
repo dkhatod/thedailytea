@@ -53,7 +53,8 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),
   `svelte-check`, Vitest, a Playwright **smoke subset**, the OpenAPI and client drift
   check (`make docs-drift`), and a **Docker build-and-boot check** (builds the images,
-  starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`. Both jobs
+  starts the stack, asserts `/readyz` and the API image's trusted CA store);
+  `env-matrix` runs `make test-env-stripped`. Both jobs
   that run `scripts/tests` (`backend`'s owner tests and whole-suite fallback, and `land-suite`)
   install ripgrep (`ubuntu-latest` ships none and `scripts/check_search_truth.py` shells `rg`),
   and the `backend` job installs the frontend tree and Chromium before the floor because the
@@ -184,7 +185,9 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   be disabled. The exact setting depends on the driver chosen at plan time.
 - **Operator responsibilities.** These are documented, not automated: TLS and
   the public reverse proxy (only `web` is exposed; an example config is
-  provided), backups with `pg_dump`, and a separate backup of `SECRETS_KEY`.
+  provided), outbound HTTPS CA trust on native Linux hosts (`ca-certificates`,
+  [plugins](plugins.md#5-shared-fetch-layer)), backups with `pg_dump`, and a
+  separate backup of `SECRETS_KEY`.
   Without `SECRETS_KEY`, stored source secrets are unrecoverable. Every API and
   worker process sharing a database must use the same key. Keep it stable across
   restarts and deployments, and restore the matching key with a database backup.

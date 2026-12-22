@@ -61,4 +61,6 @@ docker compose --profile app exec -T worker python -c \
   'from app.services.picture_facts_store import PictureFactsStore; PictureFactsStore.at()'
 docker compose --profile app exec -T api python -c \
   'import tempfile; tempfile.TemporaryFile(dir="/var/lib/dailytea/avatars").close()'
-echo 'Docker signup origin, worker health and writable storage passed'
+docker compose --profile app exec -T api python -c \
+  'from httpcore2._ssl import default_ssl_context; assert default_ssl_context().cert_store_stats()["x509_ca"] > 0, "API image has no trusted CA certificates"'
+echo 'Docker signup origin, worker health, writable storage and CA trust passed'

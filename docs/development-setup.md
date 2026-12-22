@@ -147,6 +147,10 @@ Two caveats about a cloud database:
 
 ## Development
 
+Outbound HTTPS uses the OS certificate store; on Linux, install
+`ca-certificates` (or set `SSL_CERT_FILE`/`SSL_CERT_DIR`), as described in
+[plugins](plugins.md#5-shared-fetch-layer).
+
 Development runs against a **local Postgres container** by default. You do not
 have to own a database, and you do not have to run one: `setup.py` starts it,
 and `docker compose up -d postgres` does the same by hand. See "Choosing a
@@ -231,7 +235,7 @@ code.
   only. See `docs/plugins.md`.
 - **Do not return prose reasons.** Reasons are `{kind, code, params}`.
   See `docs/composition-engine.md`.
-- **Do not bypass the fetch layer.** No `httpx`, `requests`, or `urllib` in
+- **Do not bypass the fetch layer.** No `httpx2`, `requests`, or `urllib` in
   a plugin.
 - **Do not add a new layout `style` value.** The enum is closed
   (`lead`, `list`, `grid`, `compact`).

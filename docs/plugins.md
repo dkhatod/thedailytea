@@ -56,7 +56,7 @@ annotations on top-level properties:
 One function, `async fetch(ctx, config) -> FetchResult`. A result is a list of
 items or a typed failure. `ctx` provides:
 
-- `ctx.http`: the shared fetch client.
+- `ctx.http`: the shared fetch client (`httpx2.AsyncClient`).
 - `ctx.render(url)`: a stealth render of a walled page (ADR-0036). Returns
   `RenderedPage {html, final_url, status}`. Worker-only; one call is one
   browser launch (a cold render of the walled target measures ~20s with
@@ -73,7 +73,10 @@ items or a typed failure. `ctx` provides:
   `source_state.state` and writes it back after the fetch.
 - `ctx.log` and `ctx.now`.
 
-Plugins have **no database access**.
+Plugins have **no database access**. The host imports `app` before loading
+plugins, which aliases `httpx` to `httpx2`; a standalone process that loads a
+plugin outside the host must import `httpx2` directly, or import `app` before
+`import httpx`.
 
 The SDK is `app.plugins.sdk` (the types above) plus `app.plugins.feedparse`
 (SDK 1.2): shared RSS / Atom parsing — `parse_feed`, the body-block
@@ -390,6 +393,10 @@ following:
 - Conditional GETs are a plugin's own `ctx.state` (store the exact `ETag` /
   `Last-Modified` bytes, send `If-None-Match` / `If-Modified-Since`); retry with
   backoff and a shared response cache are not built yet.
+- Trusts the OS certificate store instead of a bundled CA list: `truststore` on
+  macOS and Windows; OpenSSL's default verify paths on Linux, honoring
+  `SSL_CERT_FILE` and `SSL_CERT_DIR`. On Linux, the host or image needs
+  `ca-certificates`; the Docker image includes it.
 
 ## 6. Failure handling
 
