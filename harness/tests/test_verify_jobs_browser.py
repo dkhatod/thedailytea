@@ -1,10 +1,12 @@
-"""The jobs that launch Playwright from frontend/node_modules install Chromium first.
+"""The jobs that launch Playwright from frontend/node_modules install their browsers first.
 
 The backend job's `make tests-fe` fallback — the no-FILES floor and any selected `.e2e.ts` —
-runs Playwright and is reachable from `make land-check`'s owner-tests; without Chromium PR #129's
-backend job installed node_modules and still exited 2 (`Executable doesn't exist`, 362 s) on a
-frontend-touching diff. The land-suite job runs `scripts/edition_reel/tests`, whose page shots
-launch Playwright's Chromium from that same tree. The e2e job owns the install command.
+runs Playwright and is reachable from `make land-check`'s owner-tests. It needs Chromium and
+WebKit because `frontend/src/routes/archive/archive.e2e.ts` launches both engines itself; without
+Chromium PR #129's backend job installed node_modules and still exited 2 (`Executable doesn't
+exist`, 362 s), and Chromium-only reds archive's two WebKit cases on PR #142. The land-suite job
+runs `scripts/edition_reel/tests`, whose page shots launch Chromium from that same tree. The e2e
+job owns the smoke install command.
 """
 
 from __future__ import annotations
@@ -16,9 +18,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
-CHROMIUM_STEP = "Install Chromium (verify-changed's tests-fe fallback)"
+CHROMIUM_STEP = "Install Chromium and WebKit (verify-changed's tests-fe fallback)"
 LAND_SUITE_CHROMIUM_STEP = "Install Chromium (edition_reel shots)"
 CHROMIUM_INSTALL = "npx playwright install --with-deps chromium"
+BACKEND_BROWSER_INSTALL = "npx playwright install --with-deps chromium webkit"
 E2E_STEP = "Install Chromium"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
 FRONTEND_STEP = "Install frontend tree (harness/tests vitest cases)"
@@ -47,8 +50,8 @@ def test_the_backend_installs_chromium_before_the_landing_floor() -> None:
     chromium_at, chromium = _step_at(jobs["backend"], CHROMIUM_STEP)
     floor_at, _ = _step_at(jobs["backend"], FLOOR_STEP)
     assert chromium.get("working-directory") == "frontend", chromium
-    assert chromium.get("run") == CHROMIUM_INSTALL, chromium
-    assert chromium_at < floor_at, "Chromium is installed after the floor that needs it"
+    assert chromium.get("run") == BACKEND_BROWSER_INSTALL, chromium
+    assert chromium_at < floor_at, "Browsers are installed after the floor that needs them"
     _, e2e_install = _step_at(jobs["e2e"], E2E_STEP)
     assert e2e_install.get("run") == CHROMIUM_INSTALL, (
         f"the e2e job's Chromium install command changed: {e2e_install!r}"

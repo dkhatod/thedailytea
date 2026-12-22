@@ -198,14 +198,16 @@ jobs:
       - name: Install frontend tree (verify-changed's whole-suite fallback)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
-      # Chromium, because `make tests-fe` — its no-FILES floor and its selected `.e2e.ts` files
-      # alike — launches Playwright, and `land-check`'s owner-tests can reach that path whenever
-      # the diff touches frontend routes or the selection falls back. The e2e job installs the
-      # same browser; without it the fallback reds on `Executable doesn't exist` (PR #129:
-      # owner-tests exit 2, 362 s) instead of measuring the smoke floor. One engine, as in e2e.
-      - name: Install Chromium (verify-changed's tests-fe fallback)
+      # Chromium and WebKit, because `make tests-fe` — its no-FILES floor and its selected
+      # `.e2e.ts` files alike — launches Playwright, and `land-check`'s owner-tests can reach
+      # that path whenever the diff touches frontend routes or the selection falls back.
+      # `archive.e2e.ts` launches both engines itself (as nightly's comment says); Chromium
+      # alone reds it on `Executable doesn't exist ... /webkit/pw_run.sh` (PR #142). Without
+      # either browser the fallback reds on `Executable doesn't exist` (PR #129: owner-tests
+      # exit 2, 362 s) instead of measuring the selected tests.
+      - name: Install Chromium and WebKit (verify-changed's tests-fe fallback)
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       # `ubuntu-latest` ships no ripgrep, and `scripts/check_search_truth.py` shells `rg`
       # directly: the six `scripts/tests/test_check_search_truth.py` cases refused with exit 127
       # whenever the floor's owner tests or its whole-suite fallback reached `scripts/tests`.
