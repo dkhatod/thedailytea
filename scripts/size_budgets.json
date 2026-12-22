@@ -1300,7 +1300,7 @@
   "harness/bin/tdt_test_visibility/run_core.py": 566,
   "harness/bin/tdt_test_visibility/runner_common.py": 222,
   "harness/bin/tdt_test_visibility/schema.py": 262,
-  "harness/bin/tdt_test_visibility/selector.py": 470,
+  "harness/bin/tdt_test_visibility/selector.py": 461,
   "harness/bin/tdt_test_visibility/selector_imports.py": 57,
   "harness/bin/tdt_test_visibility/summary.py": 666,
   "harness/bin/tdt_test_visibility/vitest.py": 626,

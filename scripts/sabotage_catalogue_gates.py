@@ -189,6 +189,19 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "there, so the fallback never fires.",
     ),
     Entry(
+        name="visibility-tool-script-not-test",
+        guard=f"{IMPACT_TESTS}::test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool",
+        target="harness/bin/tdt_test_visibility/selector_common.py",
+        find='    return len(p.parts) == 1 or "tests" in p.parts[:-1]',
+        replace="    return True  # sabotaged: every test_*.py is a test file",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool -q",
+        expect="scripts/test_taxonomy.py",
+        note="a top-level scripts/test_*.py is a tool, not a pytest file verify-changed runs: "
+        "classify every test_*.py by name and the owning test selection asks pytest for files with "
+        "zero tests, so skip_guard refuses NOT MEASURED.",
+    ),
+    Entry(
         name="impact-helper-inside-test-dir",
         guard=f"{IMPACT_TESTS}::test_a_helper_under_a_test_directory_still_covers_the_tests_there",
         target=IMPACT,
