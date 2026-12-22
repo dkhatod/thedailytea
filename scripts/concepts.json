@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1186,
-  "inline": 1538,
-  "total": 2724
+  "shared": 1187,
+  "inline": 1551,
+  "total": 2738
  },
  "concepts": [
   {
@@ -24,8 +24,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 34,
-   "lines": 283
+   "consumers": 36,
+   "lines": 270
   },
   {
    "name": "create_app",
@@ -34,8 +34,18 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 16,
-   "lines": 92
+   "consumers": 17,
+   "lines": 91
+  },
+  {
+   "name": "load_settings",
+   "kind": "function",
+   "path": "backend/app/config.py",
+   "symbol": "load_settings",
+   "area": "backend",
+   "purpose": "Build settings from the environment.",
+   "consumers": 14,
+   "lines": 12
   },
   {
    "name": "work_tick",
@@ -46,16 +56,6 @@
    "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
    "consumers": 14,
    "lines": 128
-  },
-  {
-   "name": "load_settings",
-   "kind": "function",
-   "path": "backend/app/config.py",
-   "symbol": "load_settings",
-   "area": "backend",
-   "purpose": "Build settings from the environment.",
-   "consumers": 13,
-   "lines": 12
   },
   {
    "name": "PerformanceRecorder",
@@ -84,7 +84,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 5,
+   "consumers": 6,
    "lines": 6
   },
   {
@@ -464,7 +464,7 @@
    "symbol": "measure",
    "area": "backend/core",
    "purpose": "The picture's measurements, or `None` for bytes that are not a picture Pillow reads.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 48
   },
   {
@@ -506,6 +506,16 @@
    "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
    "consumers": 6,
    "lines": 13
+  },
+  {
+   "name": "decode_rgb",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_rgb",
+   "area": "backend/core",
+   "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
+   "consumers": 6,
+   "lines": 7
   },
   {
    "name": "InvalidCredentialsError",
@@ -688,6 +698,16 @@
    "lines": 5
   },
   {
+   "name": "ImageDecodeError",
+   "kind": "class",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "ImageDecodeError",
+   "area": "backend/core",
+   "purpose": "Bytes the pipeline refuses: not an allowlisted picture, a bomb, or a broken file.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "InvalidUsernameError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -838,6 +858,16 @@
    "lines": 29
   },
   {
+   "name": "decode_image",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_image",
+   "area": "backend/core",
+   "purpose": "Open `body` under the allowlist, raising a decompression-bomb warning as an error.",
+   "consumers": 3,
+   "lines": 19
+  },
+  {
    "name": "default_schedule",
    "kind": "function",
    "path": "backend/app/core/papers.py",
@@ -908,6 +938,16 @@
    "lines": 7
   },
   {
+   "name": "subject_of",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "subject_of",
+   "area": "backend/core",
+   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
+   "consumers": 3,
+   "lines": 46
+  },
+  {
    "name": "validate_password",
    "kind": "function",
    "path": "backend/app/core/auth/passwords.py",
@@ -938,16 +978,6 @@
    "lines": 7
   },
   {
-   "name": "EmailTakenError",
-   "kind": "class",
-   "path": "backend/app/core/auth/errors.py",
-   "symbol": "EmailTakenError",
-   "area": "backend/core",
-   "purpose": "Signup collided with an existing email (`users_email_lower_key`).",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "InvalidConfigError",
    "kind": "class",
    "path": "backend/app/core/sources/settings.py",
@@ -956,16 +986,6 @@
    "purpose": "A source-creation config the plugin's schema refuses.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "InvalidEmailError",
-   "kind": "class",
-   "path": "backend/app/core/auth/errors.py",
-   "symbol": "InvalidEmailError",
-   "area": "backend/core",
-   "purpose": "The optional email is not a plausible address.",
-   "consumers": 2,
-   "lines": 5
   },
   {
    "name": "InvalidTimezoneError",
@@ -1088,6 +1108,16 @@
    "lines": 43
   },
   {
+   "name": "boxes_in",
+   "kind": "function",
+   "path": "backend/app/core/picture_text.py",
+   "symbol": "boxes_in",
+   "area": "backend/core",
+   "purpose": "The same boxes for a file's own bytes, for a caller that is not holding a decode.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "boxes_of",
    "kind": "function",
    "path": "backend/app/core/text_detect.py",
@@ -1166,16 +1196,6 @@
    "purpose": "An unguessable one-time value that ties the callback to the sign-in that began it.",
    "consumers": 2,
    "lines": 3
-  },
-  {
-   "name": "normalize_email",
-   "kind": "function",
-   "path": "backend/app/core/auth/signup_rules.py",
-   "symbol": "normalize_email",
-   "area": "backend/core",
-   "purpose": "Trim; blank becomes `None`; otherwise check length and shape.",
-   "consumers": 2,
-   "lines": 12
   },
   {
    "name": "normalize_feed",
@@ -1288,16 +1308,6 @@
    "lines": 14
   },
   {
-   "name": "subject_of",
-   "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "subject_of",
-   "area": "backend/core",
-   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
-   "consumers": 2,
-   "lines": 48
-  },
-  {
    "name": "text_boxes",
    "kind": "function",
    "path": "backend/app/core/picture_text.py",
@@ -1354,7 +1364,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 224,
+   "consumers": 225,
    "lines": 310
   },
   {
@@ -8458,6 +8468,26 @@
    "lines": 4
   },
   {
+   "name": "append_guard_trigger_name",
+   "kind": "function",
+   "path": "backend/app/models/triggers.py",
+   "symbol": "append_guard_trigger_name",
+   "area": "backend/models",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "set_updated_at_trigger_name",
+   "kind": "function",
+   "path": "backend/app/models/triggers.py",
+   "symbol": "set_updated_at_trigger_name",
+   "area": "backend/models",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "StarterSource",
    "kind": "class",
    "path": "backend/app/onboarding/catalog.py",
@@ -8684,8 +8714,8 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
-   "lines": 478
+   "consumers": 13,
+   "lines": 467
   },
   {
    "name": "rowcount",
@@ -8694,8 +8724,18 @@
    "symbol": "rowcount",
    "area": "backend/repositories",
    "purpose": "Rows affected by a DML statement.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 10
+  },
+  {
+   "name": "EditionPagePlanRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/page_plans.py",
+   "symbol": "EditionPagePlanRepo",
+   "area": "backend/repositories",
+   "purpose": "The page plans of one reader's curated editions.",
+   "consumers": 11,
+   "lines": 32
   },
   {
    "name": "EditionReadRepo",
@@ -8705,17 +8745,17 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 11,
-   "lines": 177
+   "lines": 178
   },
   {
-   "name": "EditionPagePlanRepo",
+   "name": "PoolRepository",
    "kind": "class",
-   "path": "backend/app/repositories/page_plans.py",
-   "symbol": "EditionPagePlanRepo",
+   "path": "backend/app/repositories/pool.py",
+   "symbol": "PoolRepository",
    "area": "backend/repositories",
-   "purpose": "The page plans of one reader's curated editions.",
+   "purpose": "",
    "consumers": 10,
-   "lines": 33
+   "lines": 203
   },
   {
    "name": "ProfileRepository",
@@ -8726,16 +8766,6 @@
    "purpose": "",
    "consumers": 9,
    "lines": 105
-  },
-  {
-   "name": "PoolRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/pool.py",
-   "symbol": "PoolRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 203
   },
   {
    "name": "Profile",
@@ -8798,6 +8828,16 @@
    "lines": 5
   },
   {
+   "name": "EditionLookupRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_lookup.py",
+   "symbol": "EditionLookupRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
    "name": "EditionPlanWireRepo",
    "kind": "class",
    "path": "backend/app/repositories/plan_wire.py",
@@ -8855,7 +8895,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 3,
-   "lines": 75
+   "lines": 69
   },
   {
    "name": "Account",
@@ -8895,7 +8935,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 37
+   "lines": 33
   },
   {
    "name": "EditionWriteRepo",
@@ -8905,7 +8945,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 224
+   "lines": 218
   },
   {
    "name": "LibraryRepository",
@@ -8915,7 +8955,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 120
+   "lines": 111
   },
   {
    "name": "PoolCandidate",
@@ -9035,7 +9075,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 22
+   "lines": 21
   },
   {
    "name": "ItemSearchResponse",
@@ -9178,6 +9218,16 @@
    "lines": 18
   },
   {
+   "name": "erase_owned_rows",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_owned_rows",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 11
+  },
+  {
    "name": "refresh_profile_sources",
    "kind": "function",
    "path": "backend/app/services/refresh.py",
@@ -9208,16 +9258,6 @@
    "lines": 72
   },
   {
-   "name": "JobState",
-   "kind": "class",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "JobState",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 6
-  },
-  {
    "name": "provenance",
    "kind": "function",
    "path": "backend/app/services/cutout_store.py",
@@ -9236,16 +9276,6 @@
    "purpose": "A directory of one JSON record per address+params key.",
    "consumers": 4,
    "lines": 124
-  },
-  {
-   "name": "active_state_literals",
-   "kind": "function",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "active_state_literals",
-   "area": "backend/services",
-   "purpose": "Return the declared active states in stable graph order.",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "followed_style",
@@ -9618,16 +9648,6 @@
    "lines": 69
   },
   {
-   "name": "active_states",
-   "kind": "function",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "active_states",
-   "area": "backend/services",
-   "purpose": "Return the states that hold a job's deduplication key.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "add_configured",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -9788,16 +9808,6 @@
    "lines": 15
   },
   {
-   "name": "gzip_bytes",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "gzip_bytes",
-   "area": "backend/services",
-   "purpose": "Gzip-9 with a fixed mtime: deterministic bytes for a deterministic ETag.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "inspect_page",
    "kind": "function",
    "path": "backend/app/services/recipe_desk.py",
@@ -9836,16 +9846,6 @@
    "purpose": "The item kinds a plugin emits, as tags a section can route by.",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "list_editions",
-   "kind": "function",
-   "path": "backend/app/services/editions.py",
-   "symbol": "list_editions",
-   "area": "backend/services",
-   "purpose": "One page of the caller's editions, newest first (keyset cursor).",
-   "consumers": 2,
-   "lines": 15
   },
   {
    "name": "list_paper_sources",
@@ -10003,9 +10003,9 @@
    "path": "backend/app/services/edition_readable.py",
    "symbol": "readable_edition",
    "area": "backend/services",
-   "purpose": "Whether this reader owns an edition the current composer can render.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 9
+   "lines": 8
   },
   {
    "name": "reap_stale_running",
@@ -10036,6 +10036,16 @@
    "purpose": "Best effort: a refused disk costs a refetch, never the measurement.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "resize",
+   "kind": "function",
+   "path": "backend/app/services/pictures.py",
+   "symbol": "resize",
+   "area": "backend/services",
+   "purpose": "One picture at one width, as WebP.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "schedule_due",

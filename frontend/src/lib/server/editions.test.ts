@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
+import type { EditionDetailDto } from '../api/editions';
+import type { components } from '../api/generated/client';
 import { loadEdition } from './editions';
 
 const PROFILE = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
-function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`): EditionSummaryDto {
+type Lookup = components['schemas']['EditionLookupResponse'];
+type LookupSummary = components['schemas']['EditionSummary'];
+
+function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`): LookupSummary {
 	return {
 		id: `edition-${number}`,
 		number,
@@ -40,16 +44,7 @@ function detail(number: number): EditionDetailDto {
 	};
 }
 
-/** What `GET /v1/profiles/{id}/editions/by-number/{number}` answers (read-path-1). */
-interface Lookup {
-	edition: EditionSummaryDto;
-	previous: EditionSummaryDto | null;
-	next: EditionSummaryDto | null;
-	recent: EditionSummaryDto[];
-	has_more: boolean;
-}
-
-function lookup(editions: EditionSummaryDto[], number: number, hasMore = false): Lookup | null {
+function lookup(editions: LookupSummary[], number: number, hasMore = false): Lookup | null {
 	const edition = editions.find((row) => row.number === number);
 	if (!edition) return null;
 	const older = editions.filter((row) => row.number < number).sort((a, b) => b.number - a.number);
@@ -79,7 +74,7 @@ const SCHEDULE = {
 
 
 function api(
-	editions: EditionSummaryDto[],
+	editions: LookupSummary[],
 	details: Record<string, EditionDetailDto>,
 	schedule: unknown = SCHEDULE,
 	hasMore = false

@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +11,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402
+
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 REFUSED_DATABASES = frozenset({"postgres", "template0", "template1"})
 
@@ -99,16 +103,13 @@ def reset_database(target: DevTarget) -> None:
         "DATABASE_DIRECT_URL": target.direct_url,
         "ENVIRONMENT": "development",
     }
-    result = subprocess.run(  # noqa: S603
+    result = proc.run(
         [sys.executable, str(ROOT / "scripts" / "migrate.py")],
         cwd=ROOT,
         env=env,
-        capture_output=True,
-        text=True,
-        check=False,
     )
-    if result.returncode != 0:
-        raise ResetRefused(f"migration failed after reset: {result.stderr.strip()}")
+    if result.code != 0:
+        raise ResetRefused(f"migration failed after reset: {str(result.stderr).strip()}")
 
 
 def main(argv: list[str] | None = None) -> int:

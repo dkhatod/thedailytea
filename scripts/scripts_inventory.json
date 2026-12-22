@@ -3160,7 +3160,7 @@
     "reachable": {
       "role": "gate",
       "owner": "harness",
-      "lines": 417,
+      "lines": 426,
       "callers": {
         "make": [
           "reachable",
@@ -3451,7 +3451,7 @@
     "reset_dev_db": {
       "role": "probe",
       "owner": "product",
-      "lines": 151,
+      "lines": 152,
       "callers": {
         "make": [],
         "scripts": [],
@@ -3784,7 +3784,7 @@
     "setup_db": {
       "role": "library",
       "owner": "product",
-      "lines": 50,
+      "lines": 48,
       "callers": {
         "make": [],
         "scripts": [

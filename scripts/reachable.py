@@ -48,7 +48,8 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -95,23 +96,31 @@ _STAMP_SKIP = frozenset(
 )
 
 
-def pass_cache() -> None:
-    """Give this pass's children one shared scan cache (fingerprint-keyed, atexit-cleaned).
+@contextmanager
+def pass_cache() -> Iterator[None]:
+    """Give this pass's children one shared scan cache (fingerprint-keyed, scope-cleaned).
 
-    A rederive pass runs six writer processes, census, then reachability in the parent; three judge
-    the same tree with the same inputs. One env directory lets each result be computed once and
-    reused while the content stat/HEAD fingerprint is unchanged (any edit, commit or generator write
-    is a new key). No file survives this process: atexit removes the directory.
+    Writer processes in one scope judge the same tree with the same inputs. One env directory lets
+    each result be computed once and reused while the content stat/HEAD fingerprint is unchanged
+    (any edit, commit or generator write is a new key). The directory and the environment variable
+    are removed when the scope ends, so an in-process caller such as a pytest worker cannot leak
+    `TDT_PASS_CACHE_DIR` into Settings.
     """
     import atexit
     import shutil
     import tempfile
 
     if os.environ.get("TDT_PASS_CACHE_DIR"):
+        yield
         return
     directory = tempfile.mkdtemp(prefix="tdt-rederive-pass-")
     os.environ["TDT_PASS_CACHE_DIR"] = directory
     atexit.register(shutil.rmtree, directory, True)
+    try:
+        yield
+    finally:
+        os.environ.pop("TDT_PASS_CACHE_DIR", None)
+        shutil.rmtree(directory, True)
 
 
 def _pass_cache_path(base: Path, entry_targets: Iterable[str] | None) -> Path | None:

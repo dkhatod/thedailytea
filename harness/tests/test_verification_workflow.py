@@ -741,9 +741,7 @@ def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     assert "uv export --frozen --no-emit-project" in audit
     assert "uv run pip-audit --disable-pip" in audit
     assert "-r /tmp/tdt-reqs.txt" in audit
-    # The one dated exception verify.yml carries (orjson has no fixed release)
-    # travels verbatim: a night must be red for a NEW advisory, never for the
-    # known-unfixable one that already has an owner and an expiry date.
+    # why: exceptions stay verbatim so a night reds only on new advisories · security-pillow-audit-1
     for vuln in ("PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"):
         assert f"--ignore-vuln {vuln}" in audit
     assert "2027-01-31" in section

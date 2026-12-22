@@ -29,7 +29,6 @@ whole picture, which is what it does today.
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 from dataclasses import dataclass, field
@@ -39,6 +38,7 @@ from urllib.parse import urlsplit
 
 import numpy as np
 
+from app.core.image_decode import decode_rgb
 from app.core.matte_image import (
     PLATE_FORMAT as PLATE_FORMAT,
 )
@@ -317,10 +317,8 @@ def measure_plate(row: MatteRow, body: bytes) -> Matte | None:
     chosen = tools()
     if not available(row):
         return None
-    try:
-        with Image.open(io.BytesIO(body)) as opened:
-            picture = opened.convert("RGB")
-    except (OSError, ValueError):
+    picture = decode_rgb(body)
+    if picture is None:
         return None
     width, height = picture.size
     if width <= 0 or height <= 0:

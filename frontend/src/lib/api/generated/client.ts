@@ -1926,6 +1926,19 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * EditionLookupResponse
+         * @description One edition by its paper number, its neighbours, and the reader sidebar page.
+         */
+        EditionLookupResponse: {
+            edition: components["schemas"]["EditionSummary"];
+            previous: components["schemas"]["EditionSummary"] | null;
+            next: components["schemas"]["EditionSummary"] | null;
+            /** Recent */
+            recent: components["schemas"]["EditionSummary"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
          * EditionNote
          * @description A quiet section's line, where the composer charged it (docs/composition-engine.md).
          *
@@ -3561,6 +3574,28 @@ export interface components {
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
         };
+        /** ProblemFieldError */
+        ProblemFieldError: {
+            /** Field */
+            field: string;
+            /** Code */
+            code: string;
+        };
+        /** Problem */
+        Problem: {
+            /** Type */
+            type: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
+            /** Errors */
+            errors?: components["schemas"]["ProblemFieldError"][] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -5167,28 +5202,63 @@ export interface operations {
                 profile_id: string;
                 number: number;
             };
-            cookie?: {
-                tdt_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description Weak validator for the JSON body */
+                    ETag?: string;
+                    /** @description private, max-age=60 */
+                    "Cache-Control"?: string;
+                    /** @description Accept-Encoding */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionLookupResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    /** @description Weak validator for the JSON body */
+                    ETag?: string;
+                    /** @description private, max-age=60 */
+                    "Cache-Control"?: string;
+                    /** @description Accept-Encoding */
+                    Vary?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such edition for this reader */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid path or query parameter */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

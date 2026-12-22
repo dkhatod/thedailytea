@@ -5,13 +5,18 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402
+
 requires_docker = pytest.mark.skipif(
     shutil.which("docker") is None, reason="docker compose config needs the compose CLI"
 )
@@ -26,15 +31,9 @@ def _config(*profiles: str) -> dict[str, dict[str, Any]]:
         "DATABASE_URL": "postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea",
         "SECRETS_KEY": "test-secrets-key",
     }
-    result = subprocess.run(  # noqa: S603 - fixed compose argv, no shell
-        [*argv, "config", "--format", "json"],
-        cwd=ROOT,
-        env=env,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return json.loads(result.stdout)["services"]
+    result = proc.run([*argv, "config", "--format", "json"], cwd=ROOT, env=env)
+    assert result.code == 0, result.stderr
+    return json.loads(str(result.stdout))["services"]
 
 
 @requires_docker

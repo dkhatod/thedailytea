@@ -135,7 +135,7 @@ publicly, because every user can make the server fetch URLs.
 - REST/JSON under `/v1`. Pydantic models define the OpenAPI schema, exported to
   a committed `openapi.json`. **CI regenerates the TypeScript client and fails
   on any diff.**
-- Errors are RFC 9457 `problem+json` with a stable machine-readable `code`.
+- Errors are RFC 9457 `application/problem+json` with `{type, title, status, code, detail}` and optional `{errors: [{field, code}]}`; input is never echoed.
 - Ownership: every resource is scoped to the current user in the repository
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.
@@ -152,7 +152,7 @@ publicly, because every user can make the server fetch URLs.
 | Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
 | Papers | CRUD on `/profiles`, including schedule; `GET /profiles/{id}/status` (why the paper is late or missing: one status reason plus notes; ADR-0044; `docs/composition-engine.md`). `GET`/`PUT /profiles/{id}/layout` were removed with the legacy layout editor (ADR-0088 am.09; S2): both answer 404 |
 | Preview and compose | `POST .../preview` (dry run, nothing stored; curated-only — a draft `layout` is refused `422 preview_layout_unsupported`, `sketch` is refused `422 invalid_preview_mode`, `fullest` is answered per desk); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise; a failed job states `error` — the code — and `reason` — `{kind, code, params}`, e.g. the stage a curated paper could not be printed at) |
-| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
+| History | `GET .../editions/by-number/{number}?limit=` (one owned edition by number, its nearest older/newer neighbours and newest sidebar page; limit 1–100, default 100; private 60s weak ETag/304; 401/404/422 problem+json), `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
 | Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
 | Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads` (an open), `PUT /editions/{id}/reads/{item_id}` (every other act on one printed piece: seen unopened, a quick leave, a depth in basis points, a dismissal; one monotonic merge into one row, ADR-0096 amendment 1 §4.1), `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`, `DELETE /reads` (forget what I opened: clears reads, depth and passes; dismissals survive); `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
@@ -166,10 +166,12 @@ publicly, because every user can make the server fetch URLs.
 
 ## 5. SvelteKit side
 
-Page `load` functions call the API on the internal network through the generated
-client, forwarding the session cookie. A catch-all `/api/*` proxy serves
-browser-initiated calls (strips hop-by-hop headers, caps body size, performs the
-Origin check). The app sets security headers including a strict CSP.
+Page `load` functions call the API on the internal network through handwritten
+server helpers (`src/lib/server/*.ts`), forwarding the session cookie. The
+generated client (`src/lib/api/generated/client.ts`) supplies component types;
+it does not perform requests. Dedicated `/api/*` proxies serve browser-initiated
+calls (stripping hop-by-hop headers, capping body size, performing the Origin
+check). The app sets security headers including a strict CSP.
 
 Notebook appearance uses the dedicated SvelteKit `/api/notebook/prefs` route
 (GET/PUT). It forwards the session, browser Origin and public host to the

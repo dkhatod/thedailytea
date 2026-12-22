@@ -205,32 +205,28 @@ _ = plan_index_rows  # why: schema serialiser + test parity are scan-set invisib
 read_generation = None
 _ = read_generation  # why: schema serialiser is scan-set invisible · vulture
 
-# `
-# Test-facing baseline contracts: vulture scans backend/app only, so the schema
-# trigger inventory, erase order, export packet and composer version constants
-# used by the migration and invariant tests have no caller in its scan set.
-# Import-boundary false positive, same mechanism as law_share.
+# why: test-only contracts are outside vulture's scan set · backend/tests
 APPEND_GUARD_TABLES = None
-_ = APPEND_GUARD_TABLES  # unused variable (backend/app/models/triggers.py)
+_ = APPEND_GUARD_TABLES
 POINTER_UPDATE_EXCEPTIONS = None
-_ = POINTER_UPDATE_EXCEPTIONS  # unused variable (backend/app/models/triggers.py)
+_ = POINTER_UPDATE_EXCEPTIONS
 SET_UPDATED_AT_TABLES = None
-_ = SET_UPDATED_AT_TABLES  # unused variable (backend/app/models/triggers.py)
+_ = SET_UPDATED_AT_TABLES
 append_guard_trigger_name = None
-_ = append_guard_trigger_name  # unused function (backend/app/models/triggers.py)
+_ = append_guard_trigger_name
 set_updated_at_trigger_name = None
-_ = set_updated_at_trigger_name  # unused function (backend/app/models/triggers.py)
+_ = set_updated_at_trigger_name
 erase_account = None
-_ = erase_account  # unused function (backend/app/services/account_erase.py)
+_ = erase_account
 erase_disclosure = None
-_ = erase_disclosure  # unused function (backend/app/services/account_erase.py)
+_ = erase_disclosure
 ERASE_ORDER = None
-_ = ERASE_ORDER  # unused variable (backend/app/services/account_erase.py)
+_ = ERASE_ORDER
 BACKUP_EXPIRY_DISCLOSURE = None
-_ = BACKUP_EXPIRY_DISCLOSURE  # unused variable (backend/app/services/account_erase.py)
+_ = BACKUP_EXPIRY_DISCLOSURE
 export_account = None
-_ = export_account  # unused function (backend/app/services/account_export.py)
+_ = export_account
 OMITTED_SECRET_FIELDS = None
-_ = OMITTED_SECRET_FIELDS  # unused variable (backend/app/services/account_export.py)
+_ = OMITTED_SECRET_FIELDS
 CURRENT_VERSION = None
-_ = CURRENT_VERSION  # unused variable (backend/app/services/composer_record.py)
+_ = CURRENT_VERSION

@@ -14,7 +14,7 @@ class ItemSearchRequest(BaseModel):
     query: str = Field(default="", max_length=200)
     limit: int = Field(default=20, ge=1, le=50)
     cursor: str | None = Field(default=None, max_length=2048)
-    # ADR-0035: default to edition_items printed for this account; False searches the pool.
+    # why: default is printed items for this account; False searches the stored pool · ADR-0035
     seen_only: bool = True
 
     @field_validator("query")
