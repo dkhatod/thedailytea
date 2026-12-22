@@ -103,6 +103,330 @@ packages = ["backend/app"]
 # in agreement; CI runs the Makefile.
 # =============================================================================
 
+[tool.tdt.visibility]
+path_roots = [
+  "backend/", "harness/bin/", "harness/", "scripts/", "scripts/probes/",
+  "harness/devx/", "scripts/edition_reel/", "plugins/", "",
+]
+scan_roots = ["backend", "harness", "scripts", "plugins", "tools"]
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/app/core/matte_worker.py"
+tests = [
+  "backend/tests/test_matte_process.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "launched as `python -m app.core.matte_worker` by app/core/matte_process.py; no import statement names the child entry point, and the child-process tests drive it"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/vulture_whitelist.py"
+tests = [
+  "scripts/tests/test_vulture_ratchet.py",
+  "scripts/tests/test_static_argv_parity.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the vulture ratchet passes the whitelist on vulture's argv (scripts/vulture_ratchet.py and the Makefile); test_vulture_ratchet pins that argv, test_primitive_duplication reads it, and no pytest imports the file"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/brief_check.py"
+tests = [
+  "scripts/tests/test_brief_check.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/check_doc_freshness.py"
+tests = [
+  "scripts/tests/test_check_doc_freshness.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/check_doc_headings.py"
+tests = [
+  "scripts/tests/test_check_doc_headings.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/repo_search.py"
+tests = [
+  "scripts/tests/test_repo_search.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/review_verdict.py"
+tests = [
+  "scripts/tests/test_review_verdict.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test drives its CLI through subprocess argv; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/seam_impact.py"
+tests = [
+  "harness/tests/test_seam_impact.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test drives its CLI through subprocess argv; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/setup.py"
+tests = [
+  "backend/tests/test_setup.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by path and driven as a subprocess in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/gen_schema_doc.py"
+tests = [
+  "scripts/tests/test_gen_schema_doc.py",
+  "scripts/tests/test_blind_inventory.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/gen_page_roles.py"
+tests = [
+  "backend/tests/test_page_role_contract.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test runs `scripts/gen_page_roles.py --check` as a subprocess"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/pytest_counts.py"
+tests = [
+  "scripts/tests/test_tests_cmd.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test runs it through proc_run argv; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/export_faces.py"
+tests = [
+  "backend/tests/test_curated_faces.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/export_tokens.py"
+tests = [
+  "backend/tests/test_curated_tokens.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/instance_curated_fonts.py"
+tests = [
+  "backend/tests/test_curated_native_face.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/migrate.py"
+tests = [
+  "backend/tests/test_migrate.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test runs it as a subprocess (`--help`, `--check`); no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/view.py"
+tests = [
+  "scripts/tests/test_land_train_derived_docs.py",
+  "scripts/tests/test_view.py",
+]
+why = "both read view.py's source text and page output, not import it: the census budget quote and view output moved and the import closure never saw them"
+[[tool.tdt.visibility.data_edges]]
+glob = "harness/bin/harness.py"
+tests = [
+  "harness/tests/test_friction.py",
+  "harness/tests/test_gate.py",
+  "harness/tests/test_gate_git.py",
+  "harness/tests/test_p8_toy.py",
+  "harness/tests/test_public_cli.py",
+  "harness/tests/test_seams_receipt.py",
+  "harness/tests/test_scrub.py",
+  "harness/tests/test_scrub_reserved.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "the CLI entry point tests spawn as a child (two through scrub_support.run); no import names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "harness/tests/fixtures/p8-toy/*.py"
+tests = [
+  "harness/tests/test_p8_toy.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the test copies the toy fixture and runs app.py and check.py as children"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/migrations/versions/*.py"
+tests = [
+  "backend/tests/test_migration_graph.py",
+  "backend/tests/test_retention.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "alembic loads a version file by filename, not by import; the graph test walks every revision and the migration DB tests apply head"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/migrations/env.py"
+tests = [
+  "backend/tests/test_migrate.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/all_events/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_all_events.py",
+  "backend/tests/test_plugin_all_events_live.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the all_events plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/anilist/**"
+tests = [
+  "backend/tests/test_anilist_art_fields.py",
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_anilist.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the anilist plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/google_news/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_google_news_topic_desks.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_google_news.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the google_news plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/rss/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_parse_offload.py",
+  "backend/tests/test_plugin_rss.py",
+  "backend/tests/test_plugin_rss_paging.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the rss plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/spotify/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_spotify.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the spotify plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/substack/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_parse_offload.py",
+  "backend/tests/test_plugin_substack.py",
+  "backend/tests/test_plugin_substack_archive.py",
+  "backend/tests/test_plugin_substack_login.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the substack plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/web_recipe/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_web_recipe.py",
+  "backend/tests/test_plugin_web_recipe_shape.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_recipes_api_db.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the web_recipe plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/youtube/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_source_name.py",
+  "backend/tests/test_plugin_youtube.py",
+  "backend/tests/test_plugin_youtube_owed.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_youtube_channel_cache.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the youtube plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/secretdemo/**"
+tests = [
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/app/curated/flow/settle/arrange.py"
+tests = [
+  "backend/tests/test_curated_book.py",
+  "backend/tests/test_curated_compose_settle.py",
+  "backend/tests/test_curated_crown.py",
+  "backend/tests/test_curated_j5_judge.py",
+]
+why = "loaded through the settle package attribute (settle.arrange) by flow/book.py and the walk tests; the lazy subpackage __init__ has no static import statement naming it"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/app/curated/probes/rhythm_report.py"
+tests = [
+  "scripts/tests/test_measure.py",
+]
+why = "scripts/measure.py reads its source to name the spreads reporter; scripts/tests/test_measure.py asserts that row, and no import statement names the CLI"
+[[tool.tdt.visibility.data_edges]]
+glob = "frontend/scripts/subset-fonts.py"
+tests = [
+  "backend/tests/test_subset_font_licences.py",
+]
+why = "the hand-run font subsetting tool writes the subset fonts and fonts.css; backend/tests/test_subset_font_licences.py reads those outputs and pins the renamed families and metrics"
+
+[tool.tdt.seam_checks]
+"backend/app/plugins/"     = ["uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"]
+"backend/app/repositories/" = [
+  "uv run lint-imports",
+  "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10",
+]
+"backend/app/curated/" = [
+  "uv run lint-imports",
+  "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q --durations=10",
+]
+"backend/migrations/"      = ["uv run pytest backend/tests/test_migration_graph.py -q --durations=10"]
+"openapi.json"             = ["uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"]
+
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 # `-m "not slow"` in verify-fast; live-network smoke tests are marked slow and
@@ -225,6 +549,8 @@ ignore = [
 # The whole harness binary, not just the entry point: the split into fourteen modules did not
 # change the shape of the code, only its address.
 "harness/bin/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
+"tools/test_visibility/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
+"tools/test_visibility/tests/**" = ["S101", "S603", "S607", "T20"]
 # The capacity modules are also CLIs, and for the same reason: `scripts/memguard.sh` runs
 # `python -m harness.core.capacity guard` (the reserving process) and `make capacity-report` runs
 # `... report` (the profiler's page and its `--json`). stdout/stderr *are* that interface, and the
@@ -301,7 +627,7 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pyrefly]
-project-includes = ["backend", "harness/bin", "scripts/edition_reel", "scripts/run_drills.py"]
+project-includes = ["backend", "harness/bin", "tools/test_visibility", "scripts/edition_reel", "scripts/run_drills.py"]
 # The harness and reel modules import siblings by name, which is not a package,
 # so both directories have to be on the search path or sibling imports are unresolved.
 search-path = ["harness/bin", "scripts/edition_reel"]
@@ -371,7 +697,7 @@ ignore-missing-imports = [
 
 
 [tool.importlinter]
-root_packages = ["app"]
+root_packages = ["app", "tools", "harness"]
 
 # Architecture contracts (docs/ARCHITECTURE.md §5). Enforced by
 # `make verify-fast`. Each contract guards an invariant that is cheap to hold
@@ -658,4 +984,21 @@ forbidden_modules = [
   "app.telemetry_stages",
   "app.worker_source_telemetry",
   "app.worker_telemetry",
+]
+
+[[tool.importlinter.contracts]]
+name = "Product visibility tools import no harness"
+type = "forbidden"
+source_modules = ["tools"]
+forbidden_modules = ["harness"]
+
+[[tool.importlinter.contracts]]
+name = "Product visibility tools reach the app only through route_map"
+type = "forbidden"
+source_modules = ["tools.test_visibility"]
+forbidden_modules = ["app"]
+ignore_imports = [
+  "tools.test_visibility.route_map -> app.config",
+  "tools.test_visibility.route_map -> app.main",
+  "tools.test_visibility.tests.test_visibility_home -> app.config",
 ]

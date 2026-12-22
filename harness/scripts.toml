@@ -28,7 +28,7 @@
 #   docs         docs/README.md                    tracked documentation, its lints and generated pins
 #   sizes        scripts/check_sizes.py            line ceilings (budgets in scripts/size_budgets.json)
 #   landing      docs/harness/LANDING.md           verify/static/land floor and the land train
-#   lake         harness/bin/tdt_test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
+#   lake         tools/test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
 #   composition  docs/composition-engine.md        the curated/composition engine and its page tools
 #   corpus       harness/corpus/                   harvested material, picture and model fetches
 #   product      backend/, frontend/               schema, settings, tokens, fonts, browser tests

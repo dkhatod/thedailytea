@@ -479,7 +479,7 @@ def _next_step_line() -> str | None:
             f" - {repeated[0]} failed the previous run too"
         )
     files = list(dict.fromkeys(node.split("::")[0] for node in _FAILED))[:2]
-    return f"next: uv run python harness/bin/observe brief {' '.join(files)}"
+    return f"next: uv run python tools/observe brief {' '.join(files)}"
 
 
 def pytest_terminal_summary(terminalreporter: Any) -> None:

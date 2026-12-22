@@ -585,10 +585,10 @@
         "harness/tests/test_visibility_reports.py::test_desk_debt_splits_curated_topics"
       ],
       "fixed": [
-        "harness/bin/tdt_test_visibility/agentloop.py",
-        "harness/bin/tdt_test_visibility/agentloop_sections.py",
-        "harness/bin/tdt_test_visibility/reports.py",
-        "harness/bin/tdt_test_visibility/reports_sql/budget.py"
+        "tools/test_visibility/agentloop.py",
+        "tools/test_visibility/agentloop_sections.py",
+        "tools/test_visibility/reports.py",
+        "tools/test_visibility/reports_sql/budget.py"
       ],
       "evidence": {
         "exit": 1,
