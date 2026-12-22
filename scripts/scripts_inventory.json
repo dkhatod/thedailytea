@@ -1297,7 +1297,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_explain_setup_steps.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-21"
     },
     "explain_shape_ci": {
       "role": "library",
