@@ -1,0 +1,34 @@
+# Product
+
+The Daily Tea is a self-hosted, ad-free personal newspaper: a reader follows sources, files them per paper, and the worker composes dated editions that a reader opens from beginning to end. One reader can keep several papers; each has its own subscriptions, filing, editorial choices, schedule and Atlas. An edition is an immutable, dated snapshot.
+
+## What is built
+
+- **Account and papers:** own auth (Argon2id, Postgres sessions), per-user sources and papers (`profile` in the API), roles `user` and `admin`. Admin-only Spotify instance credentials are the only admin content route.
+- **Sources:** operator-installed plugins share one SDK ([plugins](plugins.md)); first-party plugins cover RSS, Substack, YouTube, Google News, AniList, Spotify, All Events and declarative web recipes. Source health and fetch runs are recorded per source.
+- **Composition:** the curated engine is the only composer. It produces one `PagePlan` per frame from a stored `schema_version` 13 plan; the reader draws a projected, split, precompressed wire ([composition-engine](composition-engine.md)).
+- **Reading:** Newspaper, Magazine and Single-page modes; article overlay; highlights and comments; browser-local vs server preferences are in [the reader](reader.md).
+- **Notebook:** signed-in `/notes` surface with notes, kept highlights/sources, set-aside comments, kept-reading search and notebook appearance prefs ([notebook](notebook.md)).
+- **Home:** shows the reader's papers and opens editions; one entrance scene after login or completed setup, never replayed on ordinary navigation, with Skip/Escape and a reduced-motion bypass. Manage follows in the chosen paper; `/sources` forwards to it.
+- **Atlas and archive:** one Atlas per paper from printed appearances; `/archive` lists editions. Weather is an optional account preference; see `frontend/src/lib/weather/README.md`.
+
+## Product model
+
+| Scope | Owns | A change must not |
+|---|---|---|
+| Reader account | Creator profiles, personal connections, saved works, notebook entries, appearance | Follow a channel in any paper or expose private labels to another reader |
+| Paper | Subscriptions and coverage, filing, priorities, editorial choices, delivery schedule and Atlas | Change another paper, even when both follow the same source |
+| Published edition | Dated publication, material, treatment and record of editorial decisions | Change when the reader edits preferences or corrects attribution |
+
+Current boundaries:
+
+| Search term | Current boundary |
+|---|---|
+| `creator_id` | `backend/app/curated/facts/titles.py` combines a source ID with a name slug; there is no account-wide creator registry, so a critic is not recognized across a podcast and a journal. |
+| `sources`, `profile_sources` | `backend/app/repositories/sources.py`: a user-scoped source and a paper link are distinct. One link per paper and source holds one set of editorial choices; tags are shared within the account. |
+| `always_feature`, `pool.source_cap` | `backend/app/curated/editor/treatment.py` favours candidacy within a desk; `backend/app/services/curated_compose.py` can exclude candidates before selection. Neither implements "Essential". |
+| `ScheduleIn` | `backend/app/api/v1/schedules.py` accepts weekdays and local time per paper; the account timezone applies to all papers. Read the next preparation from the response. |
+| Atlas | `papers/[slug]/atlas` draws one paper from printed appearances, latest 60 editions (`frontend/src/lib/server/atlasEvidence.ts`). A place is dated by its first print, not a follow; shared names are a labelled text rule. |
+| `/archive` | `frontend/src/routes/archive/+page.server.ts` lists editions; it is not the personal library. Pinned marks and sources live in [data model](data-model.md). |
+
+Proposals and direction are recorded in [the PostgreSQL architecture](postgres-architecture.md). New storage, retention, tracking or public sharing needs its own review ([extension seams](extension-seams.md)).

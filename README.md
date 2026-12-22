@@ -4,7 +4,7 @@ The Daily Tea turns sources you choose into a newspaper you can read from
 beginning to end. It collects feeds and other sources, then composes them into
 editions on your schedule. There is no infinite scroll.
 
-[Product direction](docs/product-direction.md) describes design intent, not shipped capabilities. [Start by task](docs/README.md#start-by-task) to find current contracts and implementation details.
+See [Product](docs/product.md) for what is built and its boundaries, and [Start by task](docs/README.md#start-by-task) to find current contracts and implementation details.
 
 ## Self-host with Docker
 
@@ -40,7 +40,7 @@ On Linux, the notebook directory must be writable by container user 10001.
 Create `harness-local/vault` and give that user access before starting if you
 want to use the notebook.
 
-Open <http://127.0.0.1:3000>, sign up, choose sources and create your first
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000), sign up, choose sources and create your first
 paper. The worker fetches the sources and builds the edition, so the first one
 can take a few minutes. Docker restarts the app and database after a reboot
 unless you stopped them yourself. Make sure Docker starts when your machine
@@ -55,8 +55,7 @@ Use `127.0.0.1`, not `localhost`, in your browser. Spotify requires a loopback
 IP for local redirects, and cookies do not carry between the two hostnames.
 See the [Spotify setup guide](docs/connect-spotify.md).
 
-<details>
-<summary>Updates, backups and public access</summary>
+### Operations, backups and public access
 
 To update, back up your data, pull the new code and rebuild:
 
@@ -65,19 +64,13 @@ git pull
 docker compose --profile app up -d --build
 ```
 
-Back up the Postgres database, the `avatar-data` volume, the notebook directory
-(`harness-local/vault` by default) and `.env` separately. Keep `SECRETS_KEY`
-with its matching database backup: losing it makes stored source secrets
-unreadable. The derived-picture volume is a disposable cache.
+The `app` profile starts bundled Postgres, a one-shot `migrate`, the API, the worker and web. It starts bundled Postgres even when `DATABASE_URL` names a remote server. Only web is publicly intended; Compose also binds API (`8000`) and Postgres (`5432`) to `127.0.0.1` for local debugging. Never publish the internal FastAPI API through the public proxy. TLS, DNS and the reverse proxy are operator-owned; bring web and the proxy onto the same host or network.
 
-The default setup is for local use. Before public access, configure HTTPS, a
-reverse proxy and restricted signup; set `PUBLIC_ORIGIN`, `PUBLIC_BASE_URL`
-and `ALLOWED_ORIGINS` to the exact HTTPS origin. Review
-[deployment and operator responsibilities](docs/testing-and-deployment.md#2-deployment).
-The web port binds to loopback; put the reverse proxy on the same host or
-configure an appropriate network before exposing it.
+Before public access, set `PUBLIC_ORIGIN`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS` to the exact HTTPS origin. `ALLOWED_ORIGINS` unset outside development fails closed (403) on state-changing requests; `ENVIRONMENT=production` also makes the session cookie `Secure`, and rejects identical `DATABASE_URL` and `DATABASE_DIRECT_URL` strings even when both name the same database. Use a direct or session-mode connection for `DATABASE_DIRECT_URL` (migrations serialize with a session advisory lock, which a transaction-mode pooler cannot hold); API, worker and the `python -m app.ops` CLI use `DATABASE_URL` with prepared statements disabled. `SIGNUP_MODE` is only a first-start default: a stored `instance_settings.signup_mode` row wins, and changing the env later does not close signup. Let the proxy pass 3 MiB request bodies for avatar uploads; match Compose's Postgres 17 with UTF-8 and locale `C` in production.
 
-</details>
+Back up Postgres, the `avatar-data` volume, the notebook directory (`harness-local/vault` by default) and `.env` separately; database backups exclude avatars. Back up `SECRETS_KEY` separately and restore it with its matching database: losing it makes stored source secrets unrecoverable; changing it without re-encrypting makes them unreadable. Every API and worker process sharing a database must use the same key (at least 32 bytes). Derived pictures are a disposable cache. Compose mounts `avatar-data` at `/var/lib/dailytea/avatars` (`AVATARS_DIR`; native development defaults to `data/avatars`); keep it writable by the API user, off the proxy and shared across API replicas, since removing the named volume deletes it. Set `BODY_SIZE_LIMIT=3M` on web outside Compose; upload limits and avatar formats are in [auth and API](docs/auth-and-api.md).
+
+API and worker write JSON logs to a stream (Python's default stderr) with a redaction filter for URLs, Bearer tokens and credential-shaped pairs. There is no retention, shipping, alerting or dashboard layer; connect process output to your own logging system. Item content is never logged; unexpected failures record a safe exception type and stack locations only (no messages, source lines, locals, SQL parameters or content), and failures return stable reader-safe error codes. `/healthz` is liveness and `/readyz` checks a database round trip and the Alembic head (both unauthenticated on the internal API). The worker has no HTTP health check; it writes a `worker_heartbeat` row every 15 seconds and counts alive within 60 seconds. `GET /v1/jobs/{job_id}` and `GET /v1/jobs/failures` are caller-scoped reader-safe views, not an operator dashboard; diagnose from worker logs by job ID and the `jobs` row ([data model](docs/data-model.md)).
 
 ## Develop
 
@@ -89,22 +82,14 @@ make setup
 ```
 
 Start `make dev-api`, `make dev-web` and `make dev-worker` in separate terminals.
-Open <http://127.0.0.1:5173>. Without the worker, source refreshes and first editions stay queued.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Without the worker, source refreshes and first editions stay queued.
 
-See [development setup](docs/development-setup.md) for manual setup, database options and checks. Read [contributor rules](AGENTS.md) before making changes.
+See [development setup](docs/development-setup.md) (including manual setup), [database options](docs/development-databases.md) and [tooling](docs/tooling.md), then [contributor rules](AGENTS.md) before making changes.
 
-## Working on it
-
-- `make help` — the four agent verbs, the full inventory command and the question router.
-- `make explain ARGS=--map` — every target and the decision it changes; `docs/harness/README.md` routes a question to its page.
-- `make verify-changed BASE=<ref>` — fast owner-tests gate over the tests and linters this change touches; `make land-check [BASE=<ref>]` is the full CI-parity pre-PR/pre-push floor.
 
 ## Documentation
 
-- [Architecture and contracts](docs/README.md#start-by-task) — choose a task.
-- [Spotify](docs/connect-spotify.md) — connect an account and configure redirects.
-- [Testing and deployment](docs/testing-and-deployment.md) — checks, storage and operator responsibilities.
-- [Product onboarding](docs/onboarding.md) — the guided first-paper flow.
+Start at [docs/README.md](docs/README.md#start-by-task) for any task. Common owners: [Connect Spotify](docs/connect-spotify.md), [tooling and checks](docs/tooling.md), [product](docs/product.md).
 
 ## Contributing and security
 

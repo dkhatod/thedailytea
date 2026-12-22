@@ -19,7 +19,7 @@ Python parse:
   because a doc's shorthand (`flow/pour/pour.py`) resolves by basename, where `reads.py` naming four
   files is a finding only when the doc meant one of them. A whole path is not shorthand: it
   asserts a location, so ADR-0095 specified a resolver at a file nobody ever wrote and the sweep
-  read past it for a month. The `docs/adr/` and `docs/harness/` records are where a reader follows
+  read past it for a month. The `docs/adr/` records are where a reader follows
   a path to a conclusion, so that is where the strict form is held.
 
 Write a citation as the file plus the symbol (`repositories/read_state.py::forget`). A line range
@@ -53,7 +53,7 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: so they cannot agree with a blinded sweep: a citation spelled `reads.py :: forget` leaves
 #: `_walk` without a finding and a doc renamed `.mdx` leaves `_documents`.
 #:
-# why: docs/ floor 955 -> 879 after docs-rot cleanup deleted 63 ADRs, 3 stubs, 15 docs · plan 20 Dec
+# why: docs/ floor 879->175 after ADR/harness/evidence removal; 175->90 docs revamp integration (92 seen, ADRs/decisions/process stubs cut) · plan 20 Dec
 #: Three floors rather than one sum of 1801, because the review cancelled blindness in one
 #: population with noise in another: it blinded the two citations a page held and added three
 #: citation-shaped comments to `scripts/vocab.py`, and the total gate read the same sentence.
@@ -61,7 +61,7 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: Slack one in `docs/` and `scripts/`, zero in `root/`: below the reviewer's two-citation page.
 #: The tip-audit land de-cited two fixtures on 15 Dec and the old zero-slack total told the next
 #: lane to "lower the floor"; `reader_floor.POLICY` says lowering belongs in the deleting commit.
-TREE = {"root": 0, "docs/": 175, "scripts/": 58}
+TREE = {"root": 0, "docs/": 90, "scripts/": 58}
 #: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
 #: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
@@ -123,7 +123,7 @@ FULL_PATH = re.compile(r"(?<![\w/])(?P<path>backend/[\w./-]+\.py)(?![\w])")
 #: The trees whose paths a reader follows to a conclusion: the decision records and the operator
 #: pages. Held here rather than as a suffix, because `docs/adr/` is a record of what was decided on
 #: a date and `docs/schema.md` is a description of today -- only the first may name a file gone.
-RECORD_TREES = ()
+RECORD_TREES = ("docs/tooling.md",)
 
 
 def _targets(root: Path) -> set[str] | None:

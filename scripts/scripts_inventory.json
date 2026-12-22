@@ -127,7 +127,9 @@
           "scripts/tests/test_check_comments.py",
           "scripts/tests/test_land_check.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/composition-engine-operating.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -157,9 +159,7 @@
           "scripts/tests/test_reader_floor.py"
         ],
         "docs": [
-          "docs/CONTEXT.md",
           "docs/README.md",
-          "docs/testing-and-deployment.md",
           "scripts/CONTEXT.md"
         ],
         "ci": []
@@ -186,7 +186,6 @@
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/CONTEXT.md",
           "docs/README.md",
           "docs/agent-context/README.md"
         ],
@@ -205,7 +204,7 @@
     "check_doc_headings": {
       "role": "gate",
       "owner": "docs",
-      "lines": 415,
+      "lines": 422,
       "callers": {
         "make": [
           "verify-docs",
@@ -214,7 +213,6 @@
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/CONTEXT.md",
           "harness/README.md"
         ],
         "ci": []
@@ -317,9 +315,7 @@
           "scripts/repo_search.py"
         ],
         "tests": [],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/nightly.yml",
           ".github/workflows/verify.yml"
@@ -370,8 +366,8 @@
         ],
         "docs": [
           "AGENTS.md",
+          "docs/ARCHITECTURE.md",
           "docs/agent-context/README.md",
-          "docs/testing-and-deployment.md",
           "harness/report/report.md",
           "scripts/CONTEXT.md"
         ],
@@ -598,7 +594,7 @@
     "concepts": {
       "role": "view",
       "owner": "docs",
-      "lines": 640,
+      "lines": 639,
       "callers": {
         "make": [
           "concepts"
@@ -614,8 +610,7 @@
         ],
         "docs": [
           "docs/README.md",
-          "docs/concepts.md",
-          "docs/development-setup.md"
+          "docs/concepts.md"
         ],
         "ci": []
       },
@@ -688,7 +683,7 @@
         ],
         "tests": [],
         "docs": [
-          "docs/composition-engine-gaps.md"
+          "docs/archive/composition-engine-gaps-2026-12.md"
         ],
         "ci": []
       },
@@ -789,6 +784,7 @@
           "scripts/tests/test_defect_replay.py"
         ],
         "docs": [
+          "docs/test-value.md",
           "harness/README.md",
           "harness/report/report.md"
         ],
@@ -1136,9 +1132,7 @@
           "scripts/explain_targets.py"
         ],
         "tests": [],
-        "docs": [
-          "docs/development-setup.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -1404,9 +1398,7 @@
           "scripts/tests/test_tool_inventory.py",
           "scripts/tests/test_view.py"
         ],
-        "docs": [
-          "docs/development-setup.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -1427,9 +1419,7 @@
         ],
         "scripts": [],
         "tests": [],
-        "docs": [
-          "docs/style-authoring.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -1499,8 +1489,7 @@
         "tests": [],
         "docs": [
           "backend/app/core/CONTEXT.md",
-          "backend/app/core/models/README.md",
-          "docs/picture-facts.md"
+          "backend/app/core/models/README.md"
         ],
         "ci": []
       },
@@ -1615,8 +1604,10 @@
         "scripts": [],
         "tests": [],
         "docs": [
+          "CONTRIBUTING.md",
           "backend/app/repositories/CONTEXT.md",
-          "docs/postgres-implementation-brief.md",
+          "docs/archive/postgres-implementation-brief-2026-12.md",
+          "docs/migrations.md",
           "docs/schema.md"
         ],
         "ci": []
@@ -1745,9 +1736,7 @@
         ],
         "scripts": [],
         "tests": [],
-        "docs": [
-          "docs/style-authoring.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -1840,9 +1829,7 @@
           "scripts/tests/test_known_reds.py",
           "scripts/tests/test_land_suite_scope.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/nightly.yml"
         ]
@@ -1936,9 +1923,7 @@
         "tests": [
           "scripts/tests/test_land_floor.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -2111,7 +2096,9 @@
           "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_size_pins.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/archive/README.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -2141,6 +2128,7 @@
           "scripts/tests/test_verdict_base.py"
         ],
         "docs": [
+          "docs/archive/README.md",
           "harness/scorecard/scorecard.md"
         ],
         "ci": []
@@ -2405,9 +2393,7 @@
         "tests": [
           "scripts/tests/test_measure_printed.py"
         ],
-        "docs": [
-          "docs/picture-facts.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -2479,8 +2465,8 @@
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/composition-engine-operating.md",
-          "docs/development-setup.md"
+          "docs/development-setup.md",
+          "docs/migrations.md"
         ],
         "ci": [
           ".github/workflows/nightly.yml",
@@ -2535,7 +2521,9 @@
           "scripts/tests/test_mutation_residue.py",
           "scripts/tests/test_test_value.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/test-value.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -2820,10 +2808,9 @@
           "scripts/edition_reel/tests/test_page_shots.py"
         ],
         "docs": [
+          "docs/archive/composition-engine-gaps-2026-12.md",
           "docs/archive/edition-build-2026-11-30-to-12-02.md",
-          "docs/composition-engine-gaps.md",
           "docs/composition-engine-operating.md",
-          "docs/development-setup.md",
           "docs/mockups/curated-edition/edition-1/README.md"
         ],
         "ci": []
@@ -3012,9 +2999,7 @@
         "tests": [
           "scripts/tests/test_pr_stack.py"
         ],
-        "docs": [
-          "CONTRIBUTING.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -3309,6 +3294,8 @@
           "scripts/tests/test_size_pins.py"
         ],
         "docs": [
+          "CONTRIBUTING.md",
+          "docs/README.md",
           "docs/agent-context/composition-landing.md",
           "scripts/CONTEXT.md"
         ],
@@ -3487,7 +3474,9 @@
           "scripts/tests/conftest.py",
           "scripts/tests/test_run_drills_watchdog.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -3746,6 +3735,7 @@
           "backend/tests/test_setup.py"
         ],
         "docs": [
+          "docs/development-databases.md",
           "docs/development-setup.md"
         ],
         "ci": []
@@ -4106,7 +4096,9 @@
           "scripts/tests/test_test_value.py",
           "scripts/tests/test_value_report.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/test-value.md"
+        ],
         "ci": [
           ".github/workflows/nightly.yml"
         ]
@@ -4448,7 +4440,9 @@
         "tests": [
           "scripts/tests/test_value_report.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/test-value.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -4503,7 +4497,7 @@
           "scripts/tests/test_verdict_sources.py"
         ],
         "docs": [
-          "docs/development-setup.md"
+          "docs/testing-visibility.md"
         ],
         "ci": []
       },
@@ -4565,7 +4559,9 @@
           "scripts/tests/test_verdict_base.py",
           "scripts/tests/test_verify_changed.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -4659,7 +4655,9 @@
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/tooling.md"
+        ],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -4711,7 +4709,9 @@
         "tests": [
           "scripts/tests/test_verify_shard.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -4740,9 +4740,7 @@
           "scripts/tests/test_verify_stages.py",
           "scripts/tests/test_verify_stages_env.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -4778,9 +4776,7 @@
           "scripts/tests/test_verify_commit.py",
           "scripts/tests/test_verify_tally.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -4824,7 +4820,7 @@
     "vocab": {
       "role": "gate",
       "owner": "docs",
-      "lines": 518,
+      "lines": 526,
       "callers": {
         "make": [
           "verify-docs",
@@ -4863,9 +4859,7 @@
         "tests": [
           "scripts/tests/test_vulture_ratchet.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/nightly.yml"
         ]

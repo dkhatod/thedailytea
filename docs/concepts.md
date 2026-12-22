@@ -10,8 +10,7 @@ answered by querying it:
 - `make concepts ARGS=--families` — components sharing a last word (the UNHOMED signal);
   `ARGS=--families-py` does the same for Python modules sharing a last stem word.
 - `make concepts` — check the ledger against the tree; `ARGS=--write` regenerates it.
-- 1556 single-consumer names stay inline until a second consumer appears
-  (§3).
+- 1556 single-consumer names stay inline until a second consumer appears.
 
 ## What the ledger cannot see
 

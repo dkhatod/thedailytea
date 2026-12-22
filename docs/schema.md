@@ -1,165 +1,16 @@
 # Database schema
 
-**TL;DR:** the concrete Postgres catalog: §2 is the ER diagram sketch, §3 the DDL by area (§3.4
-covers `editions`, `edition_page_plans` and `edition_plan_wire`), §5 the extension rules. Section 3
-is generated from the live database, not edited by hand; invariants and retention are in
-`docs/data-model.md`. The diagram is a sketch; generated expressions appear as `...`, and triggers,
-policies and migration order need the migrations.
-
-| | |
-|---|---|
-| **Status** | Catalog snapshot. Migrations define the schema. Rationale lives in `docs/data-model.md`. |
-| **Audience** | Backend devs, reviewers, agents writing migrations. |
-| **Role** | Concrete schema, generated from the database. Section 3 is not edited by hand. |
-
-The diagram is a sketch. For invariants and retention see [the data model](data-model.md). For triggers, policies and migration order inspect [the migrations](../backend/migrations/versions/).
-
-**Section 3 is generated** from the live database by
-`scripts/gen_schema_doc.py` (ADR-0004). It was hand-maintained until
-2026-10-09 and had drifted: the file described 18 tables while the database had
-19, and several definitions were wrong (`profile_item_seen` showed `seen_at`
-and `ON DELETE CASCADE`, `editions.profile_id` showed `CASCADE`, `jobs` showed a
-`done` state and a `BIGSERIAL` id). The snapshot is not executable DDL: generated expressions appear as `...`, and triggers and policies require separate inspection. To
-change the DDL, write a migration and re-run the generator; never edit between
-the `GENERATED-DDL` markers. Run `uv run python scripts/gen_schema_doc.py --check` against a database migrated to the intended revision. Require `up to date`, not just exit code zero: an unreachable database skips the comparison. CI does not currently enforce it.
-
----
+The concrete Postgres catalog. Migrations define the schema; rationale and invariants live in [data model](data-model.md). Section 3 is generated from the live database by `scripts/gen_schema_doc.py`; never edit between its markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
-We support one database engine: PostgreSQL. We do not support SQLite.
+The schema depends on PostgreSQL: `FOR UPDATE SKIP LOCKED` for the job queue, `RESTRICT` and `SET NULL` for retention safety, `JSONB` operators, `TEXT[]`, `TIMESTAMPTZ`, partial indexes and advisory locks for migrations. SQLite cannot provide these guarantees. Any PostgreSQL 17+ server works; see [self-host and operators](../README.md#self-host-with-docker) for runtime and [development databases](development-databases.md) for local/test databases.
 
-SQLite cannot provide the guarantees this schema depends on. The schema uses
-`FOR UPDATE SKIP LOCKED` for the job queue, `RESTRICT` and `SET NULL` for
-retention safety, `JSONB` with operators, `TEXT[]`, `TIMESTAMPTZ`, partial
-indexes, and advisory locks for migrations. SQLite supports none of these well.
+## 2. ER overview
 
-Supporting both engines would require two repository paths or a
-lowest-common-denominator schema. Both cost more than the portability buys.
-
-Any PostgreSQL 17+ server works: the `docker compose up postgres` container
-(the development default), a locally installed Postgres, or a hosted instance.
-The engine is the only fixed part. See `docs/testing-and-deployment.md`
-(Deployment) for how the development and test databases are arranged.
-
----
-
-## 2. ER diagram
-
-``` mermaid
-erDiagram
-    users ||--o{ sessions : "has"
-    users ||--o{ invites : "creates"
-    users ||--o{ profiles : "owns"
-    users ||--o{ sources : "owns"
-    users ||--o{ audit_log : "acts"
-
-    profiles ||--o{ profile_sources : "links"
-    sources  ||--o{ profile_sources : "linked by"
-    profiles ||--o{ editions : "produces"
-    profiles ||--o{ profile_item_seen : "remembers"
-
-    sources ||--o{ source_runs : "runs"
-    sources ||--|| source_state : "tracks"
-    sources ||--o{ items : "yields"
-    items   ||--o{ item_versions : "versions"
-
-    editions ||--o{ edition_items : "contains"
-    editions ||--o{ edition_cuts  : "cuts"
-    item_versions ||--o{ edition_items : "shown as"
-    item_versions ||--o{ edition_cuts  : "cut as"
-
-    editions ||--o{ profile_item_seen : "first shown in"
-
-    users {
-        uuid id PK
-        text username UK
-        text email UK_null
-        text password_hash
-        text timezone
-        text[] interests
-        text role
-        timestamptz onboarded_at
-        timestamptz disabled_at
-    }
-    profiles {
-        uuid id PK
-        uuid user_id FK
-        text name
-        jsonb schedule
-        int schedule_schema
-        timestamptz next_compose_at
-        timestamptz archived_at
-    }
-    sources {
-        uuid id PK
-        uuid user_id FK
-        text plugin_id
-        jsonb config
-        bytea secrets_encrypted
-        text[] tags
-        bool enabled
-        text config_hash
-        bool allow_external_processing
-        text catalog_ref
-    }
-    source_state {
-        uuid source_id PK
-        text health
-        int consecutive_failures
-        timestamptz next_fetch_at
-        jsonb state
-    }
-    items {
-        uuid id PK
-        uuid source_id FK
-        text external_id
-    }
-    item_versions {
-        uuid id PK
-        uuid item_id FK
-        text type
-        int schema_version
-        text canonical_url
-        int canonical_url_version
-        int content_hash_version
-        bytea content_hash
-        timestamptz fetched_at
-    }
-    editions {
-        uuid id PK
-        uuid profile_id FK
-        int number
-        date local_date
-        text trigger
-        text status
-        jsonb frozen_layout
-        jsonb frozen_sources
-        text composer_version
-    }
-```
-
-Key reading:
-
-- `users` owns everything. Every scoped query filters by `user_id`.
-- `items` are stable identities. `item_versions` are immutable content.
-- `editions` and their rows are frozen snapshots.
-- The `edition_items` **and** `edition_cuts` FKs are composite to
-  `(id, user_id)`, and the three retention edges
-  (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
-  `profile_item_seen.first_edition_id`) use `ON DELETE SET NULL (column_list)`.
-  The pointer can be lost; `user_id` cannot.
-
----
+Migrations and section 3 are the table catalog; the hand sketch is not maintained. Core relations: `users` own `profiles` (papers), `sources` and `profile_sources`; `sources` yield `items` and `item_versions`; `profiles` produce immutable `editions` with `edition_items` and stored frame plans; reading/writing tables keep highlights, reads, notes and kept material; see [data model](data-model.md) for the entity map and invariants.
 
 ## 3. DDL
-
-**Generated from the database** by `scripts/gen_schema_doc.py` (ADR-0004).
-Do not edit this section by hand: run the script instead. Use the catalog comparison above before relying on this snapshot.
-
-The prose around the DDL is hand-written and safe to edit. Types are rendered
-for readability (`TIMESTAMPTZ`, `TEXT`); the migrations remain the executable
-truth for exact spelling.
 
 <!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->
 
@@ -875,12 +726,11 @@ CREATE INDEX auth_throttle_window_start_idx ON auth_throttle USING btree (window
 
 ### 3.6 Reading and writing
 
-A mark in the margin is the reader's (ADR-0014), and a notebook note
-keeps its own identity and the material it keeps (ADR-0025). A note points at
+A mark in the margin is the reader's, and a notebook note
+keeps its own identity and the material it keeps. A note points at
 marks and items through composite foreign keys, so a link across two readers is
 a foreign-key violation rather than a bug a test has to catch. Notebook appearance
-belongs to the account; responsive workspace geometry stays on each device
-(ADR-0026).
+belongs to the account; responsive workspace geometry stays on each device.
 
 ``` sql
 CREATE TABLE item_reads (
@@ -1103,37 +953,14 @@ ALTER TABLE read_clearings ADD CONSTRAINT read_clearings_user_id_fkey
 
 <!-- GENERATED-DDL: end -->
 
----
+## 4. Changing the schema
 
-## 4. How team members use this file
-
-- **Backend devs.** The DDL is the contract. Migrations must match. If you need
-  a new column, add it here and to a migration in the same PR.
-- **Frontend devs.** Read the ER diagram. You never write SQL. You read the API
-  responses that the API projects from these tables. The schema tells you what
-  the API can expose.
-- **Schema changes.** Check repository callers, migrations and the [data model](data-model.md).
-  Follow the [documentation triggers](../harness/harness.toml).
-- **Reviewers.** The invariants in `docs/data-model.md` are checkable against
-  this file. If a migration violates an invariant, reject it.
-
----
+Write a migration under `backend/migrations/versions/`; never edit between the `GENERATED-DDL` markers. To refresh this catalog run `uv run python scripts/gen_schema_doc.py --check` against a database at the intended revision and require `up to date` (an unreachable database skips comparison). Migrations and invariants are in [migrations](migrations.md) and [data model](data-model.md).
 
 ## 5. Extension rules
 
-- Add tables freely. Prefer a new side table over a new column on an existing
-  one.
-- Add columns only when nullability and default are clear.
-- Never `UPDATE` a row in `item_versions` or `editions`. That breaks history.
-- **Every persisted JSON or derived value carries its version.** `schedule`
-  carries a generated `schedule_schema` column; `canonical_url` and
-  `content_hash` carry a `*_version`. A change to the derivation is a backfill
-  scoped by that version.
-- **Every append-heavy table has a retention policy.** The registry test covers
-  the tables that pin `item_versions`; the full matrix is in
-  `docs/data-model.md` (Invariants).
-- Every new table that references `item_versions` must be added to the
-  retention registry. A test enforces this. See `docs/extension-seams.md`.
-- Every new user-scoped table must have a `user_id` column and an index on it. A
-  repository test asserts scoping. `source_state` is the sole documented
-  exception (worker-owned, reached through `source_id`).
+- Add tables freely; prefer a new side table over a new column on an existing one. Add columns only with clear nullability and default.
+- Never `UPDATE` a row in `item_versions` or `editions`; that breaks history.
+- Every persisted JSON or derived value carries its version (`schedule_schema`, `canonical_url_version`, `content_hash_version`); derivation changes backfill scoped by version.
+- Every append-heavy table has a retention policy. A new table referencing `item_versions` registers in `backend/app/core/retention.py`; a test enforces this ([extension seams](extension-seams.md)).
+- Every new user-scoped table has a `user_id` column and index; a repository test asserts scoping (`source_state` is the worker-owned exception reached through `source_id`).
