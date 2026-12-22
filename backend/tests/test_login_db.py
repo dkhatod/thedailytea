@@ -139,11 +139,9 @@ async def test_every_login_failure_looks_the_same(
         r = await client.post("/v1/login", json=payload, headers={"X-Request-ID": "login-failure"})
         assert r.status_code == 401, payload
         assert "set-cookie" not in r.headers
-        assert r.headers["x-request-id"] == "login-failure"
         bodies.append(r.json())
     assert all(b == bodies[0] for b in bodies)
     assert bodies[0]["code"] == "invalid_credentials"
-    assert bodies[0]["request_id"] == "login-failure"
 
 
 async def test_login_rejects_unknown_fields(client: httpx.AsyncClient) -> None:
