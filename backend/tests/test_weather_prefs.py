@@ -6,7 +6,7 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.weather_prefs import weather_prefs
+from app.models import weather_prefs
 from tests import test_reader_prefs as reader_tests
 
 _reader = reader_tests._reader

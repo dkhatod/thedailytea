@@ -24,7 +24,7 @@ async def restore_default_paper_schedule(
     schedule = default_schedule(timezone)
     await session.execute(
         text(
-            "UPDATE profiles SET name = :name, schedule = CAST(:schedule AS jsonb),"
+            "UPDATE papers SET name = :name, schedule = CAST(:schedule AS jsonb),"
             " next_compose_at = :next WHERE id = :p AND user_id = :u"
         ),
         {

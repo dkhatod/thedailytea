@@ -13,10 +13,10 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, SignupMode
-from app.core.auth.errors import EmailTakenError, SignupClosedError
+from app.core.auth.errors import SignupClosedError
 from app.core.auth.passwords import hash_password, validate_password
 from app.core.auth.provider import create_session
-from app.core.auth.signup_rules import normalize_email, normalize_username, resolve_timezone
+from app.core.auth.signup_rules import normalize_username, resolve_timezone
 from app.repositories.instance_settings import get_setting
 from app.repositories.users import CreatedUser, UserRepository
 
@@ -48,7 +48,6 @@ async def signup(
     *,
     username: str,
     password: str,
-    email: str | None = None,
     timezone: str | None = None,
 ) -> SignupResult:
     # Only `open` signs people up. Invites are not implemented, so `invite`
@@ -57,7 +56,6 @@ async def signup(
         raise SignupClosedError("signup is closed")
 
     username = normalize_username(username)
-    email = normalize_email(email)
     timezone = resolve_timezone(timezone, default=settings.timezone)
     validate_password(password)
 
@@ -65,15 +63,6 @@ async def signup(
     password_hash = await asyncio.to_thread(hash_password, password)
 
     users = UserRepository(session)
-    try:
-        user = await users.create(
-            username=username, email=email, timezone=timezone, password_hash=password_hash
-        )
-    except EmailTakenError:
-        # A taken email must not be visible to the caller (open decision 4).
-        # Nothing in the MVP reads email, so the account is made without it.
-        user = await users.create(
-            username=username, email=None, timezone=timezone, password_hash=password_hash
-        )
+    user = await users.create(username=username, timezone=timezone, password_hash=password_hash)
     raw_token, record = await create_session(session, user.id)
     return SignupResult(user=user, raw_token=raw_token, expires_at=record.expires_at)

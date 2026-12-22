@@ -57,7 +57,7 @@ async def schedule_due(
     rows = await session.execute(
         text(
             "SELECT p.id, p.user_id, p.schedule, p.next_compose_at"
-            " FROM profiles p JOIN users u ON u.id = p.user_id"
+            " FROM papers p JOIN users u ON u.id = p.user_id"
             " WHERE p.archived_at IS NULL AND u.disabled_at IS NULL"
             " AND p.next_compose_at IS NOT NULL AND p.next_compose_at <= :horizon"
             " ORDER BY p.next_compose_at, p.id LIMIT :batch"
@@ -114,7 +114,7 @@ async def _seed_unscheduled(
     rows = await session.execute(
         text(
             "SELECT p.id, p.user_id, p.schedule"
-            " FROM profiles p JOIN users u ON u.id = p.user_id"
+            " FROM papers p JOIN users u ON u.id = p.user_id"
             " WHERE p.archived_at IS NULL AND u.disabled_at IS NULL"
             " AND p.next_compose_at IS NULL"
             " ORDER BY p.id LIMIT :batch FOR UPDATE OF p SKIP LOCKED"
@@ -131,6 +131,6 @@ async def _set_next(
     session: AsyncSession, profile_id: uuid.UUID, user_id: uuid.UUID, slot: datetime | None
 ) -> None:
     await session.execute(
-        text("UPDATE profiles SET next_compose_at = :t WHERE id = :p AND user_id = :u"),
+        text("UPDATE papers SET next_compose_at = :t WHERE id = :p AND user_id = :u"),
         {"t": slot, "p": profile_id, "u": user_id},
     )

@@ -294,7 +294,7 @@ async def test_other_users_edition_is_404(client: httpx.AsyncClient, session: As
     await _auth_cookie(client, session, user)
     _other, foreign = await _foreign_profile(session)
     edition = (
-        await session.execute(text("SELECT id FROM editions WHERE profile_id = :p"), {"p": foreign})
+        await session.execute(text("SELECT id FROM editions WHERE paper_id = :p"), {"p": foreign})
     ).scalar_one()
 
     for path in (f"/v1/editions/{edition}", f"/v1/editions/{edition}/cuts"):

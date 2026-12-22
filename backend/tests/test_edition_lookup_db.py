@@ -229,27 +229,8 @@ async def test_lookup_counts_distinct_versions_and_cuts_independently(
         cut_window_count=1,
         cut_seen_count=0,
     )
-    await seed_placement(
-        session,
-        user_id=user,
-        edition_id=e1,
-        version_id=versions[0],
-        position=0,
-        block_key="split-a",
-        part=1,
-        parts=1,
-    )
-    await seed_placement(
-        session,
-        user_id=user,
-        edition_id=e1,
-        version_id=versions[0],
-        position=1,
-        block_key="split-b",
-        part=1,
-        parts=1,
-    )
-    await seed_placement(session, user_id=user, edition_id=e1, version_id=versions[1], position=2)
+    await seed_placement(session, user_id=user, edition_id=e1, version_id=versions[0], position=0)
+    await seed_placement(session, user_id=user, edition_id=e1, version_id=versions[1], position=1)
     await seed_cut(session, user_id=user, edition_id=e1, item_version_id=versions[0])
     await seed_cut(session, user_id=user, edition_id=e1)
     await seed_cut(session, user_id=user, edition_id=e2)

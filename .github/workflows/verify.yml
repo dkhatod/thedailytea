@@ -33,8 +33,8 @@
 #                `make verify-full` is the local equivalent, and the only
 #                place the local-only Playwright files run.
 #   security     workflow lint (zizmor) and a secret scan of full history.
-#   docker-boot  build the images, `compose up --profile app`, assert
-#                /readyz on the api container.
+#   docker-boot  apply migrations with `--profile migrate`, build the images,
+#                `compose up --profile app`, assert /readyz on the api container.
 #   env-matrix   the matte/picture subset under `env -i` (`make test-env-stripped`).
 #                Five DB-free backend test files: no node, browser or ripgrep.
 name: verify
@@ -533,8 +533,8 @@ jobs:
   docker-boot:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Compose's api/migrate run inside Docker and reach postgres by service
-    # name, so the URL must use `postgres`, not the runner's `localhost`.
+    # Compose's migrate, api and worker run inside Docker and reach postgres by
+    # service name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
       DATABASE_URL: >-
         postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
@@ -544,6 +544,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Apply migrations explicitly (one-shot migrate profile)
+        run: docker compose --profile migrate run --rm --build migrate
       - name: Boot the app profile (builds backend and web images)
         run: |
           docker compose --profile app up -d --build

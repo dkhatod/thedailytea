@@ -30,7 +30,7 @@ async def test_a_preview_reads_the_papers_followed_sources_once(session: AsyncSe
     reads: list[str] = []
 
     def count(conn, cursor, statement, parameters, context, executemany) -> None:
-        if "FROM profile_sources ps" in statement and "source_runs" in statement:
+        if "FROM paper_sources ps" in statement and "source_runs" in statement:
             reads.append(statement)
 
     event.listen(engine, "before_cursor_execute", count)

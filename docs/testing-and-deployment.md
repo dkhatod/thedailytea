@@ -67,7 +67,8 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),
   `svelte-check`, Vitest, a Playwright **smoke subset**, the OpenAPI and client drift
   check (`make docs-drift`), and a **Docker build-and-boot check** (builds the images,
-  starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`. Both jobs
+  applies migrations with the explicit migrate profile, starts the stack, asserts
+  `/readyz`); `env-matrix` runs `make test-env-stripped`. Both jobs
   that run `scripts/tests` (`backend`'s owner tests and whole-suite fallback, and `land-suite`)
   install ripgrep (`ubuntu-latest` ships none and `scripts/check_search_truth.py` shells `rg`),
   and the `backend` job installs the frontend tree and Chromium before the floor because the
@@ -187,13 +188,26 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
 - **The shared cloud database is a test box, not a development database.** It
   exists only to check a change against a hosted runtime without Docker:
   optional, never required for local verification, disposable.
-- **Docker self-hosting:** `compose.yaml` builds the backend and web images,
-  runs migrations, and starts Postgres, the API, worker and web app. Follow the
-  [README](../README.md#self-host-with-docker) for the local setup. The app
-  profile currently starts its bundled Postgres even when database URLs name a
-  remote server.
-- **Migrations** run as a one-shot step before `api` and `worker` start. A
-  Postgres advisory lock guards them.
+- **Docker self-hosting:** `compose.yaml` builds the backend and web images and
+  starts Postgres, the API, worker and web app under the app profile. Apply
+  migrations first as an explicit one-shot operator step:
+
+  ```bash
+  docker compose --profile migrate run --rm migrate
+  docker compose --profile app up -d --build
+  ```
+
+  Follow the [README](../README.md#self-host-with-docker) for the local setup.
+  The app profile never starts `migrate`, but still starts its bundled Postgres
+  even when database URLs name a remote server.
+- **Migrations and readiness:** migrations run explicitly before `api` and
+  `worker` start; a Postgres advisory lock guards them. Compose's `migrate`
+  service is opt-in through the `migrate` profile, never the app profile. The
+  api health check uses `/readyz` (database plus migration head), and `web`
+  and `worker` wait for it, so an unmigrated database fails closed instead of
+  racing. Cloud setup probes connectivity without migrating. A local development
+  reset uses `scripts/reset_dev_db.py`, which refuses ambiguous/non-development
+  targets.
 - **Postgres version:** pin the major version in CI and compose. A hosted dev
   database may differ from what operators run.
 - **Pooled connections (Supabase and similar):** transaction-mode pooling (port

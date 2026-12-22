@@ -208,7 +208,7 @@ async def test_refollow_resets_stale_failure_state(
 
     # Simulate a source that failed and was then archived.
     await session.execute(
-        text("UPDATE sources SET archived_at = now() WHERE id = :i AND user_id = :u"),
+        text("UPDATE sources SET removed_at = now() WHERE id = :i AND user_id = :u"),
         {"i": first["source_id"], "u": user_id},
     )
     await session.execute(

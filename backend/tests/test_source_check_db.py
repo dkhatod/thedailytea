@@ -102,8 +102,7 @@ async def test_a_web_page_that_is_not_a_feed_is_refused_and_not_kept(
     # Removed, not deleted: the run that explains why is still on record.
     row = await session.execute(
         text(
-            "SELECT archived_at IS NOT NULL FROM sources"
-            " WHERE config->>'url' LIKE '%pages.example%'"
+            "SELECT removed_at IS NOT NULL FROM sources WHERE config->>'url' LIKE '%pages.example%'"
         )
     )
     assert row.scalar_one() is True

@@ -20,7 +20,7 @@ from app.db import Database
 from app.repositories.sources import SourceRepository
 from tests.compose_fixtures import seed_profile, seed_source
 from tests.paper_library_fixtures import client as client
-from tests.paper_library_fixtures import follow_episodes, make_paper, read_link, reader
+from tests.paper_library_fixtures import make_paper, read_link, reader
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -60,12 +60,9 @@ async def test_adding_and_removing_a_source_affects_only_the_selected_paper(
     assert await read_link(session, user_id, second, source_id) is None
 
 
-async def test_follow_episodes_open_close_and_reopen_per_paper(
+async def test_links_are_per_paper_and_refollow_restores_one_link(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """Slice B2: link opens an episode, per-paper unlink closes only that
-    paper's, retry opens none, refollow opens a new one, and account-wide
-    archive (disablement) closes nothing."""
     user_id = await reader(client, session)
     first = await make_paper(session, user_id)
     second = await make_paper(session, user_id)
@@ -85,38 +82,23 @@ async def test_follow_episodes_open_close_and_reopen_per_paper(
     assert added_first.status_code == 201, added_first.text
     source_id = uuid.UUID(added_first.json()["source_id"])
     assert (await follow(second)).status_code == 201
-    first_eps = await follow_episodes(session, user_id, first, source_id)
-    second_eps = await follow_episodes(session, user_id, second, source_id)
-    assert [is_open for _, is_open in first_eps] == [True]
-    assert [is_open for _, is_open in second_eps] == [True]
+    assert await read_link(session, user_id, first, source_id) is not None
+    assert await read_link(session, user_id, second, source_id) is not None
 
-    # A retry of the same follow opens nothing.
     assert (await follow(first)).status_code == 201
-    assert await follow_episodes(session, user_id, first, source_id) == first_eps
+    assert await read_link(session, user_id, first, source_id) is not None
 
-    # Unlink from the first paper closes only its episode.
     assert (await client.delete(f"/v1/profiles/{first}/sources/{source_id}")).status_code == 204
-    first_after = await follow_episodes(session, user_id, first, source_id)
-    assert [is_open for _, is_open in first_after] == [False]
-    assert first_after[0][0] == first_eps[0][0]
-    assert await follow_episodes(session, user_id, second, source_id) == second_eps
+    assert await read_link(session, user_id, first, source_id) is None
+    assert await read_link(session, user_id, second, source_id) is not None
 
-    # Refollow opens a new episode; the closed one is history, not rewritten.
     assert (await follow(first)).status_code == 201
-    reopened = await follow_episodes(session, user_id, first, source_id)
-    assert [is_open for _, is_open in reopened] == [False, True]
-    assert reopened[0][0] == first_eps[0][0]
-    assert reopened[1][0] != first_eps[0][0]
+    assert await read_link(session, user_id, first, source_id) is not None
+    assert await read_link(session, user_id, second, source_id) is not None
 
-    # Account-wide archive is disablement, not unlink: episodes stay open.
     assert (await client.delete(f"/v1/sources/{source_id}")).status_code == 204
-    assert [
-        is_open for _, is_open in await follow_episodes(session, user_id, first, source_id)
-    ] == [
-        False,
-        True,
-    ]
-    assert await follow_episodes(session, user_id, second, source_id) == second_eps
+    assert await read_link(session, user_id, first, source_id) is not None
+    assert await read_link(session, user_id, second, source_id) is not None
 
 
 async def test_existing_feed_is_a_new_follow_only_once_per_paper(
@@ -217,8 +199,7 @@ async def test_concurrent_identical_links_yield_one_row_and_stable_alias(
 
     This case drives the repository on its own sessions, not the app, so it
     takes no `client` — and therefore no `client` teardown. `cleanup` owns the
-    rows it commits (the link also opens a follow episode; that cascades from
-    the paper).
+    rows it commits.
     """
     import asyncio
 
@@ -240,7 +221,7 @@ async def test_concurrent_identical_links_yield_one_row_and_stable_alias(
     assert alias1 == alias2
     assert sorted([added1, added2]) == [False, True]
     count = await session.execute(
-        text("SELECT count(*) FROM profile_sources WHERE profile_id = :p"), {"p": profile}
+        text("SELECT count(*) FROM paper_sources WHERE paper_id = :p"), {"p": profile}
     )
     assert count.scalar_one() == 1
 

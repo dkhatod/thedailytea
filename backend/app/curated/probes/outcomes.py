@@ -2,7 +2,7 @@
 
 §7.3 makes "which featured items the reader opened" the measure the points system and any
 later model is checked against. `item_reads` is the record; this is the read over it, joining
-each edition's frozen `composer_plan` to the opens:
+each edition's frozen `composition_plan` to the opens:
 
     uv run python -m app.curated.probes.outcomes --user dkat
     uv run python -m app.curated.probes.outcomes --user dkat --editions 30
@@ -40,10 +40,10 @@ DEFAULT_EDITIONS = 14
 _ROWS = text(
     """
     WITH recent AS (
-        SELECT id, number, local_date, composer_plan
+        SELECT id, number, local_date, composition_plan
         FROM editions
         WHERE user_id = :user_id
-          AND composer_version LIKE 'curated/%'
+          AND composition_version LIKE 'curated/%'
         ORDER BY number DESC
         LIMIT :editions
     )
@@ -54,7 +54,7 @@ _ROWS = text(
            (
                SELECT d.value ->> 'desk_id'
                FROM jsonb_array_elements(
-                        COALESCE(r.composer_plan -> 'editorial' -> 'desks', '[]'::jsonb)
+                        COALESCE(r.composition_plan -> 'editorial' -> 'desks', '[]'::jsonb)
                     ) AS d
                WHERE (d.value -> 'features') @> jsonb_build_array(f.value ->> 'item_id')
                LIMIT 1
@@ -70,7 +70,7 @@ _ROWS = text(
            ) AS opened
     FROM recent r
     CROSS JOIN LATERAL jsonb_array_elements(
-        COALESCE(r.composer_plan -> 'editorial' -> 'features', '[]'::jsonb)
+        COALESCE(r.composition_plan -> 'editorial' -> 'features', '[]'::jsonb)
     ) WITH ORDINALITY AS f(value, ord)
     ORDER BY r.number DESC, f.ord
     """

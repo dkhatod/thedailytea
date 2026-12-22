@@ -471,11 +471,11 @@ def _fake_psycopg(monkeypatch: pytest.MonkeyPatch, executed: list[str]) -> None:
         def fetchone(self) -> Any:
             if self._text.startswith("select id, timezone"):
                 return _USER_ROW
-            return _PROFILE_ROW
+            return _PAPER_ROW
 
         def fetchall(self) -> list[Any]:
-            if self._text.startswith("select profile_id"):
-                return [_PROFILE_SOURCE_ROW]
+            if self._text.startswith("select paper_id"):
+                return [_PAPER_SOURCE_ROW]
             if self._text.startswith("select s.id"):
                 return [_SOURCE_ROW]
             if self._text.startswith("select v.id"):
@@ -508,7 +508,7 @@ _VERSION_ID = "44444444-4444-4444-4444-444444444444"
 _FETCHED = dt.datetime(2026, 12, 17, 12, 30, tzinfo=dt.UTC)
 #: The four identity columns the freeze reads from `users`; no credential among them.
 _USER_ROW = (_USER_ID, "UTC", "user", None)
-_PROFILE_ROW = (_PROFILE_ID, _USER_ID, "My paper", {}, {})
+_PAPER_ROW = (_PROFILE_ID, _USER_ID, "My paper", {})
 _SOURCE_ROW = (
     _SOURCE_ID,
     _USER_ID,
@@ -517,13 +517,11 @@ _SOURCE_ROW = (
     {},
     ["news"],
     True,
-    False,
-    None,
     None,
     None,
     "hash",
 )
-_PROFILE_SOURCE_ROW = (_PROFILE_ID, _SOURCE_ID, None, 1, False, _USER_ID, None, None)
+_PAPER_SOURCE_ROW = (_PROFILE_ID, _SOURCE_ID, None, 1, False, _USER_ID, None, None)
 _ITEM_ROW = (_ITEM_ID, _SOURCE_ID, "ext-1", _FETCHED, _USER_ID)
 _VERSION_ROW = (
     _VERSION_ID,

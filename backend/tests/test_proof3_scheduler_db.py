@@ -98,7 +98,7 @@ async def _jobs(session: AsyncSession, paper: uuid.UUID, kind: str | None = None
 
 async def _next(session: AsyncSession, paper: uuid.UUID) -> datetime | None:
     return await session.scalar(
-        text("SELECT next_compose_at FROM profiles WHERE id = :p"), {"p": paper}
+        text("SELECT next_compose_at FROM papers WHERE id = :p"), {"p": paper}
     )
 
 
@@ -106,7 +106,7 @@ async def _editions(session: AsyncSession, paper: uuid.UUID) -> list[dict]:
     rows = await session.execute(
         text(
             "SELECT number, local_date, composed_at, trigger FROM editions"
-            " WHERE profile_id = :p ORDER BY number"
+            " WHERE paper_id = :p ORDER BY number"
         ),
         {"p": paper},
     )
@@ -236,7 +236,7 @@ async def test_midnight_slot_23_59_dates_late_catchup_and_manual_editions(
             next_compose_at=datetime(2026, 10, 20, 11, 0, tzinfo=UTC),
             item_time=late_compose - timedelta(minutes=30),
         )
-        user_id = await s.scalar(text("SELECT user_id FROM profiles WHERE id = :p"), {"p": manual})
+        user_id = await s.scalar(text("SELECT user_id FROM papers WHERE id = :p"), {"p": manual})
         await enqueue_compose(
             s, user_id=user_id, profile_id=manual, slot="manual", now=late_compose
         )
@@ -283,7 +283,7 @@ async def test_crash_after_commit_before_finish_replays_the_prior_edition(
             next_compose_at=datetime(2026, 10, 20, 11, 0, tzinfo=UTC),
             item_time=slot - timedelta(hours=1),
         )
-        user_id = await s.scalar(text("SELECT user_id FROM profiles WHERE id = :p"), {"p": paper})
+        user_id = await s.scalar(text("SELECT user_id FROM papers WHERE id = :p"), {"p": paper})
         job_id = await enqueue(
             s,
             kind=COMPOSE,
@@ -315,7 +315,7 @@ async def test_crash_after_commit_before_finish_replays_the_prior_edition(
     assert state == "running"
     async with database.session_factory() as s:
         await s.execute(
-            text("UPDATE profiles SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
+            text("UPDATE papers SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
             {"s": json.dumps({**NY, "timezone": "Asia/Tokyo"}), "p": paper},
         )
         await s.commit()
@@ -362,7 +362,7 @@ async def test_publication_retry_keeps_first_facts_across_clock_zone_and_trigger
     await session.commit()
     first_rows = await _editions(session, paper)
     await session.execute(
-        text("UPDATE profiles SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
+        text("UPDATE papers SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
         {"s": json.dumps({**NY, "timezone": "Asia/Tokyo"}), "p": paper},
     )
     second = await ComposeService(session).compose(

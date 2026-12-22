@@ -31,8 +31,7 @@ _SAVE_SQL = """
         pages = EXCLUDED.pages,
         text_size_px = EXCLUDED.text_size_px,
         turn = EXCLUDED.turn,
-        motion = EXCLUDED.motion,
-        updated_at = now()
+        motion = EXCLUDED.motion
 """
 
 

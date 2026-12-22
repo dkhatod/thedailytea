@@ -62,7 +62,7 @@ async def test_default_paper_is_scheduled_in_the_users_timezone(
     )
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
-    row = await session.execute(text("SELECT schedule FROM profiles WHERE id = :p"), {"p": paper})
+    row = await session.execute(text("SELECT schedule FROM papers WHERE id = :p"), {"p": paper})
     schedule = row.scalar_one()
     assert schedule["timezone"] == "Asia/Tokyo"
     assert schedule["days"] == [1, 2, 3, 4, 5]

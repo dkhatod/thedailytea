@@ -17,10 +17,10 @@ import uuid
 from collections.abc import AsyncIterator
 
 import pytest
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
+from app.services.account_erase import erase_owned_rows
 from tests.support import app_settings, sweep_users
 
 
@@ -57,17 +57,9 @@ async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
 
 
 async def sweep_user_rows(session: AsyncSession, ids: list[uuid.UUID]) -> None:
-    """Delete durable rows first, then the shared FK-ordered sweep."""
     if not ids:
         return
-    for table in ("edition_cuts", "edition_items"):
-        await session.execute(text(f"DELETE FROM {table} WHERE user_id = ANY(:ids)"), {"ids": ids})  # noqa: S608
-    for statement in (
-        "DELETE FROM editions WHERE user_id = ANY(:ids)",
-        "DELETE FROM jobs WHERE user_id = ANY(:ids)",
-    ):
-        await session.execute(text(statement), {"ids": ids})
-    await sweep_users(session, ids)
+    await erase_owned_rows(session, user_ids=ids)
     await session.commit()
 
 

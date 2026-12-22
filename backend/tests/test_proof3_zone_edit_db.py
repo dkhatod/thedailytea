@@ -55,7 +55,7 @@ async def _paper_for_user(
     async with database.session_factory() as s:
         paper = await s.scalar(
             text(
-                "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+                "INSERT INTO papers (user_id, name, schedule, next_compose_at)"
                 " VALUES (:u, 'Paper', CAST(:s AS jsonb), :n) RETURNING id"
             ),
             {"u": user_id, "s": json.dumps(schedule), "n": next_compose_at},
@@ -67,7 +67,7 @@ async def _paper_for_user(
 async def _user_id(database: Database, paper: str) -> uuid.UUID:
     async with database.session_factory() as s:
         return (
-            await s.execute(text("SELECT user_id FROM profiles WHERE id = :p"), {"p": paper})
+            await s.execute(text("SELECT user_id FROM papers WHERE id = :p"), {"p": paper})
         ).scalar_one()
 
 
@@ -77,8 +77,7 @@ async def _set_schedule(
     async with database.session_factory() as s:
         await s.execute(
             text(
-                "UPDATE profiles SET schedule = CAST(:s AS jsonb), next_compose_at = :n"
-                " WHERE id = :p"
+                "UPDATE papers SET schedule = CAST(:s AS jsonb), next_compose_at = :n WHERE id = :p"
             ),
             {"s": json.dumps(schedule), "n": next_compose_at, "p": paper},
         )
@@ -133,11 +132,13 @@ async def _insert_old_edition(database: Database, paper: str, *, local_date: dat
     async with database.session_factory() as s:
         edition = await s.scalar(
             text(
-                "INSERT INTO editions (profile_id, number, local_date, composed_at, trigger,"
-                " status, frozen_layout, frozen_sources, composer_version, cut_window_count,"
-                " cut_seen_count, user_id)"
-                " VALUES (:p, 1, :d, :at, 'schedule', 'ready', CAST('{}' AS jsonb),"
-                " CAST('{}' AS jsonb), 'curated/13', 0, 0, :u) RETURNING id"
+                "INSERT INTO editions (paper_id, number, local_date, composed_at, trigger,"
+                " style_snapshot, source_snapshot, composition_plan, composition_version,"
+                " plan_schema_version, renderer_version, artifact_manifest, page_count,"
+                " cut_window_count, cut_seen_count, user_id)"
+                " VALUES (:p, 1, :d, :at, 'schedule', CAST('{}' AS jsonb),"
+                " CAST('{}' AS jsonb), CAST('{}' AS jsonb), 'curated/13', 13,"
+                " 'page-plan/13', CAST('{}' AS jsonb), 1, 0, 0, :u) RETURNING id"
             ),
             {
                 "p": paper,
@@ -163,9 +164,7 @@ async def test_zone_edit_preserves_old_edition_supersedes_pending_pair_and_leave
         old_edition = await _insert_old_edition(database, paper, local_date=date(2026, 10, 12))
         async with database.session_factory() as s:
             await schedule_due(s, now=now, policy=DEFAULT_POLICY)
-            user_id = await s.scalar(
-                text("SELECT user_id FROM profiles WHERE id = :p"), {"p": paper}
-            )
+            user_id = await s.scalar(text("SELECT user_id FROM papers WHERE id = :p"), {"p": paper})
             manual_id = await enqueue_compose(
                 s, user_id=user_id, profile_id=uuid.UUID(paper), slot="manual", now=now
             )
@@ -179,7 +178,7 @@ async def test_zone_edit_preserves_old_edition_supersedes_pending_pair_and_leave
         schedule_row = (
             (
                 await s.execute(
-                    text("SELECT schedule, next_compose_at FROM profiles WHERE id = :p"),
+                    text("SELECT schedule, next_compose_at FROM papers WHERE id = :p"),
                     {"p": paper},
                 )
             )
@@ -253,7 +252,7 @@ async def test_zone_edit_pins_running_scheduled_job_to_old_slot_and_zone(
                 await s.execute(
                     text(
                         "SELECT local_date, trigger, composed_at, number FROM editions"
-                        " WHERE profile_id = :p ORDER BY number"
+                        " WHERE paper_id = :p ORDER BY number"
                     ),
                     {"p": paper},
                 )

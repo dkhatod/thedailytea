@@ -1,9 +1,8 @@
 """Edition reads: the compose loads and the API list (docs/data-model.md invariants).
 
 `EditionReadRepo` is the compose loads (whose `FOR UPDATE` and `DISTINCT ON`
-read best as raw SQL) and the API list query. The compose's writes live in
-`app.repositories.edition_writes`, re-exported here so every existing import
-(`from app.repositories.editions import EditionWriteRepo`) keeps working.
+read best as raw SQL) and the API list query; writes live in
+`app.repositories.edition_writes`, re-exported here for existing imports.
 
 Nothing here commits: the caller owns the transaction. Every read is scoped by
 `user_id`; another user's row is simply not found (404, never 403).
@@ -36,7 +35,7 @@ __all__ = [
 ]
 
 
-_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
+_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM papers WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 
 
@@ -75,7 +74,7 @@ class EditionReadRepo:
     async def next_edition_number(self, profile_id: uuid.UUID) -> int:
         """The next sequential edition number (rule E: never reused)."""
         number = await self._session.scalar(
-            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE profile_id = :p"),
+            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE paper_id = :p"),
             {"p": profile_id},
         )
         return int(number)
@@ -84,11 +83,12 @@ class EditionReadRepo:
         rows = await self._session.execute(
             text(
                 "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
-                " ps.desk, ps.treatment, st.next_fetch_at"
-                " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
-                " LEFT JOIN source_state st ON st.source_id = ps.source_id"
-                " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
-                "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
+                " ps.section_key AS desk, ps.treatment, st.next_fetch_at"
+                " FROM paper_sources ps JOIN sources s ON s.id = ps.source_id"
+                " LEFT JOIN source_state st"
+                "   ON st.source_id = ps.source_id AND st.user_id = ps.user_id"
+                " WHERE ps.paper_id = :p AND ps.user_id = :u AND s.user_id = :u"
+                "   AND s.enabled AND s.removed_at IS NULL AND NOT ps.muted"
                 " ORDER BY ps.alias"
             ),
             {"p": profile_id, "u": user_id},
@@ -139,7 +139,7 @@ class EditionReadRepo:
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
-                " JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p"
+                " JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p"
                 " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
                 " ORDER BY i.id, v.revision DESC"
             ),

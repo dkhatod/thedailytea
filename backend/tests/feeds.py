@@ -16,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.fetch import build_client
+from app.services.account_erase import erase_owned_rows
 from tests.support import TEST_PASSWORD
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -83,34 +84,12 @@ class FakeWeb:
         return build_client(inner=httpx.MockTransport(self.handler), resolver=self.resolve)
 
 
-# Child tables first: the user-scoped foreign keys are RESTRICT.
-OWNED_TABLES = (
-    "connection_states",
-    "connections",
-    "jobs",
-    "profile_item_seen",
-    "edition_cuts",
-    "edition_items",
-    "editions",
-    "item_versions",
-    "items",
-    "source_runs",
-    "profile_sources",
-    "profiles",
-    "sources",
-    "sessions",
-)
-
-
 async def purge(session: AsyncSession, username: str) -> None:
     row = await session.execute(text("SELECT id FROM users WHERE username = :u"), {"u": username})
     uid = row.scalar_one_or_none()
     if uid is None:
         return
-    for table in OWNED_TABLES:
-        sql = f"DELETE FROM {table} WHERE user_id = :id"  # noqa: S608 - fixed table names
-        await session.execute(text(sql), {"id": uid})
-    await session.execute(text("DELETE FROM users WHERE id = :id"), {"id": uid})
+    await erase_owned_rows(session, user_ids=[uid])
 
 
 async def sign_up(api: httpx.AsyncClient, users: list[str]) -> uuid.UUID:

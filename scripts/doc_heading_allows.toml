@@ -271,3 +271,83 @@ doc = "docs/README.md"
 heading = "Architecture decision records"
 why = """the ADR directory and decision log were removed by the 21 Dec owner directive; the task map no
   longer has an ADR section."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "2. Identity and instance"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "Connected accounts (ADR-0118; migration 000000000022)"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "4. Sources and the pool"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "5. Editions"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "6. Seen-once"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "7. Instance-level"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "8. Invariants"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "9. Reading marks and the notebook"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "9.1 Marks (built)"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "9.2 The notebook (schema, API and product UI built)"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "9.3 Notebook appearance (ADR-0026; migration 000000000013)"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "3.1 Identity"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "3.3 Sources and the pool"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "3.5 Instance-level"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "3.6 Reading and writing"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "3.7 Ungrouped tables"
+why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""

@@ -32,9 +32,15 @@ with Path('.env').open('x') as f:
 PYSETUP
 ```
 
+Apply migrations explicitly, then start the app profile:
+
 ```bash
+docker compose --profile migrate run --rm --build migrate
 docker compose --profile app up -d --build
 ```
+
+The app profile never starts `migrate`; its API readiness check waits for the
+migrated schema before web and worker start.
 
 On Linux, the notebook directory must be writable by container user 10001.
 Create `harness-local/vault` and give that user access before starting if you
@@ -62,6 +68,7 @@ To update, back up your data, pull the new code and rebuild:
 
 ```bash
 git pull
+docker compose --profile migrate run --rm --build migrate
 docker compose --profile app up -d --build
 ```
 
