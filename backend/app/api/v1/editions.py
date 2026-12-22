@@ -3,7 +3,7 @@
 - `POST /v1/profiles/{id}/editions` enqueues a compose: 202 with a `job_id`,
   200 with the same id while one is already active (idempotent).
 - `GET /v1/jobs/{job_id}` — `{status, error}` for the caller's own jobs.
-- Edition reads are immutable: long-lived `private` cache + ETag.
+- Detail revalidates (60s); cuts and plans keep long-lived private cache + ETag.
 - Repo scoping: another user's profile, edition or job is 404, never 403.
 """
 
@@ -270,7 +270,7 @@ async def get_edition(
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
     drop = {"items": {"__all__": LEGACY_ROW_FIELDS}}
-    return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
+    return await etag_body(request, body.model_dump(mode="json", exclude=drop), _LIST_CACHE)
 
 
 @router.get("/editions/{edition_id}/cuts")

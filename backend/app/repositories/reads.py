@@ -1,17 +1,9 @@
 """Read state, scoped to the reader (ADR-0014, ADR-0096 amendment 1 §2-§4).
 
-One row per (reader, edition, item) holds every act the reader did with one printed piece: the
-open, the deepest point reached, a page seen unopened, a quick leave and a dismissal. Every act is
-one monotonic merge into that row — first-write for the instants (`COALESCE`) and a maximum for
-depth (`GREATEST`) — so a duplicate, a retry or an out-of-order write can never corrupt the
-memory, and the server keeps no counter.
-
-Marking uses `INSERT … SELECT` over `edition_items`, in the same statement that reports whether the
-item is on the reader's edition: the check and the write are one statement, so there is no gap for
-a race to sit in, and another reader's edition inserts nothing and answers 404.
-
-What the state says back, and the clears that fence an in-flight act out, are
-`app.repositories.read_state`, which this class inherits.
+Every act is one monotonic merge into (reader, edition, item), scoped through
+`edition_items` (foreign edition 404). An act locks the reader row `FOR SHARE` and
+checks both clearing generations (missing is 0); a forget locks it `FOR UPDATE`, so a
+delayed old-generation write cannot resurrect cleared history.
 """
 
 from __future__ import annotations
@@ -21,6 +13,7 @@ import uuid
 from sqlalchemy import text
 
 from app.repositories.read_state import ReadStateRepository
+from app.repositories.reader_lock import lock_reader_shared
 
 #: One act on one printed piece, as the record stores it. `depth_bp=None` states no depth.
 _RECORD = text(
@@ -59,7 +52,23 @@ _RECORD = text(
 )
 
 
+_EDITION_PAPER = text("SELECT paper_id FROM editions WHERE id = :edition_id AND user_id = :user_id")
+
+_ON_EDITION = text(
+    "SELECT EXISTS (SELECT 1 FROM edition_items ei"
+    " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = ei.user_id"
+    " WHERE ei.edition_id = :edition_id AND ei.user_id = :user_id AND v.item_id = :item_id)"
+)
+
+
 class ReadRepository(ReadStateRepository):
+    async def _item_on_edition(self, edition_id: uuid.UUID, item_id: uuid.UUID) -> bool:
+        value = await self._session.scalar(
+            _ON_EDITION,
+            {"user_id": self._user_id, "edition_id": edition_id, "item_id": item_id},
+        )
+        return bool(value)
+
     async def record(
         self,
         edition_id: uuid.UUID,
@@ -73,34 +82,23 @@ class ReadRepository(ReadStateRepository):
         generation: int | None = None,
         paper_generation: int | None = None,
     ) -> bool:
-        """Store one act on one printed piece; answer whether the item is on this reader's edition.
+        """Store one act; answer whether it is on this reader's edition.
 
-        One statement does all of it, so there is no read-then-write gap. `False` means the item
-        is not on the reader's edition, which is the route's 404. A depth-only write for an item
-        that *is* on the edition is dropped and still answers `True`: the request was valid, the
-        act had nothing to extend yet.
-
-        A write presenting a stale `generation` (issued before a forget
-        bumped the counter) is dropped here and still answers whether the
-        item is on the edition: cleared evidence is never recreated by an
-        in-flight write, and the 404 rule for foreign editions is unchanged.
-        Writes presenting no generation are outside the fence, as before.
+        Missing is 0; a stale write drops its act and still answers whether the item is.
         """
-        if generation is not None or paper_generation is not None:
-            stale = generation is not None and generation != await self.generation()
-            if not stale and paper_generation is not None:
-                profile_id = await self._session.scalar(
-                    text(
-                        "SELECT paper_id FROM editions"
-                        " WHERE id = :edition_id AND user_id = :user_id"
-                    ),
-                    {"edition_id": edition_id, "user_id": self._user_id},
-                )
-                if profile_id is None:
-                    return False
-                stale = paper_generation != await self.generation(f"paper:{profile_id}")
-            if stale:
-                return await self.edition_exists(edition_id)
+        await lock_reader_shared(self._session, user_id=self._user_id)
+        presented = 0 if generation is None else generation
+        paper_presented = 0 if paper_generation is None else paper_generation
+        if presented != await self.generation():
+            return await self._item_on_edition(edition_id, item_id)
+        profile_id = await self._session.scalar(
+            _EDITION_PAPER,
+            {"edition_id": edition_id, "user_id": self._user_id},
+        )
+        if profile_id is None:
+            return False
+        if paper_presented != await self.generation(f"paper:{profile_id}"):
+            return await self._item_on_edition(edition_id, item_id)
         result = await self._session.execute(
             _RECORD,
             {

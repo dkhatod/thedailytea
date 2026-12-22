@@ -1,10 +1,8 @@
 """What a reader's read rows say back, and the clears that remove them (ADR-0014).
 
-The state side of `app.repositories.reads`: whether the edition exists for this
-reader (a foreign one is not found — 404, never 403), the opens one paper
-lists, and the two clears — one mark, or every reading — with the clearing
-generation that fences an in-flight act out. `ReadRepository` inherits this and
-adds the one monotonic merge that writes the state.
+The state side of `app.repositories.reads`: ownership (foreign is 404, never
+403), the opens one paper lists, and the clears with the generation that fences
+an in-flight act out. `ReadRepository` inherits this and adds the act write.
 """
 
 from __future__ import annotations
@@ -14,6 +12,7 @@ import uuid
 from sqlalchemy import text
 
 from app.repositories.base import BaseRepository
+from app.repositories.reader_lock import lock_reader_exclusive
 
 #: `Forget what I opened` clears reads, passes *and* depth. A row left with no fact goes, so the
 #: statement never writes a row the record would refuse; a page seen and a dismissal are the
@@ -101,6 +100,7 @@ class ReadStateRepository(BaseRepository):
         The empty rows go before the update, not after: a row whose only act was an open has no
         fact left once the reading is cleared, and `item_reads_act_check` would refuse to keep it.
         """
+        await lock_reader_exclusive(self._session, user_id=self._user_id)
         await self._session.execute(_FORGET_EMPTY, {"user_id": self._user_id})
         await self._session.execute(_FORGET_READING, {"user_id": self._user_id})
         # Same transaction: any act write still carrying the pre-forget

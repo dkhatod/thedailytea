@@ -107,14 +107,15 @@ async def test_conditional_detail_answers_304_with_no_body(
     etag = first.headers["etag"]
     assert etag.startswith('W/"') and etag.endswith('"'), "a weak ETag shared across codings"
     assert "private" in first.headers["cache-control"]
-    assert "immutable" in first.headers["cache-control"]
+    assert "immutable" not in first.headers["cache-control"]
+    assert "max-age=60" in first.headers["cache-control"]
     assert "accept-encoding" in first.headers.get("vary", "").lower()
 
     second = await client.get(f"/v1/editions/{edition_id}", headers={"if-none-match": etag})
     assert second.status_code == 304, second.text
     assert second.content == b"", "a 304 carries no body"
     assert second.headers["etag"] == etag
-    assert "immutable" in second.headers["cache-control"]
+    assert "immutable" not in second.headers["cache-control"]
     assert "accept-encoding" in second.headers.get("vary", "").lower()
 
     # A strong form of the same opaque tag matches too (If-None-Match compares weakly).

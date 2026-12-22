@@ -1,10 +1,8 @@
 """Marks in the margin, captured by the reader who made them (ADR-0014).
 
 `create` is idempotent on the range: marking the same words twice returns the
-mark that already exists rather than a second copy, which is what a reader
-selection that fires twice should do. A second *comment* on that range is not a
-second selection, though, so it joins the first (separated by a blank line)
-instead of being dropped.
+existing mark, and a second comment on that range joins the first separated by a
+blank line instead of being dropped.
 
 The stored mark — its row shape, its range rule and the list/edit/delete — is
 `app.repositories.highlight_marks`, which `HighlightRepository` inherits.
@@ -75,21 +73,22 @@ class HighlightRepository(HighlightMarks):
     ) -> tuple[Highlight, bool]:
         """The mark, and whether this call made it.
 
-        Capture verifies what it promises (slice E): the range must name
-        text this version actually has (E3), a claimed origin edition must
-        actually have printed this version (E2), and title/url/source-name
-        are snapshotted now so the kept excerpt outlives the version row.
+        Capture verifies the range, the origin edition (foreign is 404, owned but
+        unprinted is 422) and snapshots title/url/source-name now.
         """
         version = await ItemVersionRead(self._session, user_id=self.user_id).get(item_version_id)
         verify_range(version.payload, block_index, start_offset, end_offset, quote)
         origin_edition_id: uuid.UUID | None = None
         if edition_id is not None:
-            included = await self._session.scalar(
+            state = await self._session.scalar(
                 text(
-                    "SELECT 1 FROM edition_items ei"
-                    " JOIN editions e ON e.id = ei.edition_id AND e.user_id = ei.user_id"
-                    " WHERE ei.user_id = :user_id AND ei.edition_id = :edition_id"
-                    " AND ei.item_version_id = :item_version_id"
+                    "SELECT CASE"
+                    " WHEN NOT EXISTS (SELECT 1 FROM editions"
+                    "  WHERE id = :edition_id AND user_id = :user_id) THEN 0"
+                    " WHEN EXISTS (SELECT 1 FROM edition_items"
+                    "  WHERE user_id = :user_id AND edition_id = :edition_id"
+                    "  AND item_version_id = :item_version_id) THEN 2"
+                    " ELSE 1 END"
                 ),
                 {
                     "user_id": self._user_id,
@@ -97,8 +96,8 @@ class HighlightRepository(HighlightMarks):
                     "item_version_id": item_version_id,
                 },
             )
-            if included is None:
-                raise HighlightOriginError()
+            if state != 2:
+                raise HighlightNotFound() if state == 0 else HighlightOriginError()
             origin_edition_id = edition_id
         snapshot = await self._session.execute(
             text(

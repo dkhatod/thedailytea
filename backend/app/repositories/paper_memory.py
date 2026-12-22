@@ -1,8 +1,7 @@
 """The Memory row's two counts and one delete, by paper (ADR-0096 §4).
 
-Nothing here reads an item's text. Every statement takes the reader's user id,
-and Forget can only reach opens on editions this reader owns in this paper. A
-dismissal is the reader's own act, so it survives Forget (ADR-0096 amendment 1).
+Every statement takes the reader's user id, and Forget reaches only this
+reader's opens in this paper; a dismissal is the reader's own act and survives.
 """
 
 from __future__ import annotations
@@ -14,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.base import BaseRepository, rowcount
+from app.repositories.reader_lock import lock_reader_exclusive
 
 #: The Memory row counts the paper's recent editions, not its whole history.
 RECENT_EDITIONS = 14
@@ -80,11 +80,10 @@ class PaperMemoryRepository(BaseRepository):
     async def forget(self, *, profile_id: uuid.UUID) -> int:
         """Clear this reader's opens in this paper; keep dismissals and print history.
 
-        Bumps this paper's clearing generation in the same transaction
-        (slice D): in-flight writes issued before this forget for this
-        paper cannot recreate what was just cleared, and other papers'
-        in-flight acts are untouched (their scopes did not move).
+        Bumps this paper's clearing generation in the same transaction, so an
+        in-flight write issued before it cannot recreate what was cleared.
         """
+        await lock_reader_exclusive(self.session, user_id=self.user_id)
         params = {"user_id": self.user_id, "paper_id": profile_id}
         emptied = rowcount(await self.session.execute(_FORGET_EMPTY, params))
         cleared = rowcount(await self.session.execute(_FORGET_READING, params))
