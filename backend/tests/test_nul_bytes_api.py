@@ -475,7 +475,9 @@ async def test_a_signup_email_field_is_refused_and_creates_no_user(
         assert refused.status_code == 422, refused.text
         body = refused.json()
         assert body["code"] == "validation_error"
-        assert body["errors"] == [{"field": "email", "code": "extra_forbidden"}]
+        assert body["errors"] == [
+            {"field": "email", "code": "extra_forbidden", "pointer": "/email"}
+        ]
     assert (
         await session.scalar(
             text("SELECT count(*) FROM users WHERE username = :u"), {"u": username}
