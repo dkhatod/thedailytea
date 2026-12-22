@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1240,
-  "inline": 1612,
-  "total": 2852
+  "shared": 1242,
+  "inline": 1613,
+  "total": 2855
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 47,
+   "consumers": 49,
    "lines": 227
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 21,
+   "consumers": 22,
    "lines": 82
   },
   {
@@ -424,7 +424,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 31,
+   "consumers": 32,
    "lines": 5
   },
   {
@@ -464,7 +464,7 @@
    "symbol": "get_settings",
    "area": "backend/api",
    "purpose": "",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 2
   },
   {
@@ -476,6 +476,16 @@
    "purpose": "One item row, as the reader receives it.",
    "consumers": 4,
    "lines": 55
+  },
+  {
+   "name": "AddSourceResponse",
+   "kind": "class",
+   "path": "backend/app/api/v1/source_shapes.py",
+   "symbol": "AddSourceResponse",
+   "area": "backend/api",
+   "purpose": "A source that was just followed, by any of the three add routes.",
+   "consumers": 2,
+   "lines": 22
   },
   {
    "name": "client_address",
@@ -504,7 +514,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 5
   },
   {
@@ -1188,6 +1198,16 @@
    "lines": 12
   },
   {
+   "name": "SuggestedSourcesError",
+   "kind": "class",
+   "path": "backend/app/core/suggested_sources.py",
+   "symbol": "SuggestedSourcesError",
+   "area": "backend/core",
+   "purpose": "A catalog file is unreadable or structurally invalid; safe to log.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "Tally",
    "kind": "class",
    "path": "backend/app/core/paywall.py",
@@ -1286,6 +1306,16 @@
    "purpose": "False only for an item whose own time axis is well past.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "load_suggested_sources",
+   "kind": "function",
+   "path": "backend/app/core/suggested_sources.py",
+   "symbol": "load_suggested_sources",
+   "area": "backend/core",
+   "purpose": "The active catalog: the operator file when set, else the bundled file.",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "new_pkce",
@@ -1416,6 +1446,16 @@
    "purpose": "The rows, read once per process.",
    "consumers": 2,
    "lines": 41
+  },
+  {
+   "name": "validate_config",
+   "kind": "function",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "validate_config",
+   "area": "backend/core",
+   "purpose": "Schema errors for `document`, as `{field, code}`, in a stable order.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "validate_create",
@@ -8578,16 +8618,6 @@
    "lines": 2
   },
   {
-   "name": "StarterSource",
-   "kind": "class",
-   "path": "backend/app/onboarding/catalog.py",
-   "symbol": "StarterSource",
-   "area": "backend/onboarding",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 11
-  },
-  {
    "name": "ErrorRegistry",
    "kind": "class",
    "path": "backend/app/platform/errors/spec.py",
@@ -8674,7 +8704,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 7
   },
   {
@@ -8874,7 +8904,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 24,
+   "consumers": 23,
    "lines": 14
   },
   {
@@ -8884,8 +8914,8 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
-   "lines": 467
+   "consumers": 13,
+   "lines": 456
   },
   {
    "name": "rowcount",
@@ -8908,6 +8938,16 @@
    "lines": 32
   },
   {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 105
+  },
+  {
    "name": "EditionReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -8926,16 +8966,6 @@
    "purpose": "",
    "consumers": 10,
    "lines": 203
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 105
   },
   {
    "name": "Profile",
@@ -9148,16 +9178,6 @@
    "lines": 50
   },
   {
-   "name": "LibraryRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/library.py",
-   "symbol": "LibraryRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 108
-  },
-  {
    "name": "ProfileDeskRepository",
    "kind": "class",
    "path": "backend/app/repositories/profile_desks.py",
@@ -9206,6 +9226,16 @@
    "purpose": "The plugin id of each of this reader's sources.",
    "consumers": 2,
    "lines": 12
+  },
+  {
+   "name": "list_loaded",
+   "kind": "function",
+   "path": "backend/app/repositories/plugins.py",
+   "symbol": "list_loaded",
+   "area": "backend/repositories",
+   "purpose": "Every loaded plugin, as the catalog route returns it.",
+   "consumers": 2,
+   "lines": 27
   },
   {
    "name": "EditionSummary",
@@ -9444,18 +9474,8 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 9
-  },
-  {
-   "name": "resolve_now",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "resolve_now",
-   "area": "backend/services",
-   "purpose": "The caller's captured instant, or the system clock when none was passed.",
-   "consumers": 8,
-   "lines": 3
   },
   {
    "name": "erase_owned_rows",
@@ -9476,6 +9496,16 @@
    "purpose": "Ingest every enabled, unmuted source linked to the paper.",
    "consumers": 7,
    "lines": 45
+  },
+  {
+   "name": "resolve_now",
+   "kind": "function",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
+   "area": "backend/services",
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
+   "consumers": 7,
+   "lines": 3
   },
   {
    "name": "CutoutStore",
@@ -9658,6 +9688,16 @@
    "lines": 20
   },
   {
+   "name": "FollowResult",
+   "kind": "class",
+   "path": "backend/app/services/sources.py",
+   "symbol": "FollowResult",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 13
+  },
+  {
    "name": "HeaderBudget",
    "kind": "class",
    "path": "backend/app/services/picture_headers.py",
@@ -9716,6 +9756,16 @@
    "purpose": "State the picture's subject, when the run may spend one pass and the model is here.",
    "consumers": 3,
    "lines": 14
+  },
+  {
+   "name": "add_configured",
+   "kind": "function",
+   "path": "backend/app/services/sources.py",
+   "symbol": "add_configured",
+   "area": "backend/services",
+   "purpose": "Follow a plugin source whose identity lives in its config document.",
+   "consumers": 3,
+   "lines": 54
   },
   {
    "name": "cheap_passes",
@@ -9888,16 +9938,6 @@
    "lines": 28
   },
   {
-   "name": "FollowResult",
-   "kind": "class",
-   "path": "backend/app/services/sources.py",
-   "symbol": "FollowResult",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "HostContext",
    "kind": "class",
    "path": "backend/app/services/ingest_context.py",
@@ -10028,26 +10068,6 @@
    "lines": 69
   },
   {
-   "name": "add_configured",
-   "kind": "function",
-   "path": "backend/app/services/sources.py",
-   "symbol": "add_configured",
-   "area": "backend/services",
-   "purpose": "Follow a plugin source whose identity lives in its config document.",
-   "consumers": 2,
-   "lines": 54
-  },
-  {
-   "name": "add_substack",
-   "kind": "function",
-   "path": "backend/app/services/sources.py",
-   "symbol": "add_substack",
-   "area": "backend/services",
-   "purpose": "Follow a Substack in a paper (the default paper when none is given).",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
    "name": "admit_peak",
    "kind": "function",
    "path": "backend/app/services/picture_admission.py",
@@ -10136,6 +10156,16 @@
    "purpose": "Rooms open desks (opt-in ones too), hides leave them out, positions order them.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "ensure_first_paper",
+   "kind": "function",
+   "path": "backend/app/services/onboarding_prepare.py",
+   "symbol": "ensure_first_paper",
+   "area": "backend/services",
+   "purpose": "The paper onboarding works on; creates it once and never links sources.",
+   "consumers": 2,
+   "lines": 24
   },
   {
    "name": "etag_for",
@@ -10256,16 +10286,6 @@
    "purpose": "Canonical JSON bytes: sorted keys, compact separators, UTF-8.",
    "consumers": 2,
    "lines": 9
-  },
-  {
-   "name": "kind_tags",
-   "kind": "function",
-   "path": "backend/app/services/sources.py",
-   "symbol": "kind_tags",
-   "area": "backend/services",
-   "purpose": "The item kinds a plugin emits, as tags a section can route by.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "list_paper_sources",
@@ -10508,16 +10528,6 @@
    "lines": 13
   },
   {
-   "name": "starter_catalog",
-   "kind": "function",
-   "path": "backend/app/services/onboarding_setup.py",
-   "symbol": "starter_catalog",
-   "area": "backend/services",
-   "purpose": "Return the immutable catalog entries used for the onboarding preview.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "store_batch",
    "kind": "function",
    "path": "backend/app/services/ingest_store.py",
@@ -10546,6 +10556,16 @@
    "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "verify_new_source",
+   "kind": "function",
+   "path": "backend/app/services/sources.py",
+   "symbol": "verify_new_source",
+   "area": "backend/services",
+   "purpose": "Check a just-added source by fetching it once, through the worker.",
+   "consumers": 2,
+   "lines": 61
   },
   {
    "name": "wait_for_sources",
@@ -10795,7 +10815,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 3,
-   "lines": 1232
+   "lines": 1230
   },
   {
    "name": "PlacedSheet",
