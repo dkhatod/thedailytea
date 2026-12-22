@@ -115,7 +115,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 691,
+      "lines": 700,
       "callers": {
         "make": [
           "check-comments",
@@ -124,7 +124,8 @@
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_check_comments.py"
+          "scripts/tests/test_check_comments.py",
+          "scripts/tests/test_land_check.py"
         ],
         "docs": [],
         "ci": []
@@ -1857,7 +1858,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 692,
+      "lines": 682,
       "callers": {
         "make": [
           "land-check",
@@ -1928,7 +1929,7 @@
     "land_floor": {
       "role": "library",
       "owner": "landing",
-      "lines": 78,
+      "lines": 79,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2036,7 +2037,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 623,
+      "lines": 652,
       "callers": {
         "make": [],
         "scripts": [
@@ -3837,6 +3838,7 @@
       "lines": 146,
       "callers": {
         "make": [
+          "land-check",
           "verify-static-changed"
         ],
         "scripts": [
