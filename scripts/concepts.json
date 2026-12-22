@@ -24,7 +24,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 37,
+   "consumers": 38,
    "lines": 280
   },
   {
@@ -328,16 +328,6 @@
    "lines": 17
   },
   {
-   "name": "require_same_origin",
-   "kind": "function",
-   "path": "backend/app/api/deps.py",
-   "symbol": "require_same_origin",
-   "area": "backend/api",
-   "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 31,
-   "lines": 27
-  },
-  {
    "name": "get_session",
    "kind": "function",
    "path": "backend/app/api/deps.py",
@@ -346,6 +336,16 @@
    "purpose": "One session per request.",
    "consumers": 30,
    "lines": 5
+  },
+  {
+   "name": "require_same_origin",
+   "kind": "function",
+   "path": "backend/app/api/deps.py",
+   "symbol": "require_same_origin",
+   "area": "backend/api",
+   "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
+   "consumers": 30,
+   "lines": 27
   },
   {
    "name": "current_user",
