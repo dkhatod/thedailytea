@@ -25,6 +25,7 @@ from app.curated.contracts.facts import (
 )
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, History
 from app.curated.editor import make_plan as _make_plan
+from tests.curated_picture_fixtures import drawn_picture as drawn_picture
 
 DAY = date(2026, 11, 15)
 WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
@@ -58,43 +59,6 @@ def unit_for(kind: str) -> LengthUnit:
 def legacy_picture(**values: Any) -> Picture:
     """A picture stated with pre-facts flat keys, lifted through the constructor boundary."""
     return Picture.model_validate(values)
-
-
-def drawn_picture(
-    *,
-    unsized: bool = False,
-    aspect: str | None = "3:2",
-    size: tuple[int, int] | None = None,
-    **values: Any,
-) -> Picture:
-    """A stand-in picture the layout will print, measured as a fetched file would be.
-
-    A mockup's stand-in photograph has no file behind it, so the contract's default reads
-    `missing_file`, and a picture the paper does not have is not drawn. A test that asks
-    *where* a picture lands means a picture the paper has: this states the aspect it was drawn
-    at, and one size for it unless `unsized` says the source stated none (a real day's body
-    carries both kinds; 1 Dec 2026, the lead-head family).
-    """
-    wide, tall = (int(part) for part in (aspect or "3:2").split(":"))
-    short = 1000
-    capacity: dict[str, Any] = {"aspect_label": aspect}
-    if size is not None:
-        # The file's own pixels, stated: two pictures of one aspect then measure
-        # differently, and the pool's content identity sees two stills.
-        capacity["px_w"] = size[0]
-        capacity["px_h"] = size[1]
-    elif not unsized:
-        capacity["px_w"] = short if wide >= tall else short * wide // tall
-        capacity["px_h"] = short * tall // wide if wide >= tall else short
-    return Picture.model_validate(
-        {
-            **values,
-            "facts": {
-                "capacity": capacity,
-                "affordance": {"usable_work_art": True, "refusal": None, "measured": True},
-            },
-        }
-    )
 
 
 #: The words a source prints in one paragraph. The cut rule needs three paragraphs to cut,
