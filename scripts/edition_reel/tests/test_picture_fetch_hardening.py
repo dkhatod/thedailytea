@@ -40,6 +40,12 @@ PNG = _png()
 VALID_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2"/></svg>'
 
 
+def _avif() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (120, 80), (70, 120, 150)).save(buffer, format="AVIF")
+    return buffer.getvalue()
+
+
 def _chunk(kind: bytes, payload: bytes) -> bytes:
     return (
         len(payload).to_bytes(4, "big")
@@ -164,6 +170,21 @@ def test_magic_positive_raster_garbage_is_rejected() -> None:
 
 def test_decompression_bomb_is_not_a_valid_picture() -> None:
     assert picture_fetch._valid_image(_bomb_png(), "png") is False
+
+
+def test_truncated_png_is_not_a_valid_picture() -> None:
+    assert picture_fetch._valid_image(PNG[:-5], "png") is False
+
+
+def test_malformed_png_is_not_a_valid_picture() -> None:
+    broken = PNG[:-8] + b"iEND" + PNG[-4:]
+    assert picture_fetch._valid_image(broken, "png") is False
+
+
+def test_corrupt_avif_is_not_a_valid_picture() -> None:
+    body = bytearray(_avif())
+    body[81] ^= 0xFF
+    assert picture_fetch._valid_image(bytes(body), "avif") is False
 
 
 def test_missing_pillow_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:

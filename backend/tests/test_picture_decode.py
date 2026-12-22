@@ -12,7 +12,7 @@ import pytest
 from PIL import Image
 
 from app.core import matte_worker, upscale
-from app.core.image_decode import ALLOWED_FORMATS, ImageDecodeError, decode_image
+from app.core.image_decode import ALLOWED_FORMATS, ImageDecodeError, decode_image, decode_rgb
 from app.core.picture_quality import measure
 from app.core.picture_text import boxes_in
 from app.core.subject_mask import subject_of
@@ -49,6 +49,19 @@ def _bomb_png(width: int = 9460, height: int = 9460) -> bytes:
         + _chunk(b"IDAT", bytes(compressed))
         + _chunk(b"IEND", b"")
     )
+
+
+def _broken_png() -> bytes:
+    body = _encoded("PNG")
+    return body[:-8] + b"iEND" + body[-4:]
+
+
+def _corrupt_avif() -> tuple[bytes, ...]:
+    body = _encoded("AVIF")
+    opened = bytearray(body)
+    opened[81] ^= 0xFF
+    malformed = body[:-1] + bytes([body[-1] ^ 0xFF])
+    return bytes(opened), body[:-1], malformed
 
 
 def test_the_decode_allowlist_is_the_accepted_corpus_formats() -> None:
@@ -106,6 +119,30 @@ def test_a_decompression_bomb_is_refused_by_the_picture_cache_and_desk() -> None
     with pytest.raises(ImageDecodeError):
         resize(bomb, 480)
     assert measure(bomb) is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [_encoded("PNG")[:-5], _broken_png()],
+    ids=["truncated", "malformed"],
+)
+def test_broken_png_verify_is_a_typed_decode_error(body: bytes) -> None:
+    with pytest.raises(ImageDecodeError), decode_image(body) as image:
+        image.verify()
+
+
+@pytest.mark.parametrize(
+    "body",
+    list(_corrupt_avif()),
+    ids=["open-runtime-error", "decode-syntax-error", "decode-runtime-error"],
+)
+def test_corrupt_avif_is_refused_by_every_decode_surface(body: bytes) -> None:
+    with pytest.raises(ImageDecodeError), decode_image(body) as image:
+        image.load()
+    assert decode_rgb(body) is None
+    assert measure(body) is None
+    with pytest.raises(ImageDecodeError):
+        resize(body, 60)
 
 
 def test_resize_strips_exif_gps_and_icc_from_the_output() -> None:

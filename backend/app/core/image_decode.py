@@ -31,6 +31,8 @@ def decode_image(body: bytes) -> Iterator[Any]:
         except (
             Image.DecompressionBombError,
             Image.DecompressionBombWarning,
+            RuntimeError,
+            SyntaxError,
             UnidentifiedImageError,
             OSError,
             ValueError,
