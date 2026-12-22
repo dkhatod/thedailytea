@@ -160,7 +160,7 @@
 	}
 	h1 {
 		margin: 0;
-		font: 800 clamp(34px, 6vw, 48px) / 1.05 'Playfair Display', Georgia, serif;
+		font: 800 clamp(34px, 6vw, 48px) / 1.05 'TDT Playfair', Georgia, serif;
 	}
 	.recipe-link {
 		display: inline-block;
@@ -236,7 +236,7 @@
 	}
 	.latest h2 {
 		margin: 0 0 8px;
-		font: 700 24px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 24px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.latest p {
 		margin: 0 0 12px;

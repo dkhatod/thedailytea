@@ -3,7 +3,6 @@
 	import type { Snippet } from 'svelte';
 
 	let { weatherControl, inert = false }: { weatherControl?: Snippet; inert?: boolean } = $props();
-	// Playfair Display is declared in src/lib/fonts/fonts.css (subset).
 
 	const links = [
 		{ href: '/home', label: 'Home', path: '/home' },
@@ -72,7 +71,7 @@
 
 	.brand {
 		color: inherit;
-		font-family: 'Playfair Display', Georgia, serif;
+		font-family: 'TDT Playfair', Georgia, serif;
 		font-size: clamp(40px, 7vw, 76px);
 		font-weight: 800;
 		line-height: 1;
