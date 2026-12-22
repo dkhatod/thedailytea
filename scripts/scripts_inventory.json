@@ -4868,7 +4868,7 @@
     "vocab": {
       "role": "gate",
       "owner": "docs",
-      "lines": 526,
+      "lines": 520,
       "callers": {
         "make": [
           "verify-docs",
