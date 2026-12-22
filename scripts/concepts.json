@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 40,
+   "consumers": 39,
    "lines": 31
   },
   {
@@ -11614,7 +11614,7 @@
    "symbol": "Selection",
    "area": "scripts",
    "purpose": "What a branch's change selects, and -- the honest half -- when it cannot be attributed.",
-   "consumers": 6,
+   "consumers": 5,
    "lines": 60
   },
   {

@@ -546,7 +546,7 @@
 	}
 	.sm h2 {
 		margin: 0;
-		font: 700 28px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 28px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.sm-count,
 	.lbl,
@@ -760,7 +760,7 @@
 		color: var(--sm-muted);
 	}
 	.p-name {
-		font: 700 18px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 18px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.p-note {
 		font: 600 10px 'Inter', system-ui, sans-serif;
@@ -776,7 +776,7 @@
 	}
 	.browse-head h3 {
 		margin: 0;
-		font: 700 20px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 20px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.back {
 		cursor: pointer;
@@ -1008,7 +1008,7 @@
 	}
 	.c-name {
 		flex: 1;
-		font: 700 21px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 21px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.c-count {
 		font: 600 11px 'Inter', system-ui, sans-serif;

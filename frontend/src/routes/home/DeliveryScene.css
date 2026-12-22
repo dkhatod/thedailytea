@@ -145,7 +145,7 @@
  72%{transform:translate(0px,56px) rotate(-8deg)}
  86%{transform:translate(16px,92px) rotate(44deg)}
  100%{transform:translate(30px,160px) rotate(72deg)}}
-.delivery-scene { --sheet:#fbf9f4; --ink:#2a1a10; --ink2:#5c4a3d; --muted:#8c7b6c; --brown:#3f2417; --line:#d9cdb9; --serif-d:'Playfair Display',Georgia,serif; --serif:'Source Serif 4',Georgia,serif; --sans:'Inter',system-ui,sans-serif; display:none; z-index:1000; color:var(--ink); font-family:var(--serif); }
+.delivery-scene { --sheet:#fbf9f4; --ink:#2a1a10; --ink2:#5c4a3d; --muted:#8c7b6c; --brown:#3f2417; --line:#d9cdb9; --serif-d:'TDT Playfair',Georgia,serif; --serif:'Source Serif 4',Georgia,serif; --sans:'Inter',system-ui,sans-serif; display:none; z-index:1000; color:var(--ink); font-family:var(--serif); }
 .delivery-scene.play { display:block; }
 .delivery-scene, .delivery-scene * { box-sizing:border-box; }
 .delivery-scene .mug { opacity:0; }

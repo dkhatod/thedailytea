@@ -63,7 +63,7 @@ FONTS = {
         [(400, "normal"), (400, "italic"), (600, "normal"), (700, "normal")],
     ),
     "playfair-display": (
-        "Playfair Display",
+        "TDT Playfair",
         [
             (400, "normal"),
             (600, "normal"),
@@ -75,13 +75,17 @@ FONTS = {
     ),
     "inter": ("Inter", [(400, "normal"), (500, "normal"), (600, "normal"), (700, "normal")]),
     "caveat": ("Caveat", [(500, "normal"), (600, "normal")]),
-    "unifrakturmaguntia": ("UnifrakturMaguntia", [(400, "normal")]),
+    "unifrakturmaguntia": ("TDT Maguntia", [(400, "normal")]),
 }
 
-# OFL Reserved Font Name -> internal name to rewrite to (CSS font-family is kept).
 RFN_RENAME = {
-    "playfair-display": "TDT Playfair Display",
-    "unifrakturmaguntia": "TDT UnifrakturMaguntia",
+    "playfair-display": ("Playfair Display", "PlayfairDisplay", "TDT Playfair", "TDTPlayfair"),
+    "unifrakturmaguntia": (
+        "UnifrakturMaguntia",
+        "UnifrakturMaguntia",
+        "TDT Maguntia",
+        "TDTMaguntia",
+    ),
 }
 
 # Keep these layout features; everything else is dropped by the subsetter.
@@ -122,11 +126,18 @@ def _range_from_cmap(cmap):
     return ",".join(f"U+{s:04X}" if s == e else f"U+{s:04X}-{e:04X}" for s, e in runs)
 
 
-def _rename(font, new_name):
+def _rename(font, rename):
+    old_display, old_postscript, new_display, new_postscript = rename
     name = font["name"]
-    for nid in (1, 16, 17, 18):
-        name.names = [r for r in name.names if r.nameID != nid]
-        name.setName(new_name, nid, 3, 1, 0x409)
+    for record in name.names:
+        if record.nameID not in (1, 3, 4, 6, 16, 17, 18, 21, 22):
+            continue
+        text = record.toUnicode()
+        if record.nameID == 6:
+            text = text.replace(old_postscript, new_postscript)
+        else:
+            text = text.replace(old_display, new_display).replace(old_postscript, new_postscript)
+        record.string = text
 
 
 def _subset(src, unicodes, out_path, rename=None):
@@ -134,6 +145,9 @@ def _subset(src, unicodes, out_path, rename=None):
     if rename:
         _rename(font, rename)
     opts = subset.Options()
+    if rename:
+        opts.name_IDs = ["*"]
+        opts.name_languages = ["*"]
     opts.flavor = "woff2"
     opts.drop_hinting = True
     opts.layout_features = KEEP_FEATURES
