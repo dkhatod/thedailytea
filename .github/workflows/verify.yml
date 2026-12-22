@@ -81,11 +81,9 @@ env:
   PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
   # The compare base for the seam gate: the PR base sha for pull requests, the push's `before` sha
   # for pushes. The seam gate reads this expression directly. The landing floor passes it to
-  # `scripts/land_floor.py` as `--compare-base`, its fallback only when no land-suite receipt exists
-  # below the checked-out head (a PR run falls back to PR_BASE; a push run to this before sha). A
-  # PR's floor normally compares with the last landed floor instead of `main`: `main` is 4 086
-  # commits of pre-rule history back (974 first-parent) and redded PR #129 at 746ebe584 on 8 389
-  # unmarked comments, while the land-77 receipt 8b4a44baa is green.
+  # `scripts/land_floor.py` as `--compare-base`; a PR's floor compares with PR_BASE (its own base),
+  # a push's with the last landed land-suite receipt below the checked-out head, falling back to
+  # this before sha only when no receipt exists.
   COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
   # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
   # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every
@@ -226,14 +224,11 @@ jobs:
       # repeated: one gate, one owner. First gate, because its cheap stages (tip-audit 2.2 s,
       # pins, sizes) are the fastest red this job can say.
       # BASE is `scripts/land_floor.py`'s one answer, printed as `land-check base: <sha> (why)`:
-      # on a pull request or a push, the last landed floor (the nearest land-suite receipt below
-      # the checked-out head). With no receipt (shallow clone, one-receipt branch, failed git log)
-      # a PR falls back to PR_BASE and a push to COMPARE_BASE (its `before` sha), each printing
-      # why. Owner rulings: the PR base is `main`, which carries comments written before the
-      # why-marker rule -- 8 389 unmarked ones at 746ebe584, red where the land-77 receipt
-      # 8b4a44baa is green; main push run 50850064662 used its `before` sha a66d9d7d5 and
-      # reported 7,973 unmarked comments added since it while the tree equalled green 2765. The
-      # seam gate below and the selector shadow row keep the PR base: they ask what *this* diff
+      # on a pull request it is PR_BASE (the PR's own base commit, so a stacked PR diffs its own
+      # work -- PR #142 was based on 856180c, not the older 8d4259bc receipt CI picked); on a
+      # push it is the last landed floor (the nearest land-suite receipt below the checked-out
+      # head), falling back to COMPARE_BASE (its `before` sha) when no receipt exists. The seam
+      # gate below and the selector shadow row keep the PR base: they ask what *this* diff
       # changed. A base not in this checkout (a brand-new branch push has `before` = 0000...) is
       # refused exit 2 NOT MEASURED, never guessed. Full history is fetched above.
       - name: Landing floor (make land-check BASE=…)

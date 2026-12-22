@@ -23,7 +23,7 @@ One row per task; the second link is the contract or evidence.
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
 | Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
-| Run the verifier gate | [Tests, CI and deployment](testing-and-deployment.md) | `make verify-changed BASE=<sha>` |
+| Run the pre-PR/pre-push gate | [Tests, CI and deployment](testing-and-deployment.md) | `make land-check [BASE=<sha>]` (owner-tests: `make verify-changed BASE=<sha>`) |
 
 ## Read in this order
 

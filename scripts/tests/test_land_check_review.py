@@ -131,7 +131,8 @@ def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     assert calls == ["review"]
     out = capsys.readouterr().out
     assert "land-check: review" in out, out
-    assert f"green — 9 of 9 step(s) green against {sha}" in out, out
+    expected = f"measured green — 8 of 9 step(s); NOT MEASURED: corpus-quality against {sha}"
+    assert expected in out, out
 
     calls.clear()
     monkeypatch.setattr(land_check, "review_gate", lambda *a, **k: (1, "example.json: BLOCKED"))

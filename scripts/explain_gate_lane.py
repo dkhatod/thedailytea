@@ -209,9 +209,9 @@ LANE_GATES: tuple[Gate, ...] = (
             "11.9 s on a doc-only diff, and CI adds setup-uv + uv sync (not measured)"
         ),
         when=(
-            "in CI on every pull request and push (verify.yml's `Landing floor` step, BASE = "
-            "the last landed land-suite receipt, or the PR base / push `before` sha when none), "
-            "and locally before merging with "
+            "in CI on every pull request and push (verify.yml's `Landing floor` step: the PR "
+            "base on a pull request, the last landed receipt or push `before` sha on a push), "
+            "and locally before pushing with bare `make land-check` (claim / merge-base) or "
             "BASE=<the sha this lane started from>"
         ),
         sha="9b6d5adb5",
@@ -234,9 +234,9 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         reproduce="make land-check BASE=9b6d5adb5",
         exits=(
-            ("0", "green: all nine stages green against the base"),
+            ("0", "green: measured stages green, any NOT MEASURED stage named (corpus absent)"),
             ("1", "red: one or more stages red, each named with its own exit code"),
-            ("2", "NOT MEASURED: no BASE, or a BASE that is not a commit in this repo"),
+            ("2", "NOT MEASURED: no BASE resolved, or a BASE that is not a commit in this repo"),
         ),
     ),
     Gate(

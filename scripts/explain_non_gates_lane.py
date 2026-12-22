@@ -90,14 +90,14 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "runs the landing floor: the owner tests by the diff, the parity trio, `check_sizes "
             "--changed`, the static delta, the whole-tree unmarked-comment pins, the pins "
             "re-derived and `tip-audit --require-tip`, "
-            "one line per step with its exit code (exit 2 NOT MEASURED if BASE is missing or "
-            "is not a sha)"
+            "one line per step with its exit code; bare, it resolves the branch base (claim / "
+            "upstream merge-base) so it is also the local pre-PR/pre-push gate"
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
             "per step; it adds no measurement of its own and no suite receipt is required. CI "
-            "invokes it (verify.yml's `Landing floor` step): the floor is one verb there, not a "
-            "gate of its own; the landing gate is verify-changed BASE=<sha>"
+            "invokes it (verify.yml's `Landing floor` step) and locally it runs the same nine "
+            "checks as CI; verify-changed stays the fast owner-tests gate inside it"
         ),
     ),
     NonGate(

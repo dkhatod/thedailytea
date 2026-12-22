@@ -1,13 +1,12 @@
-"""A landing floor run compares with the last landed floor, not `main` or a push's before sha.
+"""A landing floor uses the PR base on pull requests and the last landed floor on pushes.
 
-Owner rulings (18 Dec for PR runs, 21 Dec for push runs): PR #129 at 746ebe584 ran `make land-check`
-with base `db5085eb` (`main`) and failed on 8 389 unmarked comment(s) added since it -- comments
-across the 4 086 commits from `main` that predate the why-marker rule -- while the land-77 receipt
-`8b4a44baa` is green; main push run 50850064662 used its before sha `a66d9d7d5` and reported
-7,973 unmarked comments added since it while the tree equalled green `2765`. The floor step
-therefore hands its base to one owner (`scripts/land_floor.py`); the seam gate and the selector
-shadow row keep the PR base, because they ask what *this* diff changed. The derivation itself is
-proved on real git fixtures in `scripts/tests/test_land_floor.py`.
+Owner ruling (21 Dec, fixing PR #142): a pull-request floor diffs the PR's own base
+(`github.event.pull_request.base.sha`), never a landed receipt from its ancestry: PR #142 was based
+on `856180c` but CI selected the older `8d4259bc` receipt and owner-tests selected too much of
+history. A push keeps the last landed land-suite receipt, falling back to its `before` sha when
+none exists. The floor step hands its base to one owner (`scripts/land_floor.py`); the seam gate
+and the selector shadow row also keep the PR base, because they ask what *this* diff changed. The
+derivation itself is proved on real git fixtures in `scripts/tests/test_land_floor.py`.
 """
 
 from __future__ import annotations
@@ -37,12 +36,12 @@ def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
     raise AssertionError(f"job has no step named {name!r}")
 
 
-def test_the_floor_step_derives_a_pr_and_push_base_from_the_last_landed_floor() -> None:
+def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -> None:
     backend = _job("backend")
     _floor_at, floor = _step_at(backend, FLOOR_STEP)
     assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (
         "the floor step hands the PR base to its one derivation owner as PR_BASE (empty on a push "
-        f"run, where the floor falls back to COMPARE_BASE only with no receipt): "
+        f"run, where the floor uses the last landed receipt or COMPARE_BASE): "
         f"{floor.get('env')!r}"
     )
     body = [line.strip() for line in str(floor.get("run") or "").splitlines() if line.strip()]
