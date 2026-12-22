@@ -91,13 +91,13 @@ def test_only_relevant_guidance_appears_once_even_outside_executable_seams(
     harness_repo: Path,
 ) -> None:
     for name in ("one.py", "two.py"):
-        path = harness_repo / "backend/app/features" / name
+        path = harness_repo / "backend/app/core/auth" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
     r = _run(harness_repo, "check")
     assert r.returncode == 0
-    assert r.stderr.count("[spec]") == 1
-    assert "human review" in r.stderr
+    assert r.stderr.count("[gated]") == 1
+    assert "Review docs/auth-and-api.md" in r.stderr
     assert "Plugin boundary" not in r.stderr
 
 
