@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
 
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
 from app.core.source_secrets import encrypt_secrets
@@ -40,6 +41,10 @@ def _require_tools() -> None:
         pytest.skip("pg_dump/pg_restore not installed")
 
 
+def _dsn(url: URL) -> str:
+    return url.render_as_string(hide_password=False)
+
+
 def _settings(url: str, tmp_path: Path, **overrides: Any) -> Settings:
     base: dict[str, Any] = {
         "database_url": url,
@@ -51,8 +56,8 @@ def _settings(url: str, tmp_path: Path, **overrides: Any) -> Settings:
     return Settings(**{**base, **overrides})
 
 
-def _seed_source(url: Any) -> None:
-    engine = create_engine(to_sync_url(str(url)))
+def _seed_source(url: URL) -> None:
+    engine = create_engine(to_sync_url(_dsn(url)))
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -82,7 +87,7 @@ def test_real_pg_backup_verify_restore_drill_and_wrong_key_refusal(
     suffix = uuid.uuid4().hex[:12]
     with scratch_database(f"tdt_backup_src_{suffix}") as source_url:
         _seed_source(source_url)
-        settings = _settings(str(source_url), tmp_path)
+        settings = _settings(_dsn(source_url), tmp_path)
         result = backup_database(settings)
         assert result.dump_path.is_file()
         assert result.manifest_path.is_file()
@@ -92,15 +97,15 @@ def test_real_pg_backup_verify_restore_drill_and_wrong_key_refusal(
         verify_backup(result.manifest_path, settings)
         assert main(["verify", "--manifest", str(result.manifest_path)], settings=settings) == 0
         out, err = capsys.readouterr()
-        for forbidden in (KEY, str(source_url), ITEM_SENTINEL):
+        for forbidden in (KEY, _dsn(source_url), ITEM_SENTINEL):
             assert forbidden not in out and forbidden not in err
         assert f":{source_url.password}@" not in out and f":{source_url.password}@" not in err
         with scratch_database(f"tdt_restore_{suffix}") as restore_url:
-            restored = restore_drill(result.manifest_path, settings, scratch_url=str(restore_url))
+            restored = restore_drill(result.manifest_path, settings, scratch_url=_dsn(restore_url))
             assert restored.destination.database == f"tdt_restore_{suffix}"
             assert restored.readback.table_count == 2
             assert restored.readback.secrets_checked == 1
-            restored_engine = create_engine(to_sync_url(str(restore_url)))
+            restored_engine = create_engine(to_sync_url(_dsn(restore_url)))
             try:
                 with restored_engine.connect() as connection:
                     body = connection.execute(
@@ -109,11 +114,11 @@ def test_real_pg_backup_verify_restore_drill_and_wrong_key_refusal(
                 assert body == ITEM_SENTINEL
             finally:
                 restored_engine.dispose()
-            wrong = _settings(str(source_url), tmp_path, secrets_key=OTHER_KEY)
+            wrong = _settings(_dsn(source_url), tmp_path, secrets_key=OTHER_KEY)
             with pytest.raises(WrongSecretsKey):
-                restore_drill(result.manifest_path, wrong, scratch_url=str(restore_url))
+                restore_drill(result.manifest_path, wrong, scratch_url=_dsn(restore_url))
             with pytest.raises(WrongSecretsKey):
-                read_restored_database(str(restore_url), result.manifest, wrong)
+                read_restored_database(_dsn(restore_url), result.manifest, wrong)
 
 
 @pytest.mark.slow
@@ -122,16 +127,16 @@ def test_real_pg_reset_preflight_refuses_empty_and_shared_targets(
 ) -> None:
     suffix = uuid.uuid4().hex[:12]
     with scratch_database(f"tdt_backup_empty_{suffix}") as empty_url:
-        identity = parse_database_url(str(empty_url))
-        engine = create_engine(to_sync_url(str(empty_url)))
+        identity = parse_database_url(_dsn(empty_url))
+        engine = create_engine(to_sync_url(_dsn(empty_url)))
         try:
             with engine.connect() as connection, pytest.raises(ResetRefused):
                 preflight_reset_target(connection, identity)
         finally:
             engine.dispose()
     with scratch_database(f"tdt_backup_dev_{suffix}") as url:
-        identity = parse_database_url(str(url))
-        engine = create_engine(to_sync_url(str(url)))
+        identity = parse_database_url(_dsn(url))
+        engine = create_engine(to_sync_url(_dsn(url)))
         try:
             with engine.begin() as connection:
                 connection.execute(text("CREATE TABLE probe (id integer PRIMARY KEY)"))
@@ -147,7 +152,7 @@ def test_real_pg_reset_preflight_refuses_empty_and_shared_targets(
                     preflight_reset_target(checker, identity)
         finally:
             engine.dispose()
-        settings = _settings(str(url), tmp_path)
+        settings = _settings(_dsn(url), tmp_path)
         assert (
             main(
                 ["check-reset", "--confirm-database", str(identity.database)],
