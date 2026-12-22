@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, cast
 
-import httpx
+import httpx2 as httpx
 
 from app.services import refresh_defer
 from app.services.worker_refresh import _fetch_client

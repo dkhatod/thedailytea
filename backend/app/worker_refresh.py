@@ -16,7 +16,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.connections import ProviderApp

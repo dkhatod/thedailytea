@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-import httpx
+import httpx2 as httpx
 
 from app.fetch.budget import (
     HOST_BURST,

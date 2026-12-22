@@ -63,7 +63,7 @@ import asyncio
 import json
 from urllib.parse import quote, urlsplit
 
-import httpx
+import httpx2 as httpx
 
 from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed, with_body_html
 from app.plugins.sdk import FetchResult, Item, TypedFailure

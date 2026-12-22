@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import uuid
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services import picture_sizes

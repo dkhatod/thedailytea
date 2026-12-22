@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2 as httpx
 
 if TYPE_CHECKING:
     from app.services.picture_sizes import Decoded, DecodeFetch

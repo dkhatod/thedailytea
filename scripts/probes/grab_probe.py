@@ -108,7 +108,7 @@ def _wrap(obj: Any, name: str, label: str | None = None, *, capture: Any = None)
 
 def install_wrappers() -> None:
     """Patch the ingest path's phases, one label per stage the brief names."""
-    import httpx
+    import httpx2 as httpx
 
     import app.services.ingest as ingest_mod
     import app.services.ingest_store as store_mod

@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from app.plugins.sdk import (

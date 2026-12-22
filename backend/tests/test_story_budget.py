@@ -12,7 +12,7 @@ import asyncio
 import datetime as dt
 from typing import Any, cast
 
-import httpx
+import httpx2 as httpx
 
 from app.plugins import fullstory
 from app.plugins.sdk import Item

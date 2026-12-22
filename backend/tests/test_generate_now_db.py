@@ -15,7 +15,7 @@ Marked `slow`: needs `TEST_DATABASE_URL`.
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from app.db import Database

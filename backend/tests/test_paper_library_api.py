@@ -16,7 +16,7 @@ The rest of paper settings lives with its own route family:
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

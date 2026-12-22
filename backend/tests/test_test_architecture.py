@@ -300,7 +300,7 @@ def test_the_mount_guard_fires_on_a_second_transport(tmp_path: Path) -> None:
         tmp_path,
         "test_own_app.py",
         """
-        import httpx
+        import httpx2 as httpx
 
         def mount(app):
             return httpx.AsyncClient(transport=httpx.ASGITransport(app=app))

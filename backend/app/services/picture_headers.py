@@ -12,7 +12,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 
 from app.core.image_size import HEADER_BYTES, size_of
 from app.curated.facts.pictures import MAX_FORM_PROBES, larger_forms

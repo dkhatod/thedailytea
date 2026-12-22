@@ -2,7 +2,7 @@
 
 import asyncio
 
-import httpx
+import httpx2 as httpx
 import pytest
 from sqlalchemy import insert, select, text
 from sqlalchemy.exc import IntegrityError

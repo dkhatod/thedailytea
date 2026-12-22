@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from app.db import Database

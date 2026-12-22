@@ -22,7 +22,7 @@ import logging
 import uuid
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import (

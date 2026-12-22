@@ -8,7 +8,7 @@ An empty pool keeps the first-edition wait (test_generate_now_db owns that).
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 import pytest
 from sqlalchemy import text
 

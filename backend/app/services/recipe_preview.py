@@ -20,7 +20,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import urljoin
 
-import httpx
+import httpx2 as httpx
 
 from app.core.errors import AppError
 from app.fetch import build_client

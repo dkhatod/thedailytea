@@ -14,7 +14,7 @@ import hashlib
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs
 
-import httpx
+import httpx2 as httpx
 
 from app.fetch import build_client
 from tests.feeds import PUBLIC

@@ -8,7 +8,7 @@ each case seeds material and reads the plan it produced.
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

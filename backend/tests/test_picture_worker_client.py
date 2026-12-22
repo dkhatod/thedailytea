@@ -97,7 +97,7 @@ async def test_a_guarded_client_cap_is_a_refusal_and_the_pass_builds_at_the_deco
     failure, retried every slice) and `pay_owed_for_paper(http=None)` built the client at the
     fetch layer's 5 MB default while the decode's own ceiling is 8 MB.
     """
-    import httpx
+    import httpx2 as httpx
 
     from app.fetch import DEFAULT_MAX_BYTES, ResponseTooLargeError, build_client
     from app.services.picture_owed import pay_owed_for_paper

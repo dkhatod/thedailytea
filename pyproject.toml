@@ -26,7 +26,7 @@ dependencies = [
   "cryptography>=50.0,<51",
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
-  "httpx>=0.28,<0.29",
+  "httpx2>=2.18.1",
   # The walled-source door (ADR-0036): imported only by app/fetch/render.py,
   # reached by plugins as ctx.render. [fetchers] pulls the stealth browser
   # engine; the browser binaries are installed at image build, not here.
@@ -154,11 +154,6 @@ timeout_func_only = true
 cache_dir = ".cache/pytest"
 tmp_path_retention_policy = "failed"
 tmp_path_retention_count = 3
-filterwarnings = [
-  # starlette 1.x wants `httpx2`; fastapi's TestClient still imports the httpx
-  # path until it ships the fix. Library-internal; drop this after upgrading.
-  "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
-]
 
 
 [tool.ruff]

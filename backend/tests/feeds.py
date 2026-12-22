@@ -11,7 +11,7 @@ import datetime as dt
 import uuid
 from pathlib import Path
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

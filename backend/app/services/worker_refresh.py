@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.connections import ProviderApp

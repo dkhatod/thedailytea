@@ -21,7 +21,7 @@ async def test_first_edition_refresh_waits_for_every_source(
     (2026-12-02). A cold source measures ~50 s, so the ceiling is minutes; the routine pre-compose
     refresh keeps its own 20 s and no grace, unchanged.
     """
-    import httpx
+    import httpx2 as httpx
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.services import refresh

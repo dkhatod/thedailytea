@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 import pytest
 from fastapi import FastAPI, Response
 from fastapi.responses import PlainTextResponse

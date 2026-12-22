@@ -29,7 +29,7 @@ This module imports nothing from the domain layers (import-linter contract
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 
 from app.fetch.address import Resolver, is_public_address, system_resolver
 from app.fetch.budget import BudgetTransport, HostBudget

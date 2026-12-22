@@ -28,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2 as httpx
 
 #: Requests in flight to one host at once. 16 so the header-read cap (MAX_CONCURRENT = 8) is
 #: never throttled when pictures share one host (measured: guardian's 46 header reads sat behind

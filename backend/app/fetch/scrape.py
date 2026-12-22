@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2 as httpx
 
 from app.plugins.feedparse import http_failure
 from app.plugins.sdk import FailureKind, RenderedPage, ScrapedItem, ScrapedPage, ScrapeRecipe

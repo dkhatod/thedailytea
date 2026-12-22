@@ -21,7 +21,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import ProviderApp

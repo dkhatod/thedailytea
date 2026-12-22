@@ -38,7 +38,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 
 from app.curated.probes import measured
 from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget

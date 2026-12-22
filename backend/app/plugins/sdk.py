@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol, TypedDict, get_args
 
-import httpx
+import httpx2 as httpx
 
 # The SDK contract version this package implements. A manifest's `sdk` range
 # is checked against it at load time. Version history: docs/plugins.md §2.

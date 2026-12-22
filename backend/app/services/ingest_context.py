@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-import httpx
+import httpx2 as httpx
 
 from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe
 from app.services.clock import utcnow

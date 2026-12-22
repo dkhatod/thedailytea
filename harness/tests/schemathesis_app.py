@@ -31,7 +31,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 from pydantic import PostgresDsn, SecretStr
 from sqlalchemy.engine import URL, make_url
 

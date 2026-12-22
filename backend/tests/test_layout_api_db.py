@@ -7,7 +7,7 @@ migration 0043 drops it (S3). Authentication and ownership still cannot revive i
 
 from __future__ import annotations
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from tests.feeds import sign_up

@@ -11,7 +11,7 @@ import datetime as dt
 import re
 from pathlib import Path
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from app.plugins.host import PluginHost

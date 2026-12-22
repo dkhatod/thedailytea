@@ -53,7 +53,7 @@ from asyncio import gather, to_thread
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2 as httpx
 
 from app.fetch.budget import next_check_after
 from app.plugins import story_pending

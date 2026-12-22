@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-import httpx
+import httpx2 as httpx
 
 from app.plugins.sdk import RenderedPage
 from app.services.ingest import HostContext
