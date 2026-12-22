@@ -30,6 +30,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .image_decode import decode_rgb
+
 MODEL = Path(__file__).resolve().parent / "models" / "u2netp.onnx"
 
 #: The size the model reads. U-2-Net states 320x320, and the mask is resized back to the file.
@@ -114,10 +116,8 @@ def subject_of(body: bytes) -> Subject | None:
     """
     from PIL import Image
 
-    try:
-        with Image.open(io.BytesIO(body)) as opened:
-            rgb = opened.convert("RGB")
-    except (OSError, ValueError):
+    rgb = decode_rgb(body)
+    if rgb is None:
         return None
     width, height = rgb.size
     if width <= 0 or height <= 0:
