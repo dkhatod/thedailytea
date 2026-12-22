@@ -1103,7 +1103,7 @@
   "frontend/src/lib/onboarding/PreparingScene.svelte": 646,
   "frontend/src/lib/onboarding/RevealCurtain.svelte": 29,
   "frontend/src/lib/paper/ConnectedAccountCard.svelte": 381,
-  "frontend/src/lib/paper/SourceManager.svelte": 1230,
+  "frontend/src/lib/paper/SourceManager.svelte": 1229,
   "frontend/src/lib/reader/ArticleReader.svelte": 788,
   "frontend/src/lib/reader/CommentCard.svelte": 209,
   "frontend/src/lib/reader/ComposeFailureNote.svelte": 72,

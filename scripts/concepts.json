@@ -10815,7 +10815,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 3,
-   "lines": 1230
+   "lines": 1229
   },
   {
    "name": "PlacedSheet",
