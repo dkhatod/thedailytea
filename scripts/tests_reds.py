@@ -20,9 +20,9 @@ SUMMARY = re.compile(r"^(?:FAILED|ERROR)\s+\S+")
 RUN_PATH = re.compile(r"^summary=(\S+)/summary\.json$", re.M)
 #: How much of an observer log to read: the short summary sits at its end.
 TAIL_BYTES = 200_000
-#: How many assertion excerpts a red selected run prints beside its FAILED lines.
+# why: a red selected run prints bounded excerpts beside its FAILED lines · tests_reds
 ASSERTION_SHOWN = 4
-#: Longest assertion excerpt, so a giant repr cannot bury the counts line.
+# why: a giant repr must not bury the counts line · tests_reds
 ASSERTION_WIDTH = 180
 E_LINE = re.compile(r"^\s*E\s+(?P<body>.+?)\s*$")
 EXC_LINE = re.compile(r"^\s*[A-Za-z_][\w.]*(?:Error|Exception)\s*:\s*(?P<body>.+?)\s*$")

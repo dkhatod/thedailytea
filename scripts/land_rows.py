@@ -598,7 +598,7 @@ def _summary(kind: str, ran: Ran) -> str:
     patterns = {
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
-            r"|no python changed|whole suite|verify-changed: base"
+            r"|no python changed|whole suite|verify-changed: (?:base|static red)"
             r"|^verify-changed: exit 2 — NOT MEASURED"
         ),
         "wall-signal": r"^wall-signal: ",
