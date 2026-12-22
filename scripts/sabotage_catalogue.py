@@ -47,10 +47,10 @@ SIZE_ANCHOR = "VITEST_REASON_CODES = {\n"
 #: file with no recorded entry in `size_budgets.json` answers to.
 SIZE_PAD = "\n".join(f"# sabotage pad {index}" for index in range(690))
 
-SELECTOR_TESTS = "harness/tests/test_visibility_selector.py"
+SELECTOR_TESTS = "tools/test_visibility/tests/test_visibility_selector.py"
 #: The desk rule's condition line, so the two branches read as one row each.
 VISIBILITY_PREFIX = '    if path.startswith("tools/test_visibility/"):'
-SECRECY_TESTS = "harness/tests/test_visibility_secrecy.py"
+SECRECY_TESTS = "tools/test_visibility/tests/test_visibility_secrecy.py"
 #: Split so the row reads as one line per line of the scrubber, and anchored on the rule's
 #: first line rather than on `def` — an owner may add a docstring above it (it did, in
 #: 3fbfa3092) and a `def`+body anchor then silently stops applying.
@@ -238,7 +238,7 @@ ENTRIES: tuple[Entry, ...] = (
         target="tools/test_visibility/evidence_scrub.py",
         find=JWT_LINE,
         replace=f"    return text  # sabotaged\n{JWT_LINE}",
-        gate="uv run pytest harness/tests/test_visibility_secrecy.py"
+        gate="uv run pytest tools/test_visibility/tests/test_visibility_secrecy.py"
         "::test_token_absent_from_every_uploaded_file -q",
         expect="token survived into uploaded",
         note="the uploaded run dir is the shipped artefact; a scrubber that returns "

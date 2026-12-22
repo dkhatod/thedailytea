@@ -442,7 +442,7 @@ def test_a_rows_lake_is_the_directory_the_consumer_reads(
 
     root = _sandbox(tmp_path, "probe.sh:")
     (root / "harness" / "probe" / "main.py").write_text(
-        PROBE_FROM_THE_CONSUMER.format(bin_dir=str(ROOT / "harness" / "bin"), run=PROBE_RUN),
+        PROBE_FROM_THE_CONSUMER.format(bin_dir=str(ROOT), run=PROBE_RUN),
         encoding="utf-8",
     )
     try:
