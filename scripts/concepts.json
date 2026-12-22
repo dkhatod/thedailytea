@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1207,
-  "inline": 1569,
-  "total": 2776
+  "shared": 1219,
+  "inline": 1572,
+  "total": 2791
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 42,
+   "consumers": 43,
    "lines": 31
   },
   {
@@ -74,8 +74,8 @@
    "symbol": "_run_compose",
    "area": "backend",
    "purpose": "",
-   "consumers": 6,
-   "lines": 151
+   "consumers": 7,
+   "lines": 149
   },
   {
    "name": "to_sync_url",
@@ -168,6 +168,16 @@
    "lines": 6
   },
   {
+   "name": "_Job",
+   "kind": "class",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_Job",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "_JsonFormatter",
    "kind": "class",
    "path": "backend/app/main.py",
@@ -176,6 +186,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "_dating",
+   "kind": "function",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_dating",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "accepts_gzip",
@@ -1374,7 +1394,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 240,
+   "consumers": 241,
    "lines": 207
   },
   {
@@ -1384,7 +1404,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 226,
+   "consumers": 228,
    "lines": 310
   },
   {
@@ -5168,6 +5188,16 @@
    "lines": 18
   },
   {
+   "name": "style_for_followed_topics",
+   "kind": "function",
+   "path": "backend/app/curated/editor/topic_desks.py",
+   "symbol": "style_for_followed_topics",
+   "area": "backend/curated",
+   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
+   "consumers": 3,
+   "lines": 20
+  },
+  {
    "name": "survives",
    "kind": "function",
    "path": "backend/app/curated/flow/stills.py",
@@ -8158,16 +8188,6 @@
    "lines": 4
   },
   {
-   "name": "style_for_followed_topics",
-   "kind": "function",
-   "path": "backend/app/curated/editor/topic_desks.py",
-   "symbol": "style_for_followed_topics",
-   "area": "backend/curated",
-   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
    "name": "subject_absent",
    "kind": "function",
    "path": "backend/app/curated/facts/picture_keeps.py",
@@ -8754,7 +8774,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 32
   },
   {
@@ -8765,7 +8785,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 10,
-   "lines": 132
+   "lines": 117
   },
   {
    "name": "PoolRepository",
@@ -8793,9 +8813,19 @@
    "path": "backend/app/repositories/editions.py",
    "symbol": "Profile",
    "area": "backend/repositories",
-   "purpose": "The profile row as the composer needs it, locked.",
-   "consumers": 5,
+   "purpose": "The profile row as the composer needs it.",
+   "consumers": 7,
    "lines": 7
+  },
+  {
+   "name": "DeskChoice",
+   "kind": "class",
+   "path": "backend/app/repositories/profile_desks.py",
+   "symbol": "DeskChoice",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 5
   },
   {
    "name": "Source",
@@ -8806,6 +8836,36 @@
    "purpose": "One source of one paper: what it is, and what the reader made of it.",
    "consumers": 5,
    "lines": 20
+  },
+  {
+   "name": "CuratedMemory",
+   "kind": "class",
+   "path": "backend/app/repositories/curated_history.py",
+   "symbol": "CuratedMemory",
+   "area": "backend/repositories",
+   "purpose": "The paper's recent past: the items it printed, and the items the reader opened.",
+   "consumers": 4,
+   "lines": 5
+  },
+  {
+   "name": "EditionPlanWireRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/plan_wire.py",
+   "symbol": "EditionPlanWireRepo",
+   "area": "backend/repositories",
+   "purpose": "The precompressed reader slices of one reader's curated editions.",
+   "consumers": 4,
+   "lines": 53
+  },
+  {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 218
   },
   {
    "name": "Profile",
@@ -8838,16 +8898,6 @@
    "lines": 59
   },
   {
-   "name": "DeskChoice",
-   "kind": "class",
-   "path": "backend/app/repositories/profile_desks.py",
-   "symbol": "DeskChoice",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 5
-  },
-  {
    "name": "EditionLookupRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_lookup.py",
@@ -8856,16 +8906,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 11
-  },
-  {
-   "name": "EditionPlanWireRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/plan_wire.py",
-   "symbol": "EditionPlanWireRepo",
-   "area": "backend/repositories",
-   "purpose": "The precompressed reader slices of one reader's curated editions.",
-   "consumers": 3,
-   "lines": 53
   },
   {
    "name": "ItemVersionRead",
@@ -8978,16 +9018,6 @@
    "lines": 50
   },
   {
-   "name": "EditionWriteRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_writes.py",
-   "symbol": "EditionWriteRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 218
-  },
-  {
    "name": "LibraryRepository",
    "kind": "class",
    "path": "backend/app/repositories/library.py",
@@ -8995,7 +9025,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 111
+   "lines": 108
   },
   {
    "name": "ProfileDeskRepository",
@@ -9214,8 +9244,8 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 19,
-   "lines": 151
+   "consumers": 21,
+   "lines": 82
   },
   {
    "name": "PictureFactsStore",
@@ -9264,7 +9294,7 @@
    "symbol": "enqueue",
    "area": "backend/services",
    "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 30
   },
   {
@@ -9368,6 +9398,16 @@
    "lines": 4
   },
   {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/services/composed.py",
+   "symbol": "Composed",
+   "area": "backend/services",
+   "purpose": "Everything one compose decided, before a single row is written.",
+   "consumers": 4,
+   "lines": 51
+  },
+  {
    "name": "OwedStateStore",
    "kind": "class",
    "path": "backend/app/services/picture_owed_state.py",
@@ -9378,14 +9418,14 @@
    "lines": 124
   },
   {
-   "name": "followed_style",
+   "name": "cap_source_pool",
    "kind": "function",
-   "path": "backend/app/services/paper_desks.py",
-   "symbol": "followed_style",
+   "path": "backend/app/services/source_cap.py",
+   "symbol": "cap_source_pool",
    "area": "backend/services",
-   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
    "consumers": 4,
-   "lines": 13
+   "lines": 27
   },
   {
    "name": "from_settings",
@@ -9468,16 +9508,6 @@
    "lines": 2
   },
   {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/services/composed.py",
-   "symbol": "Composed",
-   "area": "backend/services",
-   "purpose": "Everything one compose decided, before a single row is written.",
-   "consumers": 3,
-   "lines": 47
-  },
-  {
    "name": "CuratedFailure",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
@@ -9486,6 +9516,16 @@
    "purpose": "The curated engine will not print this paper, and the job must say why.",
    "consumers": 3,
    "lines": 24
+  },
+  {
+   "name": "CuratedQuestionRefused",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedQuestionRefused",
+   "area": "backend/services",
+   "purpose": "A preview question the curated engine cannot answer without giving the wrong answer.",
+   "consumers": 3,
+   "lines": 20
   },
   {
    "name": "HeaderBudget",
@@ -9548,16 +9588,6 @@
    "lines": 14
   },
   {
-   "name": "cap_source_pool",
-   "kind": "function",
-   "path": "backend/app/services/source_cap.py",
-   "symbol": "cap_source_pool",
-   "area": "backend/services",
-   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
-   "consumers": 3,
-   "lines": 27
-  },
-  {
    "name": "cheap_passes",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -9576,6 +9606,16 @@
    "purpose": "Refuse a version that does not name the engine whose work is stored.",
    "consumers": 3,
    "lines": 30
+  },
+  {
+   "name": "claim_next",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "claim_next",
+   "area": "backend/services",
+   "purpose": "Claim this user's oldest due pending job, or `None`.",
+   "consumers": 3,
+   "lines": 45
   },
   {
    "name": "cutout_params",
@@ -9616,6 +9656,16 @@
    "purpose": "Finish only the specific, still-running claim.",
    "consumers": 3,
    "lines": 34
+  },
+  {
+   "name": "followed_style",
+   "kind": "function",
+   "path": "backend/app/services/paper_desks.py",
+   "symbol": "followed_style",
+   "area": "backend/services",
+   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "owed_addresses",
@@ -9688,14 +9738,24 @@
    "lines": 6
   },
   {
-   "name": "CuratedQuestionRefused",
+   "name": "CuratedComposeService",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedQuestionRefused",
+   "symbol": "CuratedComposeService",
    "area": "backend/services",
-   "purpose": "A preview question the curated engine cannot answer without giving the wrong answer.",
+   "purpose": "The curated run for one paper.",
    "consumers": 2,
-   "lines": 20
+   "lines": 193
+  },
+  {
+   "name": "CuratedRun",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedRun",
+   "area": "backend/services",
+   "purpose": "A decided curated edition, before one row is written.",
+   "consumers": 2,
+   "lines": 28
   },
   {
    "name": "FollowResult",
@@ -9716,6 +9776,16 @@
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "JobState",
+   "kind": "class",
+   "path": "backend/app/services/job_states.py",
+   "symbol": "JobState",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "MatteBudget",
@@ -9868,14 +9938,14 @@
    "lines": 3
   },
   {
-   "name": "claim_next",
+   "name": "capture_inputs",
    "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "claim_next",
+   "path": "backend/app/services/curated_inputs.py",
+   "symbol": "capture_inputs",
    "area": "backend/services",
-   "purpose": "Claim this user's oldest due pending job, or `None`.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 45
+   "lines": 44
   },
   {
    "name": "clean_recipe_name",
@@ -9886,6 +9956,16 @@
    "purpose": "A name to store: trimmed, 1-80 characters, and no NUL byte for Postgres.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "compose_run",
+   "kind": "function",
+   "path": "backend/app/services/curated_inputs.py",
+   "symbol": "compose_run",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 62
   },
   {
    "name": "count_login_attempt",
@@ -9928,6 +10008,16 @@
    "lines": 3
   },
   {
+   "name": "evaluation_key",
+   "kind": "function",
+   "path": "backend/app/services/compose_key.py",
+   "symbol": "evaluation_key",
+   "area": "backend/services",
+   "purpose": "Fingerprint of the inputs this decision was made under (slice B3).",
+   "consumers": 2,
+   "lines": 23
+  },
+  {
    "name": "facts_params",
    "kind": "function",
    "path": "backend/app/services/picture_owed_state.py",
@@ -9956,6 +10046,16 @@
    "purpose": "Where each field lives inside the block the reader picked.",
    "consumers": 2,
    "lines": 74
+  },
+  {
+   "name": "frozen_style",
+   "kind": "function",
+   "path": "backend/app/services/curated_record.py",
+   "symbol": "frozen_style",
+   "area": "backend/services",
+   "purpose": "What `editions.frozen_layout` holds for a curated edition: the style it was cut on.",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "get_paper",
@@ -10085,7 +10185,7 @@
    "area": "backend/services",
    "purpose": "The `ComposeService.compose(after_plan=…)` hook: pay the plan's printed-and-owed set.",
    "consumers": 2,
-   "lines": 23
+   "lines": 29
   },
   {
    "name": "page_plan",
@@ -10298,6 +10398,16 @@
    "lines": 5
   },
   {
+   "name": "topic_from_feed",
+   "kind": "function",
+   "path": "backend/app/services/paper_desks.py",
+   "symbol": "topic_from_feed",
+   "area": "backend/services",
+   "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
    "name": "wait_for_sources",
    "kind": "function",
    "path": "backend/app/services/refresh_wait.py",
@@ -10326,6 +10436,16 @@
    "purpose": "Whether a worker has beaten recently at the captured instant.",
    "consumers": 2,
    "lines": 10
+  },
+  {
+   "name": "write_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_publish.py",
+   "symbol": "write_edition",
+   "area": "backend/services",
+   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "consumers": 2,
+   "lines": 52
   },
   {
    "name": "AtlasChart",
