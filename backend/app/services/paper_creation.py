@@ -18,12 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.papers import DEFAULT_PAPER_NAME, default_schedule
 from app.core.schedule import compute_next_compose_at
 from app.repositories.profiles import Profile, ProfileRepository
-from app.services.clock import resolve_now
 from app.services.paper_errors import PaperCreateError as PaperCreateError
 
 
 async def get_or_create_default(
-    session: AsyncSession, *, user_id: uuid.UUID, now: datetime | None = None
+    session: AsyncSession, *, user_id: uuid.UUID, now: datetime
 ) -> Profile:
     """The user's first paper, created on the curated engine if they have none.
 
@@ -42,7 +41,7 @@ async def get_or_create_default(
     return await profiles.create(
         name=DEFAULT_PAPER_NAME,
         schedule=schedule,
-        next_compose_at=compute_next_compose_at(schedule, resolve_now(now)),
+        next_compose_at=compute_next_compose_at(schedule, now),
     )
 
 
@@ -52,7 +51,7 @@ async def create_paper(
     user_id: uuid.UUID,
     name: str,
     max_papers: int,
-    now: datetime | None = None,
+    now: datetime,
 ) -> Profile:
     """Create one more paper for the reader (slice D3).
 
@@ -82,5 +81,5 @@ async def create_paper(
     return await profiles.create(
         name=clean[:80],
         schedule=schedule,
-        next_compose_at=compute_next_compose_at(schedule, resolve_now(now)),
+        next_compose_at=compute_next_compose_at(schedule, now),
     )

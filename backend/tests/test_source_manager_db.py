@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -132,9 +133,8 @@ async def test_fetch_now_answers_unfinished_when_the_worker_is_slow(
     user_id = await sign_up(api, users)
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     source_id = r.json()["source_id"]
-    # No worker is running, so the wait runs out and says so.
     result = await fetch_source_now(
-        session, user_id=user_id, source_id=uuid.UUID(source_id), wait_s=0.5
+        session, user_id=user_id, source_id=uuid.UUID(source_id), now=datetime.now(UTC), wait_s=0.5
     )
     assert result.finished is False
 

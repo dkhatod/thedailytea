@@ -251,7 +251,7 @@ async def test_a_worker_fetch_signs_the_plugin_in_with_the_instances_app(
         app_settings(connections=True)
     ).apps()  # the env form, as worker_main loads it
     assert "spotify" in apps
-    await fetch_source_now(session, user_id=user_id, source_id=source_id, wait_s=0)
+    await fetch_source_now(session, user_id=user_id, source_id=source_id, now=NOW, wait_s=0)
 
     api = FakeApi()
     async with world(stack.fake, api) as http:

@@ -26,7 +26,7 @@ pytestmark = pytest.mark.slow
 
 @pytest.fixture()
 def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(*_args: object, **_kwargs: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)

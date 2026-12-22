@@ -9,6 +9,7 @@ and name rules live in `app.services.recipe_document` and are re-exported here.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,6 +71,7 @@ async def install_recipe(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
+    now: datetime,
     recipe_id: uuid.UUID,
     profile_id: uuid.UUID | None = None,
     name: str | None = None,
@@ -81,6 +83,7 @@ async def install_recipe(
     return await add_configured(
         session,
         user_id=user_id,
+        now=now,
         plugin_id=WEB_RECIPE_PLUGIN,
         config=row.recipe,
         profile_id=profile_id,

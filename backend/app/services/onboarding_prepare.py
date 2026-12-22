@@ -55,11 +55,14 @@ async def prepare_first_paper(
             await add_substack(
                 session,
                 user_id=user_id,
+                now=captured,
                 profile_id=profile.id,
                 handle_or_url=source.publication_url,
                 alias=source.alias,
                 name=source.name,
             )
     if account["onboarded_at"] is None:
-        await follow_configured_defaults(session, user_id=user_id, profile_id=profile.id)
+        await follow_configured_defaults(
+            session, user_id=user_id, profile_id=profile.id, now=captured
+        )
     return profile

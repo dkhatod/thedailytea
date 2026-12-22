@@ -24,7 +24,6 @@ from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
-from app.services.clock import resolve_now
 from app.services.connections import require_own_connection
 from app.services.jobs import INGEST, enqueue, job_state
 from app.services.papers import get_or_create_default
@@ -90,6 +89,7 @@ async def add_substack(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
+    now: dt.datetime,
     handle_or_url: str,
     profile_id: uuid.UUID | None = None,
     alias: str | None = None,
@@ -110,6 +110,7 @@ async def add_substack(
     return await _follow(
         session,
         user_id=user_id,
+        now=now,
         profile_id=profile_id,
         plugin_id=SUBSTACK_PLUGIN,
         config={"url": substack.feed_url},
@@ -124,6 +125,7 @@ async def add_feed(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
+    now: dt.datetime,
     url: str,
     profile_id: uuid.UUID | None = None,
     tags: list[str] | None = None,
@@ -137,6 +139,7 @@ async def add_feed(
     return await _follow(
         session,
         user_id=user_id,
+        now=now,
         profile_id=profile_id,
         plugin_id=RSS_PLUGIN,
         config={"url": feed.feed_url},
@@ -151,6 +154,7 @@ async def add_configured(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
+    now: dt.datetime,
     plugin_id: str,
     config: dict[str, Any],
     name: str,
@@ -188,6 +192,7 @@ async def add_configured(
     return await _follow(
         session,
         user_id=user_id,
+        now=now,
         profile_id=profile_id,
         plugin_id=plugin_id,
         config=stored,
@@ -205,6 +210,7 @@ async def _follow(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
+    now: dt.datetime,
     profile_id: uuid.UUID | None,
     plugin_id: str,
     config: dict[str, Any],
@@ -224,7 +230,7 @@ async def _follow(
     if "\x00" in alias:
         raise InvalidSourceError("a source alias cannot contain a NUL byte")
     if profile_id is None:
-        profile_id = (await get_or_create_default(session, user_id=user_id)).id
+        profile_id = (await get_or_create_default(session, user_id=user_id, now=now)).id
     else:
         await ProfileRepository(session, user_id=user_id).get(profile_id)  # 404 if not theirs
 
@@ -346,8 +352,8 @@ async def fetch_source_now(
     *,
     user_id: uuid.UUID,
     source_id: uuid.UUID,
+    now: dt.datetime,
     wait_s: float = FETCH_WAIT_S,
-    now: dt.datetime | None = None,
 ) -> FetchNowResult:
     """Queue a fetch of one source for the worker and wait for it.
 
@@ -365,7 +371,7 @@ async def fetch_source_now(
         user_id=user_id,
         profile_id=profile_id,
         slot=f"source-{source_id}",
-        run_at=resolve_now(now),
+        run_at=now,
         payload={"source_id": str(source_id)},
     )
     await session.commit()
@@ -437,6 +443,7 @@ async def verify_new_source(
     *,
     user_id: uuid.UUID,
     source_id: uuid.UUID,
+    now: dt.datetime,
     wait_s: float | None = None,
     allow_empty: bool = False,
     keep_when_down: bool = False,
@@ -461,7 +468,7 @@ async def verify_new_source(
     still removed and refused. Feeds and Substacks do not pass it: there an
     unreachable host is most often a mistyped one (ADR-0046).
     """
-    if not await worker_is_alive(session):
+    if not await worker_is_alive(session, now=now):
         return False  # nothing would fetch it: keep it unchecked rather than wait
     if wait_s is None:
         wait_s = await verify_wait_s(session, user_id=user_id, source_id=source_id)
@@ -469,6 +476,7 @@ async def verify_new_source(
         session,
         user_id=user_id,
         source_id=source_id,
+        now=now,
         wait_s=wait_s,
     )
     if not result.finished:

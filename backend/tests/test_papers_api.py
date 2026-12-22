@@ -87,10 +87,11 @@ async def test_create_paper_limit_is_enforced_by_the_service(
     from app.services.papers import PaperCreateError, create_paper, get_or_create_default
 
     user_id = await reader(client, session)
-    await get_or_create_default(session, user_id=user_id)
+    now = (await session.execute(text("SELECT now()"))).scalar_one()
+    await get_or_create_default(session, user_id=user_id, now=now)
     await session.commit()
     try:
-        await create_paper(session, user_id=user_id, name="One too many", max_papers=1)
+        await create_paper(session, user_id=user_id, name="One too many", max_papers=1, now=now)
         raise AssertionError("second paper accepted past the limit")
     except PaperCreateError as error:
         assert error.code == "paper_limit"

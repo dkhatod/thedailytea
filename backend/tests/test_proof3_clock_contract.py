@@ -81,6 +81,150 @@ def _wall_calls(relative: str) -> list[str]:
     return found
 
 
+CLOCK_CALLS = frozenset(
+    {
+        "add_substack",
+        "add_feed",
+        "add_configured",
+        "_follow",
+        "fetch_source_now",
+        "verify_new_source",
+        "worker_is_alive",
+        "get_or_create_default",
+        "create_paper",
+        "install_recipe",
+        "follow_configured_defaults",
+    }
+)
+
+CLOCK_MODULES = (
+    "services/sources.py",
+    "services/worker_health.py",
+    "services/paper_creation.py",
+    "services/recipes.py",
+    "services/onboarding_setup.py",
+)
+
+REQUIRED_NOW = {
+    "services/sources.py": (
+        "add_substack",
+        "add_feed",
+        "add_configured",
+        "_follow",
+        "fetch_source_now",
+        "verify_new_source",
+    ),
+    "services/worker_health.py": ("worker_is_alive",),
+    "services/paper_creation.py": ("get_or_create_default", "create_paper"),
+    "services/recipes.py": ("install_recipe",),
+    "services/onboarding_setup.py": ("follow_configured_defaults",),
+}
+
+SOURCE_CLOCK_ROUTES = (
+    "post_substack",
+    "post_feed",
+    "post_plugin",
+    "post_recipe_source",
+    "post_fetch_now",
+)
+
+
+def _functions(relative: str) -> dict[str, ast.AsyncFunctionDef | ast.FunctionDef]:
+    tree = ast.parse((APP / relative).read_text(encoding="utf-8"))
+    return {
+        node.name: node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.AsyncFunctionDef, ast.FunctionDef))
+    }
+
+
+def test_clock_flow_helpers_require_an_explicit_now_argument() -> None:
+    offenders: list[str] = []
+    for relative, names in REQUIRED_NOW.items():
+        functions = _functions(relative)
+        for name in names:
+            function = functions.get(name)
+            if function is None:
+                offenders.append(f"{relative}:{name} missing")
+                continue
+            positional = [*function.args.posonlyargs, *function.args.args]
+            positional_defaults = [None] * (len(positional) - len(function.args.defaults)) + list(
+                function.args.defaults
+            )
+            defaults = {
+                arg.arg: default
+                for arg, default in zip(positional, positional_defaults, strict=True)
+            }
+            defaults.update(
+                {
+                    arg.arg: default
+                    for arg, default in zip(
+                        function.args.kwonlyargs, function.args.kw_defaults, strict=True
+                    )
+                }
+            )
+            args = [*positional, *function.args.kwonlyargs]
+            now_arg = next((arg for arg in args if arg.arg == "now"), None)
+            if now_arg is None:
+                offenders.append(f"{relative}:{name} has no now")
+            elif defaults.get("now") is not None:
+                offenders.append(f"{relative}:{name} has an optional now default")
+            elif now_arg.annotation is None or "None" in ast.unparse(now_arg.annotation):
+                offenders.append(f"{relative}:{name} has an optional now annotation")
+    assert offenders == []
+
+
+def test_clock_flow_modules_do_not_fall_back_to_resolve_now() -> None:
+    offenders: list[str] = []
+    for relative in CLOCK_MODULES:
+        tree = ast.parse((APP / relative).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            if isinstance(node.func, ast.Name) and node.func.id == "resolve_now":
+                offenders.append(f"{relative}:{node.lineno} resolve_now()")
+    assert offenders == []
+
+
+def test_clock_flow_calls_thread_now() -> None:
+    offenders: list[str] = []
+    for path in sorted(APP.rglob("*.py")):
+        relative = path.relative_to(APP).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            if isinstance(function, ast.Name):
+                name = function.id
+            elif isinstance(function, ast.Attribute):
+                name = function.attr
+            else:
+                continue
+            if name not in CLOCK_CALLS:
+                continue
+            if not any(keyword.arg == "now" for keyword in node.keywords):
+                offenders.append(f"{relative}:{node.lineno} {name}()")
+    assert offenders == []
+
+
+def test_source_clock_routes_capture_now() -> None:
+    functions = _functions("api/v1/sources.py")
+    offenders: list[str] = []
+    for name in SOURCE_CLOCK_ROUTES:
+        function = functions.get(name)
+        if function is None:
+            offenders.append(f"{name} missing")
+            continue
+        annotations = {
+            arg.arg: ast.unparse(arg.annotation) if arg.annotation is not None else ""
+            for arg in [*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs]
+        }
+        if annotations.get("now") != "NowDep":
+            offenders.append(f"{name}:{annotations.get('now')!r}")
+    assert offenders == []
+
+
 def test_decision_modules_never_read_the_wall_clock() -> None:
     offenders: list[str] = []
     for relative in DECISION_MODULES:

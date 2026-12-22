@@ -20,6 +20,7 @@ Edition and job routes belong to TASK-DK0003.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -129,6 +130,7 @@ async def _followed(
     user: AuthenticatedUser,
     result: FollowResult,
     *,
+    now: dt.datetime,
     verify: bool,
     allow_empty: bool = False,
     keep_when_down: bool = False,
@@ -153,6 +155,7 @@ async def _followed(
             session,
             user_id=user.id,
             source_id=result.source_id,
+            now=now,
             allow_empty=allow_empty,
             keep_when_down=keep_when_down,
             expected_updated_at=result.source_updated_at,
@@ -172,35 +175,44 @@ async def _followed(
 @router.post("/sources/substack", status_code=201, response_model=AddSourceResponse)
 async def post_substack(
     body: AddSubstackRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
     result = await add_substack(
         session,
         user_id=user.id,
+        now=now,
         handle_or_url=body.handle_or_url,
         profile_id=body.profile_id,
         name=body.name,
         tags=body.tags,
     )
-    return await _followed(session, user, result, verify=body.verify)
+    return await _followed(session, user, result, now=now, verify=body.verify)
 
 
 @router.post("/sources/feed", status_code=201, response_model=AddSourceResponse)
 async def post_feed(
     body: AddFeedRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
     result = await add_feed(
-        session, user_id=user.id, url=body.url, profile_id=body.profile_id, tags=body.tags
+        session,
+        user_id=user.id,
+        now=now,
+        url=body.url,
+        profile_id=body.profile_id,
+        tags=body.tags,
     )
-    return await _followed(session, user, result, verify=body.verify)
+    return await _followed(session, user, result, now=now, verify=body.verify)
 
 
 @router.post("/sources/plugin", status_code=201, response_model=AddSourceResponse)
 async def post_plugin(
     body: AddPluginRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
@@ -215,6 +227,7 @@ async def post_plugin(
     result = await add_configured(
         session,
         user_id=user.id,
+        now=now,
         plugin_id=body.plugin_id,
         config=body.config,
         profile_id=body.profile_id,
@@ -223,13 +236,14 @@ async def post_plugin(
         tags=body.tags,
     )
     return await _followed(
-        session, user, result, verify=body.verify, allow_empty=True, keep_when_down=True
+        session, user, result, now=now, verify=body.verify, allow_empty=True, keep_when_down=True
     )
 
 
 @router.post("/sources/recipe", status_code=201, response_model=AddSourceResponse)
 async def post_recipe_source(
     body: AddRecipeRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
@@ -242,12 +256,13 @@ async def post_recipe_source(
     result = await install_recipe(
         session,
         user_id=user.id,
+        now=now,
         recipe_id=body.recipe_id,
         profile_id=body.profile_id,
         name=body.name,
         tags=body.tags,
     )
-    return await _followed(session, user, result, verify=body.verify, allow_empty=True)
+    return await _followed(session, user, result, now=now, verify=body.verify, allow_empty=True)
 
 
 @router.put("/sources/{source_id}/tags", response_model=SourceTagsOut)
