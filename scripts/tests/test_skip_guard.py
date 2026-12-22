@@ -13,9 +13,9 @@ import ast
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from harness.bin.tdt_test_visibility import selector  # pyrefly: ignore[missing-import]
 from scripts import skip_guard
 from scripts.land_suite_config import SUITE_PATHS
+from tools.test_visibility import selector  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
 

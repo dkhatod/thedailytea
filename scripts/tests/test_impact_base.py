@@ -110,8 +110,8 @@ def test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests
     root = _committed(
         tmp_path,
         **{
-            "harness__harness.toml": (
-                '[visibility]\npath_roots = ["scripts/", ""]\n'
+            "pyproject.toml": (
+                '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\n'
                 'scan_roots = ["scripts", "scripts/tests"]\n'
             )
         },

@@ -191,7 +191,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="visibility-tool-script-not-test",
         guard=f"{IMPACT_TESTS}::test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool",
-        target="harness/bin/tdt_test_visibility/selector_common.py",
+        target="tools/test_visibility/selector_common.py",
         find='    return len(p.parts) == 1 or "tests" in p.parts[:-1]',
         replace="    return True  # sabotaged: every test_*.py is a test file",
         gate=f"uv run pytest {IMPACT_TESTS}"
