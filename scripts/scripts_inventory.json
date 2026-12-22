@@ -1597,7 +1597,7 @@
     "gen_schema_doc": {
       "role": "probe",
       "owner": "product",
-      "lines": 398,
+      "lines": 399,
       "callers": {
         "make": [
           "schema-doc"
@@ -2466,6 +2466,7 @@
         "scripts": [],
         "tests": [],
         "docs": [
+          "docs/development-databases.md",
           "docs/development-setup.md",
           "docs/migrations.md"
         ],
@@ -3448,8 +3449,9 @@
           "backend/tests/test_reset_dev_db.py"
         ],
         "docs": [
+          "docs/development-databases.md",
           "docs/development-setup.md",
-          "docs/testing-and-deployment.md"
+          "docs/migrations.md"
         ],
         "ci": []
       },

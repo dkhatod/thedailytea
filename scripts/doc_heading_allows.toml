@@ -798,11 +798,6 @@ heading = "Decide and build"
 why = "docs revamp: folded into Before you write code; owner-reset contracts remain in Non-negotiable contracts."
 
 [[allow]]
-doc = "docs/plugins.md"
-heading = "3.5 Content hash"
-why = "docs revamp: section heading shortened to Content hash; the hash allowlist and CONTENT_HASH_VERSION contract moved with it."
-
-[[allow]]
 doc = "docs/data-model.md"
 heading = "2. Identity and instance"
 why = "clean 38-table baseline/revamp rewrite regrouped identity and instance tables under Accounts and instance."
