@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.weather_prefs import WeatherLocation, WeatherPrefs
-from app.models.weather_prefs import weather_prefs as table
+from app.models import weather_prefs as table
 from app.repositories.base import BaseRepository
 
 

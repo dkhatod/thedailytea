@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.notebook_prefs import NotebookPrefs
-from app.models.notebook_prefs import notebook_prefs as table
+from app.models import notebook_prefs as table
 from app.repositories.base import BaseRepository
 
 

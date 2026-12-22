@@ -11,7 +11,7 @@ Boundaries of the live engine; start with [composition-engine.md](composition-en
 
 `repositories/editions.py` loads stored versions and applies availability rules, including the whole-body/paywall verdict and past events. `services/curated_compose.py` builds facts and calls `services/source_cap.py::cap_source_pool` to keep each source's newest versions, recording overflow as `pool.source_cap` before facts are built; an item that cannot produce facts is left out with a reason. The editor cannot select an item excluded before its pool. These checks establish availability and printability, not source credibility or factual accuracy.
 
-The production service supplies the default preset, no favourites or desk-room choices, source desks and treatments, and featured/opened history; the editor's wider inputs are not all wired to this caller. A `list_only` source remains eligible for rows but not features; `always_feature` prioritizes eligible candidates without overriding gates or budget (`curated/editor/treatment.py`, `select.py`). The service passes the worker's `trigger`, `slot` and pinned schedule zone to `services/edition_header.py::edition_header`, whose `services/edition_day.py::local_date` decides the stored paper-local day ([Time and the press clock](composition-engine.md#time-and-the-press-clock)).
+The production service supplies the default preset, no favourites, the paper's chosen desk rooms/hidden/order from `paper_sections`, source desks and treatments, and featured/opened history; the editor's wider inputs are not all wired to this caller. A `list_only` source remains eligible for rows but not features; `always_feature` prioritizes eligible candidates without overriding gates or budget (`curated/editor/treatment.py`, `select.py`). The service passes the worker's `trigger`, `slot` and pinned schedule zone to `services/edition_header.py::edition_header`, whose `services/edition_day.py::local_date` decides the stored paper-local day ([Time and the press clock](composition-engine.md#time-and-the-press-clock)).
 
 ## Signals, stories, desks, pairing
 
@@ -35,7 +35,7 @@ Picture handling is not one required sequence: adapters state pictures/rendition
 
 ## What confirms the result
 
-The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and reasons. The reader draws the projected wire (`services/reader_plan.py`); the critic reads the stored plan and style and reports findings. A plan test, stored-plan API check and authenticated reader check prove different boundaries; [operating](composition-engine-operating.md) names the commands and their limits.
+The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and reasons. Publish also stores the deterministic `artifact_manifest` (style/source snapshot hashes, plan/wire digests and font/native-face digests; reference-only picture assets; physical font-byte pinning remains pending design). The reader draws the projected wire (`services/reader_plan.py`); the critic reads the stored plan and style and reports findings. A plan test, stored-plan API check and authenticated reader check prove different boundaries; [operating](composition-engine-operating.md) names the commands and their limits.
 
 ## Page end, crown and style rulings
 

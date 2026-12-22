@@ -56,7 +56,7 @@ class PaperStatusRepository(BaseRepository):
         row = await self._session.execute(
             text(
                 "SELECT number, composed_at, trigger FROM editions"
-                " WHERE profile_id = :p AND user_id = :u"
+                " WHERE paper_id = :p AND user_id = :u"
                 " ORDER BY composed_at DESC, id DESC LIMIT 1"
             ),
             {"p": profile_id, "u": self.user_id},

@@ -23,11 +23,11 @@ The shape of the system: boundaries, invariants and the path from a source to a 
 | `backend/app/core/` | Pure helpers, auth primitives, plugin host, picture models, retention registry. |
 | `backend/app/curated/` | The curated composition engine: facts, editor, flow, styles, critic, contracts. |
 | `backend/app/worker*.py` + Postgres queue | Scheduled source refresh and compose jobs; no HTTP surface; one worker per database. |
-| `backend/migrations/` (Alembic, PostgreSQL 17) | Schema and data revisions; single head; migrations use the direct URL and an advisory lock. |
+| `backend/migrations/` (single baseline, PostgreSQL 17) | One hand-reviewed `0001_baseline` migration owns DDL and triggers; a Core metadata catalog in `backend/app/models/` declares every live table as plain `Table` definitions and drift tests compare both. Migrations use the direct URL and an advisory lock. |
 | `plugins/` | Operator-installed source plugins importing only the plugin SDK (`app.plugins.sdk`); network via `ctx.http`. |
 | `scripts/`, `harness/` | Gates, generators, probes and the test-visibility observer; [tooling](tooling.md). |
 
-Compose containers: bundled Postgres, one-shot `migrate`, API, worker and web (`compose.yaml`, `app` profile); `python -m app.ops` is a CLI, not a service. Deployment and exposure: [self-host and operators](../README.md#self-host-with-docker).
+Compose containers: bundled Postgres, API, worker and web under the `app` profile; migrations run as an explicit one-shot `migrate` profile step and `/readyz` (database plus migration head) gates API/worker/web start. `python -m app.ops` is a CLI, not a service. Deployment and exposure: [self-host and operators](../README.md#self-host-with-docker).
 
 ## Boundaries and invariants
 
@@ -37,8 +37,10 @@ Compose containers: bundled Postgres, one-shot `migrate`, API, worker and web (`
 - **Plugins stay behind the SDK boundary** ([plugins](plugins.md)): no app internals, no database, network via `ctx.http`.
 - **Editorial choices are reasoned.** The root reason contract lives in [AGENTS.md](../AGENTS.md) and [the one law](composition-engine.md#the-one-law).
 - **One canonical owner per fact.** Module import boundaries are enforced by `pyproject.toml` `[tool.importlinter]`; seams by [extension seams](extension-seams.md); file size budgets by `scripts/check_sizes.py`.
-- **Evidence over intent.** Code, config, tests and generated artifacts are truth; proposals are marked and not built. The legacy composer and `backend/app/composition/` are deleted; the curated engine is the one composition path.
+- **Evidence over intent.** Code, config, tests and generated artifacts are truth; proposals are marked and not built. The legacy composer and `backend/app/composition/` are deleted; the curated engine is the one composition path. Retention is policy; account erase follows `app.services.account_erase.ERASE_ORDER` (no anonymous keepsake).
 
 ## Flow
 
-A source plugin yields items into `items`/`item_versions`; the worker refreshes sources and calls `services/compose.py` / `curated_compose.py`; facts build from stored versions, the editor plans, the flow settles and pours pages into a per-frame `PagePlan`, and publication inserts an immutable edition in one transaction. The reader loads the projected, split, precompressed plan wire. Details: [composition engine](composition-engine.md), [request flows](user-flows.md), [data model](data-model.md), [migrations](migrations.md).
+**Persistence conventions:** one SQLAlchemy Core `MetaData` catalog in `app/models/` declares every live table as plain `Table` definitions (no ORM); the single baseline migration owns DDL and triggers; drift tests compare both to the live catalog. Raw `text()` is reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`); one repository module per aggregate split into Read and Write classes.
+
+A source plugin yields items into `items`/`item_versions`; the worker refreshes sources and calls `services/compose.py` / `curated_compose.py`; facts build from stored versions, the editor plans, the flow settles and pours pages into a per-frame `PagePlan`, and publication inserts an immutable edition with plans, stored reader wire and artifact manifest in one transaction. Opening an edition reads the frozen publication, checks ownership first and dispatches the stored presentation version. Details: [composition engine](composition-engine.md), [request flows](user-flows.md), [data model](data-model.md), [migrations](migrations.md).

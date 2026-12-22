@@ -7,7 +7,7 @@ Guided first-paper setup is one welcome screen over the real source manager; the
 1. **Account:** username, password, timezone (detected, editable).
 2. **Welcome:** `/onboarding` prepares the default paper with an idempotent GET that writes, then shows the shared source manager with 14 pre-checked starter sources: six Substack publications plus eight configured defaults (5 YouTube, 1 Google News, 1 RSS, 1 web recipe). Untick what to drop and press **Create my paper** or **Skip to full settings**. Only **Create my paper** builds the first edition.
 
-Onboarding has no interests step and no schedule step: `users.interests` is unused, and the schedule is saved as weekdays at 07:00 in the reader's timezone, editable later. The paper is created on the curated engine and onboarding writes no layout preset.
+Onboarding has no interests step and no schedule step: there is no interests field, and the schedule is saved as weekdays at 07:00 in the reader's timezone, editable later. The paper is created on the clean baseline with no legacy layout column or layout preset.
 
 ## Creation
 

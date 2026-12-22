@@ -13,7 +13,7 @@ Opening `/onboarding` calls the idempotent `GET /v1/onboarding/paper`, which pre
 
 ## Add a source and press
 
-Adding a source writes configuration only; the API never fetches. The worker fetches: on an empty pool a manual press refreshes before composing; on a non-empty pool it composes the pool as it stands and queues a background `ingest` job. Sources whose stories or pictures are still owed are named in the edition's `frozen_sources`. A failing source records its own run row and never fails the edition or another source. `work_tick` resolves one UTC instant (`app.services.clock`) and reads one `SchedulerPolicy` (`app.core.scheduler_policy`) per tick; scheduled slots, catch-up grace and `next_compose_at` are in [Time and the press clock](composition-engine.md#time-and-the-press-clock).
+Adding a source writes configuration only; the API never fetches. The worker fetches: on an empty pool a manual press refreshes before composing; on a non-empty pool it composes the pool as it stands and queues a background `ingest` job. Sources whose stories or pictures are still owed are named in the edition's `source_snapshot`. A failing source records its own run row and never fails the edition or another source. `work_tick` resolves one UTC instant (`app.services.clock`) and reads one `SchedulerPolicy` (`app.core.scheduler_policy`) per tick; scheduled slots, catch-up grace and `next_compose_at` are in [Time and the press clock](composition-engine.md#time-and-the-press-clock).
 
 ## Read an edition
 

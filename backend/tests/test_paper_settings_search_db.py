@@ -178,9 +178,9 @@ async def test_large_library_returns_bounded_pages_and_full_coverage(
             "WITH inserted AS ("
             " INSERT INTO sources (user_id, plugin_id, name, tags, config_hash) "
             " SELECT p.user_id, 'test', 'Fixture ' || n, ARRAY['Local'], 'fixture-' || n "
-            " FROM profiles p CROSS JOIN generate_series(1, 10000) n "
+            " FROM papers p CROSS JOIN generate_series(1, 10000) n "
             " WHERE p.id = :paper RETURNING id, user_id, config_hash"
-            ") INSERT INTO profile_sources (profile_id, source_id, user_id, alias) "
+            ") INSERT INTO paper_sources (paper_id, source_id, user_id, alias) "
             " SELECT :paper, id, user_id, config_hash FROM inserted"
         ),
         {"paper": uuid.UUID(paper)},
@@ -188,17 +188,17 @@ async def test_large_library_returns_bounded_pages_and_full_coverage(
     await session.commit()
     user_id = (
         await session.execute(
-            text("SELECT user_id FROM profiles WHERE id = :paper"), {"paper": uuid.UUID(paper)}
+            text("SELECT user_id FROM papers WHERE id = :paper"), {"paper": uuid.UUID(paper)}
         )
     ).scalar_one()
     plan = await session.execute(
         text(
             "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT s.id, ps.alias, s.name, s.tags "
-            "FROM profile_sources ps JOIN LATERAL "
-            "(SELECT id, user_id, name, tags, archived_at FROM sources "
+            "FROM paper_sources ps JOIN LATERAL "
+            "(SELECT id, user_id, name, tags, removed_at FROM sources "
             "WHERE id = ps.source_id OFFSET 0) s ON s.user_id = ps.user_id "
             "WHERE ps.user_id = :user_id "
-            "AND ps.profile_id = :paper AND s.archived_at IS NULL "
+            "AND ps.paper_id = :paper AND s.removed_at IS NULL "
             "AND (strpos(lower(s.name), 'fixture') > 0 OR strpos(lower(ps.alias), 'fixture') > 0 "
             "OR EXISTS (SELECT 1 FROM unnest(s.tags) tag WHERE strpos(lower(tag), 'fixture') > 0)) "
             "AND (lower(ps.alias), s.id) > "

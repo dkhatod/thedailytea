@@ -25,7 +25,7 @@ Scheduler database tests share the database fixture: each test in `backend/tests
 
 Back up Postgres, the `avatar-data` volume, the notebook directory and `.env` separately; database backups exclude avatars. Keep `SECRETS_KEY` with its matching database backup: losing it makes stored source secrets unrecoverable. Derived pictures are a disposable cache. Operator steps live in [self-host and operators](../README.md#self-host-with-docker).
 
-Destructive reset runs only against a positively identified local development database, never an implicit remote, shared, test or production target. The API never migrates on start; run migrations explicitly. Production requires matching `DATABASE_URL` and direct/session-mode `DATABASE_DIRECT_URL`.
+Destructive reset runs only against a positively identified local development database, never an implicit remote, shared, test or production target; `scripts/reset_dev_db.py` refuses ambiguous/non-local/non-development targets and requires a non-empty backup file before `--apply`. Migrations run explicitly as a one-shot `compose --profile migrate` step or `scripts/migrate.py`, never on API/worker start; `/readyz` checks the migration head and gates the app profile. Production requires matching `DATABASE_URL` and direct/session-mode `DATABASE_DIRECT_URL`.
 
 ## Workers and shared databases
 

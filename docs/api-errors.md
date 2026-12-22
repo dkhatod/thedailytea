@@ -1,5 +1,5 @@
 ---
-governs: backend/app/api/errors.py backend/app/main.py openapi.json
+governs: openapi.json backend/app/main.py
 verified: 2026-12-22
 ---
 
@@ -10,27 +10,36 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Field | Contract |
 |---|---|
 | `type` | Always `about:blank`. |
-| `title` | The code in sentence case (underscores become spaces). |
-| `status` | HTTP status. |
-| `code` | Stable machine-readable error code. |
-| `detail` | Safe static detail; never echoes request input or exception text. |
-| `errors` | Optional array of `{field, code}` for field and validation errors; never the offending value. |
+| `title` | Standard HTTP status phrase. |
+| `status` | HTTP status; the error registry fixes each code's status. |
+| `code` | Stable machine-readable code from the closed catalog in the platform error registry (`app.platform.errors.registry`). An unregistered `AppError` code logs and returns `500 internal_error`. |
+| `category` | Closed set: `validation`, `auth`, `forbidden`, `not_found`, `conflict`, `precondition`, `gone`, `rate_limit`, `dependency`, `internal`, `cancelled`, `unavailable`. `unavailable` is client-synthetic and never emitted by the server. |
+| `detail` | Static per code; never echoes request input or exception text. |
+| `request_id` | Equals the `X-Request-ID` response header. |
+| `retryable` | Fixed by category: true for `rate_limit`, `dependency` and client `unavailable`; false otherwise. |
+| `errors` | Optional array of `{field, code, pointer}` for field and validation errors; at most 50 entries. |
+| `errors_truncated` | `true` only when `errors` was capped at 50. |
 
 ## Field errors
 
-Validation errors come from Pydantic's field path (leading `body` dropped, dotted) and error type only; `input` and `msg` are never echoed.
+`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. Pydantic `input` and `msg` are never echoed.
 
 ## Headers
 
-- `X-Request-ID` is set on every response: the incoming header value when supplied, otherwise a generated 32-hex id; structured logs carry the same id.
-- `Retry-After` is sent when an `AppError` carries a retry wait.
+- Every problem response carries `Cache-Control: private, no-store` and `X-Request-ID`.
+- `X-Request-ID` accepts 1–64 characters from `[A-Za-z0-9._-]`; any other or missing value is replaced by a generated 32-hex id. The header and body `request_id` always match, including unhandled 500s and structured logs.
+- 401 responses carry `WWW-Authenticate: Cookie realm="thedailytea"`.
+- 429 and 503 responses carry `Retry-After` when a wait is known; 405 preserves `Allow`.
 
 ## Status mappings
 
 | Cause | Response |
 |---|---|
-| `AppError` | Its declared HTTP status and `code`; optional `errors` and `Retry-After`. |
-| Request validation failure | 422 `validation_error` with field errors. |
-| Unexpected exception | 500 `internal_error`; the log names only the exception class. |
+| Malformed JSON body | 400 `invalid_json` |
+| Schema/field validation failure | 422 `validation_error` |
+| Framework 404 / 405 | 404 `not_found` / 405 `method_not_allowed` |
+| Framework 413 / 415 | 413 `payload_too_large` / 415 `unsupported_media_type`; synthetic handler-test coverage only, no route emits 415 today |
+| Unexpected exception | 500 `internal_error` with no exception detail |
+| `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 
-No route uses 207 or a second error envelope. Per-operation statuses and codes are in `openapi.json`.
+No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.

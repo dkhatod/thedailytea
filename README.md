@@ -32,9 +32,15 @@ with Path('.env').open('x') as f:
 PYSETUP
 ```
 
+Apply migrations explicitly, then start the app profile:
+
 ```bash
+docker compose --profile migrate run --rm --build migrate
 docker compose --profile app up -d --build
 ```
+
+The app profile never starts `migrate`; its API readiness check waits for the
+migrated schema before web and worker start.
 
 On Linux, the notebook directory must be writable by container user 10001.
 Create `harness-local/vault` and give that user access before starting if you
@@ -61,10 +67,11 @@ To update, back up your data, pull the new code and rebuild:
 
 ```bash
 git pull
+docker compose --profile migrate run --rm --build migrate
 docker compose --profile app up -d --build
 ```
 
-The `app` profile starts bundled Postgres, a one-shot `migrate`, the API, the worker and web. It starts bundled Postgres even when `DATABASE_URL` names a remote server. Only web is publicly intended; Compose also binds API (`8000`) and Postgres (`5432`) to `127.0.0.1` for local debugging. Never publish the internal FastAPI API through the public proxy. TLS, DNS and the reverse proxy are operator-owned; bring web and the proxy onto the same host or network.
+The `app` profile starts bundled Postgres, the API, the worker and web; migrations are an explicit `--profile migrate` step and `/readyz` gates boot. It starts bundled Postgres even when `DATABASE_URL` names a remote server. Only web is publicly intended; Compose also binds API (`8000`) and Postgres (`5432`) to `127.0.0.1` for local debugging. Never publish the internal FastAPI API through the public proxy. TLS, DNS and the reverse proxy are operator-owned; bring web and the proxy onto the same host or network.
 
 Before public access, set `PUBLIC_ORIGIN`, `PUBLIC_BASE_URL` and `ALLOWED_ORIGINS` to the exact HTTPS origin. `ALLOWED_ORIGINS` unset outside development fails closed (403) on state-changing requests; `ENVIRONMENT=production` also makes the session cookie `Secure`, and rejects identical `DATABASE_URL` and `DATABASE_DIRECT_URL` strings even when both name the same database. Use a direct or session-mode connection for `DATABASE_DIRECT_URL` (migrations serialize with a session advisory lock, which a transaction-mode pooler cannot hold); API, worker and the `python -m app.ops` CLI use `DATABASE_URL` with prepared statements disabled. `SIGNUP_MODE` is only a first-start default: a stored `instance_settings.signup_mode` row wins, and changing the env later does not close signup. Let the proxy pass 3 MiB request bodies for avatar uploads; match Compose's Postgres 17 with UTF-8 and locale `C` in production.
 

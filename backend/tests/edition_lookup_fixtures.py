@@ -81,10 +81,12 @@ async def seed_edition(
     edition_id = edition_id or uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, cut_window_count,"
-            " cut_seen_count, user_id) VALUES (:e, :p, :n, :d, :c, 'manual', 'ready',"
-            " '{}'::jsonb, '{}'::jsonb, 'curated/5', :cw, :cs, :u)"
+            "INSERT INTO editions (id, paper_id, user_id, number, local_date, composed_at,"
+            " trigger, style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count,"
+            " cut_window_count, cut_seen_count)"
+            " VALUES (:e, :p, :u, :n, :d, :c, 'manual', '{}'::jsonb, '{}'::jsonb,"
+            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1, :cw, :cs)"
         ),
         {
             "e": edition_id,
@@ -107,15 +109,11 @@ async def seed_placement(
     edition_id: uuid.UUID,
     version_id: uuid.UUID,
     position: int = 0,
-    block_key: str | None = None,
-    part: int | None = None,
-    parts: int | None = None,
 ) -> None:
     await session.execute(
         text(
-            "INSERT INTO edition_items (edition_id, section_key, position, item_version_id,"
-            " reasons, user_id, block_key, part, parts) VALUES (:e, 'lead', :pos, :v,"
-            " CAST(:r AS jsonb), :u, :bk, :part, :parts)"
+            "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+            " item_version_id, reasons) VALUES (:e, :u, 'read', :pos, :v, CAST(:r AS jsonb))"
         ),
         {
             "e": edition_id,
@@ -123,9 +121,6 @@ async def seed_placement(
             "v": version_id,
             "r": REASONS,
             "u": user_id,
-            "bk": block_key,
-            "part": part,
-            "parts": parts,
         },
     )
 
@@ -139,8 +134,8 @@ async def seed_cut(
 ) -> None:
     await session.execute(
         text(
-            "INSERT INTO edition_cuts (edition_id, section_key, item_version_id, reasons, user_id)"
-            " VALUES (:e, 'lead', :v, CAST(:r AS jsonb), :u)"
+            "INSERT INTO edition_cuts (edition_id, user_id, rundown_group, item_version_id,"
+            " reasons) VALUES (:e, :u, 'read', :v, CAST(:r AS jsonb))"
         ),
         {"e": edition_id, "v": item_version_id, "r": REASONS, "u": user_id},
     )

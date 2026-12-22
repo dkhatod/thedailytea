@@ -29,7 +29,6 @@ class Composed:
     composer_version: str
     item_rows: list[dict[str, object]]
     cut_rows: list[dict[str, object]]
-    seen_rows: list[dict[str, object]]
     window_cuts: int
     seen_cuts: int
     page_count: int
@@ -43,6 +42,7 @@ class Composed:
     notes: tuple[Mapping[str, object], ...] = ()
     # why: composer_plan is the engine's own plan, stored beside the edition · ADR-0089 §4
     composer_plan: Mapping[str, object] | None = None
+    font_records: tuple[Mapping[str, object], ...] = ()
     # why: curated page plans per frame, append-only · proof3
     page_plans: Mapping[str, Mapping[str, object]] | None = None
     # why: qualification evidence input fingerprint · proof3

@@ -83,9 +83,7 @@ async def _owner(database: Database, api: httpx.AsyncClient, users: list[str]) -
     profile = (await api.get("/v1/profiles/default")).json()["id"]
     async with database.session_factory() as session:
         return (
-            await session.execute(
-                text("SELECT user_id FROM profiles WHERE id = :p"), {"p": profile}
-            )
+            await session.execute(text("SELECT user_id FROM papers WHERE id = :p"), {"p": profile})
         ).scalar_one()
 
 

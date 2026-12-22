@@ -192,11 +192,6 @@ def test_lead_time_defaults_to_15_minutes() -> None:
     assert make_settings().ingest_lead_time_minutes == 15
 
 
-def test_cut_retention_defaults_to_six_months() -> None:
-    """cut records are retained six months (docs/data-model.md)."""
-    assert make_settings().cut_retention_days == 180
-
-
 @pytest.mark.parametrize(
     "field",
     [
@@ -206,7 +201,6 @@ def test_cut_retention_defaults_to_six_months() -> None:
         "max_source_config_bytes",
         "max_sources_per_user",
         "max_profiles_per_user",
-        "cut_retention_days",
     ],
 )
 def test_caps_reject_non_positive_values(field: str) -> None:

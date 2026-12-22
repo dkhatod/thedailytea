@@ -91,7 +91,7 @@ class ReadRepository(ReadStateRepository):
             if not stale and paper_generation is not None:
                 profile_id = await self._session.scalar(
                     text(
-                        "SELECT profile_id FROM editions"
+                        "SELECT paper_id FROM editions"
                         " WHERE id = :edition_id AND user_id = :user_id"
                     ),
                     {"edition_id": edition_id, "user_id": self._user_id},

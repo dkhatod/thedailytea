@@ -54,42 +54,47 @@ END = "<!-- GENERATED-DDL: end -->"
 # anything from Supabase's own schemas.
 GROUPS: list[tuple[str, str, list[str]]] = [
     (
-        "3.1 Identity",
-        """Every user-owned row in the system hangs off one of these. `users` is
-the account; `sessions` is how a browser proves it is that account. `invites`
-and `instance_settings` are instance-level controls, and `audit_log` is the
-append-only record of privileged actions.""",
+        "3.1 Accounts",
+        """Every reader-owned row hangs off `users`. Sessions, auth throttles and
+the four account preference rows live here.""",
         [
             "users",
             "sessions",
-            "invites",
-            "instance_settings",
-            "audit_log",
-            "worker_heartbeat",
-            "connections",
-            "connection_states",
+            "auth_throttle",
+            "appearance_prefs",
+            "weather_prefs",
+            "reader_prefs",
+            "notebook_prefs",
         ],
     ),
     (
         "3.2 Papers",
-        """A *paper* (also called a profile) is one configured newspaper: a
-schedule, a layout, and a set of linked sources. `profiles` holds the
-configuration and `profile_sources` the links, which is why a source can serve
-several papers at once. `profile_desks` records section choices per paper.""",
-        ["profiles", "profile_sources", "follow_episodes", "profile_desks", "profile_item_seen"],
+        """A paper is one configured newspaper. `papers` holds its schedule;
+`paper_sources` links account sources to it, and `paper_sections` holds each
+paper's section choices.""",
+        ["papers", "paper_sources", "paper_sections"],
     ),
     (
-        "3.3 Sources and the pool",
-        """`sources` is user configuration; `source_state` is the worker's fetch
-bookkeeping, kept in its own narrow table so a poll does not rewrite the config
-row. `items` is stable identity and `item_versions` is the immutable history of
-what that item said.""",
-        ["sources", "source_state", "source_runs", "items", "item_versions", "recipes"],
+        "3.3 Sources and ingest",
+        """`sources` is account configuration and `source_state` is worker fetch
+bookkeeping scoped to the same owner. `items` is stable identity and
+`item_versions` is the append-only content history.""",
+        [
+            "sources",
+            "source_state",
+            "source_runs",
+            "connections",
+            "connection_states",
+            "recipes",
+            "items",
+            "item_versions",
+        ],
     ),
     (
         "3.4 Editions",
-        """An edition preserves the result: `edition_page_plans` curated pages, `edition_plan_wire`
-the reader's slices, `edition_items` membership and legacy placement; cuts retained.""",
+        """A published edition is an immutable keepsake: its header, printed
+membership, cuts, page plans, reader wire, publication request and qualification
+evidence are written once and cascaded by explicit erase order.""",
         [
             "editions",
             "edition_items",
@@ -102,34 +107,30 @@ the reader's slices, `edition_items` membership and legacy placement; cuts retai
         ],
     ),
     (
-        "3.5 Instance-level",
-        """Tables that belong to the instance rather than to a user. `jobs` is
-the work queue; `plugins` is what the worker found at startup.""",
+        "3.5 Platform and plugins",
+        """Instance-level rows: the job queue, worker heartbeat, instance settings
+and encrypted secrets, and the installed plugin inventory.""",
         [
             "plugins",
             "jobs",
+            "worker_heartbeat",
+            "instance_settings",
             "instance_secrets",
-            "auth_throttle",
         ],
     ),
     (
-        "3.6 Reading and writing",
-        """A mark in the margin is the reader's, and a notebook note
-keeps its own identity and the material it keeps. A note points at
-marks and items through composite foreign keys, so a link across two readers is
-a foreign-key violation rather than a bug a test has to catch. Notebook appearance
-belongs to the account; responsive workspace geometry stays on each device.""",
+        "3.6 Reading",
+        """Read state and Notebook material. Composite foreign keys carry
+`user_id`, so a link across two readers is a foreign-key violation rather than
+a bug a test has to catch.""",
         [
             "item_reads",
+            "read_clearings",
             "item_highlights",
             "notes",
             "note_marks",
             "note_sources",
             "note_aside_marks",
-            "notebook_prefs",
-            "reader_prefs",
-            "appearance_prefs",
-            "weather_prefs",
         ],
     ),
 ]

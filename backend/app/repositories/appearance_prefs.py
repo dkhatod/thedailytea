@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.appearance_prefs import AppearancePrefs
-from app.models.appearance_prefs import appearance_prefs as table
+from app.models import appearance_prefs as table
 from app.repositories.base import BaseRepository
 
 

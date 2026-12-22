@@ -125,7 +125,7 @@ async def recent_failed_paper_jobs(
         text(
             "SELECT j.id, p.id AS profile_id, j.state AS status,"
             " j.last_error AS error, j.updated_at"
-            " FROM jobs j JOIN profiles p ON p.id::text = j.payload->>'profile_id'"
+            " FROM jobs j JOIN papers p ON p.id::text = j.payload->>'profile_id'"
             " AND p.user_id = :u WHERE j.user_id = :u AND j.kind = 'compose'"
             " AND j.state IN (:failed, :dead)"
             " AND (CAST(:profile_id AS uuid) IS NULL OR p.id = CAST(:profile_id AS uuid))"

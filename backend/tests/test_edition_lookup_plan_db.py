@@ -50,10 +50,12 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
         with sync_engine.begin() as connection:
             connection.execute(
                 text(
-                    "INSERT INTO editions (id, profile_id, number, local_date, composed_at,"
-                    " trigger, status, frozen_layout, frozen_sources, composer_version,"
-                    " user_id) VALUES (:e, :p, 4, :d, :c, 'manual', 'ready', '{}'::jsonb,"
-                    " '{}'::jsonb, 'curated/5', :u)"
+                    "INSERT INTO editions (id, paper_id, user_id, number, local_date,"
+                    " composed_at, trigger, style_snapshot, source_snapshot,"
+                    " composition_plan, composition_version, plan_schema_version,"
+                    " renderer_version, artifact_manifest, page_count) VALUES (:e, :p, :u,"
+                    " 4, :d, :c, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+                    " 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1)"
                 ),
                 {
                     "e": new_id,
@@ -93,11 +95,13 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
     versions = await seed_versions(session, user_id=user, count=3)
     await session.execute(
         text(
-            "INSERT INTO editions (profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, cut_window_count,"
-            " cut_seen_count, user_id)"
-            " SELECT :p, n, :d, :now - (1600 - n) * interval '1 minute', 'manual', 'ready',"
-            " '{}'::jsonb, '{}'::jsonb, 'curated/5', n, n, :u"
+            "INSERT INTO editions (paper_id, user_id, number, local_date, composed_at,"
+            " trigger, style_snapshot, source_snapshot, composition_plan,"
+            " composition_version, plan_schema_version, renderer_version,"
+            " artifact_manifest, page_count, cut_window_count, cut_seen_count)"
+            " SELECT :p, :u, n, :d, :now - (1600 - n) * interval '1 minute', 'manual',"
+            " '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, 'curated/13', 13, 'page-plan/13',"
+            " '{}'::jsonb, 1, n, n"
             " FROM generate_series(1, 1500) AS n"
         ),
         {"p": profile, "d": NOW.date(), "now": NOW, "u": user},
@@ -105,17 +109,17 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
     for position, version in enumerate(versions):
         await session.execute(
             text(
-                "INSERT INTO edition_items (edition_id, section_key, position, item_version_id,"
-                " reasons, user_id) SELECT e.id, 'lead', :pos, :v, CAST(:r AS jsonb), :u"
-                " FROM editions e WHERE e.profile_id = :p"
+                "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+                " item_version_id, reasons) SELECT e.id, :u, 'read', :pos, :v,"
+                " CAST(:r AS jsonb) FROM editions e WHERE e.paper_id = :p"
             ),
             {"pos": position, "v": version, "r": REASONS, "u": user, "p": profile},
         )
     await session.execute(
         text(
-            "INSERT INTO edition_cuts (edition_id, section_key, item_version_id, reasons, user_id)"
-            " SELECT e.id, 'lead', :v, CAST(:r AS jsonb), :u"
-            " FROM editions e WHERE e.profile_id = :p"
+            "INSERT INTO edition_cuts (edition_id, user_id, rundown_group, item_version_id,"
+            " reasons) SELECT e.id, :u, 'read', :v, CAST(:r AS jsonb)"
+            " FROM editions e WHERE e.paper_id = :p"
         ),
         {"v": versions[0], "r": REASONS, "u": user, "p": profile},
     )
@@ -162,11 +166,11 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
 
     nodes = walk(plan)
     indexes = {node.get("Index Name") for node in nodes if node.get("Index Name")}
-    assert "editions_profile_id_number_key" in indexes
+    assert "editions_paper_id_number_key" in indexes
     assert "editions_list_idx" in indexes
     assert "editions_id_user_id_key" in indexes
-    assert "edition_items_edition_id_section_key_position_key" in indexes
-    assert "edition_cuts_edition_idx" in indexes
+    assert "edition_items_edition_id_rundown_group_position_key" in indexes
+    assert "edition_cuts_edition_user_idx" in indexes
     scanned = {node.get("Relation Name") for node in nodes if node.get("Node Type") == "Seq Scan"}
     assert not ({"editions", "edition_items", "edition_cuts"} & scanned)
     recent_scans = [

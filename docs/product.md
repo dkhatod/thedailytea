@@ -25,7 +25,7 @@ Current boundaries:
 | Search term | Current boundary |
 |---|---|
 | `creator_id` | `backend/app/curated/facts/titles.py` combines a source ID with a name slug; there is no account-wide creator registry, so a critic is not recognized across a podcast and a journal. |
-| `sources`, `profile_sources` | `backend/app/repositories/sources.py`: a user-scoped source and a paper link are distinct. One link per paper and source holds one set of editorial choices; tags are shared within the account. |
+| `sources`, `paper_sources` | `backend/app/repositories/sources.py`: a user-scoped source and a paper link are distinct. One link per paper and source holds one set of editorial choices; tags are shared within the account. |
 | `always_feature`, `pool.source_cap` | `backend/app/curated/editor/treatment.py` favours candidacy within a desk; `backend/app/services/curated_compose.py` can exclude candidates before selection. Neither implements "Essential". |
 | `ScheduleIn` | `backend/app/api/v1/schedules.py` accepts weekdays and local time per paper; the account timezone applies to all papers. Read the next preparation from the response. |
 | Atlas | `papers/[slug]/atlas` draws one paper from printed appearances, latest 60 editions (`frontend/src/lib/server/atlasEvidence.ts`). A place is dated by its first print, not a follow; shared names are a labelled text rule. |

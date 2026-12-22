@@ -100,29 +100,29 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
     edition_id = await compose(session, profile_id)
 
     [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert edition["composer_version"] == f"curated/{SCHEMA_VERSION}"
-    assert "layout_schema" not in edition, "the legacy column was dropped by 0043"
-    assert edition["frozen_layout"]["engine"] == "curated"
-    assert set(edition["composer_plan"]) == {"editorial", "critic", "left_out"}
-    assert edition["composer_plan"]["editorial"]["edition_id"] == str(edition_id)
+    assert edition["composition_version"] == f"curated/{SCHEMA_VERSION}"
+    assert edition["style_snapshot"]["engine"] == "curated"
+    assert set(edition["composition_plan"]) == {"editorial", "critic", "left_out"}
+    assert edition["composition_plan"]["editorial"]["edition_id"] == str(edition_id)
+    assert edition["artifact_manifest"]["manifest_version"] == 1
 
     plans = await rows(
         session,
-        "SELECT frame_id, schema_version, page_plan FROM edition_page_plans"
+        "SELECT frame_id, page_plan FROM edition_page_plans"
         " WHERE edition_id = :e AND user_id = :u ORDER BY frame_id",
         e=edition_id,
         u=user,
     )
     assert [plan["frame_id"] for plan in plans] == ["a4", "phone"]
-    assert [plan["schema_version"] for plan in plans] == [int(SCHEMA_VERSION)] * 2
+    assert [plan["page_plan"]["schema_version"] for plan in plans] == [SCHEMA_VERSION] * 2
     a4 = plans[0]["page_plan"]
     assert a4["provenance"]["engine"] == "curated"
     assert edition["page_count"] == len(a4["pages"])
 
     items = await rows(
         session,
-        "SELECT section_key, position, item_version_id, display, page FROM edition_items"
-        " WHERE edition_id = :e ORDER BY section_key, position",
+        "SELECT rundown_group AS section_key, position, item_version_id"
+        " FROM edition_items WHERE edition_id = :e ORDER BY rundown_group, position",
         e=edition_id,
     )
     printed = {
@@ -132,8 +132,6 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
         if primitive["item_id"] is not None
     }
     assert len(items) == len(printed)
-    assert {item["page"] for item in items} == {None}, "a row without a page is not a placement"
-    assert all(item["display"] == {} for item in items), "a curated row prints no legacy excerpt"
     assert {item["section_key"] for item in items} <= {"read", "watch", "listen", "ahead"}
     for section in {item["section_key"] for item in items}:
         positions = [item["position"] for item in items if item["section_key"] == section]
@@ -172,20 +170,19 @@ async def test_the_same_pool_edits_to_the_same_plan_and_draws_the_same_pages(
         assert _without_edition(plans[0]) == _without_edition(plans[1]), frame
 
     editorial = [
-        json.dumps({**record["composer_plan"]["editorial"], "edition_id": ""}, sort_keys=True)
+        json.dumps({**record["composition_plan"]["editorial"], "edition_id": ""}, sort_keys=True)
         for record in await rows(
             session,
-            "SELECT composer_plan FROM editions WHERE profile_id = :p ORDER BY number",
+            "SELECT composition_plan FROM editions WHERE paper_id = :p ORDER BY number",
             p=profile_id,
         )
     ]
     assert editorial[0] == editorial[1]
-    # A second edition still numbers and dates as the paper does.
     numbers = [
         record["number"]
         for record in await rows(
             session,
-            "SELECT number FROM editions WHERE profile_id = :p ORDER BY number",
+            "SELECT number FROM editions WHERE paper_id = :p ORDER BY number",
             p=profile_id,
         )
     ]
@@ -232,7 +229,7 @@ async def test_an_empty_pool_fails_without_writing_an_edition(
     """Nothing arrived: the engine refuses, and the reason is structured, never a legacy row."""
     user = await make_user(session)
     profile_id = await paper(session, user_id=user, items=0)
-    before = await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id)
+    before = await rows(session, "SELECT id FROM editions WHERE paper_id = :p", p=profile_id)
     with pytest.raises(CuratedFailure) as raised:
         async with session.begin_nested():
             await compose(session, profile_id)
@@ -242,7 +239,7 @@ async def test_an_empty_pool_fails_without_writing_an_edition(
         "params": {"stage": "edit", "error": "edit"},
     }
     # The write is rolled back by the compose's own transaction, so the paper is unchanged.
-    after = await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id)
+    after = await rows(session, "SELECT id FROM editions WHERE paper_id = :p", p=profile_id)
     assert after == before, "a refused curated paper must write no edition"
 
 
@@ -255,7 +252,7 @@ async def test_an_oversized_exhibit_leaves_no_partial_edition(
 
     user = await make_user(session)
     profile_id = await paper(session, user_id=user, items=1)
-    before = await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id)
+    before = await rows(session, "SELECT id FROM editions WHERE paper_id = :p", p=profile_id)
     plan = _plan("reading")
     assert plan.lead is not None
     facts = _story_facts()
@@ -275,7 +272,7 @@ async def test_an_oversized_exhibit_leaves_no_partial_edition(
         "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
     }
     assert (
-        await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id) == before
+        await rows(session, "SELECT id FROM editions WHERE paper_id = :p", p=profile_id) == before
     )
 
 
@@ -310,7 +307,7 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
     )
     # An item whose stored version states no title and whose payload states none either.
     readable = await session.scalar(
-        text("SELECT source_id FROM profile_sources WHERE profile_id = :p"), {"p": profile_id}
+        text("SELECT source_id FROM paper_sources WHERE paper_id = :p"), {"p": profile_id}
     )
     untitled, _ = await seed_item(
         session,
@@ -324,8 +321,10 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
     )
     edition_id = await compose(session, profile_id)
 
-    [record] = await rows(session, "SELECT composer_plan FROM editions WHERE id = :e", e=edition_id)
-    left_out = sorted(record["composer_plan"]["left_out"], key=lambda entry: entry["item_id"])
+    [record] = await rows(
+        session, "SELECT composition_plan FROM editions WHERE id=:e", e=edition_id
+    )
+    left_out = sorted(record["composition_plan"]["left_out"], key=lambda entry: entry["item_id"])
     assert [entry["item_id"] for entry in left_out] == [str(untitled)]
     assert {entry["reason"]["code"] for entry in left_out} == {"facts"}
     assert str(mystery) not in {entry["item_id"] for entry in left_out}
@@ -333,7 +332,8 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
         assert entry["reason"]["kind"] == "refusal"
         assert set(entry["reason"]) == {"kind", "code", "params"}
     counts = {
-        frame: summary["left_out"] for frame, summary in record["composer_plan"]["critic"].items()
+        frame: summary["left_out"]
+        for frame, summary in record["composition_plan"]["critic"].items()
     }
     assert counts == {"a4": 1, "phone": 1}
     # The paper still printed: a refusal of one item is not a refusal of the edition.

@@ -42,10 +42,11 @@ async def edition(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[uuid.UU
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/1', :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/1', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {"e": edition_id, "p": profile_id, "d": NOW.date(), "now": NOW, "u": user_id},
     )
@@ -120,10 +121,9 @@ async def test_the_history_is_ids_and_days_inside_a_window(session: AsyncSession
             {
                 "edition_id": edition_id,
                 "user_id": user,
-                "section_key": "read",
+                "rundown_group": "read",
                 "position": 0,
                 "item_version_id": version_id,
-                "display": {},
                 "reasons": [{"kind": "limit", "code": "printed", "params": {}}],
             }
         ]
@@ -173,10 +173,9 @@ async def test_opened_in_another_paper_is_not_this_papers_history(
                 {
                     "edition_id": edition_id,
                     "user_id": user,
-                    "section_key": "read",
+                    "rundown_group": "read",
                     "position": 0,
                     "item_version_id": version_id,
-                    "display": {},
                     "reasons": [{"kind": "limit", "code": "printed", "params": {}}],
                 }
             ]
@@ -224,10 +223,11 @@ async def test_a_preview_does_not_become_feature_history(session: AsyncSession) 
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, composer_plan, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/12', CAST(:plan AS jsonb), :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
+            " CAST(:plan AS jsonb), 'curated/12', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {
             "e": edition_id,
@@ -243,10 +243,9 @@ async def test_a_preview_does_not_become_feature_history(session: AsyncSession) 
             {
                 "edition_id": edition_id,
                 "user_id": user,
-                "section_key": "read",
+                "rundown_group": "read",
                 "position": position,
                 "item_version_id": version,
-                "display": {},
                 "reasons": [{"kind": "limit", "code": "printed", "params": {}}],
             }
             for position, version in enumerate((feature_version, preview_version))
