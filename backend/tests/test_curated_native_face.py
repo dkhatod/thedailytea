@@ -31,8 +31,8 @@ from app.curated.contracts.page_plan import NativeFace, Page, PagePlan, Primitiv
 from app.curated.flow.plan_assemble import Edition, page_plan
 from app.curated.styles import load_style
 from app.curated.typeset import glyph_coverage
-from app.curated.typeset.native_face import SOURCES, native_face
 from tests.curated_editor_fixtures import facts
+from tests.native_face_cache import SOURCES, native_face
 
 #: The title the brief and the poster study both measure.
 TITLE = "君の名は。"
