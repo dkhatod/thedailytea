@@ -31,4 +31,4 @@ Current boundaries:
 | Atlas | `papers/[slug]/atlas` draws one paper from printed appearances, latest 60 editions (`frontend/src/lib/server/atlasEvidence.ts`). A place is dated by its first print, not a follow; shared names are a labelled text rule. |
 | `/archive` | `frontend/src/routes/archive/+page.server.ts` lists editions; it is not the personal library. Pinned marks and sources live in [data model](data-model.md). |
 
-Proposals and direction are recorded in [the PostgreSQL architecture](postgres-architecture.md). New storage, retention, tracking or public sharing needs its own review ([extension seams](extension-seams.md)).
+Database design rationale lives in [the PostgreSQL architecture](postgres-architecture.md); the live schema is [data model](data-model.md) and [schema](schema.md). New storage, retention, tracking or public sharing needs its own review ([extension seams](extension-seams.md)).
