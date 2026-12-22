@@ -561,7 +561,7 @@
   "backend/tests/fixtures_isolation.py": 58,
   "backend/tests/highlight_fixtures.py": 142,
   "backend/tests/paper_library_fixtures.py": 138,
-  "backend/tests/preview_fixtures.py": 141,
+  "backend/tests/preview_fixtures.py": 121,
   "backend/tests/private_study.py": 34,
   "backend/tests/spotify_fake.py": 149,
   "backend/tests/support.py": 77,
