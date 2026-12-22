@@ -23,7 +23,7 @@ def _no_live_worker(monkeypatch: pytest.MonkeyPatch) -> None:
     The check is opted into in `test_source_check_db.py`, which runs the worker.
     """
 
-    async def _dead(_: object) -> bool:
+    async def _dead(*_args: object, **_kwargs: object) -> bool:
         return False
 
     monkeypatch.setattr("app.services.sources.worker_is_alive", _dead)

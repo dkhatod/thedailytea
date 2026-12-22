@@ -7,8 +7,8 @@ and matching them against changed modules, relative imports included -- moved
 to ``selector_closure.py`` when the closure arrived: an edge is the graph's
 fact, and a file that imports ``.sibling`` is an edge the graph must not lose
 (``make impact`` would otherwise answer "nothing imports this" for half the
-harness). ``_is_test_file`` stays in selector.py (it classifies for every
-channel, not only this one) and is passed in.
+harness). ``_is_test_file`` lives in selector_common and selector.py re-exports
+it (it classifies for every channel, not only this one) and is passed in.
 """
 
 from __future__ import annotations

@@ -280,9 +280,9 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             audit.ok("suite", subject)
 
 
-# why: owner-tests fallback measured ~995 s on 4-vCPU PR-base (rot #15) · owner-approved 18 Dec 2026
-# why: 1200 s leaves ~205 s headroom; other stages keep 900 s default · owner-approved 18 Dec 2026
-OWNER_TESTS_CAP = 1200
+# why: 1500 s fits PR #146 push ~1185 s (960 Py + 190 FE + 35 static); 1200 killed it · land_check
+# why: raised provisional 22 Dec; owner-approved 1200 was 18 Dec; others keep 900 s · land_check
+OWNER_TESTS_CAP = 1500
 
 
 def _step(

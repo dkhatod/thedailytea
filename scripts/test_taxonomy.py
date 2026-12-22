@@ -133,7 +133,7 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        412,
+        419,
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
         " file-granular. Six maps added 16 Dec (`main`, `services/compose`, `config`, `worker`,"
@@ -162,7 +162,12 @@ PINNED: dict[str, tuple[int, str]] = {
         " unproven (a body-identical twin is now the only redundancy warrant); both classes queue,"
         " so the pin is unchanged and the move is class honesty, not a deletion."
         " THE PIN FELL 611 -> 412 at land-76: the legacy-composer cutover (s3-qualifications-test)"
-        " deleted the legacy composer suites and their mirrors.",
+        " deleted the legacy composer suites and their mirrors."
+        " THE PIN ROSE 412 -> 419 on 22 Dec when the stale matte.py kill map was re-probed"
+        " against the Pillow-hardened module: judged mutants 11 -> 16 and killed 10 -> 15 made"
+        " backend/tests/test_matte_process.py a detector file (+6 rows), and one newly collected"
+        " test in picture_quality's detector file (test_curated_release_page_port.py) added the"
+        " seventh; no map module or rule was added.",
     ),
     "scripts/tests": (
         26,

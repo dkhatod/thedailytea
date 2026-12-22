@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,7 @@ def starter_catalog() -> tuple[StarterSource, ...]:
 
 
 async def follow_configured_defaults(
-    session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID
+    session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID, now: datetime
 ) -> None:
     """Follow trusted, schema-tested defaults without requiring a running worker.
 
@@ -36,7 +37,7 @@ async def follow_configured_defaults(
         if source.config is None:
             raise ValueError(f"configured default {source.alias} has no config")
         digest = config_hash(identity_config(source.plugin_id, source.config))
-        entries.append((source, digest))
+        entries.append((source, digest, source.config))
     rows = await session.execute(
         text(
             "SELECT s.id, s.plugin_id, s.config_hash, s.archived_at,"
@@ -44,11 +45,11 @@ async def follow_configured_defaults(
             " AND ps.profile_id = :profile_id AND ps.source_id = s.id) AS linked"
             " FROM sources s WHERE s.user_id = :user_id AND s.config_hash = ANY(:hashes)"
         ),
-        {"user_id": user_id, "profile_id": profile_id, "hashes": [digest for _, digest in entries]},
+        {"user_id": user_id, "profile_id": profile_id, "hashes": [entry[1] for entry in entries]},
     )
     existing = {(row["plugin_id"], row["config_hash"]): row for row in rows.mappings()}
     repository = SourceRepository(session, user_id=user_id)
-    for source, digest in entries:
+    for source, digest, config in entries:
         row = existing.get((source.plugin_id, digest))
         if row is not None:
             if row["archived_at"] is None and not row["linked"]:
@@ -56,14 +57,13 @@ async def follow_configured_defaults(
                     profile_id=profile_id, source_id=row["id"], alias=source.alias
                 )
             continue
-        if source.config is None:
-            raise ValueError(f"configured default {source.alias} has no config")
         await _follow(
             session,
             user_id=user_id,
+            now=now,
             profile_id=profile_id,
             plugin_id=source.plugin_id,
-            config=source.config,
+            config=config,
             name=source.name,
             alias=source.alias,
             tags=list(source.tags),

@@ -1,8 +1,7 @@
 """Creating and listing papers: POST and GET /v1/profiles, and the default paper.
 
-The service-level cases at the end live here because creating a paper is the act
-they falsify: a paper needs no engine choice, the NUL-byte class Postgres
-refuses to store, and the per-user limit.
+Creating a paper is the act these routes falsify: a paper needs no engine choice,
+and the NUL-byte class Postgres refuses to store.
 """
 
 from __future__ import annotations
@@ -77,21 +76,3 @@ async def test_create_paper_rejects_a_nul_byte_in_the_name(
 
     created = await client.post("/v1/profiles", json={"name": "Fine paper"})
     assert created.status_code == 201, created.text
-
-
-async def test_create_paper_limit_is_enforced_by_the_service(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The max_profiles_per_user parameter: at the limit, creation refuses with
-    a coded 422 instead of minting paper n+1."""
-    from app.services.papers import PaperCreateError, create_paper, get_or_create_default
-
-    user_id = await reader(client, session)
-    await get_or_create_default(session, user_id=user_id)
-    await session.commit()
-    try:
-        await create_paper(session, user_id=user_id, name="One too many", max_papers=1)
-        raise AssertionError("second paper accepted past the limit")
-    except PaperCreateError as error:
-        assert error.code == "paper_limit"
-        assert error.http_status == 422

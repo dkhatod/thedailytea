@@ -12,7 +12,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.style import Style
 from app.curated.critic.reading import computed_numbers
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     COLS,
     FRAME,
     LEFT,

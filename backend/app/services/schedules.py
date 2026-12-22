@@ -10,22 +10,14 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schedule import Schedule, next_slot, parse_days, parse_time, parse_timezone
 from app.repositories.profiles import Profile, ProfileRepository
-
-
-@dataclass(frozen=True)
-class PaperSchedule:
-    days: list[int]
-    time: str
-    timezone: str
-    # UTC. None only for a stored schedule the scheduler cannot read.
-    next_compose_at: datetime | None
+from app.services.clock import resolve_now
+from app.services.paper_schedule import PaperSchedule as PaperSchedule
 
 
 def _view(profile: Profile) -> PaperSchedule:
@@ -64,6 +56,6 @@ async def set_schedule(
     updated = await profiles.update_schedule(
         profile_id,
         schedule=schedule.to_json(),
-        next_compose_at=next_slot(schedule, now or datetime.now(UTC)),
+        next_compose_at=next_slot(schedule, resolve_now(now)),
     )
     return _view(updated)

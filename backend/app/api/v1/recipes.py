@@ -20,9 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
 from app.services.recipe_desk import inspect_page, probe_page
+from app.services.recipe_document import RECIPE_NAME_MAX
 from app.services.recipe_preview import preview_recipe
-from app.services.recipes import (
-    RECIPE_NAME_MAX,
+from app.services.recipe_store import (
     create_recipe,
     delete_recipe,
     list_recipes,

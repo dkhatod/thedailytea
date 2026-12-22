@@ -564,3 +564,20 @@ def test_the_layout_is_data_so_the_graph_follows_the_declaration(tmp_path: Path)
         else:
             assert graph.layout.scan_roots == (), graph.layout
             assert graph.fan_in("lib/lonely.py") == [], graph.files()
+
+
+def test_top_level_script_tools_named_test_are_not_pytest_files() -> None:
+    for tool in (
+        "scripts/test_taxonomy.py",
+        "scripts/test_taxonomy_report.py",
+        "scripts/test_value.py",
+    ):
+        assert not selector._is_test_file(tool), tool
+    for test in (
+        "scripts/tests/test_taxonomy.py",
+        "backend/tests/test_api_users.py",
+        "harness/tests/test_scrub.py",
+        "frontend/src/lib/api/itemSearch.test.ts",
+        "test_bare.py",
+    ):
+        assert selector._is_test_file(test), test

@@ -12,7 +12,7 @@ from typing import Any
 
 from app.curated.contracts.style import Style
 from app.curated.critic import rules as critic
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     COLS,
     STYLE,
     TOP,

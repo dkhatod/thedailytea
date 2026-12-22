@@ -49,12 +49,13 @@ from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
 from app.fetch import build_client
+from app.health_support import script_heads
 from app.http_compression import install_http_compression
 from app.http_telemetry import enable_if_configured
 from app.log_redaction import redact
 from app.logging_utils import safe_exception
-from app.migrations import alembic_config
 from app.openapi_contract import install_openapi_contract
+from app.services.clock import SYSTEM_CLOCK, Clock
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
@@ -104,13 +105,7 @@ def setup_logging() -> None:
     root.setLevel(logging.INFO)
 
 
-def _script_heads(root: Path) -> list[str]:
-    from alembic.script import ScriptDirectory
-
-    return ScriptDirectory.from_config(alembic_config(root)).get_heads()
-
-
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, clock: Clock | None = None) -> FastAPI:
     settings = settings or load_settings()
     setup_logging()
     engine = db.create_async_engine_from_settings(settings)
@@ -126,6 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.state.engine = engine
+    app.state.clock = clock or SYSTEM_CLOCK
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
@@ -189,7 +185,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status = "ok" if database else "degraded"
         if database:
             try:
-                heads = _script_heads(REPO_ROOT)
+                heads = script_heads(REPO_ROOT)
                 if current_head not in heads:
                     status = "degraded"
                     logger.info(

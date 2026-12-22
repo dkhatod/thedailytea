@@ -904,9 +904,6 @@ export interface paths {
         /**
          * Get Onboarding Catalog
          * @description The starter catalog: suggestions for the add field, not a requirement.
-         *
-         *     Static (a curated list, no database), so it answers even before the worker
-         *     has written the plugin catalog. The loaded plugins are `GET /v1/plugins`.
          */
         get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
         put?: never;
@@ -1412,6 +1409,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home */
+        get: operations["get_home_v1_profiles__profile_id__home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/desks": {
         parameters: {
             query?: never;
@@ -1786,6 +1800,11 @@ export interface components {
             /** Number */
             number: number;
             /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
              * Composed At
              * Format: date-time
              */
@@ -1974,6 +1993,11 @@ export interface components {
             /** Number */
             number: number;
             /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
              * Composed At
              * Format: date-time
              */
@@ -2054,6 +2078,11 @@ export interface components {
             id: string;
             /** Number */
             number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
             /**
              * Composed At
              * Format: date-time
@@ -2245,6 +2274,13 @@ export interface components {
             colour?: ("amber" | "sky" | "rose" | "sage") | null;
             /** Note */
             note?: string | null;
+        };
+        /** HomeObservationResponse */
+        HomeObservationResponse: {
+            paper: components["schemas"]["PaperOut"];
+            latest: components["schemas"]["EditionSummary"] | null;
+            counts: components["schemas"]["TodayCounts"] | null;
+            status: components["schemas"]["PaperStatusOut"];
         };
         Index: number;
         /**
@@ -2777,6 +2813,15 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Timezone */
+            timezone: string | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Today */
+            today: string | null;
         };
         /**
          * PaperSourceChange
@@ -2813,6 +2858,11 @@ export interface components {
         };
         /** PaperStatusOut */
         PaperStatusOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
             status: components["schemas"]["StatusReason"] | null;
             /** Notes */
             notes: components["schemas"]["StatusReason"][];
@@ -3504,6 +3554,13 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** TodayCounts */
+        TodayCounts: {
+            /** Fresh */
+            fresh: number;
+            /** Quiet */
+            quiet: number;
         };
         /**
          * UpdateSettingsRequest
@@ -6970,6 +7027,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_home_v1_profiles__profile_id__home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeObservationResponse"];
                 };
             };
             /** @description Validation Error */

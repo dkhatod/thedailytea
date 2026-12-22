@@ -3,25 +3,18 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.job_keys import dedupe_key
+from app.services.clock import resolve_now
 from app.services.job_lifecycle import JobState, active_states
 from app.services.jobs import COMPOSE, enqueue_compose
 from app.services.onboarding_prepare import prepare_first_paper as prepare_first_paper
+from app.services.onboarding_result import OnboardingResult
 from app.services.onboarding_setup import apply_initial_source_selection
-from app.services.onboarding_setup import starter_catalog as starter_catalog
-
-
-@dataclass(frozen=True)
-class OnboardingResult:
-    profile_id: uuid.UUID
-    job_id: int
-    created: bool
 
 
 async def create_first_paper(
@@ -29,6 +22,7 @@ async def create_first_paper(
     *,
     user_id: uuid.UUID,
     selection: tuple[set[uuid.UUID], set[uuid.UUID]] | None = None,
+    now: datetime | None = None,
 ) -> OnboardingResult:
     """Build the first edition of the onboarding paper; the route owns the commit.
 
@@ -36,7 +30,8 @@ async def create_first_paper(
     from a bare account too. An active or successful onboarding compose is
     reused; a failed job can be retried with a new job.
     """
-    profile = await prepare_first_paper(session, user_id=user_id)
+    captured = resolve_now(now)
+    profile = await prepare_first_paper(session, user_id=user_id, now=captured)
     if selection is not None:
         onboarded = await session.scalar(
             text("SELECT onboarded_at FROM users WHERE id = :u"), {"u": user_id}
@@ -67,7 +62,7 @@ async def create_first_paper(
             user_id=user_id,
             profile_id=profile.id,
             slot="onboarding",
-            now=datetime.now(UTC),
+            now=captured,
         )
         created = True
 

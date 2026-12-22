@@ -45,6 +45,7 @@ from .selector_common import (
     _FAIL_OUTCOMES,
     _PASS_OUTCOMES,
     _as_naive,
+    _is_test_file,
     _rows,
     is_flaky,
 )
@@ -95,16 +96,6 @@ def _is_code(path: str) -> bool:
     return path.startswith(
         ("backend/", "frontend/src/", "harness/", "scripts/", "tools/")
     ) and not path.endswith((".md", ".json", ".txt", ".toml", ".yaml", ".yml"))
-
-
-def _is_test_file(path: str) -> bool:
-    name = Path(path).name
-    return (
-        (name.startswith("test_") and name.endswith(".py"))
-        or name.endswith("_test.py")
-        or ".test." in name
-        or ".spec." in name
-    )
 
 
 def _test_file_desk(file: str) -> str:

@@ -568,7 +568,10 @@ def _summary(kind: str, ran: Ran) -> str:
         "tip-audit": r"^tip-audit: ",
     }
     found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
-    picked = found[-1] if found else (lines[-1] if lines else "no output")
+    refusal = [line for line in found if line.startswith("verify-changed: exit 2 — NOT MEASURED")]
+    picked = (
+        refusal[-1] if refusal else (found[-1] if found else (lines[-1] if lines else "no output"))
+    )
     return picked[:160]
 
 

@@ -101,22 +101,61 @@ def test_a_module_nothing_imports_falls_back_with_its_reason(tmp_path: Path) -> 
 def test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests(
     tmp_path: Path,
 ) -> None:
-    """Top-level ``scripts/test_*.py`` does not turn the scan root into a test directory.
+    """A declared scan root is not a test directory even when it sits above test files.
 
-    impact-recall ``scripts/seam_impact.py:64``: ``scripts/`` holds production CLIs *and* a few
-    top-level tests, so an unimported module directly under it was called a test helper and the
-    selection covered every test under ``scripts/`` (148 files) -- while ``test_seam_impact.py``,
-    which loads `seam_impact.py` by path, was not among them. The fallback is the honest answer.
+    impact-recall ``scripts/seam_impact.py:64``: without the scan-root subtraction an unimported
+    module directly under a ``[visibility] scan_roots`` entry that holds tests was called a test
+    helper and the selection covered every test beside it. The fallback is the honest answer.
     """
     root = _committed(
-        tmp_path, **{"scripts__test_top.py": "def test_top() -> None:\n    assert True\n"}
+        tmp_path,
+        **{
+            "harness__harness.toml": (
+                '[visibility]\npath_roots = ["scripts/", ""]\n'
+                'scan_roots = ["scripts", "scripts/tests"]\n'
+            )
+        },
     )
-    _write(root, "scripts/lonely.py", "VALUE = 2\n")
+    _write(root, "scripts/tests/lonely.py", "VALUE = 2\n")
     found = impact.select(root, "HEAD")
-    assert found.changed == ("scripts/lonely.py",)
+    assert found.changed == ("scripts/tests/lonely.py",)
     assert found.fallback.startswith("no importer:"), found.fallback
-    assert "scripts/lonely.py" in found.fallback
+    assert "scripts/tests/lonely.py" in found.fallback
     assert found.tests == (), found.tests
+
+
+def test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool(
+    tmp_path: Path,
+) -> None:
+    """Top-level `scripts/test_*.py` is a tool module, not a pytest file `verify-changed` runs.
+
+    The taxonomy tool and its report formatter were selected as tests that ran themselves, so the
+    gate asked pytest for files with zero tests and the skip guard refused NOT MEASURED. The real
+    owning test imports the tool and must be the only selected file.
+    """
+    root = _committed(
+        tmp_path,
+        **{
+            "scripts__test_taxonomy.py": MODULE,
+            "scripts__test_taxonomy_report.py": (
+                "from scripts.test_taxonomy import VALUE\n\nREPORT = VALUE\n"
+            ),
+            "scripts__tests__test_taxonomy.py": (
+                "from scripts.test_taxonomy import VALUE\n\n\n"
+                "def test_value():\n    assert VALUE == 1\n"
+            ),
+        },
+    )
+    _write(root, "scripts/test_taxonomy.py", MODULE + "OTHER = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == ("scripts/test_taxonomy.py",)
+    assert found.tests == ("scripts/tests/test_taxonomy.py",)
+    assert found.fallback == "", found.fallback
+    assert verify_changed.route(found) == verify_changed.SELECTED
+    plan = "\n".join(verify_changed.plan_lines(found))
+    assert "make tests FILES=scripts/tests/test_taxonomy.py" in plan, plan
+    assert "FILES=scripts/test_taxonomy.py" not in plan, plan
+    assert "FILES=scripts/test_taxonomy_report.py" not in plan, plan
 
 
 def test_a_helper_under_a_test_directory_still_covers_the_tests_there(tmp_path: Path) -> None:

@@ -6,8 +6,6 @@
   schema, and which secrets are stored (never their values; docs/adr/0014).
 - `PUT /v1/sources/{id}/settings` — replace the config; set, keep or clear
   secrets.
-- `PUT /v1/sources/{id}/tags` — replace one source's channels.
-- `PUT /v1/sources/tags` — add or remove one channel across many sources.
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
 - `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
   the worker and answers with the source's new status.
@@ -20,28 +18,26 @@ Edition and job routes belong to TASK-DK0003.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.clock import NowDep
 from app.api.deps import current_user, get_session, get_settings, require_same_origin
+from app.api.v1.papers import router as paper_router
 from app.api.v1.source_shapes import (
     AddFeedRequest,
     AddPluginRequest,
     AddRecipeRequest,
     AddSourceResponse,
     AddSubstackRequest,
-    AssignTagsRequest,
-    AssignTagsResponse,
     DraftCoverageIn,
     DraftCoverageOut,
     FetchNowResponse,
-    PaperCreate,
-    PaperOut,
     SecretStatus,
     SectionCoverageOut,
-    SetTagsRequest,
     SettingsLookupIn,
     SettingsLookupOut,
     SettingsSourceChoice,
@@ -49,9 +45,9 @@ from app.api.v1.source_shapes import (
     SettingsTagPage,
     SourceOut,
     SourceSettingsOut,
-    SourceTagsOut,
     UpdateSettingsRequest,
 )
+from app.api.v1.source_tags import router as source_tags_router
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.paper_settings_search import (
@@ -61,28 +57,22 @@ from app.services.paper_settings_search import (
     search_sources,
     search_tags,
 )
-from app.services.papers import (
-    create_paper,
-    get_or_create_default,
-    get_paper,
-    list_paper_sources,
-    list_papers,
-)
+from app.services.papers import list_paper_sources
 from app.services.recipes import install_recipe
+from app.services.source_channels import RESERVED_TAGS
+from app.services.source_settings import (
+    SourceSettings,
+    get_source_settings,
+    remove_source,
+    update_source_settings,
+)
 from app.services.sources import (
-    RESERVED_TAGS,
     FollowResult,
     LinkedSource,
-    SourceSettings,
     add_configured,
     add_feed,
     add_substack,
-    assign_channels,
     fetch_source_now,
-    get_source_settings,
-    remove_source,
-    set_source_channels,
-    update_source_settings,
     verify_new_source,
 )
 
@@ -133,6 +123,7 @@ async def _followed(
     user: AuthenticatedUser,
     result: FollowResult,
     *,
+    now: dt.datetime,
     verify: bool,
     allow_empty: bool = False,
     keep_when_down: bool = False,
@@ -157,6 +148,7 @@ async def _followed(
             session,
             user_id=user.id,
             source_id=result.source_id,
+            now=now,
             allow_empty=allow_empty,
             keep_when_down=keep_when_down,
             expected_updated_at=result.source_updated_at,
@@ -176,35 +168,44 @@ async def _followed(
 @router.post("/sources/substack", status_code=201, response_model=AddSourceResponse)
 async def post_substack(
     body: AddSubstackRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
     result = await add_substack(
         session,
         user_id=user.id,
+        now=now,
         handle_or_url=body.handle_or_url,
         profile_id=body.profile_id,
         name=body.name,
         tags=body.tags,
     )
-    return await _followed(session, user, result, verify=body.verify)
+    return await _followed(session, user, result, now=now, verify=body.verify)
 
 
 @router.post("/sources/feed", status_code=201, response_model=AddSourceResponse)
 async def post_feed(
     body: AddFeedRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
     result = await add_feed(
-        session, user_id=user.id, url=body.url, profile_id=body.profile_id, tags=body.tags
+        session,
+        user_id=user.id,
+        now=now,
+        url=body.url,
+        profile_id=body.profile_id,
+        tags=body.tags,
     )
-    return await _followed(session, user, result, verify=body.verify)
+    return await _followed(session, user, result, now=now, verify=body.verify)
 
 
 @router.post("/sources/plugin", status_code=201, response_model=AddSourceResponse)
 async def post_plugin(
     body: AddPluginRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
@@ -219,6 +220,7 @@ async def post_plugin(
     result = await add_configured(
         session,
         user_id=user.id,
+        now=now,
         plugin_id=body.plugin_id,
         config=body.config,
         profile_id=body.profile_id,
@@ -227,13 +229,14 @@ async def post_plugin(
         tags=body.tags,
     )
     return await _followed(
-        session, user, result, verify=body.verify, allow_empty=True, keep_when_down=True
+        session, user, result, now=now, verify=body.verify, allow_empty=True, keep_when_down=True
     )
 
 
 @router.post("/sources/recipe", status_code=201, response_model=AddSourceResponse)
 async def post_recipe_source(
     body: AddRecipeRequest,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
@@ -246,53 +249,16 @@ async def post_recipe_source(
     result = await install_recipe(
         session,
         user_id=user.id,
+        now=now,
         recipe_id=body.recipe_id,
         profile_id=body.profile_id,
         name=body.name,
         tags=body.tags,
     )
-    return await _followed(session, user, result, verify=body.verify, allow_empty=True)
+    return await _followed(session, user, result, now=now, verify=body.verify, allow_empty=True)
 
 
-@router.put("/sources/{source_id}/tags", response_model=SourceTagsOut)
-async def put_source_tags(
-    source_id: uuid.UUID,
-    body: SetTagsRequest,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> SourceTagsOut:
-    """Replace one source's channels (`feed.tags` matches them).
-
-    A channel is a reader-named tag: `Tech` and `tech` are one channel, and a
-    section written either way routes to the source. Another user's source is
-    404, never 403.
-    """
-    tags = await set_source_channels(session, user_id=user.id, source_id=source_id, tags=body.tags)
-    await session.commit()
-    return SourceTagsOut(source_id=source_id, channels=tags)
-
-
-@router.put("/sources/tags", response_model=AssignTagsResponse)
-async def put_tags_bulk(
-    body: AssignTagsRequest,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> AssignTagsResponse:
-    """Add or remove one channel across many sources, in one request.
-
-    At 10,000 sources a per-source decision is unusable, so naming a channel
-    once and assigning it in bulk is the scale path. All-or-nothing: one
-    source the user cannot see makes the whole request 404.
-    """
-    updated = await assign_channels(
-        session,
-        user_id=user.id,
-        source_ids=body.source_ids,
-        add=body.add,
-        remove=body.remove,
-    )
-    await session.commit()
-    return AssignTagsResponse(updated=updated)
+router.include_router(source_tags_router)
 
 
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)
@@ -345,58 +311,15 @@ async def delete_source_route(
 @router.post("/sources/{source_id}/fetch", response_model=FetchNowResponse)
 async def post_fetch_now(
     source_id: uuid.UUID,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> FetchNowResponse:
-    result = await fetch_source_now(session, user_id=user.id, source_id=source_id)
+    result = await fetch_source_now(session, user_id=user.id, source_id=source_id, now=now)
     return FetchNowResponse(finished=result.finished, source=_source_out(result.source))
 
 
-@router.post("/profiles", response_model=PaperOut, status_code=201)
-async def post_paper(
-    body: PaperCreate,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-    settings: Settings = Depends(get_settings),
-) -> PaperOut:
-    """Create another paper for this reader (slice D3; frontend wiring later)."""
-    profile = await create_paper(
-        session,
-        user_id=user.id,
-        name=body.name,
-        max_papers=settings.max_profiles_per_user,
-    )
-    await session.commit()
-    return PaperOut(id=profile.id, name=profile.name)
-
-
-@router.get("/profiles", response_model=list[PaperOut])
-async def list_user_papers(
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> list[PaperOut]:
-    papers = await list_papers(session, user_id=user.id)
-    return [PaperOut(id=p.id, name=p.name) for p in papers]
-
-
-@router.get("/profiles/default", response_model=PaperOut)
-async def get_default_paper(
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> PaperOut:
-    profile = await get_or_create_default(session, user_id=user.id)
-    await session.commit()
-    return PaperOut(id=profile.id, name=profile.name)
-
-
-@router.get("/profiles/{profile_id}", response_model=PaperOut)
-async def get_owned_paper(
-    profile_id: uuid.UUID,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> PaperOut:
-    profile = await get_paper(session, user_id=user.id, profile_id=profile_id)
-    return PaperOut(id=profile.id, name=profile.name)
+router.include_router(paper_router)
 
 
 @router.post("/profiles/{profile_id}/settings/sources/lookup", response_model=SettingsLookupOut)

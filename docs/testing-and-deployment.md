@@ -83,7 +83,12 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   scrub.
   The `backend` job's `timeout-minutes` is **40**: a diff the import graph cannot attribute
   makes the floor's owner-tests stage fall back to `make verify-fast` (1 364 s measured), over
-  the old 20-min (1 200 s) budget alone — worst case ~1 600–2 000 s, so 40 min holds it.
+  the old 20-min (1 200 s) budget alone — worst case ~1 600–2 000 s, so 40 min holds it. The
+  floor's own `owner-tests` step cap is **1500 s** (provisional 22 Dec; owner-approved 1200 on
+  18 Dec): PR #146 push needs ~1185 s (960 s Python selection measured + ~190 s frontend
+  Playwright + 35 s static) and 1200 killed run 51030132804; other floor stages keep 900 s. The `e2e`
+  job's `timeout-minutes` is **25** (was 15): run 51030142069 cancelled at 15m16s during apt
+  font downloads in `npx playwright install --with-deps chromium` on a slow mirror.
   Additional gates: `harness check --fail-on-seam` (change boundary checks),
   `harness scrub` (personal-identifier scan) and `scripts/check_doc_citations.py` (a
   doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`
@@ -157,8 +162,10 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   editions and item versions are never updated.
 - **Fetch-layer security tests.** Cover SSRF through redirects, DNS rebinding,
   oversized responses, and slow-loris timeouts.
-- **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
-  double ticks. They share one database, so they are exclusive by construction:
+- **Schedule and clock tests.** Cover timezones, DST gaps and overlaps, missed runs,
+  double ticks, intended-slot edition dates across midnight, grace boundaries,
+  retry identity, zone-edit pair policy, malformed-zone unavailability, bounded Home
+  counts and production clock-injection refusal (`test_proof3_*.py`). They share one database, so they are exclusive by construction:
   pytest runs in one process here (no `-n`, no xdist), and each test parks every
   profile that is due before it runs `work_tick`, then restores those slots with
   a compare-and-set (`backend/tests/test_scheduler_db.py`). Running with `-n` or a
