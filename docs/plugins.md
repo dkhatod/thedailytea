@@ -133,7 +133,8 @@ manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
   Entertainment, Sports, Science, Health) or search, in a chosen country
   `edition`, from Google News's public RSS. One `article` headline per story:
   the outlet line and the related coverage Google clusters with it are the
-  body; everything else is under `payload.news`. Google's feed has no article
+  body; everything else is under `payload.news`, plus `payload.coverage`
+  and `payload.language` (§3). Google's feed has no article
   text, and its links reach the publisher only in a browser (docs/adr/0078).
 - `spotify` — one connected Spotify account, through the Web API and the `[auth]`
   block above (ADR-0118). New releases from the artists the account follows,
@@ -184,6 +185,18 @@ every existing manifest's `>=1.0,<2.0` range still matches. The host lifts the
 first non-empty `source_name` of a successful run onto the source row
 (`sources.stated_name`), and every surface prints it as the source's name. A
 plugin never writes the row itself, and the host owns the lift.
+
+**`payload.language`** is the language the source states: RSS
+`channel/language`, Atom `xml:lang` (an entry's own attribute overrides the
+feed's), and Google News's channel `<language>`. The value is trimmed, capped
+at 35 characters and limited to RFC 5646-like characters; when the source states
+nothing usable the key is absent and facts never assume English. The facts
+builder reads it into `ItemFacts.language`; no page rule consumes that fact yet.
+
+**`payload.coverage.position`** is the item's 1-based place in the feed the
+source returned, written by Google News before it sorts by date and applies its
+limit. It sits beside `outlets` in the existing `Coverage` shape; the date
+sort does not renumber it.
 
 ### 3.2 A paywall claim
 
@@ -322,6 +335,22 @@ version.
   between releases and item versions must stay stable.
 - Extraction runs in the plugin, before the item is stored. It cannot rewrite a
   version that already exists.
+
+### 3.5 Content hash
+
+`item_versions.content_hash` hashes the fields in
+`app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until
+declared. The allowlist covers the envelope fields and the payload keys the
+facts builder reads: `source_name`, `language`, `story`, `description`,
+`coverage`, `topics`, `open_at`, `paywall`, AllEvents event fields,
+AniList episode, entry, credit and ranking keys, web-recipe method fields, and
+`video` without its volatile `stats`. A change in any of them appends a
+version; a `video.stats` or tracking-only change does not.
+
+`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently
+6). Changing the allowlist appends one extra version to an existing item on its
+next fetch when its new hash differs (any newly hashed value is present); nothing
+rewrites stored rows, and rows that stay equal keep their old version.
 
 ## 4. Sources
 

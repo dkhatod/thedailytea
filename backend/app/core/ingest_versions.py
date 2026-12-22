@@ -67,6 +67,44 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         # (docs/adr/0070), so a change in it is a change of content: proof lost,
         # proof recovered, or a preview replaced by the whole post.
         "paywall",
+        "description",
+        "source_name",
+        "language",
+        "story",
+        "video",
+        "timezone",
+        "venue",
+        "address",
+        "price",
+        "date_text",
+        "steps",
+        "ingredients",
+        "tools",
+        "yield",
+        "total_time",
+        "shape",
+        "media_id",
+        "episode",
+        "of",
+        "watched",
+        "aired_at",
+        "airs_at",
+        "titles",
+        "studio",
+        "studios",
+        "relations",
+        "banner",
+        "banner_image",
+        "cover_color",
+        "color",
+        "image_extra_large",
+        "next",
+        "nextAiringEpisode",
+        "next_airing_episode",
+        "ordinal",
+        "score",
+        "season",
+        "season_year",
     }
 )
 
@@ -78,7 +116,16 @@ def content_hash(payload: dict[str, Any]) -> bytes:
     so the same logical content always hashes the same regardless of key order
     or how a plugin serialised a value.
     """
-    stable = {key: payload[key] for key in sorted(STABLE_FIELDS) if key in payload}
+    stable: dict[str, Any] = {}
+    for key in sorted(STABLE_FIELDS):
+        if key not in payload:
+            continue
+        value = payload[key]
+        if key == "video" and isinstance(value, dict):
+            value = {name: field for name, field in value.items() if name != "stats"}
+            if not value:
+                continue
+        stable[key] = value
     canonical = json.dumps(stable, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode()).digest()
 
