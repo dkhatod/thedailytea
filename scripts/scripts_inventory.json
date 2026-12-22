@@ -3525,7 +3525,7 @@
         "state": "live",
         "via": ".github/workflows/verify.yml"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-22"
     },
     "sabotage": {
       "role": "gate",
