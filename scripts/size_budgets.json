@@ -1462,7 +1462,7 @@
   "tools/test_visibility/reports_sql/routes.py": 163,
   "tools/test_visibility/reports_sql/usage.py": 128,
   "tools/test_visibility/route_map.py": 193,
-  "tools/test_visibility/run_core.py": 558,
+  "tools/test_visibility/run_core.py": 554,
   "tools/test_visibility/runner_common.py": 220,
   "tools/test_visibility/schema.py": 262,
   "tools/test_visibility/selector.py": 440,

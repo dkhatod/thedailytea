@@ -27,7 +27,6 @@ from .binding import (
 from .collection import not_measured_line
 from .common import (
     HEARTBEAT_SECONDS,
-    REPO_ROOT,
     EventWriter,
     atomic_write_text,
     canonical,
@@ -43,6 +42,7 @@ from .home import run_root
 from .killer import for_child
 from .manifest import build as build_manifest
 from .options import RunOptions, parse_run_options
+from .plugin_path import pytest_pythonpath
 from .pointers import protected_run_paths, publish_run_id, write_last_pointer
 from .progress import finish as finish_progress
 from .progress import note_kill
@@ -327,11 +327,7 @@ def run_command(args: list[str]) -> int:
             }
         )
         if info.is_pytest:
-            existing = env.get("PYTHONPATH")
-            plugin_path = REPO_ROOT
-            env["PYTHONPATH"] = (
-                str(plugin_path) + os.pathsep + existing if existing else str(plugin_path)
-            )
+            env["PYTHONPATH"] = pytest_pythonpath(run_path, env.get("PYTHONPATH"))
         if options.runner == "playwright":
             runner_mod.configure_env(env, run_path, options)
         elif options.runner == "vitest":
