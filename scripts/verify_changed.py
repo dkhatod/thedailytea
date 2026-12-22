@@ -292,7 +292,7 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
 OBSERVE_STAGE = "verify-changed"
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
-# why: keep startup and the receipt inside the 1200 s step after the static stage · land_check
+# why: keep startup and the receipt inside the owner-tests step after the static stage · land_check
 # why: CI static measured 33 s of the step, so 30 s still leaves the child killed first · land_check
 OWNER_TESTS_MARGIN = 30.0
 
@@ -306,9 +306,9 @@ def _selected_timeout(static_seconds: float) -> str | None:
     """The `TIMEOUT=` for `make tests` under `land-check`'s owner-tests cap, else `None`.
 
     `land_check` puts `TDTOBS_OWNER_TESTS_CAP` on the owner-tests step's child, so the selected
-    pytest gets the same 1200 s wall the outer step allows instead of `Makefile`'s 600 s manual
-    default. The static stage's measured seconds and a margin come off first, so the child times
-    out and the audit can say NOT MEASURED inside the outer cap rather than being killed by it.
+    pytest gets the same owner-tests wall the outer step allows instead of `Makefile`'s 600 s
+    manual default. The static stage's measured seconds and a margin come off first, so the child
+    times out and the audit can say NOT MEASURED inside the outer cap rather than being killed.
     A manual `make verify-changed` has no cap env and leaves `TIMEOUT ?= 600` in force.
     """
     raw = os.environ.get(OWNER_TESTS_CAP_ENV, "").strip()

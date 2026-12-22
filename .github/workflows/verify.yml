@@ -474,7 +474,7 @@ jobs:
   # fail-fast relevance, not as saved minutes.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend

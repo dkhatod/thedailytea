@@ -39,6 +39,7 @@ PRIVATE_REASONS = (
     "saved day is not local",
     "saved watching day is not local",
     "real review bundle is not local",
+    "the local review bundle is not in this checkout",
     "corpus is not local",
     "taste ledger is not local",
     "the reel is not here",

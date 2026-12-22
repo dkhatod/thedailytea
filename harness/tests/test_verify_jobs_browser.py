@@ -56,6 +56,9 @@ def test_the_backend_installs_chromium_before_the_landing_floor() -> None:
     assert e2e_install.get("run") == CHROMIUM_INSTALL, (
         f"the e2e job's Chromium install command changed: {e2e_install!r}"
     )
+    assert jobs["e2e"]["timeout-minutes"] >= 25, (
+        "a slow apt mirror cancelled run 51030142069 at 15 min during the Chromium install"
+    )
 
 
 def test_the_land_suite_job_installs_chromium_before_the_suite() -> None:

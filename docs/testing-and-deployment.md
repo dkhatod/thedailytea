@@ -77,7 +77,12 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   scrub.
   The `backend` job's `timeout-minutes` is **40**: a diff the import graph cannot attribute
   makes the floor's owner-tests stage fall back to `make verify-fast` (1 364 s measured), over
-  the old 20-min (1 200 s) budget alone — worst case ~1 600–2 000 s, so 40 min holds it.
+  the old 20-min (1 200 s) budget alone — worst case ~1 600–2 000 s, so 40 min holds it. The
+  floor's own `owner-tests` step cap is **1500 s** (provisional 22 Dec; owner-approved 1200 on
+  18 Dec): PR #146 push needs ~1185 s (960 s Python selection measured + ~190 s frontend
+  Playwright + 35 s static) and 1200 killed run 51030132804; other floor stages keep 900 s. The `e2e`
+  job's `timeout-minutes` is **25** (was 15): run 51030142069 cancelled at 15m16s during apt
+  font downloads in `npx playwright install --with-deps chromium` on a slow mirror.
   Additional gates: `harness check --fail-on-seam` (change boundary checks),
   `harness scrub` (personal-identifier scan) and `scripts/check_doc_citations.py` (a
   doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`
