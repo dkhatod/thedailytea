@@ -32,7 +32,7 @@
     "adoption": {
       "role": "probe",
       "owner": "lake",
-      "lines": 588,
+      "lines": 585,
       "callers": {
         "make": [
           "adoption"
@@ -1634,7 +1634,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 699,
+      "lines": 694,
       "callers": {
         "make": [
           "impact",
