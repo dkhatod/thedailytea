@@ -6,8 +6,8 @@ deck are the `layout.cover.type_led` reason, the rung is the style's own ladder 
 front printed, and foot, air and hole are `engine_ab_space.spaces` — so the answer costs a read
 and not a compose.
 
-    make cover DAY=2026-12-01 FRAME=a4
-    make cover DAY=2026-12-01 FRAME=phone ARGS="--pages 1,2"
+    make cover DAY=day-2026-12-01 FRAME=a4
+    make cover DAY=day-2026-12-01 FRAME=phone ARGS="--pages 1,2"
     make cover ARGS="--plan shots/day-2026-12-01.json --frame a4"
 
 With `--day`, the plan it reads is this tree's own compose entry for that day
@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pages", default="", help="pages to report, comma separated (all)")
     args = parser.parse_args(argv)
     if not args.day and not args.plan:
-        parser.error("name a night: --day 2026-12-01, or --plan <stored plan>")
+        parser.error("name a night: --day day-2026-12-01, or --plan <stored plan>")
     try:
         if args.plan:
             found = Found(plan_reader.read(Path(args.plan), args.frame), "the file named")

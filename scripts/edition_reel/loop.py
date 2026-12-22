@@ -31,6 +31,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "backend"))
 
 from compose_days import engine_key, style_sha256  # noqa: E402
+from day_input import select_day  # noqa: E402
 from reel import FRAMES, free_port, reuse_or_compose  # noqa: E402
 from release_checks import release_rows  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
@@ -857,10 +858,8 @@ def handler_for(out: Path) -> type[BaseHTTPRequestHandler]:
 def resolve_days(days: list[str], corpora: list[Path]) -> dict[Path, list[str]]:
     groups: dict[Path, list[str]] = {}
     for day in days:
-        found = next((corpus for corpus in corpora if (corpus / f"{day}.json").is_file()), None)
-        if found is None:
-            raise FileNotFoundError(f"no day {day!r} in {', '.join(str(c) for c in corpora)}")
-        groups.setdefault(found, []).append(day)
+        found = select_day(day, roots=corpora)
+        groups.setdefault(found.corpus_root, []).append(found.stem)
     return groups
 
 

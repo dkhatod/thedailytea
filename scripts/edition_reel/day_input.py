@@ -1,13 +1,141 @@
-"""One measured-day resolver and the common cache-input identity."""
+"""One corpus-day selection operation and measured-day input identity."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Collection
+import re
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+_DAY_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_BARE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+@dataclass(frozen=True)
+class DayChoice:
+    """One eligible day a request matched: its exact stem and the corpus root holding it."""
+
+    stem: str
+    corpus_root: Path
+
+
+class DaySelectionError(FileNotFoundError):
+    """A request that names no eligible day, or more than one."""
+
+
+class DayNotFound(DaySelectionError):
+    """No eligible day in the declared scope matches the request."""
+
+    def __init__(self, asked: str, roots: Sequence[Path], available: Sequence[str]) -> None:
+        self.asked = asked
+        self.roots = tuple(roots)
+        names = sorted(set(available))
+        near = ", ".join(names[:6])
+        suffix = f" -- {len(names)} day(s) here, e.g. {near}" if near else ""
+        super().__init__(
+            f"no day named {asked!r} in {', '.join(str(root) for root in roots)}{suffix}"
+        )
+
+
+class DayAmbiguous(DaySelectionError):
+    """Two or more eligible days match a request; the choices are listed, never guessed."""
+
+    def __init__(self, asked: str, choices: Sequence[DayChoice]) -> None:
+        self.asked = asked
+        self.choices = tuple(choices)
+        names = ", ".join(f"{one.stem} ({one.corpus_root.name})" for one in self.choices)
+        super().__init__(f"{asked!r} names {len(self.choices)} days: {names}. Name one exactly.")
+
+
+@dataclass(frozen=True)
+class DaySelection:
+    """One eligible day selected in a declared corpus scope, and how the request matched."""
+
+    stem: str
+    corpus_root: Path
+    measured_partner: Path
+    matched: str
+
+
+def measured_partner_for(corpus_root: Path) -> Path:
+    """The measured overlay directory paired with one corpus root."""
+    beside = corpus_root.parent / "measured"
+    return beside if beside.is_dir() else corpus_root / "measured"
+
+
+def day_stems(corpus: Path, *, day_prefix_only: bool = True) -> tuple[str, ...]:
+    """The eligible day stems in one corpus root, in deterministic sorted order."""
+    if not corpus.is_dir():
+        return ()
+    found = [
+        path.name.removesuffix(".json")
+        for path in corpus.iterdir()
+        if path.is_file()
+        and path.name.endswith(".json")
+        and _DAY_DATE.search(path.name)
+        and (not day_prefix_only or path.name.startswith("day-"))
+    ]
+    return tuple(sorted(found))
+
+
+def _day_candidates(roots: Sequence[Path], *, day_prefix_only: bool) -> list[tuple[str, Path]]:
+    seen: set[Path] = set()
+    found: list[tuple[str, Path]] = []
+    for root in roots:
+        key = root.resolve()
+        if key in seen:
+            continue
+        seen.add(key)
+        found.extend((stem, root) for stem in day_stems(root, day_prefix_only=day_prefix_only))
+    return found
+
+
+def _selection(stem: str, root: Path, matched: str) -> DaySelection:
+    return DaySelection(stem, root, measured_partner_for(root), matched)
+
+
+def select_day(
+    asked: str,
+    *,
+    roots: Sequence[Path],
+    day_prefix_only: bool = False,
+) -> DaySelection:
+    """Select one eligible day in the declared roots and say how the request matched.
+
+    Exact eligible full stem wins in declared root order. A bare date must match one eligible
+    day across the whole declared scope. Other shorthand is accepted only when it matches one
+    day. Ambiguity raises DayAmbiguous listing every choice; nothing is warmed, fetched,
+    rendered or written.
+    """
+    bases = tuple(roots)
+    if not bases:
+        raise ValueError("select_day needs at least one corpus root")
+    candidates = _day_candidates(bases, day_prefix_only=day_prefix_only)
+    for stem, root in candidates:
+        if stem == asked:
+            return _selection(stem, root, "exact")
+    if _BARE_DATE.fullmatch(asked):
+        hits = [
+            (stem, root)
+            for stem, root in candidates
+            if re.search(rf"(?<!\d){re.escape(asked)}(?!\d)", stem)
+        ]
+        if len(hits) == 1:
+            return _selection(hits[0][0], hits[0][1], "date")
+        if hits:
+            raise DayAmbiguous(asked, [DayChoice(stem, root) for stem, root in hits])
+        raise DayNotFound(asked, bases, [stem for stem, _ in candidates])
+    hits = [(stem, root) for stem, root in candidates if stem == f"day-{asked}" or asked in stem]
+    if len(hits) == 1:
+        stem, root = hits[0]
+        matched = "day-prefix" if stem == f"day-{asked}" else "shorthand"
+        return _selection(stem, root, matched)
+    if hits:
+        raise DayAmbiguous(asked, [DayChoice(stem, root) for stem, root in hits])
+    raise DayNotFound(asked, bases, [stem for stem, _ in candidates])
 
 
 def file_sha256(path: Path) -> str:
