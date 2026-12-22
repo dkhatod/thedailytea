@@ -145,7 +145,8 @@ URLs.
 - Ownership: every resource is scoped to the current user in the repository
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.
-- Cursor pagination on lists. Editions are immutable, so reads send long-lived `private` cache headers and an ETag.
+- Cursor pagination on lists. Editions are immutable, so reads send long-lived
+  `private` cache headers and an ETag.
 - Secrets are write-only. The API returns only `has_secret: true`.
 - Configurable size and count caps: layout JSON, source config, sources per
   user, papers per user.
