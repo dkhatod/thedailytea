@@ -111,7 +111,8 @@ def test_an_empty_diff_at_the_base_is_the_vacuous_green_not_a_refusal(
     out = capsys.readouterr().out
     assert "size: green (vacuous: nothing changed, so nothing was checked)" in out, out
     assert "refused" not in out, out
-    assert f"green — 9 of 9 step(s) green against {sha}" in out, out
+    expected = f"measured green — 8 of 9 step(s); NOT MEASURED: corpus-quality against {sha}"
+    assert expected in out, out
 
 
 def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(

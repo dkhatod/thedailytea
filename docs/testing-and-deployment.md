@@ -31,12 +31,20 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `backend` job runs `make land-check` with its base from `scripts/land_floor.py` — the nine floor
   stages (HEAD-stamp signal, owner tests, parity trio, `check_sizes --changed`, static delta,
   comment pins, pins re-derived, `tip-audit --require-tip`, corpus-quality), one line each.
-  The base is the last landed land-suite receipt, or the PR base / push `before` sha fallback
-  (`scripts/land_floor.py`). `COMPARE_BASE` is the seam
-  gate's own expression: the PR base sha for `pull_request`, the push's `before` sha for pushes
-  (a new-branch `before` = `0000…` is refused exit 2 NOT MEASURED, never guessed; a force-push's
-  old `before` may be absent from a fetch-depth: 0 checkout, which fetches refs and not
-  unreachable objects, so it refuses too). On a pull request the `backend` job checks out the
+  On a pull request the base is the PR's own base commit (`github.event.pull_request.base.sha`);
+  a stacked PR therefore diffs its own work, not a receipt from its ancestry. On a push it is the
+  last landed land-suite receipt, falling back to the push `before` sha
+  (`scripts/land_floor.py`). The same floor is the single local pre-PR/pre-push gate: bare
+  `make land-check` resolves the branch base through the claim / upstream merge-base, and
+  `BASE=<sha>` overrides it; owner-tests still runs `verify-changed`, so the visibility lake
+  records the same selection locally and in CI. `COMPARE_BASE` is the seam
+  gate's own expression: the PR base sha for `pull_request`, the push's `before` sha for pushes.
+  A new-branch push (`before` = `0000…`) has no parent commit to diff, so the seam gate step
+  skips that push with a legible message; the `pull_request` run gates the same diff against its
+  PR base, and the harness still refuses the zero sha exit 2 NOT MEASURED if handed one directly.
+  Every other missing or unresolvable base fails closed exit 2, never guessed: a force-push's old
+  `before` may be absent from a fetch-depth: 0 checkout, which fetches refs and not unreachable
+  objects, so it refuses too. On a pull request the `backend` job checks out the
   head commit (`ref: github.event.pull_request.head.sha || github.sha`), not GitHub's merge
   commit, so the floor tests the tree the author committed and the local
   `.cache/land/suite_green.json` receipt stays valid when the base moves; pushes keep
