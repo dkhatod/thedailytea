@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1186,
-  "inline": 1538,
-  "total": 2724
+  "shared": 1189,
+  "inline": 1549,
+  "total": 2738
  },
  "concepts": [
   {
@@ -10688,876 +10688,6 @@
    "lines": 9
   },
   {
-   "name": "slow",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 17,
-   "lines": 18
-  },
-  {
-   "name": "ReportSpec",
-   "kind": "class",
-   "path": "tools/test_visibility/reports_sql/_spec.py",
-   "symbol": "ReportSpec",
-   "area": "harness/tools.test_visibility",
-   "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
-   "consumers": 16,
-   "lines": 20
-  },
-  {
-   "name": "hermeticity",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
-   "consumers": 12,
-   "lines": 45
-  },
-  {
-   "name": "signatures",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
-   "consumers": 11,
-   "lines": 16
-  },
-  {
-   "name": "canonical",
-   "kind": "function",
-   "path": "tools/test_visibility/common.py",
-   "symbol": "canonical",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 2
-  },
-  {
-   "name": "digest_bytes",
-   "kind": "function",
-   "path": "tools/test_visibility/common.py",
-   "symbol": "digest_bytes",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 2
-  },
-  {
-   "name": "digest_file",
-   "kind": "function",
-   "path": "tools/test_visibility/common.py",
-   "symbol": "digest_file",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 6
-  },
-  {
-   "name": "error-budget",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
-   "consumers": 8,
-   "lines": 87
-  },
-  {
-   "name": "flakes",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
-   "consumers": 7,
-   "lines": 41
-  },
-  {
-   "name": "connect",
-   "kind": "function",
-   "path": "tools/test_visibility/lake.py",
-   "symbol": "connect",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Open the lake, creating the schema on a writable connect.",
-   "consumers": 6,
-   "lines": 19
-  },
-  {
-   "name": "run-health",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/health.py",
-   "symbol": "REPORTS_HEALTH",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Killed runs, plus untrustworthy/unknown verdicts, missing finished_at, or exit/failure disagreement; issues name killer/cap and killed_s is seconds lost.",
-   "consumers": 6,
-   "lines": 86
-  },
-  {
-   "name": "write_json",
-   "kind": "function",
-   "path": "tools/test_visibility/common.py",
-   "symbol": "write_json",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 2
-  },
-  {
-   "name": "build_summary",
-   "kind": "function",
-   "path": "tools/test_visibility/summary.py",
-   "symbol": "build_summary",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 297
-  },
-  {
-   "name": "regressions",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
-   "consumers": 5,
-   "lines": 34
-  },
-  {
-   "name": "safe_location",
-   "kind": "function",
-   "path": "tools/test_visibility/summary.py",
-   "symbol": "safe_location",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Reduce any path that may leave cwd to a bare basename.",
-   "consumers": 5,
-   "lines": 17
-  },
-  {
-   "name": "skip-census",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs.",
-   "consumers": 5,
-   "lines": 32
-  },
-  {
-   "name": "RunOptions",
-   "kind": "class",
-   "path": "tools/test_visibility/options.py",
-   "symbol": "RunOptions",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 7
-  },
-  {
-   "name": "TEST_RUNS",
-   "kind": "sql",
-   "path": "tools/test_visibility/reports_sql/_shared.py",
-   "symbol": "TEST_RUNS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Which ``runs`` rows are *test* runs.",
-   "consumers": 4,
-   "lines": 1
-  },
-  {
-   "name": "_redact_secrets",
-   "kind": "function",
-   "path": "tools/test_visibility/evidence_scrub.py",
-   "symbol": "_redact_secrets",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
-   "consumers": 4,
-   "lines": 7
-  },
-  {
-   "name": "_scrub_paths",
-   "kind": "function",
-   "path": "tools/test_visibility/evidence_scrub.py",
-   "symbol": "_scrub_paths",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 4
-  },
-  {
-   "name": "compose-stages",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
-   "name": "compress_lines",
-   "kind": "function",
-   "path": "tools/test_visibility/coverage_collect.py",
-   "symbol": "compress_lines",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Sorted line numbers -> flattened ``[start, end, ...]`` range pairs.",
-   "consumers": 4,
-   "lines": 16
-  },
-  {
-   "name": "file-budget",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Total total_ms by source file in the latest run, with share of that run's total.",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
-   "name": "line",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "line",
-   "area": "harness/tools.test_visibility",
-   "purpose": "One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`).",
-   "consumers": 4,
-   "lines": 16
-  },
-  {
-   "name": "refresh_signatures",
-   "kind": "function",
-   "path": "tools/test_visibility/lake_signatures.py",
-   "symbol": "refresh_signatures",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 23
-  },
-  {
-   "name": "route-risk",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/routes.py",
-   "symbol": "REPORTS_ROUTES",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures.",
-   "consumers": 4,
-   "lines": 97
-  },
-  {
-   "name": "selection-cost",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/selection.py",
-   "symbol": "REPORTS_SELECTION",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Per verify-changed selection row joined to its test-bearing run's results: selected files/timed tests, selected ms vs the run's test ms, share, worst 3 files, pr; newest first.",
-   "consumers": 4,
-   "lines": 79
-  },
-  {
-   "name": "CommandShapeError",
-   "kind": "class",
-   "path": "tools/test_visibility/binding.py",
-   "symbol": "CommandShapeError",
-   "area": "harness/tools.test_visibility",
-   "purpose": "The caller's command has an ambiguous or conflicting reporter shape.",
-   "consumers": 3,
-   "lines": 6
-  },
-  {
-   "name": "JsonCase",
-   "kind": "class",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "JsonCase",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 6
-  },
-  {
-   "name": "_parse_ts",
-   "kind": "function",
-   "path": "tools/test_visibility/lake_ingest.py",
-   "symbol": "_parse_ts",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
-   "consumers": 3,
-   "lines": 17
-  },
-  {
-   "name": "_rows",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_common.py",
-   "symbol": "_rows",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
-   "name": "blind-spots",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/routes.py",
-   "symbol": "REPORTS_ROUTES",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot.",
-   "consumers": 3,
-   "lines": 28
-  },
-  {
-   "name": "cache-hit",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Cache-stage spans by outcome (hit/miss effectiveness).",
-   "consumers": 3,
-   "lines": 13
-  },
-  {
-   "name": "compose-families",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/families.py",
-   "symbol": "REPORTS_FAMILIES",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition.",
-   "consumers": 3,
-   "lines": 30
-  },
-  {
-   "name": "defect-density",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/quality.py",
-   "symbol": "REPORTS_QUALITY",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
-   "name": "lake_path_text",
-   "kind": "function",
-   "path": "tools/test_visibility/provenance.py",
-   "symbol": "lake_path_text",
-   "area": "harness/tools.test_visibility",
-   "purpose": "The lake file these commands read, resolved at call time.",
-   "consumers": 3,
-   "lines": 8
-  },
-  {
-   "name": "order-dependent",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates.",
-   "consumers": 3,
-   "lines": 37
-  },
-  {
-   "name": "parameter-flips",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed).",
-   "consumers": 3,
-   "lines": 56
-  },
-  {
-   "name": "parse_list",
-   "kind": "function",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "parse_list",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 36
-  },
-  {
-   "name": "read_json",
-   "kind": "function",
-   "path": "tools/test_visibility/common.py",
-   "symbol": "read_json",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 2
-  },
-  {
-   "name": "release-ledger",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/quality.py",
-   "symbol": "REPORTS_QUALITY",
-   "area": "harness/tools.test_visibility",
-   "purpose": "One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none).",
-   "consumers": 3,
-   "lines": 115
-  },
-  {
-   "name": "render_for_run",
-   "kind": "function",
-   "path": "tools/test_visibility/render_markdown.py",
-   "symbol": "render_for_run",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Use the renderer bound to the run's manifest, never a summary claim.",
-   "consumers": 3,
-   "lines": 11
-  },
-  {
-   "name": "risk-heatmap",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/risk.py",
-   "symbol": "REPORTS_RISK",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Where to add tests next, per backend/app file: churn x thin coverage x failure history.",
-   "consumers": 3,
-   "lines": 70
-  },
-  {
-   "name": "sanitize",
-   "kind": "function",
-   "path": "tools/test_visibility/summary.py",
-   "symbol": "sanitize",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Return an allowlisted code or an opaque, body-free classification.",
-   "consumers": 3,
-   "lines": 4
-  },
-  {
-   "name": "DiscoveryUnit",
-   "kind": "class",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "DiscoveryUnit",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
-   "name": "EventWriter",
-   "kind": "class",
-   "path": "tools/test_visibility/common.py",
-   "symbol": "EventWriter",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Append events with (pid, local_sequence) identity, never a global seq.",
-   "consumers": 2,
-   "lines": 65
-  },
-  {
-   "name": "JunitCase",
-   "kind": "class",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "JunitCase",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
-   "name": "PAIR_LINES",
-   "kind": "sql",
-   "path": "tools/test_visibility/reports_sql/_shared.py",
-   "symbol": "PAIR_LINES",
-   "area": "harness/tools.test_visibility",
-   "purpose": "One row per covered line of a ``pairs`` row.",
-   "consumers": 2,
-   "lines": 1
-  },
-  {
-   "name": "_as_naive",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_common.py",
-   "symbol": "_as_naive",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "_module_of",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_imports.py",
-   "symbol": "_module_of",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Dotted import name for a python file, sys.path roots stripped.",
-   "consumers": 2,
-   "lines": 23
-  },
-  {
-   "name": "command_signature",
-   "kind": "function",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "command_signature",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 15
-  },
-  {
-   "name": "compute_escapes",
-   "kind": "function",
-   "path": "tools/test_visibility/escape_scoring.py",
-   "symbol": "compute_escapes",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Score a recorded selection against the truth run at its sha.",
-   "consumers": 2,
-   "lines": 132
-  },
-  {
-   "name": "delete_sql",
-   "kind": "function",
-   "path": "tools/test_visibility/schema.py",
-   "symbol": "delete_sql",
-   "area": "harness/tools.test_visibility",
-   "purpose": "``table -> DELETE`` for tables whose rows belong to a run.",
-   "consumers": 2,
-   "lines": 11
-  },
-  {
-   "name": "desk-debt",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last.",
-   "consumers": 2,
-   "lines": 42
-  },
-  {
-   "name": "env-attributed",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift.",
-   "consumers": 2,
-   "lines": 40
-  },
-  {
-   "name": "escape_line",
-   "kind": "function",
-   "path": "tools/test_visibility/impact_numbers.py",
-   "symbol": "escape_line",
-   "area": "harness/tools.test_visibility",
-   "purpose": "One printed line with three distinct states, never a bare ``0 %``.",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
-   "name": "expand_lines",
-   "kind": "function",
-   "path": "tools/test_visibility/coverage_collect.py",
-   "symbol": "expand_lines",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Inverse of :func:`compress_lines` (a trailing odd value is dropped).",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "for_summary",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "for_summary",
-   "area": "harness/tools.test_visibility",
-   "purpose": "What a summary publishes: an exit, or a killed record with its elapsed time.",
-   "consumers": 2,
-   "lines": 24
-  },
-  {
-   "name": "fresh_heartbeat",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "fresh_heartbeat",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
-   "name": "has_refusal",
-   "kind": "function",
-   "path": "tools/test_visibility/tablemd.py",
-   "symbol": "has_refusal",
-   "area": "harness/tools.test_visibility",
-   "purpose": "True when a report refused itself: a `trusted` cell that starts with ``REFUSED``.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
-   "name": "inspect_command",
-   "kind": "function",
-   "path": "tools/test_visibility/binding.py",
-   "symbol": "inspect_command",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Detect a pytest token; never rewrite the caller's selection or flags.",
-   "consumers": 2,
-   "lines": 68
-  },
-  {
-   "name": "is_flaky",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_common.py",
-   "symbol": "is_flaky",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Spike definition: failures and passes under more than one signature.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "is_kill",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "is_kill",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
-   "name": "load_events",
-   "kind": "function",
-   "path": "tools/test_visibility/summary.py",
-   "symbol": "load_events",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 39
-  },
-  {
-   "name": "measured_rows",
-   "kind": "function",
-   "path": "tools/test_visibility/tablemd.py",
-   "symbol": "measured_rows",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Data rows a rendered page actually shows (0 = nothing matched).",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "mttr",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix.",
-   "consumers": 2,
-   "lines": 45
-  },
-  {
-   "name": "n-plus-one",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/n_plus_one.py",
-   "symbol": "REPORTS_N_PLUS_ONE",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row.",
-   "consumers": 2,
-   "lines": 40
-  },
-  {
-   "name": "near-timeout",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
-   "name": "observer_dead",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "observer_dead",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "pairs_sql",
-   "kind": "function",
-   "path": "tools/test_visibility/reports_sql/_shared.py",
-   "symbol": "pairs_sql",
-   "area": "harness/tools.test_visibility",
-   "purpose": "The ``pairs`` CTE: one row per (file, test, start, end) line range.",
-   "consumers": 2,
-   "lines": 16
-  },
-  {
-   "name": "parse",
-   "kind": "function",
-   "path": "tools/test_visibility/receipt_sources.py",
-   "symbol": "parse",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Every parseable receipt line, and how many lines were not one.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
-   "name": "parse_junit",
-   "kind": "function",
-   "path": "tools/test_visibility/native.py",
-   "symbol": "parse_junit",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 64
-  },
-  {
-   "name": "product-latency",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/product.py",
-   "symbol": "REPORTS_PRODUCT",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history.",
-   "consumers": 2,
-   "lines": 49
-  },
-  {
-   "name": "receipt_run_id",
-   "kind": "function",
-   "path": "tools/test_visibility/lake_receipt_fields.py",
-   "symbol": "receipt_run_id",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "reconcile",
-   "kind": "function",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "reconcile",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Bind list keys to both outcome reports; every unmatched row is an issue.",
-   "consumers": 2,
-   "lines": 189
-  },
-  {
-   "name": "record_report_usage",
-   "kind": "function",
-   "path": "tools/test_visibility/lake.py",
-   "symbol": "record_report_usage",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Best-effort: append one report_usage row; never raises.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
-   "name": "refine",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "refine",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Name the cap or the memory that killed this run.",
-   "consumers": 2,
-   "lines": 25
-  },
-  {
-   "name": "render",
-   "kind": "function",
-   "path": "tools/test_visibility/summary.py",
-   "symbol": "render",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 33
-  },
-  {
-   "name": "run_seen",
-   "kind": "function",
-   "path": "tools/test_visibility/lake_index.py",
-   "symbol": "run_seen",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
-   "name": "scrub_run_evidence",
-   "kind": "function",
-   "path": "tools/test_visibility/evidence_scrub.py",
-   "symbol": "scrub_run_evidence",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Scrub native/pytest.xml and top-level logs under ``run_path`` in place.",
-   "consumers": 2,
-   "lines": 17
-  },
-  {
-   "name": "statements",
-   "kind": "function",
-   "path": "tools/test_visibility/schema.py",
-   "symbol": "statements",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Every DDL statement in execution order: tables, then migrations, then indexes.",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
-   "name": "stored",
-   "kind": "function",
-   "path": "tools/test_visibility/killer.py",
-   "symbol": "stored",
-   "area": "harness/tools.test_visibility",
-   "purpose": "The run columns that persist who ended a run, its cap, and its lost seconds.",
-   "consumers": 2,
-   "lines": 37
-  },
-  {
-   "name": "suite-wall",
-   "kind": "spec",
-   "path": "tools/test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first.",
-   "consumers": 2,
-   "lines": 24
-  },
-  {
-   "name": "versions_digest",
-   "kind": "function",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "versions_digest",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "vitest_versions",
-   "kind": "function",
-   "path": "tools/test_visibility/vitest.py",
-   "symbol": "vitest_versions",
-   "area": "harness/tools.test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
-   "name": "with_staleness",
-   "kind": "function",
-   "path": "tools/test_visibility/summary.py",
-   "symbol": "with_staleness",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Refuse evidence whose binding no longer describes the working tree.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
-   "name": "write_snapshot",
-   "kind": "function",
-   "path": "tools/test_visibility/runner_common.py",
-   "symbol": "write_snapshot",
-   "area": "harness/tools.test_visibility",
-   "purpose": "Write ``snapshot.json`` into a run dir and return the payload.",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "Selection",
    "kind": "class",
    "path": "scripts/impact.py",
@@ -11773,9 +10903,9 @@
    "path": "scripts/reachable_graph.py",
    "symbol": "path_roots",
    "area": "scripts",
-   "purpose": "The `sys.path` roots, from `harness/harness.toml` -- the owner of that fact, not a copy.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 11
+   "lines": 5
   },
   {
    "name": "reachability",
@@ -11866,6 +10996,906 @@
    "purpose": "The files whose change invalidates this wall's certificate: declared, united with derived.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "slow",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
+   "consumers": 17,
+   "lines": 18
+  },
+  {
+   "name": "ReportSpec",
+   "kind": "class",
+   "path": "tools/test_visibility/reports_sql/_spec.py",
+   "symbol": "ReportSpec",
+   "area": "tools/test_visibility",
+   "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
+   "consumers": 16,
+   "lines": 20
+  },
+  {
+   "name": "hermeticity",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
+   "consumers": 12,
+   "lines": 45
+  },
+  {
+   "name": "signatures",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
+   "consumers": 11,
+   "lines": 16
+  },
+  {
+   "name": "canonical",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "canonical",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 2
+  },
+  {
+   "name": "run_root",
+   "kind": "function",
+   "path": "tools/test_visibility/home.py",
+   "symbol": "run_root",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 9,
+   "lines": 5
+  },
+  {
+   "name": "digest_bytes",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "digest_bytes",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 2
+  },
+  {
+   "name": "digest_file",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "digest_file",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 6
+  },
+  {
+   "name": "error-budget",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/budget.py",
+   "symbol": "REPORTS_BUDGET",
+   "area": "tools/test_visibility",
+   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
+   "consumers": 8,
+   "lines": 87
+  },
+  {
+   "name": "flakes",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
+   "consumers": 7,
+   "lines": 41
+  },
+  {
+   "name": "connect",
+   "kind": "function",
+   "path": "tools/test_visibility/lake.py",
+   "symbol": "connect",
+   "area": "tools/test_visibility",
+   "purpose": "Open the lake, creating the schema on a writable connect.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
+   "name": "run-health",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/health.py",
+   "symbol": "REPORTS_HEALTH",
+   "area": "tools/test_visibility",
+   "purpose": "Killed runs, plus untrustworthy/unknown verdicts, missing finished_at, or exit/failure disagreement; issues name killer/cap and killed_s is seconds lost.",
+   "consumers": 6,
+   "lines": 86
+  },
+  {
+   "name": "write_json",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "write_json",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 2
+  },
+  {
+   "name": "build_summary",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "build_summary",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 297
+  },
+  {
+   "name": "regressions",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
+   "consumers": 5,
+   "lines": 34
+  },
+  {
+   "name": "safe_location",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "safe_location",
+   "area": "tools/test_visibility",
+   "purpose": "Reduce any path that may leave cwd to a bare basename.",
+   "consumers": 5,
+   "lines": 17
+  },
+  {
+   "name": "skip-census",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs.",
+   "consumers": 5,
+   "lines": 32
+  },
+  {
+   "name": "RunOptions",
+   "kind": "class",
+   "path": "tools/test_visibility/options.py",
+   "symbol": "RunOptions",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "TEST_RUNS",
+   "kind": "sql",
+   "path": "tools/test_visibility/reports_sql/_shared.py",
+   "symbol": "TEST_RUNS",
+   "area": "tools/test_visibility",
+   "purpose": "Which ``runs`` rows are *test* runs.",
+   "consumers": 4,
+   "lines": 1
+  },
+  {
+   "name": "_redact_secrets",
+   "kind": "function",
+   "path": "tools/test_visibility/evidence_scrub.py",
+   "symbol": "_redact_secrets",
+   "area": "tools/test_visibility",
+   "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "_scrub_paths",
+   "kind": "function",
+   "path": "tools/test_visibility/evidence_scrub.py",
+   "symbol": "_scrub_paths",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 4
+  },
+  {
+   "name": "compose-stages",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
+   "name": "compress_lines",
+   "kind": "function",
+   "path": "tools/test_visibility/coverage_collect.py",
+   "symbol": "compress_lines",
+   "area": "tools/test_visibility",
+   "purpose": "Sorted line numbers -> flattened ``[start, end, ...]`` range pairs.",
+   "consumers": 4,
+   "lines": 16
+  },
+  {
+   "name": "file-budget",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Total total_ms by source file in the latest run, with share of that run's total.",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
+   "name": "line",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "line",
+   "area": "tools/test_visibility",
+   "purpose": "One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`).",
+   "consumers": 4,
+   "lines": 16
+  },
+  {
+   "name": "refresh_signatures",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_signatures.py",
+   "symbol": "refresh_signatures",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 23
+  },
+  {
+   "name": "route-risk",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/routes.py",
+   "symbol": "REPORTS_ROUTES",
+   "area": "tools/test_visibility",
+   "purpose": "Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures.",
+   "consumers": 4,
+   "lines": 97
+  },
+  {
+   "name": "selection-cost",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/selection.py",
+   "symbol": "REPORTS_SELECTION",
+   "area": "tools/test_visibility",
+   "purpose": "Per verify-changed selection row joined to its test-bearing run's results: selected files/timed tests, selected ms vs the run's test ms, share, worst 3 files, pr; newest first.",
+   "consumers": 4,
+   "lines": 79
+  },
+  {
+   "name": "CommandShapeError",
+   "kind": "class",
+   "path": "tools/test_visibility/binding.py",
+   "symbol": "CommandShapeError",
+   "area": "tools/test_visibility",
+   "purpose": "The caller's command has an ambiguous or conflicting reporter shape.",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
+   "name": "JsonCase",
+   "kind": "class",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "JsonCase",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
+   "name": "_parse_ts",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_ingest.py",
+   "symbol": "_parse_ts",
+   "area": "tools/test_visibility",
+   "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
+   "consumers": 3,
+   "lines": 17
+  },
+  {
+   "name": "_rows",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "_rows",
+   "area": "tools/test_visibility",
+   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
+   "name": "blind-spots",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/routes.py",
+   "symbol": "REPORTS_ROUTES",
+   "area": "tools/test_visibility",
+   "purpose": "Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot.",
+   "consumers": 3,
+   "lines": 28
+  },
+  {
+   "name": "cache-hit",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Cache-stage spans by outcome (hit/miss effectiveness).",
+   "consumers": 3,
+   "lines": 13
+  },
+  {
+   "name": "compose-families",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/families.py",
+   "symbol": "REPORTS_FAMILIES",
+   "area": "tools/test_visibility",
+   "purpose": "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition.",
+   "consumers": 3,
+   "lines": 30
+  },
+  {
+   "name": "defect-density",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/quality.py",
+   "symbol": "REPORTS_QUALITY",
+   "area": "tools/test_visibility",
+   "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
+   "consumers": 3,
+   "lines": 42
+  },
+  {
+   "name": "lake_path_text",
+   "kind": "function",
+   "path": "tools/test_visibility/provenance.py",
+   "symbol": "lake_path_text",
+   "area": "tools/test_visibility",
+   "purpose": "The lake file these commands read, resolved at call time.",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
+   "name": "order-dependent",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates.",
+   "consumers": 3,
+   "lines": 37
+  },
+  {
+   "name": "parameter-flips",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed).",
+   "consumers": 3,
+   "lines": 56
+  },
+  {
+   "name": "parse_list",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "parse_list",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 36
+  },
+  {
+   "name": "read_json",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "read_json",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "release-ledger",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/quality.py",
+   "symbol": "REPORTS_QUALITY",
+   "area": "tools/test_visibility",
+   "purpose": "One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none).",
+   "consumers": 3,
+   "lines": 115
+  },
+  {
+   "name": "render_for_run",
+   "kind": "function",
+   "path": "tools/test_visibility/render_markdown.py",
+   "symbol": "render_for_run",
+   "area": "tools/test_visibility",
+   "purpose": "Use the renderer bound to the run's manifest, never a summary claim.",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
+   "name": "risk-heatmap",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/risk.py",
+   "symbol": "REPORTS_RISK",
+   "area": "tools/test_visibility",
+   "purpose": "Where to add tests next, per backend/app file: churn x thin coverage x failure history.",
+   "consumers": 3,
+   "lines": 70
+  },
+  {
+   "name": "sanitize",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "sanitize",
+   "area": "tools/test_visibility",
+   "purpose": "Return an allowlisted code or an opaque, body-free classification.",
+   "consumers": 3,
+   "lines": 4
+  },
+  {
+   "name": "ConfigError",
+   "kind": "class",
+   "path": "tools/test_visibility/config.py",
+   "symbol": "ConfigError",
+   "area": "tools/test_visibility",
+   "purpose": "A missing or malformed product configuration section.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "DiscoveryUnit",
+   "kind": "class",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "DiscoveryUnit",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
+   "name": "EventWriter",
+   "kind": "class",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "EventWriter",
+   "area": "tools/test_visibility",
+   "purpose": "Append events with (pid, local_sequence) identity, never a global seq.",
+   "consumers": 2,
+   "lines": 65
+  },
+  {
+   "name": "JunitCase",
+   "kind": "class",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "JunitCase",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
+   "name": "PAIR_LINES",
+   "kind": "sql",
+   "path": "tools/test_visibility/reports_sql/_shared.py",
+   "symbol": "PAIR_LINES",
+   "area": "tools/test_visibility",
+   "purpose": "One row per covered line of a ``pairs`` row.",
+   "consumers": 2,
+   "lines": 1
+  },
+  {
+   "name": "_as_naive",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "_as_naive",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "_module_of",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_imports.py",
+   "symbol": "_module_of",
+   "area": "tools/test_visibility",
+   "purpose": "Dotted import name for a python file, sys.path roots stripped.",
+   "consumers": 2,
+   "lines": 23
+  },
+  {
+   "name": "command_signature",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "command_signature",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
+   "name": "compute_escapes",
+   "kind": "function",
+   "path": "tools/test_visibility/escape_scoring.py",
+   "symbol": "compute_escapes",
+   "area": "tools/test_visibility",
+   "purpose": "Score a recorded selection against the truth run at its sha.",
+   "consumers": 2,
+   "lines": 132
+  },
+  {
+   "name": "delete_sql",
+   "kind": "function",
+   "path": "tools/test_visibility/schema.py",
+   "symbol": "delete_sql",
+   "area": "tools/test_visibility",
+   "purpose": "``table -> DELETE`` for tables whose rows belong to a run.",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
+   "name": "desk-debt",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/budget.py",
+   "symbol": "REPORTS_BUDGET",
+   "area": "tools/test_visibility",
+   "purpose": "Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last.",
+   "consumers": 2,
+   "lines": 42
+  },
+  {
+   "name": "env-attributed",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift.",
+   "consumers": 2,
+   "lines": 40
+  },
+  {
+   "name": "escape_line",
+   "kind": "function",
+   "path": "tools/test_visibility/impact_numbers.py",
+   "symbol": "escape_line",
+   "area": "tools/test_visibility",
+   "purpose": "One printed line with three distinct states, never a bare ``0 %``.",
+   "consumers": 2,
+   "lines": 34
+  },
+  {
+   "name": "expand_lines",
+   "kind": "function",
+   "path": "tools/test_visibility/coverage_collect.py",
+   "symbol": "expand_lines",
+   "area": "tools/test_visibility",
+   "purpose": "Inverse of :func:`compress_lines` (a trailing odd value is dropped).",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "for_summary",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "for_summary",
+   "area": "tools/test_visibility",
+   "purpose": "What a summary publishes: an exit, or a killed record with its elapsed time.",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
+   "name": "fresh_heartbeat",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "fresh_heartbeat",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
+   "name": "has_refusal",
+   "kind": "function",
+   "path": "tools/test_visibility/tablemd.py",
+   "symbol": "has_refusal",
+   "area": "tools/test_visibility",
+   "purpose": "True when a report refused itself: a `trusted` cell that starts with ``REFUSED``.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "inspect_command",
+   "kind": "function",
+   "path": "tools/test_visibility/binding.py",
+   "symbol": "inspect_command",
+   "area": "tools/test_visibility",
+   "purpose": "Detect a pytest token; never rewrite the caller's selection or flags.",
+   "consumers": 2,
+   "lines": 68
+  },
+  {
+   "name": "is_flaky",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "is_flaky",
+   "area": "tools/test_visibility",
+   "purpose": "Spike definition: failures and passes under more than one signature.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "is_kill",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "is_kill",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
+  },
+  {
+   "name": "load_events",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "load_events",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 39
+  },
+  {
+   "name": "measured_rows",
+   "kind": "function",
+   "path": "tools/test_visibility/tablemd.py",
+   "symbol": "measured_rows",
+   "area": "tools/test_visibility",
+   "purpose": "Data rows a rendered page actually shows (0 = nothing matched).",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "mttr",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix.",
+   "consumers": 2,
+   "lines": 45
+  },
+  {
+   "name": "n-plus-one",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/n_plus_one.py",
+   "symbol": "REPORTS_N_PLUS_ONE",
+   "area": "tools/test_visibility",
+   "purpose": "Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row.",
+   "consumers": 2,
+   "lines": 40
+  },
+  {
+   "name": "near-timeout",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "observer_dead",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "observer_dead",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "pairs_sql",
+   "kind": "function",
+   "path": "tools/test_visibility/reports_sql/_shared.py",
+   "symbol": "pairs_sql",
+   "area": "tools/test_visibility",
+   "purpose": "The ``pairs`` CTE: one row per (file, test, start, end) line range.",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "parse",
+   "kind": "function",
+   "path": "tools/test_visibility/receipt_sources.py",
+   "symbol": "parse",
+   "area": "tools/test_visibility",
+   "purpose": "Every parseable receipt line, and how many lines were not one.",
+   "consumers": 2,
+   "lines": 27
+  },
+  {
+   "name": "parse_junit",
+   "kind": "function",
+   "path": "tools/test_visibility/native.py",
+   "symbol": "parse_junit",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 64
+  },
+  {
+   "name": "path_roots",
+   "kind": "function",
+   "path": "tools/test_visibility/config.py",
+   "symbol": "path_roots",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "product-latency",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/product.py",
+   "symbol": "REPORTS_PRODUCT",
+   "area": "tools/test_visibility",
+   "purpose": "Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history.",
+   "consumers": 2,
+   "lines": 49
+  },
+  {
+   "name": "receipt_run_id",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_receipt_fields.py",
+   "symbol": "receipt_run_id",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "reconcile",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "reconcile",
+   "area": "tools/test_visibility",
+   "purpose": "Bind list keys to both outcome reports; every unmatched row is an issue.",
+   "consumers": 2,
+   "lines": 189
+  },
+  {
+   "name": "record_report_usage",
+   "kind": "function",
+   "path": "tools/test_visibility/lake.py",
+   "symbol": "record_report_usage",
+   "area": "tools/test_visibility",
+   "purpose": "Best-effort: append one report_usage row; never raises.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "refine",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "refine",
+   "area": "tools/test_visibility",
+   "purpose": "Name the cap or the memory that killed this run.",
+   "consumers": 2,
+   "lines": 25
+  },
+  {
+   "name": "render",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "render",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 33
+  },
+  {
+   "name": "run_seen",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_index.py",
+   "symbol": "run_seen",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
+   "name": "scrub_run_evidence",
+   "kind": "function",
+   "path": "tools/test_visibility/evidence_scrub.py",
+   "symbol": "scrub_run_evidence",
+   "area": "tools/test_visibility",
+   "purpose": "Scrub native/pytest.xml and top-level logs under ``run_path`` in place.",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
+   "name": "statements",
+   "kind": "function",
+   "path": "tools/test_visibility/schema.py",
+   "symbol": "statements",
+   "area": "tools/test_visibility",
+   "purpose": "Every DDL statement in execution order: tables, then migrations, then indexes.",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
+   "name": "stored",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "stored",
+   "area": "tools/test_visibility",
+   "purpose": "The run columns that persist who ended a run, its cap, and its lost seconds.",
+   "consumers": 2,
+   "lines": 37
+  },
+  {
+   "name": "suite-wall",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first.",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
+   "name": "versions_digest",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "versions_digest",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "vitest_versions",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "vitest_versions",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
+   "name": "with_staleness",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "with_staleness",
+   "area": "tools/test_visibility",
+   "purpose": "Refuse evidence whose binding no longer describes the working tree.",
+   "consumers": 2,
+   "lines": 27
+  },
+  {
+   "name": "write_snapshot",
+   "kind": "function",
+   "path": "tools/test_visibility/runner_common.py",
+   "symbol": "write_snapshot",
+   "area": "tools/test_visibility",
+   "purpose": "Write ``snapshot.json`` into a run dir and return the payload.",
+   "consumers": 2,
+   "lines": 5
   }
  ]
 }
