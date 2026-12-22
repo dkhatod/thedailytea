@@ -1,11 +1,8 @@
-"""Account routes (docs/auth-and-api.md §4): signup, login and logout."""
+"""Account routes (docs/auth-and-api.md §1): signup, login and logout."""
 
 from __future__ import annotations
 
-import uuid
-
 from fastapi import APIRouter, Cookie, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -17,11 +14,14 @@ from app.api.deps import (
 )
 from app.config import Settings
 from app.core.auth.sessions import ABSOLUTE_TTL
-from app.services.login import count_login_attempt, login, logout
+from app.schemas.auth import LoginRequest, LoginResponse, SignupRequest, SignupResponse
+from app.services.login import login, logout
+from app.services.login_throttle import count_login_attempt
 from app.services.signup import signup
 from app.services.throttle import check_signup_rate
 
 router = APIRouter(prefix="/v1", tags=["auth"], dependencies=[Depends(require_same_origin)])
+NO_STORE = {"Cache-Control": "private, no-store"}
 
 
 def set_session_cookie(response: Response, settings: Settings, token: str) -> None:
@@ -37,7 +37,6 @@ def set_session_cookie(response: Response, settings: Settings, token: str) -> No
 
 
 def clear_session_cookie(response: Response, settings: Settings) -> None:
-    # Same attributes as `set_session_cookie`, or the browser keeps the cookie.
     response.delete_cookie(
         SESSION_COOKIE,
         httponly=True,
@@ -45,27 +44,6 @@ def clear_session_cookie(response: Response, settings: Settings) -> None:
         samesite="lax",
         path="/",
     )
-
-
-class SignupRequest(BaseModel):
-    # `forbid`: a client that sends `role` (or anything else unknown) gets 422.
-    model_config = ConfigDict(extra="forbid")
-
-    username: str
-    password: SecretStr
-    timezone: str | None = Field(default=None, max_length=64)
-
-
-class SignupResponse(BaseModel):
-    # No `email`: a duplicate email is dropped silently, and echoing the stored
-    # value would reveal it. The address is editable later through `PATCH /me`.
-    id: uuid.UUID
-    username: str
-    timezone: str
-    role: str
-    # A new account has not finished onboarding (US-5). The web app sends the
-    # user to /onboarding while this is false.
-    onboarded: bool
 
 
 @router.post("/signup", status_code=201, response_model=SignupResponse)
@@ -76,11 +54,11 @@ async def post_signup(
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> SignupResponse:
-    # Count the attempt first and commit it, so a failed signup still counts.
-    await check_signup_rate(
-        session, client=client_address(request), limit=settings.signup_attempts_per_hour
-    )
-    await session.commit()
+    if settings.auth_throttles_on:
+        await check_signup_rate(
+            session, client=client_address(request), limit=settings.signup_attempts_per_hour
+        )
+        await session.commit()
 
     result = await signup(
         session,
@@ -91,9 +69,9 @@ async def post_signup(
     )
     await session.commit()
 
-    # The raw token goes only in the cookie, never in the body. It is an opaque
-    # key; the server keeps just its digest (§1).
     set_session_cookie(response, settings, result.raw_token)
+    response.headers.update(NO_STORE)
+    response.headers["Location"] = "/v1/account"
     user = result.user
     return SignupResponse(
         id=user.id,
@@ -102,23 +80,6 @@ async def post_signup(
         role=user.role,
         onboarded=False,
     )
-
-
-class LoginRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    # Not format-checked here: a bad value is a 401, like a wrong one.
-    username: str
-    password: SecretStr = Field(max_length=1024)
-
-
-class LoginResponse(BaseModel):
-    id: uuid.UUID
-    username: str
-    timezone: str
-    role: str
-    # False sends the user to /onboarding (US-5), also on a later login.
-    onboarded: bool
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -130,7 +91,6 @@ async def post_login(
     settings: Settings = Depends(get_settings),
     previous: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> LoginResponse:
-    # Count the attempt first and commit it, so a failed login still counts.
     await count_login_attempt(
         session, settings, client=client_address(request), username=body.username
     )
@@ -145,6 +105,7 @@ async def post_login(
     await session.commit()
 
     set_session_cookie(response, settings, result.raw_token)
+    response.headers.update(NO_STORE)
     account = result.account
     return LoginResponse(
         id=account.id,
@@ -161,11 +122,8 @@ async def post_logout(
     settings: Settings = Depends(get_settings),
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> Response:
-    # Idempotent: no cookie, an unknown token or an expired one all give 204.
-    # No `verify_session`, so an expired session can still be revoked and
-    # logout never slides the expiry.
     await logout(session, token=token)
     await session.commit()
-    response = Response(status_code=204)
+    response = Response(status_code=204, headers=NO_STORE)
     clear_session_cookie(response, settings)
     return response

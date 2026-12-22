@@ -129,7 +129,7 @@
 			if (resetUnit && weatherContext?.suspendWeather) weatherContext.suspendWeather(); else onlocation?.(null);
 		},
 		restore(preferences, refreshDevice) {
-			weatherContext?.verifyWeatherIdentity?.(preferences.userId, preferences.writeToken);
+			weatherContext?.verifyWeatherIdentity?.(preferences.userId, preferences.etag);
 			mode = preferences.mode;
 			unit = preferences.unit;
 			onunit?.(unit);

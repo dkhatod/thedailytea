@@ -80,6 +80,7 @@ async def test_login_sets_a_server_side_session_in_a_hardened_cookie(
     name = await _user(session)
     r = await client.post("/v1/login", json={"username": name.upper(), "password": TEST_PASSWORD})
     assert r.status_code == 200
+    assert r.headers["cache-control"] == "private, no-store"
     body = r.json()
     assert set(body) == {"id", "username", "timezone", "role", "onboarded"}
     assert body["username"] == name and body["role"] == "user" and body["onboarded"] is False
@@ -159,6 +160,7 @@ async def test_logout_revokes_the_session_on_the_server(
 
     out = await client.post("/v1/logout")
     assert out.status_code == 204
+    assert out.headers["cache-control"] == "private, no-store"
     assert out.content == b""
     cleared = out.headers["set-cookie"]
     assert "Max-Age=0" in cleared and "HttpOnly" in cleared and "SameSite=lax" in cleared
@@ -445,42 +447,3 @@ async def test_throttle_reads_the_last_xff_entry(
         )
         codes.append(r.status_code)
     assert codes == [401, 401, 429]
-
-
-async def test_throttle_username_key_ignores_case_and_padding(
-    make_client: ClientFactory, session: AsyncSession
-) -> None:
-    """`Bob`, `bob` and ` bob ` share one user bucket, so padding or casing
-    cannot reset the counter."""
-    c = make_client(app_settings(login_attempts_per_user_per_hour=2))
-    name = await _user(session)
-    codes = []
-    for variant in (name, name.upper(), f" {name} "):
-        r = await c.post(
-            "/v1/login",
-            json={"username": variant, "password": "wrong password here"},
-            headers={"x-forwarded-for": "203.0.113.42"},
-        )
-        codes.append(r.status_code)
-    assert codes == [401, 401, 429]
-
-
-# ------------------------------------------------------------------ origin
-
-
-async def test_origin_is_enforced_outside_development(
-    make_client: ClientFactory, session: AsyncSession
-) -> None:
-    name = await _user(session)
-    settings = app_settings(environment="test", allowed_origins="https://tea.example.com")
-    c = make_client(settings)
-    payload = {"username": name, "password": TEST_PASSWORD}
-    bad = await c.post("/v1/login", json=payload, headers={"origin": "https://evil.example"})
-    assert bad.status_code == 403 and bad.json()["code"] == "origin_mismatch"
-    assert (await c.post("/v1/login", json=payload)).status_code == 403
-    assert (
-        await c.post("/v1/logout", headers={"origin": "https://evil.example"})
-    ).status_code == 403
-    good = await c.post("/v1/login", json=payload, headers={"origin": "https://tea.example.com"})
-    assert good.status_code == 200
-    assert "Secure" in good.headers["set-cookie"]

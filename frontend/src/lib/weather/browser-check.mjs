@@ -52,7 +52,7 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		await page.route('https://dailytea.test/**', route => route.fulfill({ contentType: 'text/html', body: '<button id="outside">Outside weather</button><div id="panel"></div><div id="backdrop"></div>' }));
 		await page.route('https://dailytea.test/api/weather/prefs', route => {
 			if (route.request().method() === 'PUT') preferences = route.request().postDataJSON();
-			return route.fulfill({ json: { user_id: 'test-user', write_token: 'weather-test-token', saved: true, preferences } });
+			return route.fulfill({ json: { user_id: 'test-user', saved: true, preferences }, headers: { etag: '"weather-test-1"' } });
 		});
 		await page.route('https://geocoding-api.open-meteo.com/**', route => {
 			searches++;

@@ -19,16 +19,27 @@ class InvalidWeatherPrefsError(AppError):
         super().__init__("a weather location label cannot contain a NUL byte")
 
 
-async def read_prefs(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[bool, WeatherPrefs]:
-    prefs = await WeatherPrefsReadRepository(session, user_id=user_id).get()
+async def read_prefs(
+    session: AsyncSession, *, user_id: uuid.UUID, lock: bool = False
+) -> tuple[bool, WeatherPrefs]:
+    prefs = await WeatherPrefsReadRepository(session, user_id=user_id).get(lock=lock)
     return prefs is not None, prefs if prefs is not None else DEFAULT_PREFS
+
+
+def _validate(prefs: WeatherPrefs) -> None:
+    if prefs.location is not None and "\x00" in prefs.location.label:
+        raise InvalidWeatherPrefsError()
+
+
+async def create_prefs_if_absent(
+    session: AsyncSession, *, user_id: uuid.UUID, prefs: WeatherPrefs
+) -> bool:
+    _validate(prefs)
+    return await WeatherPrefsWriteRepository(session, user_id=user_id).create_if_absent(prefs)
 
 
 async def save_prefs(
     session: AsyncSession, *, user_id: uuid.UUID, prefs: WeatherPrefs
 ) -> WeatherPrefs:
-    # The label is a free-text column; a NUL in it would reach the insert
-    # as a 500 instead of this refusal.
-    if prefs.location is not None and "\x00" in prefs.location.label:
-        raise InvalidWeatherPrefsError()
+    _validate(prefs)
     return await WeatherPrefsWriteRepository(session, user_id=user_id).save(prefs)

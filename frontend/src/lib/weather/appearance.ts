@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { TimePreference } from './solar';
+import { validStrongEtag } from './preferences';
 
 export interface AppearanceState {
 	value: TimePreference;
@@ -26,7 +27,8 @@ const legacyKey = 'dailytea-time-preference';
 const deviceCacheKey = 'dailytea-appearance-last-v1';
 const cacheKey = (id: string) => `dailytea-appearance-v1:${id}`;
 function valid(value: unknown): value is TimePreference { return value === 'auto' || value === 'day' || value === 'night'; }
-interface Snapshot { user_id: string; write_token?: string; saved: boolean; preferences: { time_preference: TimePreference } }
+interface Snapshot { user_id: string; saved: boolean; preferences: { time_preference: TimePreference } }
+interface Loaded { data: Snapshot; etag: string }
 function snapshot(value: unknown): Snapshot {
 	const data = value as Snapshot | null;
 	if (!data || typeof data.user_id !== 'string' || !data.user_id || typeof data.saved !== 'boolean' || !data.preferences || !valid(data.preferences.time_preference)) throw new Error('invalid response');
@@ -35,7 +37,8 @@ function snapshot(value: unknown): Snapshot {
 
 export function createAppearanceOwner(state: AppearanceState, apply: (value: TimePreference) => void, fetcher: typeof fetch = fetch): AppearanceOwner {
 	let id: string | null = null;
-	let writeToken: string | null = null;
+	let etag: string | null = null;
+	let saved = false;
 	let confirmed: TimePreference = 'auto';
 	let desired: TimePreference | null = null;
 	let generation = 0;
@@ -67,24 +70,30 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		} catch { /* Optional cache. */ }
 	}
 	function notify() { try { channel?.postMessage(id); if (id) storage().setItem(`${cacheKey(id)}:changed`, crypto.randomUUID()); } catch { /* Optional cross-tab signal. */ } }
-	async function request(method: 'GET' | 'PUT', value?: TimePreference, createOnly = false): Promise<Snapshot> {
-		if (method === 'PUT' && !writeToken) throw new Error('unavailable');
+	async function request(method: 'GET' | 'PUT', value?: TimePreference, createOnly = false): Promise<Loaded> {
+		if (method === 'PUT' && !etag) throw new Error('unavailable');
+		const headers: Record<string, string> = method === 'GET'
+			? {}
+			: { 'content-type': 'application/json', ...(createOnly || !saved ? { 'if-none-match': '*' } : { 'if-match': etag! }) };
 		const response = await fetcher('/api/appearance/prefs', method === 'GET' ? { cache: 'no-store' } : {
-			method, headers: { 'content-type': 'application/json', 'x-appearance-token': writeToken!, ...(createOnly ? { 'if-none-match': '*' } : {}) }, body: JSON.stringify({ time_preference: value })
+			method, headers, body: JSON.stringify({ time_preference: value })
 		});
 		if (!response.ok) {
 			await response.arrayBuffer().catch(() => {});
-			throw new Error(response.status === 401 ? 'session' : response.status === 409 ? 'session_changed' : response.status === 412 ? 'precondition' : 'unavailable');
+			throw new Error(response.status === 401 ? 'session' : response.status === 412 ? 'precondition' : 'unavailable');
 		}
+		const nextEtag = response.headers.get('etag');
 		const data = snapshot(await response.json());
-		if (method === 'GET' && (typeof data.write_token !== 'string' || !data.write_token)) throw new Error('invalid response');
-		return data;
+		if (!validStrongEtag(nextEtag)) throw new Error('invalid response');
+		return { data, etag: nextEtag };
 	}
-	function accept(data: Snapshot) {
+	function accept(loaded: Loaded) {
+		const { data, etag: nextEtag } = loaded;
 		if (id !== data.user_id) {
-			id = data.user_id; writeToken = null; ++accountEpoch; desired = null; state.candidate = null;
+			id = data.user_id; etag = null; saved = false; ++accountEpoch; desired = null; state.candidate = null;
 		}
-		if (data.write_token) writeToken = data.write_token;
+		etag = nextEtag;
+		saved = data.saved;
 		confirmed = data.preferences.time_preference;
 		cache(confirmed);
 		if (desired === null) show(confirmed);
@@ -97,13 +106,13 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		if (writing) { refreshNeeded = true; return; }
 		const token = ++generation;
 		try {
-			const data = await request('GET');
+			const loaded = await request('GET');
 			if (disposed || token !== generation) return;
-			accept(data); if (!preserveError) state.error = '';
+			accept(loaded); if (!preserveError) state.error = '';
 		} catch (error) {
 			if (disposed || token !== generation) return;
 			state.ready = false;
-			if (error instanceof Error && error.message === 'session') { ++accountEpoch; id = null; writeToken = null; confirmed = 'auto'; desired = null; state.candidate = null; show(readDeviceCache() ?? readLegacy() ?? 'auto'); }
+			if (error instanceof Error && error.message === 'session') { ++accountEpoch; id = null; etag = null; saved = false; confirmed = 'auto'; desired = null; state.candidate = null; show(readDeviceCache() ?? readLegacy() ?? 'auto'); }
 			else if (!id) show(readDeviceCache() ?? readLegacy() ?? 'auto');
 			const message = error instanceof Error && error.message === 'session' ? 'Your session expired. Sign in again.' : 'Could not load account appearance. Try again.';
 			state.error = preserveError && state.error ? `${state.error} ${message}` : message;
@@ -115,15 +124,6 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		try { channel = new BroadcastChannel('dailytea-appearance'); channel.onmessage = (event) => { if (event.data === id) void refresh(); }; } catch { /* Storage and focus also trigger refresh. */ }
 		await refresh();
 	}
-	async function sessionChanged() {
-		desired = null; writeToken = null; state.ready = false; state.candidate = null;
-		show(confirmed);
-		try {
-			const data = await request('GET');
-			if (!disposed && !refreshNeeded) accept(data);
-		} catch { /* Keep the confirmed device choice and disable writes until reload succeeds. */ }
-		if (!disposed) state.error = 'Your session changed — your choice wasn’t saved.';
-	}
 	async function flush() {
 		if (writing || disposed) return;
 		writing = true; state.busy = true; ++generation;
@@ -132,24 +132,41 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		while (desired !== null && !disposed && epoch === accountEpoch) {
 			const value = desired;
 			try {
-				const result = await request('PUT', value);
+				const loaded = await request('PUT', value);
 				if (disposed || epoch !== accountEpoch) break;
-				const changed = result.user_id !== id;
-				if (changed) { accept(result); state.error = ''; notify(); break; }
-				confirmed = result.preferences.time_preference; cache(confirmed); notify();
+				const changed = loaded.data.user_id !== id;
+				if (changed) { accept(loaded); state.error = ''; notify(); break; }
+				etag = loaded.etag; saved = loaded.data.saved;
+				confirmed = loaded.data.preferences.time_preference; cache(confirmed); notify();
 				if (desired === value) { desired = null; show(confirmed); state.candidate = null; state.error = ''; }
 			} catch (error) {
 				if (disposed || epoch !== accountEpoch) break;
-				if (error instanceof Error && error.message === 'session_changed') { preserveRefreshError = true; await sessionChanged(); break; }
+				if (error instanceof Error && error.message === 'precondition') {
+					if (desired === value) desired = null;
+					preserveRefreshError = true;
+					state.error = 'Your session changed — your choice wasn’t saved.';
+					try {
+						const current = await request('GET');
+						if (disposed || epoch !== accountEpoch || refreshNeeded) break;
+						const changed = current.data.user_id !== id;
+						accept(current);
+						state.error = changed ? 'Your session changed — your choice wasn’t saved.' : 'Your appearance changed elsewhere. Try again.';
+					} catch {
+						if (disposed || epoch !== accountEpoch) break;
+						if (desired === null) { show(confirmed); state.ready = false; }
+						state.error = 'Could not save appearance. Check your connection and try again.';
+					}
+					break;
+				}
 				if (desired === value) {
 					desired = null;
 					state.error = 'Could not save appearance. Check your connection and try again.';
 					preserveRefreshError = true;
 					if (refreshNeeded) break;
 					try {
-						const result = await request('GET');
+						const current = await request('GET');
 						if (disposed || epoch !== accountEpoch || refreshNeeded) break;
-						accept(result);
+						accept(current);
 					} catch {
 						if (disposed || epoch !== accountEpoch) break;
 						if (desired === null) { show(confirmed); state.ready = false; }
@@ -175,21 +192,17 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		try {
 			const current = await request('GET');
 			if (disposed || epoch !== accountEpoch) return;
-			if (current.user_id !== id || current.saved) { accept(current); return; }
-			writeToken = current.write_token!;
-			const result = await request('PUT', importChoice ? candidate : 'auto', true);
+			if (current.data.user_id !== id || current.data.saved) { accept(current); return; }
+			const loaded = await request('PUT', importChoice ? candidate : 'auto', true);
 			if (disposed || epoch !== accountEpoch) return;
-			const changed = result.user_id !== id;
-			accept(result); notify();
+			const changed = loaded.data.user_id !== id;
+			accept(loaded); notify();
 			if (changed) return;
 			try { storage().removeItem(legacyKey); } catch { /* The account row prevents another offer. */ }
 			state.candidate = null; state.error = '';
 		} catch (error) {
 			if (!disposed && epoch === accountEpoch) {
-				if (error instanceof Error && error.message === 'session_changed') {
-					sessionConflict = true;
-					await sessionChanged();
-				} else if (error instanceof Error && error.message === 'precondition') {
+				if (error instanceof Error && error.message === 'precondition') {
 					try {
 						const current = await request('GET');
 						if (!disposed && epoch === accountEpoch) { accept(current); state.error = ''; }

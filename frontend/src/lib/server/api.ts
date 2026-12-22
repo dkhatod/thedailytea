@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
 	signup_closed: 'This instance is not accepting sign-ups.',
 	rate_limited: 'Too many attempts. Wait a while and try again.',
 	invalid_credentials: 'Wrong username or password.',
+	precondition_failed: 'This changed in another session or tab. Reload and try again.',
 	validation_error: 'Check the form and try again.',
 	unavailable: 'The server could not be reached. Try again soon.',
 	not_available: 'This is not available yet.',
@@ -132,7 +133,7 @@ export async function postAuth(
 }
 
 export type ApiResult<T> =
-	| { ok: true; status: number; data: T }
+	| { ok: true; status: number; data: T; etag?: string }
 	| { ok: false; status: number; code?: string; errors?: FieldError[] };
 
 /**
@@ -147,8 +148,7 @@ export async function apiFetch<T>(
 		method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 		body?: Record<string, unknown>;
 		ifNoneMatch?: '*';
-		appearanceToken?: string;
-		weatherToken?: string;
+		ifMatch?: string;
 		/**
 		 * The Origin to send when the browser sent none: a top-level GET (the
 		 * return from Spotify) carries no Origin, but the API's CSRF check wants
@@ -170,8 +170,7 @@ export async function apiFetch<T>(
 				...(session ? { cookie: `tdt_session=${session}` } : {}),
 				'x-forwarded-host': event.url.host,
 				...(init.ifNoneMatch ? { 'if-none-match': init.ifNoneMatch } : {}),
-				...(init.appearanceToken ? { 'x-appearance-token': init.appearanceToken } : {}),
-				...(init.weatherToken ? { 'x-weather-token': init.weatherToken } : {}),
+				...(init.ifMatch ? { 'if-match': init.ifMatch } : {}),
 				...(origin ? { origin } : {})
 			},
 			body: init.body ? JSON.stringify(init.body) : undefined
@@ -186,7 +185,8 @@ export async function apiFetch<T>(
 		} catch {
 			// 204 has no body.
 		}
-		return { ok: true, status: response.status, data: data as T };
+		const etag = response.headers.get('etag') ?? undefined;
+		return { ok: true, status: response.status, data: data as T, ...(etag ? { etag } : {}) };
 	}
 	let code: string | undefined;
 	let errors: FieldError[] | undefined;

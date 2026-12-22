@@ -13,14 +13,12 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
 from app.core.auth.errors import InvalidUsernameError
 from app.core.auth.passwords import hash_password, needs_rehash
 from app.core.auth.provider import PasswordAuthProvider, create_session
 from app.core.auth.service import revoke_session
 from app.core.auth.signup_rules import normalize_username
 from app.repositories.users import Account, UserRepository
-from app.services.throttle import check_login_rate
 
 
 @dataclass(frozen=True)
@@ -28,23 +26,6 @@ class LoginResult:
     account: Account
     raw_token: str
     expires_at: dt.datetime
-
-
-def throttle_name(raw: str) -> str:
-    """The username as the throttle key: trimmed and lowercased, valid or not."""
-    return raw.strip().lower()
-
-
-async def count_login_attempt(
-    session: AsyncSession, settings: Settings, *, client: str, username: str
-) -> None:
-    await check_login_rate(
-        session,
-        client=client,
-        username=throttle_name(username),
-        ip_limit=settings.login_attempts_per_ip_per_hour,
-        user_limit=settings.login_attempts_per_user_per_hour,
-    )
 
 
 async def login(

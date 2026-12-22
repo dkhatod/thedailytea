@@ -5,8 +5,8 @@ import type { WeatherTheme } from '../../lib/weather/weather';
 
 test.beforeEach(async ({ context, request, baseURL }, testInfo) => {
 	const session = `night-visual-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
-	const response = await request.put(`http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/me/appearance`, {
-		headers: { cookie: `tdt_session=${session}`, 'x-appearance-token': `appearance-${session}` },
+	const response = await request.put(`http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/account/appearance`, {
+		headers: { cookie: `tdt_session=${session}`, 'if-none-match': '*' },
 		data: { time_preference: 'night' }
 	});
 	expect(response.ok()).toBe(true);

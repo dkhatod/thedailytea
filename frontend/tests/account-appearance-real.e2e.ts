@@ -22,7 +22,7 @@ test('account Night appearance follows a login in a fresh browser context', asyn
 	try {
 		const page = await first.newPage();
 		await login(page);
-		await page.goto(`${origin}/profile`);
+		await page.goto(`${origin}/account`);
 		const appearance = page.getByLabel('Appearance', { exact: true });
 		await expect(appearance).toBeEnabled();
 		// Force a change to Day before saving Night, even when Day is already selected.
@@ -48,7 +48,7 @@ test('account Night appearance follows a login in a fresh browser context', asyn
 		await login(second, false);
 		expect(await second.evaluate(() => (window as Window & { appearanceMount?: boolean }).appearanceMount)).toBe(true);
 		await expect(second.locator('body')).toHaveAttribute('data-time', 'night');
-		await second.goto(`${origin}/profile`);
+		await second.goto(`${origin}/account`);
 		await expect(second.getByLabel('Appearance', { exact: true })).toHaveValue('night');
 		await expect(second.locator('body')).toHaveAttribute('data-time', 'night');
 	} finally {

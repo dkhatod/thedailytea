@@ -332,7 +332,7 @@ test('saved reading discovery keeps existing item identity and recovers a kept-r
 test('saved reading discovery uses inherited appearance and fits desktop and narrow screens', async ({ page, baseURL, request }) => {
 	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
 	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Geometry', body: 'Writing stays.' } });
-	await request.put(`${FAKE_API}/v1/notebook/prefs`, { headers, data: { theme: 'night', accent: 'sage', font: 'sans', size: 22, width: 'full', density: 'compact', source_mode: false } });
+	await request.put(`${FAKE_API}/v1/notebook/prefs`, { headers: { ...headers, 'if-none-match': '*' }, data: { theme: 'night', accent: 'sage', font: 'sans', size: 22, width: 'full', density: 'compact', source_mode: false } });
 	await page.context().addCookies([{ name: 'tdt_session', value: session(), url: baseURL! }]);
 	for (const [width, height, name] of [[1440, 900, 'desktop'], [390, 844, 'narrow']] as const) {
 		await page.setViewportSize({ width, height });

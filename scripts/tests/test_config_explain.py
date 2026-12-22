@@ -160,6 +160,8 @@ def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
         return str(field.default + 1)
     if annotation is bool:
         return "false"
+    if bool in get_args(annotation):
+        return "true"
     if annotation is Path or Path in get_args(annotation):
         return str(tmp_path)
     if annotation is str:
@@ -214,7 +216,9 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
         checked += 1
         moved = _moved_env_value(key, field, tmp_path)
         expected = (
-            not field.default
+            moved == "true"
+            if field.annotation is not bool and bool in get_args(field.annotation)
+            else not field.default
             if field.annotation is bool
             else field.default + 1
             if field.annotation is int

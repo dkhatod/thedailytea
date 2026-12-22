@@ -81,15 +81,19 @@ test('account weather survives a new session and is isolated from another accoun
     for (const [context, suffix] of [[first, ''], [second, '-again'], [other, '-b']] as const) {
       await context.addCookies([{ name: 'tdt_session', value: token + suffix, url: 'http://localhost:4173' }]);
     }
-    const firstPrefs = await (await first.request.get('http://localhost:4173/api/weather/prefs')).json();
+    const firstRead = await first.request.get('http://localhost:4173/api/weather/prefs');
+    const firstEtag = firstRead.headers()['etag'];
+    const firstPrefs = await firstRead.json();
+    expect(firstPrefs).toMatchObject({ saved: false, preferences: { location: null, unit: 'F' } });
     const save = await first.request.put('http://localhost:4173/api/weather/prefs', {
-      headers: { origin: 'http://localhost:4173', 'x-weather-token': firstPrefs.write_token }, data: { location: PARIS, unit: 'C' }
+      headers: { origin: 'http://localhost:4173', 'if-none-match': '*' }, data: { location: PARIS, unit: 'C' }
     });
     expect(save.status()).toBe(200);
     const restored = await second.request.get('http://localhost:4173/api/weather/prefs');
+    const restoredEtag = restored.headers()['etag'];
     const restoredPrefs = await restored.json();
     expect(restoredPrefs).toMatchObject({ saved: true, preferences: { location: PARIS, unit: 'C' } });
-    expect(restoredPrefs.write_token).not.toBe(firstPrefs.write_token);
+    expect(restoredEtag).not.toBe(firstEtag);
     const restoredPage = await second.newPage();
     await restoredPage.route('https://api.open-meteo.com/**', route => route.fulfill({ json: {
       current: { temperature_2m: 21, weather_code: 61, wind_speed_10m: 5, time: Math.floor(Date.now() / 1000) }
@@ -99,7 +103,7 @@ test('account weather survives a new session and is isolated from another accoun
     const isolated = await other.request.get('http://localhost:4173/api/weather/prefs');
     expect(await isolated.json()).toMatchObject({ saved: false, preferences: { location: null, unit: 'F' } });
     const clear = await second.request.put('http://localhost:4173/api/weather/prefs', {
-      headers: { origin: 'http://localhost:4173', 'x-weather-token': restoredPrefs.write_token }, data: { location: null, unit: 'C' }
+      headers: { origin: 'http://localhost:4173', 'if-match': restoredEtag }, data: { location: null, unit: 'C' }
     });
     expect(clear.status()).toBe(200);
     expect(await (await first.request.get('http://localhost:4173/api/weather/prefs')).json()).toMatchObject({ saved: true, preferences: { location: null, unit: 'C' } });
@@ -165,7 +169,7 @@ test('a session conflict clears the displayed place and never retries the choice
   await page.route('**/api/weather/prefs', async (route) => {
     if (route.request().method() === 'PUT') {
       attempts++;
-      await route.fulfill({ status: 409, json: { code: 'weather_session_mismatch' } });
+      await route.fulfill({ status: 412, json: { code: 'precondition_failed' } });
     } else {
       await route.continue();
     }
@@ -200,10 +204,10 @@ test('another tab invalidates a pending old-account weather read', async ({ page
       hold = false;
       started = true;
       await promise;
-      await route.fulfill({ json: { user_id: 'a', write_token: 'token-a', saved: true, preferences: { location: PARIS, unit: 'F', mode: 'manual' } } }).catch(() => {});
+      await route.fulfill({ json: { user_id: 'a', saved: true, preferences: { location: PARIS, unit: 'F', mode: 'manual' } }, headers: { etag: '"weather-a"' } }).catch(() => {});
       return;
     }
-    return route.fulfill({ json: { user_id: 'b', write_token: 'token-b', saved: false, preferences: { location: null, unit: 'F', mode: 'manual' } } });
+    return route.fulfill({ json: { user_id: 'b', saved: false, preferences: { location: null, unit: 'F', mode: 'manual' } }, headers: { etag: '"weather-b"' } });
   });
   const signal = async (value: string) => other.evaluate((id) => {
     const channel = new BroadcastChannel('dailytea.weather.session-changed');
@@ -250,9 +254,9 @@ test('a switched account cannot reuse the prior account forecast at the same pla
   await page.route('**/api/weather/prefs', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     return route.fulfill({ json: {
-      user_id: 'reader-b', write_token: 'token-b', saved: true,
+      user_id: 'reader-b', saved: true,
       preferences: { location: PARIS, unit: 'F', mode: 'manual' }
-    } });
+    }, headers: { etag: '"weather-reader-b"' } });
   });
   await context.addCookies([{ name: 'tdt_session', value: 'e2e-b', url: 'http://localhost:4173' }]);
   await page.evaluate(() => {
@@ -427,9 +431,9 @@ test('session refresh does not repeat device lookup or reuse the previous accoun
     reads++;
     if (!switched) return route.fallback();
     return route.fulfill({ json: {
-      user_id: 'b', write_token: 'token-b', saved: true,
+      user_id: 'b', saved: true,
       preferences: { location: { version: 1, label: 'London', latitude: 51.51, longitude: -0.13 }, unit: 'F', mode: 'device' }
-    } });
+    }, headers: { etag: '"weather-device-b"' } });
   });
   for (const signal of ['same-session-1', 'same-session-2']) {
     const before = reads;

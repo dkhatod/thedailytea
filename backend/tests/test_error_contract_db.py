@@ -153,34 +153,40 @@ async def test_uniform_credentials_and_migrated_pref_errors(
     assert wrong.content == unknown.content
 
     await auth(api, session, known)
-    weather_token = (await api.get("/v1/me/weather")).json()["write_token"]
-    appearance_token = (await api.get("/v1/me/appearance")).json()["write_token"]
+    weather_etag = (await api.get("/v1/account/weather")).headers["etag"]
+    appearance_etag = (await api.get("/v1/account/appearance")).headers["etag"]
     await auth(api, session, other)
     mismatch = await api.put(
-        "/v1/me/weather",
+        "/v1/account/weather",
         json={"location": None, "unit": "F"},
-        headers={"X-Weather-Token": weather_token},
+        headers={"If-Match": weather_etag},
     )
-    _assert_problem(mismatch, 409, "weather_session_mismatch")
+    _assert_problem(mismatch, 412, "precondition_failed")
     app_mismatch = await api.put(
-        "/v1/me/appearance",
+        "/v1/account/appearance",
         json={"time_preference": "night"},
-        headers={"X-Appearance-Token": appearance_token},
+        headers={"If-Match": appearance_etag},
     )
-    _assert_problem(app_mismatch, 409, "appearance_session_mismatch")
-    current_token = (await api.get("/v1/me/appearance")).json()["write_token"]
+    _assert_problem(app_mismatch, 412, "precondition_failed")
+    current_etag = (await api.get("/v1/account/appearance")).headers["etag"]
     created = await api.put(
-        "/v1/me/appearance",
+        "/v1/account/appearance",
         json={"time_preference": "day"},
-        headers={"X-Appearance-Token": current_token, "If-None-Match": "*"},
+        headers={"If-None-Match": "*"},
     )
     assert created.status_code == 200
     already = await api.put(
-        "/v1/me/appearance",
+        "/v1/account/appearance",
         json={"time_preference": "night"},
-        headers={"X-Appearance-Token": current_token, "If-None-Match": "*"},
+        headers={"If-None-Match": "*"},
     )
-    _assert_problem(already, 412, "appearance_already_saved")
+    _assert_problem(already, 412, "precondition_failed")
+    stale = await api.put(
+        "/v1/account/appearance",
+        json={"time_preference": "night"},
+        headers={"If-Match": current_etag},
+    )
+    _assert_problem(stale, 412, "precondition_failed")
     gone = await api.post(
         "/v1/recipes/probe",
         json={

@@ -48,6 +48,7 @@ export interface PreferenceRecord {
 	userId: string;
 	saved: boolean;
 	appearance: AccountAppearance;
+	etag?: string;
 }
 
 /** Explicit projections keep content and device geometry out of account writes. */
@@ -86,13 +87,13 @@ export function toPayload(view: AccountAppearance): Record<string, unknown> {
 }
 
 /** Wire data is strict. A broken 200 response must not become saved defaults. */
-export function decodePreferences(value: unknown): PreferenceRecord | null {
+export function decodePreferences(value: unknown, etag?: string): PreferenceRecord | null {
 	if (!isRecord(value) || typeof value.user_id !== 'string' || !value.user_id || typeof value.saved !== 'boolean' || !isRecord(value.preferences)) return null;
 	const payload = value.preferences;
 	const input = { ...payload, sourceMode: payload.source_mode };
 	const appearance = accountAppearance(readView(JSON.stringify(input)));
 	if (!Object.entries(appearance).every(([key, valid]) => input[key as keyof typeof input] === valid)) return null;
-	return { userId: value.user_id, saved: value.saved, appearance };
+	return { userId: value.user_id, saved: value.saved, appearance, ...(etag ? { etag } : {}) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

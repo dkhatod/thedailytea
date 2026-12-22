@@ -839,9 +839,13 @@ const SLICE_MIXED = (() => {
 })();
 DETAILS[SLICE_MIXED_ID] = SLICE_MIXED?.document ?? null;
 
-function send(res, status, body) {
-	res.writeHead(status, { 'content-type': 'application/json' });
+function send(res, status, body, extraHeaders = {}) {
+	res.writeHead(status, { 'content-type': 'application/json', ...extraHeaders });
 	res.end(JSON.stringify(body));
+}
+
+function strongEtag(parts) {
+	return `"${createHash('sha256').update(JSON.stringify(parts)).digest('hex')}"`;
 }
 
 // Per-session state keeps profile browser cases independent of archive/home.
@@ -976,53 +980,77 @@ const server = http.createServer(async (req, res) => {
 		db.preferenceStatus = (await readJson(req))?.get ?? 200;
 		return send(res, 200, { updated: true });
 	}
-	if (url.pathname === '/v1/me/appearance') {
+	if (url.pathname === '/v1/account/appearance') {
 		const session = sessionOf(req) ?? '';
 		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
-		const write_token = `appearance-${session}`;
+		const currentSaved = db.appearancePreferences.has(account);
+		const current = db.appearancePreferences.get(account) ?? { time_preference: 'auto' };
+		const currentEtag = strongEtag(['appearance', account, session, currentSaved, current]);
 		if (req.method === 'PUT') {
-			if (req.headers['x-appearance-token'] !== write_token) return send(res, 409, { code: 'appearance_session_mismatch' });
-			if (req.headers['if-none-match'] === '*' && db.appearancePreferences.has(account)) return send(res, 412, { code: 'appearance_already_saved' });
 			const body = await readJson(req);
 			if (!body || !['auto', 'day', 'night'].includes(body.time_preference)) return send(res, 422, { code: 'validation_error' });
+			if (req.headers['if-none-match'] === '*') {
+				if (currentSaved) return send(res, 412, { code: 'precondition_failed' });
+			} else if (req.headers['if-match']) {
+				if (!currentSaved || req.headers['if-match'] !== currentEtag) return send(res, 412, { code: 'precondition_failed' });
+			} else return send(res, 412, { code: 'precondition_failed' });
 			db.appearancePreferences.set(account, body);
 		}
-		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
-			user_id: account, write_token, saved: db.appearancePreferences.has(account),
-			preferences: db.appearancePreferences.get(account) ?? { time_preference: 'auto' }
-		});
+		if (req.method === 'GET' || req.method === 'PUT') {
+			const saved = db.appearancePreferences.has(account);
+			const preferences = db.appearancePreferences.get(account) ?? { time_preference: 'auto' };
+			const etag = strongEtag(['appearance', account, session, saved, preferences]);
+			return send(res, 200, { user_id: account, saved, preferences }, { etag });
+		}
 	}
-	if (url.pathname === '/v1/me/weather') {
+	if (url.pathname === '/v1/account/weather') {
 		const session = sessionOf(req) ?? '';
 		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
-		const write_token = `weather-${session}`;
+		const currentSaved = db.weatherPreferences.has(account);
+		const current = db.weatherPreferences.get(account) ?? { location: null, unit: 'F', mode: 'manual' };
+		const currentEtag = strongEtag(['weather', account, session, currentSaved, current]);
 		if (req.method === 'PUT') {
-			if (req.headers['x-weather-token'] !== write_token) return send(res, 409, { code: 'weather_session_mismatch' });
 			const body = await readJson(req);
 			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit)) return send(res, 422, { code: 'validation_error' });
+			if (req.headers['if-none-match'] === '*') {
+				if (currentSaved) return send(res, 412, { code: 'precondition_failed' });
+			} else if (req.headers['if-match']) {
+				if (!currentSaved || req.headers['if-match'] !== currentEtag) return send(res, 412, { code: 'precondition_failed' });
+			} else return send(res, 412, { code: 'precondition_failed' });
 			db.weatherPreferences.set(account, body);
 		}
-		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
-			user_id: account, write_token,
-			saved: db.weatherPreferences.has(account),
-			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F' }
-		});
+		if (req.method === 'GET' || req.method === 'PUT') {
+			const saved = db.weatherPreferences.has(account);
+			const preferences = db.weatherPreferences.get(account) ?? { location: null, unit: 'F', mode: 'manual' };
+			const etag = strongEtag(['weather', account, session, saved, preferences]);
+			return send(res, 200, { user_id: account, saved, preferences }, { etag });
+		}
 	}
 	if (url.pathname === '/v1/notebook/prefs') {
-		// Two fixture accounts, NOT token-derived cache keys: the second is the
-		// session token with a `-b` suffix, or the bare `y` the appearance cases use.
-		// Backend tests, not this stand-in, prove authentication.
-		const secondAccount = /-b$|^y$/.test(sessionOf(req) ?? '');
+		const session = sessionOf(req) ?? '';
+		const secondAccount = /-b$|^y$/.test(session);
 		const user_id = secondAccount ? 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 		if (req.method === 'GET') {
 			if (db.preferenceStatus !== 200) return send(res, db.preferenceStatus, { code: 'unavailable' });
-			return send(res, 200, { user_id, saved: db.preferences.has(user_id), preferences: db.preferences.get(user_id) ?? defaultNotebookPreferences });
+			const saved = db.preferences.has(user_id);
+			const preferences = db.preferences.get(user_id) ?? defaultNotebookPreferences;
+			const etag = strongEtag(['notebook', user_id, session, saved, preferences]);
+			return send(res, 200, { user_id, saved, preferences }, { etag });
 		}
 		if (req.method === 'PUT') {
 			const body = await readJson(req);
 			if (!body || !Object.keys(defaultNotebookPreferences).every((key) => key in body)) return send(res, 422, { code: 'validation_error' });
-			if (url.searchParams.get('only_if_unset') !== 'true' || !db.preferences.has(user_id)) db.preferences.set(user_id, body);
-			return send(res, 200, { user_id, saved: true, preferences: db.preferences.get(user_id) });
+			const saved = db.preferences.has(user_id);
+			const current = db.preferences.get(user_id) ?? defaultNotebookPreferences;
+			const currentEtag = strongEtag(['notebook', user_id, session, saved, current]);
+			if (req.headers['if-none-match'] === '*') {
+				if (saved) return send(res, 412, { code: 'precondition_failed' });
+			} else if (req.headers['if-match']) {
+				if (!saved || req.headers['if-match'] !== currentEtag) return send(res, 412, { code: 'precondition_failed' });
+			} else return send(res, 412, { code: 'precondition_failed' });
+			db.preferences.set(user_id, body);
+			const etag = strongEtag(['notebook', user_id, session, true, body]);
+			return send(res, 200, { user_id, saved: true, preferences: body }, { etag });
 		}
 	}
 	if (url.pathname === '/v1/items/search' && req.method === 'POST') {
@@ -1179,12 +1207,12 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 201, note);
 		}
 	}
-	if (url.pathname === '/v1/me' || url.pathname.startsWith('/v1/me/')) {
+	if (url.pathname === '/v1/account' || url.pathname.startsWith('/v1/account/')) {
 		const key = req.headers.cookie;
 		if (!accounts.has(key)) accounts.set(key, { username: 'reader', timezone: 'UTC', avatar: null });
 		const account = accounts.get(key);
 		res.setHeader('Cache-Control', 'private, no-store');
-		if (url.pathname === '/v1/me/avatar') {
+		if (url.pathname === '/v1/account/avatar') {
 			if (req.method === 'PUT') {
 				const chunks = [];
 				for await (const chunk of req) chunks.push(chunk);
@@ -1197,7 +1225,7 @@ const server = http.createServer(async (req, res) => {
 			if (!account.avatar) return send(res, 404, { code: 'not_found' });
 			res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(account.avatar);
 		}
-		if (url.pathname === '/v1/me/password') {
+		if (url.pathname === '/v1/account/password') {
 			const body = await readJson(req);
 			if (body?.current_password !== 'old-password-value') return send(res, 401, { code: 'invalid_credentials' });
 			res.writeHead(204); return res.end();
@@ -1207,7 +1235,7 @@ const server = http.createServer(async (req, res) => {
 			if (body?.username === 'taken') return send(res, 409, { code: 'username_taken' });
 			Object.assign(account, body);
 		}
-		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/me/avatar' : null });
+		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/account/avatar' : null });
 	}
 	// Test-only: set what this session's instance and account look like.
 	if (url.pathname === '/__connections' && req.method === 'POST') {

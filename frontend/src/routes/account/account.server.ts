@@ -8,7 +8,7 @@ export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 type Event = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 const privateEvents = new WeakSet<object>();
 
-export function prepareProfile(event: Pick<RequestEvent, 'setHeaders' | 'request' | 'url'>, mutation = false) {
+export function prepareAccount(event: Pick<RequestEvent, 'setHeaders' | 'request' | 'url'>, mutation = false) {
 	// Actions and load receive different event wrappers for the same request.
 	if (!privateEvents.has(event.request)) {
 		event.setHeaders({ 'cache-control': 'private, no-store' });
@@ -33,7 +33,7 @@ export async function accountFetch(event: Event, path = '', init: RequestInit = 
 	if (origin) headers.set('origin', origin);
 	let response: Response;
 	try {
-		response = await event.fetch(`${process.env.INTERNAL_API_URL ?? 'http://localhost:8000'}/v1/me${path}`, { ...init, headers, redirect: 'error' });
+		response = await event.fetch(`${process.env.INTERNAL_API_URL ?? 'http://localhost:8000'}/v1/account${path}`, { ...init, headers, redirect: 'error' });
 	} catch {
 		return new Response(JSON.stringify({ code: 'unavailable' }), { status: 503 });
 	}
@@ -57,5 +57,5 @@ export async function accountMessage(response: Response) {
 }
 
 export function publicAccount(account: Account): Account {
-	return { ...account, avatar_url: account.avatar_url ? '/profile/avatar' : null };
+	return { ...account, avatar_url: account.avatar_url ? '/account/avatar' : null };
 }

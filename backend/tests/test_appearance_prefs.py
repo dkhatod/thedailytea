@@ -13,74 +13,70 @@ from tests import test_reader_prefs as reader_tests
 
 _reader = reader_tests._reader
 client = reader_tests.client
-# No `database` re-export: it would shadow the identical one in `conftest.py`.
 
 pytestmark = pytest.mark.slow
-URL = "/v1/me/appearance"
+URL = "/v1/account/appearance"
 DEFAULTS = {"time_preference": "auto"}
 
 
-async def _token(client: httpx.AsyncClient) -> str:
+def _body(user, prefs, saved):
+    return {"user_id": str(user), "saved": saved, "preferences": prefs}
+
+
+async def _read(client: httpx.AsyncClient) -> tuple[dict, str]:
     response = await client.get(URL)
     assert response.status_code == 200
-    return response.json()["write_token"]
+    return response.json(), response.headers["etag"]
 
 
-async def _put(
+async def _create(
     client: httpx.AsyncClient, payload: dict, headers: dict | None = None
 ) -> httpx.Response:
-    return await client.put(
-        URL, json=payload, headers={**(headers or {}), "X-Appearance-Token": await _token(client)}
-    )
+    return await client.put(URL, json=payload, headers={**(headers or {}), "If-None-Match": "*"})
+
+
+async def _replace(
+    client: httpx.AsyncClient, payload: dict, headers: dict | None = None
+) -> httpx.Response:
+    _, etag = await _read(client)
+    return await client.put(URL, json=payload, headers={**(headers or {}), "If-Match": etag})
 
 
 async def test_roundtrip_and_isolation(client: httpx.AsyncClient, session: AsyncSession) -> None:
     user = await _reader(client, session)
     first_cookie = client.cookies.get("tdt_session")
     assert first_cookie is not None
+    body, etag = await _read(client)
+    assert body == _body(user, DEFAULTS, False)
+    assert etag.startswith('"') and etag.endswith('"') and len(etag) > 10
     response = await client.get(URL)
-    assert response.status_code == 200
-    token = response.json()["write_token"]
-    assert response.json() == {
-        "user_id": str(user),
-        "write_token": token,
-        "saved": False,
-        "preferences": DEFAULTS,
-    }
+    assert response.headers["etag"] == etag
     assert response.headers["cache-control"] == "private, no-store"
     assert (
         await session.execute(select(appearance_prefs).where(appearance_prefs.c.user_id == user))
     ).first() is None
-    for value in ("day", "night", "auto"):
-        response = await _put(client, {"time_preference": value})
-        assert response.status_code == 200
-        assert response.headers["cache-control"] == "private, no-store"
-        assert response.json() == {
-            "user_id": str(user),
-            "write_token": token,
-            "saved": True,
-            "preferences": {"time_preference": value},
-        }
-        assert (await client.get(URL)).json() == response.json()
+    created = await _create(client, {"time_preference": "day"})
+    assert created.status_code == 200
+    assert created.headers["cache-control"] == "private, no-store"
+    created_etag = created.headers["etag"]
+    assert created_etag != etag
+    assert created.json() == _body(user, {"time_preference": "day"}, True)
+    replaced = await client.put(
+        URL, json={"time_preference": "night"}, headers={"If-Match": created_etag}
+    )
+    assert replaced.status_code == 200
+    assert replaced.headers["etag"] != created_etag
+    assert replaced.json() == _body(user, {"time_preference": "night"}, True)
+    assert (await _read(client))[0] == replaced.json()
     client.cookies.clear()
     second_user = await _reader(client, session)
-    second_read = (await client.get(URL)).json()
-    assert second_read == {
-        "user_id": str(second_user),
-        "write_token": second_read["write_token"],
-        "saved": False,
-        "preferences": DEFAULTS,
-    }
-    assert second_read["write_token"] != token
-    assert (await _put(client, {"time_preference": "night"})).status_code == 200
+    second_body, second_etag = await _read(client)
+    assert second_body == _body(second_user, DEFAULTS, False)
+    assert second_etag != etag
+    assert (await _create(client, {"time_preference": "night"})).status_code == 200
     client.cookies.clear()
     client.cookies.set("tdt_session", first_cookie)
-    assert (await client.get(URL)).json() == {
-        "user_id": str(user),
-        "write_token": token,
-        "saved": True,
-        "preferences": DEFAULTS,
-    }
+    assert (await _read(client))[0] == _body(user, {"time_preference": "night"}, True)
 
 
 async def test_conditional_create_conflict_and_user_scope(
@@ -88,99 +84,96 @@ async def test_conditional_create_conflict_and_user_scope(
 ) -> None:
     user = await _reader(client, session)
     first_cookie = client.cookies.get("tdt_session")
-    headers = {"If-None-Match": "*"}
-    created = await _put(client, {"time_preference": "day"}, headers=headers)
+    assert first_cookie is not None
+    _, etag = await _read(client)
+    created = await _create(client, {"time_preference": "day"})
     assert created.status_code == 200
-    assert created.json() == {
-        "user_id": str(user),
-        "write_token": await _token(client),
-        "saved": True,
-        "preferences": {"time_preference": "day"},
-    }
-    conflict = await _put(client, {"time_preference": "night"}, headers=headers)
+    assert created.json() == _body(user, {"time_preference": "day"}, True)
+    conflict = await _create(client, {"time_preference": "night"})
     assert conflict.status_code == 412
-    assert conflict.json()["code"] == "appearance_already_saved"
+    assert conflict.json()["code"] == "precondition_failed"
+    assert conflict.json()["category"] == "precondition"
     assert conflict.headers["cache-control"] == "private, no-store"
-    assert (await client.get(URL)).json() == created.json()
-    assert (await _put(client, DEFAULTS, headers={"If-None-Match": '"etag"'})).status_code == 422
-    assert (await client.get(URL)).json() == created.json()
+    assert (await _read(client))[0] == created.json()
+    stale = await client.put(URL, json={"time_preference": "night"}, headers={"If-Match": etag})
+    assert stale.status_code == 412
+    assert stale.json()["code"] == "precondition_failed"
+    assert (await _read(client))[0] == created.json()
+    assert (await client.put(URL, json={"time_preference": "night"})).status_code == 412
+    bad_header = await client.put(
+        URL, json={"time_preference": "night"}, headers={"If-None-Match": '"etag"'}
+    )
+    assert bad_header.status_code == 422
+    both = await client.put(
+        URL,
+        json={"time_preference": "night"},
+        headers={"If-Match": created.headers["etag"], "If-None-Match": "*"},
+    )
+    assert both.status_code == 412
     client.cookies.clear()
     await _reader(client, session)
-    assert (await _put(client, {"time_preference": "night"}, headers=headers)).status_code == 200
+    assert (await _create(client, {"time_preference": "night"})).status_code == 200
     client.cookies.clear()
-    assert first_cookie is not None
     client.cookies.set("tdt_session", first_cookie)
-    assert (await _put(client, DEFAULTS)).status_code == 200
-    assert (await client.get(URL)).json() == {
-        "user_id": str(user),
-        "write_token": await _token(client),
-        "saved": True,
-        "preferences": DEFAULTS,
-    }
+    assert (await _replace(client, DEFAULTS)).status_code == 200
 
 
-async def test_session_switch_read_and_pending_write(
+async def test_switched_session_etag_cannot_write(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    user_a = await _reader(client, session)
+    await _reader(client, session)
     cookie_a = client.cookies.get("tdt_session")
     assert cookie_a is not None
-    token_a = await _token(client)
-    assert (await _put(client, {"time_preference": "day"})).json()["user_id"] == str(user_a)
-
+    _, etag_a = await _read(client)
+    assert (await _create(client, {"time_preference": "day"})).status_code == 200
+    _, etag_a_saved = await _read(client)
     client.cookies.clear()
     user_b = await _reader(client, session)
-    read_b = await client.get(URL)
-    token_b = read_b.json()["write_token"]
-    assert token_a != token_b
-    assert read_b.json() == {
-        "user_id": str(user_b),
-        "write_token": token_b,
-        "saved": False,
-        "preferences": DEFAULTS,
-    }
-
-    for headers in ({}, {"X-Appearance-Token": "invalid"}, {"X-Appearance-Token": token_a}):
+    read_b, etag_b = await _read(client)
+    assert read_b == _body(user_b, DEFAULTS, False)
+    assert etag_b != etag_a_saved
+    for headers in (
+        {"If-Match": etag_a_saved},
+        {"If-Match": etag_a},
+        {"If-None-Match": "*", "If-Match": etag_a},
+    ):
         rejected = await client.put(URL, json={"time_preference": "night"}, headers=headers)
-        assert rejected.status_code == 409
-        assert rejected.json()["code"] == "appearance_session_mismatch"
-        assert rejected.headers["cache-control"] == "private, no-store"
-        assert (await client.get(URL)).json() == read_b.json()
-
-    write_b = await client.put(
-        URL, json={"time_preference": "night"}, headers={"X-Appearance-Token": token_b}
-    )
-    assert write_b.json() == {
-        "user_id": str(user_b),
-        "write_token": token_b,
-        "saved": True,
-        "preferences": {"time_preference": "night"},
-    }
-    assert (await client.get(URL)).json() == write_b.json()
-
+        assert rejected.status_code == 412
+        assert rejected.json()["code"] == "precondition_failed"
+        assert "day" not in rejected.text
+        assert (await _read(client))[0] == read_b
     client.cookies.clear()
     client.cookies.set("tdt_session", cookie_a)
-    read_a = await client.get(URL)
-    assert read_a.json() == {
-        "user_id": str(user_a),
-        "write_token": token_a,
-        "saved": True,
-        "preferences": {"time_preference": "day"},
-    }
+    assert (await _read(client))[0]["preferences"] == {"time_preference": "day"}
 
 
 async def test_concurrent_conditional_creates_have_one_winner(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     await _reader(client, session)
-    headers = {"If-None-Match": "*", "X-Appearance-Token": await _token(client)}
     responses = await asyncio.gather(
-        client.put(URL, json={"time_preference": "day"}, headers=headers),
-        client.put(URL, json={"time_preference": "night"}, headers=headers),
+        _create(client, {"time_preference": "day"}),
+        _create(client, {"time_preference": "night"}),
     )
     assert sorted(response.status_code for response in responses) == [200, 412]
     winner = next(response for response in responses if response.status_code == 200)
-    assert (await client.get(URL)).json() == winner.json()
+    assert (await _read(client))[0] == winner.json()
+
+
+async def test_concurrent_same_etag_writes_have_one_winner(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await _reader(client, session)
+    assert (await _create(client, {"time_preference": "day"})).status_code == 200
+    _, etag = await _read(client)
+    headers = {"If-Match": etag}
+    responses = await asyncio.gather(
+        client.put(URL, json={"time_preference": "night"}, headers=headers),
+        client.put(URL, json={"time_preference": "auto"}, headers=headers),
+    )
+    assert sorted(response.status_code for response in responses) == [200, 412]
+    winner = next(response for response in responses if response.status_code == 200)
+    assert (await _read(client))[0] == winner.json()
 
 
 @pytest.mark.parametrize(
@@ -196,13 +189,10 @@ async def test_concurrent_conditional_creates_have_one_winner(
 )
 async def test_validation(client: httpx.AsyncClient, session: AsyncSession, payload: dict) -> None:
     user = await _reader(client, session)
-    assert (await _put(client, payload)).status_code == 422
-    assert (await client.get(URL)).json() == {
-        "user_id": str(user),
-        "write_token": await _token(client),
-        "saved": False,
-        "preferences": DEFAULTS,
-    }
+    response = await _create(client, payload)
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert (await _read(client))[0] == _body(user, DEFAULTS, False)
 
 
 async def test_auth_and_origin(client: httpx.AsyncClient, session: AsyncSession) -> None:
@@ -210,7 +200,11 @@ async def test_auth_and_origin(client: httpx.AsyncClient, session: AsyncSession)
     assert (await client.put(URL, json=DEFAULTS)).status_code == 401
     await _reader(client, session)
     assert (
-        await client.put(URL, json=DEFAULTS, headers={"Origin": "https://evil.example"})
+        await client.put(
+            URL,
+            json=DEFAULTS,
+            headers={"If-None-Match": "*", "Origin": "https://evil.example"},
+        )
     ).status_code == 403
 
 
@@ -228,7 +222,7 @@ async def test_database_constraint(
 
 async def test_account_deletion_cascades(client: httpx.AsyncClient, session: AsyncSession) -> None:
     user = await _reader(client, session)
-    assert (await _put(client, DEFAULTS)).status_code == 200
+    assert (await _create(client, DEFAULTS)).status_code == 200
     await session.execute(text("DELETE FROM users WHERE id=:u"), {"u": user})
     await session.commit()
     assert (

@@ -11,14 +11,20 @@ from app.repositories.notebook_prefs import (
 )
 
 
-async def read_prefs(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[bool, NotebookPrefs]:
-    prefs = await NotebookPrefsReadRepository(session, user_id=user_id).get()
+async def read_prefs(
+    session: AsyncSession, *, user_id: uuid.UUID, lock: bool = False
+) -> tuple[bool, NotebookPrefs]:
+    prefs = await NotebookPrefsReadRepository(session, user_id=user_id).get(lock=lock)
     return prefs is not None, prefs if prefs is not None else DEFAULT_PREFS
 
 
+async def create_prefs_if_absent(
+    session: AsyncSession, *, user_id: uuid.UUID, prefs: NotebookPrefs
+) -> bool:
+    return await NotebookPrefsWriteRepository(session, user_id=user_id).create_if_absent(prefs)
+
+
 async def save_prefs(
-    session: AsyncSession, *, user_id: uuid.UUID, prefs: NotebookPrefs, only_if_unset: bool = False
+    session: AsyncSession, *, user_id: uuid.UUID, prefs: NotebookPrefs
 ) -> NotebookPrefs:
-    return await NotebookPrefsWriteRepository(session, user_id=user_id).save(
-        prefs, only_if_unset=only_if_unset
-    )
+    return await NotebookPrefsWriteRepository(session, user_id=user_id).save(prefs)

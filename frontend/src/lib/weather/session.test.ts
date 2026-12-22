@@ -17,10 +17,10 @@ function store() {
 	const data = new Map<string, string>();
 	return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } } as Storage;
 }
-beforeEach(() => { vi.resetAllMocks(); vi.mocked(fetchWeather).mockResolvedValue(weather); vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', userId: 'reader-a', writeToken: 'token-a' }); });
+beforeEach(() => { vi.resetAllMocks(); vi.mocked(fetchWeather).mockResolvedValue(weather); vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', userId: 'reader-a', saved: true, etag: '"etag-a"' }); });
 describe('shared weather session', () => {
 	it('restores through the supplied layout preference owner', async () => {
-		const load = vi.fn().mockResolvedValue({ location: null, unit: 'F', mode: 'manual', userId: 'reader-a', writeToken: 'layout-token' });
+		const load = vi.fn().mockResolvedValue({ location: null, unit: 'F', mode: 'manual', userId: 'reader-a', saved: true, etag: '"etag-layout"' });
 		const session = createWeatherSession(null, vi.fn(), { load, save: vi.fn(), invalidate: vi.fn(), subscribe: vi.fn(() => () => {}), claimDeviceRefresh: vi.fn() });
 		await session.restore();
 		expect(load).toHaveBeenCalledOnce();
@@ -45,13 +45,13 @@ describe('shared weather session', () => {
 		expect(fetchWeather).toHaveBeenCalledTimes(1);
 		session.suspend();
 		expect(update).toHaveBeenLastCalledWith(null);
-		session.verifyIdentity('reader-a', 'token-a');
+		session.verifyIdentity('reader-a', '"etag-a"');
 		session.setLocation(place);
 		await session.get(place, new AbortController().signal);
 		expect(update).toHaveBeenLastCalledWith(solar);
 		expect(fetchWeather).toHaveBeenCalledTimes(1);
 	});
-	it.each([['reader-b', 'token-b'], ['reader-a', 'token-b']])(
+	it.each([['reader-b', '"etag-b"'], ['reader-a', '"etag-b"']])(
 		'does not reuse another session cache for %s',
 		async (userId, writeToken) => {
 			const update = vi.fn();
@@ -68,7 +68,7 @@ describe('shared weather session', () => {
 	it('rejects a prior account tab cache after reload, even at the same place', async () => {
 		const storage = store();
 		await createWeatherSession(storage, vi.fn()).restore();
-		vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', userId: 'reader-b', writeToken: 'token-b' });
+		vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', userId: 'reader-b', saved: true, etag: '"etag-b"' });
 		const { promise, resolve } = Promise.withResolvers<typeof weather>();
 		vi.mocked(fetchWeather).mockReturnValueOnce(promise);
 		const update = vi.fn();
@@ -114,7 +114,7 @@ describe('shared weather session', () => {
 		vi.mocked(loadPreferences).mockRejectedValueOnce(new Error('offline'));
 		await session.restore();
 		expect(storage.getItem('dailytea.weather.session.v1')).toBe(saved);
-		session.verifyIdentity('reader-a', 'token-a');
+		session.verifyIdentity('reader-a', '"etag-a"');
 		session.setLocation(place);
 		await session.get(place, new AbortController().signal);
 		expect(fetchWeather).toHaveBeenCalledTimes(1);
@@ -126,7 +126,7 @@ describe('shared weather session', () => {
 		const { promise, reject } = Promise.withResolvers<Awaited<ReturnType<typeof loadPreferences>>>();
 		vi.mocked(loadPreferences).mockReturnValueOnce(promise);
 		const stale = session.restore();
-		session.verifyIdentity('reader-a', 'token-a');
+		session.verifyIdentity('reader-a', '"etag-a"');
 		reject(new WeatherSessionExpired());
 		await stale;
 		expect(storage.getItem('dailytea.weather.session.v1')).not.toBeNull();
@@ -147,7 +147,7 @@ describe('shared weather session', () => {
 		const loading = session.restore();
 		await Promise.resolve();
 		session.setLocation(other);
-		finish({ location: place, unit: 'F', mode: 'manual', userId: 'reader-a', writeToken: 'token-a' });
+		finish({ location: place, unit: 'F', mode: 'manual', userId: 'reader-a', saved: true, etag: '"etag-a"' });
 		await loading;
 		expect(fetchWeather).not.toHaveBeenCalled();
 		await session.get(other, new AbortController().signal);

@@ -8,8 +8,8 @@ for (const weather of backdropCases) {
 				await page.setViewportSize({ width, height: 900 });
 				await page.emulateMedia({ reducedMotion: 'reduce' });
 				const session = `weather-matrix-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
-				const response = await request.put(`http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/me/appearance`, {
-					headers: { cookie: `tdt_session=${session}`, 'x-appearance-token': `appearance-${session}` },
+				const response = await request.put(`http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/account/appearance`, {
+					headers: { cookie: `tdt_session=${session}`, 'if-none-match': '*' },
 					data: { time_preference: 'auto' }
 				});
 				expect(response.ok()).toBe(true);

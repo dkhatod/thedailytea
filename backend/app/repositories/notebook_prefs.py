@@ -11,8 +11,11 @@ from app.repositories.base import BaseRepository
 
 
 class NotebookPrefsReadRepository(BaseRepository):
-    async def get(self) -> NotebookPrefs | None:
-        result = await self.session.execute(select(table).where(table.c.user_id == self.user_id))
+    async def get(self, *, lock: bool = False) -> NotebookPrefs | None:
+        statement = select(table).where(table.c.user_id == self.user_id)
+        if lock:
+            statement = statement.with_for_update()
+        result = await self.session.execute(statement)
         row = result.mappings().one_or_none()
         if row is None:
             return None
@@ -20,21 +23,30 @@ class NotebookPrefsReadRepository(BaseRepository):
 
 
 class NotebookPrefsWriteRepository(NotebookPrefsReadRepository):
-    async def save(self, prefs: NotebookPrefs, *, only_if_unset: bool = False) -> NotebookPrefs:
+    async def create_if_absent(self, prefs: NotebookPrefs) -> bool:
         values = asdict(prefs)
-        statement = insert(table).values(user_id=self.user_id, **values)
-        if only_if_unset:
-            statement = statement.on_conflict_do_nothing(index_elements=[table.c.user_id])
-        else:
-            statement = statement.on_conflict_do_update(
+        statement = (
+            insert(table)
+            .values(user_id=self.user_id, **values)
+            .on_conflict_do_nothing(index_elements=[table.c.user_id])
+            .returning(table.c.user_id)
+        )
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none() is not None
+
+    async def save(self, prefs: NotebookPrefs) -> NotebookPrefs:
+        values = asdict(prefs)
+        statement = (
+            insert(table)
+            .values(user_id=self.user_id, **values)
+            .on_conflict_do_update(
                 index_elements=[table.c.user_id],
                 set_=values,
                 where=table.c.user_id == self.user_id,
             )
+        )
         await self.session.execute(statement)
-        # A separate READ COMMITTED statement sees the row whose concurrent insert
-        # the unique constraint waited for. DO NOTHING never overwrites that row.
-        saved = await self.get()
+        saved = await self.get(lock=True)
         if saved is None:
             raise RuntimeError("Notebook preferences disappeared during save")
         return saved

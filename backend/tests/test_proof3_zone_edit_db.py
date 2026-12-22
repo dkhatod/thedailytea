@@ -170,7 +170,7 @@ async def test_zone_edit_preserves_old_edition_supersedes_pending_pair_and_leave
             )
             await s.commit()
         assert len(await _active_jobs(database, paper)) == 3
-        response = await client.patch("/v1/me", json={"timezone": "Asia/Tokyo"})
+        response = await client.patch("/v1/account", json={"timezone": "Asia/Tokyo"})
         assert response.status_code == 200, response.text
         assert response.json()["timezone"] == "Asia/Tokyo"
 
@@ -239,7 +239,7 @@ async def test_zone_edit_pins_running_scheduled_job_to_old_slot_and_zone(
                 {"t": now, "id": job_id},
             )
             await s.commit()
-        response = await client.patch("/v1/me", json={"timezone": "Asia/Tokyo"})
+        response = await client.patch("/v1/account", json={"timezone": "Asia/Tokyo"})
         assert response.status_code == 200, response.text
         jobs = await _active_jobs(database, paper)
         assert [(j["id"], j["state"], j["payload"]["timezone"]) for j in jobs] == [
@@ -284,10 +284,10 @@ async def test_a_half_pending_pair_refuses_the_zone_edit_with_typed_conflict(
                 payload={},
             )
             await s.commit()
-        response = await client.patch("/v1/me", json={"timezone": "Asia/Tokyo"})
+        response = await client.patch("/v1/account", json={"timezone": "Asia/Tokyo"})
         assert response.status_code == 409, response.text
         assert response.json()["code"] == "pending_job_conflict"
-        me = await client.get("/v1/me")
+        me = await client.get("/v1/account")
         assert me.json()["timezone"] == "UTC"
         schedule = await client.get(f"/v1/profiles/{paper}/schedule")
         assert schedule.json()["timezone"] == "America/New_York"
@@ -305,10 +305,10 @@ async def test_malformed_stored_schedule_refuses_zone_edit_typed(
         await _set_schedule(
             database, paper, {**NY, "timezone": "Mars/Olympus"}, now + timedelta(hours=1)
         )
-        response = await client.patch("/v1/me", json={"timezone": "Asia/Tokyo"})
+        response = await client.patch("/v1/account", json={"timezone": "Asia/Tokyo"})
         assert response.status_code == 409, response.text
         assert response.json()["code"] == "schedule_unavailable"
-        assert (await client.get("/v1/me")).json()["timezone"] == "UTC"
+        assert (await client.get("/v1/account")).json()["timezone"] == "UTC"
 
 
 async def test_finished_ingest_with_pending_future_compose_is_superseded_whole(
@@ -344,7 +344,7 @@ async def test_finished_ingest_with_pending_future_compose_is_superseded_whole(
                 text("UPDATE jobs SET state = 'succeeded' WHERE id = :id"), {"id": ingest_id}
             )
             await s.commit()
-        response = await client.patch("/v1/me", json={"timezone": "Asia/Tokyo"})
+        response = await client.patch("/v1/account", json={"timezone": "Asia/Tokyo"})
         assert response.status_code == 200, response.text
         assert await _active_jobs(database, paper) == []
         async with database.session_factory() as s:

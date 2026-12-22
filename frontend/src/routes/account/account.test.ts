@@ -1,28 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
-import Profile from './+page.svelte';
+import Account from './+page.svelte';
 import { actions, load } from './+page.server';
 import { GET } from './avatar/+server';
-import { accountFetch, prepareProfile } from './account.server';
+import { accountFetch, prepareAccount } from './account.server';
 
-const account = { id: 'user', username: 'reader', timezone: 'UTC', role: 'user', onboarded: true, avatar_url: '/v1/me/avatar' };
+const account = { id: 'user', username: 'reader', timezone: 'UTC', role: 'user', onboarded: true, avatar_url: '/v1/account/avatar' };
 function event(fields: Record<string, string | Blob> = {}, response = new Response(null, { status: 204 }), origin = 'https://tea.example') {
 	const data = new FormData();
 	for (const [key, value] of Object.entries(fields)) data.set(key, value);
 	return {
-		url: new URL('https://tea.example/profile'),
-		request: new Request('https://tea.example/profile', { method: 'POST', headers: { origin }, body: data }),
+		url: new URL('https://tea.example/account'),
+		request: new Request('https://tea.example/account', { method: 'POST', headers: { origin }, body: data }),
 		cookies: { get: vi.fn(() => 'session'), delete: vi.fn(), set: vi.fn() },
 		fetch: vi.fn(async () => response), setHeaders: vi.fn(), getClientAddress: () => '127.0.0.1'
 	} as unknown as Parameters<typeof load>[0];
 }
 const actionEvent = (e: ReturnType<typeof event>) => e as Parameters<typeof actions.account>[0];
 
-describe('profile', () => {
+describe('account', () => {
 	it('sets private headers once across action/load wrappers for the same request', () => {
 		const e = event();
-		prepareProfile(e, true);
-		prepareProfile({ ...e });
+		prepareAccount(e, true);
+		prepareAccount({ ...e });
 		expect(e.setHeaders).toHaveBeenCalledExactlyOnceWith({ 'cache-control': 'private, no-store' });
 	});
 	it('checks origin before parsing or locally rejecting action fields', async () => {
@@ -40,14 +40,14 @@ describe('profile', () => {
 	});
 	it('maps the internal avatar URL to the private proxy', async () => {
 		const e = event({}, Response.json(account));
-		expect(await load(e)).toMatchObject({ account: { avatar_url: '/profile/avatar' } });
+		expect(await load(e)).toMatchObject({ account: { avatar_url: '/account/avatar' } });
 		expect(e.setHeaders).toHaveBeenCalledWith({ 'cache-control': 'private, no-store' });
 	});
 	it('saves account details through PATCH with session and CSRF headers', async () => {
 		const e = event({ username: 'new_reader', timezone: 'Europe/London' }, Response.json(account));
 		expect(await actions.account(actionEvent(e))).toMatchObject({ success: 'Account details saved.' });
 		const [url, init] = vi.mocked(e.fetch).mock.calls[0];
-		expect(String(url)).toMatch(/\/v1\/me$/);
+		expect(String(url)).toMatch(/\/v1\/account$/);
 		expect(init?.method).toBe('PATCH');
 		expect(JSON.parse(init?.body as string)).toEqual({ username: 'new_reader', timezone: 'Europe/London' });
 		const headers = new Headers(init?.headers);
@@ -86,14 +86,14 @@ describe('profile', () => {
 		expect(JSON.stringify(result)).not.toContain('old-secret');
 	});
 	it('shows a wrong-current-password error without treating it as an expired session', async () => {
-			const e = event({ current_password: 'wrong', new_password: 'a-long-new-password', confirm_password: 'a-long-new-password' }, Response.json({ code: 'invalid_credentials' }, { status: 401 }));
-			expect(await actions.password(actionEvent(e))).toMatchObject({ status: 401, data: { message: 'Your current password is not correct.' } });
-			await expect(accountFetch(event({}, Response.json({ code: 'session_expired' }, { status: 401 })), '/password', { method: 'POST' })).rejects.toMatchObject({ location: '/login' });
-		});
-		it('forwards uploaded PNG bytes, not multipart', async () => {
+		const e = event({ current_password: 'wrong', new_password: 'a-long-new-password', confirm_password: 'a-long-new-password' }, Response.json({ code: 'invalid_credentials' }, { status: 401 }));
+		expect(await actions.password(actionEvent(e))).toMatchObject({ status: 401, data: { message: 'Your current password is not correct.' } });
+		await expect(accountFetch(event({}, Response.json({ code: 'session_expired' }, { status: 401 })), '/password', { method: 'POST' })).rejects.toMatchObject({ location: '/login' });
+	});
+	it('forwards uploaded PNG bytes, not multipart', async () => {
 		const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 		const e = event({ avatar: new Blob([bytes], { type: 'image/png' }) });
-		expect(await actions.avatar(actionEvent(e))).toMatchObject({ success: 'Profile picture saved.' });
+		expect(await actions.avatar(actionEvent(e))).toMatchObject({ success: 'Account picture saved.' });
 		const init = vi.mocked(e.fetch).mock.calls[0][1];
 		expect(init?.method).toBe('PUT');
 		expect(new Headers(init?.headers).get('content-type')).toBe('image/png');
@@ -108,7 +108,7 @@ describe('profile', () => {
 	});
 	it('removes the avatar with DELETE', async () => {
 		const e = event();
-		expect(await actions.removeAvatar(actionEvent(e))).toMatchObject({ success: 'Profile picture removed.' });
+		expect(await actions.removeAvatar(actionEvent(e))).toMatchObject({ success: 'Account picture removed.' });
 		expect(vi.mocked(e.fetch).mock.calls[0][1]?.method).toBe('DELETE');
 	});
 	it('proxies PNG privately and preserves missing-avatar 404', async () => {
@@ -118,8 +118,8 @@ describe('profile', () => {
 		expect(response.headers.get('content-type')).toBe('image/png');
 		expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
 		const missing = event({}, new Response(null, { status: 404 }));
-				await expect(GET(missing as unknown as Parameters<typeof GET>[0])).rejects.toMatchObject({ status: 404 });
-				expect(missing.setHeaders).toHaveBeenCalledWith({ 'cache-control': 'private, no-store' });
+		await expect(GET(missing as unknown as Parameters<typeof GET>[0])).rejects.toMatchObject({ status: 404 });
+		expect(missing.setHeaders).toHaveBeenCalledWith({ 'cache-control': 'private, no-store' });
 	});
 	it('logs out through the backend before clearing the browser cookie', async () => {
 		const e = event();
@@ -128,7 +128,7 @@ describe('profile', () => {
 		expect(String(vi.mocked(e.fetch).mock.calls[0][0])).toMatch(/\/v1\/logout$/);
 	});
 	it('renders progressive forms without paper controls', () => {
-		const html = render(Profile, { props: { params: {}, data: { account: { ...account, avatar_url: '/profile/avatar' } }, form: null } }).body;
+		const html = render(Account, { props: { params: {}, data: { account: { ...account, avatar_url: '/account/avatar' } }, form: null } }).body;
 		for (const name of ['current_password', 'new_password', 'confirm_password', 'username', 'timezone', 'avatar']) expect(html).toContain(`name="${name}"`);
 		expect(html).toContain('multipart/form-data');
 		expect(html).not.toContain('/v1/');

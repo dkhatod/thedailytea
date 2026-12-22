@@ -57,6 +57,5 @@ class WeatherPrefsPayload(BaseModel):
 
 class WeatherPrefsResponse(BaseModel):
     user_id: UUID
-    write_token: str
     saved: bool
     preferences: WeatherPrefsPayload

@@ -48,7 +48,7 @@ export async function returnFromReader(page: Page) {
 
 export async function mockDayAppearance(page: Page) {
   await page.route('**/api/appearance/prefs', (route) =>
-    route.fulfill({ json: { user_id: 'test-user', write_token: 'appearance-test-token', saved: true, preferences: { time_preference: 'day' } } })
+    route.fulfill({ json: { user_id: 'test-user', saved: true, preferences: { time_preference: 'day' } }, headers: { etag: '"appearance-day"' } })
   );
 }
 
@@ -129,18 +129,22 @@ export const PARIS = { version: 1 as const, label: CITY, latitude: 48.86, longit
 export type WeatherPrefs = { location: typeof PARIS | null; unit: 'F' | 'C'; mode?: 'manual' | 'device' };
 
 export async function mockWeatherPrefs(page: Page, initial: WeatherPrefs = { location: null, unit: 'F' }) {
-  const state = { preferences: initial, saved: initial.location !== null || initial.unit !== 'F', writes: 0 };
+  const state = { preferences: initial, saved: initial.location !== null || initial.unit !== 'F', writes: 0, etag: '"weather-mock-0"' };
   await page.route('**/api/weather/prefs', async (route) => {
-    if (route.request().method() === 'PUT' && route.request().headers()['x-weather-token'] !== 'weather-test-token') {
-      await route.fulfill({ status: 409, json: { code: 'weather_session_mismatch' } });
-      return;
-    }
+    const headers = route.request().headers();
     if (route.request().method() === 'PUT') {
+      const create = headers['if-none-match'] === '*';
+      const replacing = headers['if-match'] === state.etag;
+      if ((create && state.saved) || (!create && (!state.saved || !replacing))) {
+        await route.fulfill({ status: 412, json: { code: 'precondition_failed' } });
+        return;
+      }
       state.preferences = route.request().postDataJSON() as WeatherPrefs;
       state.saved = true;
       state.writes++;
+      state.etag = `"weather-mock-${state.writes}"`;
     }
-    await route.fulfill({ json: { user_id: 'test-user', write_token: 'weather-test-token', saved: state.saved, preferences: state.preferences } });
+    await route.fulfill({ json: { user_id: 'test-user', saved: state.saved, preferences: state.preferences }, headers: { etag: state.etag } });
   });
   return state;
 }

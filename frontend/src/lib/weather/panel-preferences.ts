@@ -1,4 +1,4 @@
-import type { LoadedWeatherPreferences, WeatherPreferenceOwner, WeatherPreferences } from './preferences';
+import type { LoadedWeatherPreferences, WeatherPreferenceOwner, WeatherPreferences, WeatherWritePrecondition } from './preferences';
 
 interface PanelPreferenceView {
 	reset(resetUnit: boolean): void;
@@ -11,16 +11,16 @@ interface PanelPreferenceView {
 export function createPanelPreferences(owner: WeatherPreferenceOwner, view: PanelPreferenceView) {
 	let active = false;
 	let loaded = false;
-	let writeToken = '';
+	let precondition: WeatherWritePrecondition | null = null;
 	let saveRevision = 0;
 	let generation = 0;
 	let unsubscribe: (() => void) | undefined;
 
 	function save(preferences: WeatherPreferences) {
-		if (!loaded) return;
+		if (!loaded || !precondition) return;
 		const revision = ++saveRevision;
 		const ticket = generation;
-		owner.save(preferences, writeToken, (result) => {
+		owner.save(preferences, precondition, (result) => {
 			if (!active) return;
 			if (ticket !== generation) {
 				if (result !== 'saved') view.setMessage('Some earlier weather changes could not be saved.');
@@ -29,7 +29,7 @@ export function createPanelPreferences(owner: WeatherPreferenceOwner, view: Pane
 			if (revision !== saveRevision) return;
 			if (result === 'session') {
 				loaded = false;
-				writeToken = '';
+				precondition = null;
 				view.reset(false);
 				view.setMessage('Your account session changed or expired. Weather changes were not saved. Reload to continue.');
 			} else {
@@ -42,15 +42,15 @@ export function createPanelPreferences(owner: WeatherPreferenceOwner, view: Pane
 		const ticket = ++generation;
 		++saveRevision;
 		loaded = false;
-		writeToken = '';
+		precondition = null;
 		view.setLoading(true);
 		view.reset(true);
 		view.setMessage('');
 		void owner.load().then((preferences) => {
 			if (!active || ticket !== generation) return;
 			loaded = true;
-			writeToken = preferences.writeToken;
-			const refreshDevice = preferences.location !== null && preferences.mode === 'device' && owner.claimDeviceRefresh(writeToken);
+			precondition = { userId: preferences.userId, etag: preferences.etag, saved: preferences.saved };
+			const refreshDevice = preferences.location !== null && preferences.mode === 'device' && owner.claimDeviceRefresh(preferences.etag);
 			view.restore(preferences, refreshDevice);
 		}).catch(() => {
 			if (active && ticket === generation) view.setMessage('Account weather preferences could not be loaded. Changes are for this visit only. Reload to try again.');
@@ -59,7 +59,7 @@ export function createPanelPreferences(owner: WeatherPreferenceOwner, view: Pane
 
 	return {
 		save,
-		claimDeviceRefresh() { if (loaded) owner.claimDeviceRefresh(writeToken); },
+		claimDeviceRefresh() { if (loaded && precondition) owner.claimDeviceRefresh(precondition.etag); },
 		start() { active = true; unsubscribe = owner.subscribe(refresh); refresh(); },
 		destroy() { active = false; ++generation; unsubscribe?.(); }
 	};

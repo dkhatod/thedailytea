@@ -18,14 +18,14 @@ async function assertMasthead(page: Page, time: 'day' | 'night') {
 }
 
 for (const time of ['night', 'day'] as const) {
-	for (const path of ['/home', '/archive', '/profile', '/sources']) {
+	for (const path of ['/home', '/archive', '/account', '/sources']) {
 		for (const width of [375, 768, 1280]) {
 			test(`${time} masthead ${path} at ${width}`, async ({ page, context, request, baseURL }, testInfo) => {
 				await page.setViewportSize({ width, height: 800 });
 				await page.emulateMedia({ reducedMotion: 'reduce' });
 				const session = `masthead-capture-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
-				const response = await request.put(`http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/me/appearance`, {
-					headers: { cookie: `tdt_session=${session}`, 'x-appearance-token': `appearance-${session}` },
+				const response = await request.put(`http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/account/appearance`, {
+					headers: { cookie: `tdt_session=${session}`, 'if-none-match': '*' },
 					data: { time_preference: time }
 				});
 				expect(response.ok()).toBe(true);

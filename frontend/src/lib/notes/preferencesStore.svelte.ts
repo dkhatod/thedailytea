@@ -1,5 +1,6 @@
 /** Account appearance only. Geometry stays in the browser; writing uses NoteQueue. */
 import { accountAppearance, decodePreferences, defaultView, toPayload, type AccountAppearance, type PreferenceRecord } from './preferences';
+import { validStrongEtag } from '../weather/preferences';
 
 type Status = 'ready' | 'saved' | 'loading' | 'saving' | 'load-error' | 'save-error';
 type Write = { appearance: AccountAppearance; onlyIfUnset: boolean };
@@ -10,6 +11,7 @@ export class NotebookPreferences {
 	hasSaved = $state(false);
 	status = $state<Status>('load-error');
 	private importing = $state(false);
+	private etag: string | null = null;
 	private pending: Write | null = null;
 	private running: Promise<void> | null = null;
 	private readonly fetcher: typeof fetch;
@@ -54,15 +56,23 @@ export class NotebookPreferences {
 		this.userId = record.userId;
 		this.appearance = record.appearance;
 		this.hasSaved = record.saved;
+		this.etag = record.etag ?? null;
 		this.status = record.saved ? 'saved' : 'ready';
 	}
 
 	private async request(write?: Write): Promise<PreferenceRecord> {
-		const response = await this.fetcher(`/api/notebook/prefs${write?.onlyIfUnset ? '?only_if_unset=true' : ''}`, write ? {
-			method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(toPayload(write.appearance))
+		const create = write?.onlyIfUnset || !this.hasSaved;
+		if (write && !create && !validStrongEtag(this.etag)) throw new Error('Preferences unavailable');
+		const headers: Record<string, string> = write
+			? { 'content-type': 'application/json', ...(create ? { 'if-none-match': '*' } : { 'if-match': this.etag! }) }
+			: {};
+		const response = await this.fetcher('/api/notebook/prefs', write ? {
+			method: 'PUT', headers, body: JSON.stringify(toPayload(write.appearance))
 		} : { method: 'GET' });
 		if (!response.ok) throw new Error('Preferences unavailable');
-		const record = decodePreferences(await response.json());
+		const etag = response.headers.get('etag');
+		if (!validStrongEtag(etag)) throw new Error('Invalid preference response');
+		const record = decodePreferences(await response.json(), etag);
 		if (!record || (write && (!record.saved || record.userId !== this.userId))) throw new Error('Invalid preference response');
 		return record;
 	}
@@ -71,7 +81,6 @@ export class NotebookPreferences {
 		if (this.running) return this.running;
 		this.running = this.drain().finally(() => {
 			this.running = null;
-			// An edit arriving as the previous promise settles must not be stranded.
 			if (this.pending && this.status !== 'save-error') void this.flush();
 		});
 		return this.running;
@@ -86,8 +95,7 @@ export class NotebookPreferences {
 			try {
 				const record = await this.request(write);
 				this.hasSaved = true;
-				// Normal acknowledgements never replace newer controls. A conditional
-				// import adopts the server's winner; editing is disabled during import.
+				this.etag = record.etag ?? null;
 				if (write.onlyIfUnset) this.appearance = record.appearance;
 			} catch {
 				this.pending ??= write;

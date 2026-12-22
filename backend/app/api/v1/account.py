@@ -6,6 +6,7 @@ from fastapi import APIRouter, Cookie, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.api.account_view import account_view
 from app.api.clock import NowDep
 from app.api.deps import (
     SESSION_COOKIE,
@@ -19,15 +20,11 @@ from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.schemas.account import AccountResponse, AccountUpdate, PasswordChange
 from app.services import account, avatars
-from app.services.login import count_login_attempt
+from app.services.login_throttle import count_login_attempt
 
-router = APIRouter(prefix="/v1/me", tags=["account"], dependencies=[Depends(require_same_origin)])
-
-
-async def account_view(session: AsyncSession, settings: Settings, user: AuthenticatedUser):
-    values = await account.get_account(session, user_id=user.id)
-    present = await run_in_threadpool(avatars.avatar_path(settings.avatars_dir, user.id).is_file)
-    return AccountResponse(**values, avatar_url="/v1/me/avatar" if present else None)
+router = APIRouter(
+    prefix="/v1/account", tags=["account"], dependencies=[Depends(require_same_origin)]
+)
 
 
 @router.get("", response_model=AccountResponse)

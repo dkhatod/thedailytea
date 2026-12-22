@@ -9,11 +9,11 @@ import {
 test.beforeEach(async ({ context, request, baseURL }, testInfo) => {
   const session = `moon-glow-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
   const response = await request.put(
-    `http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/me/appearance`,
+    `http://localhost:${process.env.FAKE_API_PORT ?? 4180}/v1/account/appearance`,
     {
       headers: {
         cookie: `tdt_session=${session}`,
-        "x-appearance-token": `appearance-${session}`,
+        "if-none-match": "*",
       },
       data: { time_preference: "night" },
     },
@@ -154,7 +154,7 @@ for (const theme of ["snow", "blizzard"]) {
   });
 }
 
-for (const path of ["/home", "/archive", "/profile", "/sources"]) {
+for (const path of ["/home", "/archive", "/account", "/sources"]) {
   for (const width of [375, 768, 1280, 1600]) {
     test(`night backdrop on ${path} at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });

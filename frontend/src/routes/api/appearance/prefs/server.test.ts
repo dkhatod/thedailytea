@@ -7,44 +7,41 @@ function event(method = 'GET', body?: string) {
 		url,
 		request: new Request(url, { method, body, headers: { origin: url.origin, 'content-type': 'application/json' } }),
 		cookies: { get: () => 'session-token' },
-		fetch: vi.fn<typeof fetch>().mockResolvedValue(Response.json({ user_id: 'reader', saved: true, preferences: { time_preference: 'night' } }))
+		fetch: vi.fn<typeof fetch>().mockResolvedValue(Response.json({ user_id: 'reader', saved: true, preferences: { time_preference: 'night' } }, { headers: { etag: '"etag-a"' } }))
 	} as unknown as Parameters<typeof GET>[0];
 }
 
 describe('appearance preference proxy', () => {
-	it('forwards authenticated reads privately', async () => {
+	it('forwards authenticated reads privately and preserves ETag', async () => {
 		const request = event();
 		const response = await GET(request);
 		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		expect(response.headers.get('etag')).toBe('"etag-a"');
 		expect(await response.json()).toEqual({ user_id: 'reader', saved: true, preferences: { time_preference: 'night' } });
-		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/me/appearance'), expect.objectContaining({ headers: expect.objectContaining({ cookie: 'tdt_session=session-token' }) }));
+		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/account/appearance'), expect.objectContaining({ headers: expect.objectContaining({ cookie: 'tdt_session=session-token' }) }));
 	});
 
-	it('forwards writes with origin and the complete body', async () => {
+	it('forwards writes with origin, precondition and the complete body', async () => {
 		const body = '{"time_preference":"night"}';
 		const request = event('PUT', body);
-		request.request.headers.set('x-appearance-token', 'session-bound-token');
-		expect((await PUT(request)).status).toBe(200);
-		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/me/appearance'), expect.objectContaining({ method: 'PUT', body, headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', 'x-appearance-token': 'session-bound-token' }) }));
+		request.request.headers.set('if-match', '"etag-a"');
+		const response = await PUT(request);
+		expect(response.status).toBe(200);
+		expect(response.headers.get('etag')).toBe('"etag-a"');
+		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/account/appearance'), expect.objectContaining({ method: 'PUT', body, headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', 'if-match': '"etag-a"' }) }));
 	});
 
-	it('forwards a create-only precondition and preserves a private conflict', async () => {
+	it('forwards a create-only precondition and preserves a private precondition failure', async () => {
 		const request = event('PUT', '{"time_preference":"night"}');
 		request.request.headers.set('if-none-match', '*');
-		vi.mocked(request.fetch).mockResolvedValueOnce(Response.json({ code: 'already_saved' }, { status: 412 }));
+		vi.mocked(request.fetch).mockResolvedValueOnce(Response.json({ code: 'precondition_failed' }, { status: 412 }));
 		const response = await PUT(request);
 		expect(response.status).toBe(412);
 		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		expect(await response.json()).toEqual({ code: 'precondition_failed' });
 		expect(request.fetch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ headers: expect.objectContaining({ 'if-none-match': '*' }) }));
 	});
-	it('preserves a session conflict from upstream', async () => {
-		const request = event('PUT', '{"time_preference":"night"}');
-		request.request.headers.set('x-appearance-token', 'old-token');
-		vi.mocked(request.fetch).mockResolvedValueOnce(Response.json({ code: 'session_changed' }, { status: 409 }));
-		const response = await PUT(request);
-		expect(response.status).toBe(409); expect(response.headers.get('cache-control')).toBe('private, no-store');
-		expect(await response.json()).toEqual({ code: 'session_changed' });
-	});
+
 	it('rejects unsupported preconditions without forwarding', async () => {
 		const request = event('PUT', '{"time_preference":"night"}');
 		request.request.headers.set('if-none-match', '"version"');

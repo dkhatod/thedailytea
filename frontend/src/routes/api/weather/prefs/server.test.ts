@@ -3,38 +3,49 @@ import { GET, PUT } from './+server';
 
 function event(method = 'GET', body?: string) {
 	const url = new URL('https://paper.test/api/weather/prefs');
-	return { url, request: new Request(url, { method, body, headers: { origin: 'https://paper.test', 'content-type': 'application/json', 'x-weather-token': 'weather-a' } }), cookies: { get: () => 'session-token' }, fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ user_id: 'a', write_token: 'weather-a', saved: true, preferences: { location: null, unit: 'C' } }))) } as unknown as Parameters<typeof GET>[0];
+	return {
+		url,
+		request: new Request(url, { method, body, headers: { origin: 'https://paper.test', 'content-type': 'application/json', 'if-match': '"weather-a"' } }),
+		cookies: { get: () => 'session-token' },
+		fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ user_id: 'a', saved: true, preferences: { location: null, unit: 'C' } }), { headers: { etag: '"weather-a"' } }))
+	} as unknown as Parameters<typeof GET>[0];
 }
 
 describe('weather preference proxy', () => {
-	it('forwards authenticated GET without shared caching', async () => {
+	it('forwards authenticated GET without shared caching and preserves ETag', async () => {
 		const request = event();
 		const response = await GET(request);
 		expect(response.headers.get('cache-control')).toBe('private, no-store');
-		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/me/weather'), expect.objectContaining({ headers: expect.objectContaining({ cookie: 'tdt_session=session-token' }) }));
+		expect(response.headers.get('etag')).toBe('"weather-a"');
+		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/account/weather'), expect.objectContaining({ headers: expect.objectContaining({ cookie: 'tdt_session=session-token' }) }));
 	});
-	it('forwards the complete PUT and origin', async () => {
+	it('forwards the complete PUT, origin and precondition', async () => {
 		const body = '{"location":null,"unit":"C"}';
 		const request = event('PUT', body);
-		expect((await PUT(request)).status).toBe(200);
-		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/me/weather'), expect.objectContaining({ method: 'PUT', body, headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', 'x-weather-token': 'weather-a' }) }));
-	});
-	it('passes a session conflict without returning the submitted location', async () => {
-		const request = event('PUT', '{"location":{"label":"private"},"unit":"C"}');
-		vi.mocked(request.fetch).mockResolvedValue(new Response(JSON.stringify({ code: 'weather_session_mismatch' }), { status: 409 }));
 		const response = await PUT(request);
-		expect(response.status).toBe(409);
-		expect(response.headers.get('cache-control')).toBe('private, no-store');
-		expect(await response.json()).toEqual({ code: 'weather_session_mismatch' });
+		expect(response.status).toBe(200);
+		expect(response.headers.get('etag')).toBe('"weather-a"');
+		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/account/weather'), expect.objectContaining({ method: 'PUT', body, headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', 'if-match': '"weather-a"' }) }));
 	});
-	it('does not invent a missing weather token', async () => {
+	it('passes a precondition failure without returning the submitted location', async () => {
+		const request = event('PUT', '{"location":{"label":"private"},"unit":"C"}');
+		vi.mocked(request.fetch).mockResolvedValue(new Response(JSON.stringify({ code: 'precondition_failed' }), { status: 412 }));
+		const response = await PUT(request);
+		expect(response.status).toBe(412);
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		const body = await response.json();
+		expect(body).toEqual({ code: 'precondition_failed' });
+		expect(JSON.stringify(body)).not.toContain('private');
+	});
+	it('forwards create-only preconditions without inventing a conditional header', async () => {
 		const request = event('PUT', '{"location":null,"unit":"F"}');
-		request.request.headers.delete('x-weather-token');
-		vi.mocked(request.fetch).mockResolvedValue(new Response(JSON.stringify({ code: 'weather_session_mismatch' }), { status: 409 }));
-		expect((await PUT(request)).status).toBe(409);
+		request.request.headers.delete('if-match');
+		request.request.headers.set('if-none-match', '*');
+		await PUT(request);
 		expect(request.fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-			headers: expect.not.objectContaining({ 'x-weather-token': expect.anything() })
+			headers: expect.objectContaining({ 'if-none-match': '*' })
 		}));
+		expect(vi.mocked(request.fetch).mock.calls[0][1]?.headers).not.toHaveProperty('if-match');
 	});
 	it('rejects anonymous and malformed requests and reports upstream failure', async () => {
 		const anonymous = event(); anonymous.cookies.get = () => undefined;

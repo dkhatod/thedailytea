@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { postAuth, messageFor } from '../../lib/server/api';
-import { accountFetch, accountMessage, MAX_AVATAR_BYTES, prepareProfile, publicAccount, type Account } from './account.server';
+import { accountFetch, accountMessage, MAX_AVATAR_BYTES, prepareAccount, publicAccount, type Account } from './account.server';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	prepareProfile(event);
+	prepareAccount(event);
 	const response = await accountFetch(event);
 	if (!response.ok) error(502, await accountMessage(response));
 	return { account: publicAccount(await response.json() as Account) };
@@ -12,7 +12,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
 	account: async (event) => {
-			prepareProfile(event, true);
+			prepareAccount(event, true);
 		const form = await event.request.formData();
 		const values = { username: String(form.get('username') ?? '').trim(), timezone: String(form.get('timezone') ?? '').trim() };
 		if (!values.username || !values.timezone) return fail(400, { section: 'account', message: 'Enter a username and timezone.', values });
@@ -21,7 +21,7 @@ export const actions = {
 		return { section: 'account', success: 'Account details saved.' };
 	},
 	password: async (event) => {
-			prepareProfile(event, true);
+			prepareAccount(event, true);
 		const form = await event.request.formData();
 		const current = String(form.get('current_password') ?? '');
 		const password = String(form.get('new_password') ?? '');
@@ -34,7 +34,7 @@ export const actions = {
 		return { section: 'password', success: 'Password changed. Your other sessions have been signed out.' };
 	},
 	avatar: async (event) => {
-			prepareProfile(event, true);
+			prepareAccount(event, true);
 		const form = await event.request.formData();
 		const file = form.get('avatar');
 		if (!file || typeof file === 'string' || !file.size) return fail(400, { section: 'avatar', message: 'Choose an image first.' });
@@ -42,16 +42,16 @@ export const actions = {
 		if (file.type !== 'image/png') return fail(400, { section: 'avatar', message: 'Choose a PNG. With JavaScript enabled, JPEG and WebP images are converted automatically.' });
 		const response = await accountFetch(event, '/avatar', { method: 'PUT', headers: { 'content-type': 'image/png' }, body: await file.arrayBuffer() });
 		if (!response.ok) return fail(response.status >= 500 ? 502 : response.status, { section: 'avatar', message: await accountMessage(response) });
-		return { section: 'avatar', success: 'Profile picture saved.' };
+		return { section: 'avatar', success: 'Account picture saved.' };
 	},
 	removeAvatar: async (event) => {
-			prepareProfile(event, true);
+			prepareAccount(event, true);
 		const response = await accountFetch(event, '/avatar', { method: 'DELETE' });
 		if (!response.ok) return fail(response.status >= 500 ? 502 : response.status, { section: 'avatar', message: await accountMessage(response) });
-		return { section: 'avatar', success: 'Profile picture removed.' };
+		return { section: 'avatar', success: 'Account picture removed.' };
 	},
 	logout: async (event) => {
-			prepareProfile(event, true);
+			prepareAccount(event, true);
 		if (event.request.headers.get('origin') !== event.url.origin) error(403, 'Submit this form from this site.');
 		const result = await postAuth(event, '/v1/logout', null);
 		if (!result.ok && result.status !== 401) return fail(502, { section: 'logout', message: messageFor(result.code) });

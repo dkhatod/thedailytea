@@ -18,6 +18,8 @@ from app.core.auth.service import AuthenticatedUser
 from app.export_openapi import DEAD_URL
 from app.platform.errors import install_error_handlers
 
+URL = "/v1/account/appearance"
+
 
 async def test_appearance_requests_schedule_session_activity(
     monkeypatch: pytest.MonkeyPatch,
@@ -42,6 +44,9 @@ async def test_appearance_requests_schedule_session_activity(
         appearance_prefs.service, "read_prefs", AsyncMock(return_value=(False, DEFAULT_PREFS))
     )
     monkeypatch.setattr(
+        appearance_prefs.service, "create_prefs_if_absent", AsyncMock(return_value=True)
+    )
+    monkeypatch.setattr(
         appearance_prefs.service, "save_prefs", AsyncMock(return_value=DEFAULT_PREFS)
     )
     app.dependency_overrides[get_session] = lambda: session
@@ -51,16 +56,16 @@ async def test_appearance_requests_schedule_session_activity(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
         client.cookies.set("tdt_session", "session-a")
-        read = await client.get("/v1/me/appearance")
+        read = await client.get(URL)
         assert read.status_code == 200
         await asyncio.gather(*app.state.background_tasks)
         toucher.touch.assert_awaited_once_with(
             app.state.session_factory, session_id=user.session_id, created_at=user.created_at
         )
         save = await client.put(
-            "/v1/me/appearance",
+            URL,
             json={"time_preference": "auto"},
-            headers={"X-Appearance-Token": read.json()["write_token"]},
+            headers={"If-None-Match": "*"},
         )
         assert save.status_code == 200
         await asyncio.gather(*app.state.background_tasks)

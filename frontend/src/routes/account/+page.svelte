@@ -39,18 +39,18 @@
 	};
 </script>
 
-<svelte:head><title>Profile — The Daily Tea</title><meta name="description" content="Manage your Daily Tea account, profile picture and password." /></svelte:head>
+<svelte:head><title>Account — The Daily Tea</title><meta name="description" content="Manage your Daily Tea account, picture and password." /></svelte:head>
 
-<div class="profile-desk">
+<div class="account-desk">
 	<main>
 
 		<p class="eyebrow">The subscriber’s desk</p>
-		<h1>Your profile</h1>
+		<h1>Your account</h1>
 		<p class="intro">A few personal details. A paper that feels like yours.</p>
 		{#if form?.message}<p class="notice" role="alert">{form.message}</p>{/if}
 		{#if form?.success}<p class="notice" role="status">{form.success}</p>{/if}
 		<section aria-labelledby="picture-heading">
-			<div><p class="eyebrow">01 / Identity</p><h2 id="picture-heading">Profile picture</h2><p>A familiar face beside your name.</p></div>
+			<div><p class="eyebrow">01 / Identity</p><h2 id="picture-heading">Account picture</h2><p>A familiar face beside your name.</p></div>
 			<div>
 				{#if data.account.avatar_url}<img class="avatar" src={`${data.account.avatar_url}?v=${avatarVersion}`} alt="Your avatar" width="112" height="112" />{:else}<div class="initial" aria-label="No profile picture">{data.account.username.slice(0, 1).toUpperCase()}</div>{/if}
 				<form method="POST" action="?/avatar" enctype="multipart/form-data" use:enhance={convertAvatar}>
@@ -91,7 +91,7 @@
 </div>
 
 <style>
-	.profile-desk { min-height: 100vh; padding: 32px 16px; background: var(--desk); color: var(--ink); font-family: var(--font-body); }
+	.account-desk { min-height: 100vh; padding: 32px 16px; background: var(--desk); color: var(--ink); font-family: var(--font-body); }
 	main { max-width: 1000px; margin: auto; padding: clamp(20px, 5vw, 56px); background: var(--paper); box-shadow: 0 12px 40px #0004; }
 
 	.eyebrow { font-family: var(--font-label); font-size: 11px; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); }

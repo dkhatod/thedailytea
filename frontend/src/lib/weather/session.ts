@@ -16,7 +16,7 @@ export function createWeatherSession(
 	let current: string | null = null;
 	let pending: { key: string; promise: Promise<Weather> } | null = null;
 	let cached: { key: string; weather: Weather; userId: string | null } | null = null;
-	let identity: { userId: string; writeToken: string } | null = null;
+	let identity: { userId: string; etag: string } | null = null;
 	let suspended = false;
 	try {
 		const value = JSON.parse(storage?.getItem(KEY) ?? 'null');
@@ -43,8 +43,8 @@ export function createWeatherSession(
 		generation++;
 		onSolar(null);
 	}
-	function verifyIdentity(userId: string, writeToken: string) {
-		if ((identity && (identity.userId !== userId || identity.writeToken !== writeToken)) || (cached && cached.userId !== userId)) {
+	function verifyIdentity(userId: string, etag: string) {
+		if ((identity && (identity.userId !== userId || identity.etag !== etag)) || (cached && cached.userId !== userId)) {
 			current = null;
 			generation++;
 			onSolar(null);
@@ -52,7 +52,7 @@ export function createWeatherSession(
 			pending = null;
 			try { storage?.removeItem(KEY); } catch { /* Storage is optional. */ }
 		}
-		identity = { userId, writeToken };
+		identity = { userId, etag };
 		suspended = false;
 	}
 	function setLocation(place: WeatherLocation | null) {
@@ -94,7 +94,7 @@ export function createWeatherSession(
 
 			const prefs = await preferences.load();
 			if (ticket !== generation) return;
-			verifyIdentity(prefs.userId, prefs.writeToken);
+			verifyIdentity(prefs.userId, prefs.etag);
 			setLocation(prefs.location);
 			if (prefs.location && !(cached?.key === key(prefs.location) && cached.weather.solar && cached.weather.solar.validUntil > Date.now())) await get(prefs.location, new AbortController().signal);
 		} catch (error) {

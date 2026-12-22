@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1240,
-  "inline": 1612,
-  "total": 2852
+  "shared": 1241,
+  "inline": 1617,
+  "total": 2858
  },
  "concepts": [
   {
@@ -14,8 +14,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 47,
-   "lines": 227
+   "consumers": 55,
+   "lines": 204
   },
   {
    "name": "Database",
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 43,
+   "consumers": 46,
    "lines": 31
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 21,
+   "consumers": 24,
    "lines": 82
   },
   {
@@ -196,16 +196,6 @@
    "purpose": "A destructive development reset was refused before touching anything.",
    "consumers": 2,
    "lines": 2
-  },
-  {
-   "name": "SignupMode",
-   "kind": "class",
-   "path": "backend/app/config.py",
-   "symbol": "SignupMode",
-   "area": "backend",
-   "purpose": "§10 signup modes, the first-start default for `instance_settings`.",
-   "consumers": 2,
-   "lines": 6
   },
   {
    "name": "_Job",
@@ -464,7 +454,7 @@
    "symbol": "get_settings",
    "area": "backend/api",
    "purpose": "",
-   "consumers": 7,
+   "consumers": 10,
    "lines": 2
   },
   {
@@ -488,16 +478,6 @@
    "lines": 13
   },
   {
-   "name": "session_write_token",
-   "kind": "function",
-   "path": "backend/app/api/session_token.py",
-   "symbol": "session_write_token",
-   "area": "backend/api",
-   "purpose": "Bind a write token to the verified session and its preference domain.",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "AppError",
    "kind": "class",
    "path": "backend/app/core/errors.py",
@@ -514,7 +494,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 28,
+   "consumers": 29,
    "lines": 13
   },
   {
@@ -568,6 +548,16 @@
    "lines": 13
   },
   {
+   "name": "hash_password",
+   "kind": "function",
+   "path": "backend/app/core/auth/passwords.py",
+   "symbol": "hash_password",
+   "area": "backend/core",
+   "purpose": "Return an Argon2id hash string, parameters included.",
+   "consumers": 8,
+   "lines": 3
+  },
+  {
    "name": "decrypt_secrets",
    "kind": "function",
    "path": "backend/app/core/source_secrets.py",
@@ -576,16 +566,6 @@
    "purpose": "The stored secrets; `{}` when none are stored.",
    "consumers": 7,
    "lines": 11
-  },
-  {
-   "name": "hash_password",
-   "kind": "function",
-   "path": "backend/app/core/auth/passwords.py",
-   "symbol": "hash_password",
-   "area": "backend/core",
-   "purpose": "Return an Argon2id hash string, parameters included.",
-   "consumers": 7,
-   "lines": 3
   },
   {
    "name": "decode_rgb",
@@ -626,6 +606,16 @@
    "purpose": "The user-supplied source could not be turned into a valid config.",
    "consumers": 5,
    "lines": 5
+  },
+  {
+   "name": "PreconditionFailedError",
+   "kind": "class",
+   "path": "backend/app/core/pref_errors.py",
+   "symbol": "PreconditionFailedError",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 3
   },
   {
    "name": "RoleRequiredError",
@@ -696,6 +686,16 @@
    "purpose": "True when this fetch's content differs from the latest stored version.",
    "consumers": 5,
    "lines": 9
+  },
+  {
+   "name": "AppearancePrefs",
+   "kind": "class",
+   "path": "backend/app/core/appearance_prefs.py",
+   "symbol": "AppearancePrefs",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 2
   },
   {
    "name": "Highlight",
@@ -776,16 +776,6 @@
    "purpose": "What the paper does with one item, from its claim: print it, or refuse it and say why.",
    "consumers": 4,
    "lines": 16
-  },
-  {
-   "name": "AppearancePrefs",
-   "kind": "class",
-   "path": "backend/app/core/appearance_prefs.py",
-   "symbol": "AppearancePrefs",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 2
   },
   {
    "name": "BodyState",
@@ -1354,6 +1344,16 @@
    "symbol": "parse_event_time",
    "area": "backend/core",
    "purpose": "The item's own time, when its type declares one and the payload has it.",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
+   "name": "preference_etag",
+   "kind": "function",
+   "path": "backend/app/core/pref_etag.py",
+   "symbol": "preference_etag",
+   "area": "backend/core",
+   "purpose": "",
    "consumers": 2,
    "lines": 17
   },
@@ -8874,7 +8874,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 24,
+   "consumers": 25,
    "lines": 14
   },
   {
@@ -8958,6 +8958,16 @@
    "lines": 5
   },
   {
+   "name": "SessionRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/sessions.py",
+   "symbol": "SessionRepository",
+   "area": "backend/repositories",
+   "purpose": "Reads and revokes one user's sessions.",
+   "consumers": 5,
+   "lines": 64
+  },
+  {
    "name": "Source",
    "kind": "class",
    "path": "backend/app/repositories/edition_sources.py",
@@ -9008,16 +9018,6 @@
    "lines": 5
   },
   {
-   "name": "SessionRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/sessions.py",
-   "symbol": "SessionRepository",
-   "area": "backend/repositories",
-   "purpose": "Reads and revokes one user's sessions.",
-   "consumers": 4,
-   "lines": 64
-  },
-  {
    "name": "SourceDeferRepository",
    "kind": "class",
    "path": "backend/app/repositories/source_defer.py",
@@ -9026,6 +9026,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 59
+  },
+  {
+   "name": "AccountRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/account.py",
+   "symbol": "AccountRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 30
   },
   {
    "name": "EditionLookupRepo",
@@ -9106,16 +9116,6 @@
    "purpose": "A user as login needs it.",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "AccountRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/account.py",
-   "symbol": "AccountRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 30
   },
   {
    "name": "CuratedHistoryRepo",
@@ -9238,6 +9238,26 @@
    "lines": 7
   },
   {
+   "name": "WeatherPrefsPayload",
+   "kind": "class",
+   "path": "backend/app/schemas/weather_prefs.py",
+   "symbol": "WeatherPrefsPayload",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 23
+  },
+  {
+   "name": "AccountResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/account.py",
+   "symbol": "AccountResponse",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "AppearancePrefsPayload",
    "kind": "class",
    "path": "backend/app/schemas/appearance_prefs.py",
@@ -9346,16 +9366,6 @@
    "purpose": "One frame's reader plan, in the envelope that names what it is.",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "WeatherPrefsPayload",
-   "kind": "class",
-   "path": "backend/app/schemas/weather_prefs.py",
-   "symbol": "WeatherPrefsPayload",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 23
   },
   {
    "name": "compose_plans",
@@ -10110,12 +10120,12 @@
   {
    "name": "count_login_attempt",
    "kind": "function",
-   "path": "backend/app/services/login.py",
+   "path": "backend/app/services/login_throttle.py",
    "symbol": "count_login_attempt",
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 10
+   "lines": 12
   },
   {
    "name": "edition_header",

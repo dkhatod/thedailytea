@@ -3,7 +3,7 @@ import { NotebookPreferences } from './preferencesStore.svelte';
 import { accountAppearance, defaultView, toPayload, type PreferenceRecord } from './preferences';
 
 const initial: PreferenceRecord = { userId: 'own-user', saved: false, appearance: accountAppearance(defaultView()) };
-const answer = (appearance = initial.appearance, saved = true, userId = initial.userId) => new Response(JSON.stringify({ user_id: userId, saved, preferences: toPayload(appearance) }));
+const answer = (appearance = initial.appearance, saved = true, userId = initial.userId, etag: string | null = '"etag-a"') => new Response(JSON.stringify({ user_id: userId, saved, preferences: toPayload(appearance) }), { headers: etag === null ? {} : { etag } });
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -41,6 +41,7 @@ describe('account appearance persistence', () => {
 		expect(prefs.status).toBe('saving');
 		expect(fetcher.mock.calls[0][0]).toBe('/api/notebook/prefs');
 		expect(fetcher.mock.calls[0][1]?.method).toBe('PUT');
+		expect(fetcher.mock.calls[0][1]?.headers).toEqual(expect.objectContaining({ 'if-none-match': '*' }));
 		expect(JSON.parse(fetcher.mock.calls[0][1]?.body as string)).toEqual({ ...toPayload(initial.appearance), theme: 'night' });
 		request.resolve(answer({ ...initial.appearance, theme: 'night' }));
 		await save;
@@ -64,6 +65,7 @@ describe('account appearance persistence', () => {
 		second.resolve(answer(prefs.appearance));
 		await saved;
 		expect(prefs.status).toBe('saved');
+		expect(fetcher.mock.calls[1][1]?.headers).toEqual(expect.objectContaining({ 'if-match': '"etag-a"' }));
 		expect(JSON.parse(fetcher.mock.calls[1][1]?.body as string)).toMatchObject({ theme: 'sepia', font: 'mono', size: 23 });
 	});
 
@@ -98,7 +100,8 @@ describe('account appearance persistence', () => {
 		const prefs = new NotebookPreferences(initial, fetcher);
 		expect(fetcher).not.toHaveBeenCalled();
 		await prefs.importLegacy({ ...initial.appearance, theme: 'night' });
-		expect(fetcher.mock.calls[0][0]).toBe('/api/notebook/prefs?only_if_unset=true');
+		expect(fetcher.mock.calls[0][0]).toBe('/api/notebook/prefs');
+		expect(fetcher.mock.calls[0][1]?.headers).toEqual(expect.objectContaining({ 'if-none-match': '*' }));
 		expect(prefs.appearance).toEqual(server);
 		expect(prefs.hasSaved).toBe(true);
 		await prefs.importLegacy(initial.appearance);
@@ -111,7 +114,14 @@ describe('account appearance persistence', () => {
 		await prefs.importLegacy({ ...initial.appearance, theme: 'night' });
 		expect(prefs.status).toBe('save-error');
 		await prefs.retry();
-		expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/notebook/prefs?only_if_unset=true', '/api/notebook/prefs?only_if_unset=true']);
+		expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/notebook/prefs', '/api/notebook/prefs']);
+		expect(fetcher.mock.calls.every(([, init]) => new Headers(init?.headers).get('if-none-match') === '*')).toBe(true);
+	});
+
+	it('rejects a successful write without a strong ETag', async () => {
+		const prefs = new NotebookPreferences(initial, vi.fn<typeof fetch>().mockResolvedValue(answer(initial.appearance, true, initial.userId, null)));
+		await prefs.edit({ theme: 'night' });
+		expect(prefs.status).toBe('save-error');
 	});
 
 	it('does not disguise an invalid load response as an empty account', async () => {

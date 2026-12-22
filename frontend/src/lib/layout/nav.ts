@@ -2,7 +2,7 @@ export const navLinks = [
 	{ href: '/home', label: 'Home', path: '/home' },
 	{ href: '/sources', label: 'My Sources', path: '/sources' },
 	{ href: '/archive', label: 'Archive', path: '/archive' },
-	{ href: '/profile', label: 'Profile', path: '/profile' }
+	{ href: '/account', label: 'Account', path: '/account' }
 ] as const;
 
 export type NavLink = (typeof navLinks)[number];

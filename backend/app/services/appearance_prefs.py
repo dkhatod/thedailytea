@@ -11,8 +11,10 @@ from app.repositories.appearance_prefs import (
 )
 
 
-async def read_prefs(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[bool, AppearancePrefs]:
-    prefs = await AppearancePrefsReadRepository(session, user_id=user_id).get()
+async def read_prefs(
+    session: AsyncSession, *, user_id: uuid.UUID, lock: bool = False
+) -> tuple[bool, AppearancePrefs]:
+    prefs = await AppearancePrefsReadRepository(session, user_id=user_id).get(lock=lock)
     return prefs is not None, prefs if prefs is not None else DEFAULT_PREFS
 
 

@@ -18,6 +18,5 @@ class AppearancePrefsPayload(BaseModel):
 
 class AppearancePrefsResponse(BaseModel):
     user_id: UUID
-    write_token: str
     saved: bool
     preferences: AppearancePrefsPayload

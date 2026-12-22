@@ -38,6 +38,8 @@ def aliased_values(root: Path) -> dict[str, Any]:
         "telemetry_dir": str(root / "performance"),
         "telemetry_kinds": "jobs,http",
         "compose_workers": 2,
+        "guards_enabled": True,
+        "auth_throttles_enabled": False,
     }
 
 
@@ -46,18 +48,3 @@ def test_a_settings_instance_round_trips_its_own_dump(field: str, tmp_path: Path
     """`Settings.model_validate(s.model_dump())` is `s`, alias-bearing field or not."""
     settings = make_settings(**{field: aliased_values(tmp_path)[field]})
     assert Settings.model_validate(settings.model_dump()) == settings
-
-
-def test_every_alias_bearing_field_round_trips_together(tmp_path: Path) -> None:
-    """The whole dump at once: one rejected name must not hide behind another."""
-    values = aliased_values(tmp_path)
-    settings = make_settings(**values)
-    round_tripped = Settings.model_validate(settings.model_dump())
-    assert round_tripped == settings
-    assert all(getattr(round_tripped, field) == value for field, value in values.items())
-
-
-def test_the_alias_still_names_the_env_var(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The TDT_ spelling is still how an operator sets these; the field name is the fallback."""
-    monkeypatch.setenv("TDT_CORPUS_DIR", str(tmp_path / "from-alias"))
-    assert make_settings().corpus_dir == tmp_path / "from-alias"

@@ -261,13 +261,13 @@
         }
       }
     },
-    "/v1/me": {
+    "/v1/account": {
       "get": {
         "tags": [
           "account"
         ],
         "summary": "Get Me",
-        "operationId": "get_me_v1_me_get",
+        "operationId": "get_me_v1_account_get",
         "parameters": [
           {
             "name": "tdt_session",
@@ -352,7 +352,7 @@
           "account"
         ],
         "summary": "Patch Me",
-        "operationId": "patch_me_v1_me_patch",
+        "operationId": "patch_me_v1_account_patch",
         "parameters": [
           {
             "name": "tdt_session",
@@ -443,13 +443,13 @@
         }
       }
     },
-    "/v1/me/avatar": {
+    "/v1/account/avatar": {
       "get": {
         "tags": [
           "account"
         ],
         "summary": "Get Avatar",
-        "operationId": "get_avatar_v1_me_avatar_get",
+        "operationId": "get_avatar_v1_account_avatar_get",
         "parameters": [
           {
             "name": "tdt_session",
@@ -530,7 +530,7 @@
           "account"
         ],
         "summary": "Put Avatar",
-        "operationId": "put_avatar_v1_me_avatar_put",
+        "operationId": "put_avatar_v1_account_avatar_put",
         "parameters": [
           {
             "name": "tdt_session",
@@ -619,7 +619,7 @@
           "account"
         ],
         "summary": "Delete Avatar",
-        "operationId": "delete_avatar_v1_me_avatar_delete",
+        "operationId": "delete_avatar_v1_account_avatar_delete",
         "parameters": [
           {
             "name": "tdt_session",
@@ -693,13 +693,13 @@
         }
       }
     },
-    "/v1/me/password": {
+    "/v1/account/password": {
       "post": {
         "tags": [
           "account"
         ],
         "summary": "Post Password",
-        "operationId": "post_password_v1_me_password_post",
+        "operationId": "post_password_v1_account_password_post",
         "parameters": [
           {
             "name": "tdt_session",
@@ -776,13 +776,13 @@
         }
       }
     },
-    "/v1/me/appearance": {
+    "/v1/account/appearance": {
       "get": {
         "tags": [
           "account"
         ],
         "summary": "Read Prefs",
-        "operationId": "read_prefs_v1_me_appearance_get",
+        "operationId": "read_prefs_v1_account_appearance_get",
         "parameters": [
           {
             "name": "tdt_session",
@@ -867,8 +867,24 @@
           "account"
         ],
         "summary": "Save Prefs",
-        "operationId": "save_prefs_v1_me_appearance_put",
+        "operationId": "save_prefs_v1_account_appearance_put",
         "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
           {
             "name": "if-none-match",
             "in": "header",
@@ -901,15 +917,6 @@
               ],
               "title": "Tdt Session"
             }
-          },
-          {
-            "name": "X-Appearance-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Write token returned by an appearance GET for this session."
           }
         ],
         "requestBody": {
@@ -933,8 +940,8 @@
               }
             }
           },
-          "409": {
-            "description": "Missing or invalid appearance session token",
+          "403": {
+            "description": "Origin is not allowed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -958,7 +965,7 @@
             }
           },
           "412": {
-            "description": "An appearance preference already exists",
+            "description": "Conditional write precondition failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1032,13 +1039,13 @@
         }
       }
     },
-    "/v1/me/weather": {
+    "/v1/account/weather": {
       "get": {
         "tags": [
           "account"
         ],
         "summary": "Read Prefs",
-        "operationId": "read_prefs_v1_me_weather_get",
+        "operationId": "read_prefs_v1_account_weather_get",
         "parameters": [
           {
             "name": "tdt_session",
@@ -1123,8 +1130,41 @@
           "account"
         ],
         "summary": "Save Prefs",
-        "operationId": "save_prefs_v1_me_weather_put",
+        "operationId": "save_prefs_v1_account_weather_put",
         "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "*",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          },
           {
             "name": "tdt_session",
             "in": "cookie",
@@ -1140,15 +1180,6 @@
               ],
               "title": "Tdt Session"
             }
-          },
-          {
-            "name": "X-Weather-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Write token returned by a weather GET for this session."
           }
         ],
         "requestBody": {
@@ -1172,8 +1203,32 @@
               }
             }
           },
-          "409": {
-            "description": "Missing or invalid weather session token",
+          "403": {
+            "description": "Origin is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Conditional write precondition failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7278,13 +7333,36 @@
         "operationId": "save_prefs_v1_notebook_prefs_put",
         "parameters": [
           {
-            "name": "only_if_unset",
-            "in": "query",
+            "name": "if-match",
+            "in": "header",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Only If Unset"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "*",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
             }
           },
           {
@@ -7321,6 +7399,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotebookPrefsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Conditional write precondition failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -10748,10 +10874,6 @@
             "format": "uuid",
             "title": "User Id"
           },
-          "write_token": {
-            "type": "string",
-            "title": "Write Token"
-          },
           "saved": {
             "type": "boolean",
             "title": "Saved"
@@ -10763,7 +10885,6 @@
         "type": "object",
         "required": [
           "user_id",
-          "write_token",
           "saved",
           "preferences"
         ],
@@ -15935,10 +16056,6 @@
             "format": "uuid",
             "title": "User Id"
           },
-          "write_token": {
-            "type": "string",
-            "title": "Write Token"
-          },
           "saved": {
             "type": "boolean",
             "title": "Saved"
@@ -15950,7 +16067,6 @@
         "type": "object",
         "required": [
           "user_id",
-          "write_token",
           "saved",
           "preferences"
         ],

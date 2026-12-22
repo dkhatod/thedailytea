@@ -102,6 +102,8 @@ _ = put_tags_bulk  # why: FastAPI route handler · vulture
 # why: pydantic validators and serialized fields are scan-set invisible · vulture
 reject_null = None
 _ = reject_null  # why: pydantic model validator · vulture
+_warn_if_production_auth_throttles_off = None
+_ = _warn_if_production_auth_throttles_off  # why: pydantic model validator · vulture
 name_cannot_be_blank = None
 _ = name_cannot_be_blank  # why: pydantic field validator · vulture
 avatar_url = None

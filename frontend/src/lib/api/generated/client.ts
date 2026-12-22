@@ -55,7 +55,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me": {
+    "/v1/account": {
         parameters: {
             query?: never;
             header?: never;
@@ -63,17 +63,17 @@ export interface paths {
             cookie?: never;
         };
         /** Get Me */
-        get: operations["get_me_v1_me_get"];
+        get: operations["get_me_v1_account_get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         /** Patch Me */
-        patch: operations["patch_me_v1_me_patch"];
+        patch: operations["patch_me_v1_account_patch"];
         trace?: never;
     };
-    "/v1/me/avatar": {
+    "/v1/account/avatar": {
         parameters: {
             query?: never;
             header?: never;
@@ -81,18 +81,18 @@ export interface paths {
             cookie?: never;
         };
         /** Get Avatar */
-        get: operations["get_avatar_v1_me_avatar_get"];
+        get: operations["get_avatar_v1_account_avatar_get"];
         /** Put Avatar */
-        put: operations["put_avatar_v1_me_avatar_put"];
+        put: operations["put_avatar_v1_account_avatar_put"];
         post?: never;
         /** Delete Avatar */
-        delete: operations["delete_avatar_v1_me_avatar_delete"];
+        delete: operations["delete_avatar_v1_account_avatar_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/me/password": {
+    "/v1/account/password": {
         parameters: {
             query?: never;
             header?: never;
@@ -102,14 +102,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Post Password */
-        post: operations["post_password_v1_me_password_post"];
+        post: operations["post_password_v1_account_password_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/me/appearance": {
+    "/v1/account/appearance": {
         parameters: {
             query?: never;
             header?: never;
@@ -117,9 +117,9 @@ export interface paths {
             cookie?: never;
         };
         /** Read Prefs */
-        get: operations["read_prefs_v1_me_appearance_get"];
+        get: operations["read_prefs_v1_account_appearance_get"];
         /** Save Prefs */
-        put: operations["save_prefs_v1_me_appearance_put"];
+        put: operations["save_prefs_v1_account_appearance_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -127,7 +127,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/weather": {
+    "/v1/account/weather": {
         parameters: {
             query?: never;
             header?: never;
@@ -135,9 +135,9 @@ export interface paths {
             cookie?: never;
         };
         /** Read Prefs */
-        get: operations["read_prefs_v1_me_weather_get"];
+        get: operations["read_prefs_v1_account_weather_get"];
         /** Save Prefs */
-        put: operations["save_prefs_v1_me_weather_put"];
+        put: operations["save_prefs_v1_account_weather_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1634,8 +1634,6 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
-            /** Write Token */
-            write_token: string;
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["AppearancePrefsPayload"];
@@ -3607,8 +3605,6 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
-            /** Write Token */
-            write_token: string;
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
@@ -3805,7 +3801,7 @@ export interface operations {
             };
         };
     };
-    get_me_v1_me_get: {
+    get_me_v1_account_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3853,7 +3849,7 @@ export interface operations {
             };
         };
     };
-    patch_me_v1_me_patch: {
+    patch_me_v1_account_patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3905,7 +3901,7 @@ export interface operations {
             };
         };
     };
-    get_avatar_v1_me_avatar_get: {
+    get_avatar_v1_account_avatar_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3953,7 +3949,7 @@ export interface operations {
             };
         };
     };
-    put_avatar_v1_me_avatar_put: {
+    put_avatar_v1_account_avatar_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -4003,7 +3999,7 @@ export interface operations {
             };
         };
     };
-    delete_avatar_v1_me_avatar_delete: {
+    delete_avatar_v1_account_avatar_delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -4049,7 +4045,7 @@ export interface operations {
             };
         };
     };
-    post_password_v1_me_password_post: {
+    post_password_v1_account_password_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4099,7 +4095,7 @@ export interface operations {
             };
         };
     };
-    read_prefs_v1_me_appearance_get: {
+    read_prefs_v1_account_appearance_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4147,13 +4143,12 @@ export interface operations {
             };
         };
     };
-    save_prefs_v1_me_appearance_put: {
+    save_prefs_v1_account_appearance_put: {
         parameters: {
             query?: never;
-            header: {
+            header?: {
+                "if-match"?: string | null;
                 "if-none-match"?: "*" | null;
-                /** @description Write token returned by an appearance GET for this session. */
-                "X-Appearance-Token": string;
             };
             path?: never;
             cookie?: {
@@ -4175,8 +4170,8 @@ export interface operations {
                     "application/json": components["schemas"]["AppearancePrefsResponse"];
                 };
             };
-            /** @description Missing or invalid appearance session token */
-            409: {
+            /** @description Origin is not allowed */
+            403: {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
@@ -4188,7 +4183,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An appearance preference already exists */
+            /** @description Conditional write precondition failed */
             412: {
                 headers: {
                     /** @description Errors are private and must not be cached */
@@ -4229,7 +4224,7 @@ export interface operations {
             };
         };
     };
-    read_prefs_v1_me_weather_get: {
+    read_prefs_v1_account_weather_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4277,12 +4272,12 @@ export interface operations {
             };
         };
     };
-    save_prefs_v1_me_weather_put: {
+    save_prefs_v1_account_weather_put: {
         parameters: {
             query?: never;
-            header: {
-                /** @description Write token returned by a weather GET for this session. */
-                "X-Weather-Token": string;
+            header?: {
+                "if-match"?: string | null;
+                "if-none-match"?: "*" | null;
             };
             path?: never;
             cookie?: {
@@ -4304,8 +4299,21 @@ export interface operations {
                     "application/json": components["schemas"]["WeatherPrefsResponse"];
                 };
             };
-            /** @description Missing or invalid weather session token */
-            409: {
+            /** @description Origin is not allowed */
+            403: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conditional write precondition failed */
+            412: {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
@@ -7319,10 +7327,11 @@ export interface operations {
     };
     save_prefs_v1_notebook_prefs_put: {
         parameters: {
-            query?: {
-                only_if_unset?: boolean;
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+                "if-none-match"?: "*" | null;
             };
-            header?: never;
             path?: never;
             cookie?: {
                 tdt_session?: string | null;
@@ -7341,6 +7350,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotebookPrefsResponse"];
+                };
+            };
+            /** @description Origin is not allowed */
+            403: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conditional write precondition failed */
+            412: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Validation Error */

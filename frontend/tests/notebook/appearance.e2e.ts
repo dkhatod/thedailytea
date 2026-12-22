@@ -156,7 +156,7 @@ test('legacy appearance needs explicit import and cannot replace saved account c
 test('a failed appearance load neither overwrites saved choices nor blocks writing', async ({ page, baseURL, request }) => {
 	const headers = { cookie: `tdt_session=${session()}` };
 	const appearance = { theme: 'night', font: 'sans', accent: 'sage', size: 22, width: 'full', density: 'compact', source_mode: false };
-	await request.put(`${FAKE_API}/v1/notebook/prefs`, { headers, data: appearance });
+	await request.put(`${FAKE_API}/v1/notebook/prefs`, { headers: { ...headers, 'if-none-match': '*' }, data: appearance });
 	await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'An unavailable preference is not an empty record' } });
 	await request.post(`${FAKE_API}/__notebook-prefs-status`, { headers, data: { get: 503 } });
 	await page.context().addCookies([{ name: 'tdt_session', value: session(), url: baseURL! }]);

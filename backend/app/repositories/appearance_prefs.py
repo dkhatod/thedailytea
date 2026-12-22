@@ -9,8 +9,11 @@ from app.repositories.base import BaseRepository
 
 
 class AppearancePrefsReadRepository(BaseRepository):
-    async def get(self) -> AppearancePrefs | None:
-        result = await self.session.execute(select(table).where(table.c.user_id == self.user_id))
+    async def get(self, *, lock: bool = False) -> AppearancePrefs | None:
+        statement = select(table).where(table.c.user_id == self.user_id)
+        if lock:
+            statement = statement.with_for_update()
+        result = await self.session.execute(statement)
         row = result.mappings().one_or_none()
         return AppearancePrefs(time_preference=row["time_preference"]) if row else None
 

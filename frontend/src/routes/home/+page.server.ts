@@ -20,7 +20,7 @@ export const load = (async (event) => {
 	}
 	// The reader's name needs no edition, so its read runs under the
 	// pagination loop instead of after it.
-	const accountPromise = apiFetch<{ username?: unknown } | null>(event, '/v1/me');
+	const accountPromise = apiFetch<{ username?: unknown } | null>(event, '/v1/account');
 	const path = `/v1/profiles/${encodeURIComponent(paper.data.id)}/editions`;
 	const editions = await apiFetch<unknown>(event, path);
 	if (!editions.ok && editions.status === 401) redirect(303, '/login');

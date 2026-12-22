@@ -4,7 +4,7 @@ import { CITY, PARIS, mockWeather, openWeather, skipEntrance } from './homepage-
 const routes = [
 	{ path: '/home', label: 'Home', surface: '.newsstand' },
 	{ path: '/archive', label: 'Archive', surface: '.archive' },
-	{ path: '/profile', label: 'Profile', surface: '.profile-desk' },
+	{ path: '/account', label: 'Account', surface: '.account-desk' },
 	{ path: '/sources', label: 'My Sources', surface: '.sources-desk' }
 ] as const;
 

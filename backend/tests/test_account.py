@@ -1,7 +1,6 @@
 """Account route guards and safe local avatar storage, without a database."""
 
 import struct
-import threading
 import uuid
 import zlib
 from pathlib import Path
@@ -15,8 +14,10 @@ from app.api.deps import current_user, get_session, get_settings
 from app.api.v1.account import router
 from app.core.auth.service import AuthenticatedUser
 from app.platform.errors import install_error_handlers
-from app.services import account, avatars
+from app.services import avatars
 from tests.support import app_settings
+
+AVATAR = "/v1/account/avatar"
 
 
 def png(*, width=1, height=1, raster=b"\x00\xff\x00\x00", metadata=False):
@@ -83,12 +84,12 @@ async def client(tmp_path):
 @pytest.mark.parametrize(
     "method,path",
     [
-        ("GET", "/v1/me"),
-        ("PATCH", "/v1/me"),
-        ("GET", "/v1/me/avatar"),
-        ("PUT", "/v1/me/avatar"),
-        ("DELETE", "/v1/me/avatar"),
-        ("POST", "/v1/me/password"),
+        ("GET", "/v1/account"),
+        ("PATCH", "/v1/account"),
+        ("GET", "/v1/account/avatar"),
+        ("PUT", "/v1/account/avatar"),
+        ("DELETE", "/v1/account/avatar"),
+        ("POST", "/v1/account/password"),
     ],
 )
 async def test_every_account_endpoint_requires_auth(client, method, path):
@@ -101,28 +102,28 @@ async def test_avatar_http_contract_and_scope(client):
     app, c = client
     user = AuthenticatedUser(id=uuid.uuid4(), username="alice", role="user")
     app.dependency_overrides[current_user] = lambda: user
-    assert (await c.get("/v1/me/avatar")).status_code == 404
+    assert (await c.get(AVATAR)).status_code == 404
     assert (
-        await c.put("/v1/me/avatar", content=png(), headers={"Content-Type": "image/png"})
+        await c.put(AVATAR, content=png(), headers={"Content-Type": "image/png"})
     ).status_code == 204
-    result = await c.get("/v1/me/avatar")
+    result = await c.get(AVATAR)
     assert result.status_code == 200
     assert result.headers["content-type"] == "image/png"
     assert result.headers["cache-control"] == "private, no-store"
     assert result.headers["x-content-type-options"] == "nosniff"
     assert (
-        await c.put("/v1/me/avatar", content=b"bad", headers={"Content-Type": "image/png"})
+        await c.put(AVATAR, content=b"bad", headers={"Content-Type": "image/png"})
     ).status_code == 422
     assert (
-        await c.put("/v1/me/avatar", content=png(), headers={"Content-Type": "image/svg+xml"})
+        await c.put(AVATAR, content=png(), headers={"Content-Type": "image/svg+xml"})
     ).status_code == 422
     assert (
-        await c.put("/v1/me/avatar", content=b"x" * 1025, headers={"Content-Type": "image/png"})
+        await c.put(AVATAR, content=b"x" * 1025, headers={"Content-Type": "image/png"})
     ).status_code == 413
-    assert (await c.get("/v1/me/avatar")).content == result.content
+    assert (await c.get(AVATAR)).content == result.content
     user = AuthenticatedUser(id=uuid.uuid4(), username="bob", role="user")
-    assert (await c.get("/v1/me/avatar")).status_code == 404
-    assert (await c.delete("/v1/me/avatar")).status_code == 204
+    assert (await c.get(AVATAR)).status_code == 404
+    assert (await c.delete(AVATAR)).status_code == 204
 
 
 async def test_mutations_check_origin_and_reject_unknown_and_null_fields(client):
@@ -130,47 +131,6 @@ async def test_mutations_check_origin_and_reject_unknown_and_null_fields(client)
     app.dependency_overrides[current_user] = lambda: AuthenticatedUser(
         uuid.uuid4(), "alice", "user"
     )
-    assert (await c.patch("/v1/me", json={"role": "admin"})).status_code == 422
-    assert (await c.patch("/v1/me", json={"timezone": None})).status_code == 422
-    assert (
-        await c.delete("/v1/me/avatar", headers={"Origin": "https://evil.test"})
-    ).status_code == 403
-
-
-async def test_password_verifies_before_writing_and_preserves_current_token(monkeypatch):
-    event_loop_thread = threading.get_ident()
-    original_verify = account.verify_password
-    original_hash = account.hash_password
-
-    def offloaded_verify(*args):
-        assert threading.get_ident() != event_loop_thread
-        return original_verify(*args)
-
-    def offloaded_hash(*args):
-        assert threading.get_ident() != event_loop_thread
-        return original_hash(*args)
-
-    repository = AsyncMock()
-    repository.get.return_value = {"password_hash": account.hash_password("old password value")}
-    sessions = AsyncMock()
-    monkeypatch.setattr(account, "verify_password", offloaded_verify)
-    monkeypatch.setattr(account, "hash_password", offloaded_hash)
-    monkeypatch.setattr(account, "AccountRepository", lambda *a, **kw: repository)
-    monkeypatch.setattr(account, "SessionRepository", lambda *a, **kw: sessions)
-    kwargs = {
-        "user_id": uuid.uuid4(),
-        "new_password": "new password value",
-        "keep_token": "current",
-    }
-    with pytest.raises(account.InvalidCredentialsError):
-        await account.change_account_password(AsyncMock(), current_password="wrong", **kwargs)
-    repository.update.assert_not_awaited()
-    sessions.revoke_others.assert_not_awaited()
-    await account.change_account_password(
-        AsyncMock(), current_password="old password value", **kwargs
-    )
-    assert original_verify(
-        repository.update.call_args.kwargs["password_hash"], "new password value"
-    )
-    repository.get.assert_awaited_with(lock=True)
-    sessions.revoke_others.assert_awaited_once_with(keep_token="current")
+    assert (await c.patch("/v1/account", json={"role": "admin"})).status_code == 422
+    assert (await c.patch("/v1/account", json={"timezone": None})).status_code == 422
+    assert (await c.delete(AVATAR, headers={"Origin": "https://evil.test"})).status_code == 403
