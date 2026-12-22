@@ -3609,7 +3609,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 676,
+      "lines": 689,
       "callers": {
         "make": [],
         "scripts": [
@@ -3625,7 +3625,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "sabotage_catalogue_perf": {
       "role": "library",
@@ -4085,7 +4085,7 @@
     "test_taxonomy": {
       "role": "view",
       "owner": "lake",
-      "lines": 653,
+      "lines": 658,
       "callers": {
         "make": [
           "test-taxonomy"
@@ -4107,7 +4107,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_taxonomy.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-22"
     },
     "test_taxonomy_report": {
       "role": "library",
