@@ -138,6 +138,7 @@ measure_printed = { role = "probe", owner = "corpus" }
 mem_profile = { role = "view", owner = "lake" }
 merge_audit = { role = "gate", owner = "landing" }
 migrate = { role = "probe", owner = "product" }
+db_backup = { role = "probe", owner = "product" }
 mutation_catalogue = { role = "library", owner = "lake" }
 mutation_probe = { role = "probe", owner = "lake" }
 mutation_residue = { role = "library", owner = "lake" }

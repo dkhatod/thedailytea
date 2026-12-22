@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 194,
+  "count": 195,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -775,6 +775,28 @@
         "via": "import from scripts/tests/test_refetch_predating.py"
       },
       "last_change": "2026-12-15"
+    },
+    "db_backup": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 650,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_db_backup.py",
+          "backend/tests/test_db_backup_pg.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from backend/tests/test_db_backup_pg.py"
+      },
+      "last_change": "2026-12-22"
     },
     "defect_replay": {
       "role": "probe",
