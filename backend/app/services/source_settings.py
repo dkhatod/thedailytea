@@ -57,7 +57,7 @@ async def update_source_settings(
     caller commits.
     """
     sources = SourceRepository(session, user_id=user_id)
-    bundle = await sources.get_settings_bundle(source_id)  # 404 before anything else
+    bundle = await sources.get_settings_bundle(source_id)
     if bundle.config_schema is None:
         raise SettingsUnavailableError()
     stored = decrypt_secrets(bundle.secrets_encrypted, key=secrets_key)
