@@ -15419,18 +15419,6 @@
             "title": "Password",
             "writeOnly": true
           },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 320
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
           "timezone": {
             "anyOf": [
               {

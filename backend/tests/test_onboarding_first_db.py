@@ -33,7 +33,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     profile = (
         (
             await session.execute(
-                text("SELECT user_id, name, schedule, next_compose_at FROM profiles WHERE id = :p"),
+                text("SELECT user_id, name, schedule, next_compose_at FROM papers WHERE id = :p"),
                 {"p": profile_id},
             )
         )
@@ -55,8 +55,8 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     sources = await session.execute(
         text(
             "SELECT s.config->>'url' AS feed_url, s.plugin_id, s.tags"
-            " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
-            " WHERE ps.profile_id = :p AND ps.user_id = :u"
+            " FROM paper_sources ps JOIN sources s ON s.id = ps.source_id"
+            " WHERE ps.paper_id = :p AND ps.user_id = :u"
         ),
         {"p": profile_id, "u": user_id},
     )

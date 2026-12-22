@@ -230,7 +230,7 @@ async def test_recompose_cannot_inflate_decisions(session: AsyncSession) -> None
     rows = await _rows(
         session,
         "SELECT item_version_id, evidence_key FROM qualifications"
-        " WHERE user_id = :u AND profile_id = :p",
+        " WHERE user_id = :u AND paper_id = :p",
         u=user,
         p=paper,
     )
@@ -261,8 +261,8 @@ async def test_changing_only_this_papers_instructions_mints_a_new_decision(
 
     await session.execute(
         text(
-            "UPDATE profile_sources SET priority = 5"
-            " WHERE user_id = :u AND profile_id = :p AND source_id = :s"
+            "UPDATE paper_sources SET priority = 5"
+            " WHERE user_id = :u AND paper_id = :p AND source_id = :s"
         ),
         {"u": user, "p": paper_b, "s": source_a},
     )
@@ -376,7 +376,7 @@ async def test_database_rejects_wrong_parent_decisions(session: AsyncSession) ->
         "k": "proof",
     }
     insert_q = (
-        "INSERT INTO qualifications (user_id, profile_id, source_id, item_id,"
+        "INSERT INTO qualifications (user_id, paper_id, source_id, item_id,"
         " item_version_id, evidence_key) VALUES (:u, :p, :s, :i, :v, :k)"
     )
 

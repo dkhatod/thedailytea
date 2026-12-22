@@ -26,6 +26,7 @@ CI_STEP_RULES: tuple[StepRule, ...] = (
     ),
     StepRule(r"scripts/vulture_ratchet\.py", "ci-vulture-triage", "the dead-code ratchet"),
     StepRule(r"\bzizmor@", "ci-zizmor", "the workflow linter"),
+    StepRule(r"docker compose --profile migrate", "ci-docker-boot", "explicit migrate step"),
     StepRule(r"docker compose --profile app up", "ci-docker-boot", "the stack the smoke grades"),
     StepRule(r"scripts/docker-smoke\.sh", "ci-docker-boot", "the smoke script itself"),
     StepRule(r"docker compose --profile app logs", SETUP, "failure evidence: ignores its own rc"),

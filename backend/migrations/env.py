@@ -22,6 +22,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import load_settings
 from app.db import to_sync_url
+from app.models import Base
 
 config = context.config
 
@@ -32,16 +33,7 @@ if config.config_file_name is not None:
 _settings = load_settings()
 config.set_main_option("sqlalchemy.url", to_sync_url(str(_settings.database_direct_url)))
 
-# Populated by app.models when the ORM models land (step 4 onwards). Empty for
-# now, which makes `alembic revision --autogenerate` produce an empty migration
-# rather than an incorrect one.
-try:
-    from app.models import Base  # type: ignore[attr-defined]
-
-    # `Base` is the MetaData itself (app/models/__init__.py).
-    target_metadata = Base
-except (ImportError, AttributeError):
-    target_metadata = None
+target_metadata = Base
 
 
 def run_migrations_offline() -> None:

@@ -230,6 +230,33 @@ _ = plan_index_rows  # why: schema serialiser + test parity are scan-set invisib
 read_generation = None
 _ = read_generation  # why: schema serialiser is scan-set invisible · vulture
 
+# why: test-only contracts are outside vulture's scan set · backend/tests
+APPEND_GUARD_TABLES = None
+_ = APPEND_GUARD_TABLES
+POINTER_UPDATE_EXCEPTIONS = None
+_ = POINTER_UPDATE_EXCEPTIONS
+SET_UPDATED_AT_TABLES = None
+_ = SET_UPDATED_AT_TABLES
+append_guard_trigger_name = None
+_ = append_guard_trigger_name
+set_updated_at_trigger_name = None
+_ = set_updated_at_trigger_name
+erase_account = None
+_ = erase_account
+erase_disclosure = None
+_ = erase_disclosure
+ERASE_ORDER = None
+_ = ERASE_ORDER
+BACKUP_EXPIRY_DISCLOSURE = None
+_ = BACKUP_EXPIRY_DISCLOSURE
+export_account = None
+_ = export_account
+OMITTED_SECRET_FIELDS = None
+_ = OMITTED_SECRET_FIELDS
+CURRENT_VERSION = None
+_ = CURRENT_VERSION
+
+# why: exception handlers and request-id middleware are registered by FastAPI, never named in code · backend error kernel
 _app_error = None
 _ = _app_error
 _validation_error = None

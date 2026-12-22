@@ -254,7 +254,7 @@ async def test_the_fullest_view_drops_one_desks_history_and_no_others(
     edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
     await session.commit()
     stored = await session.scalar(
-        text("SELECT composer_plan -> 'editorial' FROM editions WHERE id = :e"), {"e": edition_id}
+        text("SELECT composition_plan->'editorial' FROM editions WHERE id=:e"), {"e": edition_id}
     )
     featured = {feature["item_id"] for feature in stored["features"]}
     assert featured, "the paper must give one of them room, or there is no memory to drop"

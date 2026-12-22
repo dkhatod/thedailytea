@@ -36,7 +36,6 @@ async def _counts(session: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
         "editions": "SELECT count(*) FROM editions WHERE user_id = :u",
         "edition_items": "SELECT count(*) FROM edition_items WHERE user_id = :u",
         "edition_cuts": "SELECT count(*) FROM edition_cuts WHERE user_id = :u",
-        "profile_item_seen": "SELECT count(*) FROM profile_item_seen WHERE user_id = :u",
         # A curated compose writes one plan row per frame (ADR-0089 §3), so a curated
         # preview that ran a compose would be counted here.
         "edition_page_plans": "SELECT count(*) FROM edition_page_plans WHERE user_id = :u",

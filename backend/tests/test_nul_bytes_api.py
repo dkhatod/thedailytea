@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.db import Database
 from app.plugins.host import PluginHost
+from app.services.account_erase import erase_owned_rows
 from app.services.plugins import record_loaded_plugins
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.feeds import REPO_ROOT
@@ -25,29 +26,6 @@ pytestmark = pytest.mark.slow
 
 COOKIE = "tdt_session"
 _CREATED: list[uuid.UUID] = []
-_SWEEP = (
-    "DELETE FROM instance_secrets",
-    "DELETE FROM weather_prefs WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_marks WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM notes WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_desks WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_reads WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_cuts WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_page_plans WHERE user_id = ANY(:ids)",
-    "DELETE FROM editions WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM recipes WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
 
 RECIPE = {
     "url": "https://example.com/list",
@@ -78,8 +56,8 @@ async def client(database: Database, session: AsyncSession) -> AsyncIterator[htt
         yield c
     await session.rollback()
     if _CREATED:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": _CREATED})
+        await session.execute(text("DELETE FROM instance_secrets"))
+        await erase_owned_rows(session, user_ids=list(_CREATED))
         _CREATED.clear()
     await session.commit()
 
@@ -480,12 +458,12 @@ async def test_a_weather_label_with_a_nul_is_refused_and_not_stored(
     assert saved["preferences"]["location"] is None
 
 
-async def test_a_signup_email_with_a_nul_is_refused_and_creates_no_user(
+async def test_a_signup_email_field_is_refused_and_creates_no_user(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     await _reader(client, session)
     username = f"nulemail{uuid.uuid4().hex[:8]}"
-    for email in _at_edges("{}@example.com"):
+    for email in [*_at_edges("{}@example.com"), "fine@example.com", None]:
         refused = await client.post(
             "/v1/signup",
             json={
@@ -495,13 +473,20 @@ async def test_a_signup_email_with_a_nul_is_refused_and_creates_no_user(
             },
         )
         assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_email"
+        body = refused.json()
+        assert body["code"] == "validation_error"
+        assert body["errors"] == [{"field": "email", "code": "extra_forbidden"}]
+    assert (
+        await session.scalar(
+            text("SELECT count(*) FROM users WHERE username = :u"), {"u": username}
+        )
+        == 0
+    )
     created = await client.post(
         "/v1/signup",
         json={
             "username": username,
             "password": "correct horse battery staple",
-            "email": "fine@example.com",
         },
     )
     assert created.status_code == 201, created.text
@@ -515,9 +500,7 @@ async def test_a_signup_password_with_a_nul_is_hashed_not_stored_as_text(
     one is safe by construction and login still works."""
     username = f"nulpass{uuid.uuid4().hex[:8]}"
     password = "correct \x00 horse battery staple"
-    created = await client.post(
-        "/v1/signup", json={"username": username, "password": password, "email": None}
-    )
+    created = await client.post("/v1/signup", json={"username": username, "password": password})
     assert created.status_code == 201, created.text
     _CREATED.append(uuid.UUID(created.json()["id"]))
     client.cookies.clear()

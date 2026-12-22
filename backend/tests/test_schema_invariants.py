@@ -1,61 +1,42 @@
-"""Baseline schema invariants from the long-term review (`docs/adr/0005`).
-
-Each test proves one fix landed as a *database* rule, not a code promise:
-
-- F1  `invites` no longer blocks account deletion; the pairing CHECK is
-      tombstone-safe.
-- F2  the three retention edges are composite FKs with a column-list
-      `ON DELETE SET NULL`, so the pointer is nulled while `user_id` survives.
-- F4  `sources` config-hash uniqueness is total, not partial on `archived_at`.
-- F5  derived values carry a version: `schedule_schema`,
-      `canonical_url_version`, `content_hash_version`.
-- F6  `updated_at` is maintained by a trigger, not by convention.
-- F7  an item version appears at most once per edition.
-- F8  `reasons` must hold `{kind, code, params}` objects.
-- JSON columns are `jsonb`, never `json` (`ADR-0003`: `jobs.result jsonb`).
-
-Every expected failure runs inside a SAVEPOINT (`session.begin_nested()`), so
-the rows seeded earlier in the same transaction survive the rollback. A plain
-`session.rollback()` would discard them and the next statement would fail on a
-missing parent instead of on the rule under test.
-
-Marked `slow`: these are Postgres behaviours, excluded from `verify-fast` (§13).
-"""
-
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import TextClause
 
+from app.models import Base
+from app.models.triggers import (
+    APPEND_GUARD_TABLES,
+    SET_UPDATED_AT_TABLES,
+    append_guard_trigger_name,
+    set_updated_at_trigger_name,
+)
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
-_REASONS = '[{"kind": "rule", "code": "matched_feed", "params": {}}]'
+REASONS = '[{"kind": "rule", "code": "matched_feed", "params": {}}]'
 
 
-async def _expect_violation(session: AsyncSession, statement: Any, params: dict[str, Any]) -> None:
-    """Run a statement that must fail, without poisoning the outer transaction."""
+async def assert_violation(
+    session: AsyncSession, statement: str | TextClause, params: dict | None = None
+) -> None:
     with pytest.raises(IntegrityError):
         async with session.begin_nested():
-            await session.execute(statement, params)
+            await session.execute(
+                text(statement) if isinstance(statement, str) else statement, params or {}
+            )
 
 
-async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uuid.UUID]:
-    """One paper with a source, an item, a version and an edition.
-
-    Every value that must be unique across seeds (`config_hash`, `external_id`)
-    is randomised, so a test can seed twice in one transaction.
-    """
+async def _seed(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uuid.UUID]:
     suffix = uuid.uuid4().hex
-    profile_id = await session.scalar(
+    paper_id = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule)"
+            "INSERT INTO papers (user_id, name, schedule)"
             " VALUES (:u, 'P', '{\"schema\": 1}') RETURNING id"
         ),
         {"u": user_id},
@@ -67,42 +48,53 @@ async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uu
         ),
         {"u": user_id, "h": suffix},
     )
+    await session.execute(
+        text("INSERT INTO source_state (source_id, user_id) VALUES (:s, :u)"),
+        {"s": source_id, "u": user_id},
+    )
+    run_id = await session.scalar(
+        text(
+            "INSERT INTO source_runs (user_id, source_id, started_at, finished_at, status)"
+            " VALUES (:u, :s, now(), now(), 'ok') RETURNING id"
+        ),
+        {"u": user_id, "s": source_id},
+    )
     item_id = await session.scalar(
         text(
-            "INSERT INTO items (source_id, external_id, user_id) VALUES (:s, :e, :u) RETURNING id"
+            "INSERT INTO items (user_id, source_id, external_id) VALUES (:u, :s, :e) RETURNING id"
         ),
-        {"s": source_id, "e": suffix, "u": user_id},
+        {"u": user_id, "s": source_id, "e": suffix},
     )
     version_id = await session.scalar(
         text(
-            "INSERT INTO item_versions"
-            " (item_id, type, schema_version, payload, content_hash,"
-            "  content_hash_version, user_id, revision)"
-            " VALUES (:i, 'article', 1, '{}', :h, 1, :u, 1) RETURNING id"
+            "INSERT INTO item_versions (user_id, item_id, type, schema_version, payload,"
+            " content_hash, content_hash_version, revision, source_run_id)"
+            " VALUES (:u, :i, 'article', 1, '{}'::jsonb, :h, 1, 1, :r) RETURNING id"
         ),
-        {"i": item_id, "h": b"\x00" + suffix.encode(), "u": user_id},
+        {"u": user_id, "i": item_id, "h": b"\x00" + suffix.encode(), "r": run_id},
     )
     edition_id = await session.scalar(
         text(
-            "INSERT INTO editions"
-            " (profile_id, number, local_date, composed_at, trigger, status,"
-            "  frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:p, 1, current_date, now(), 'manual', 'ready',"
-            "  '{\"schema\": 1}', '{}', 'v1', :u) RETURNING id"
+            "INSERT INTO editions (paper_id, user_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count)"
+            " VALUES (:p, :u, 1, current_date, now(), 'manual', '{}'::jsonb, '{}'::jsonb,"
+            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1) RETURNING id"
         ),
-        {"p": profile_id, "u": user_id},
+        {"p": paper_id, "u": user_id},
     )
-    assert all((profile_id, source_id, item_id, version_id, edition_id))
+    assert all((paper_id, source_id, run_id, item_id, version_id, edition_id))
     return {
-        "profile_id": profile_id,
+        "paper_id": paper_id,
         "source_id": source_id,
+        "run_id": run_id,
         "item_id": item_id,
         "version_id": version_id,
         "edition_id": edition_id,
     }
 
 
-async def _insert_cut(
+async def _cut(
     session: AsyncSession,
     *,
     edition_id: uuid.UUID,
@@ -110,618 +102,509 @@ async def _insert_cut(
     version_id: uuid.UUID | None = None,
     source_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
-    return await session.scalar(
+    value = await session.scalar(
         text(
-            "INSERT INTO edition_cuts"
-            " (edition_id, section_key, item_version_id, source_id, reasons, user_id)"
-            " VALUES (:e, 's', :v, :s, CAST(:r AS jsonb), :u) RETURNING id"
+            "INSERT INTO edition_cuts (edition_id, user_id, rundown_group, item_version_id,"
+            " source_id, reasons) VALUES (:e, :u, 'read', :v, :s, CAST(:r AS jsonb)) RETURNING id"
         ),
-        {"e": edition_id, "v": version_id, "s": source_id, "r": _REASONS, "u": user_id},
+        {"e": edition_id, "u": user_id, "v": version_id, "s": source_id, "r": REASONS},
     )
+    assert value is not None
+    return value
 
 
-# --- F1: invites ------------------------------------------------------------
-
-
-async def test_account_deletion_survives_invites(session: AsyncSession) -> None:
-    """A user who created and redeemed an invite can still be deleted."""
-    user_id = await make_user(session)
-    await session.execute(
+async def test_clean_baseline_has_exactly_the_38_application_tables(session: AsyncSession) -> None:
+    rows = await session.execute(
         text(
-            "INSERT INTO invites (token_hash, created_by, expires_at, used_by, used_at)"
-            " VALUES (:h, :u, now() + interval '1 day', :u, now())"
-        ),
-        {"h": b"invite-token", "u": user_id},
+            "SELECT table_name FROM information_schema.tables"
+            " WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+            " AND table_name <> 'alembic_version' ORDER BY table_name"
+        )
     )
-    await session.flush()
-
-    await session.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
-    await session.flush()
-
-    row = await session.execute(
-        text("SELECT used_by, used_at, created_by FROM invites WHERE token_hash = :h"),
-        {"h": b"invite-token"},
+    live = {row[0] for row in rows}
+    assert live == set(Base.tables)
+    assert len(live) == 38
+    for gone in (
+        "profiles",
+        "profile_sources",
+        "profile_desks",
+        "follow_episodes",
+        "profile_item_seen",
+        "invites",
+        "audit_log",
+    ):
+        assert gone not in live
+    columns = await session.execute(
+        text(
+            "SELECT table_name, column_name FROM information_schema.columns"
+            " WHERE table_schema = 'public'"
+        )
     )
-    used_by, used_at, created_by = row.one()
-    assert used_by is None, "used_by must be nulled, not block the delete"
-    assert used_at is not None, "used_at is the durable 'was used' record"
-    assert created_by is None, "created_by must be nulled too"
+    live_columns = {(row[0], row[1]) for row in columns}
+    for gone in (
+        ("users", "email"),
+        ("users", "interests"),
+        ("sessions", "revoked_at"),
+        ("sources", "schedule_override"),
+        ("sources", "allow_external_processing"),
+        ("sources", "catalog_ref"),
+        ("editions", "status"),
+        ("editions", "geometry"),
+        ("editions", "type_spec"),
+        ("edition_items", "display"),
+        ("edition_page_plans", "schema_version"),
+    ):
+        assert gone not in live_columns
 
 
-async def test_invite_used_by_requires_used_at(session: AsyncSession) -> None:
-    """`used_by` set with `used_at` NULL is still forbidden."""
-    user_id = await make_user(session)
-    await _expect_violation(
+async def test_triggers_match_the_catalog_inventory(session: AsyncSession) -> None:
+    rows = await session.execute(
+        text(
+            "SELECT c.relname, t.tgname FROM pg_trigger t"
+            " JOIN pg_class c ON c.oid = t.tgrelid"
+            " JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE NOT t.tgisinternal AND n.nspname = 'public'"
+        )
+    )
+    live = {(row[0], row[1]) for row in rows}
+    expected = {(table, set_updated_at_trigger_name(table)) for table in SET_UPDATED_AT_TABLES} | {
+        (table, append_guard_trigger_name(table)) for table in APPEND_GUARD_TABLES
+    }
+    assert live == expected
+
+
+async def test_schedule_schema_is_generated_and_not_writable(session: AsyncSession) -> None:
+    user = await make_user(session)
+    await assert_violation(
         session,
+        "INSERT INTO papers (user_id, name, schedule)"
+        " VALUES (:u, 'P', '{\"days\": [\"mon\"]}'::jsonb)",
+        {"u": user},
+    )
+    value = await session.scalar(
         text(
-            "INSERT INTO invites (token_hash, created_by, expires_at, used_by, used_at)"
-            " VALUES (:h, :u, now() + interval '1 day', :u, NULL)"
-        ),
-        {"h": b"bad-invite", "u": user_id},
-    )
-
-
-# --- F2: composite retention edges -----------------------------------------
-
-
-async def test_cut_item_pointer_survives_prune_with_user_id(session: AsyncSession) -> None:
-    """Pruning the version nulls the cut pointer and keeps the tenant."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    cut_id = await _insert_cut(
-        session, edition_id=ids["edition_id"], user_id=user_id, version_id=ids["version_id"]
-    )
-    await session.flush()
-
-    await session.execute(text("DELETE FROM item_versions WHERE id = :v"), {"v": ids["version_id"]})
-    await session.flush()
-
-    row = await session.execute(
-        text("SELECT item_version_id, user_id FROM edition_cuts WHERE id = :c"), {"c": cut_id}
-    )
-    version_id, cut_user_id = row.one()
-    assert version_id is None
-    assert cut_user_id == user_id, "user_id must not be nulled by SET NULL"
-
-
-async def test_cut_source_pointer_survives_delete_with_user_id(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    cut_id = await _insert_cut(
-        session, edition_id=ids["edition_id"], user_id=user_id, source_id=ids["source_id"]
-    )
-    await session.flush()
-
-    await session.execute(
-        text("DELETE FROM item_versions WHERE item_id = :i"), {"i": ids["item_id"]}
-    )
-    await session.execute(text("DELETE FROM items WHERE id = :i"), {"i": ids["item_id"]})
-    await session.execute(text("DELETE FROM sources WHERE id = :s"), {"s": ids["source_id"]})
-    await session.flush()
-
-    row = await session.execute(
-        text("SELECT source_id, user_id FROM edition_cuts WHERE id = :c"), {"c": cut_id}
-    )
-    source_id, cut_user_id = row.one()
-    assert source_id is None
-    assert cut_user_id == user_id
-
-
-async def test_seen_first_edition_pointer_survives_delete_with_user_id(
-    session: AsyncSession,
-) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await session.execute(
-        text(
-            "INSERT INTO profile_item_seen (profile_id, item_id, first_edition_id, user_id)"
-            " VALUES (:p, :i, :e, :u)"
-        ),
-        {"p": ids["profile_id"], "i": ids["item_id"], "e": ids["edition_id"], "u": user_id},
-    )
-    await session.flush()
-
-    await session.execute(text("DELETE FROM editions WHERE id = :e"), {"e": ids["edition_id"]})
-    await session.flush()
-
-    row = await session.execute(
-        text("SELECT first_edition_id, user_id FROM profile_item_seen WHERE profile_id = :p"),
-        {"p": ids["profile_id"]},
-    )
-    edition_id, seen_user_id = row.one()
-    assert edition_id is None
-    assert seen_user_id == user_id
-
-
-async def test_cross_tenant_cut_reference_is_rejected(session: AsyncSession) -> None:
-    """B's edition cannot reference A's item version, even by id."""
-    alice = await make_user(session)
-    bob = await make_user(session)
-    a_ids = await _seed_paper(session, alice)
-    b_ids = await _seed_paper(session, bob)
-
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_cuts"
-            " (edition_id, section_key, item_version_id, reasons, user_id)"
-            " VALUES (:e, 's', :v, CAST(:r AS jsonb), :u)"
-        ),
-        {"e": b_ids["edition_id"], "v": a_ids["version_id"], "r": _REASONS, "u": bob},
-    )
-
-
-# --- F4: sources config-hash uniqueness ------------------------------------
-
-
-async def test_sources_config_hash_unique_is_total(session: AsyncSession) -> None:
-    """An archived duplicate still collides, so refollow restores one row."""
-    user_id = await make_user(session)
-    await session.execute(
-        text(
-            "INSERT INTO sources (user_id, plugin_id, name, config_hash)"
-            " VALUES (:u, 'rss', 'S', 'same')"
-        ),
-        {"u": user_id},
-    )
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO sources (user_id, plugin_id, name, config_hash, archived_at)"
-            " VALUES (:u, 'rss', 'S', 'same', now())"
-        ),
-        {"u": user_id},
-    )
-
-
-# --- F5: derived versions ---------------------------------------------------
-
-
-async def test_schedule_requires_a_schema_version(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO profiles (user_id, name, schedule)"
-            " VALUES (:u, 'P', '{\"days\": [\"mon\"]}')"
-        ),
-        {"u": user_id},
-    )
-
-    computed = await session.scalar(
-        text(
-            "INSERT INTO profiles (user_id, name, schedule)"
-            " VALUES (:u, 'P', '{\"schema\": 2}')"
+            "INSERT INTO papers (user_id, name, schedule)"
+            " VALUES (:u, 'P', '{\"schema\": 2}'::jsonb)"
             " RETURNING schedule_schema"
         ),
-        {"u": user_id},
+        {"u": user},
     )
-    assert computed == 2
+    assert value == 2
 
 
-async def test_canonical_url_requires_a_version(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
-        session,
+async def test_jobs_cancelled_state_and_active_dedupe(session: AsyncSession) -> None:
+    user = await make_user(session)
+    job = await session.scalar(
         text(
-            "INSERT INTO item_versions"
-            " (item_id, type, schema_version, payload, content_hash,"
-            "  content_hash_version, canonical_url, user_id, revision)"
-            " VALUES (:i, 'article', 1, '{}', :h, 1, 'https://x/1', :u,"
-            "  (SELECT COALESCE(MAX(revision), 0) + 1 FROM item_versions"
-            "   WHERE item_id = :i AND user_id = :u))"
+            "INSERT INTO jobs (kind, user_id, state)"
+            " VALUES ('compose', :u, 'cancelled') RETURNING id"
         ),
-        {"i": ids["item_id"], "h": b"\x01", "u": user_id},
+        {"u": user},
     )
-
-
-# --- F6: updated_at trigger -------------------------------------------------
-
-
-async def test_updated_at_is_maintained_by_a_trigger(session: AsyncSession) -> None:
-    """An INSERT with an old `updated_at` is corrected by the next UPDATE.
-
-    The INSERT does not fire the BEFORE UPDATE trigger, so the stored value
-    stays 2000-01-01. The following UPDATE does fire it, and the trigger sets
-    `now()`. Without the trigger the value would stay 2000-01-01.
-    """
-    user_id = uuid.uuid4()
+    assert job is not None
     await session.execute(
-        text(
-            "INSERT INTO users (id, username, password_hash, updated_at)"
-            " VALUES (:id, :u, 'x', '2000-01-01T00:00:00Z')"
-        ),
-        {"id": user_id, "u": f"u{uuid.uuid4().hex[:12]}"},
+        text("INSERT INTO jobs (kind, user_id, dedupe_key) VALUES ('compose', :u, 'd1')"),
+        {"u": user},
     )
-    await session.execute(text("UPDATE users SET timezone = 'UTC' WHERE id = :id"), {"id": user_id})
-    updated = await session.scalar(
-        text("SELECT updated_at FROM users WHERE id = :id"), {"id": user_id}
-    )
-    assert updated is not None
-    assert updated.year > 2000, "UPDATE must advance updated_at via the trigger"
-
-
-# --- F7: one appearance per edition ----------------------------------------
-
-
-async def test_item_version_appears_once_per_edition(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await session.execute(
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id)"
-            " VALUES (:e, 'a', 0, :v, CAST(:r AS jsonb), :u)"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
-    )
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id)"
-            " VALUES (:e, 'b', 0, :v, CAST(:r AS jsonb), :u)"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
-    )
-
-
-# --- F8: reasons shape ------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "reasons",
-    [
-        '[{"kind": "rule", "params": {}}]',  # missing code
-        '[{"code": "x", "params": {}}]',  # missing kind
-        '[{"kind": "rule", "code": "x"}]',  # missing params
-        '[{"kind": 3, "code": "x", "params": {}}]',  # non-string kind
-        "[]",  # empty
-        "[{}]",  # empty object
-    ],
-)
-async def test_reasons_must_hold_structured_objects(session: AsyncSession, reasons: str) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id)"
-            " VALUES (:e, 'a', 0, :v, CAST(:r AS jsonb), :u)"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": reasons, "u": user_id},
-    )
-
-
-async def test_valid_reasons_are_accepted(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    inserted = await session.scalar(
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id)"
-            " VALUES (:e, 'a', 0, :v, CAST(:r AS jsonb), :u) RETURNING id"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
-    )
-    assert inserted is not None, "valid reasons must be accepted"
-
-
-async def test_json_columns_are_jsonb(session: AsyncSession) -> None:
-    """No column is the `json` type. `jsonb` is the project convention.
-
-    `sa.JSON()` renders a plain `json` column, which does not support the
-    `jsonb` operators or GIN indexes. Both `jobs.result` and `jobs.payload` are
-    read back and queried, so `json` is never the intent here.
-    """
-    offenders = (
-        (
+    with pytest.raises(IntegrityError):
+        async with session.begin_nested():
             await session.execute(
-                text(
-                    "SELECT table_name || '.' || column_name"
-                    " FROM information_schema.columns"
-                    " WHERE table_schema = 'public' AND data_type = 'json'"
-                    " ORDER BY 1"
-                )
+                text("INSERT INTO jobs (kind, user_id, dedupe_key) VALUES ('compose', :u, 'd1')"),
+                {"u": user},
             )
+
+
+async def test_source_runs_finished_matches_running_status(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    await assert_violation(
+        session,
+        "INSERT INTO source_runs (user_id, source_id, started_at, finished_at, status)"
+        " VALUES (:u, :s, now(), now(), 'running')",
+        {"u": user, "s": ids["source_id"]},
+    )
+    await assert_violation(
+        session,
+        "INSERT INTO source_runs (user_id, source_id, started_at, finished_at, status)"
+        " VALUES (:u, :s, now(), NULL, 'ok')",
+        {"u": user, "s": ids["source_id"]},
+    )
+    assert (
+        await session.scalar(
+            text("SELECT count(*) FROM source_runs WHERE user_id = :u"), {"u": user}
         )
-        .scalars()
-        .all()
+        == 1
     )
-    assert offenders == [], f"columns must be jsonb, not json: {offenders}"
 
 
-# --- Schema 3: the edition row is the page (ADR-0013) -----------------------
-
-
-async def _insert_placement(
-    session: AsyncSession,
-    *,
-    edition_id: uuid.UUID,
-    user_id: uuid.UUID,
-    version_id: uuid.UUID,
-    position: int = 0,
-    page: str | None = "A1",
-    row: int | None = 0,
-    col: int | None = 0,
-    col_span: int | None = 4,
-    row_span: int | None = 3,
-    block_key: str | None = "lead",
-    role: str | None = "main",
-    part: int | None = None,
-    parts: int | None = None,
-    continues_on_page: str | None = None,
-    continued_from_page: str | None = None,
-    block_start: int | None = None,
-    block_end: int | None = None,
-) -> uuid.UUID | None:
-    return await session.scalar(
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  page, row, col, col_span, row_span, block_key, role, part, parts,"
-            "  continues_on_page, continued_from_page, block_start, block_end, lines)"
-            " VALUES (:e, 'front', :p, :v, CAST(:r AS jsonb), :u,"
-            "  :page, :row, :col, :cs, :rs, :bk, :role, :part, :parts, :cont,"
-            "  :cfrom, :bs, :be, 42)"
-            " RETURNING id"
-        ),
+async def test_cross_tenant_composite_edges_are_rejected(session: AsyncSession) -> None:
+    alice = await make_user(session)
+    bob = await make_user(session)
+    a = await _seed(session, alice)
+    b = await _seed(session, bob)
+    await assert_violation(
+        session,
+        "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+        " item_version_id, reasons)"
+        " VALUES (:e, :u, 'read', 0, :v, CAST(:r AS jsonb))",
+        {"e": b["edition_id"], "u": bob, "v": a["version_id"], "r": REASONS},
+    )
+    await assert_violation(
+        session,
+        "INSERT INTO edition_cuts (edition_id, user_id, rundown_group, item_version_id, reasons)"
+        " VALUES (:e, :u, 'read', :v, CAST(:r AS jsonb))",
+        {"e": b["edition_id"], "u": bob, "v": a["version_id"], "r": REASONS},
+    )
+    await assert_violation(
+        session,
+        "INSERT INTO item_highlights (user_id, item_version_id, block_index,"
+        " start_offset, end_offset, quote)"
+        " VALUES (:u, :v, 0, 0, 1, 'x')",
+        {"u": bob, "v": a["version_id"]},
+    )
+    await assert_violation(
+        session,
+        "INSERT INTO qualifications (user_id, paper_id, source_id, item_id,"
+        " item_version_id, evidence_key, edition_id)"
+        " VALUES (:u, :p, :s, :i, :v, 'e', :e)",
         {
-            "e": edition_id,
-            "p": position,
-            "v": version_id,
-            "r": _REASONS,
-            "u": user_id,
-            "page": page,
-            "row": row,
-            "col": col,
-            "cs": col_span,
-            "rs": row_span,
-            "bk": block_key,
-            "role": role,
-            "part": part,
-            "parts": parts,
-            "cont": continues_on_page,
-            "cfrom": continued_from_page,
-            "bs": block_start,
-            "be": block_end,
+            "u": bob,
+            "p": b["paper_id"],
+            "s": b["source_id"],
+            "i": a["item_id"],
+            "v": a["version_id"],
+            "e": b["edition_id"],
         },
     )
-
-
-async def test_a_complete_placement_is_accepted(session: AsyncSession) -> None:
-    """The normal schema-3 row: a cell, a block, a role."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    inserted = await _insert_placement(
-        session, edition_id=ids["edition_id"], user_id=user_id, version_id=ids["version_id"]
-    )
-    assert inserted is not None
-
-
-async def test_a_schema_2_row_with_no_placement_is_accepted(session: AsyncSession) -> None:
-    """Editions composed before pagination existed must keep working.
-
-    This is why every placement column is nullable: a `NOT NULL` would have
-    forced coordinates onto history that was never composed with any.
-    """
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    inserted = await _insert_placement(
+    await assert_violation(
         session,
-        edition_id=ids["edition_id"],
-        user_id=user_id,
-        version_id=ids["version_id"],
-        page=None,
-        row=None,
-        col=None,
-        col_span=None,
-        row_span=None,
-        block_key=None,
-        role=None,
-    )
-    assert inserted is not None
-
-
-async def test_a_half_placement_is_rejected(session: AsyncSession) -> None:
-    """A page with no cell would be drawn by guessing. The CHECK forbids it."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id, page)"
-            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 'A1')"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
-    )
-
-
-@pytest.mark.parametrize("bad_page", ["A", "a1", "1A", "AAAA1", "A1234", "A 1"])
-async def test_page_references_have_one_shape(session: AsyncSession, bad_page: str) -> None:
-    """The jump line prints this string, so its shape is a database rule."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  page, row, col, col_span, row_span, block_key, role)"
-            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, :p, 0, 0, 4, 3,"
-            "  'lead', 'main')"
-        ),
+        "INSERT INTO qualifications (user_id, paper_id, source_id, item_id,"
+        " item_version_id, evidence_key)"
+        " VALUES (:u, :p, :s, :i, :v, 'wrong-triple')",
         {
-            "e": ids["edition_id"],
-            "v": ids["version_id"],
-            "r": _REASONS,
-            "u": user_id,
-            "p": bad_page,
+            "u": alice,
+            "p": a["paper_id"],
+            "s": b["source_id"],
+            "i": a["item_id"],
+            "v": a["version_id"],
         },
     )
-
-
-async def test_a_split_must_be_numbered_within_itself(session: AsyncSession) -> None:
-    """`2 of 3` must not become `4 of 3`: the reader would look for a page."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
+    await assert_violation(
         session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  page, row, col, col_span, row_span, block_key, role, part, parts)"
-            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 'A1', 0, 0, 4, 3,"
-            "  'lead', 'main', 4, 3)"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+        "INSERT INTO source_state (source_id, user_id) VALUES (:s, :u)",
+        {"s": a["source_id"], "u": bob},
     )
 
 
-async def test_the_role_set_is_closed(session: AsyncSession) -> None:
-    """`role` says why a piece is on the page, so new values need a decision."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  page, row, col, col_span, row_span, block_key, role)"
-            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 'A1', 0, 0, 4, 3,"
-            "  'lead', 'sidebar')"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
-    )
-
-
-async def test_a_story_split_between_pages_is_two_rows(session: AsyncSession) -> None:
-    """A story that continues is one row per part (ADR-0013, TASK-DK0019).
-
-    The unique key includes `part`, because "one row per item" and "the row is
-    the placement" cannot both be true: the first says a story never continues.
-    """
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    first = await _insert_placement(
-        session,
-        edition_id=ids["edition_id"],
-        user_id=user_id,
-        version_id=ids["version_id"],
-        position=0,
-        part=1,
-        parts=2,
-        block_start=0,
-        block_end=2,
-    )
-    second = await _insert_placement(
-        session,
-        edition_id=ids["edition_id"],
-        user_id=user_id,
-        version_id=ids["version_id"],
-        position=1,
-        page="A2",
-        continued_from_page="A1",
-        block_start=3,
-        block_end=5,
-        part=2,
-        parts=2,
-    )
-    assert first is not None
-    assert second is not None
-
-
-async def test_the_same_part_twice_is_rejected(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _insert_placement(
-        session,
-        edition_id=ids["edition_id"],
-        user_id=user_id,
-        version_id=ids["version_id"],
-        position=0,
-        part=1,
-        parts=2,
-        block_start=0,
-        block_end=2,
-    )
-    await _expect_violation(
-        session,
-        text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  part, parts, block_start, block_end, block_key)"
-            " VALUES (:e, 'front', 1, :v, CAST(:r AS jsonb), :u, 1, 2, 0, 2, 'lead')"
-        ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
-    )
-
-
-async def test_one_part_in_two_blocks_is_the_teaser_and_its_story(
+async def test_item_versions_source_run_pointer_set_null_preserves_user(
     session: AsyncSession,
 ) -> None:
-    """A front-page teaser and the full story it points at are two placements of
-    one item, each part 1, in different blocks (docs/composition-engine.md)."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    first_row = await _insert_placement(
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    await session.execute(text("DELETE FROM source_runs WHERE id = :r"), {"r": ids["run_id"]})
+    row = await session.execute(
+        text("SELECT source_run_id, user_id FROM item_versions WHERE id = :v"),
+        {"v": ids["version_id"]},
+    )
+    run_id, owner = row.one()
+    assert run_id is None
+    assert owner == user
+
+
+async def test_cut_pointers_set_null_preserve_user_and_snapshots(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    cut_id = await _cut(
         session,
         edition_id=ids["edition_id"],
-        user_id=user_id,
+        user_id=user,
         version_id=ids["version_id"],
-        position=0,
-        block_key="rail",
-        part=1,
-        parts=1,
-        block_start=0,
-        block_end=0,
+        source_id=ids["source_id"],
     )
-    second_row = await _insert_placement(
+    await session.execute(text("DELETE FROM item_versions WHERE id = :v"), {"v": ids["version_id"]})
+    await session.execute(text("DELETE FROM items WHERE id = :i"), {"i": ids["item_id"]})
+    await session.execute(text("DELETE FROM sources WHERE id = :s"), {"s": ids["source_id"]})
+    row = await session.execute(
+        text(
+            "SELECT item_version_id, source_id, user_id, title_snapshot"
+            " FROM edition_cuts WHERE id = :c"
+        ),
+        {"c": cut_id},
+    )
+    version_id, source_id, owner, _ = row.one()
+    assert version_id is None and source_id is None
+    assert owner == user
+
+
+async def test_highlight_origin_set_null_keeps_mark(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    highlight_id = await session.scalar(
+        text(
+            "INSERT INTO item_highlights (user_id, item_version_id, block_index, start_offset,"
+            " end_offset, quote, origin_edition_id) VALUES (:u, :v, 0, 0, 1, 'x', :e) RETURNING id"
+        ),
+        {"u": user, "v": ids["version_id"], "e": ids["edition_id"]},
+    )
+    await session.execute(
+        text("DELETE FROM edition_items WHERE edition_id = :e"), {"e": ids["edition_id"]}
+    )
+    await session.execute(
+        text("DELETE FROM edition_cuts WHERE edition_id = :e"), {"e": ids["edition_id"]}
+    )
+    await session.execute(text("DELETE FROM editions WHERE id = :e"), {"e": ids["edition_id"]})
+    row = await session.execute(
+        text("SELECT origin_edition_id, user_id FROM item_highlights WHERE id = :h"),
+        {"h": highlight_id},
+    )
+    origin, owner = row.one()
+    assert origin is None and owner == user
+
+
+async def test_qualification_evidence_survives_edition_delete_and_dies_with_paper(
+    session: AsyncSession,
+) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    qualification_id = await session.scalar(
+        text(
+            "INSERT INTO qualifications (user_id, paper_id, source_id, item_id, item_version_id,"
+            " evidence_key, edition_id) VALUES (:u, :p, :s, :i, :v, 'ev', :e) RETURNING id"
+        ),
+        {
+            "u": user,
+            "p": ids["paper_id"],
+            "s": ids["source_id"],
+            "i": ids["item_id"],
+            "v": ids["version_id"],
+            "e": ids["edition_id"],
+        },
+    )
+    await session.execute(
+        text("DELETE FROM edition_items WHERE edition_id = :e"), {"e": ids["edition_id"]}
+    )
+    await session.execute(
+        text("DELETE FROM edition_cuts WHERE edition_id = :e"), {"e": ids["edition_id"]}
+    )
+    await session.execute(
+        text("DELETE FROM publication_requests WHERE edition_id = :e"), {"e": ids["edition_id"]}
+    )
+    await session.execute(text("DELETE FROM editions WHERE id = :e"), {"e": ids["edition_id"]})
+    row = await session.execute(
+        text("SELECT edition_id, user_id FROM qualifications WHERE id = :q"),
+        {"q": qualification_id},
+    )
+    edition_id, owner = row.one()
+    assert edition_id is None and owner == user
+    await session.execute(
+        text("DELETE FROM paper_sources WHERE paper_id = :p"), {"p": ids["paper_id"]}
+    )
+    await session.execute(
+        text("DELETE FROM paper_sections WHERE paper_id = :p"), {"p": ids["paper_id"]}
+    )
+    await session.execute(text("DELETE FROM papers WHERE id = :p"), {"p": ids["paper_id"]})
+    remaining = await session.scalar(
+        text("SELECT count(*) FROM qualifications WHERE id = :q"), {"q": qualification_id}
+    )
+    assert remaining == 0
+
+
+async def test_append_only_guards_deny_update_bulk_and_upsert(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    statements = [
+        "UPDATE editions SET number = number WHERE id = :e",
+        "UPDATE item_versions SET title = title WHERE id = :v",
+        "UPDATE edition_items SET position = position WHERE edition_id = :e",
+        "UPDATE edition_page_plans SET frame_id = frame_id WHERE edition_id = :e",
+        "UPDATE edition_plan_wire SET etag = etag WHERE edition_id = :e",
+        "UPDATE publication_requests SET request_key = request_key WHERE edition_id = :e",
+        "UPDATE qualifications SET evidence_key = evidence_key WHERE edition_id = :e",
+        "UPDATE qualification_matches SET rule_key = rule_key WHERE user_id = :u",
+    ]
+    await session.execute(
+        text(
+            "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+            " item_version_id, reasons)"
+            " VALUES (:e, :u, 'read', 0, :v, CAST(:r AS jsonb))"
+        ),
+        {"e": ids["edition_id"], "u": user, "v": ids["version_id"], "r": REASONS},
+    )
+    await _cut(session, edition_id=ids["edition_id"], user_id=user, version_id=ids["version_id"])
+    await session.execute(
+        text(
+            "INSERT INTO edition_page_plans (edition_id, user_id, frame_id, page_plan)"
+            " VALUES (:e, :u, 'a4', '{}'::jsonb)"
+        ),
+        {"e": ids["edition_id"], "u": user},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO edition_plan_wire (edition_id, user_id, frame_id, page_n, gzip, etag)"
+            " VALUES (:e, :u, 'a4', 0, 'x'::bytea, 't')"
+        ),
+        {"e": ids["edition_id"], "u": user},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO publication_requests (user_id, paper_id, request_key, edition_id)"
+            " VALUES (:u, :p, 'k', :e)"
+        ),
+        {"u": user, "p": ids["paper_id"], "e": ids["edition_id"]},
+    )
+    qid = await session.scalar(
+        text(
+            "INSERT INTO qualifications (user_id, paper_id, source_id, item_id, item_version_id,"
+            " evidence_key, edition_id) VALUES (:u, :p, :s, :i, :v, 'ev', :e) RETURNING id"
+        ),
+        {
+            "u": user,
+            "p": ids["paper_id"],
+            "s": ids["source_id"],
+            "i": ids["item_id"],
+            "v": ids["version_id"],
+            "e": ids["edition_id"],
+        },
+    )
+    await session.execute(
+        text(
+            "INSERT INTO qualification_matches (user_id, qualification_id, rule_key, reason)"
+            ' VALUES (:u, :q, \'r\', \'{"kind": "k", "code": "c", "params": {}}\'::jsonb)'
+        ),
+        {"u": user, "q": qid},
+    )
+    params = {
+        "e": ids["edition_id"],
+        "v": ids["version_id"],
+        "u": user,
+        "p": ids["paper_id"],
+        "s": ids["source_id"],
+        "i": ids["item_id"],
+        "r": ids["run_id"],
+    }
+    for statement in statements:
+        with pytest.raises(DBAPIError):
+            async with session.begin_nested():
+                await session.execute(text(statement), params)
+    with pytest.raises(SQLAlchemyError):
+        async with session.begin_nested():
+            await session.execute(
+                text(
+                    "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+                    " item_version_id, reasons) VALUES (:e, :u, 'read', 0, :v, CAST(:r AS jsonb))"
+                    " ON CONFLICT (edition_id, item_version_id) DO UPDATE SET position = 5"
+                ),
+                {"e": ids["edition_id"], "u": user, "v": ids["version_id"], "r": REASONS},
+            )
+    with pytest.raises(DBAPIError):
+        async with session.begin_nested():
+            await session.execute(
+                text(
+                    "UPDATE edition_items SET position = 9 FROM edition_items src"
+                    " WHERE edition_items.id = src.id AND edition_items.edition_id = :e"
+                ),
+                {"e": ids["edition_id"]},
+            )
+    with pytest.raises(DBAPIError):
+        async with session.begin_nested():
+            await session.execute(
+                text("UPDATE edition_cuts SET rundown_group = 'x' WHERE user_id = :u"), {"u": user}
+            )
+
+
+async def test_pointer_guard_allows_only_null_transition(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    cut_id = await _cut(
         session,
         edition_id=ids["edition_id"],
-        user_id=user_id,
+        user_id=user,
         version_id=ids["version_id"],
-        position=1,
-        page="B1",
-        block_key="latest",
-        part=1,
-        parts=1,
-        block_start=0,
-        block_end=2,
+        source_id=ids["source_id"],
     )
-    assert first_row is not None
-    assert second_row is not None
+    await session.execute(
+        text("UPDATE edition_cuts SET item_version_id = NULL WHERE id = :c"), {"c": cut_id}
+    )
+    await session.execute(
+        text("UPDATE edition_cuts SET source_id = NULL WHERE id = :c"), {"c": cut_id}
+    )
+    row = await session.execute(
+        text("SELECT item_version_id, source_id, user_id FROM edition_cuts WHERE id = :c"),
+        {"c": cut_id},
+    )
+    version_id, source_id, owner = row.one()
+    assert version_id is None and source_id is None and owner == user
+    with pytest.raises(DBAPIError):
+        async with session.begin_nested():
+            await session.execute(
+                text("UPDATE edition_cuts SET rundown_group = 'more' WHERE id = :c"), {"c": cut_id}
+            )
 
 
-async def test_a_split_part_must_name_its_blocks(session: AsyncSession) -> None:
-    """A part that cannot say which text it prints cannot be drawn."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
+async def test_reason_shapes_are_structured_objects(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    await assert_violation(
         session,
+        "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+        " item_version_id, reasons)"
+        ' VALUES (:e, :u, \'read\', 0, :v, \'[{"kind": "k", "code": "c"}]\'::jsonb)',
+        {"e": ids["edition_id"], "u": user, "v": ids["version_id"]},
+    )
+    qid = await session.scalar(
         text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  part, parts)"
-            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 1, 2)"
+            "INSERT INTO qualifications (user_id, paper_id, source_id, item_id, item_version_id,"
+            " evidence_key, edition_id) VALUES (:u, :p, :s, :i, :v, 'ev', :e) RETURNING id"
         ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+        {
+            "u": user,
+            "p": ids["paper_id"],
+            "s": ids["source_id"],
+            "i": ids["item_id"],
+            "v": ids["version_id"],
+            "e": ids["edition_id"],
+        },
+    )
+    await assert_violation(
+        session,
+        "INSERT INTO qualification_matches (user_id, qualification_id, rule_key, reason)"
+        ' VALUES (:u, :q, \'bad\', \'{"kind": "k", "params": {}}\'::jsonb)',
+        {"u": user, "q": qid},
     )
 
 
-async def test_a_block_range_cannot_run_backwards(session: AsyncSession) -> None:
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)
-    await _expect_violation(
-        session,
+async def test_updated_at_trigger_bumps_server_field(session: AsyncSession) -> None:
+    user = await make_user(session)
+    recipe_id = await session.scalar(
         text(
-            "INSERT INTO edition_items"
-            " (edition_id, section_key, position, item_version_id, reasons, user_id,"
-            "  block_start, block_end)"
-            " VALUES (:e, 'front', 0, :v, CAST(:r AS jsonb), :u, 4, 1)"
+            "INSERT INTO recipes (user_id, name, recipe, updated_at)"
+            " VALUES (:u, 'n', '{}'::jsonb, '2000-01-01T00:00:00Z') RETURNING id"
         ),
-        {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
+        {"u": user},
+    )
+    await session.execute(text("UPDATE recipes SET name = 'm' WHERE id = :r"), {"r": recipe_id})
+    updated = await session.scalar(
+        text("SELECT updated_at FROM recipes WHERE id = :r"), {"r": recipe_id}
+    )
+    assert updated.year >= 2024
+
+
+async def test_note_sources_require_exact_version(session: AsyncSession) -> None:
+    user = await make_user(session)
+    ids = await _seed(session, user)
+    note_id = await session.scalar(
+        text("INSERT INTO notes (user_id, title) VALUES (:u, 'N') RETURNING id"), {"u": user}
+    )
+    await assert_violation(
+        session,
+        "INSERT INTO note_sources (note_id, user_id, item_id, item_version_id)"
+        " VALUES (:n, :u, :i, NULL)",
+        {"n": note_id, "u": user, "i": ids["item_id"]},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO note_sources (note_id, user_id, item_id, item_version_id)"
+            " VALUES (:n, :u, :i, :v)"
+        ),
+        {"n": note_id, "u": user, "i": ids["item_id"], "v": ids["version_id"]},
     )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import RowMapping, distinct, func, select, tuple_
+from sqlalchemy import RowMapping, distinct, func, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import edition_cuts, edition_items, editions
@@ -42,14 +42,14 @@ class EditionListReadRepo:
                 editions.c.number,
                 editions.c.local_date,
                 editions.c.composed_at,
-                editions.c.status,
+                literal("ready").label("status"),
                 item_count.label("item_count"),
                 editions.c.cut_window_count,
                 editions.c.cut_seen_count,
                 cut_count.label("cut_count"),
             )
             .where(
-                editions.c.profile_id == profile_id,
+                editions.c.paper_id == profile_id,
                 editions.c.user_id == user_id,
             )
             .order_by(editions.c.composed_at.desc(), editions.c.id.desc())

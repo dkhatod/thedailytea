@@ -62,7 +62,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     They all start on `TEST_DATABASE_URL`, so without this one worker's writes
     land in another's rows: a wildcard `DELETE FROM users`, two whole-table
-    `UPDATE profiles` deadlocking, and `work_tick` claiming another worker's
+    `UPDATE papers` deadlocking, and `work_tick` claiming another worker's
     queued job. `db_server.provision_worker_database` names each failure and why
     a private database is the fix. Serial semantics are what it restores: a
     file's tests still run in order and see each other's leftovers, and nothing

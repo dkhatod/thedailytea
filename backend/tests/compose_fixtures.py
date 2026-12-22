@@ -65,7 +65,7 @@ async def seed_profile(
 ) -> uuid.UUID:
     row = await session.execute(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+            "INSERT INTO papers (user_id, name, schedule, next_compose_at)"
             " VALUES (:u, 'Test paper', CAST(:s AS jsonb), :n)"
             " RETURNING id"
         ),
@@ -111,7 +111,7 @@ async def link_source(
 ) -> None:
     await session.execute(
         text(
-            "INSERT INTO profile_sources (profile_id, source_id, alias, priority, muted, user_id)"
+            "INSERT INTO paper_sources (paper_id, source_id, alias, priority, muted, user_id)"
             " VALUES (:p, :s, :a, :pr, :m, :u)"
         ),
         {"p": profile_id, "s": source_id, "a": alias, "pr": priority, "m": muted, "u": user_id},

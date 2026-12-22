@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
+from app.services.account_erase import erase_owned_rows
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.fixtures_app import app_client
@@ -35,34 +36,13 @@ NOW = datetime(2026, 10, 18, 6, 0, tzinfo=UTC)
 _CREATED: list[uuid.UUID] = []
 
 
-# Routes commit, so the session's rollback cannot clear these rows. Delete each
-# owned table before its owner: a paper pins its sources, an edition pins its
-# items, and a read pins its edition.
-_SWEEP = (
-    "DELETE FROM item_reads WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_cuts WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_page_plans WHERE user_id = ANY(:ids)",
-    "DELETE FROM editions WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
-
-
 @pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
     async with app_client(database) as c:
         yield c
     await session.rollback()
     if _CREATED:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": _CREATED})
+        await erase_owned_rows(session, user_ids=list(_CREATED))
         _CREATED.clear()
     await session.commit()
 
@@ -109,8 +89,8 @@ async def make_source(
         if desk is not None or treatment is not None:
             await session.execute(
                 text(
-                    "UPDATE profile_sources SET desk = :d, treatment = :t"
-                    " WHERE user_id = :u AND profile_id = :p AND source_id = :s"
+                    "UPDATE paper_sources SET section_key = :d, treatment = :t"
+                    " WHERE user_id = :u AND paper_id = :p AND source_id = :s"
                 ),
                 {"d": desk, "t": treatment, "u": user_id, "p": paper_id, "s": source_id},
             )
@@ -123,8 +103,8 @@ async def read_link(
 ) -> dict[str, object] | None:
     row = await session.execute(
         text(
-            "SELECT desk, treatment, muted FROM profile_sources"
-            " WHERE user_id = :u AND profile_id = :p AND source_id = :s"
+            "SELECT section_key AS desk, treatment, muted FROM paper_sources"
+            " WHERE user_id = :u AND paper_id = :p AND source_id = :s"
         ),
         {"u": user_id, "p": paper_id, "s": source_id},
     )
@@ -156,18 +136,3 @@ async def compose_once(
         {"e": edition_id},
     )
     return edition_id, [row[0] for row in rows]
-
-
-async def follow_episodes(
-    session: AsyncSession, user_id: uuid.UUID, paper_id: uuid.UUID, source_id: uuid.UUID
-) -> list[tuple[str, bool]]:
-    """(episode id, is_open) per follow episode of one paper+source, in order."""
-    rows = await session.execute(
-        text(
-            "SELECT id, closed_at FROM follow_episodes"
-            " WHERE user_id = :u AND profile_id = :p AND source_id = :s"
-            " ORDER BY opened_at, id"
-        ),
-        {"u": user_id, "p": paper_id, "s": source_id},
-    )
-    return [(str(r[0]), r[1] is None) for r in rows]

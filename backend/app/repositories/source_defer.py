@@ -21,8 +21,8 @@ class SourceDeferRepository(BaseRepository):
         """Set (or clear, with `None`) this source's next-attempt time, scoped by owner."""
         result = await self._session.execute(
             text(
-                "INSERT INTO source_state (source_id, next_fetch_at)"
-                " SELECT s.id, :when FROM sources s"
+                "INSERT INTO source_state (source_id, user_id, next_fetch_at)"
+                " SELECT s.id, s.user_id, :when FROM sources s"
                 " WHERE s.id = :id AND s.user_id = :user_id"
                 " ON CONFLICT (source_id) DO UPDATE SET next_fetch_at = EXCLUDED.next_fetch_at"
             ),
@@ -69,7 +69,7 @@ class SourceDeferRepository(BaseRepository):
         rows = await self._session.execute(
             text(
                 "SELECT s.id, st.next_fetch_at FROM sources s"
-                " JOIN source_state st ON st.source_id = s.id"
+                " JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " WHERE s.user_id = :user_id AND st.next_fetch_at IS NOT NULL"
             ),
             {"user_id": self.user_id},

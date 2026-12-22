@@ -43,13 +43,11 @@ SPECS = (
     ErrorSpec("origin_mismatch", _C.FORBIDDEN, 403, False, "auth", "request origin is not allowed"),
     ErrorSpec("signup_closed", _C.FORBIDDEN, 403, False, "auth", "signup is closed"),
     ErrorSpec("username_taken", _C.CONFLICT, 409, False, "auth", "username is already taken"),
-    ErrorSpec("email_taken", _C.CONFLICT, 409, False, "auth", "email is already taken"),
     ErrorSpec("last_admin", _C.CONFLICT, 409, False, "auth", "cannot remove the last admin"),
     ErrorSpec(
         "password_policy", _C.VALIDATION, 422, False, "auth", "password does not meet policy"
     ),
     ErrorSpec("invalid_username", _C.VALIDATION, 422, False, "auth", "username is not valid"),
-    ErrorSpec("invalid_email", _C.VALIDATION, 422, False, "auth", "email is not valid"),
     ErrorSpec("invalid_timezone", _C.VALIDATION, 422, False, "auth", "timezone is not valid"),
     ErrorSpec(
         "invalid_state", _C.VALIDATION, 400, False, "connections", "connection state is not valid"

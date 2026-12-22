@@ -52,7 +52,7 @@ async def test_put_stores_days_and_time_and_recomputes_next_run(
         await s.execute(
             text(
                 "UPDATE users SET timezone = 'America/New_York'"
-                " WHERE id = (SELECT user_id FROM profiles WHERE id = :p)"
+                " WHERE id = (SELECT user_id FROM papers WHERE id = :p)"
             ),
             {"p": paper},
         )

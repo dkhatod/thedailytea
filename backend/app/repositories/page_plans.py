@@ -30,8 +30,8 @@ from app.repositories.base import BaseRepository
 
 _INSERT = text(
     "INSERT INTO edition_page_plans"
-    " (edition_id, frame_id, user_id, schema_version, page_plan)"
-    " VALUES (:edition_id, :frame_id, :user_id, :schema_version, CAST(:page_plan AS jsonb))"
+    " (edition_id, frame_id, user_id, page_plan)"
+    " VALUES (:edition_id, :frame_id, :user_id, CAST(:page_plan AS jsonb))"
 )
 
 _READ = text(
@@ -57,7 +57,6 @@ class EditionPagePlanRepo(BaseRepository):
                 "edition_id": edition_id,
                 "frame_id": frame_id,
                 "user_id": self.user_id,
-                "schema_version": plan["schema_version"],
                 "page_plan": _json(plan),
             }
             for frame_id, plan in plans.items()

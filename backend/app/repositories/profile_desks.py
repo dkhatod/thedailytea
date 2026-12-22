@@ -28,8 +28,8 @@ class ProfileDeskRepository(BaseRepository):
     async def list(self, profile_id: uuid.UUID) -> DeskChoices:
         rows = await self._session.execute(
             text(
-                "SELECT desk_id, room, hidden, position FROM profile_desks"
-                " WHERE profile_id = :p AND user_id = :u ORDER BY position NULLS LAST, desk_id"
+                "SELECT section_key AS desk_id, room, hidden, position FROM paper_sections"
+                " WHERE paper_id = :p AND user_id = :u ORDER BY position NULLS LAST, section_key"
             ),
             {"p": profile_id, "u": self.user_id},
         )
@@ -46,20 +46,20 @@ class ProfileDeskRepository(BaseRepository):
     async def replace(self, profile_id: uuid.UUID, choices: DeskChoices) -> None:
         """Make these the paper's only choices: one write, so the set is never half-saved."""
         owned = await self._session.execute(
-            text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u AND archived_at IS NULL"),
+            text("SELECT 1 FROM papers WHERE id = :p AND user_id = :u AND archived_at IS NULL"),
             {"p": profile_id, "u": self.user_id},
         )
         if owned.first() is None:
             raise NotFoundError("paper")
         await self._session.execute(
-            text("DELETE FROM profile_desks WHERE profile_id = :p AND user_id = :u"),
+            text("DELETE FROM paper_sections WHERE paper_id = :p AND user_id = :u"),
             {"p": profile_id, "u": self.user_id},
         )
         for choice in choices:
             await self._session.execute(
                 text(
-                    "INSERT INTO profile_desks"
-                    " (profile_id, user_id, desk_id, room, hidden, position)"
+                    "INSERT INTO paper_sections"
+                    " (paper_id, user_id, section_key, room, hidden, position)"
                     " VALUES (:p, :u, :d, :r, :h, :pos)"
                 ),
                 {

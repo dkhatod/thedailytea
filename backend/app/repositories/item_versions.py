@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import Select, select
 
 from app.core.item_versions import ItemVersion, ItemVersionNotFound
-from app.models.item_versions import item_versions
+from app.models import item_versions
 from app.repositories.base import BaseRepository
 
 _COLUMNS = (

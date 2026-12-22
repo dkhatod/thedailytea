@@ -15,12 +15,15 @@
 #   database makes failures ambiguous (migration collisions, workers claiming
 #   each other's jobs); see README.md, "Choosing a database".
 #
-#   SELF-HOSTERS. Run the whole stack:
+#   SELF-HOSTERS. Apply migrations explicitly, then run the whole stack:
 #
+#       docker compose --profile migrate run --rm migrate
 #       docker compose --profile app up -d
 #
-#   The app profile starts bundled Postgres. Migrations depend on its health,
-#   even when DATABASE_URL points to another database.
+#   The app profile starts bundled Postgres but never runs migrations; the
+#   migrate profile is an explicit one-shot operator step. Its Postgres
+#   dependency still waits for health even when DATABASE_URL points to another
+#   database.
 #
 # Docker-compatible runtimes (OrbStack, Colima, Podman) work unchanged. This
 # file uses no vendor-specific features.
@@ -55,9 +58,9 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      # `pg_isready` alone returns success during initdb, so `migrate` could
-      # start against a database that is not accepting queries yet. Checking
-      # the real database by name avoids that race.
+      # `pg_isready` alone returns success during initdb, so a dependent
+      # service could start against a database that is not accepting queries
+      # yet. Checking the real database by name avoids that race.
       test: >-
         pg_isready
         -U ${POSTGRES_USER:-dailytea}
@@ -66,12 +69,16 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
-    profiles: ["postgres", "app"]
+    profiles: ["postgres", "app", "migrate"]
 
   # ---------------------------------------------------------------------------
-  # Migrations. Runs once, before api and worker start (§13), guarded by a
-  # Postgres advisory lock so several containers starting at once are
-  # serialised.
+  # Migrations. Explicit one-shot operator step (§13), never started by the
+  # app profile:
+  #
+  #       docker compose --profile migrate run --rm migrate
+  #
+  # Run it before --profile app up and after an upgrade. Guarded by a
+  # Postgres advisory lock so several runs at once are serialised.
   #
   # Uses DATABASE_DIRECT_URL, never DATABASE_URL: a transaction-mode pooler
   # cannot hold a session-level advisory lock (§13), so running this against a
@@ -91,7 +98,7 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
-    profiles: ["app"]
+    profiles: ["migrate"]
 
   # ---------------------------------------------------------------------------
   # api and worker run the SAME image with different commands (§5).
@@ -139,21 +146,22 @@ services:
       - derived-picture-data:/var/lib/dailytea/derived-pictures
       - performance-data:/var/lib/dailytea/telemetry
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
     ports:
       # Internal only in production (§5): the browser talks to SvelteKit, never
       # to FastAPI. Exposed on loopback for local debugging; the reverse proxy
       # in a real deployment does not publish this at all.
       - "127.0.0.1:${API_PORT:-8000}:8000"
     healthcheck:
-      # Liveness only. /readyz additionally checks the database and migration
-      # state (§13) and is used by the boot smoke test in CI.
+      # Readiness, not just liveness: /readyz checks the database and that
+      # alembic_version matches a script head (§13). web and worker wait for
+      # this to pass, so a missing migration fails closed instead of racing.
       test: >-
         python -c
         "import urllib.request, sys;
         sys.exit(0 if urllib.request.urlopen(
-        'http://127.0.0.1:8000/healthz').status == 200 else 1)"
+        'http://127.0.0.1:8000/readyz').status == 200 else 1)"
       interval: 10s
       timeout: 5s
       retries: 5
@@ -187,8 +195,8 @@ services:
       - performance-data:/var/lib/dailytea/telemetry
       - derived-picture-data:/var/lib/dailytea/derived-pictures
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      api:
+        condition: service_healthy
     # The shared backend image has an API HTTP health check. The worker has no
     # HTTP listener; its heartbeat is checked from the admin ops page instead.
     healthcheck:

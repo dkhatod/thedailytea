@@ -12,7 +12,7 @@ runs the smallest proving check, asserts the *stated fallback* (not merely
     D3  shrunk ceiling  EDITION_PAGES_MAX=2
                         -> resolver probe live; in-pytest trio passes by fixture
                            pin (FINDING: env parameter inert under conftest strip)
-    D4  drifted DB      scratch DB stamped at head's parent revision
+    D4  drifted DB      scratch DB stamped at head's parent, else base
                         -> TestDatabaseDriftError fast, remedy names upgrade head
     D5  hung check      deliberately spinning python child
                         -> watchdog SIGUSR1s the process group; the child's
@@ -640,17 +640,17 @@ def d4(use_memguard: bool) -> None:
             raise AssertionError(f"refusing non-local server host={server.host}")
         url = server.set(database=scratch_name)
         head = ds.code_head()
-        old = ds._script_directory().get_revision(head).down_revision
-        if not isinstance(old, str):
-            raise AssertionError(f"head {head} has no single parent revision to stamp: {old!r}")
+        parent = ds._script_directory().get_revision(head).down_revision
+        old = parent if isinstance(parent, str) else None
+        old_label = old or "no Alembic revision"
         ds.create_database(server, scratch_name)
-        m = ds.migrate(url, "stamp", old)
+        m = ds.migrate(url, "stamp", old or "base")
         rev = ds.database_revision(url)
         asserts["scratch stamped at old revision"] = m.returncode == 0 and rev == old
         asserts["old != head"] = old != head
         notes.append(
             f"scratch={scratch_name} host={server.host}:{server.port} "
-            f"stamped={rev} head={head} (stamp only; no downgrade run)"
+            f"stamped={rev or 'base'} head={head} (stamp only; no downgrade run)"
         )
 
         g0 = time.monotonic()
@@ -663,7 +663,7 @@ def d4(use_memguard: bool) -> None:
         pw = server.password or ""
         asserts["guard raises TestDatabaseDriftError"] = guard_err == "TestDatabaseDriftError"
         asserts["guard fast (<10s)"] = guard_s < 10
-        asserts["message names old rev + head"] = old in msg and head in msg
+        asserts["message names old rev + head"] = old_label in msg and head in msg
         asserts["message names remedy: alembic upgrade head via $TEST_DATABASE_URL"] = (
             "upgrade head" in msg
             and 'DATABASE_URL="$TEST_DATABASE_URL"' in msg
@@ -717,7 +717,7 @@ def d4(use_memguard: bool) -> None:
     verdict = "PASS" if all(asserts.values()) else "FAIL"
     record(
         "D4",
-        "scratch DB stamped at head's parent revision; TEST_DATABASE_URL points at it",
+        "scratch DB stamped off head (parent, else base); TEST_DATABASE_URL points at it",
         verdict,
         time.monotonic() - t0,
         checks,

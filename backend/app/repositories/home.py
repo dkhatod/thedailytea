@@ -22,7 +22,7 @@ class HomeReadRepo(BaseRepository):
                 "  SELECT e.id, count(DISTINCT ei.item_version_id) AS item_count"
                 "  FROM editions e LEFT JOIN edition_items ei"
                 "   ON ei.edition_id = e.id AND ei.user_id = e.user_id"
-                "  WHERE e.profile_id = :p AND e.user_id = :u AND e.local_date = :d"
+                "  WHERE e.paper_id = :p AND e.user_id = :u AND e.local_date = :d"
                 "  GROUP BY e.id"
                 " ) c"
             ),
