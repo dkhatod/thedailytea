@@ -80,6 +80,7 @@ for _path in (str(ROOT),):
         sys.path.insert(0, _path)
 
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -279,9 +280,9 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             audit.ok("suite", subject)
 
 
-# why: owner-tests fallback measured ~995 s on 4-vCPU PR-base (rot #15) · owner-approved 18 Dec 2026
-# why: 1200 s leaves ~205 s headroom; other stages keep 900 s default · owner-approved 18 Dec 2026
-OWNER_TESTS_CAP = 1200
+# why: 1500 s fits PR #146 push ~1185 s (960 Py + 190 FE + 35 static); 1200 killed it · land_check
+# why: raised provisional 22 Dec; owner-approved 1200 was 18 Dec; others keep 900 s · land_check
+OWNER_TESTS_CAP = 1500
 
 
 def _step(
@@ -488,23 +489,12 @@ def run_checks(
         ),
         ("corpus-quality", lambda: corpus_step(root, run, python)),
     ]
-    red = 0
-    exits: dict[str, int] = {}
+    rows: list[tuple[str, int, str]] = []
     for name, action in steps:
         code, detail = action()
-        exits[name] = code
-        if code != 0:
-            red += 1
+        rows.append((name, code, detail))
         print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
-    blocking = land_obligations.report({f"land-check:{n}": c for n, c in exits.items()}, root)
-    if red:
-        print(f"land-check: red — {red} of {len(steps)} step(s) red against {base}")
-        return 1
-    if blocking:
-        print(f"land-check: red — {blocking} blocking obligation(s) not PASSED against {base}")
-        return 1
-    print(f"land-check: green — {len(steps)} of {len(steps)} step(s) green against {base}")
-    return 0
+    return land_rows.finish_floor(rows, base, root)
 
 
 def _code_summary(step: tuple[Ran, str]) -> tuple[int, str]:

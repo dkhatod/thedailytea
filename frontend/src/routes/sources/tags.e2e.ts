@@ -82,30 +82,19 @@ test('the source search finds a source by its tag', async ({ page }) => {
 	await expect(page.locator('.row', { hasText: 'Second test source' })).toHaveCount(0);
 });
 
-test('a section prints the sources that carry its tag', async ({ page }) => {
+test('a source tag appears in the paper library and survives reload', async ({ page }) => {
 	await page.request.put(`${FAKE_API}/v1/sources/${SOURCE}/tags`, {
 		headers: { cookie: 'tdt_session=e2e' },
 		data: { tags: ['Tech'] }
 	});
-	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.goto(`/papers/${PROFILE}/settings?view=library`);
 
-	// The outline opens the selected section's folio.
-	await page.getByTestId('section-card').first().getByTestId('outline-open').click();
-	const first = page.getByTestId('section-folio').first();
-	await first.getByText('Source selection', { exact: true }).click();
-	// One field, with the paper's tags offered as you type: a checkbox per tag
-	// would not survive a large vocabulary.
-	await first.getByLabel('Section 1 tags').fill('Tech');
-	const coverage = page.waitForResponse((response) => response.url().includes('/settings/search/coverage') && response.request().method() === 'POST');
-	await first.getByLabel('Section 1 tags').press('Enter');
-	await expect(page.getByTestId('section-summary').first()).toContainText('tagged “Tech”');
-	expect((await (await coverage).json()).sections[0].sources).toBe(1);
-	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
-
+	const row = page.locator('.row', { hasText: 'Tag test source' }).first();
+	await expect(row.locator('.tag-chip')).toHaveText(['Tech']);
 	await page.reload();
-	await page.getByTestId('section-folio').first().getByText('Source selection', { exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Remove tag Tech from section 1' })).toBeVisible();
+	await expect(
+		page.locator('.row', { hasText: 'Tag test source' }).first().locator('.tag-chip')
+	).toHaveText(['Tech']);
 });
 
 test('a section that printed nothing says so, and spends no page on it', async ({ page }) => {

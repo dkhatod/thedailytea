@@ -568,8 +568,40 @@ def _summary(kind: str, ran: Ran) -> str:
         "tip-audit": r"^tip-audit: ",
     }
     found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
-    picked = found[-1] if found else (lines[-1] if lines else "no output")
+    refusal = [line for line in found if line.startswith("verify-changed: exit 2 — NOT MEASURED")]
+    picked = (
+        refusal[-1] if refusal else (found[-1] if found else (lines[-1] if lines else "no output"))
+    )
     return picked[:160]
+
+
+def finish_floor(rows: Sequence[tuple[str, int, str]], base: str, root: Path) -> int:
+    """Print the floor's verdict from its (name, exit, detail) rows; NOT MEASURED is named.
+
+    A stage that ran no measurement on purpose (the absent private corpus in CI) still returns 0,
+    but the closing line says how many steps were measured and names the omitted one instead of
+    calling every step green. A red or blocking obligation still exits 1.
+    """
+    import land_obligations  # pyrefly: ignore[missing-import] - a sibling script
+
+    exits = {name: code for name, code, _detail in rows}
+    red = sum(1 for _name, code, _detail in rows if code != 0)
+    blocking = land_obligations.report({f"land-check:{n}": c for n, c in exits.items()}, root)
+    if red:
+        print(f"land-check: red — {red} of {len(rows)} step(s) red against {base}")
+        return 1
+    if blocking:
+        print(f"land-check: red — {blocking} blocking obligation(s) not PASSED against {base}")
+        return 1
+    unmeasured = [name for name, code, detail in rows if code == 0 and "NOT MEASURED" in detail]
+    if unmeasured:
+        print(
+            f"land-check: measured green — {len(rows) - len(unmeasured)} of {len(rows)}"
+            f" step(s); NOT MEASURED: {', '.join(unmeasured)} against {base}"
+        )
+    else:
+        print(f"land-check: green — {len(rows)} of {len(rows)} step(s) green against {base}")
+    return 0
 
 
 def published_run_id(path: Path) -> str | None:

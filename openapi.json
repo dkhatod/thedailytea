@@ -5954,7 +5954,7 @@
           "onboarding"
         ],
         "summary": "Get Onboarding Catalog",
-        "description": "The starter catalog: suggestions for the add field, not a requirement.\n\nStatic (a curated list, no database), so it answers even before the worker\nhas written the plugin catalog. The loaded plugins are `GET /v1/plugins`.",
+        "description": "The starter catalog: suggestions for the add field, not a requirement.",
         "operationId": "get_onboarding_catalog_v1_onboarding_catalog_get",
         "parameters": [
           {
@@ -10002,6 +10002,103 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/home": {
+      "get": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Get Home",
+        "operationId": "get_home_v1_profiles__profile_id__home_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeObservationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/desks": {
       "get": {
         "tags": [
@@ -11132,6 +11229,11 @@
             "type": "integer",
             "title": "Number"
           },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date"
+          },
           "composed_at": {
             "type": "string",
             "format": "date-time",
@@ -11258,6 +11360,7 @@
           "id",
           "profile_id",
           "number",
+          "local_date",
           "composed_at",
           "status",
           "frozen_layout",
@@ -11741,6 +11844,11 @@
             "type": "integer",
             "title": "Number"
           },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date"
+          },
           "composed_at": {
             "type": "string",
             "format": "date-time",
@@ -11904,6 +12012,7 @@
           "id",
           "profile_id",
           "number",
+          "local_date",
           "composed_at",
           "status",
           "frozen_layout",
@@ -11926,6 +12035,11 @@
           "number": {
             "type": "integer",
             "title": "Number"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date"
           },
           "composed_at": {
             "type": "string",
@@ -11957,6 +12071,7 @@
         "required": [
           "id",
           "number",
+          "local_date",
           "composed_at",
           "status",
           "item_count",
@@ -12435,6 +12550,44 @@
         },
         "type": "object",
         "title": "HighlightPatch"
+      },
+      "HomeObservationResponse": {
+        "properties": {
+          "paper": {
+            "$ref": "#/components/schemas/PaperOut"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperStatusOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paper",
+          "latest",
+          "counts",
+          "status"
+        ],
+        "title": "HomeObservationResponse"
       },
       "Index": {
         "type": "integer",
@@ -13743,12 +13896,43 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "timezone",
+          "as_of",
+          "today"
         ],
         "title": "PaperOut"
       },
@@ -13850,6 +14034,11 @@
       },
       "PaperStatusOut": {
         "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
           "status": {
             "anyOf": [
               {
@@ -13870,6 +14059,7 @@
         },
         "type": "object",
         "required": [
+          "as_of",
           "status",
           "notes"
         ],
@@ -15625,6 +15815,24 @@
         ],
         "title": "StatusReason",
         "description": "A structured reason (docs/composition-engine.md); the UI owns the sentence."
+      },
+      "TodayCounts": {
+        "properties": {
+          "fresh": {
+            "type": "integer",
+            "title": "Fresh"
+          },
+          "quiet": {
+            "type": "integer",
+            "title": "Quiet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fresh",
+          "quiet"
+        ],
+        "title": "TodayCounts"
       },
       "UpdateSettingsRequest": {
         "properties": {

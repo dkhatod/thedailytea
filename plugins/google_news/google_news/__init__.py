@@ -32,13 +32,13 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from html.parser import HTMLParser
 from urllib.parse import quote, urlsplit
 
-from app.plugins.feedparse import http_failure
+from app.plugins.feedparse import http_failure, language_tag
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
-SITE = "https://news.google.com"
+from .related import SITE, Related, outlet_name, related_coverage
+
 TOPICS = (
     "WORLD",
     "NATION",
@@ -122,13 +122,6 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
 
 
 @dataclass(frozen=True)
-class Related:
-    headline: str
-    outlet: str
-    url: str
-
-
-@dataclass(frozen=True)
 class Story:
     guid: str
     headline: str
@@ -137,6 +130,8 @@ class Story:
     outlet_url: str | None
     published: datetime | None
     related: tuple[Related, ...]
+    position: int
+    language: str
 
 
 def parse_news(document: bytes) -> list[Story] | TypedFailure:
@@ -150,15 +145,16 @@ def parse_news(document: bytes) -> list[Story] | TypedFailure:
     channel = root.find("channel")
     if root.tag != "rss" or channel is None:
         return TypedFailure("parse_error", "google news feed is not RSS")
+    language = _text(channel.find("language"))
     stories = []
-    for node in channel.findall("item"):
-        story = _story(node)
+    for position, node in enumerate(channel.findall("item"), start=1):
+        story = _story(node, position=position, language=language)
         if story is not None:
             stories.append(story)
     return stories
 
 
-def _story(node: ET.Element) -> Story | None:
+def _story(node: ET.Element, *, position: int, language: str) -> Story | None:
     guid = _text(node.find("guid"))
     url = _text(node.find("link"))
     title = _text(node.find("title"))
@@ -187,49 +183,9 @@ def _story(node: ET.Element) -> Story | None:
         outlet_url=outlet_url,
         published=_rfc822(_text(node.find("pubDate"))),
         related=related,
+        position=position,
+        language=language,
     )
-
-
-class _Coverage(HTMLParser):
-    """`<li><a href>headline</a> <font>outlet</font></li>` entries, in order."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.entries: list[Related] = []
-        self._href = ""
-        self._parts: dict[str, list[str]] = {}
-        self._field: str | None = None
-        self._in_li = False
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "li":
-            self._in_li, self._href, self._parts = True, "", {"a": [], "font": []}
-        elif self._in_li and tag in ("a", "font"):
-            self._field = tag
-            if tag == "a":
-                self._href = dict(attrs).get("href") or ""
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in ("a", "font"):
-            self._field = None
-        elif tag == "li" and self._in_li:
-            self._in_li = False
-            headline = " ".join("".join(self._parts["a"]).split())
-            outlet = outlet_name(" ".join("".join(self._parts["font"]).split()))
-            if headline and self._href.startswith(f"{SITE}/"):
-                self.entries.append(Related(headline=headline, outlet=outlet, url=self._href))
-
-    def handle_data(self, data: str) -> None:
-        if self._in_li and self._field is not None:
-            self._parts[self._field].append(data)
-
-
-def related_coverage(description: str) -> list[Related]:
-    """The cluster a description lists; empty for a single story."""
-    parser = _Coverage()
-    parser.feed(description)
-    parser.close()
-    return parser.entries
 
 
 # --- The item ------------------------------------------------------------------
@@ -281,7 +237,10 @@ def story_item(story: Story, config: Config) -> Item:
         payload["topics"] = [match["search"]]
     outlets = list(dict.fromkeys([story.outlet, *others] if story.outlet else others))
     if outlets:
-        payload["coverage"] = {"outlets": outlets}
+        payload["coverage"] = {"outlets": outlets, "position": story.position}
+    tag = language_tag(story.language)
+    if tag is not None:
+        payload["language"] = tag
     if story.published is not None:
         payload["published_at"] = story.published.isoformat()
     return Item(
@@ -293,15 +252,6 @@ def story_item(story: Story, config: Config) -> Item:
         published_at=story.published,
         payload=payload,
     )
-
-
-def outlet_name(raw: str) -> str:
-    """An outlet's name; a few outlets give their address instead
-    (`https://unpublished.ca/`), which prints as its site, `unpublished.ca`."""
-    if raw.startswith(("http://", "https://")):
-        host = urlsplit(raw).hostname or ""
-        return host.removeprefix("www.")
-    return raw
 
 
 def _and(names: list[str]) -> str:

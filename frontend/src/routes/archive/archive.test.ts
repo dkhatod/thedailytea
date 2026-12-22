@@ -8,7 +8,7 @@ vi.mock("../../lib/server/api", () => ({
 	apiFetch: api,
 	messageFor: () => "Unavailable",
 }));
-const paper = { id: "paper/a", name: "My Tea", schedule_rrule: null };
+const paper = { id: "paper/a", name: "My Tea", timezone: "UTC", as_of: "2026-10-26T12:00:00Z", today: "2026-10-26" };
 const edition = {
 	id: "edition",
 	number: 7,

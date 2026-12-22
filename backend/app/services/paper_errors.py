@@ -1,4 +1,4 @@
-"""Typed paper settings errors."""
+"""Typed paper settings and creation errors."""
 
 from __future__ import annotations
 
@@ -18,3 +18,13 @@ class InvalidDeskChoiceError(AppError):
 class SettingsCursorError(AppError):
     code = "validation_error"
     http_status = 422
+
+
+class PaperCreateError(AppError):
+    """A paper could not be created; `code` names why (limit, name)."""
+
+    http_status = 422
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code

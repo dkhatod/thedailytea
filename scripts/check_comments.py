@@ -123,7 +123,16 @@ PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".ts", ".js", ".mjs", ".svelte")
 
 SKIP_DIRS = frozenset(
-    {".git", "node_modules", ".venv", "__pycache__", "harness-local", ".svelte-kit", "dist"}
+    {
+        ".git",
+        "node_modules",
+        ".venv",
+        "__pycache__",
+        "harness-local",
+        ".svelte-kit",
+        "dist",
+        "build",
+    }
 ) | frozenset({"generated", "vendor"})
 GENERATED_HEADER = re.compile(
     r"(?i)(?<!\w)(?:auto-generated|generated\s+by|@generated|do\s+not\s+edit)\b"

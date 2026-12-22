@@ -21,7 +21,7 @@ from app.core.errors import AppError
 from app.http_caching import etag_body
 from app.platform.errors import PROBLEM_JSON
 from app.schemas.edition_lookup import EditionLookupResponse
-from app.schemas.editions import EditionSummary
+from app.schemas.edition_summary import EditionSummary
 from app.services.edition_lookup import edition_by_number
 
 router = APIRouter(tags=["editions"], dependencies=[Depends(require_same_origin)])
@@ -54,16 +54,7 @@ class NotFoundError(AppError):
 
 
 def _summary(row: dict[str, Any]) -> EditionSummary:
-    return EditionSummary(
-        id=str(row["id"]),
-        number=int(row["number"]),
-        composed_at=row["composed_at"],
-        status=str(row["status"]),
-        item_count=int(row["item_count"]),
-        cut_window_count=int(row["cut_window_count"]),
-        cut_seen_count=int(row["cut_seen_count"]),
-        cut_count=int(row["cut_count"]),
-    )
+    return EditionSummary.from_row(row)
 
 
 @router.get(

@@ -9,7 +9,7 @@ from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _EDITION = text(
-    "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
+    "SELECT e.id, e.profile_id, e.number, e.local_date, e.composed_at, e.status, e.frozen_layout,"
     " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
     " e.geometry, e.type_spec, e.composer_version, e.notes,"
     " COALESCE((SELECT c.generation FROM read_clearings c"

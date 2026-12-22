@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.paper_settings_search import PaperSettingsSearchRepository, SourceChoice
 from app.repositories.profiles import ProfileRepository
-from app.services.sources import RESERVED_TAGS
+from app.services.source_channels import RESERVED_TAGS
 
 
 @dataclass(frozen=True)

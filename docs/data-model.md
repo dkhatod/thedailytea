@@ -16,8 +16,11 @@ verified: 2026-12-21
 > The concrete DDL and the ER diagram live in `docs/schema.md`.
 > End-to-end interaction sequences live in `docs/user-flows.md`.
 
-UUID primary keys, `timestamptz` in UTC. A paper's local date is derived from
-the owner's timezone when composed.
+UUID primary keys, `timestamptz` in UTC. Every press decision reads one injected
+UTC instant from `app.services.clock`; `editions.local_date` is the paper-local
+calendar date of the intended schedule slot (schedule/catch-up) or of the compose
+instant (manual), never a browser or UTC date. A malformed stored paper zone is
+typed unavailable, never silently UTC.
 
 For proposed changes rather than current guarantees, see the [target architecture](postgres-architecture.md) and [implementation brief](postgres-implementation-brief.md).
 
@@ -148,7 +151,8 @@ paper composes on the curated engine, which reads no per-paper engine flag.
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
-  version and never updates a row. A paywalled item type's payload carries its
+  version and never updates a row. The allowlist and its hash version live in
+  docs/plugins.md §3.5. A paywalled item type's payload carries its
   classification under `paywall` (docs/plugins.md §3.2). A version's payload also
   carries each picture's measured facts (`picture_facts`, ADR-0094): a picture
   that states a subject, and a cut-out offer whose `url` is a reference to a stored
@@ -192,6 +196,32 @@ paper composes on the curated engine, which reads no per-paper engine flag.
   empty objects. `edition_items` gets one row per printed item, with **no placement
   columns**: `item_reads` and the article reader join it, and a row without a page
   is not a placement (ADR-0089 §5).
+
+- **The press clock and edition calendar.** One `Clock` port
+  (`backend/app/services/clock.py`) supplies the captured UTC instant per API
+  request, worker tick and transaction; `create_app(clock=...)` and
+  `work_tick(now=...)` are the only test seams and production reads no clock
+  header, query, cookie or body. Both `editions` and `item_versions` remain
+  append-only; the API exposes stored `EditionSummary.local_date` and
+  `EditionDetailResponse.local_date`, and paper read shapes carry the schedule
+  snapshot `timezone`, observation `as_of` and paper-local `today`
+  (`PaperOut`), with `PaperStatusOut.as_of` under the same captured instant.
+  `GET /v1/profiles/{id}/home` returns paper, latest edition, bounded stored-date
+  counts and status at one `as_of` (`HomeObservationResponse`). Scheduled and
+  catch-up editions use the intended slot's paper-local day; manual editions use
+  the paper-local compose day, while `composed_at` and `trigger` stay the real
+  print facts. Retry with the same publication key returns the prior edition
+  unchanged.
+- **Scheduler policy and zone edits.** `app.core.scheduler_policy` owns the
+  configurable lead (default 15 minutes), grace floor (default 5 minutes; grace is
+  `max(lead, floor)`), exact on-time boundary and strict-after next slot: one
+  ingest+compose pair per slot, one catch-up across downtime, no backfill, and a
+  manual compose never moves `next_compose_at`. An account timezone change updates
+  future paper schedule snapshots and next slots in one transaction: published
+  editions stand, claimed/running scheduled pairs finish pinned to their old slot
+  and captured zone, wholly pending future scheduled pairs are superseded whole,
+  manual jobs are untouched, and an unprovable pair refuses the edit with typed
+  `pending_job_conflict` (409).
 - **Only the current curated edition is readable; the rest are deleted.** Migration
   0043 (ADR-0088 am.38) deletes every stored edition whose `composer_version` is
   not `curated/<SCHEMA_VERSION>` — legacy rows and older curated ones alike — with

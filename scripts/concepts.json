@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1192,
-  "inline": 1549,
-  "total": 2741
+  "shared": 1217,
+  "inline": 1565,
+  "total": 2782
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 40,
+   "consumers": 42,
    "lines": 31
   },
   {
@@ -24,8 +24,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 40,
-   "lines": 283
+   "consumers": 42,
+   "lines": 280
   },
   {
    "name": "create_app",
@@ -34,8 +34,8 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 19,
-   "lines": 83
+   "consumers": 21,
+   "lines": 84
   },
   {
    "name": "work_tick",
@@ -44,8 +44,8 @@
    "symbol": "work_tick",
    "area": "backend",
    "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
-   "consumers": 14,
-   "lines": 128
+   "consumers": 16,
+   "lines": 129
   },
   {
    "name": "load_settings",
@@ -75,7 +75,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 6,
-   "lines": 148
+   "lines": 151
   },
   {
    "name": "to_sync_url",
@@ -84,7 +84,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 5,
+   "consumers": 6,
    "lines": 6
   },
   {
@@ -334,7 +334,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 28,
+   "consumers": 31,
    "lines": 5
   },
   {
@@ -344,7 +344,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 28,
+   "consumers": 31,
    "lines": 27
   },
   {
@@ -354,7 +354,7 @@
    "symbol": "current_user",
    "area": "backend/api",
    "purpose": "The user behind the `tdt_session` cookie, or 401.",
-   "consumers": 15,
+   "consumers": 19,
    "lines": 19
   },
   {
@@ -374,7 +374,7 @@
    "symbol": "get_settings",
    "area": "backend/api",
    "purpose": "",
-   "consumers": 6,
+   "consumers": 7,
    "lines": 2
   },
   {
@@ -414,7 +414,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 31,
+   "consumers": 32,
    "lines": 5
   },
   {
@@ -424,7 +424,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 24,
+   "consumers": 28,
    "lines": 13
   },
   {
@@ -444,7 +444,7 @@
    "symbol": "measure",
    "area": "backend/core",
    "purpose": "The picture's measurements, or `None` for bytes that are not a picture Pillow reads.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 48
   },
   {
@@ -456,6 +456,26 @@
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
    "consumers": 9,
    "lines": 23
+  },
+  {
+   "name": "SchedulerPolicy",
+   "kind": "class",
+   "path": "backend/app/core/scheduler_policy.py",
+   "symbol": "SchedulerPolicy",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 9,
+   "lines": 24
+  },
+  {
+   "name": "compute_next_compose_at",
+   "kind": "function",
+   "path": "backend/app/core/schedule.py",
+   "symbol": "compute_next_compose_at",
+   "area": "backend/core",
+   "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
+   "consumers": 8,
+   "lines": 13
   },
   {
    "name": "decrypt_secrets",
@@ -478,14 +498,14 @@
    "lines": 3
   },
   {
-   "name": "compute_next_compose_at",
+   "name": "decode_rgb",
    "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "compute_next_compose_at",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_rgb",
    "area": "backend/core",
-   "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
+   "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
    "consumers": 6,
-   "lines": 13
+   "lines": 7
   },
   {
    "name": "InvalidCredentialsError",
@@ -538,6 +558,26 @@
    "lines": 6
   },
   {
+   "name": "content_hash",
+   "kind": "function",
+   "path": "backend/app/core/ingest_versions.py",
+   "symbol": "content_hash",
+   "area": "backend/core",
+   "purpose": "Hash the declared stable fields of a normalized payload.",
+   "consumers": 5,
+   "lines": 19
+  },
+  {
+   "name": "dedupe_key",
+   "kind": "function",
+   "path": "backend/app/core/job_keys.py",
+   "symbol": "dedupe_key",
+   "area": "backend/core",
+   "purpose": "One reader's job for one paper's slot.",
+   "consumers": 5,
+   "lines": 8
+  },
+  {
    "name": "encrypt_secrets",
    "kind": "function",
    "path": "backend/app/core/source_secrets.py",
@@ -546,6 +586,16 @@
    "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
    "consumers": 5,
    "lines": 5
+  },
+  {
+   "name": "should_insert_version",
+   "kind": "function",
+   "path": "backend/app/core/ingest_versions.py",
+   "symbol": "should_insert_version",
+   "area": "backend/core",
+   "purpose": "True when this fetch's content differs from the latest stored version.",
+   "consumers": 5,
+   "lines": 9
   },
   {
    "name": "Highlight",
@@ -598,24 +648,24 @@
    "lines": 27
   },
   {
-   "name": "content_hash",
+   "name": "default_schedule",
    "kind": "function",
-   "path": "backend/app/core/ingest_versions.py",
-   "symbol": "content_hash",
+   "path": "backend/app/core/papers.py",
+   "symbol": "default_schedule",
    "area": "backend/core",
-   "purpose": "Hash the declared stable fields of a normalized payload.",
+   "purpose": "The default paper's schedule, in the owner's IANA timezone.",
    "consumers": 4,
-   "lines": 10
+   "lines": 7
   },
   {
-   "name": "dedupe_key",
+   "name": "next_slot",
    "kind": "function",
-   "path": "backend/app/core/job_keys.py",
-   "symbol": "dedupe_key",
+   "path": "backend/app/core/schedule.py",
+   "symbol": "next_slot",
    "area": "backend/core",
-   "purpose": "One reader's job for one paper's slot.",
+   "purpose": "The first slot strictly after `now`, in UTC.",
    "consumers": 4,
-   "lines": 8
+   "lines": 13
   },
   {
    "name": "normalize_username",
@@ -666,6 +716,16 @@
    "purpose": "One figure in the picture: its own box and its share of the frame.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "ImageDecodeError",
+   "kind": "class",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "ImageDecodeError",
+   "area": "backend/core",
+   "purpose": "Bytes the pipeline refuses: not an allowlisted picture, a bomb, or a broken file.",
+   "consumers": 3,
+   "lines": 2
   },
   {
    "name": "InvalidUsernameError",
@@ -818,14 +878,14 @@
    "lines": 29
   },
   {
-   "name": "default_schedule",
+   "name": "decode_image",
    "kind": "function",
-   "path": "backend/app/core/papers.py",
-   "symbol": "default_schedule",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_image",
    "area": "backend/core",
-   "purpose": "The default paper's schedule, in the owner's IANA timezone.",
+   "purpose": "Open `body` under the allowlist, raising a decompression-bomb warning as an error.",
    "consumers": 3,
-   "lines": 7
+   "lines": 19
   },
   {
    "name": "ensure_provider",
@@ -848,14 +908,24 @@
    "lines": 19
   },
   {
-   "name": "next_slot",
+   "name": "parse_schedule",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
-   "symbol": "next_slot",
+   "symbol": "parse_schedule",
    "area": "backend/core",
-   "purpose": "The first slot strictly after `now`, in UTC.",
+   "purpose": "A stored schedule, validated.",
    "consumers": 3,
-   "lines": 13
+   "lines": 9
+  },
+  {
+   "name": "parse_timezone",
+   "kind": "function",
+   "path": "backend/app/core/schedule.py",
+   "symbol": "parse_timezone",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 7
   },
   {
    "name": "resolve_timezone",
@@ -868,16 +938,6 @@
    "lines": 10
   },
   {
-   "name": "should_insert_version",
-   "kind": "function",
-   "path": "backend/app/core/ingest_versions.py",
-   "symbol": "should_insert_version",
-   "area": "backend/core",
-   "purpose": "True when this fetch's content differs from the latest stored version.",
-   "consumers": 3,
-   "lines": 9
-  },
-  {
    "name": "size_of",
    "kind": "function",
    "path": "backend/app/core/image_size.py",
@@ -886,6 +946,16 @@
    "purpose": "The picture's `(width, height)` in pixels, or `None` when the header states none.",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "subject_of",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "subject_of",
+   "area": "backend/core",
+   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
+   "consumers": 3,
+   "lines": 46
   },
   {
    "name": "validate_password",
@@ -1025,7 +1095,7 @@
    "area": "backend/core",
    "purpose": "",
    "consumers": 2,
-   "lines": 6
+   "lines": 7
   },
   {
    "name": "Quality",
@@ -1036,6 +1106,16 @@
    "purpose": "What one picture states about itself, all measured from its own pixels.",
    "consumers": 2,
    "lines": 33
+  },
+  {
+   "name": "Schedule",
+   "kind": "class",
+   "path": "backend/app/core/schedule.py",
+   "symbol": "Schedule",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "Tally",
@@ -1066,6 +1146,16 @@
    "purpose": "The new `(config, secrets)` after an edit, or `InvalidSettingsError`.",
    "consumers": 2,
    "lines": 43
+  },
+  {
+   "name": "boxes_in",
+   "kind": "function",
+   "path": "backend/app/core/picture_text.py",
+   "symbol": "boxes_in",
+   "area": "backend/core",
+   "purpose": "The same boxes for a file's own bytes, for a caller that is not holding a decode.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "boxes_of",
@@ -1195,7 +1285,7 @@
    "area": "backend/core",
    "purpose": "The one status to show, or `None` when the paper is on track.",
    "consumers": 2,
-   "lines": 26
+   "lines": 27
   },
   {
    "name": "parse_event_time",
@@ -1206,26 +1296,6 @@
    "purpose": "The item's own time, when its type declares one and the payload has it.",
    "consumers": 2,
    "lines": 17
-  },
-  {
-   "name": "parse_schedule",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "parse_schedule",
-   "area": "backend/core",
-   "purpose": "A stored schedule, validated.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
-   "name": "parse_timezone",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "parse_timezone",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
   },
   {
    "name": "printable",
@@ -1266,16 +1336,6 @@
    "purpose": "The Spotify page the browser is sent to.",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "subject_of",
-   "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "subject_of",
-   "area": "backend/core",
-   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
-   "consumers": 2,
-   "lines": 48
   },
   {
    "name": "text_boxes",
@@ -1334,7 +1394,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 224,
+   "consumers": 225,
    "lines": 310
   },
   {
@@ -8554,7 +8614,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 27,
+   "consumers": 30,
    "lines": 74
   },
   {
@@ -8614,8 +8674,8 @@
    "symbol": "parse_feed",
    "area": "backend/plugins",
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 8,
-   "lines": 51
+   "consumers": 9,
+   "lines": 65
   },
   {
    "name": "ScrapeRecipe",
@@ -8645,7 +8705,7 @@
    "area": "backend/plugins",
    "purpose": "The article, not the page around it: ads, nav and subscribe appeals go.",
    "consumers": 5,
-   "lines": 84
+   "lines": 81
   },
   {
    "name": "recipe_from_config",
@@ -8724,7 +8784,7 @@
    "symbol": "BaseRepository",
    "area": "backend/repositories",
    "purpose": "Parent of every user-scoped repository.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 41
   },
   {
@@ -8744,7 +8804,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 478
   },
   {
@@ -8758,16 +8818,6 @@
    "lines": 10
   },
   {
-   "name": "EditionReadRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/editions.py",
-   "symbol": "EditionReadRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 177
-  },
-  {
    "name": "EditionPagePlanRepo",
    "kind": "class",
    "path": "backend/app/repositories/page_plans.py",
@@ -8778,13 +8828,23 @@
    "lines": 33
   },
   {
+   "name": "EditionReadRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/editions.py",
+   "symbol": "EditionReadRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 131
+  },
+  {
    "name": "ProfileRepository",
    "kind": "class",
    "path": "backend/app/repositories/profiles.py",
    "symbol": "ProfileRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 105
   },
   {
@@ -8808,6 +8868,16 @@
    "lines": 7
   },
   {
+   "name": "Source",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_sources.py",
+   "symbol": "Source",
+   "area": "backend/repositories",
+   "purpose": "One source of one paper: what it is, and what the reader made of it.",
+   "consumers": 5,
+   "lines": 20
+  },
+  {
    "name": "Profile",
    "kind": "class",
    "path": "backend/app/repositories/profiles.py",
@@ -8828,16 +8898,6 @@
    "lines": 64
   },
   {
-   "name": "Source",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_sources.py",
-   "symbol": "Source",
-   "area": "backend/repositories",
-   "purpose": "One source of one paper: what it is, and what the reader made of it.",
-   "consumers": 4,
-   "lines": 20
-  },
-  {
    "name": "SourceDeferRepository",
    "kind": "class",
    "path": "backend/app/repositories/source_defer.py",
@@ -8856,6 +8916,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "EditionLookupRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_lookup.py",
+   "symbol": "EditionLookupRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 11
   },
   {
    "name": "EditionPlanWireRepo",
@@ -8896,6 +8966,16 @@
    "purpose": "Whether one of this reader's items holds a picture at a given url.",
    "consumers": 3,
    "lines": 44
+  },
+  {
+   "name": "PoolCandidate",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_pool.py",
+   "symbol": "PoolCandidate",
+   "area": "backend/repositories",
+   "purpose": "A pool candidate plus the snapshot fields cut rows need.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "SourceNameRepository",
@@ -8958,6 +9038,16 @@
    "lines": 37
   },
   {
+   "name": "EditionListReadRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_list.py",
+   "symbol": "EditionListReadRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 50
+  },
+  {
    "name": "EditionWriteRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_writes.py",
@@ -8978,16 +9068,6 @@
    "lines": 120
   },
   {
-   "name": "PoolCandidate",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_pool.py",
-   "symbol": "PoolCandidate",
-   "area": "backend/repositories",
-   "purpose": "A pool candidate plus the snapshot fields cut rows need.",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "ProfileDeskRepository",
    "kind": "class",
    "path": "backend/app/repositories/profile_desks.py",
@@ -9006,6 +9086,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 76
+  },
+  {
+   "name": "RecipeRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/recipes.py",
+   "symbol": "RecipeRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 68
   },
   {
    "name": "SessionSummary",
@@ -9030,12 +9120,32 @@
   {
    "name": "EditionSummary",
    "kind": "class",
-   "path": "backend/app/schemas/editions.py",
+   "path": "backend/app/schemas/edition_summary.py",
    "symbol": "EditionSummary",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 24
+  },
+  {
+   "name": "PaperOut",
+   "kind": "class",
+   "path": "backend/app/schemas/paper.py",
+   "symbol": "PaperOut",
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 3,
    "lines": 9
+  },
+  {
+   "name": "PaperStatusOut",
+   "kind": "class",
+   "path": "backend/app/schemas/paper_status.py",
+   "symbol": "PaperStatusOut",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 7
   },
   {
    "name": "AppearancePrefsPayload",
@@ -9055,7 +9165,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 32
+   "lines": 33
   },
   {
    "name": "EditionItemEntry",
@@ -9070,7 +9180,7 @@
   {
    "name": "EditionListResponse",
    "kind": "class",
-   "path": "backend/app/schemas/editions.py",
+   "path": "backend/app/schemas/edition_summary.py",
    "symbol": "EditionListResponse",
    "area": "backend/schemas",
    "purpose": "",
@@ -9086,6 +9196,16 @@
    "purpose": "An edition the composer has drawn but not written.",
    "consumers": 2,
    "lines": 22
+  },
+  {
+   "name": "HomeObservationResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/home.py",
+   "symbol": "HomeObservationResponse",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "ItemSearchRequest",
@@ -9164,8 +9284,8 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 18,
-   "lines": 134
+   "consumers": 19,
+   "lines": 151
   },
   {
    "name": "PictureFactsStore",
@@ -9208,6 +9328,26 @@
    "lines": 21
   },
   {
+   "name": "enqueue",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "enqueue",
+   "area": "backend/services",
+   "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
+   "consumers": 9,
+   "lines": 30
+  },
+  {
+   "name": "enqueue_compose",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "enqueue_compose",
+   "area": "backend/services",
+   "purpose": "Enqueue a manual compose job, or return the active one for this key.",
+   "consumers": 9,
+   "lines": 18
+  },
+  {
    "name": "record_loaded_plugins",
    "kind": "function",
    "path": "backend/app/services/plugins.py",
@@ -9218,24 +9358,14 @@
    "lines": 9
   },
   {
-   "name": "enqueue",
+   "name": "resolve_now",
    "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "enqueue",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
    "area": "backend/services",
-   "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
-   "consumers": 7,
-   "lines": 30
-  },
-  {
-   "name": "enqueue_compose",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "enqueue_compose",
-   "area": "backend/services",
-   "purpose": "Enqueue a manual compose job, or return the active one for this key.",
-   "consumers": 7,
-   "lines": 18
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
+   "consumers": 8,
+   "lines": 3
   },
   {
    "name": "refresh_profile_sources",
@@ -9286,6 +9416,26 @@
    "purpose": "The sidecar's record, or `None` when it is missing or malformed: fail closed, never guess.",
    "consumers": 5,
    "lines": 30
+  },
+  {
+   "name": "version_row",
+   "kind": "function",
+   "path": "backend/app/services/ingest_store.py",
+   "symbol": "version_row",
+   "area": "backend/services",
+   "purpose": "One version row from a fetched item.",
+   "consumers": 5,
+   "lines": 28
+  },
+  {
+   "name": "Clock",
+   "kind": "class",
+   "path": "backend/app/services/clock.py",
+   "symbol": "Clock",
+   "area": "backend/services",
+   "purpose": "An injectable source of the current UTC instant.",
+   "consumers": 4,
+   "lines": 4
   },
   {
    "name": "OwedStateStore",
@@ -9368,6 +9518,16 @@
    "lines": 3
   },
   {
+   "name": "schedule_due",
+   "kind": "function",
+   "path": "backend/app/services/scheduler.py",
+   "symbol": "schedule_due",
+   "area": "backend/services",
+   "purpose": "Enqueue the jobs for every due paper; returns how many were scheduled.",
+   "consumers": 4,
+   "lines": 52
+  },
+  {
    "name": "transition",
    "kind": "function",
    "path": "backend/app/services/job_lifecycle.py",
@@ -9378,24 +9538,24 @@
    "lines": 3
   },
   {
-   "name": "version_row",
+   "name": "utcnow",
    "kind": "function",
-   "path": "backend/app/services/ingest_store.py",
-   "symbol": "version_row",
+   "path": "backend/app/services/clock.py",
+   "symbol": "utcnow",
    "area": "backend/services",
-   "purpose": "One version row from a fetched item.",
+   "purpose": "",
    "consumers": 4,
-   "lines": 28
+   "lines": 2
   },
   {
    "name": "Composed",
    "kind": "class",
-   "path": "backend/app/services/compose.py",
+   "path": "backend/app/services/composed.py",
    "symbol": "Composed",
    "area": "backend/services",
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 3,
-   "lines": 55
+   "lines": 47
   },
   {
    "name": "CuratedFailure",
@@ -9428,6 +9588,16 @@
    "lines": 18
   },
   {
+   "name": "SettingsUnavailableError",
+   "kind": "class",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "SettingsUnavailableError",
+   "area": "backend/services",
+   "purpose": "The source's plugin has no recorded config schema.",
+   "consumers": 3,
+   "lines": 12
+  },
+  {
    "name": "Store",
    "kind": "class",
    "path": "backend/app/services/derived_pictures.py",
@@ -9456,6 +9626,16 @@
    "purpose": "State the picture's subject, when the run may spend one pass and the model is here.",
    "consumers": 3,
    "lines": 14
+  },
+  {
+   "name": "cap_source_pool",
+   "kind": "function",
+   "path": "backend/app/services/source_cap.py",
+   "symbol": "cap_source_pool",
+   "area": "backend/services",
+   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
+   "consumers": 3,
+   "lines": 27
   },
   {
    "name": "cheap_passes",
@@ -9495,7 +9675,7 @@
    "area": "backend/services",
    "purpose": "Queue a fetch of one source for the worker and wait for it.",
    "consumers": 3,
-   "lines": 37
+   "lines": 38
   },
   {
    "name": "fill_changed",
@@ -9508,6 +9688,16 @@
    "lines": 36
   },
   {
+   "name": "finish_job",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "finish_job",
+   "area": "backend/services",
+   "purpose": "Finish only the specific, still-running claim.",
+   "consumers": 3,
+   "lines": 34
+  },
+  {
    "name": "owed_addresses",
    "kind": "function",
    "path": "backend/app/services/picture_owed_walk.py",
@@ -9516,6 +9706,26 @@
    "purpose": "Every address this payload owes a measurement for, in payload order, once each.",
    "consumers": 3,
    "lines": 27
+  },
+  {
+   "name": "paper_local_date",
+   "kind": "function",
+   "path": "backend/app/services/edition_day.py",
+   "symbol": "paper_local_date",
+   "area": "backend/services",
+   "purpose": "The paper-local calendar date at `now`, or None for a malformed zone.",
+   "consumers": 3,
+   "lines": 10
+  },
+  {
+   "name": "paper_timezone",
+   "kind": "function",
+   "path": "backend/app/services/edition_day.py",
+   "symbol": "paper_timezone",
+   "area": "backend/services",
+   "purpose": "The valid IANA timezone snapshot a paper schedule stores, else None.",
+   "consumers": 3,
+   "lines": 8
   },
   {
    "name": "picture_urls",
@@ -9546,16 +9756,6 @@
    "purpose": "One line of text, with every run of whitespace collapsed to one space.",
    "consumers": 3,
    "lines": 5
-  },
-  {
-   "name": "utcnow",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "utcnow",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 2
   },
   {
    "name": "ComposerBindingError",
@@ -9618,6 +9818,26 @@
    "lines": 70
   },
   {
+   "name": "PaperCreateError",
+   "kind": "class",
+   "path": "backend/app/services/paper_errors.py",
+   "symbol": "PaperCreateError",
+   "area": "backend/services",
+   "purpose": "A paper could not be created; `code` names why (limit, name).",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
+   "name": "PaperSchedule",
+   "kind": "class",
+   "path": "backend/app/services/paper_schedule.py",
+   "symbol": "PaperSchedule",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "Provenance",
    "kind": "class",
    "path": "backend/app/services/cutout_store.py",
@@ -9626,6 +9846,16 @@
    "purpose": "Where one plate came from, as the server wrote it: never copied from a payload or a request.",
    "consumers": 2,
    "lines": 32
+  },
+  {
+   "name": "RecipeNameTakenError",
+   "kind": "class",
+   "path": "backend/app/services/recipe_document.py",
+   "symbol": "RecipeNameTakenError",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "RecipePreviewError",
@@ -9648,16 +9878,6 @@
    "lines": 23
   },
   {
-   "name": "SettingsUnavailableError",
-   "kind": "class",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "SettingsUnavailableError",
-   "area": "backend/services",
-   "purpose": "The source's plugin has no recorded config schema.",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "SubjectBudget",
    "kind": "class",
    "path": "backend/app/services/picture_budgets.py",
@@ -9666,6 +9886,16 @@
    "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
    "consumers": 2,
    "lines": 29
+  },
+  {
+   "name": "_left_out",
+   "kind": "function",
+   "path": "backend/app/services/curated_facts.py",
+   "symbol": "_left_out",
+   "area": "backend/services",
+   "purpose": "One item the engine could not read, in the shape every reason takes.",
+   "consumers": 2,
+   "lines": 13
   },
   {
    "name": "access_token",
@@ -9695,7 +9925,7 @@
    "area": "backend/services",
    "purpose": "Follow a plugin source whose identity lives in its config document.",
    "consumers": 2,
-   "lines": 52
+   "lines": 54
   },
   {
    "name": "add_substack",
@@ -9705,7 +9935,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 32
+   "lines": 34
   },
   {
    "name": "admit_peak",
@@ -9728,16 +9958,6 @@
    "lines": 3
   },
   {
-   "name": "cap_source_pool",
-   "kind": "function",
-   "path": "backend/app/services/curated_compose.py",
-   "symbol": "cap_source_pool",
-   "area": "backend/services",
-   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
    "name": "claim_next",
    "kind": "function",
    "path": "backend/app/services/jobs.py",
@@ -9746,6 +9966,16 @@
    "purpose": "Claim this user's oldest due pending job, or `None`.",
    "consumers": 2,
    "lines": 45
+  },
+  {
+   "name": "clean_recipe_name",
+   "kind": "function",
+   "path": "backend/app/services/recipe_document.py",
+   "symbol": "clean_recipe_name",
+   "area": "backend/services",
+   "purpose": "A name to store: trimmed, 1-80 characters, and no NUL byte for Postgres.",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "count_login_attempt",
@@ -9765,7 +9995,7 @@
    "area": "backend/services",
    "purpose": "The edition's number, date and source snapshot.",
    "consumers": 2,
-   "lines": 18
+   "lines": 28
   },
   {
    "name": "editor_choices",
@@ -9818,16 +10048,6 @@
    "lines": 74
   },
   {
-   "name": "finish_job",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "finish_job",
-   "area": "backend/services",
-   "purpose": "Finish only the specific, still-running claim.",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
    "name": "get_paper",
    "kind": "function",
    "path": "backend/app/services/papers.py",
@@ -9838,9 +10058,19 @@
    "lines": 3
   },
   {
+   "name": "get_paper_status",
+   "kind": "function",
+   "path": "backend/app/services/paper_status.py",
+   "symbol": "get_paper_status",
+   "area": "backend/services",
+   "purpose": "Raises `NotFoundError` for a paper that is not the user's.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
    "name": "get_source_settings",
    "kind": "function",
-   "path": "backend/app/services/sources.py",
+   "path": "backend/app/services/source_settings.py",
    "symbol": "get_source_settings",
    "area": "backend/services",
    "purpose": "The source, its plugin's config schema, and which secrets are stored.",
@@ -9898,16 +10128,6 @@
    "lines": 14
   },
   {
-   "name": "list_editions",
-   "kind": "function",
-   "path": "backend/app/services/editions.py",
-   "symbol": "list_editions",
-   "area": "backend/services",
-   "purpose": "One page of the caller's editions, newest first (keyset cursor).",
-   "consumers": 2,
-   "lines": 15
-  },
-  {
    "name": "list_paper_sources",
    "kind": "function",
    "path": "backend/app/services/papers.py",
@@ -9916,6 +10136,16 @@
    "purpose": "The paper's sources with health and latest run.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "local_date",
+   "kind": "function",
+   "path": "backend/app/services/edition_day.py",
+   "symbol": "local_date",
+   "area": "backend/services",
+   "purpose": "D2-A edition date: intended-slot day for schedule/catchup, compose day for manual.",
+   "consumers": 2,
+   "lines": 25
   },
   {
    "name": "mark_read",
@@ -9966,6 +10196,26 @@
    "purpose": "The full stored plan (judge/critic view), or `None` when this reader has none.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "paper_out",
+   "kind": "function",
+   "path": "backend/app/services/paper_view.py",
+   "symbol": "paper_out",
+   "area": "backend/services",
+   "purpose": "The paper's wire shape from one captured instant and its stored zone.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
+   "name": "paper_status_out",
+   "kind": "function",
+   "path": "backend/app/services/paper_status.py",
+   "symbol": "paper_status_out",
+   "area": "backend/services",
+   "purpose": "The wire shape of one evaluated status.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "pay_background",
@@ -10098,14 +10348,14 @@
    "lines": 6
   },
   {
-   "name": "schedule_due",
+   "name": "resize",
    "kind": "function",
-   "path": "backend/app/services/scheduler.py",
-   "symbol": "schedule_due",
+   "path": "backend/app/services/pictures.py",
+   "symbol": "resize",
    "area": "backend/services",
-   "purpose": "Enqueue the jobs for every due paper; returns how many were scheduled.",
+   "purpose": "One picture at one width, as WebP.",
    "consumers": 2,
-   "lines": 50
+   "lines": 18
   },
   {
    "name": "source_counts",
@@ -10170,10 +10420,10 @@
   {
    "name": "worker_is_alive",
    "kind": "function",
-   "path": "backend/app/services/jobs.py",
+   "path": "backend/app/services/worker_health.py",
    "symbol": "worker_is_alive",
    "area": "backend/services",
-   "purpose": "Whether a worker has beaten recently (it beats every 15 seconds).",
+   "purpose": "Whether a worker has beaten recently at the captured instant.",
    "consumers": 2,
    "lines": 10
   },
@@ -11624,7 +11874,7 @@
    "symbol": "Selection",
    "area": "scripts",
    "purpose": "What a branch's change selects, and -- the honest half -- when it cannot be attributed.",
-   "consumers": 6,
+   "consumers": 5,
    "lines": 60
   },
   {

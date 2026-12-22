@@ -21,12 +21,12 @@ from app.services.sources import check_failure
 from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 
 @pytest.fixture()
 def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(*_args: object, **_kwargs: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)

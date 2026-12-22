@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
-from app.services.curated_compose import SOURCE_POOL_CAP, cap_source_pool
+from app.services.source_cap import SOURCE_POOL_CAP, cap_source_pool
 
 
 def test_cap_is_per_source_newest_first_and_auditable() -> None:

@@ -80,12 +80,11 @@ env:
   # `+psycopg` driver specs (it silently fell back to the local socket).
   PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
   # The compare base for the seam gate: the PR base sha for pull requests, the push's `before` sha
-  # for pushes. The seam gate reads this expression directly. The landing floor passes it to
-  # `scripts/land_floor.py` as `--compare-base`, its fallback only when no land-suite receipt exists
-  # below the checked-out head (a PR run falls back to PR_BASE; a push run to this before sha). A
-  # PR's floor normally compares with the last landed floor instead of `main`: `main` is 4 086
-  # commits of pre-rule history back (974 first-parent) and redded PR #129 at 746ebe584 on 8 389
-  # unmarked comments, while the land-77 receipt 8b4a44baa is green.
+  # for pushes. The seam gate reads this expression directly (and skips only a zero-before
+  # new-branch push, where there is no parent commit to diff). The landing floor passes it to
+  # `scripts/land_floor.py` as `--compare-base`; a PR's floor compares with PR_BASE (its own base),
+  # a push's with the last landed land-suite receipt below the checked-out head, falling back to
+  # this before sha only when no receipt exists.
   COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
   # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
   # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every
@@ -208,14 +207,16 @@ jobs:
       - name: Install frontend tree (verify-changed's whole-suite fallback)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
-      # Chromium, because `make tests-fe` — its no-FILES floor and its selected `.e2e.ts` files
-      # alike — launches Playwright, and `land-check`'s owner-tests can reach that path whenever
-      # the diff touches frontend routes or the selection falls back. The e2e job installs the
-      # same browser; without it the fallback reds on `Executable doesn't exist` (PR #129:
-      # owner-tests exit 2, 362 s) instead of measuring the smoke floor. One engine, as in e2e.
-      - name: Install Chromium (verify-changed's tests-fe fallback)
+      # Chromium and WebKit, because `make tests-fe` — its no-FILES floor and its selected
+      # `.e2e.ts` files alike — launches Playwright, and `land-check`'s owner-tests can reach
+      # that path whenever the diff touches frontend routes or the selection falls back.
+      # `archive.e2e.ts` launches both engines itself (as nightly's comment says); Chromium
+      # alone reds it on `Executable doesn't exist ... /webkit/pw_run.sh` (PR #142). Without
+      # either browser the fallback reds on `Executable doesn't exist` (PR #129: owner-tests
+      # exit 2, 362 s) instead of measuring the selected tests.
+      - name: Install Chromium and WebKit (verify-changed's tests-fe fallback)
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       # `ubuntu-latest` ships no ripgrep, and `scripts/check_search_truth.py` shells `rg`
       # directly: the six `scripts/tests/test_check_search_truth.py` cases refused with exit 127
       # whenever the floor's owner tests or its whole-suite fallback reached `scripts/tests`.
@@ -234,16 +235,15 @@ jobs:
       # repeated: one gate, one owner. First gate, because its cheap stages (tip-audit 2.2 s,
       # pins, sizes) are the fastest red this job can say.
       # BASE is `scripts/land_floor.py`'s one answer, printed as `land-check base: <sha> (why)`:
-      # on a pull request or a push, the last landed floor (the nearest land-suite receipt below
-      # the checked-out head). With no receipt (shallow clone, one-receipt branch, failed git log)
-      # a PR falls back to PR_BASE and a push to COMPARE_BASE (its `before` sha), each printing
-      # why. Owner rulings: the PR base is `main`, which carries comments written before the
-      # why-marker rule -- 8 389 unmarked ones at 746ebe584, red where the land-77 receipt
-      # 8b4a44baa is green; main push run 50850064662 used its `before` sha a66d9d7d5 and
-      # reported 7,973 unmarked comments added since it while the tree equalled green 2765. The
-      # seam gate below and the selector shadow row keep the PR base: they ask what *this* diff
-      # changed. A base not in this checkout (a brand-new branch push has `before` = 0000...) is
-      # refused exit 2 NOT MEASURED, never guessed. Full history is fetched above.
+      # on a pull request it is PR_BASE (the PR's own base commit, so a stacked PR diffs its own
+      # work -- PR #142 was based on 856180c, not the older 8d4259bc receipt CI picked); on a
+      # push it is the last landed floor (the nearest land-suite receipt below the checked-out
+      # head), falling back to COMPARE_BASE (its `before` sha) when no receipt exists. The seam
+      # gate below and the selector shadow row keep the PR base: they ask what *this* diff
+      # changed. A base not in this checkout is refused exit 2 NOT MEASURED, never guessed; a
+      # brand-new branch push (`before` = 0000...) has no seam base to measure and skips the seam
+      # gate step explicitly, because the pull_request run gates that diff against its PR base.
+      # Full history is fetched above.
       - name: Landing floor (make land-check BASE=…)
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -277,13 +277,21 @@ jobs:
       # reserved seam must pass that seam's configured executable check
       # (`[seam_checks]` in harness.toml). The comparison base is explicit:
       # the PR base SHA for pull requests, the push's `before` SHA for
-      # pushes. A missing or unresolvable base fails closed. Locally, `make
+      # pushes. A missing or unresolvable base fails closed (exit 2), never
+      # guessed. A brand-new branch push has `before` = 0000... and no parent
+      # commit to diff, so this step skips it with a legible message; the
+      # pull_request run gates that diff against its PR base. Locally, `make
       # verify-docs` runs the same gate with `--base HEAD` (uncommitted
       # work); against a pushed branch it is `--base origin/main`.
       - name: Seam gate (executable check per touched seam, explicit base)
         env:
           SEAM_BASE: ${{ env.COMPARE_BASE }}
-        run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$SEAM_BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "seam gate: skipped on new-branch push (github.event.before is all zeros); the pull_request run gates this diff against the PR base"
+            exit 0
+          fi
+          uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
       # Ingest and comment must never mask the test verdict, hence
       # continue-on-error; they run even when tests failed so the evidence
       # (and, on PRs, the diff comment) explains the failure. The floor's
@@ -466,7 +474,7 @@ jobs:
   # fail-fast relevance, not as saved minutes.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend

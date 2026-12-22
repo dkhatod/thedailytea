@@ -115,7 +115,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 691,
+      "lines": 700,
       "callers": {
         "make": [
           "check-comments",
@@ -124,7 +124,8 @@
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_check_comments.py"
+          "scripts/tests/test_check_comments.py",
+          "scripts/tests/test_land_check.py"
         ],
         "docs": [],
         "ci": []
@@ -1024,7 +1025,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 427,
+      "lines": 426,
       "callers": {
         "make": [],
         "scripts": [
@@ -1151,7 +1152,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 268,
+      "lines": 267,
       "callers": {
         "make": [],
         "scripts": [
@@ -1857,7 +1858,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 692,
+      "lines": 682,
       "callers": {
         "make": [
           "land-check",
@@ -1928,7 +1929,7 @@
     "land_floor": {
       "role": "library",
       "owner": "landing",
-      "lines": 78,
+      "lines": 79,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2036,7 +2037,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 623,
+      "lines": 655,
       "callers": {
         "make": [],
         "scripts": [
@@ -2080,7 +2081,8 @@
         "tests": [
           "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_corpus.py",
-          "scripts/tests/test_land_suite_scope.py"
+          "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_skip_guard.py"
         ],
         "docs": [],
         "ci": []
@@ -3582,7 +3584,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 676,
+      "lines": 689,
       "callers": {
         "make": [],
         "scripts": [
@@ -3808,7 +3810,7 @@
     "skip_guard": {
       "role": "library",
       "owner": "landing",
-      "lines": 321,
+      "lines": 322,
       "callers": {
         "make": [],
         "scripts": [
@@ -3837,6 +3839,7 @@
       "lines": 146,
       "callers": {
         "make": [
+          "land-check",
           "verify-static-changed"
         ],
         "scripts": [
@@ -4036,7 +4039,7 @@
     "test_taxonomy": {
       "role": "view",
       "owner": "lake",
-      "lines": 653,
+      "lines": 658,
       "callers": {
         "make": [
           "test-taxonomy"

@@ -263,7 +263,8 @@ def test_run_checks_sequences_the_nine_steps_in_order_and_aggregates_the_exit(
         "tip-audit",
     ]
     green_out = capsys.readouterr().out
-    assert f"green — 9 of 9 step(s) green against {sha}" in green_out
+    expected = f"measured green — 8 of 9 step(s); NOT MEASURED: corpus-quality against {sha}"
+    assert expected in green_out
 
 
 def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
@@ -335,6 +336,33 @@ def test_comments_stage_is_the_whole_tree_pin_gate(tmp_path: Path) -> None:
 
     assert land_check.run_checks(sha, root=root, run=fake) == 0
     assert [one[1:] for one in seen] == [("scripts/check_comments.py",)], seen
+
+
+def test_comments_counts_are_deterministic_with_gitignored_build_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Owner-tests can leave frontend/build behind; the whole-tree comment count must not move."""
+    import check_comments  # pyrefly: ignore[missing-import] - scripts/ on sys.path above
+
+    root = tmp_path / "tree"
+    (root / "frontend" / "src").mkdir(parents=True)
+    (root / "scripts").mkdir()
+    (root / ".gitignore").write_text("build/\n", encoding="utf-8")
+    (root / "scripts" / "comment_pins.json").write_text(
+        json.dumps(dict.fromkeys(check_comments.AREAS, 0)), encoding="utf-8"
+    )
+    (root / "frontend" / "src" / "a.ts").write_text("export const x = 1;\n", encoding="utf-8")
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    assert check_comments.main([], root=root) == 0
+    before = capsys.readouterr().out
+    (root / "frontend" / "build" / "client").mkdir(parents=True)
+    (root / "frontend" / "build" / "client" / "chunk.js").write_text(
+        "// generated prose\n", encoding="utf-8"
+    )
+    assert check_comments.main([], root=root) == 0
+    assert capsys.readouterr().out == before
 
 
 def test_suite_mode_refuses_a_dirty_tree_with_exit_2_and_writes_no_receipt(tmp_path: Path) -> None:

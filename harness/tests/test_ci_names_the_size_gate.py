@@ -66,7 +66,7 @@ def _steps_running(fragment: str) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
-def test_a_ci_step_calls_the_floor_verb_with_the_last_landed_floor_as_its_base() -> None:
+def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> None:
     workflow = _workflow()
     hits = _steps_running(FLOOR_VERB)
     assert len(hits) == 1, f"verify.yml calls {FLOOR_VERB!r} on {len(hits)} steps, not one: {hits}"
@@ -81,8 +81,8 @@ def test_a_ci_step_calls_the_floor_verb_with_the_last_landed_floor_as_its_base()
         'base="$(uv run python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
     ), (
-        "the floor's base is derived by its one owner, scripts/land_floor.py (a PR or push run's "
-        f"last landed floor; the PR base sha reserved for the seam gate): {_executed(step)}"
+        "the floor's base is derived by its one owner, scripts/land_floor.py (the PR base on "
+        f"pull requests, the last landed floor on pushes): {_executed(step)}"
     )
     assert not step.get("continue-on-error"), "a red floor must fail the job"
     compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
@@ -117,8 +117,11 @@ def test_the_workflow_does_not_respell_the_floors_check_list() -> None:
 
 def test_the_floor_recipe_and_its_sizes_stage_are_where_the_workflow_points() -> None:
     recipe = MAKEFILE.read_text(encoding="utf-8")
-    assert "uv run python scripts/land_check.py $(CALLER_BASE_ARG)" in recipe, (
-        "the Makefile's land-check target no longer runs scripts/land_check.py"
+    assert 'uv run python scripts/land_check.py --base "$$base"' in recipe, (
+        "the Makefile's land-check target no longer runs scripts/land_check.py with a resolved base"
+    )
+    assert "uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)" in recipe, (
+        "the local land-check must resolve its PR base (claim / upstream merge-base) when bare"
     )
     floor = LAND_CHECK.read_text(encoding="utf-8")
     sources = VERDICT_SOURCES.read_text(encoding="utf-8")
