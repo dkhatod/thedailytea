@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1186,
-  "inline": 1546,
-  "total": 2732
+  "shared": 1191,
+  "inline": 1544,
+  "total": 2735
  },
  "concepts": [
   {
@@ -464,7 +464,7 @@
    "symbol": "measure",
    "area": "backend/core",
    "purpose": "The picture's measurements, or `None` for bytes that are not a picture Pillow reads.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 48
   },
   {
@@ -506,6 +506,16 @@
    "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
    "consumers": 6,
    "lines": 13
+  },
+  {
+   "name": "decode_rgb",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_rgb",
+   "area": "backend/core",
+   "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
+   "consumers": 6,
+   "lines": 7
   },
   {
    "name": "InvalidCredentialsError",
@@ -698,6 +708,16 @@
    "lines": 5
   },
   {
+   "name": "ImageDecodeError",
+   "kind": "class",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "ImageDecodeError",
+   "area": "backend/core",
+   "purpose": "Bytes the pipeline refuses: not an allowlisted picture, a bomb, or a broken file.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "InvalidUsernameError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -848,6 +868,16 @@
    "lines": 29
   },
   {
+   "name": "decode_image",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_image",
+   "area": "backend/core",
+   "purpose": "Open `body` under the allowlist, raising a decompression-bomb warning as an error.",
+   "consumers": 3,
+   "lines": 19
+  },
+  {
    "name": "default_schedule",
    "kind": "function",
    "path": "backend/app/core/papers.py",
@@ -906,6 +936,16 @@
    "purpose": "The picture's `(width, height)` in pixels, or `None` when the header states none.",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "subject_of",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "subject_of",
+   "area": "backend/core",
+   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
+   "consumers": 3,
+   "lines": 46
   },
   {
    "name": "validate_password",
@@ -1086,6 +1126,16 @@
    "purpose": "The new `(config, secrets)` after an edit, or `InvalidSettingsError`.",
    "consumers": 2,
    "lines": 43
+  },
+  {
+   "name": "boxes_in",
+   "kind": "function",
+   "path": "backend/app/core/picture_text.py",
+   "symbol": "boxes_in",
+   "area": "backend/core",
+   "purpose": "The same boxes for a file's own bytes, for a caller that is not holding a decode.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "boxes_of",
@@ -1286,16 +1336,6 @@
    "purpose": "The Spotify page the browser is sent to.",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "subject_of",
-   "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "subject_of",
-   "area": "backend/core",
-   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
-   "consumers": 2,
-   "lines": 48
   },
   {
    "name": "text_boxes",
@@ -10036,6 +10076,16 @@
    "purpose": "Best effort: a refused disk costs a refetch, never the measurement.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "resize",
+   "kind": "function",
+   "path": "backend/app/services/pictures.py",
+   "symbol": "resize",
+   "area": "backend/services",
+   "purpose": "One picture at one width, as WebP.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "schedule_due",
