@@ -41,11 +41,6 @@ def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-# No intra-package import at any level: this module is loaded standalone by path
-# (`test_observer.py::_common_module`) as well as a package member, and a relative import
-# here makes the standalone mode an ImportError.
-
-
 def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:
     """Remove the oldest observer runs; keep pointer targets and protected paths."""
     if not root.is_dir():

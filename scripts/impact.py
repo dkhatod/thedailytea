@@ -479,7 +479,6 @@ def select(root: Path, base: str) -> Selection:
     data = tuple(path for path in matched if not path.endswith(".py"))
     graph = selector_closure.ModuleGraph(root)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
-    # The importers of a deleted path are its surviving and base-tree namers.
     naming = tuple(sorted({hit for path in removed for hit in graph.importers_naming(path)}))
     base_naming = impact_deletion.base_importers(root, base, removed, graph, naming, touched)
     deletion = ""
@@ -493,7 +492,6 @@ def select(root: Path, base: str) -> Selection:
     # and the reverse closure can never see it (nothing has to import a leaf).
     runnable = tuple(sorted(set(touched) & set(candidates)))
     universe = set(candidates)
-    # A seed that is itself a test is its own selection: run that module.
     seeded = {path for path in (*naming, *base_naming) if path in universe}
     tests = tuple(sorted(reached | seeded | set(runnable) | set(declared)))
     selection = Selection(
@@ -524,9 +522,6 @@ def select(root: Path, base: str) -> Selection:
         )
     if deletion:
         return replace(selection, fallback=deletion)
-    # A load site a declared edge names is attributed by that row, not handed back: the plugin
-    # packages are path-opened *and* declared (`plugins/<id>/**` -> the tests that load them), and
-    # this rung ran first so declaring the edge selected nothing. An undeclared one still refuses.
     loaded = sorted(
         path for path in touched if path in load_site_files(root) and not is_declared(path, edges)
     )

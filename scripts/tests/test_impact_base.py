@@ -56,8 +56,6 @@ def _committed(tmp_path: Path, **files: str) -> Path:
     _write(
         root,
         "pyproject.toml",
-        # A checkout declares where its own python lives; the graph library
-        # holds no product directory in a constant, so a fixture says what this repo says.
         '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
     )
     for rel, text in files.items():

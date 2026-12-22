@@ -48,9 +48,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# `ROOT` only: `harness/bin/harness.py` is a *module* named `harness`, so putting `harness/bin` on
-# the path first makes `import harness.bin.…` fail with "'harness' is not a package" -- the exact
-# shadow `scripts/evidence.py` avoids by importing `tools.test_visibility.home` directly.
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

@@ -237,7 +237,6 @@ def test_cli_affected_pipeable_json_and_record(
     assert len(rows) == 1 and WALK in rows[0][0]
 
 
-# F: desk agreement between source and test files.
 VIS_LAKE = "tools/test_visibility/tests/test_visibility_lake.py::test_lake_roundtrip"
 VIS_SEL = (
     "tools/test_visibility/tests/test_visibility_selector.py::test_cold_start_fallback_same_desk"
