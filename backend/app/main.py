@@ -54,6 +54,7 @@ from app.http_telemetry import enable_if_configured
 from app.log_redaction import redact
 from app.logging_utils import safe_exception
 from app.migrations import alembic_config
+from app.openapi_contract import install_openapi_contract
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
@@ -127,14 +128,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    # The client for calls to a provider's account service (the sign-in code
-    # exchange). The shared fetch layer and its guard; tests swap in a fake.
     app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
     # The off-path session touch (TASK-DK0064): one shared scheduler, and a
     # set keeping the fire-and-forget tasks alive until they finish.
     app.state.session_toucher = SessionToucher()
     app.state.background_tasks = set()
     install_error_handlers(app)
+    install_openapi_contract(app)
     install_http_compression(app)
     enable_if_configured(app, engine, settings)
     app.include_router(auth_router)
