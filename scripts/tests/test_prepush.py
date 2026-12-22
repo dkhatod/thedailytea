@@ -24,6 +24,7 @@ if str(REPO) not in sys.path:
 import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 import prepush  # noqa: E402  # pyrefly: ignore[missing-import]
 import verify_changed  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts.impact import Selection  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -133,11 +134,11 @@ def test_invalid_base_is_not_measured_not_red(capsys: pytest.CaptureFixture[str]
     assert missing == prepush.NOT_MEASURED and not called
 
 
-def test_all_stages_run_and_the_worst_exit_is_returned(
+def test_all_stages_run_and_a_red_beats_a_not_measured_floor(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     run = FakeRun(
-        diff=(1, "docs/x.md:11: blank line at end of file\n"),
+        diff=(2, "docs/x.md:11: blank line at end of file\n"),
         examples=(
             3,
             "113 examples, 0 ran, 1 unrunnable, 0 disagreed\n"
@@ -148,20 +149,33 @@ def test_all_stages_run_and_the_worst_exit_is_returned(
 
     def floor(base: str, **kwargs: Any) -> int:
         seen.append((base, kwargs))
-        return 2
+        return prepush.NOT_MEASURED
 
     code = prepush.main(["--base", BASE], run=run, floor=floor)
-    assert code == 2
+    assert code == prepush.RED
     assert [call[0] for call in seen] == [BASE]
     out = capsys.readouterr().out
     assert "prepush: diff-check" in out and "exit 1" in out, out
+    assert "git exit 2" in out, out
     assert "diff: docs/x.md:11: blank line at end of file" in out, out
     assert "prepush: docs-examples" in out and "1 documented command(s) unrunnable" in out
     assert "example: " in out, out
     assert "prepush: corpus-quality · skipped" in out, out
     assert "prepush: floor" in out and "exit 2" in out, out
-    assert "prepush: red — 3 stage(s) red (diff-check, docs-examples, floor)" in out, out
+    assert "prepush: red — 2 stage(s) red (diff-check, docs-examples)" in out, out
+    assert "also NOT MEASURED: floor" in out, out
     assert "scripts/rederive.py" in out, out
+
+
+def test_floor_not_measured_alone_returns_two_and_says_not_measured(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = FakeRun(examples=(3, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\n"))
+    code = prepush.main(["--base", BASE], run=run, floor=lambda *a, **k: prepush.NOT_MEASURED)
+    assert code == prepush.NOT_MEASURED
+    out = capsys.readouterr().out
+    assert "prepush: exit 2 — NOT MEASURED: floor" in out, out
+    assert "prepush: red" not in out, out
 
 
 def test_default_floor_is_land_check_without_the_slow_corpus_stage(
@@ -179,6 +193,29 @@ def test_default_floor_is_land_check_without_the_slow_corpus_stage(
     assert seen and seen[0][0][0] == BASE, seen
     assert seen[0][1].get("include_corpus") is False, seen
     assert "prepush: green" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("git_code", [1, 2])
+def test_diff_check_maps_any_git_nonzero_to_red(git_code: int) -> None:
+    code, detail = prepush.diff_check(
+        BASE, REPO, FakeRun(diff=(git_code, "docs/x.md:3: trailing whitespace.\n"))
+    )
+    assert code == prepush.RED
+    assert f"git exit {git_code}" in detail, detail
+    assert "whitespace/EOF red" in detail, detail
+    assert "diff: docs/x.md:3: trailing whitespace." in detail, detail
+    clean = prepush.diff_check(BASE, REPO, FakeRun())
+    assert clean[0] == 0 and "clean" in clean[1]
+    missing = prepush.diff_check(BASE, REPO, FakeRun(diff=(127, "no such tool: git\n")))
+    assert missing[0] == prepush.NOT_MEASURED and "NOT MEASURED" in missing[1], missing
+
+
+def test_docs_examples_unexpected_exit_is_red_not_not_measured() -> None:
+    code, detail = prepush.docs_examples(
+        REPO,
+        FakeRun(examples=(2, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\nwrite failed\n")),
+    )
+    assert code == prepush.RED and "exit 2" in detail, detail
 
 
 def test_docs_examples_refuses_unrunnable_and_never_passes_unmeasured() -> None:
@@ -199,6 +236,54 @@ def test_docs_examples_refuses_unrunnable_and_never_passes_unmeasured() -> None:
     assert red[0] == prepush.RED and "2 documented command(s) unrunnable" in red[1]
     unknown = prepush.docs_examples(REPO, FakeRun(examples=(3, "no summary here\n")))
     assert unknown[0] == prepush.NOT_MEASURED and "no unrunnable count" in unknown[1]
+
+
+@pytest.mark.parametrize(
+    ("content", "needle"),
+    [
+        ("ok \n", "trailing whitespace"),
+        ("ok\n\n", "new blank line at EOF"),
+    ],
+)
+def test_real_git_diff_check_red_fails_prepush_nonzero_non_two(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    content: str,
+    needle: str,
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args: str) -> str:
+        done = proc.run(("git", *args), cwd=repo, timeout=30)
+        assert done.code == 0, done.stderr
+        return str(done.stdout).strip()
+
+    git("init", "-q")
+    (repo / "a.txt").write_text("ok\n", encoding="utf-8")
+    git("add", "a.txt")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    (repo / "a.txt").write_text(content, encoding="utf-8")
+
+    def real_git_green_examples(argv: tuple[str, ...], **kwargs: object) -> Ran:
+        words = tuple(str(word) for word in argv)
+        if any("check_examples.py" in word for word in words):
+            return Ran(3, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\n", "", words)
+        return proc.run(argv, **kwargs)
+
+    code = prepush.main(
+        ["--base", base],
+        root=repo,
+        run=real_git_green_examples,
+        floor=lambda *a, **k: 0,
+    )
+    assert code == prepush.RED, code
+    out = capsys.readouterr().out
+    assert "prepush: diff-check" in out and "exit 1" in out, out
+    assert "whitespace/EOF red" in out and "git exit 2" in out, out
+    assert needle in out, out
+    assert "prepush: red — 1 stage(s) red (diff-check)" in out, out
 
 
 def test_verify_changed_whole_suite_fallback_exports_no_fail_fast(

@@ -16,10 +16,11 @@ composition of owners that already exist:
 
 The slow private-corpus truth run (`corpus-quality`) is skipped here and said out loud: CI has no
 corpus so its floor reports it NOT MEASURED, and `make land-corpus` remains the repo-context
-command. Every stage runs and the exit is the worst code, so one red never hides the next; the
-gate is bounded to the selected owner tests and the floor's own caps. Exit: 0 green, 1 red,
-2 NOT MEASURED (no base, or a base not in this repo). CI remains the gate; this is its local
-parity check.
+command. Every stage runs, so one red never hides the next: any red stage returns 1, and only a
+whole run with no red is NOT MEASURED (2). The gate is bounded to the selected owner tests and
+the floor's own caps. Exit: 0 green, 1 red, 2 NOT MEASURED (no base, a base not in this repo, or
+a required tool missing/timed out); each row names the tool's own exit. CI remains the gate;
+this is its local parity check.
 """
 
 from __future__ import annotations
@@ -83,9 +84,14 @@ def diff_check(base: str, root: Path, run: Runner = proc.run) -> tuple[int, str]
     seconds = time.monotonic() - started
     if ran.code == 0:
         return 0, f"git diff --check {base}: clean ({seconds:.1f} s)"
+    if ran.unavailable or ran.timed_out:
+        why = "timed out" if ran.timed_out else "could not run"
+        return NOT_MEASURED, (
+            f"git diff --check {base}: NOT MEASURED — git {why} (exit {ran.code}, {seconds:.1f} s)"
+        )
     lines = _bounded(_output(ran))
-    detail = f"git diff --check {base}: whitespace/EOF red ({seconds:.1f} s)"
-    return (ran.code or RED), detail + "".join(f"\n  diff: {one[:200]}" for one in lines)
+    detail = f"git diff --check {base}: whitespace/EOF red (git exit {ran.code}, {seconds:.1f} s)"
+    return RED, detail + "".join(f"\n  diff: {one[:200]}" for one in lines)
 
 
 def docs_examples(root: Path, run: Runner = proc.run) -> tuple[int, str]:
@@ -98,6 +104,11 @@ def docs_examples(root: Path, run: Runner = proc.run) -> tuple[int, str]:
     )
     out = _output(ran)
     seconds = time.monotonic() - started
+    if ran.unavailable or ran.timed_out:
+        why = "timed out" if ran.timed_out else "could not run"
+        return NOT_MEASURED, (
+            f"NOT MEASURED: check_examples --no-run {why} (exit {ran.code}, {seconds:.1f} s)"
+        )
     matches = UNRUNNABLE.findall(out)
     if not matches:
         return NOT_MEASURED, (
@@ -106,8 +117,8 @@ def docs_examples(root: Path, run: Runner = proc.run) -> tuple[int, str]:
         )
     if ran.code not in (0, 3):
         first = _bounded(out, 1)
-        why = first[0][:160] if first else f"exit {ran.code}"
-        return (ran.code or RED), f"check_examples --no-run: {why} ({seconds:.1f} s)"
+        why = first[0][:160] if first else "no output"
+        return RED, f"check_examples --no-run: exit {ran.code} — {why} ({seconds:.1f} s)"
     count = int(matches[-1])
     if count:
         rows = [line.strip() for line in out.splitlines() if UNRUNNABLE.search(line)][:3]
@@ -186,22 +197,31 @@ def main(
     invoke = floor or (
         lambda selected, **kwargs: land_check.run_checks(selected, **kwargs, include_corpus=False)
     )
-    floor_code = invoke(base, root=root, run=run)
-    rows.append(("floor", floor_code, f"land_check.py --base {base}"))
+    raw_floor = invoke(base, root=root, run=run)
+    floor_code = 0 if raw_floor == 0 else (NOT_MEASURED if raw_floor == NOT_MEASURED else RED)
+    floor_detail = f"land_check.py --base {base}"
+    if raw_floor not in (0, RED, NOT_MEASURED):
+        floor_detail += f" (land_check exit {raw_floor})"
+    rows.append(("floor", floor_code, floor_detail))
     print(
-        f"prepush: {'floor':<14} · exit {floor_code} · land_check.py --base {base}"
+        f"prepush: {'floor':<14} · exit {floor_code} · {floor_detail}"
         f" ({time.monotonic() - started:.1f} s)",
         flush=True,
     )
-    worst = max(code for _name, code, _detail in rows)
-    if worst:
-        red = [name for name, code, _detail in rows if code]
+    red = [name for name, code, _detail in rows if code == RED]
+    unmeasured = [name for name, code, _detail in rows if code == NOT_MEASURED]
+    if red:
         print(
             f"prepush: red — {len(red)} stage(s) red ({', '.join(red)}); fix the red rows above."
             " Derived pins: run uv run python scripts/rederive.py, commit the rewritten files,"
             " then re-run make prepush."
         )
-        return worst
+        if unmeasured:
+            print(f"prepush: also NOT MEASURED: {', '.join(unmeasured)}")
+        return RED
+    if unmeasured:
+        print(f"prepush: exit 2 — NOT MEASURED: {', '.join(unmeasured)}; no stage red")
+        return NOT_MEASURED
     print(f"prepush: green — floor and docs checks green against {base}")
     return 0
 
