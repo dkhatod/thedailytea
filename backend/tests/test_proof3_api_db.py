@@ -7,6 +7,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -29,6 +30,7 @@ NY_7AM = {
     "timezone": "America/New_York",
 }
 COOKIE = "tdt_session"
+_APP_STATES: dict[int, Any] = {}
 
 
 @asynccontextmanager
@@ -36,7 +38,7 @@ async def _client(clock: FixedClock) -> AsyncIterator[httpx.AsyncClient]:
     app = create_app(app_settings(), clock=clock)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        client.state = app.state  # type: ignore[attr-defined]
+        _APP_STATES[id(client)] = app.state
         yield client
     await app.state.engine.dispose()
 
@@ -224,7 +226,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
                 ),
                 with_item=n <= 3,
             )
-        engine = client.state.engine.sync_engine  # type: ignore[attr-defined]
+        engine = _APP_STATES[id(client)].engine.sync_engine
         statements: list[str] = []
 
         def count(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
