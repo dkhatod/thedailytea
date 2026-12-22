@@ -18,9 +18,9 @@ import pytest
 
 from app.curated.flow import axes, candidate_walk, settle
 from app.curated.styles import load_style
+from tests.curated_critic_fixture import FRAME, page, plan_of
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
-from tests.curated_critic_fixture import FRAME, page, plan_of
 
 
 def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(

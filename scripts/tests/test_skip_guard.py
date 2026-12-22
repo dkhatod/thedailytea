@@ -13,7 +13,7 @@ import ast
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from harness.bin.tdt_test_visibility import selector
+from harness.bin.tdt_test_visibility import selector  # pyrefly: ignore[missing-import]
 from scripts import skip_guard
 from scripts.land_suite_config import SUITE_PATHS
 
@@ -364,8 +364,8 @@ def test_corpus_skipped_counts_only_non_xfail_corpus_skips() -> None:
 
 def _has_test_definition(tree: ast.Module) -> bool:
     return any(
-        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_")
-        or isinstance(node, ast.ClassDef) and node.name.startswith("Test")
+        (isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_"))
+        or (isinstance(node, ast.ClassDef) and node.name.startswith("Test"))
         for node in ast.walk(tree)
     )
 

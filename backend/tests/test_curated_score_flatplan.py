@@ -23,8 +23,8 @@ from app.curated.editor.types import Placement
 from app.curated.flow import candidate_walk
 from app.curated.flow.flatplan_predict import candidates, predict
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_critic_fixture import page, plan_of
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_curated_editor_corpus import requires_corpus
 from tests.test_curated_emitters import _programme_item
 

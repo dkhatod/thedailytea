@@ -13,9 +13,9 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic.rules.printed_ledger import number_disagrees
 from app.curated.critic.rules.rule_finding import Context
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts, make_plan
 from tests.curated_critic_fixture import page as page_of
 from tests.curated_critic_fixture import plan_of, text
+from tests.curated_editor_fixtures import edition, facts, make_plan
 
 STYLE = load_style()
 ITEM = facts("count-i1", minutes=12, words=714, source="count-src", outlet="Count Notes")

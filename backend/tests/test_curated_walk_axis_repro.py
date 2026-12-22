@@ -21,9 +21,9 @@ from app.curated.contracts.style import AxisSpec
 from app.curated.flow import axes, candidate_walk, settle
 from app.curated.flow.choices import Candidate
 from app.curated.styles import load_style
+from tests.curated_critic_fixture import FRAME, page, plan_of
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
-from tests.curated_critic_fixture import FRAME, page, plan_of
 
 
 class Base:

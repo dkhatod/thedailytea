@@ -21,8 +21,8 @@ from app.curated.flow.furniture.cover import _picture_block, cover_page
 from app.curated.flow.picture_frame import CROP_BUDGET, crop_spent
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_fixture import load_facts
 from tests.curated_critic_fixture import editorial_of, facts_of
+from tests.curated_fixture import load_facts
 
 STYLE = load_style()
 FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")

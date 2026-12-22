@@ -19,8 +19,8 @@ from app.curated.flow import axes, settle
 from app.curated.flow.choices import Candidate
 from app.curated.flow.form_compose import selected_recipe
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts
 from tests.curated_critic_fixture import FRAME, page, plan_of
+from tests.curated_editor_fixtures import edition, facts
 from tests.test_curated_editor_corpus import requires_corpus
 
 

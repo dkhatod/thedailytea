@@ -22,8 +22,8 @@ from app.curated.flow.screening_room import MARQUEE_ASPECT, TYPE_BLOCK, marquee_
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import legacy_picture
 from tests.curated_critic_fixture import editorial_of, facts_of
+from tests.curated_editor_fixtures import legacy_picture
 
 STYLE = load_style()
 FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")

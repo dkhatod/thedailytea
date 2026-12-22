@@ -21,8 +21,8 @@ from app.curated.flow.column_items import item_words
 from app.curated.flow.measure.block_layout import render
 from app.curated.flow.picture_width import picture_width
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import legacy_picture
 from tests.curated_critic_fixture import facts_of
+from tests.curated_editor_fixtures import legacy_picture
 
 #: A video still's own pixels: smaller than the cover's 646 px plate, so the form must not
 #: blow it up (the AD rejected a 320 x 180 still drawn at 1008 px).
