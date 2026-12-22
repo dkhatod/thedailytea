@@ -11,7 +11,7 @@ class EditionLookupResponse(BaseModel):
     """One edition by its paper number, its neighbours, and the reader sidebar page."""
 
     edition: EditionSummary
-    previous: EditionSummary | None = None
-    next: EditionSummary | None = None
+    previous: EditionSummary | None
+    next: EditionSummary | None
     recent: list[EditionSummary]
     has_more: bool

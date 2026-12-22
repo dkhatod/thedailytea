@@ -11685,6 +11685,8 @@
         "type": "object",
         "required": [
           "edition",
+          "previous",
+          "next",
           "recent",
           "has_more"
         ],

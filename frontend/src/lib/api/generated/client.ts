@@ -1931,8 +1931,8 @@ export interface components {
          */
         EditionLookupResponse: {
             edition: components["schemas"]["EditionSummary"];
-            previous?: components["schemas"]["EditionSummary"] | null;
-            next?: components["schemas"]["EditionSummary"] | null;
+            previous: components["schemas"]["EditionSummary"] | null;
+            next: components["schemas"]["EditionSummary"] | null;
             /** Recent */
             recent: components["schemas"]["EditionSummary"][];
             /** Has More */
