@@ -3638,7 +3638,7 @@
         "state": "live",
         "via": "import from scripts/sabotage.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "sabotage_selftest": {
       "role": "library",
