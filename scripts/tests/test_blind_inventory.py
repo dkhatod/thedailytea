@@ -16,14 +16,19 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from harness.core import proc  # pyrefly: ignore[missing-import]
-from scripts import impact, verify_changed
-from scripts.impact import Selection
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import impact, verify_changed  # noqa: E402
+from scripts.impact import Selection  # noqa: E402
+
 PINS = ROOT / "scripts" / "blind_pins.json"
 
 #: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
