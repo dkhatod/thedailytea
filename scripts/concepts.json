@@ -9955,7 +9955,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 211
+   "lines": 203
   },
   {
    "name": "facts_params",

@@ -156,13 +156,6 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         " WHERE user_id = :u ORDER BY paper_id, request_key",
         {"u": user_id},
     )
-    job_requests = await _rows(
-        session,
-        "SELECT user_id, verb, resource_id, idempotency_key, request_digest,"
-        " response_status, response, job_id, created_at, expires_at FROM job_requests"
-        " WHERE user_id = :u ORDER BY created_at, verb, resource_id, idempotency_key",
-        {"u": user_id},
-    )
     qualifications = await _rows(
         session,
         "SELECT id, paper_id, source_id, item_id, item_version_id, evidence_key, edition_id,"
@@ -229,7 +222,6 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         "edition_items": edition_items,
         "edition_cuts": edition_cuts,
         "publication_requests": publication_requests,
-        "job_requests": job_requests,
         "qualifications": qualifications,
         "qualification_matches": qualification_matches,
     }

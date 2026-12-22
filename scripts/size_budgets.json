@@ -400,7 +400,7 @@
   "backend/app/logging_utils.py": 21,
   "backend/app/main.py": 215,
   "backend/app/migrations.py": 116,
-  "backend/app/models/__init__.py": 100,
+  "backend/app/models/__init__.py": 99,
   "backend/app/onboarding/__init__.py": 1,
   "backend/app/onboarding/catalog.py": 73,
   "backend/app/onboarding/configured_defaults.py": 88,

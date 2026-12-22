@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from sqlalchemy import (
-    CHAR,
     BigInteger,
     CheckConstraint,
     Column,
@@ -12,6 +11,7 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     PrimaryKeyConstraint,
+    SmallInteger,
     Table,
     Text,
     UniqueConstraint,
@@ -58,35 +58,35 @@ job_requests = Table(
     Base,
     Column("user_id", UUID(as_uuid=True), nullable=False),
     Column("verb", Text, nullable=False),
-    Column("resource_id", Text, nullable=False),
+    Column("resource_id", UUID(as_uuid=True), nullable=False),
     Column("idempotency_key", Text, nullable=False),
-    Column("request_digest", CHAR(64), nullable=False),
-    Column("response_status", Integer, nullable=False),
+    Column("request_digest", Text, nullable=False),
+    Column("response_status", SmallInteger, nullable=False),
     Column("response", JSONB, nullable=False),
     Column("job_id", BigInteger, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
-    Column(
-        "expires_at",
-        DateTime(timezone=True),
-        nullable=False,
-        server_default=text("now() + interval '24 hours'"),
-    ),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
     PrimaryKeyConstraint(
         "user_id", "verb", "resource_id", "idempotency_key", name="job_requests_pkey"
     ),
     ForeignKeyConstraint(
-        ["job_id", "user_id"],
-        ["jobs.id", "jobs.user_id"],
-        name="job_requests_job_id_user_fkey",
+        ["user_id", "job_id"],
+        ["jobs.user_id", "jobs.id"],
+        name="job_requests_user_id_job_id_fkey",
         ondelete="CASCADE",
     ),
     CheckConstraint("verb <> ''", name="job_requests_verb_check"),
-    CheckConstraint("resource_id <> ''", name="job_requests_resource_id_check"),
-    CheckConstraint("idempotency_key <> ''", name="job_requests_idempotency_key_check"),
+    CheckConstraint(
+        "char_length(idempotency_key) BETWEEN 1 AND 128",
+        name="job_requests_idempotency_key_check",
+    ),
+    CheckConstraint("request_digest ~ '^[0-9a-f]{64}$'", name="job_requests_request_digest_check"),
     CheckConstraint(
         "response_status >= 200 AND response_status <= 299",
         name="job_requests_response_status_check",
     ),
+    CheckConstraint("jsonb_typeof(response) = 'object'", name="job_requests_response_check"),
+    CheckConstraint("expires_at > created_at", name="job_requests_expires_check"),
 )
 
 worker_heartbeat = Table(
