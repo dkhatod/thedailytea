@@ -1414,7 +1414,7 @@
   "scripts/flake_hunt.py": 592,
   "scripts/flake_report.py": 149,
   "scripts/gen_page_roles.py": 56,
-  "scripts/gen_schema_doc.py": 399,
+  "scripts/gen_schema_doc.py": 398,
   "scripts/instance_curated_fonts.py": 260,
   "scripts/judge.py": 145,
   "scripts/kill_map.py": 202,

@@ -172,7 +172,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -225,7 +225,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-22"
     },
     "check_examples": {
       "role": "gate",
@@ -622,7 +622,7 @@
         "state": "live",
         "via": "make concepts"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "config_explain": {
       "role": "view",
@@ -1596,7 +1596,7 @@
     "gen_schema_doc": {
       "role": "probe",
       "owner": "product",
-      "lines": 399,
+      "lines": 398,
       "callers": {
         "make": [
           "schema-doc"
@@ -1620,7 +1620,7 @@
         "state": "manual",
         "via": "`make schema-doc`"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "impact": {
       "role": "view",
@@ -4845,7 +4845,7 @@
         "state": "live",
         "via": "make vocabulary"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "vulture_ratchet": {
       "role": "gate",
