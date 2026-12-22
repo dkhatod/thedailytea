@@ -11,24 +11,24 @@ _OPENING_SQL = text(
     """
     WITH match AS MATERIALIZED (
         SELECT e.id, e.number FROM editions e
-          JOIN profiles p ON p.id = e.profile_id AND p.user_id = e.user_id
-         WHERE e.profile_id = :p AND e.user_id = :u AND e.number = :n
+          JOIN papers p ON p.id = e.paper_id AND p.user_id = e.user_id
+         WHERE e.paper_id = :p AND e.user_id = :u AND e.number = :n
     ), lower AS (
         SELECT o.id FROM match m JOIN LATERAL (
             SELECT o.id FROM editions o
-             WHERE o.profile_id = :p AND o.user_id = :u AND o.number < m.number
+             WHERE o.paper_id = :p AND o.user_id = :u AND o.number < m.number
              ORDER BY o.number DESC LIMIT 1
         ) o ON true
     ), higher AS (
         SELECT o.id FROM match m JOIN LATERAL (
             SELECT o.id FROM editions o
-             WHERE o.profile_id = :p AND o.user_id = :u AND o.number > m.number
+             WHERE o.paper_id = :p AND o.user_id = :u AND o.number > m.number
              ORDER BY o.number ASC LIMIT 1
         ) o ON true
     ), recent AS (
         SELECT e.id FROM match m JOIN LATERAL (
             SELECT e.id FROM editions e
-             WHERE e.profile_id = :p AND e.user_id = :u
+             WHERE e.paper_id = :p AND e.user_id = :u
              ORDER BY e.composed_at DESC, e.id DESC LIMIT :l
         ) e ON true
     ), roles AS (
@@ -42,15 +42,15 @@ _OPENING_SQL = text(
                bool_or(is_next) AS is_next, bool_or(is_recent) AS is_recent
           FROM roles GROUP BY id
     )
-    SELECT e.id, e.number, e.local_date, e.composed_at, e.status, e.cut_window_count,
-           e.cut_seen_count,
+    SELECT e.id, e.number, e.local_date, e.composed_at, 'ready' AS status,
+           e.cut_window_count, e.cut_seen_count,
            (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
              WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
            (SELECT count(*) FROM edition_cuts c
              WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count,
            s.is_match, s.is_previous, s.is_next, s.is_recent
       FROM selected s JOIN LATERAL (
-          SELECT e.id, e.number, e.local_date, e.composed_at, e.status, e.cut_window_count,
+          SELECT e.id, e.number, e.local_date, e.composed_at, e.cut_window_count,
                  e.cut_seen_count
             FROM editions e WHERE e.id = s.id AND e.user_id = :u LIMIT 1
       ) e ON true

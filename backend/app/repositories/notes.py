@@ -63,8 +63,7 @@ _EDIT_SQL = text(
     UPDATE notes
     SET title = COALESCE(:title, title),
         body = COALESCE(:body, body),
-        properties = COALESCE(CAST(:properties AS jsonb), properties),
-        updated_at = now()
+        properties = COALESCE(CAST(:properties AS jsonb), properties)
     WHERE id = :id AND user_id = :user_id
     RETURNING id, title, body, properties, created_at, updated_at
     """
@@ -146,20 +145,11 @@ _CLEAR_ASIDE_SQL = text(
 
 _SOURCES_SQL = text(
     """
-    SELECT s.item_id,
-           COALESCE(exact.title, latest.title) AS item_title,
-           COALESCE(exact.url, latest.url) AS item_url
+    SELECT s.item_id, exact.title AS item_title, exact.url AS item_url
     FROM note_sources s
     JOIN items i ON i.id = s.item_id AND i.user_id = s.user_id
-    LEFT JOIN item_versions exact
+    JOIN item_versions exact
       ON exact.id = s.item_version_id AND exact.user_id = s.user_id
-    LEFT JOIN LATERAL (
-        SELECT title, url
-        FROM item_versions
-        WHERE item_id = i.id AND user_id = :user_id
-        ORDER BY revision DESC
-        LIMIT 1
-    ) latest ON s.item_version_id IS NULL
     WHERE s.note_id = :note_id AND s.user_id = :user_id
     ORDER BY s.position, s.created_at
     """
@@ -204,6 +194,7 @@ _KEPT_MISSING = {
     "note_sources_note_id_user_fkey": "note",
     "note_sources_item_id_user_fkey": "item",
     "note_sources_item_version_id_user_fkey": "item",
+    "note_sources_item_version_id_not_null": "item",
     "note_aside_marks_note_id_user_fkey": "note",
     "note_aside_marks_highlight_id_user_fkey": "highlight",
 }
@@ -397,6 +388,12 @@ class NoteRepository(BaseRepository):
             async with self.session.begin_nested():
                 await self.session.execute(statement, params)
         except IntegrityError as exc:
+            if (
+                getattr(getattr(exc.orig, "diag", None), "table_name", None) == "note_sources"
+                and getattr(getattr(exc.orig, "diag", None), "column_name", None)
+                == "item_version_id"
+            ):
+                raise NotFoundError("item") from None
             missing = _KEPT_MISSING.get(_constraint(exc) or "")
             if missing is not None:
                 raise NotFoundError(missing) from None

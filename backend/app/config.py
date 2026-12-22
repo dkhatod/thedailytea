@@ -186,19 +186,6 @@ class Settings(
     )
     max_avatar_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
 
-    # --- Retention (§7) -----------------------------------------------------
-    cut_retention_days: int = Field(
-        default=180,
-        ge=1,
-        description=(
-            "How long cut records are kept, in days: six months. An older "
-            "edition keeps its printed items and their reasons but loses its "
-            "'Left out' list. A cut record for an article the reader saved is "
-            "kept while the save exists, because it is the reader's own record "
-            "of why that story was not in the paper that day (§7, §16)."
-        ),
-    )
-
     # --- Environment --------------------------------------------------------
     environment: Literal["development", "test", "production"] = Field(
         default="development",

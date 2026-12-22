@@ -667,7 +667,7 @@ GATES: tuple[Gate, ...] = (
         id="ci-docker-boot",
         kind="ci",
         decision="believe the app boots from compose, or find out at deploy",
-        proves="the compose app profile builds, the api answers /readyz, and the smoke passes",
+        proves="migrate applies the schema, app profile builds, /readyz is green, smoke passes",
         cost="minutes, dominated by a cold image build",
         when="`verify` workflow's docker-boot job",
         sha="8453bc9d",
@@ -677,7 +677,7 @@ GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "the api reaches postgres by service name inside compose, never localhost",
-            "/readyz waits 120 s (60 tries of 2 s), and a cold migration uses most of it",
+            "/readyz waits 120 s (60 tries of 2 s), after explicit migrate",
             "a stale image: rebuild with --build",
         ),
         fix="read the job's Stack logs step, then run the smoke script on a booted stack",

@@ -161,13 +161,13 @@ async def test_compose_never_updates_the_edition_row(session: AsyncSession) -> N
         await session.commit()
     rows = await _rows(
         session,
-        "SELECT page_count, composer_version, frozen_layout FROM editions WHERE id = :id",
+        "SELECT page_count, composition_version, style_snapshot FROM editions WHERE id = :id",
         id=edition,
     )
     assert len(rows) == 1
     assert rows[0]["page_count"] >= 1
-    assert rows[0]["composer_version"].startswith("curated/")
-    assert rows[0]["frozen_layout"]["engine"] == "curated"
+    assert rows[0]["composition_version"].startswith("curated/")
+    assert rows[0]["style_snapshot"]["engine"] == "curated"
 
 
 # --- Edition numbers (rule E) -----------------------------------------------
@@ -181,12 +181,12 @@ async def test_edition_numbers_are_sequential_and_never_reused(session: AsyncSes
 
     numbers = await _rows(
         session,
-        "SELECT number, composer_version FROM editions WHERE profile_id = :p ORDER BY number",
+        "SELECT number, composition_version FROM editions WHERE paper_id = :p ORDER BY number",
         p=profile,
     )
     assert [n["number"] for n in numbers] == [1, 2]
     # A curated paper must not quietly fall back to the engine being deleted.
-    assert all(n["composer_version"].startswith("curated/") for n in numbers)
+    assert all(n["composition_version"].startswith("curated/") for n in numbers)
     assert first != second
 
 
@@ -211,7 +211,7 @@ async def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number
 
     numbers = await _rows(
         session,
-        "SELECT number FROM editions WHERE profile_id = :p ORDER BY number",
+        "SELECT number FROM editions WHERE paper_id = :p ORDER BY number",
         p=profile,
     )
     assert [n["number"] for n in numbers] == [1, 2]
@@ -241,7 +241,7 @@ async def test_publication_retry_with_same_request_key_returns_prior_edition(
     await session.commit()
 
     assert retried == first
-    rows = await _rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile)
+    rows = await _rows(session, "SELECT id FROM editions WHERE paper_id = :p", p=profile)
     assert [str(r["id"]) for r in rows] == [str(first)]
 
 
@@ -268,7 +268,7 @@ async def test_concurrent_publishers_with_same_request_key_write_one_issue(
 
     first, second = await asyncio.gather(publish(), publish())
     assert first == second
-    rows = await _rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile)
+    rows = await _rows(session, "SELECT id FROM editions WHERE paper_id = :p", p=profile)
     assert len(rows) == 1
 
 
@@ -285,12 +285,12 @@ async def test_compose_leaves_next_compose_at_to_the_scheduler(session: AsyncSes
     profile = await _curated_paper(session, user_id=user)
     slot = NOW + timedelta(days=2)
     await session.execute(
-        text("UPDATE profiles SET next_compose_at = :at WHERE id = :p"),
+        text("UPDATE papers SET next_compose_at = :at WHERE id = :p"),
         {"at": slot, "p": profile},
     )
     await _compose(session, profile)
 
-    row = (await _rows(session, "SELECT next_compose_at FROM profiles WHERE id = :p", p=profile))[0]
+    row = (await _rows(session, "SELECT next_compose_at FROM papers WHERE id = :p", p=profile))[0]
     assert row["next_compose_at"] == slot
 
 

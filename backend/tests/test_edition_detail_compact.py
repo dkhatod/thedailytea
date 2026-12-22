@@ -123,11 +123,12 @@ async def seed_edition(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, composer_plan, user_id)"
-            " VALUES (:e, :p, :n, :d, :now, 'manual', 'ready',"
-            " CAST(:layout AS jsonb), CAST(:sources AS jsonb), :version,"
-            " CAST(:plan AS jsonb), :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, :n, :d, :now, 'manual',"
+            " CAST(:layout AS jsonb), CAST(:sources AS jsonb), CAST(:plan AS jsonb), :version,"
+            " 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {
             "e": edition_id,
@@ -160,26 +161,11 @@ async def seed_edition(
         rows.append(
             {
                 "edition_id": edition_id,
-                "section_key": "lead" if index == 0 else "more",
+                "rundown_group": "lead" if index == 0 else "more",
                 "position": index,
                 "item_version_id": version_id,
-                "display": {},
                 "reasons": [{"kind": "pool", "code": "matched_feed", "params": {"alias": "alpha"}}],
                 "user_id": user_id,
-                "page": None,
-                "row": None,
-                "col": None,
-                "col_span": None,
-                "row_span": None,
-                "block_key": None,
-                "role": None,
-                "part": None,
-                "parts": None,
-                "continues_on_page": None,
-                "continued_from_page": None,
-                "block_start": None,
-                "block_end": None,
-                "lines": None,
             }
         )
     if rows:

@@ -45,12 +45,12 @@ class CuratedHistoryRepo(BaseRepository):
                 " JOIN editions e ON e.id = ei.edition_id"
                 " JOIN item_versions v ON v.id = ei.item_version_id"
                 " WHERE ei.user_id = :user_id AND e.user_id = :user_id"
-                "   AND v.user_id = :user_id AND e.profile_id = :profile_id"
+                "   AND v.user_id = :user_id AND e.paper_id = :profile_id"
                 "   AND e.composed_at >= :since"
-                "   AND (e.composer_plan -> 'editorial' -> 'features' IS NULL"
+                "   AND (e.composition_plan -> 'editorial' -> 'features' IS NULL"
                 "        OR EXISTS ("
                 "          SELECT 1 FROM jsonb_array_elements("
-                "            e.composer_plan -> 'editorial' -> 'features'"
+                "            e.composition_plan -> 'editorial' -> 'features'"
                 "          ) AS feature"
                 "          WHERE feature ->> 'item_id' = v.item_id::text"
                 "        ))"
@@ -66,7 +66,7 @@ class CuratedHistoryRepo(BaseRepository):
                 "SELECT DISTINCT ir.item_id FROM item_reads ir"
                 " JOIN editions e ON e.id = ir.edition_id"
                 " WHERE ir.user_id = :user_id AND e.user_id = :user_id"
-                "   AND e.profile_id = :profile_id AND ir.read_at >= :since"
+                "   AND e.paper_id = :profile_id AND ir.read_at >= :since"
             ),
             {"user_id": self.user_id, "profile_id": profile_id, "since": since},
         )

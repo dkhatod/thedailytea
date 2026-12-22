@@ -33,4 +33,4 @@ async def test_source_read_returns_desk_and_scopes_paper_and_user() -> None:
     statement, params = session.execute.call_args.args
     assert params == {"p": profile_id, "u": user_id}
     assert "ps.user_id = :u" in str(statement)
-    assert "ps.profile_id = :p" in str(statement)
+    assert "ps.paper_id = :p" in str(statement)

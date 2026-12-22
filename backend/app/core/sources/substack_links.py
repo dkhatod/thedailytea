@@ -58,7 +58,7 @@ class SubstackSource:
 
 
 def alias_from(label: str) -> str:
-    """A `profile_sources.alias`: `^[a-z0-9][a-z0-9-]{0,31}$`."""
+    """A `paper_sources.alias`: `^[a-z0-9][a-z0-9-]{0,31}$`."""
     alias = re.sub(r"[^a-z0-9-]+", "-", label.lower()).strip("-")
     alias = alias[:_ALIAS_MAX].rstrip("-")
     return alias or "substack"

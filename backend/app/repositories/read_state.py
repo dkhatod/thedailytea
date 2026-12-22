@@ -58,7 +58,7 @@ class ReadStateRepository(BaseRepository):
     async def generation(self, scope_key: str = "user") -> int:
         """This reader's current clearing generation for one scope (slice D).
 
-        Scopes are `user` (reader-wide forgets) and `paper:<profile_id>`
+        Scopes are `user` (reader-wide forgets) and `paper:<paper_id>`
         (per-paper forgets): a paper forget bumps only its own scope, so
         other papers' in-flight acts are never fenced by it (QA D4).
         """

@@ -1,24 +1,8 @@
-"""The curated engine in the product path: a paper's pool in, one edition's plans out.
+"""The curated engine: a paper's pool in, one edition's plans out.
 
-Step 5 of `docs/archive/curated-edition-implementation-plan-2026-11.md`; the chain the
-step-5 scout mapped: the pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose`
-for every frame the style declares -> `critic.critique`.
-
-Two jobs live here and nowhere else:
-
-- **the run** (`compose_plans`): pure. The same editorial plan and facts give the same
-  bytes, so an edition can be re-cut and compared. No clock is read, no uuid is made, and
-  every value in a plan comes from a fact or a measurement.
-- **the paper's inputs** (`CuratedComposeService`): one pool, one history, one editorial
-  plan, from reads that are all scoped by `user_id`.
-
-The row values belong to `edition_writer`, the statements to the repositories: this module
-hands the writer what the engine decided, and refuses in one shape (`CuratedFailure`) so a
-caller never has to know the engine's internal error list.
-
-A curated failure is never a legacy edition. The engines store different page models, so a
-legacy row under a `curated` flag would be a label outranking evidence (ADR-0089 §2).
-There is no fallback here.
+`compose_plans` is pure; `CuratedComposeService` reads the paper's scoped inputs and
+refuses in one typed shape. Row values belong to `edition_writer` and statements to the
+repositories; nothing here commits.
 """
 
 from __future__ import annotations
@@ -67,12 +51,13 @@ from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
-from app.services.curated_facts import _left_out as _left_out
-from app.services.curated_facts import _stored as _stored
-from app.services.curated_facts import facts_with_memo
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).
+from app.services.artifact_manifest import font_records
+from app.services.curated_facts import _left_out as _left_out
+from app.services.curated_facts import _stored as _stored
+from app.services.curated_facts import facts_with_memo
 from app.services.curated_record import (
     composer_plan,
     frozen_style,
@@ -243,6 +228,7 @@ class CuratedRun:
     frozen_sources: Mapping[str, dict[str, object]]
     frozen_layout: Mapping[str, object]
     plans: CuratedPlans
+    font_records: tuple[dict[str, object], ...] = ()
     #: Every pool item the engine could not read, and why. Never silent: an edition that
     #: hides an item with no way to find it is the design's anti-goal, so the record says
     #: which items it left out and the critic's summary counts them.
@@ -463,6 +449,7 @@ class CuratedComposeService:
             local_date=day,
             frozen_sources=frozen_sources,
             frozen_layout=frozen_style(style),
+            font_records=font_records(style),
             plans=compose_plans(
                 style=style,
                 editorial=variants.variants[0].plan,

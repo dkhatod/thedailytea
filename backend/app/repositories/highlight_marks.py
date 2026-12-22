@@ -30,8 +30,7 @@ _LIST_SQL = """
 _EDIT_SQL = """
     UPDATE item_highlights
     SET colour = COALESCE(:colour, colour),
-        note = COALESCE(:note, note),
-        updated_at = now()
+        note = COALESCE(:note, note)
     WHERE id = :id AND user_id = :user_id
     RETURNING id, item_version_id, block_index, start_offset, end_offset, quote,
               colour, note, created_at

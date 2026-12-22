@@ -225,7 +225,7 @@ async def test_compose_calls_the_hook_with_the_decided_plan_and_writes_that_plan
     assert len(seen) == 1
     stored = (
         await session.execute(
-            text("SELECT composer_plan FROM editions WHERE id = :e"), {"e": edition}
+            text("SELECT composition_plan FROM editions WHERE id = :e"), {"e": edition}
         )
     ).scalar_one()
     assert json.dumps(stored, sort_keys=True) == json.dumps(seen[0].composer_plan, sort_keys=True)
@@ -279,10 +279,11 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " :version, :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+            " :version, 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {
             "e": edition_id,

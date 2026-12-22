@@ -95,10 +95,9 @@ def item_rows(
             {
                 "edition_id": edition_id,
                 "user_id": user_id,
-                "section_key": section,
+                "rundown_group": section,
                 "position": position,
                 "item_version_id": uuid.UUID(versions[item_id]),
-                "display": {},
                 "reasons": reasons.get(item_id) or [printed_reason(section)],
             }
         )

@@ -52,6 +52,7 @@ PRIVATE_REASONS = (
 #: refuse, so the tree scan below cannot turn them into an allowed guard.
 NON_PRIVATE_WHOLE_FILE_REASONS = frozenset(
     {
+        "docker compose config needs the compose CLI",
         "the text model or its runtime is not installed",
         "inside a scratch tree's precheck run",
     }

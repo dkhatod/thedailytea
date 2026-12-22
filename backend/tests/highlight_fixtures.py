@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
+from app.services.account_erase import erase_owned_rows
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.fixtures_app import app_client
 from tests.support import make_user
@@ -26,27 +27,11 @@ from tests.support import make_user
 COOKIE = "tdt_session"
 _CREATED: list[uuid.UUID] = []
 
-# Removed in dependency order: `sources.user_id` has no cascade, so deleting the
-# user first violates it, and a failed delete leaves the session aborted — which
-# is exactly how rows leak into the next run. Every id is a parameter.
-_SWEEP = (
-    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
-    "DELETE FROM editions WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
-
 
 async def _sweep(session: AsyncSession) -> None:
     await session.rollback()
     if _CREATED:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": _CREATED})
+        await erase_owned_rows(session, user_ids=list(_CREATED))
         _CREATED.clear()
     await session.commit()
 
@@ -122,19 +107,20 @@ async def make_printed_edition(
     now = datetime.now(UTC)
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/13', :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {"e": edition_id, "p": profile_id, "d": now.date(), "now": now, "u": user_id},
     )
     if printed:
         await session.execute(
             text(
-                "INSERT INTO edition_items (edition_id, user_id, section_key, position,"
-                " item_version_id, display, reasons)"
-                " VALUES (:e, :u, 'read', 0, :v, '{}'::jsonb,"
+                "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
+                " item_version_id, reasons)"
+                " VALUES (:e, :u, 'read', 0, :v,"
                 ' \'[{"kind":"limit","code":"printed","params":{}}]\'::jsonb)'
             ),
             {"e": edition_id, "u": user_id, "v": version_id},

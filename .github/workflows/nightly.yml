@@ -626,7 +626,7 @@ jobs:
   # crashed. `make drills` runs all four when a Postgres is reachable
   # (~15 s of drills; the job is mostly sync + service start). This
   # workflow provisions no services for e2e, but D4 stamps a scratch
-  # database at head's parent revision and proves the drift guard needs
+  # database off head (parent, else base) and proves the drift guard needs
   # a live server -- so this job carries verify.yml's Postgres shape
   # and runs the full set, rather than splitting D4 away and letting
   # the nightly claim a proof it never ran.

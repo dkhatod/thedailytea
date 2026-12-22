@@ -46,7 +46,7 @@ async def _paper(client: httpx.AsyncClient, users: list[str]) -> dict:
 async def _user_id(database: Database, paper: str) -> uuid.UUID:
     async with database.session_factory() as s:
         return (
-            await s.execute(text("SELECT user_id FROM profiles WHERE id = :p"), {"p": paper})
+            await s.execute(text("SELECT user_id FROM papers WHERE id = :p"), {"p": paper})
         ).scalar_one()
 
 
@@ -56,8 +56,7 @@ async def _set_schedule(
     async with database.session_factory() as s:
         await s.execute(
             text(
-                "UPDATE profiles SET schedule = CAST(:s AS jsonb), next_compose_at = :n"
-                " WHERE id = :p"
+                "UPDATE papers SET schedule = CAST(:s AS jsonb), next_compose_at = :n WHERE id = :p"
             ),
             {"s": json.dumps(schedule), "n": next_compose_at, "p": paper},
         )
@@ -97,11 +96,13 @@ async def _insert_edition(
             )
         edition_id = await s.scalar(
             text(
-                "INSERT INTO editions (profile_id, number, local_date, composed_at, trigger,"
-                " status, frozen_layout, frozen_sources, composer_version, cut_window_count,"
-                " cut_seen_count, user_id)"
-                " VALUES (:p, :n, :d, :at, 'manual', 'ready', CAST('{}' AS jsonb),"
-                " CAST('{}' AS jsonb), :v, 0, 0, :u) RETURNING id"
+                "INSERT INTO editions (paper_id, number, local_date, composed_at, trigger,"
+                " style_snapshot, source_snapshot, composition_plan, composition_version,"
+                " plan_schema_version, renderer_version, artifact_manifest, page_count,"
+                " cut_window_count, cut_seen_count, user_id)"
+                " VALUES (:p, :n, :d, :at, 'manual', CAST('{}' AS jsonb),"
+                " CAST('{}' AS jsonb), CAST('{}' AS jsonb), :v, 13, 'page-plan/13',"
+                " CAST('{}' AS jsonb), 1, 0, 0, :u) RETURNING id"
             ),
             {
                 "p": paper,
@@ -116,9 +117,9 @@ async def _insert_edition(
             assert version_id is not None
             await s.execute(
                 text(
-                    "INSERT INTO edition_items (edition_id, section_key, position,"
-                    " item_version_id, display, reasons, user_id)"
-                    " VALUES (:e, 'lead', 0, :v, CAST('{}' AS jsonb),"
+                    "INSERT INTO edition_items (edition_id, rundown_group, position,"
+                    " item_version_id, reasons, user_id)"
+                    " VALUES (:e, 'lead', 0, :v,"
                     ' CAST(\'[{"kind":"test","code":"kept","params":{}}]\' AS jsonb), :u)'
                 ),
                 {"e": edition_id, "v": version_id, "u": user_id},
@@ -259,7 +260,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
                     "SELECT count(*) FILTER (WHERE c > 0), count(*) FILTER (WHERE c = 0)"
                     " FROM (SELECT e.id, (SELECT count(DISTINCT ei.item_version_id)"
                     " FROM edition_items ei WHERE ei.edition_id = e.id) AS c"
-                    " FROM editions e WHERE e.profile_id = :p AND e.local_date = :d) x"
+                    " FROM editions e WHERE e.paper_id = :p AND e.local_date = :d) x"
                 ),
                 {"p": paper["id"], "d": today},
             )

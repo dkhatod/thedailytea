@@ -28,19 +28,10 @@ from app.repositories.plan_wire import EditionPlanWireRepo
 from app.services.reader_plan import (
     PlanWire,
     etag_for,
-    gzip_bytes,
     json_bytes,
     reader_plan,
     slice_plan,
 )
-
-#: On-demand wire artifacts for editions stored before publish precompression. Plans
-#: are write-once per (edition, frame), so a cache entry keyed by the row's key cannot
-#: answer a different document; the reader is in the key so a warmed entry can never
-#: answer a foreign reader (the ownership read is the only check behind the cache).
-#: The dict is cleared wholesale past the bound.
-_WIRE_CACHE: dict[tuple[str, str, str, int], PlanWire] = {}
-_WIRE_CACHE_LIMIT = 512
 
 
 async def page_plan(
@@ -98,22 +89,7 @@ async def reader_plan_wire(
     page_n = 0 if page is None else page
     wire_repo = EditionPlanWireRepo(session, user_id=user_id)
     stored_wire = await wire_repo.read_wire(edition_id=edition_id, frame_id=frame_id, page_n=page_n)
-    if stored_wire is not None:
-        packed, etag = stored_wire
-        return PlanWire(gzip=packed, etag=etag)
-    key = (str(user_id), str(edition_id), frame_id, page_n)
-    cached = _WIRE_CACHE.get(key)
-    if cached is not None:
-        return cached
-    stored = await page_plan(session, user_id=user_id, edition_id=edition_id, frame_id=frame_id)
-    if stored is None:
+    if stored_wire is None:
         return None
-    sliced = slice_plan(reader_plan(stored), page)
-    if sliced is None:
-        return None
-    packed = gzip_bytes(json_bytes(sliced))
-    wire = PlanWire(gzip=packed, etag=etag_for(packed))
-    if len(_WIRE_CACHE) >= _WIRE_CACHE_LIMIT:
-        _WIRE_CACHE.clear()
-    _WIRE_CACHE[key] = wire
-    return wire
+    packed, etag = stored_wire
+    return PlanWire(gzip=packed, etag=etag)

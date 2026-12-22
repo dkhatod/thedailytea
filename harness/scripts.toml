@@ -189,6 +189,8 @@ scratch_cleanup = { role = "probe", owner = "harness" }
 scripts_inventory = { role = "gate", owner = "harness" }
 seam_impact = { role = "library", owner = "harness" }
 setup = { role = "probe", owner = "product" }
+setup_db = { role = "library", owner = "product" }
+reset_dev_db = { role = "probe", owner = "product" }
 showcase_png = { role = "probe", owner = "composition" }
 size_pins = { role = "library", owner = "sizes" }
 skip_guard = { role = "library", owner = "landing" }

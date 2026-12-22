@@ -1,5 +1,6 @@
 # PostgreSQL implementation brief for agents
 
+
 **Status (2026-12-13):** slices A, B (delivery identity/revisions, episodes, stage-1 qualifications), C (publication identity + single-insert), D (origins, Atlas identity/gaps, forget fence), E (verified capture, origin snapshot, exact kept versions), and F (facts versioning, job dedupe scoping, load_pool baseline) have landed on `feat/postgres-slices-a-f` with fail-before/pass-after consumer tests. Remaining brief items are the stage-2 pieces named in `postgres-architecture.md`'s status note — do not treat them as done.
 
 **Goal:** Deliver the [PostgreSQL target](postgres-architecture.md) incrementally when a feature needs it. Pick **one** relevant slice below. This is a reusable brief, not an instruction to implement the backlog, edit a shared checklist or replace a working path opportunistically.
@@ -51,7 +52,7 @@ uv run pytest -q --durations=10 backend/tests/test_source_check_db.py backend/te
 ## B. Evidence
 
 - [ ] For delivery identity, follow [ingest](../backend/app/services/ingest.py) → [batch writer](../backend/app/services/ingest_store.py) → [pool](../backend/app/repositories/pool.py). Test one batch, two competing sessions, delayed duplicate 1:A after 2:B and genuine 3:A. Expect B after retry and then revision three. Compare the persisted order, not just the hash helper. Include an older backfill that must not take over current.
-- [ ] For episodes, inventory `profile_sources` writes including [library unlink](../backend/app/repositories/library.py) and [onboarding](../backend/app/services/onboarding_setup.py). Atomically open/close only on a real link transition. Do not cascade history from a deleted link. Start legacy evidence at the earliest supportable fact, not an invented follow date. Check an unlink/refollow and two overlapping rules.
+- [x] Follow episodes were dropped in the clean baseline (owner decision B1); link membership lives in `paper_sources` and unlink/refollow is a normal link transition.
 - [ ] For evaluation, use one actual input version and fixed rule revision. Persist both matches once, change only B’s instructions, then supersede a prior match with a negative evaluation. Read as-of then and now. Prune disposable run details; distinguish a verified empty interval from a truncated recovery. Ensure retry and replay cannot inflate counts. Compare stored decisions and historical replay before selecting the physical plan.
 - [ ] Prove through the consumer that another owner, source, paper, revision and evaluation cannot supply a valid-looking match. Add database-level negative tests in addition to the API’s 404. Do not settle overlapping Essential precedence as a side effect of the schema.
 

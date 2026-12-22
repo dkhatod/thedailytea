@@ -30,11 +30,11 @@ class PaperSettingsSearchRepository:
     ) -> list[SourceChoice]:
         rows = await self._session.execute(
             text(
-                "SELECT s.id, ps.alias, s.name, s.tags FROM profile_sources ps "
-                "JOIN LATERAL (SELECT id, user_id, name, tags, archived_at FROM sources "
+                "SELECT s.id, ps.alias, s.name, s.tags FROM paper_sources ps "
+                "JOIN LATERAL (SELECT id, user_id, name, tags, removed_at FROM sources "
                 "WHERE id = ps.source_id OFFSET 0) s ON s.user_id = ps.user_id "
-                "WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id "
-                "AND s.archived_at IS NULL "
+                "WHERE ps.user_id = :user_id AND ps.paper_id = :profile_id "
+                "AND s.removed_at IS NULL "
                 "AND (strpos(lower(s.name), lower(:query)) > 0 "
                 "OR strpos(lower(ps.alias), lower(:query)) > 0 "
                 "OR EXISTS (SELECT 1 FROM unnest(s.tags) tag "
@@ -59,11 +59,11 @@ class PaperSettingsSearchRepository:
     async def lookup(self, *, profile_id: uuid.UUID, aliases: list[str]) -> list[SourceChoice]:
         rows = await self._session.execute(
             text(
-                "SELECT s.id, ps.alias, s.name, s.tags FROM profile_sources ps "
-                "JOIN LATERAL (SELECT id, user_id, name, tags, archived_at FROM sources "
+                "SELECT s.id, ps.alias, s.name, s.tags FROM paper_sources ps "
+                "JOIN LATERAL (SELECT id, user_id, name, tags, removed_at FROM sources "
                 "WHERE id = ps.source_id OFFSET 0) s ON s.user_id = ps.user_id "
-                "WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id "
-                "AND s.archived_at IS NULL AND ps.alias = ANY(CAST(:aliases AS text[])) "
+                "WHERE ps.user_id = :user_id AND ps.paper_id = :profile_id "
+                "AND s.removed_at IS NULL AND ps.alias = ANY(CAST(:aliases AS text[])) "
                 "ORDER BY lower(ps.alias), s.id"
             ),
             {"user_id": self.user_id, "profile_id": profile_id, "aliases": aliases},
@@ -79,11 +79,11 @@ class PaperSettingsSearchRepository:
         """Stream the whole scoped paper without building a full source list."""
         rows = await self._session.stream(
             text(
-                "SELECT ps.alias, s.tags FROM profile_sources ps "
-                "JOIN LATERAL (SELECT user_id, tags, archived_at FROM sources "
+                "SELECT ps.alias, s.tags FROM paper_sources ps "
+                "JOIN LATERAL (SELECT user_id, tags, removed_at FROM sources "
                 "WHERE id = ps.source_id OFFSET 0) s ON s.user_id = ps.user_id "
-                "WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id "
-                "AND s.archived_at IS NULL"
+                "WHERE ps.user_id = :user_id AND ps.paper_id = :profile_id "
+                "AND s.removed_at IS NULL"
             ).execution_options(yield_per=500),
             {"user_id": self.user_id, "profile_id": profile_id},
         )
@@ -94,12 +94,12 @@ class PaperSettingsSearchRepository:
         """Stream tag spellings; the service applies Unicode casefold."""
         rows = await self._session.stream(
             text(
-                "SELECT tag FROM profile_sources ps "
-                "JOIN LATERAL (SELECT user_id, tags, archived_at FROM sources "
+                "SELECT tag FROM paper_sources ps "
+                "JOIN LATERAL (SELECT user_id, tags, removed_at FROM sources "
                 "WHERE id = ps.source_id OFFSET 0) s ON s.user_id = ps.user_id "
                 "CROSS JOIN LATERAL unnest(s.tags) tag "
-                "WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id "
-                "AND s.archived_at IS NULL"
+                "WHERE ps.user_id = :user_id AND ps.paper_id = :profile_id "
+                "AND s.removed_at IS NULL"
             ).execution_options(yield_per=500),
             {"user_id": self.user_id, "profile_id": profile_id},
         )

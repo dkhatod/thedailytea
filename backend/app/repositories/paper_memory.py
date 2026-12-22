@@ -22,7 +22,7 @@ _REPORT = text(
     """
     WITH recent AS (
         SELECT id FROM editions
-        WHERE user_id = :user_id AND profile_id = :profile_id
+        WHERE user_id = :user_id AND paper_id = :paper_id
         ORDER BY composed_at DESC
         LIMIT :recent
     )
@@ -43,14 +43,14 @@ _REPORT = text(
 _FORGET_EMPTY = text(
     "DELETE FROM item_reads"
     " WHERE user_id = :user_id AND edition_id IN ("
-    "   SELECT id FROM editions WHERE user_id = :user_id AND profile_id = :profile_id)"
+    "   SELECT id FROM editions WHERE user_id = :user_id AND paper_id = :paper_id)"
     "   AND seen_at IS NULL AND dismissed_at IS NULL"
 )
 
 _FORGET_READING = text(
     "UPDATE item_reads SET read_at = NULL, passed_at = NULL, depth_bp = 0"
     " WHERE user_id = :user_id AND edition_id IN ("
-    "   SELECT id FROM editions WHERE user_id = :user_id AND profile_id = :profile_id)"
+    "   SELECT id FROM editions WHERE user_id = :user_id AND paper_id = :paper_id)"
 )
 
 
@@ -70,7 +70,7 @@ class PaperMemoryRepository(BaseRepository):
             _REPORT,
             {
                 "user_id": self.user_id,
-                "profile_id": profile_id,
+                "paper_id": profile_id,
                 "recent": RECENT_EDITIONS,
             },
         )
@@ -85,16 +85,16 @@ class PaperMemoryRepository(BaseRepository):
         paper cannot recreate what was just cleared, and other papers'
         in-flight acts are untouched (their scopes did not move).
         """
-        params = {"user_id": self.user_id, "profile_id": profile_id}
+        params = {"user_id": self.user_id, "paper_id": profile_id}
         emptied = rowcount(await self.session.execute(_FORGET_EMPTY, params))
         cleared = rowcount(await self.session.execute(_FORGET_READING, params))
         await self.session.execute(
             text(
                 "INSERT INTO read_clearings (user_id, scope_key, generation, cleared_at)"
-                " VALUES (:user_id, 'paper:' || CAST(:profile_id AS text), 1, now())"
+                " VALUES (:user_id, 'paper:' || CAST(:paper_id AS text), 1, now())"
                 " ON CONFLICT (user_id, scope_key) DO UPDATE SET"
                 " generation = read_clearings.generation + 1, cleared_at = now()"
             ),
-            {"user_id": self.user_id, "profile_id": profile_id},
+            {"user_id": self.user_id, "paper_id": profile_id},
         )
         return emptied + cleared

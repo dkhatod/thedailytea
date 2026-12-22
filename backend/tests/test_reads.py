@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.core.retention import RETENTION_REGISTRY
 from app.db import Database
+from app.services.account_erase import erase_owned_rows
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.fixtures_app import app_client
@@ -38,35 +39,15 @@ COOKIE = "tdt_session"
 NOW = datetime(2026, 10, 18, 6, 0, tzinfo=UTC)
 _CREATED: list[uuid.UUID] = []
 
-_SWEEP = (
-    "DELETE FROM item_reads WHERE user_id = ANY(:ids)",
-    # `profile_item_seen` pins items, so it goes before them.
-    "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_cuts WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
-    "DELETE FROM editions WHERE user_id = ANY(:ids)",
-    # A paper pins its owner, so it goes before the user.
-    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    # `profile_sources` pins sources, exactly as `profile_item_seen` pins items.
-    "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
-
 
 @pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
     # Local, not `api`: sweeps the ids its committed requests created.
     async with app_client(database) as c:
         yield c
-    # Sources have no cascade from users, so every table goes before the user.
     await session.rollback()
     if _CREATED:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": _CREATED})
+        await erase_owned_rows(session, user_ids=list(_CREATED))
         _CREATED.clear()
     await session.commit()
 
@@ -362,7 +343,7 @@ async def test_a_paper_forget_fences_stale_writes_for_that_paper(
     user_id = await _reader(client, session)
     edition_id, items = await _composed(session, user_id)
     profile_id = await session.scalar(
-        text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_id}
+        text("SELECT paper_id FROM editions WHERE id = :e"), {"e": edition_id}
     )
     await session.commit()
     assert (
@@ -392,7 +373,7 @@ async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
     edition_a, _items_a = await _composed(session, user_id)
     edition_b, items_b = await _composed(session, user_id)
     profile_a = await session.scalar(
-        text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_a}
+        text("SELECT paper_id FROM editions WHERE id = :e"), {"e": edition_a}
     )
     await session.commit()
 
