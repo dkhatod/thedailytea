@@ -30,14 +30,16 @@ def claim(state: str, body: str, audience: str | None = None) -> dict[str, objec
     return {"state": state, "body": body, "audience": audience}
 
 
-def payload(body_text: str, paywall: dict[str, object] | None) -> dict[str, object]:
+def payload(
+    body_text: str, paywall: dict[str, object] | None, *, unreadable: bool = False
+) -> dict[str, object]:
     """An article payload, with or without a classification."""
     one: dict[str, object] = {
         "summary": f"Deck of {body_text}",
         "author": "A Writer",
         "body": [{"kind": "paragraph", "text": f"Body of {body_text}."}],
     }
-    if paywall is not None:
+    if paywall is not None or unreadable:
         one["paywall"] = paywall
     return one
 
@@ -58,6 +60,7 @@ async def _seed(
     hours_old: int,
     paywall: dict[str, object] | None,
     external_id: str | None = None,
+    unreadable: bool = False,
 ) -> None:
     await seed_item(
         session,
@@ -67,7 +70,7 @@ async def _seed(
         title=title,
         url=f"https://a.example/{uuid.uuid4().hex[:8]}",
         published_at=NOW - timedelta(hours=hours_old),
-        payload=payload(title.lower(), paywall),
+        payload=payload(title.lower(), paywall, unreadable=unreadable),
     )
 
 
@@ -151,13 +154,8 @@ async def test_a_present_but_unreadable_claim_is_refused(session: AsyncSession) 
     """`{"paywall": null}` is a claim nobody can read, not an absence."""
     user = await make_user(session)
     profile, source = await _paper(session, user)
-    await _seed(session, user, source, title="Null claim", hours_old=1, paywall=None)
-    await session.execute(
-        text(
-            "UPDATE item_versions SET payload = payload || '{\"paywall\": null}'::jsonb"
-            " WHERE user_id = :u AND title = 'Null claim'"
-        ),
-        {"u": user},
+    await _seed(
+        session, user, source, title="Null claim", hours_old=1, paywall=None, unreadable=True
     )
     await _seed(
         session, user, source, title="Free post", hours_old=2, paywall=claim("free", "full")

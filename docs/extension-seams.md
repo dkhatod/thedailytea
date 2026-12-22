@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
-verified: 2026-12-20
+verified: 2026-12-22
 ---
 
 # Extension seams
@@ -35,8 +35,9 @@ The rows reserving `DecisionProvider` stages, layout feeds and the `Summarizer` 
    (`ctx.render`).
 2. **A retention registry** listing every table with a foreign key to
    `item_versions`. Two tests enforce it: a fast one compares the registry to the
-   Alembic migrations (fails at the `verify-fast` task gate), and a slow one
-   introspects live Postgres (fails in CI). A feature cannot let retention purge
+   baseline migration and its helpers under `backend/migrations/` (fails at the
+   `verify-fast` task gate), and a slow one introspects live Postgres (fails in
+   CI). A feature cannot let retention purge
    saved or shared items. See `backend/app/core/retention.py`. The **full**
    retention matrix, including the append-only tables that pin nothing, is in
    `docs/data-model.md` (Invariants).

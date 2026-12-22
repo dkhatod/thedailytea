@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py backend/app/services/jobs.py backend/app/core/job_keys.py backend/app/worker.py
-verified: 2026-12-20
+verified: 2026-12-22
 ---
 
 # User flows
@@ -137,7 +137,7 @@ happens in the worker: a manual press on an **empty** pool refreshes first (an
 empty edition must never print), a press on a non-empty pool composes the pool
 as it stands and queues a background `ingest` job for the refresh (ADR-0009
 am. 01). The edition names sources whose stories or pictures are still owed in
-`frozen_sources`. The compose job, its queue and the edition endpoints are
+`source_snapshot`. The compose job, its queue and the edition endpoints are
 TASK-DK0003's.
 On Sources, the settings card remains interactive without JavaScript. Its native
 form posts changes for server validation.

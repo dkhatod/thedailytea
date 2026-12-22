@@ -460,12 +460,12 @@ async def test_a_weather_label_with_a_nul_is_refused_and_not_stored(
     assert saved["preferences"]["location"] is None
 
 
-async def test_a_signup_email_with_a_nul_is_refused_and_creates_no_user(
+async def test_a_signup_email_field_is_refused_and_creates_no_user(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     await _reader(client, session)
     username = f"nulemail{uuid.uuid4().hex[:8]}"
-    for email in _at_edges("{}@example.com"):
+    for email in [*_at_edges("{}@example.com"), "fine@example.com", None]:
         refused = await client.post(
             "/v1/signup",
             json={
@@ -475,13 +475,20 @@ async def test_a_signup_email_with_a_nul_is_refused_and_creates_no_user(
             },
         )
         assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_email"
+        body = refused.json()
+        assert body["code"] == "validation_error"
+        assert body["errors"] == [{"field": "email", "code": "extra_forbidden"}]
+    assert (
+        await session.scalar(
+            text("SELECT count(*) FROM users WHERE username = :u"), {"u": username}
+        )
+        == 0
+    )
     created = await client.post(
         "/v1/signup",
         json={
             "username": username,
             "password": "correct horse battery staple",
-            "email": "fine@example.com",
         },
     )
     assert created.status_code == 201, created.text
@@ -495,9 +502,7 @@ async def test_a_signup_password_with_a_nul_is_hashed_not_stored_as_text(
     one is safe by construction and login still works."""
     username = f"nulpass{uuid.uuid4().hex[:8]}"
     password = "correct \x00 horse battery staple"
-    created = await client.post(
-        "/v1/signup", json={"username": username, "password": password, "email": None}
-    )
+    created = await client.post("/v1/signup", json={"username": username, "password": password})
     assert created.status_code == 201, created.text
     _CREATED.append(uuid.UUID(created.json()["id"]))
     client.cookies.clear()

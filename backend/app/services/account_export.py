@@ -67,6 +67,12 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         " FROM paper_sources WHERE user_id = :u ORDER BY paper_id, alias",
         {"u": user_id},
     )
+    paper_sections = await _rows(
+        session,
+        "SELECT paper_id, section_key, room, hidden, position, updated_at"
+        " FROM paper_sections WHERE user_id = :u ORDER BY paper_id, section_key",
+        {"u": user_id},
+    )
     sources = await _rows(
         session,
         "SELECT id, plugin_id, name, config, tags, enabled, removed_at, stated_name,"
@@ -202,6 +208,7 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         "preferences": preferences,
         "papers": papers,
         "paper_sources": paper_sources,
+        "paper_sections": paper_sections,
         "sources": sources,
         "recipes": recipes,
         "notes": notes,

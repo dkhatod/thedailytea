@@ -43,8 +43,8 @@ async def _stored(
 ) -> tuple[uuid.UUID, list[uuid.UUID]]:
     """One stored edition printing one item per `(weight, desk)` in `features`.
 
-    `features=None` stores an edition with one printed item and no plan: the writer test needs a
-    row to mark, not a plan to read.
+    `features=None` stores an edition with one printed item and an empty plan: the writer test
+    needs a row to mark, not a plan to read.
     """
     rows = features if features is not None else ((0, ""),)
     profile_id = await seed_profile(session, user_id=user_id)
@@ -91,7 +91,7 @@ async def _stored(
             "p": profile_id,
             "d": NOW.date(),
             "now": NOW,
-            "plan": dumps(plan) if plan is not None else None,
+            "plan": dumps(plan) if plan is not None else "{}",
             "u": user_id,
         },
     )

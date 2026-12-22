@@ -239,11 +239,12 @@ no network.
   under the operator's configured backup window (the exact RPO/RTO and expiry
   remain pending owner policy B5).
 - **Export packet scope** (`app.services.account_export.export_account`): identity
-  (without password hash), preferences, papers/links, non-secret source config,
-  recipes, notes/marks/sources, highlights, read state/clearings, publication
-  metadata and qualification evidence, plus a separate artifacts list with each
-  edition's manifest, page plans and stored wire bytes. It omits password/token
-  hashes, encrypted secrets/tokens, sessions and every cross-account row.
+  (without password hash), preferences, papers (with schedules), links and section
+  choices (room/hidden/position), non-secret source config, recipes,
+  notes/marks/sources, highlights, read state/clearings, publication metadata and
+  qualification evidence, plus a separate artifacts list with each edition's
+  manifest, page plans and stored wire bytes. It omits password/token hashes,
+  encrypted secrets/tokens, sessions and every cross-account row.
 - **Production role split / SECURITY DEFINER erase/retention is later work**; the
   baseline relies on explicit order, composite FKs and append guards.
 

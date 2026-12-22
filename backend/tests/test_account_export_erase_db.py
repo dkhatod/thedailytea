@@ -63,6 +63,20 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     )
     await session.execute(
         text(
+            "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden, position)"
+            " VALUES (:p, 'news', :u, 'more', true, 2)"
+        ),
+        {"p": paper, "u": owner},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden)"
+            " VALUES (:p, 'other', :u, 'less', false)"
+        ),
+        {"p": other_paper, "u": other},
+    )
+    await session.execute(
+        text(
             "INSERT INTO edition_items (edition_id, user_id, rundown_group, position,"
             " item_version_id, reasons) VALUES (:e, :u, 'read', 0, :v,"
             ' \'[{"kind":"limit","code":"printed","params":{}}]\'::jsonb)'
@@ -130,6 +144,10 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     assert packet["identity"]["username"]
     assert packet["papers"][0]["id"] == paper
     assert all(row["id"] != other_paper for row in packet["papers"])
+    assert [
+        (row["paper_id"], row["section_key"], row["room"], row["hidden"], row["position"])
+        for row in packet["paper_sections"]
+    ] == [(paper, "news", "more", True, 2)]
     assert packet["notes"][0]["title"] == "N"
     assert packet["recipes"][0]["name"] == "R"
     assert packet["editions"][0]["id"] == edition
