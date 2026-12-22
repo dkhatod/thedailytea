@@ -125,7 +125,8 @@
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_check_comments.py"
+          "scripts/tests/test_check_comments.py",
+          "scripts/tests/test_land_check.py"
         ],
         "docs": [],
         "ci": []
@@ -1025,7 +1026,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 427,
+      "lines": 426,
       "callers": {
         "make": [],
         "scripts": [
@@ -1152,7 +1153,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 268,
+      "lines": 267,
       "callers": {
         "make": [],
         "scripts": [
@@ -1858,7 +1859,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 692,
+      "lines": 682,
       "callers": {
         "make": [
           "land-check",
@@ -1929,7 +1930,7 @@
     "land_floor": {
       "role": "library",
       "owner": "landing",
-      "lines": 78,
+      "lines": 79,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2037,7 +2038,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 623,
+      "lines": 652,
       "callers": {
         "make": [],
         "scripts": [
@@ -3883,6 +3884,7 @@
       "lines": 146,
       "callers": {
         "make": [
+          "land-check",
           "verify-static-changed"
         ],
         "scripts": [

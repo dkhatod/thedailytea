@@ -949,11 +949,15 @@ walls-refresh:
 	uv run python scripts/tip_stamps.py --refresh $(ARGS)
 
 # --- The landing floor: one command a lander runs (`scripts/land_check.py`) ---------------
-# `make land-check BASE=<sha>` sequences the existing verbs -- the owner tests by the diff, the
+# `make land-check [BASE=<sha>]` sequences the existing verbs -- the owner tests by the diff, the
 # parity trio, `check_sizes --changed`, the static delta, `check_comments.py` whole tree (the
 # unmarked-comment pins; 2 s, and the only place CI ran no whole-tree pin gate), the pins
 # re-derived and `tip-audit --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
-# exit 2 NOT MEASURED when BASE is missing or is not a sha. `LANE=<lane>` (or
+# exit 2 NOT MEASURED when BASE is not a sha. This is the single local pre-PR/pre-push gate too:
+# bare, it resolves the branch's own base through `scripts/static_changed.py --print-base`
+# (claim sha, else upstream merge-base; `BASE=<sha>` overrides), so a stacked PR diffs its own
+# PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
+# pull requests and the last landed floor for pushes. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
 # touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
@@ -975,7 +979,8 @@ walls-refresh:
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
 .PHONY: land-check land-suite land-corpus
 land-check:
-	uv run python scripts/land_check.py $(CALLER_BASE_ARG) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
+	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
+	uv run python scripts/land_check.py --base "$$base" $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 land-suite:
 	uv run python scripts/land_check.py --suite
 land-corpus:
