@@ -84,7 +84,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 5,
+   "consumers": 6,
    "lines": 6
   },
   {
@@ -8838,6 +8838,16 @@
    "lines": 5
   },
   {
+   "name": "EditionLookupRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_lookup.py",
+   "symbol": "EditionLookupRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
    "name": "EditionPlanWireRepo",
    "kind": "class",
    "path": "backend/app/repositories/plan_wire.py",
@@ -9876,16 +9886,6 @@
    "purpose": "The item kinds a plugin emits, as tags a section can route by.",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "list_editions",
-   "kind": "function",
-   "path": "backend/app/services/editions.py",
-   "symbol": "list_editions",
-   "area": "backend/services",
-   "purpose": "One page of the caller's editions, newest first (keyset cursor).",
-   "consumers": 2,
-   "lines": 15
   },
   {
    "name": "list_paper_sources",
