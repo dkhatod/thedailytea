@@ -238,6 +238,7 @@ async def _one_issue(
     """Enqueue one scheduled compose, run one worker tick, and return its job and worker id."""
     from sqlalchemy import text as sql
 
+    from app.core.scheduler_policy import SchedulerPolicy
     from app.services.jobs import enqueue
     from app.telemetry import PerformanceRecorder
     from app.worker import work_tick
@@ -275,7 +276,7 @@ async def _one_issue(
                 worker_id,
                 now=bench_now,
                 plugins=plugins,
-                lead=timedelta(minutes=settings.ingest_lead_time_minutes),
+                policy=SchedulerPolicy.from_settings(settings),
                 secrets_key=settings.secrets_key.get_secret_value(),
                 render=render,
                 provider_apps=provider_apps,

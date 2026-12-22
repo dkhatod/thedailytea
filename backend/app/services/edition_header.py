@@ -27,6 +27,9 @@ async def edition_header(
     pool: Sequence[PoolCandidate],
     refused: Mapping[str, dict[str, int]],
     now: datetime,
+    trigger: str = "manual",
+    slot: datetime | None = None,
+    pinned_timezone: str | None = None,
 ) -> tuple[int, date, dict[str, dict[str, object]]]:
     """The edition's number, date and source snapshot. Reads only.
 
@@ -36,4 +39,11 @@ async def edition_header(
     """
     number = await reads.next_edition_number(profile.id)
     frozen = frozen_sources(sources, pool, refused, now)
-    return number, local_date(now, profile.schedule), frozen
+    day = local_date(
+        now=now,
+        schedule=profile.schedule,
+        trigger=trigger,
+        slot=slot,
+        pinned_timezone=pinned_timezone,
+    )
+    return number, day, frozen

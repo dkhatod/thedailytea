@@ -80,6 +80,7 @@ PRIVATE_MATERIAL_MARKERS = (
     "saved day is not local",
     "saved watching day is not local",
     "real review bundle is not local",
+    "local review bundle",
     "taste ledger is not local",
     "owner has not tapped a verdict",
     "owner has not exported an answer key",

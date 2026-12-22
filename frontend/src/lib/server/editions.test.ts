@@ -12,6 +12,7 @@ function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`):
 	return {
 		id: `edition-${number}`,
 		number,
+		local_date: composed.slice(0, 10),
 		composed_at: composed,
 		status: 'ready',
 		item_count: 1,

@@ -2037,7 +2037,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 652,
+      "lines": 655,
       "callers": {
         "make": [],
         "scripts": [
@@ -2081,7 +2081,8 @@
         "tests": [
           "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_corpus.py",
-          "scripts/tests/test_land_suite_scope.py"
+          "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_skip_guard.py"
         ],
         "docs": [],
         "ci": []
@@ -3809,7 +3810,7 @@
     "skip_guard": {
       "role": "library",
       "owner": "landing",
-      "lines": 321,
+      "lines": 322,
       "callers": {
         "make": [],
         "scripts": [
