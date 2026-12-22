@@ -29,11 +29,30 @@ from urllib.parse import urlsplit
 
 from app.plugins import feedpicture
 from app.plugins.blocks import block_word_texts, html_to_blocks
+from app.plugins.feedads import (
+    AD_IMAGE_ALT,
+    drop_orphan_images,
+    prune_ads,
+)
+from app.plugins.feedads import (
+    is_ad_marker as is_ad_marker,
+)
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 DC = "{http://purl.org/dc/elements/1.1/}"
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}"
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+_LANGUAGE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")
+_LANGUAGE_MAX = 35
+
+
+def language_tag(raw: str) -> str | None:
+    """A source-stated language tag, trimmed and bounded, or None when unusable."""
+    tag = raw.strip()[:_LANGUAGE_MAX]
+    return tag if tag and _LANGUAGE.fullmatch(tag) else None
+
 
 # Summaries are for the item card, not for reading. Keep them short.
 _SUMMARY_MAX = 500
@@ -101,8 +120,15 @@ def parse_feed(
     source_name = _text(root.find("channel/title")) if root.tag != f"{ATOM}feed" else ""
     if root.tag == f"{ATOM}feed":
         source_name = _text(root.find(f"{ATOM}title"))
+        feed_language = root.get(XML_LANG, "")
         entries = [
-            _atom_entry(e, full_text=full_text, include_images=include_images, stories=stories)
+            _atom_entry(
+                e,
+                full_text=full_text,
+                include_images=include_images,
+                stories=stories,
+                feed_language=feed_language,
+            )
             for e in root.findall(f"{ATOM}entry")
         ]
     elif root.tag == "rss" or root.tag.endswith("RDF"):
@@ -110,8 +136,15 @@ def parse_feed(
         nodes = channel.findall("item") if channel is not None else []
         if not nodes:  # RSS 1.0 puts items beside the channel
             nodes = [n for n in root if n.tag.endswith("item")]
+        feed_language = _text(channel.find("language")) if channel is not None else ""
         entries = [
-            _rss_item(n, full_text=full_text, include_images=include_images, stories=stories)
+            _rss_item(
+                n,
+                full_text=full_text,
+                include_images=include_images,
+                stories=stories,
+                language=feed_language,
+            )
             for n in nodes
         ]
     else:
@@ -161,46 +194,6 @@ _TAG = re.compile(r"<[^>]+>")
 # Below this many characters, a feed body is an article fragment, not a page
 # with navigation and promotions around it.
 _MIN_EXTRACT_CHARS = 200
-
-# A label a publisher uses to announce that what follows is paid. The list is
-# content-based, not site-specific: it fires on Substack, Ghost, WordPress and
-# hand-rolled sites alike. Kept to a short, closed set so a headline like
-# "The sponsor of the bill withdrew it" inside prose is not caught: the match
-# is anchored, and `is_ad_marker` also requires a short text.
-AD_MARKER = re.compile(
-    r"""(?ix)
-    ^\s*(?:
-        a\s+message\s+from\s+(?:our\s+)?sponsors?
-      | (?:now\s+)?a\s+word\s+from\s+our\s+sponsor
-      | before\s+our\s+sponsor
-      | this\s+post\s+is\s+supported\s+by
-      | affiliate\s+links?
-      | promo\s+codes?
-      | sponsored(?:\s+(?:content|post|message|by))?
-      | advertisement
-      | paid\s+(?:post|content|partnership)
-      | partner\s+content
-      | presented\s+by
-      | brought\s+to\s+you\s+by
-    )\b
-    """
-)
-
-# A marker is a label, not prose: a paragraph that merely opens with the word
-# "Sponsored" inside a longer sentence is not a marker.
-AD_MARKER_MAX_CHARS = 120
-
-# How many blocks after a marker to drop by default. A typical paid block is
-# a banner image, one paragraph of sponsor copy, and a break; four gives one
-# block of slack. Trailing promo that has no marker (podcast plugs, "share
-# this post" CTAs) reads as prose and is not caught here — that needs content
-# classification, not heuristics. A short body skips the extractor, not this
-# pass: a short post can still open with a sponsor block.
-AD_SKIP_BUDGET = 4
-
-# An image alt that announces paid content: that image is ad-scored and is
-# not a candidate for the item card, whatever the image policy kept.
-_AD_IMAGE_ALT = re.compile(r"(?i)\b(?:sponsors?|sponsored|advertis\w*|banner|promo\w*|paid)\b")
 
 # An anchor, with its target, and the text it wrapped.
 _ANCHOR = re.compile(r"<a\b[^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
@@ -307,10 +300,7 @@ def article_blocks(
                     result = kept_blocks
                 else:
                     result = [] if page else plain
-    # Marker-anchored paid blocks first, so `_drop_orphan_images` can act on
-    # the post-prune list: a banner whose surrounding copy was dropped has no
-    # kept prose to sit next to.
-    return _drop_orphan_images(_prune_ads(result))
+    return drop_orphan_images(prune_ads(result))
 
 
 def _picture_keys(extracted: str) -> set[str]:
@@ -370,8 +360,8 @@ def _belongs(block: dict[str, object], article_text: str) -> bool | None:
     """Whether a plain block is part of the article the extractor found.
 
     `None` means undecided: images are not decided here. Text membership never
-    auto-keeps a picture; the image policy (``_drop_orphan_images``) is the
-    gate for pictures. A list belongs only when a majority of its items appear
+    auto-keeps a picture; the image policy (``app.plugins.feedads.drop_orphan_images``)
+    is the gate for pictures. A list belongs only when a majority of its items appear
     in the extracted article — one matching item no longer smuggles a promo
     list through. An empty or unreadable block is kept (fail open) so
     uncertainty never costs words.
@@ -401,93 +391,6 @@ def _text_length(blocks: list[dict[str, object]]) -> int:
     for block in blocks:
         total += sum(len(text) for text in block_word_texts(block))
     return total
-
-
-def is_ad_marker(block: dict[str, object]) -> bool:
-    """Whether a block is a paid-content label a publisher used to announce an ad."""
-    if block.get("kind") not in ("heading", "paragraph"):
-        return False
-    text = block.get("text")
-    if not isinstance(text, str):
-        return False
-    if len(text) > AD_MARKER_MAX_CHARS:
-        return False
-    return AD_MARKER.search(text) is not None
-
-
-def _prune_ads(blocks: list[dict[str, object]]) -> list[dict[str, object]]:
-    """Drop marker-anchored paid blocks.
-
-    A marker announces that what follows is paid. Drop the marker and up to
-    `AD_SKIP_BUDGET` following blocks (banner, sponsor copy, break) — or
-    fewer, if a heading interrupts the run, since ad runs do not usually end
-    with a heading and one signals the article has resumed.
-
-    Trailing promo that has no marker — the podcast CTA, "share this post"
-    appeals — reads as prose and is not caught here. That is not a bug: no
-    budget size distinguishes "sponsor copy is verbose today" from "article
-    prose has begun" without semantic understanding, and every plausible
-    budget either leaks the marker block or eats a paragraph of the story.
-    The LLM classification pass is the fix for that tier; this pass only
-    handles the labelled case.
-    """
-    out: list[dict[str, object]] = []
-    skipping = 0
-    for block in blocks:
-        if skipping > 0:
-            if block.get("kind") == "heading":
-                # Ad runs do not end with a heading: one means prose resumed.
-                skipping = 0
-                out.append(block)
-                continue
-            skipping -= 1
-            continue
-        if is_ad_marker(block):
-            skipping = AD_SKIP_BUDGET
-            continue
-        out.append(block)
-    return out
-
-
-def _is_editorial(block: dict[str, object] | None) -> bool:
-    """Whether a block is kept copy that supports an adjacent image run."""
-    if block is None:
-        return False
-    kind = block.get("kind")
-    text = block.get("text")
-    if kind in ("paragraph", "quote", "heading"):
-        return isinstance(text, str) and bool(text.strip())
-    if kind == "list":
-        return bool(block.get("items"))
-    return False
-
-
-def _drop_orphan_images(blocks: list[dict[str, object]]) -> list[dict[str, object]]:
-    """A run of images survives only with editorial support next to it.
-
-    Support is the block before or after the run: kept prose (paragraph,
-    list, quote or heading). Images inside a run do not support each other —
-    two adjacent banners are not an article, so a run whose neighbours are all
-    dropped has no claim to stay. A banner whose surrounding paid copy was
-    pruned goes with it: an unexplained picture between stories is worse than
-    a missing one.
-    """
-    out: list[dict[str, object]] = []
-    index = 0
-    while index < len(blocks):
-        block = blocks[index]
-        if block.get("kind") != "image":
-            out.append(block)
-            index += 1
-            continue
-        start = index
-        while index < len(blocks) and blocks[index].get("kind") == "image":
-            index += 1
-        before = blocks[start - 1] if start > 0 else None
-        after = blocks[index] if index < len(blocks) else None
-        if _is_editorial(before) or _is_editorial(after):
-            out.extend(blocks[start:index])
-    return out
 
 
 def _rfc822(raw: str) -> datetime | None:
@@ -550,7 +453,7 @@ def _lead_image(blocks: list[dict[str, object]]) -> dict[str, object] | None:
             continue
         alt = block.get("alt")
         alt_text = alt.strip() if isinstance(alt, str) else ""
-        if alt_text and _AD_IMAGE_ALT.search(alt_text):
+        if alt_text and AD_IMAGE_ALT.search(alt_text):
             continue
         if fallback is None:
             fallback = block
@@ -620,6 +523,7 @@ def _item(
     author: str,
     body: list[dict[str, object]],
     feed_picture: tuple[str, str] | None = None,
+    language: str = "",
 ) -> Item | None:
     if not external_id:
         return None
@@ -651,6 +555,9 @@ def _item(
         }
     if author:
         payload["author"] = author
+    tag = language_tag(language)
+    if tag is not None:
+        payload["language"] = tag
     if published_at is not None:
         payload["published_at"] = published_at.isoformat()
     return Item(
@@ -670,6 +577,7 @@ def _rss_item(
     full_text: bool = True,
     include_images: bool = True,
     stories: bool = False,
+    language: str = "",
 ) -> Item | None:
     link = _text(node.find("link"))
     encoded = _text(node.find(f"{CONTENT}encoded"))
@@ -693,6 +601,7 @@ def _rss_item(
         author=_text(node.find(f"{DC}creator")) or _text(node.find("author")),
         body=body,
         feed_picture=feedpicture.feed_picture(node) if include_images else None,
+        language=language,
     )
 
 
@@ -711,6 +620,7 @@ def _atom_entry(
     full_text: bool = True,
     include_images: bool = True,
     stories: bool = False,
+    feed_language: str = "",
 ) -> Item | None:
     url = ""
     for link in node.findall(f"{ATOM}link"):
@@ -726,6 +636,9 @@ def _atom_entry(
         return None  # ADR-0010 §2, or ADR-0091's story when there is one to fetch
     if not include_images:
         body = [b for b in body if b.get("kind") != "image"]
+    entry_language = node.get(XML_LANG)
+    if entry_language is None:
+        entry_language = feed_language
     return _item(
         external_id=_text(node.find(f"{ATOM}id")) or url,
         title=_text(node.find(f"{ATOM}title")),
@@ -735,4 +648,5 @@ def _atom_entry(
         author=_text(node.find(f"{ATOM}author/{ATOM}name")),
         body=body,
         feed_picture=feedpicture.feed_picture(node) if include_images else None,
+        language=entry_language,
     )

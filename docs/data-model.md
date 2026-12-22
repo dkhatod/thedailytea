@@ -116,8 +116,9 @@ no network.
 - `recipes`: per-user saved extraction recipes, unique on `(user_id, name)`.
 - `items`: stable identity, unique on `(source_id, external_id)`, owned
   through `(source_id, user_id)` with `RESTRICT` on source deletion.
-- `item_versions`: append-only content and observation history. Latest means
-  highest `revision` (never timestamps or uuid order). `source_run_id` uses the
+- `item_versions`: append-only content and observation history. The allowlist
+  and its hash version live in docs/plugins.md §3.5. Latest means highest
+  `revision` (never timestamps or uuid order). `source_run_id` uses the
   composite `(source_run_id, user_id) → source_runs(id, user_id) ON DELETE SET
   NULL (source_run_id)` edge, so pruning a run detaches provenance and preserves
   the owner. No UPDATE is allowed except that pointer-null transition.
