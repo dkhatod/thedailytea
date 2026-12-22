@@ -27,8 +27,10 @@ import os
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 
+from app.core.image_decode import decode_image
 from app.services.picture_bytes_store import remember_origin as _remember_origin
 from app.services.picture_bytes_store import stored_origin as _stored_origin
 from app.services.picture_sources import MAX_FETCH_BYTES as MAX_FETCH_BYTES
@@ -147,11 +149,9 @@ def resize(body: bytes, width: int) -> bytes:
     A picture already narrower than the width is not enlarged: an upscaled original is a blurry
     file that costs bytes. Its own width is kept, so the file is still a resized one.
     """
-    from io import BytesIO
-
     from PIL import Image
 
-    with Image.open(BytesIO(body)) as image:
+    with decode_image(body) as image:
         image.load()
         if image.width > width:
             height = max(1, round(image.height * width / image.width))

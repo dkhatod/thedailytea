@@ -9,7 +9,6 @@ allocate and pause so the parent-side proofs can see the memory leave and the ti
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import struct
@@ -46,9 +45,9 @@ def _peak_rss_mb() -> float:
 def _fake(row: Any, body: bytes) -> Matte | None:
     """A synthetic plate from the picture's own pixels: no model file, same measured arithmetic."""
     import numpy as np
-    from PIL import Image
 
     from app.core import matte_image
+    from app.core.image_decode import decode_rgb
     from app.core.subject_mask import Figure
 
     megabytes = int(os.environ.get("MATTE_FAKE_MB") or 0)
@@ -56,10 +55,8 @@ def _fake(row: Any, body: bytes) -> Matte | None:
     pause = float(os.environ.get("MATTE_FAKE_SLEEP_S") or 0.0)
     if pause > 0:
         time.sleep(pause)
-    try:
-        with Image.open(io.BytesIO(body)) as opened:
-            picture = opened.convert("RGB")
-    except (OSError, ValueError):
+    picture = decode_rgb(body)
+    if picture is None:
         return None
     width, height = picture.size
     if width <= 0 or height <= 0:
