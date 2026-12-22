@@ -43,14 +43,20 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    # A lane and a land branch get the real gate. Before this, the only CI signal on a
-    # lane push was a zero-job `nightly` run that GitHub could not plan — a red that no
-    # change could cause, which is the same defect as a green that no test measured.
-    branches: [main, "lane/**", "land/**"]
+    # A lane's PR is its one full verify run: pull_request above is unfiltered, so every
+    # lane PR gets a run, while a lane push is not a second full run of the same SHA.
+    # Before this, lane/** was also in the push list, so each head ran verify twice with
+    # different floor bases (PR base vs a stale land-suite receipt): 12,272 backend
+    # job-seconds on pushes vs 5,109 on PRs across nine heads, and #154/#157 inverted
+    # verdicts for one SHA. main and land/** keep their push gate; a lane with no PR yet
+    # can still dispatch this workflow by hand.
+    branches: [main, "land/**"]
 
-# Re-runs supersede older ones on the same branch/PR.
+# One group per event and ref: pull_request's ref is refs/pull/<N>/merge (a new commit
+# supersedes that PR's older run), a push/manual run keys by branch ref, and the event
+# name keeps runs with different compare bases from cancelling each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Least privilege: the only write access is the backend job's scoped

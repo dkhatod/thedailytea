@@ -11,8 +11,10 @@ commit that is a strict ancestor of the checked-out head (a head that is itself 
 with the receipt below it). The walk is `git log --topo-order` from `head^@` — every strict
 ancestor, all parents of a merge head included. No such ancestor (a shallow clone, or a branch
 with one receipt) or a failed git log (a bad ref, not a repository) reads as no receipt and falls
-back to the push's before sha. The seam gate and the selector shadow row keep the PR base /
-compare base: they ask what *this* diff changed.
+back to the push's before sha. Lane pushes no longer run verify (a lane's PR is its single
+run), so the receipt path is reached only by pushes to main/land/**; PR_BASE is returned first,
+so a stale receipt in a PR's ancestry can never override the PR base. The seam gate and the
+selector shadow row keep the PR base / compare base: they ask what *this* diff changed.
 """
 
 from __future__ import annotations
