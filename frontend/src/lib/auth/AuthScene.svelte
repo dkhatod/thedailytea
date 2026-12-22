@@ -42,11 +42,10 @@
 	const message = $derived(form.message ?? '');
 	const field = $derived(form.field ?? '');
 
-	type FieldName = 'username' | 'password' | 'email' | 'timezone';
+	type FieldName = 'username' | 'password' | 'timezone';
 	const FIELD_LABELS: Record<FieldName, string> = {
 		username: 'Username',
 		password: 'Password',
-		email: 'Email (optional)',
 		timezone: 'Timezone'
 	};
 
@@ -147,17 +146,6 @@
 	</span>
 {/snippet}
 
-{#snippet emailInput()}
-	<input
-		type="email"
-		name="email"
-		autocomplete="email"
-		placeholder="you@example.com"
-		aria-invalid={field === 'email' || undefined}
-		value={form.values?.email ?? ''}
-	/>
-{/snippet}
-
 {#snippet timezoneInput()}
 	<select
 		name="timezone"
@@ -254,8 +242,6 @@
 									{@render authField('password', passwordInput, fieldErr('password') ? message : '')}
 
 									{#if register}
-										{@render authField('email', emailInput, fieldErr('email') ? message : '')}
-
 										{@render authField(
 											'timezone',
 											timezoneInput,
