@@ -95,7 +95,8 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
             "per step; it adds no measurement of its own and no suite receipt is required. CI and "
-            "bare local pre-push runs invoke the same nine checks; verify-changed is owner-tests gate for the pre-push floor"
+            "bare local pre-push runs invoke the same nine checks; verify-changed is owner-tests "
+            "gate for the pre-push floor"
         ),
     ),
     NonGate(
