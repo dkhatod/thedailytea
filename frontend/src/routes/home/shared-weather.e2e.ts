@@ -24,12 +24,12 @@ async function expectRoute(page: Page, route: WeatherRoute) {
 	await expect(page).toHaveURL(
 		route.path === '/sources' ? /\/papers\/[0-9a-f-]+\/sources$/ : route.path
 	);
+	if (route.path === '/home') await skipEntrance(page);
 	await expect(
 		page.getByRole('navigation', { name: 'Primary', exact: true })
 			.getByRole('link', { name: route.label, exact: true })
 	).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator(route.surface)).toBeVisible();
-	if (route.path === '/home') await skipEntrance(page);
 }
 
 async function expectRain(page: Page) {
