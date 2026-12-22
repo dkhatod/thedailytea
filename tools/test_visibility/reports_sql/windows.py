@@ -8,7 +8,8 @@ decided: a receipt row (``lake_receipts.STAGE = 'receipt'``) is one guarded comm
 ``env-attributed`` and ``parameter-flips`` all read empty over 143 612 result rows). The
 exclusion is one predicate, ``_shared.TEST_RUNS``, applied in every window CTE here and in
 ``attribution.py`` (MTTC's run ordering and count) and ``routes.py`` (route-risk's newest
-runs); ``tools/test_visibility/tests/test_visibility_report_windows.py`` fails if a copy appears or a
+runs); ``tools/test_visibility/tests/test_visibility_report_windows.py`` fails if a copy appears
+or a
 window misses it. ``lake.prune_lake`` applies the same exclusion for retention.
 
 Windows ("last 20 runs") order runs by ``started_at``, ties by ``run_id``; the lake stores

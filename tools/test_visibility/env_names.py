@@ -13,7 +13,8 @@ out, so the harness keeps its spelling and the app keeps its contract.
 an adapter in the `cli` split's sense (it imports `coverage` on demand), and `run_core` needs
 these two strings before any run starts -- so a module-top import of the collector made
 `import tools.test_visibility.cli` load an adapter, which the split forbids (20 Dec, red:
-`tools/test_visibility/tests/test_cli_split.py::test_importing_cli_loads_no_adapter_module`). A name has one
+`tools/test_visibility/tests/test_cli_split.py`
+`::test_importing_cli_loads_no_adapter_module`). A name has one
 home that is not an adapter; this is it. File deliberately stays small: a new file starts at its
 ceiling, and a name module should never acquire a second reason to exist.
 """

@@ -66,7 +66,8 @@ ATTRIBUTION_USAGE = (
     "usage: observe attribute <run-id> <file>\n"
     "       Records that this run's failures in <file> predate the change, so `observe report\n"
     "       mttc` can close the red as pre-existing instead of counting it as never resolved.\n"
-    "       <file> is the key `observe report mttc` prints (e.g. tools/test_visibility/tests/test_x.py)."
+    "       <file> is the key `observe report mttc` prints"
+    "       (e.g. tools/test_visibility/tests/test_x.py)."
 )
 
 

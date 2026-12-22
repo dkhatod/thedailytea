@@ -659,7 +659,8 @@ def report_base(root: Path, base: str) -> int:
         f" {selector_closure.MAX_TEST_DEPTH}, so a test that reaches a changed file through a"
         " fixture or a string-bound module is invisible here and this selection is a floor, never"
         " a ceiling. A non-python change adds no import edge, so only importers are selected --"
-        " unless `pyproject.toml` declares a data edge for it (`[[tool.tdt.visibility.data_edges]]`),"
+        " unless `pyproject.toml` declares a data edge for it"
+        " (`[[tool.tdt.visibility.data_edges]]`),"
         " which selects the tests that open or launch it by path."
     )
     return 0
