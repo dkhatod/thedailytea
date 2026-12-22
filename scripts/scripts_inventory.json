@@ -875,7 +875,7 @@
     "evidence": {
       "role": "view",
       "owner": "harness",
-      "lines": 114,
+      "lines": 113,
       "callers": {
         "make": [
           "evidence"
@@ -886,14 +886,16 @@
           "scripts/lanes_ledger.py",
           "scripts/life_sources.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_evidence.py"
+        ],
         "docs": [],
         "ci": []
       },
       "selftest": [
         "registered"
       ],
-      "test": null,
+      "test": "scripts/tests/test_evidence.py",
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes_ledger.py"
@@ -1322,7 +1324,7 @@
     "explain_shape_setup": {
       "role": "library",
       "owner": "harness",
-      "lines": 68,
+      "lines": 66,
       "callers": {
         "make": [],
         "scripts": [
@@ -1339,7 +1341,7 @@
         "state": "live",
         "via": "import from scripts/explain_shape_steps.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-22"
     },
     "explain_shape_steps": {
       "role": "library",
