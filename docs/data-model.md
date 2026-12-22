@@ -148,7 +148,8 @@ paper composes on the curated engine, which reads no per-paper engine flag.
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
-  version and never updates a row. A paywalled item type's payload carries its
+  version and never updates a row. The allowlist and its hash version live in
+  docs/plugins.md §3.5. A paywalled item type's payload carries its
   classification under `paywall` (docs/plugins.md §3.2). A version's payload also
   carries each picture's measured facts (`picture_facts`, ADR-0094): a picture
   that states a subject, and a cut-out offer whose `url` is a reference to a stored
