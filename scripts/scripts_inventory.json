@@ -1025,7 +1025,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 427,
+      "lines": 426,
       "callers": {
         "make": [],
         "scripts": [
@@ -1152,7 +1152,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 268,
+      "lines": 266,
       "callers": {
         "make": [],
         "scripts": [
