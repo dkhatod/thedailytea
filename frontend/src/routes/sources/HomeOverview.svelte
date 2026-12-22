@@ -16,10 +16,10 @@
 		onsettings,
 		onsettingsdown,
 		onsettinghover,
-		onsettinghoverleave
+		onsettinghoverleave, actionPath = '/sources'
 	}: {
 		data: PaperOverview;
-		form?: ActionData;
+		form?: ActionData; actionPath?: string;
 		/** Omit to leave the Settings links as plain navigation. */
 		onsettings?: (event: MouseEvent) => void;
 		/** Opens on press. A later click from the same pointer is ignored. */
@@ -50,7 +50,7 @@
 			</div>
 
 			{#if !data.error}
-				<form method="POST" action="/sources?/generate" class="generate">
+				<form method="POST" action={`${actionPath}?/generate`} class="generate">
 					<button class="btn" disabled={working}>
 						{working ? 'Composing your paper…' : 'Generate my paper'}
 					</button>
@@ -84,7 +84,7 @@
 				connections={data.connections}
 				notice={data.notice}
 				{form}
-				actionPath="/sources"
+				actionPath={actionPath}
 				showHeading={false}
 				{onsettings}
 				{onsettingsdown}
@@ -160,7 +160,7 @@
 	}
 	h1 {
 		margin: 0;
-		font: 800 clamp(34px, 6vw, 48px) / 1.05 'Playfair Display', Georgia, serif;
+		font: 800 clamp(34px, 6vw, 48px) / 1.05 'TDT Playfair', Georgia, serif;
 	}
 	.recipe-link {
 		display: inline-block;
@@ -236,7 +236,7 @@
 	}
 	.latest h2 {
 		margin: 0 0 8px;
-		font: 700 24px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 24px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.latest p {
 		margin: 0 0 12px;

@@ -1,6 +1,6 @@
 import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
-import { EDITION, LATEST, PARIS, backdropCases, delivery, expectTheme, mockWeatherPrefs, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
+import { EDITION, LATEST, PAPER_ID, PARIS, backdropCases, delivery, expectTheme, mockWeatherPrefs, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
@@ -102,7 +102,7 @@ test('leaving during delivery does not leave the masthead or returning Home iner
   await expect(delivery(page)).toBeVisible();
   await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
   await page.goBack();
-  await expect(page).toHaveURL('/sources');
+  await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.locator('.homepage-content')).not.toHaveAttribute('inert', '');
@@ -289,7 +289,7 @@ test("post-auth delivery marker is consumed once, not replayed by Home, reload o
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "My Sources", exact: true })
     .click();
-  await expect(page).toHaveURL("/sources");
+  await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await page.goBack();
   await expect(page).toHaveURL("/home");
   await expect(page.locator(".delivery-scene")).toHaveCount(0);
@@ -416,6 +416,6 @@ test.describe("homepage without JavaScript", () => {
       .getByRole("navigation", { name: "Primary" })
       .getByRole("link", { name: "My Sources", exact: true })
       .click();
-    await expect(page).toHaveURL("/sources");
+    await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   });
 });

@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import WeatherControl from '#lib/weather/WeatherControl.svelte';
 		import WeatherBackdrop from '#lib/weather/WeatherBackdrop.svelte';
-	import { provideHomeWeather, type HomeWeather } from '../lib/weather/context';
+	import { isWeatherPage, provideHomeWeather, type HomeWeather } from '../lib/weather/context';
 	import AppearanceProvider from '#lib/weather/AppearanceProvider.svelte';
 	import './night.css';
 
@@ -37,7 +37,7 @@
 		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
 	);
 
-	const weatherPage = $derived(['/home', '/archive', '/profile', '/sources'].includes(page.url.pathname));
+	const weatherPage = $derived(isWeatherPage(page.url.pathname, page.route.id));
 	// The recipe box is a workspace too: writing a recipe needs the room, and a
 	// fifth primary destination would crowd the four the paper already has.
 	const settingsWorkspace = $derived(

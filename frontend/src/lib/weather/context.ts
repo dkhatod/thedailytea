@@ -22,6 +22,13 @@ export interface HomeWeather {
 	getWeather?: (location: WeatherLocation, signal: AbortSignal) => Promise<Weather>;
 }
 
+export function isWeatherPage(pathname: string, routeId: string | null): boolean {
+	return (
+		['/home', '/archive', '/profile', '/sources'].includes(pathname) ||
+		routeId === '/papers/[slug]/sources'
+	);
+}
+
 const key = Symbol('home-weather');
 
 export function provideHomeWeather(state: HomeWeather) {

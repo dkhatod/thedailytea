@@ -33,14 +33,23 @@ export async function expectCoverStatus(page: Page, status: string) {
 export async function returnFromReader(page: Page) {
   // The legacy reader keeps its masthead links in one "Edition tools" nav; the
   // curated reader draws the same "The Daily Tea" link without a nav around it.
+  await expect(page).toHaveURL(/\/papers\/[^/]+\/editions\/\d+$/);
   const inNav = page
     .getByRole("navigation", { name: "Edition tools", exact: true })
     .getByRole("link", { name: "The Daily Tea", exact: true });
   const masthead = (await inNav.count())
     ? inNav
     : page.getByRole("link", { name: "The Daily Tea", exact: true });
-  await masthead.click();
+  const myPaper = page.getByRole("link", { name: "My paper", exact: true });
+  if (await myPaper.count()) await myPaper.click();
+  else await masthead.click();
   await expect(page).toHaveURL("/home");
+}
+
+export async function mockDayAppearance(page: Page) {
+  await page.route('**/api/appearance/prefs', (route) =>
+    route.fulfill({ json: { user_id: 'test-user', write_token: 'appearance-test-token', saved: true, preferences: { time_preference: 'day' } } })
+  );
 }
 
 export const CITY = "Paris, Île-de-France, France";

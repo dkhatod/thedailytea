@@ -368,7 +368,7 @@ function undoForget() {
 <style>
 	.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); width: 100%; min-height: 100vh; color: var(--pp-ink); font-family: var(--font-body); }
 	.rail { position: sticky; top: 0; display: flex; flex-direction: column; gap: 26px; height: 100vh; padding: 28px 18px; background: #3e2413; color: #f3e7d3; }
-	.brand { font: 600 20px/1 var(--font-display, 'Playfair Display', Georgia, serif); color: inherit; text-decoration: none; }
+	.brand { font: 600 20px/1 var(--font-display, 'TDT Playfair', Georgia, serif); color: inherit; text-decoration: none; }
 	.papername { margin: 6px 0 0; color: #d9c3a3; font-size: 14px; }
 	.rail nav { display: flex; flex-direction: column; gap: 2px; }
 	.rail nav a { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; color: #e9d9bf; text-decoration: none; font: 600 12px/1 var(--font-ui, system-ui); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -378,9 +378,9 @@ function undoForget() {
 	main { min-width: 0; padding: 34px 40px 140px; }
 	.masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; padding-bottom: 16px; border-bottom: 3px double var(--pp-ink); }
 	.kick { margin: 0; color: var(--pp-tea); font: 600 11px/1 var(--font-ui, system-ui); letter-spacing: 0.14em; text-transform: uppercase; }
-	h1 { margin: 8px 0 0; font-family: var(--font-display, 'Playfair Display', Georgia, serif); font-size: clamp(34px, 5vw, 46px); font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
+	h1 { margin: 8px 0 0; font-family: var(--font-display, 'TDT Playfair', Georgia, serif); font-size: clamp(34px, 5vw, 46px); font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
 	.line { margin: 6px 0 0; color: var(--pp-ink-2); }
-	h2 { margin: 0; font-family: var(--font-display, 'Playfair Display', Georgia, serif); font-size: 24px; font-weight: 600; }
+	h2 { margin: 0; font-family: var(--font-display, 'TDT Playfair', Georgia, serif); font-size: 24px; font-weight: 600; }
 	.btn { padding: 11px 18px; border: 1px solid var(--pp-coffee); border-radius: 6px; background: var(--pp-coffee); color: var(--pp-paper); font: 600 11px/1 var(--font-ui, system-ui); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
 	.btn:disabled { opacity: 0.4; cursor: default; }
 	.btn.ghost { background: transparent; color: var(--pp-coffee); border-color: var(--pp-edge-2); }
