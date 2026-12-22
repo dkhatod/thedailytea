@@ -3,13 +3,12 @@
 import hmac
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
-from app.api.errors import problem
 from app.api.session_token import session_write_token
 from app.core.auth.service import AuthenticatedUser
+from app.core.pref_errors import WeatherSessionMismatchError
 from app.schemas.weather_prefs import WeatherPrefsPayload, WeatherPrefsResponse
 from app.services import weather_prefs as service
 
@@ -55,16 +54,11 @@ async def save_prefs(
     response: Response,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
-) -> WeatherPrefsResponse | JSONResponse:
+) -> WeatherPrefsResponse:
     expected_token = session_write_token(request, b"weather-write-v1")
     supplied_token = request.headers.get("X-Weather-Token", "")
     if not supplied_token.isascii() or not hmac.compare_digest(supplied_token, expected_token):
-        return problem(
-            409,
-            "weather_session_mismatch",
-            "The weather write token is missing or invalid",
-            headers={"Cache-Control": "private, no-store"},
-        )
+        raise WeatherSessionMismatchError()
     prefs = await service.save_prefs(session, user_id=user.id, prefs=payload.to_prefs())
     await session.commit()
     response.headers["Cache-Control"] = "private, no-store"

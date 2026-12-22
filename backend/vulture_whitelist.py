@@ -255,3 +255,16 @@ OMITTED_SECRET_FIELDS = None
 _ = OMITTED_SECRET_FIELDS
 CURRENT_VERSION = None
 _ = CURRENT_VERSION
+
+# why: exception handlers and request-id middleware are registered by FastAPI · backend error kernel
+# why: decorators register them, never Python code naming them · backend error kernel
+_app_error = None
+_ = _app_error
+_validation_error = None
+_ = _validation_error
+_http_error = None
+_ = _http_error
+_unexpected = None
+_ = _unexpected
+request_id_middleware = None
+_ = request_id_middleware
