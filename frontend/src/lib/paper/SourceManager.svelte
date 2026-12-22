@@ -49,7 +49,6 @@
 	}: {
 		sources: Source[];
 		catalog: SourceCatalogItem[];
-		/** Onboarding shows every suggestion before the first paper exists. */
 		showAllSuggestions?: boolean;
 		/** The loaded plugins: each gets its own platform and setup card. */
 		plugins?: PluginOut[];

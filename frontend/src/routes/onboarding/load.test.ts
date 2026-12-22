@@ -12,7 +12,6 @@ function json(body: unknown, status = 200): Response {
 
 type Call = { path: string; method: string };
 
-/** The onboarding load only needs these fields from the SvelteKit event. */
 function event(search: string, responses: Record<string, unknown>): Parameters<typeof load>[0] & { calls: Call[] } {
 	const calls: Call[] = [];
 	const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

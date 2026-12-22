@@ -794,7 +794,6 @@ export function feedHost(url: string | null | undefined): string {
 	}
 }
 
-/** The suggestion cards the current platform or all-suggestions view shows. */
 export function visibleCatalog(
 	catalog: SourceCatalogItem[],
 	shown: string,
@@ -809,7 +808,6 @@ export function visibleCatalog(
 	});
 }
 
-/** The catalog entry the user typed, by name or slug, ignoring case. */
 export function findStarter(catalog: SourceCatalogItem[], typed: string): SourceCatalogItem | undefined {
 	const wanted = typed.trim().toLowerCase();
 	if (!wanted) return undefined;

@@ -153,7 +153,6 @@ export const sourceActions = {
 		// Blank leaves the source with its platform's tag (the service seed).
 		const tags = parseTags(String(form.get('tags') ?? ''));
 
-		// A catalog entry typed by name is resolved server-side like a card add.
 		const catalog = await apiFetch<SourceCatalogOut>(event, '/v1/source-catalog');
 		const starter = catalog.ok ? findStarter(catalog.data.items, typed) : undefined;
 		if (starter) {

@@ -74,7 +74,6 @@ test.describe('first paper reveal', () => {
 
 	test('the whole journey: build the paper, watch the pour, land in the reader @smoke', async ({ page }) => {
 
-		// The setup page offers suggested sources to add explicitly and one build button.
 		await page.goto('/onboarding');
 		await expect(page.locator('.mastbar')).toHaveCount(0);
 		await expect(page.getByText('Add only the suggested or custom sources you want')).toBeVisible();

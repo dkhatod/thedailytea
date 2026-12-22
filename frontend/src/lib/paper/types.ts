@@ -52,7 +52,6 @@ export interface PaperOverview {
   sources: Source[];
   /** Every tag the paper uses: what the tag fields offer as you type. */
   tags: string[];
-  /** The metadata-only suggestion catalog, with this paper's added state. */
   catalog: SourceCatalogItem[];
   /** The loaded plugins; the setup card opens on one. */
   plugins: PluginOut[];
