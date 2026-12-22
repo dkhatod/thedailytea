@@ -197,7 +197,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool -q",
         expect="scripts/test_taxonomy.py",
-        note="a top-level scripts/test_*.py is a tool module, not a pytest file verify-changed runs: "
+        note="a top-level scripts/test_*.py is a tool, not a pytest file verify-changed runs: "
         "classify every test_*.py by name and the owning test selection asks pytest for files with "
         "zero tests, so skip_guard refuses NOT MEASURED.",
     ),
