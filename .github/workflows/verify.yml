@@ -80,7 +80,8 @@ env:
   # `+psycopg` driver specs (it silently fell back to the local socket).
   PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
   # The compare base for the seam gate: the PR base sha for pull requests, the push's `before` sha
-  # for pushes. The seam gate reads this expression directly. The landing floor passes it to
+  # for pushes. The seam gate reads this expression directly (and skips only a zero-before
+  # new-branch push, where there is no parent commit to diff). The landing floor passes it to
   # `scripts/land_floor.py` as `--compare-base`; a PR's floor compares with PR_BASE (its own base),
   # a push's with the last landed land-suite receipt below the checked-out head, falling back to
   # this before sha only when no receipt exists.
@@ -239,8 +240,10 @@ jobs:
       # push it is the last landed floor (the nearest land-suite receipt below the checked-out
       # head), falling back to COMPARE_BASE (its `before` sha) when no receipt exists. The seam
       # gate below and the selector shadow row keep the PR base: they ask what *this* diff
-      # changed. A base not in this checkout (a brand-new branch push has `before` = 0000...) is
-      # refused exit 2 NOT MEASURED, never guessed. Full history is fetched above.
+      # changed. A base not in this checkout is refused exit 2 NOT MEASURED, never guessed; a
+      # brand-new branch push (`before` = 0000...) has no seam base to measure and skips the seam
+      # gate step explicitly, because the pull_request run gates that diff against its PR base.
+      # Full history is fetched above.
       - name: Landing floor (make land-check BASE=…)
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -274,13 +277,21 @@ jobs:
       # reserved seam must pass that seam's configured executable check
       # (`[seam_checks]` in harness.toml). The comparison base is explicit:
       # the PR base SHA for pull requests, the push's `before` SHA for
-      # pushes. A missing or unresolvable base fails closed. Locally, `make
+      # pushes. A missing or unresolvable base fails closed (exit 2), never
+      # guessed. A brand-new branch push has `before` = 0000... and no parent
+      # commit to diff, so this step skips it with a legible message; the
+      # pull_request run gates that diff against its PR base. Locally, `make
       # verify-docs` runs the same gate with `--base HEAD` (uncommitted
       # work); against a pushed branch it is `--base origin/main`.
       - name: Seam gate (executable check per touched seam, explicit base)
         env:
           SEAM_BASE: ${{ env.COMPARE_BASE }}
-        run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$SEAM_BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "seam gate: skipped on new-branch push (github.event.before is all zeros); the pull_request run gates this diff against the PR base"
+            exit 0
+          fi
+          uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
       # Ingest and comment must never mask the test verdict, hence
       # continue-on-error; they run even when tests failed so the evidence
       # (and, on PRs, the diff comment) explains the failure. The floor's

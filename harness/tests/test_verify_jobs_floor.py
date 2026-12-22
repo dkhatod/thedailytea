@@ -63,3 +63,23 @@ def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -
         "the selector shadow row keeps diffing against the PR base: its denominator is every "
         f"PR's diff, not the floor's delta: {shadow.get('run')!r}"
     )
+
+
+def test_the_seam_gate_skips_only_the_zero_before_new_branch_push() -> None:
+    """A zero `before` is GitHub's new-branch push; every other base still reaches the gate."""
+    _seam_at, seam = _step_at(_job("backend"), SEAM_STEP)
+    assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}"
+    body = [line.strip() for line in str(seam.get("run") or "").splitlines() if line.strip()]
+    zero = "0" * 40
+    assert body == [
+        f'if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$SEAM_BASE" = "{zero}" ]; then',
+        'echo "seam gate: skipped on new-branch push (github.event.before is all zeros); '
+        'the pull_request run gates this diff against the PR base"',
+        "exit 0",
+        "fi",
+        'uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"',
+    ], (
+        "the seam gate skips only a push whose before is all zeros, with a message naming the "
+        "pull_request gate; every other base reaches the harness explicit-base check: "
+        f"{body!r}"
+    )
