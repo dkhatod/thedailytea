@@ -2,8 +2,9 @@
 
 Split from ``selector.py`` when both files reached their recorded size budget:
 the two modules read the same lake the same fail-soft way, and one home for the
-outcome vocabularies, the flaky rule and the row/timestamp coercions keeps them
-from drifting. ``selector`` re-exports every name here, so callers that reach
+outcome vocabularies, the flaky rule, the test-path predicate and the
+row/timestamp coercions keeps them from drifting. ``selector`` re-exports
+every name here, so callers that reach
 ``selector._rows`` / ``selector.is_flaky`` keep working.
 """
 
@@ -11,10 +12,24 @@ from __future__ import annotations
 
 from contextlib import suppress
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 _FAIL_OUTCOMES = ("failed", "fail", "error")
 _PASS_OUTCOMES = ("passed", "pass")
+
+
+def _is_test_file(path: str) -> bool:
+    """Whether a path is a test file, not a top-level `scripts/test_*.py` tool module."""
+    p = Path(path)
+    name = p.name
+    if ".test." in name or ".spec." in name:
+        return True
+    if not name.endswith(".py"):
+        return False
+    if not (name.startswith("test_") or name.endswith("_test.py")):
+        return False
+    return len(p.parts) == 1 or "tests" in p.parts[:-1]
 
 
 def is_flaky(hist: dict[str, Any]) -> bool:

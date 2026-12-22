@@ -121,6 +121,40 @@ def test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests
     assert found.tests == (), found.tests
 
 
+def test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool(
+    tmp_path: Path,
+) -> None:
+    """Top-level `scripts/test_*.py` is a tool module, not a pytest file `verify-changed` runs.
+
+    The taxonomy tool and its report formatter were selected as tests that ran themselves, so the
+    gate asked pytest for files with zero tests and the skip guard refused NOT MEASURED. The real
+    owning test imports the tool and must be the only selected file.
+    """
+    root = _committed(
+        tmp_path,
+        **{
+            "scripts__test_taxonomy.py": MODULE,
+            "scripts__test_taxonomy_report.py": (
+                "from scripts.test_taxonomy import VALUE\n\nREPORT = VALUE\n"
+            ),
+            "scripts__tests__test_taxonomy.py": (
+                "from scripts.test_taxonomy import VALUE\n\n\n"
+                "def test_value():\n    assert VALUE == 1\n"
+            ),
+        },
+    )
+    _write(root, "scripts/test_taxonomy.py", MODULE + "OTHER = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == ("scripts/test_taxonomy.py",)
+    assert found.tests == ("scripts/tests/test_taxonomy.py",)
+    assert found.fallback == "", found.fallback
+    assert verify_changed.route(found) == verify_changed.SELECTED
+    plan = "\n".join(verify_changed.plan_lines(found))
+    assert "make tests FILES=scripts/tests/test_taxonomy.py" in plan, plan
+    assert "FILES=scripts/test_taxonomy.py" not in plan, plan
+    assert "FILES=scripts/test_taxonomy_report.py" not in plan, plan
+
+
 def test_a_helper_under_a_test_directory_still_covers_the_tests_there(tmp_path: Path) -> None:
     """The helper rung survives the scan-root exclusion: a helper *inside* a test directory.
 
