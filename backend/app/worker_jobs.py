@@ -10,6 +10,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TypedDict
 
 from app.services.jobs import COMPOSE, INGEST
 
@@ -21,6 +22,7 @@ class _Job:
     profile_id: uuid.UUID
     trigger: str
     slot: datetime | None
+    timezone: str | None = None
     # Set on an `ingest` job made by "Fetch now": fetch only this source.
     source_id: uuid.UUID | None = None
     first_edition: bool = False
@@ -64,4 +66,16 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
         slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
         source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
         first_edition=data.get("first_edition") is True,
+        timezone=data.get("timezone") if isinstance(data.get("timezone"), str) else None,
     )
+
+
+class _Dating(TypedDict, total=False):
+    slot: datetime | None
+    pinned_timezone: str | None
+
+
+def _dating(job: _Job, trigger: str) -> _Dating:
+    if trigger in ("schedule", "catchup"):
+        return {"slot": job.slot, "pinned_timezone": job.timezone}
+    return {}

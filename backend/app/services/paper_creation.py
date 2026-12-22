@@ -10,18 +10,21 @@ its body) so there is one creation path. Both names are re-exported from
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
 from app.core.papers import DEFAULT_PAPER_NAME, default_schedule
 from app.core.schedule import compute_next_compose_at
 from app.repositories.profiles import Profile, ProfileRepository
+from app.services.clock import resolve_now
+from app.services.paper_errors import PaperCreateError as PaperCreateError
 
 
-async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) -> Profile:
+async def get_or_create_default(
+    session: AsyncSession, *, user_id: uuid.UUID, now: datetime | None = None
+) -> Profile:
     """The user's first paper, created on the curated engine if they have none.
 
     A per-user advisory lock stops two concurrent first requests from both
@@ -39,18 +42,8 @@ async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) ->
     return await profiles.create(
         name=DEFAULT_PAPER_NAME,
         schedule=schedule,
-        next_compose_at=compute_next_compose_at(schedule, datetime.now(UTC)),
+        next_compose_at=compute_next_compose_at(schedule, resolve_now(now)),
     )
-
-
-class PaperCreateError(AppError):
-    """A paper could not be created; `code` names why (limit, name)."""
-
-    http_status = 422
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
 
 
 async def create_paper(
@@ -59,6 +52,7 @@ async def create_paper(
     user_id: uuid.UUID,
     name: str,
     max_papers: int,
+    now: datetime | None = None,
 ) -> Profile:
     """Create one more paper for the reader (slice D3).
 
@@ -88,5 +82,5 @@ async def create_paper(
     return await profiles.create(
         name=clean[:80],
         schedule=schedule,
-        next_compose_at=compute_next_compose_at(schedule, datetime.now(UTC)),
+        next_compose_at=compute_next_compose_at(schedule, resolve_now(now)),
     )

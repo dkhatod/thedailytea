@@ -143,8 +143,10 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   editions and item versions are never updated.
 - **Fetch-layer security tests.** Cover SSRF through redirects, DNS rebinding,
   oversized responses, and slow-loris timeouts.
-- **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
-  double ticks. They share one database, so they are exclusive by construction:
+- **Schedule and clock tests.** Cover timezones, DST gaps and overlaps, missed runs,
+  double ticks, intended-slot edition dates across midnight, grace boundaries,
+  retry identity, zone-edit pair policy, malformed-zone unavailability, bounded Home
+  counts and production clock-injection refusal (`test_proof3_*.py`). They share one database, so they are exclusive by construction:
   pytest runs in one process here (no `-n`, no xdist), and each test parks every
   profile that is due before it runs `work_tick`, then restores those slots with
   a compare-and-set (`backend/tests/test_scheduler_db.py`). Running with `-n` or a

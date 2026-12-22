@@ -25,7 +25,9 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.clock import NowDep
 from app.api.deps import current_user, get_session, get_settings, require_same_origin
+from app.api.v1.papers import router as paper_router
 from app.api.v1.source_shapes import (
     AddFeedRequest,
     AddPluginRequest,
@@ -37,8 +39,6 @@ from app.api.v1.source_shapes import (
     DraftCoverageIn,
     DraftCoverageOut,
     FetchNowResponse,
-    PaperCreate,
-    PaperOut,
     SecretStatus,
     SectionCoverageOut,
     SetTagsRequest,
@@ -61,27 +61,23 @@ from app.services.paper_settings_search import (
     search_sources,
     search_tags,
 )
-from app.services.papers import (
-    create_paper,
-    get_or_create_default,
-    get_paper,
-    list_paper_sources,
-    list_papers,
-)
+from app.services.papers import list_paper_sources
 from app.services.recipes import install_recipe
-from app.services.sources import (
+from app.services.source_channels import (
     RESERVED_TAGS,
+    assign_channels,
+    set_source_channels,
+)
+from app.services.sources import (
     FollowResult,
     LinkedSource,
     SourceSettings,
     add_configured,
     add_feed,
     add_substack,
-    assign_channels,
     fetch_source_now,
     get_source_settings,
     remove_source,
-    set_source_channels,
     update_source_settings,
     verify_new_source,
 )
@@ -345,58 +341,15 @@ async def delete_source_route(
 @router.post("/sources/{source_id}/fetch", response_model=FetchNowResponse)
 async def post_fetch_now(
     source_id: uuid.UUID,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> FetchNowResponse:
-    result = await fetch_source_now(session, user_id=user.id, source_id=source_id)
+    result = await fetch_source_now(session, user_id=user.id, source_id=source_id, now=now)
     return FetchNowResponse(finished=result.finished, source=_source_out(result.source))
 
 
-@router.post("/profiles", response_model=PaperOut, status_code=201)
-async def post_paper(
-    body: PaperCreate,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-    settings: Settings = Depends(get_settings),
-) -> PaperOut:
-    """Create another paper for this reader (slice D3; frontend wiring later)."""
-    profile = await create_paper(
-        session,
-        user_id=user.id,
-        name=body.name,
-        max_papers=settings.max_profiles_per_user,
-    )
-    await session.commit()
-    return PaperOut(id=profile.id, name=profile.name)
-
-
-@router.get("/profiles", response_model=list[PaperOut])
-async def list_user_papers(
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> list[PaperOut]:
-    papers = await list_papers(session, user_id=user.id)
-    return [PaperOut(id=p.id, name=p.name) for p in papers]
-
-
-@router.get("/profiles/default", response_model=PaperOut)
-async def get_default_paper(
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> PaperOut:
-    profile = await get_or_create_default(session, user_id=user.id)
-    await session.commit()
-    return PaperOut(id=profile.id, name=profile.name)
-
-
-@router.get("/profiles/{profile_id}", response_model=PaperOut)
-async def get_owned_paper(
-    profile_id: uuid.UUID,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> PaperOut:
-    profile = await get_paper(session, user_id=user.id, profile_id=profile_id)
-    return PaperOut(id=profile.id, name=profile.name)
+router.include_router(paper_router)
 
 
 @router.post("/profiles/{profile_id}/settings/sources/lookup", response_model=SettingsLookupOut)

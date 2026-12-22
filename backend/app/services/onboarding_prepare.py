@@ -1,23 +1,24 @@
 """Prepare a first paper and seed its defaults."""
 
-import json
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.papers import DEFAULT_PAPER_NAME, default_schedule
-from app.core.schedule import compute_next_compose_at
 from app.onboarding.catalog import STARTER_SOURCES
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import SourceRepository
+from app.services.clock import resolve_now
+from app.services.onboarding_repair import restore_default_paper_schedule
 from app.services.onboarding_setup import follow_configured_defaults
 from app.services.papers import get_or_create_default
 from app.services.sources import add_substack
 
 
-async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> Profile:
+async def prepare_first_paper(
+    session: AsyncSession, *, user_id: uuid.UUID, now: datetime | None = None
+) -> Profile:
     """The paper onboarding works on, with the starter sources already followed.
 
     Safe to call again and again. Locking the user serializes repeated calls.
@@ -33,27 +34,19 @@ async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> P
     if account is None:
         raise ValueError("user not found")
 
+    captured = resolve_now(now)
     profiles = ProfileRepository(session, user_id=user_id)
     profile = await profiles.first()
     if profile is None:
-        profile = await get_or_create_default(session, user_id=user_id)
+        profile = await get_or_create_default(session, user_id=user_id, now=captured)
     elif account["onboarded_at"] is None:
-        schedule = default_schedule(account["timezone"])
-        # A default paper may have been created by the old stand-in before the
-        # user reaches onboarding. Bring that unconfigured paper onto the default
-        # name and schedule; the legacy layout column stays untouched (inert).
-        await session.execute(
-            text(
-                "UPDATE profiles SET name = :name, schedule = CAST(:schedule AS jsonb),"
-                " next_compose_at = :next WHERE id = :p AND user_id = :u"
-            ),
-            {
-                "name": DEFAULT_PAPER_NAME,
-                "schedule": json.dumps(schedule),
-                "next": compute_next_compose_at(schedule, datetime.now(UTC)),
-                "p": profile.id,
-                "u": user_id,
-            },
+        # why: bring a pre-onboarding paper onto the default schedule · docs/onboarding.md
+        await restore_default_paper_schedule(
+            session,
+            profile_id=profile.id,
+            user_id=user_id,
+            timezone=account["timezone"],
+            now=captured,
         )
 
     sources = SourceRepository(session, user_id=user_id)

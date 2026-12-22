@@ -24,21 +24,20 @@ from app.core.sources.substack import normalize_substack
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
+from app.services.clock import resolve_now
 from app.services.connections import require_own_connection
-from app.services.jobs import INGEST, enqueue, job_state, worker_is_alive
+from app.services.jobs import INGEST, enqueue, job_state
 from app.services.papers import get_or_create_default
 from app.services.plugins import (
     SettingsUnavailableError,
     catalog_entry,
     plugin_timeout_s,
 )
-from app.services.source_channels import CHANNEL_MAX as CHANNEL_MAX
-from app.services.source_channels import CHANNELS_MAX as CHANNELS_MAX
-from app.services.source_channels import RESERVED_TAGS as RESERVED_TAGS
-from app.services.source_channels import SUBSTACK_TAG, normalize_channels
-from app.services.source_channels import ChannelError as ChannelError
-from app.services.source_channels import assign_channels as assign_channels
-from app.services.source_channels import set_source_channels as set_source_channels
+from app.services.source_channels import (
+    SUBSTACK_TAG,
+    normalize_channels,
+)
+from app.services.worker_health import worker_is_alive
 
 RSS_PLUGIN = "rss"
 SUBSTACK_PLUGIN = "substack"
@@ -348,6 +347,7 @@ async def fetch_source_now(
     user_id: uuid.UUID,
     source_id: uuid.UUID,
     wait_s: float = FETCH_WAIT_S,
+    now: dt.datetime | None = None,
 ) -> FetchNowResult:
     """Queue a fetch of one source for the worker and wait for it.
 
@@ -365,7 +365,7 @@ async def fetch_source_now(
         user_id=user_id,
         profile_id=profile_id,
         slot=f"source-{source_id}",
-        run_at=dt.datetime.now(dt.UTC),
+        run_at=resolve_now(now),
         payload={"source_id": str(source_id)},
     )
     await session.commit()

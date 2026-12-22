@@ -50,6 +50,27 @@ _ = _the_hierarchy_is_a_hierarchy  # unused method (contracts/tokens_space.py:22
 get_edition_by_number = None
 _ = get_edition_by_number  # unused function (backend/app/api/v1/edition_lookup.py:57)
 
+# why: FastAPI route handlers are registered by decorator · vulture
+get_home = None
+_ = get_home  # why: FastAPI route handler · vulture
+get_onboarding_catalog = None
+_ = get_onboarding_catalog  # why: FastAPI route handler · vulture
+post_paper = None
+_ = post_paper  # why: FastAPI route handler · vulture
+list_user_papers = None
+_ = list_user_papers  # why: FastAPI route handler · vulture
+get_default_paper = None
+_ = get_default_paper  # why: FastAPI route handler · vulture
+get_owned_paper = None
+_ = get_owned_paper  # why: FastAPI route handler · vulture
+# why: pydantic validators and serialized fields are scan-set invisible · vulture
+reject_null = None
+_ = reject_null  # why: pydantic model validator · vulture
+name_cannot_be_blank = None
+_ = name_cannot_be_blank  # why: pydantic field validator · vulture
+avatar_url = None
+_ = avatar_url  # why: pydantic response field · vulture
+
 # `has_more` — a pydantic response field serialized by FastAPI; the field is set by the route
 # keyword and read by the response encoder, never by Python in this module. Serializer false
 # positive.
