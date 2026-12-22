@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1205,
-  "inline": 1553,
+  "shared": 1206,
+  "inline": 1552,
   "total": 2758
  },
  "concepts": [
@@ -478,6 +478,16 @@
    "lines": 23
   },
   {
+   "name": "SchedulerPolicy",
+   "kind": "class",
+   "path": "backend/app/core/scheduler_policy.py",
+   "symbol": "SchedulerPolicy",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 9,
+   "lines": 24
+  },
+  {
    "name": "compute_next_compose_at",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
@@ -506,16 +516,6 @@
    "purpose": "Return an Argon2id hash string, parameters included.",
    "consumers": 7,
    "lines": 3
-  },
-  {
-   "name": "SchedulerPolicy",
-   "kind": "class",
-   "path": "backend/app/core/scheduler_policy.py",
-   "symbol": "SchedulerPolicy",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 24
   },
   {
    "name": "InvalidCredentialsError",
@@ -9076,6 +9076,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 44
+  },
+  {
+   "name": "EditionListResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/edition_summary.py",
+   "symbol": "EditionListResponse",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "EditionPreviewResponse",
