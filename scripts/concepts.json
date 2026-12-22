@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1206,
-  "inline": 1552,
-  "total": 2758
+  "shared": 1211,
+  "inline": 1550,
+  "total": 2761
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 43,
+   "consumers": 42,
    "lines": 31
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 21,
+   "consumers": 19,
    "lines": 92
   },
   {
@@ -464,7 +464,7 @@
    "symbol": "measure",
    "area": "backend/core",
    "purpose": "The picture's measurements, or `None` for bytes that are not a picture Pillow reads.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 48
   },
   {
@@ -516,6 +516,16 @@
    "purpose": "Return an Argon2id hash string, parameters included.",
    "consumers": 7,
    "lines": 3
+  },
+  {
+   "name": "decode_rgb",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_rgb",
+   "area": "backend/core",
+   "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
+   "consumers": 6,
+   "lines": 7
   },
   {
    "name": "InvalidCredentialsError",
@@ -718,6 +728,16 @@
    "lines": 5
   },
   {
+   "name": "ImageDecodeError",
+   "kind": "class",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "ImageDecodeError",
+   "area": "backend/core",
+   "purpose": "Bytes the pipeline refuses: not an allowlisted picture, a bomb, or a broken file.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "InvalidUsernameError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -868,6 +888,16 @@
    "lines": 29
   },
   {
+   "name": "decode_image",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_image",
+   "area": "backend/core",
+   "purpose": "Open `body` under the allowlist, raising a decompression-bomb warning as an error.",
+   "consumers": 3,
+   "lines": 19
+  },
+  {
    "name": "ensure_provider",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -936,6 +966,16 @@
    "purpose": "The picture's `(width, height)` in pixels, or `None` when the header states none.",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "subject_of",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "subject_of",
+   "area": "backend/core",
+   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
+   "consumers": 3,
+   "lines": 46
   },
   {
    "name": "validate_password",
@@ -1128,6 +1168,16 @@
    "lines": 43
   },
   {
+   "name": "boxes_in",
+   "kind": "function",
+   "path": "backend/app/core/picture_text.py",
+   "symbol": "boxes_in",
+   "area": "backend/core",
+   "purpose": "The same boxes for a file's own bytes, for a caller that is not holding a decode.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "boxes_of",
    "kind": "function",
    "path": "backend/app/core/text_detect.py",
@@ -1306,16 +1356,6 @@
    "purpose": "The Spotify page the browser is sent to.",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "subject_of",
-   "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "subject_of",
-   "area": "backend/core",
-   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
-   "consumers": 2,
-   "lines": 48
   },
   {
    "name": "text_boxes",
@@ -8488,16 +8528,6 @@
    "lines": 11
   },
   {
-   "name": "LoadedPlugin",
-   "kind": "class",
-   "path": "backend/app/plugins/host.py",
-   "symbol": "LoadedPlugin",
-   "area": "backend/plugins",
-   "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 32,
-   "lines": 7
-  },
-  {
    "name": "TypedFailure",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8508,13 +8538,23 @@
    "lines": 13
   },
   {
+   "name": "LoadedPlugin",
+   "kind": "class",
+   "path": "backend/app/plugins/host.py",
+   "symbol": "LoadedPlugin",
+   "area": "backend/plugins",
+   "purpose": "A plugin that validated and imported cleanly.",
+   "consumers": 31,
+   "lines": 7
+  },
+  {
    "name": "PluginHost",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 27,
+   "consumers": 26,
    "lines": 74
   },
   {
@@ -9318,6 +9358,16 @@
    "lines": 30
   },
   {
+   "name": "Clock",
+   "kind": "class",
+   "path": "backend/app/services/clock.py",
+   "symbol": "Clock",
+   "area": "backend/services",
+   "purpose": "An injectable source of the current UTC instant.",
+   "consumers": 4,
+   "lines": 4
+  },
+  {
    "name": "OwedStateStore",
    "kind": "class",
    "path": "backend/app/services/picture_owed_state.py",
@@ -9436,16 +9486,6 @@
    "purpose": "One version row from a fetched item.",
    "consumers": 4,
    "lines": 28
-  },
-  {
-   "name": "Clock",
-   "kind": "class",
-   "path": "backend/app/services/clock.py",
-   "symbol": "Clock",
-   "area": "backend/services",
-   "purpose": "An injectable source of the current UTC instant.",
-   "consumers": 3,
-   "lines": 4
   },
   {
    "name": "Composed",
@@ -10246,6 +10286,16 @@
    "purpose": "Best effort: a refused disk costs a refetch, never the measurement.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "resize",
+   "kind": "function",
+   "path": "backend/app/services/pictures.py",
+   "symbol": "resize",
+   "area": "backend/services",
+   "purpose": "One picture at one width, as WebP.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "source_counts",

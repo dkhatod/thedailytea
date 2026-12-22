@@ -3,8 +3,7 @@
 `app_client` is the one owner of how a test reaches the app: the real ASGI app
 built by `create_app`, on a `http://test` transport, its engine drained on exit.
 `api` and its older name `client` are that client with nothing added, and
-`users` sweeps the rows those calls created. `web`/`plugins` stand in for the
-network and the plugins directory.
+`users` sweeps the rows those calls created.
 
 A module whose fixture needs a teardown of its own (a row sweep) or a setup
 step of its own (a per-test cache directory) opens `app_client` and keeps that
@@ -12,7 +11,8 @@ fixture local; it cannot be `api`, and it should not rebuild the mount. A
 module whose client needs neither takes `api` or `client` and defines nothing.
 
 Split out of `conftest.py` by subject: `conftest.py` imports these names so
-pytest still discovers them without any test changing.
+pytest still discovers them without any test changing. `fixtures_doubles.py`
+holds the network and plugin doubles.
 """
 
 from __future__ import annotations
@@ -27,21 +27,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.main import create_app
-from app.plugins.host import LoadedPlugin, PluginHost
 from app.services.clock import Clock
-from tests.feeds import REPO_ROOT, FakeWeb, purge
+from tests.feeds import purge
 from tests.support import app_settings
-
-
-@pytest.fixture()
-def web() -> FakeWeb:
-    return FakeWeb()
-
-
-@pytest.fixture(scope="module")
-def plugins() -> dict[str, LoadedPlugin]:
-    loaded, _ = PluginHost(REPO_ROOT / "plugins").discover()
-    return {p.manifest.id: p for p in loaded}
 
 
 @asynccontextmanager

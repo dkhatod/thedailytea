@@ -7,12 +7,11 @@ test outcomes, which makes failures unreproducible in CI.
 
 Database tests are marked `slow` and excluded from `verify-fast` (§13).
 
-This file is the hooks plus one import list. The fixtures themselves live one
-subject per module — `tests.fixtures_db` (the disposable database and sessions
-on it), `tests.fixtures_app` (the app under test and its doubles) and
-`tests.fixtures_isolation` (a test's own environment) — and pytest discovers
-them from *this* module's namespace, so a new fixture belongs in one of those
-modules and its name in the import list below.
+This file is the hooks plus one import list. The fixtures live one subject per
+module — `tests.fixtures_db`, `tests.fixtures_app`, `tests.fixtures_doubles` and
+`tests.fixtures_isolation` — and pytest discovers them from *this* module's
+namespace, so a new fixture belongs in one of those modules and its name in the
+import list below.
 `tests/test_test_architecture.py` and `test_the_suite_can_fail.py` fail on a copy
 of one of these in a test module or a nested `conftest.py`.
 """
@@ -32,9 +31,10 @@ from tests.db_server import (
     provision_worker_database,
     worker_url,
 )
-from tests.fixtures_app import api, client, plugins, users, web
+from tests.fixtures_app import api, client, users
 from tests.fixtures_clock import pin_press_clock
 from tests.fixtures_db import cleanup, database, session
+from tests.fixtures_doubles import plugins, web
 from tests.fixtures_isolation import _isolate_from_local_env, _no_live_worker
 
 __all__ = [
