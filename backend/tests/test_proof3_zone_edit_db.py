@@ -15,15 +15,14 @@ from sqlalchemy import text
 from app.core.schedule import next_slot, parse_schedule
 from app.core.scheduler_policy import DEFAULT_POLICY
 from app.db import Database
-from app.main import create_app
 from app.services.jobs import COMPOSE, INGEST, enqueue, enqueue_compose
 from app.services.scheduler import schedule_due
 from app.worker import work_tick
 from tests.clock_fakes import FixedClock
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
+from tests.fixtures_app import app_client
 from tests.scheduler_park import park_due_profiles, unpark_profiles
-from tests.support import app_settings
 
 pytestmark = pytest.mark.slow
 
@@ -45,12 +44,9 @@ async def only_our_paper_is_due(database: Database) -> AsyncIterator[None]:
 
 
 @asynccontextmanager
-async def _client(clock: FixedClock) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings(), clock=clock)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+async def _client(database: Database, clock: FixedClock) -> AsyncIterator[httpx.AsyncClient]:
+    async with app_client(database, clock=clock) as client:
         yield client
-    await app.state.engine.dispose()
 
 
 async def _paper_for_user(
@@ -160,7 +156,7 @@ async def test_zone_edit_preserves_old_edition_supersedes_pending_pair_and_leave
     # why: 2026-10-13 10:45Z is 06:45 New York and 19:45 Tokyo · proof3
     now = datetime(2026, 10, 13, 10, 45, tzinfo=UTC)
     slot = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
         paper = (await client.get("/v1/profiles/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot)
@@ -216,7 +212,7 @@ async def test_zone_edit_pins_running_scheduled_job_to_old_slot_and_zone(
     now = datetime(2026, 10, 13, 23, 0, tzinfo=UTC)
     # why: 23:05Z is 19:05 Oct 13 NY and 08:05 Oct 14 Tokyo · proof3
     slot = datetime(2026, 10, 13, 23, 5, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
         paper = (await client.get("/v1/profiles/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot + timedelta(days=1))
@@ -273,7 +269,7 @@ async def test_a_half_pending_pair_refuses_the_zone_edit_with_typed_conflict(
 ) -> None:
     now = datetime(2026, 10, 13, 10, 45, tzinfo=UTC)
     slot = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
         paper = (await client.get("/v1/profiles/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot)
@@ -304,7 +300,7 @@ async def test_malformed_stored_schedule_refuses_zone_edit_typed(
     database: Database, users: list[str]
 ) -> None:
     now = datetime(2026, 10, 13, 10, 45, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
         paper = (await client.get("/v1/profiles/default")).json()["id"]
         await _set_schedule(
@@ -321,7 +317,7 @@ async def test_finished_ingest_with_pending_future_compose_is_superseded_whole(
 ) -> None:
     now = datetime(2026, 10, 13, 10, 45, tzinfo=UTC)
     slot = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
         paper = (await client.get("/v1/profiles/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot)

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import io
 import uuid
-from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
@@ -18,11 +17,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
-from app.db import Database
 from app.services import pictures
 from app.services.picture_decode import measure_body
 from tests.compose_fixtures import seed_item, seed_source
-from tests.fixtures_app import app_client
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -37,14 +34,10 @@ def png(width: int = 1000, height: int = 750) -> bytes:
     return buffer.getvalue()
 
 
-@pytest.fixture()
-async def client(
-    database: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[httpx.AsyncClient]:
+@pytest.fixture(autouse=True)
+def picture_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PICTURE_CACHE_DIR", str(tmp_path / "pictures"))
     monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path / "derived"))
-    async with app_client(database) as c:
-        yield c
 
 
 async def auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -79,7 +72,7 @@ async def measured_item(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
 
 
 async def test_origin_offline_after_measurement_serves_the_same_picture_with_zero_fetches(
-    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    api: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = await make_user(session)
     item_id = await measured_item(session, user)
@@ -93,10 +86,10 @@ async def test_origin_offline_after_measurement_serves_the_same_picture_with_zer
         raise pictures.PictureUnavailable("origin offline")
 
     monkeypatch.setattr(pictures, "_fetch", offline)
-    await auth(client, session, user)
+    await auth(api, session, user)
 
     for width, snapped in ((300, 480), (1200, 1440)):
-        response = await client.get(
+        response = await api.get(
             f"/v1/items/{item_id}/picture", params={"url": HELD, "width": width}
         )
         assert response.status_code == 200, response.text
@@ -107,7 +100,7 @@ async def test_origin_offline_after_measurement_serves_the_same_picture_with_zer
 
 
 async def test_a_stranger_still_gets_404_before_any_stored_original(
-    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    api: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     owner = await make_user(session)
     stranger = await make_user(session)
@@ -121,14 +114,14 @@ async def test_a_stranger_still_gets_404_before_any_stored_original(
         raise pictures.PictureUnavailable("origin offline")
 
     monkeypatch.setattr(pictures, "_fetch", offline)
-    await auth(client, session, stranger)
-    response = await client.get(f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 480})
+    await auth(api, session, stranger)
+    response = await api.get(f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 480})
     assert response.status_code == 404
     assert fetches == 0
 
 
 async def test_origin_down_with_no_measured_bytes_is_still_404(
-    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    api: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = await make_user(session)
     item_id = await measured_item(session, user)
@@ -137,6 +130,6 @@ async def test_origin_down_with_no_measured_bytes_is_still_404(
         raise pictures.PictureUnavailable("origin offline")
 
     monkeypatch.setattr(pictures, "_fetch", offline)
-    await auth(client, session, user)
-    response = await client.get(f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 480})
+    await auth(api, session, user)
+    response = await api.get(f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 480})
     assert response.status_code == 404

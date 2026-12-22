@@ -7,19 +7,17 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import event, text
 
 from app.db import Database
-from app.main import create_app
 from app.services.composer_record import CURRENT_VERSION
 from tests.clock_fakes import FixedClock
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
-from tests.support import app_settings
+from tests.fixtures_app import app_client, app_with_client
 
 pytestmark = pytest.mark.slow
 
@@ -30,17 +28,12 @@ NY_7AM = {
     "timezone": "America/New_York",
 }
 COOKIE = "tdt_session"
-_APP_STATES: dict[int, Any] = {}
 
 
 @asynccontextmanager
-async def _client(clock: FixedClock) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings(), clock=clock)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        _APP_STATES[id(client)] = app.state
+async def _client(database: Database, clock: FixedClock) -> AsyncIterator[httpx.AsyncClient]:
+    async with app_client(database, clock=clock) as client:
         yield client
-    await app.state.engine.dispose()
 
 
 async def _paper(client: httpx.AsyncClient, users: list[str]) -> dict:
@@ -147,7 +140,7 @@ async def test_paper_and_status_expose_captured_clock_zone_today_and_unavailable
     monkeypatch.setattr("app.services.paper_status.worker_is_alive", _alive)
     # why: 2026-10-13 03:30Z is Oct 12 in New York · proof3
     now = datetime(2026, 10, 13, 3, 30, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         paper = await _paper(client, users)
         assert paper["timezone"] == "UTC"
         assert _iso(paper["as_of"]) == now
@@ -179,7 +172,7 @@ async def test_edition_list_lookup_and_detail_expose_stored_local_date_and_keep_
     database: Database, users: list[str]
 ) -> None:
     now = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         paper = await _paper(client, users)
         edition = await _insert_edition(
             database, paper["id"], number=1, local_date=date(2026, 10, 12), composed_at=now
@@ -209,7 +202,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
     monkeypatch.setattr("app.services.paper_status.worker_is_alive", _alive)
     # why: Oct 12 in New York at this captured instant · proof3
     now = datetime(2026, 10, 13, 3, 30, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with app_with_client(database, clock=FixedClock(now)) as (app, client):
         paper = await _paper(client, users)
         await _set_schedule(database, paper["id"], NY_7AM, now + timedelta(days=1))
         today = date(2026, 10, 12)
@@ -226,7 +219,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
                 ),
                 with_item=n <= 3,
             )
-        engine = _APP_STATES[id(client)].engine.sync_engine
+        engine = app.state.engine.sync_engine
         statements: list[str] = []
 
         def count(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
@@ -286,7 +279,7 @@ async def test_midnight_changes_counts_by_stored_local_date_not_utc(
     # why: two paper-local days around midnight in New York · proof3
     before = datetime(2026, 10, 12, 20, 0, tzinfo=UTC)
     after = datetime(2026, 10, 13, 6, 59, 30, tzinfo=UTC)
-    async with _client(FixedClock(before)) as client:
+    async with _client(database, FixedClock(before)) as client:
         paper = await _paper(client, users)
         await _set_schedule(database, paper["id"], NY_7AM, after + timedelta(days=1))
         await _insert_edition(
@@ -308,7 +301,7 @@ async def test_midnight_changes_counts_by_stored_local_date_not_utc(
         token = client.cookies.get(COOKIE)
         first = (await client.get(f"/v1/profiles/{paper['id']}/home")).json()
     assert token is not None
-    async with _client(FixedClock(after)) as client:
+    async with _client(database, FixedClock(after)) as client:
         client.cookies.set(COOKIE, token)
         second = (await client.get(f"/v1/profiles/{paper['id']}/home")).json()
     assert first["paper"]["today"] == "2026-10-12"
@@ -319,7 +312,7 @@ async def test_midnight_changes_counts_by_stored_local_date_not_utc(
 
 async def test_another_users_paper_status_is_404(database: Database, users: list[str]) -> None:
     now = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
-    async with _client(FixedClock(now)) as client:
+    async with _client(database, FixedClock(now)) as client:
         paper = await _paper(client, users)
         client.cookies.clear()
         await sign_up(client, users)
@@ -330,9 +323,7 @@ async def test_another_users_paper_status_is_404(database: Database, users: list
 async def test_production_ignores_header_query_cookie_and_body_clock_input(
     database: Database, users: list[str]
 ) -> None:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with app_client(database) as client:
         await sign_up(client, users)
         before = datetime.now(UTC)
         injected = "2030-06-01T12:00:00Z"
@@ -350,4 +341,3 @@ async def test_production_ignores_header_query_cookie_and_body_clock_input(
             observed = _iso(result.json()["as_of"])
             assert before - timedelta(seconds=5) <= observed <= after + timedelta(seconds=5)
             assert observed.year == before.year
-    await app.state.engine.dispose()

@@ -22,11 +22,13 @@ from contextlib import asynccontextmanager
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.main import create_app
 from app.plugins.host import LoadedPlugin, PluginHost
+from app.services.clock import Clock
 from tests.feeds import REPO_ROOT, FakeWeb, purge
 from tests.support import app_settings
 
@@ -43,17 +45,27 @@ def plugins() -> dict[str, LoadedPlugin]:
 
 
 @asynccontextmanager
-async def app_client(database: Database) -> AsyncIterator[httpx.AsyncClient]:
+async def app_with_client(
+    database: Database, *, clock: Clock | None = None
+) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient]]:
+    app = create_app(app_settings(), clock=clock)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield app, client
+    await app.state.engine.dispose()
+
+
+@asynccontextmanager
+async def app_client(
+    database: Database, *, clock: Clock | None = None
+) -> AsyncIterator[httpx.AsyncClient]:
     """The reader's app on a test transport, closed and drained on exit.
 
     For a fixture that owns a teardown the shared client cannot: open this, do
     the extra work around the `yield`, and the mount is still built here once.
     """
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with app_with_client(database, clock=clock) as (_app, client):
         yield client
-    await app.state.engine.dispose()
 
 
 @pytest.fixture()
