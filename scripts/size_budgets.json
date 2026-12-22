@@ -1062,7 +1062,7 @@
   "frontend/src/lib/atlas/AtlasKeepsake.svelte": 123,
   "frontend/src/lib/atlas/AtlasSlip.svelte": 142,
   "frontend/src/lib/atlas/AtlasTimeline.svelte": 96,
-  "frontend/src/lib/auth/AuthScene.svelte": 855,
+  "frontend/src/lib/auth/AuthScene.svelte": 841,
   "frontend/src/lib/auth/DemoPaper.svelte": 534,
   "frontend/src/lib/curated/Page.svelte": 124,
   "frontend/src/lib/curated/PagePlanView.svelte": 82,
