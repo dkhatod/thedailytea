@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1240,
-  "inline": 1612,
-  "total": 2852
+  "shared": 1241,
+  "inline": 1613,
+  "total": 2854
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 43,
+   "consumers": 44,
    "lines": 31
   },
   {
@@ -9078,6 +9078,16 @@
    "lines": 13
   },
   {
+   "name": "ReadRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/reads.py",
+   "symbol": "ReadRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 72
+  },
+  {
    "name": "SourceNameRepository",
    "kind": "class",
    "path": "backend/app/repositories/source_names.py",
@@ -9168,16 +9178,6 @@
    "lines": 47
   },
   {
-   "name": "ReadRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/reads.py",
-   "symbol": "ReadRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 76
-  },
-  {
    "name": "RecipeRepository",
    "kind": "class",
    "path": "backend/app/repositories/recipes.py",
@@ -9206,6 +9206,16 @@
    "purpose": "The plugin id of each of this reader's sources.",
    "consumers": 2,
    "lines": 12
+  },
+  {
+   "name": "lock_reader_exclusive",
+   "kind": "function",
+   "path": "backend/app/repositories/reader_lock.py",
+   "symbol": "lock_reader_exclusive",
+   "area": "backend/repositories",
+   "purpose": "Hold the reader row exclusively until commit, so no act commits during a clearing.",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "EditionSummary",
@@ -9374,7 +9384,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 21,
+   "consumers": 22,
    "lines": 82
   },
   {
@@ -9438,6 +9448,16 @@
    "lines": 18
   },
   {
+   "name": "erase_owned_rows",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_owned_rows",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 11
+  },
+  {
    "name": "record_loaded_plugins",
    "kind": "function",
    "path": "backend/app/services/plugins.py",
@@ -9456,16 +9476,6 @@
    "purpose": "The caller's captured instant, or the system clock when none was passed.",
    "consumers": 8,
    "lines": 3
-  },
-  {
-   "name": "erase_owned_rows",
-   "kind": "function",
-   "path": "backend/app/services/account_erase.py",
-   "symbol": "erase_owned_rows",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 7,
-   "lines": 11
   },
   {
    "name": "refresh_profile_sources",
