@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1186,
-  "inline": 1540,
-  "total": 2726
+  "shared": 1192,
+  "inline": 1549,
+  "total": 2741
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 36,
+   "consumers": 40,
    "lines": 283
   },
   {
@@ -34,8 +34,8 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 17,
-   "lines": 91
+   "consumers": 19,
+   "lines": 83
   },
   {
    "name": "work_tick",
@@ -108,6 +108,16 @@
    "lines": 24
   },
   {
+   "name": "_JsonFormatter",
+   "kind": "class",
+   "path": "backend/app/main.py",
+   "symbol": "_JsonFormatter",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 15
+  },
+  {
    "name": "alembic_config",
    "kind": "function",
    "path": "backend/app/migrations.py",
@@ -166,16 +176,6 @@
    "purpose": "§10 signup modes, the first-start default for `instance_settings`.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "_JsonFormatter",
-   "kind": "class",
-   "path": "backend/app/main.py",
-   "symbol": "_JsonFormatter",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 15
   },
   {
    "name": "accepts_gzip",
@@ -334,7 +334,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 5
   },
   {
@@ -344,7 +344,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 27
   },
   {
@@ -388,16 +388,6 @@
    "lines": 55
   },
   {
-   "name": "install_error_handlers",
-   "kind": "function",
-   "path": "backend/app/api/errors.py",
-   "symbol": "install_error_handlers",
-   "area": "backend/api",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 30
-  },
-  {
    "name": "client_address",
    "kind": "function",
    "path": "backend/app/api/deps.py",
@@ -406,16 +396,6 @@
    "purpose": "The caller's address, for throttling.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "problem",
-   "kind": "function",
-   "path": "backend/app/api/errors.py",
-   "symbol": "problem",
-   "area": "backend/api",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 18
   },
   {
    "name": "session_write_token",
@@ -434,7 +414,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 28,
+   "consumers": 31,
    "lines": 5
   },
   {
@@ -444,7 +424,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 23,
+   "consumers": 24,
    "lines": 13
   },
   {
@@ -8466,6 +8446,86 @@
    "purpose": "",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "ErrorRegistry",
+   "kind": "class",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "ErrorRegistry",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
+   "name": "ensure_request_id",
+   "kind": "function",
+   "path": "backend/app/platform/errors/request_ids.py",
+   "symbol": "ensure_request_id",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "ErrorSpec",
+   "kind": "class",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "ErrorSpec",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 21
+  },
+  {
+   "name": "Category",
+   "kind": "class",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "Category",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
+   "name": "normalize_app_errors",
+   "kind": "function",
+   "path": "backend/app/platform/errors/fields.py",
+   "symbol": "normalize_app_errors",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "normalize_validation_errors",
+   "kind": "function",
+   "path": "backend/app/platform/errors/fields.py",
+   "symbol": "normalize_validation_errors",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "problem",
+   "kind": "function",
+   "path": "backend/app/platform/errors/wire.py",
+   "symbol": "problem",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 35
+  },
+  {
+   "name": "status_title",
+   "kind": "function",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "status_title",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "LoadedPlugin",
