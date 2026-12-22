@@ -15,7 +15,7 @@ from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.critic import cover_reading, form_reading
 from app.curated.styles import load_style
-from tests.test_curated_critic_fixture import page, picture, plan_of, text
+from tests.curated_critic_fixture import page, picture, plan_of, text
 
 STYLE = load_style("magazine")
 LEAD = "lead-1"

@@ -19,17 +19,21 @@ are relative to `backend/app/` unless stated otherwise.
 ## What reaches the editor
 
 `repositories/editions.py` loads stored versions and applies availability rules, including the
-whole-body/paywall verdict and past events. `services/curated_compose.py` caps each source's pool and
-builds facts; an item that cannot produce facts is left out with a reason. The editor cannot select an
-item excluded before its pool. These checks establish availability and printability, not source
-credibility or factual accuracy.
+whole-body/paywall verdict and past events. `services/curated_compose.py` builds facts and calls
+`services/source_cap.py::cap_source_pool` to keep each source's newest versions, recording overflow
+as `pool.source_cap` before facts are built; an item that cannot produce facts is left out with a
+reason. The editor cannot select an item excluded before its pool. These checks establish
+availability and printability, not source credibility or factual accuracy.
 
 The editor's `Edition` supports a preset, favourites, desk-room choices, source treatments and history
 (`curated/editor/types.py`). The production service's `_edition` supplies the default preset, no
 favourites, the paper's chosen desk rooms/hidden/order from `paper_sections`, source desks and
 treatments, and featured/opened history. The editor's supported inputs are not all wired to this caller. A `list_only` source remains eligible for
 rows but not features; `always_feature` prioritizes eligible candidates without overriding the other
-gates or the budget (`curated/editor/treatment.py`, `curated/editor/select.py`).
+gates or the budget (`curated/editor/treatment.py`, `curated/editor/select.py`). The service passes
+the worker's `trigger`, `slot` and pinned schedule zone to
+`services/edition_header.py::edition_header`, whose `services/edition_day.py::local_date` decides the
+stored paper-local day ([Time and the press clock](composition-engine.md#time-and-the-press-clock)).
 
 The five editorial signals are favourite, continuity, rarity, freshness and sitting fit
 (`curated/editor/signals.py`). Style rows price them; a signal without the fact needed for its reason

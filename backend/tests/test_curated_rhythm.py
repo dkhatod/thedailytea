@@ -29,7 +29,7 @@ from app.curated.critic.rhythm import (
     spreads_of,
 )
 from app.curated.styles import load_style
-from tests.test_curated_critic_fixture import page, picture, plan_of, rule, text
+from tests.curated_critic_fixture import page, picture, plan_of, rule, text
 
 #: The style and the A4 frame, for the fill check: the body box and the body line height are
 #: the style's data, and a page plan carries neither.

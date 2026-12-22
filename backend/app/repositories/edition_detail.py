@@ -9,8 +9,9 @@ from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _EDITION = text(
-    "SELECT e.id, e.paper_id AS profile_id, e.number, e.composed_at, 'ready' AS status,"
-    " e.style_snapshot AS frozen_layout, e.source_snapshot AS frozen_sources,"
+    "SELECT e.id, e.paper_id AS profile_id, e.number, e.local_date, e.composed_at,"
+    " 'ready' AS status, e.style_snapshot AS frozen_layout,"
+    " e.source_snapshot AS frozen_sources,"
     " e.cut_window_count, e.cut_seen_count, e.page_count,"
     " NULL::jsonb AS geometry, NULL::jsonb AS type_spec,"
     " e.composition_version AS composer_version, e.notes,"

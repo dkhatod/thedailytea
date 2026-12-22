@@ -34,7 +34,7 @@ def test_every_optional_example_matches_its_plugin_schema() -> None:
 
 
 async def test_catalog_endpoint_exposes_selectable_plugin_config() -> None:
-    from app.api.v1.onboarding import get_onboarding_catalog
+    from app.api.v1.onboarding_catalog import get_onboarding_catalog
 
     catalog = await get_onboarding_catalog(user=None)  # type: ignore[arg-type]
     by_alias = {source.alias: source for source in catalog}

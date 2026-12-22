@@ -41,7 +41,7 @@ import sys
 import time
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -295,6 +295,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
 
     from app import db
     from app.config import load_settings
+    from app.core.scheduler_policy import SchedulerPolicy
     from app.fetch import build_client
     from app.fetch.render import RenderService
     from app.services.instance_app import load_provider_apps
@@ -387,7 +388,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 sf,
                 wid,
                 plugins=plugins,
-                lead=timedelta(minutes=settings.ingest_lead_time_minutes),
+                policy=SchedulerPolicy.from_settings(settings),
                 secrets_key=settings.secrets_key.get_secret_value(),
                 render=RenderService(),
                 provider_apps=await load_provider_apps(sf, settings),

@@ -20,7 +20,7 @@ from app.curated.critic.rhythm import (
     score,
     spreads_of,
 )
-from tests.test_curated_critic_fixture import page, plan_of
+from tests.curated_critic_fixture import page, plan_of
 from tests.test_curated_rhythm import FRAME, _hero, _spread_of, _tile
 
 

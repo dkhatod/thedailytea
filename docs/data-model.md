@@ -16,8 +16,11 @@ material, retention and erase order. The concrete DDL and ER sketch live in
 > the single baseline revision (`0001_baseline`); the Core metadata catalog in
 > `backend/app/models/` is the runtime model.
 
-UUID primary keys, `timestamptz` in UTC. A paper's local date is derived from
-the owner's timezone when composed.
+UUID primary keys, `timestamptz` in UTC. Every press decision reads one injected
+UTC instant from `app.services.clock`; `editions.local_date` is the paper-local
+calendar date of the intended schedule slot (schedule/catch-up) or of the compose
+instant (manual), never a browser or UTC date. A malformed stored paper zone is
+typed unavailable, never silently UTC.
 
 ## What a paper can prove
 
@@ -167,6 +170,32 @@ no network.
   frame plan/wire digests, font and native-face digests, reference-only picture
   assets). It carries no credentials, signed URLs or secrets. Durable CAS and
   exact frozen-artifact format remain pending owner design (B3/B6 directions).
+
+- **The press clock and edition calendar.** One `Clock` port
+  (`backend/app/services/clock.py`) supplies the captured UTC instant per API
+  request, worker tick and transaction; `create_app(clock=...)` and
+  `work_tick(now=...)` are the only test seams and production reads no clock
+  header, query, cookie or body. Both `editions` and `item_versions` remain
+  append-only; the API exposes stored `EditionSummary.local_date` and
+  `EditionDetailResponse.local_date`, and paper read shapes carry the schedule
+  snapshot `timezone`, observation `as_of` and paper-local `today`
+  (`PaperOut`), with `PaperStatusOut.as_of` under the same captured instant.
+  `GET /v1/profiles/{id}/home` returns paper, latest edition, bounded stored-date
+  counts and status at one `as_of` (`HomeObservationResponse`). Scheduled and
+  catch-up editions use the intended slot's paper-local day; manual editions use
+  the paper-local compose day, while `composed_at` and `trigger` stay the real
+  print facts. Retry with the same publication key returns the prior edition
+  unchanged.
+- **Scheduler policy and zone edits.** `app.core.scheduler_policy` owns the
+  configurable lead (default 15 minutes), grace floor (default 5 minutes; grace is
+  `max(lead, floor)`), exact on-time boundary and strict-after next slot: one
+  ingest+compose pair per slot, one catch-up across downtime, no backfill, and a
+  manual compose never moves `next_compose_at`. An account timezone change updates
+  future paper schedule snapshots and next slots in one transaction: published
+  editions stand, claimed/running scheduled pairs finish pinned to their old slot
+  and captured zone, wholly pending future scheduled pairs are superseded whole,
+  manual jobs are untouched, and an unprovable pair refuses the edit with typed
+  `pending_job_conflict` (409).
 
 ## 6. Printed membership and search
 

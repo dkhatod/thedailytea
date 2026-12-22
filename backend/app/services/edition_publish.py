@@ -28,7 +28,7 @@ from app.services.composer_record import check_binding
 from app.services.reader_plan import wire_artifacts
 
 if TYPE_CHECKING:
-    from app.services.compose import Composed
+    from app.services.composed import Composed
 
 
 async def write_edition(

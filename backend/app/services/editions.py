@@ -15,7 +15,7 @@ from datetime import datetime
 from sqlalchemy import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.editions import EditionReadRepo
+from app.repositories.edition_list import EditionListReadRepo
 
 # What a quiet section says when its layout sets no `empty` copy.
 DEFAULT_QUIET = "Nothing new today."
@@ -60,7 +60,7 @@ async def list_editions(
     cursor: tuple[datetime, uuid.UUID] | None,
 ) -> list[RowMapping]:
     """One page of the caller's editions, newest first (keyset cursor)."""
-    return await EditionReadRepo(session).list_for_profile(
+    return await EditionListReadRepo(session).list_for_profile(
         profile_id=profile_id,
         user_id=user_id,
         limit=limit,

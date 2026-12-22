@@ -14,13 +14,12 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import RowMapping, distinct, func, literal, select, text, tuple_
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.item_ref import ItemRef
 from app.core.itemtime import is_current, parse_event_time
 from app.core.paywall import Tally, Verdict, classify, verdict
-from app.models import edition_cuts, edition_items, editions
 from app.repositories.edition_pool import PoolCandidate as PoolCandidate
 from app.repositories.edition_pool import PoolRead as PoolRead
 from app.repositories.edition_sources import Source
@@ -182,49 +181,3 @@ class EditionReadRepo:
             pool.append(candidate)
         counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
         return PoolRead(pool, refused, counts)
-
-    async def list_for_profile(
-        self,
-        *,
-        profile_id: uuid.UUID,
-        user_id: uuid.UUID,
-        limit: int,
-        cursor: tuple[datetime, uuid.UUID] | None,
-    ) -> list[RowMapping]:
-        """One page of the editions list, newest first (keyset cursor)."""
-        item_count = (
-            select(func.count(distinct(edition_items.c.item_version_id)))
-            .where(edition_items.c.edition_id == editions.c.id)
-            .correlate(editions)
-            .scalar_subquery()
-        )
-        cut_count = (
-            select(func.count())
-            .where(edition_cuts.c.edition_id == editions.c.id)
-            .correlate(editions)
-            .scalar_subquery()
-        )
-        stmt = (
-            select(
-                editions.c.id,
-                editions.c.number,
-                editions.c.composed_at,
-                literal("ready").label("status"),
-                item_count.label("item_count"),
-                editions.c.cut_window_count,
-                editions.c.cut_seen_count,
-                cut_count.label("cut_count"),
-            )
-            .where(
-                editions.c.paper_id == profile_id,
-                editions.c.user_id == user_id,
-            )
-            .order_by(editions.c.composed_at.desc(), editions.c.id.desc())
-            .limit(limit)
-        )
-        if cursor is not None:
-            composed_at, last_id = cursor
-            stmt = stmt.where(
-                tuple_(editions.c.composed_at, editions.c.id) < tuple_(composed_at, last_id)
-            )
-        return list((await self._session.execute(stmt)).mappings())

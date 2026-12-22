@@ -42,7 +42,7 @@ _OPENING_SQL = text(
                bool_or(is_next) AS is_next, bool_or(is_recent) AS is_recent
           FROM roles GROUP BY id
     )
-    SELECT e.id, e.number, e.composed_at, 'ready' AS status,
+    SELECT e.id, e.number, e.local_date, e.composed_at, 'ready' AS status,
            e.cut_window_count, e.cut_seen_count,
            (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
              WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
@@ -50,7 +50,8 @@ _OPENING_SQL = text(
              WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count,
            s.is_match, s.is_previous, s.is_next, s.is_recent
       FROM selected s JOIN LATERAL (
-          SELECT e.id, e.number, e.composed_at, e.cut_window_count, e.cut_seen_count
+          SELECT e.id, e.number, e.local_date, e.composed_at, e.cut_window_count,
+                 e.cut_seen_count
             FROM editions e WHERE e.id = s.id AND e.user_id = :u LIMIT 1
       ) e ON true
      ORDER BY s.is_recent DESC, e.composed_at DESC, e.id DESC

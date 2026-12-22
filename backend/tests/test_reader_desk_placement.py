@@ -20,7 +20,7 @@ from app.curated.editor.desks import desk_for, desk_items
 from app.curated.editor.types import EditError
 from app.repositories.edition_pool import PoolCandidate
 from app.repositories.edition_sources import Source
-from app.services.curated_compose import SOURCE_POOL_CAP, cap_source_pool
+from app.services.source_cap import SOURCE_POOL_CAP, cap_source_pool
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_reader_desk_choices import STYLE
 from tests.test_reader_desk_choices import topic_story as _topic_story

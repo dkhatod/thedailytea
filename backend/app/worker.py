@@ -14,7 +14,7 @@ import logging
 import time
 import uuid
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 import httpx
@@ -23,12 +23,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import db
 from app.core.connections import ProviderApp
+from app.core.scheduler_policy import DEFAULT_POLICY, SchedulerPolicy
 from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
+from app.services.clock import resolve_now
 from app.services.jobs import INGEST
 from app.services.picture_owed import pay_background, pay_first_edition
 from app.services.picture_page_need import page_need_hook
+from app.services.worker_helpers import pool_is_empty, queue_ingest
 from app.services.worker_refresh import (
     _fetch_one,
     _refresh,
@@ -43,6 +46,7 @@ from app.worker_boot import (
     register_plugins,
     worker_id,
 )
+from app.worker_jobs import _dating as _dating
 from app.worker_jobs import _Job as _Job
 from app.worker_jobs import _job as _job
 from app.worker_telemetry import JobTelemetry
@@ -50,8 +54,6 @@ from app.worker_telemetry import JobTelemetry
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
 
-# Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
-DEFAULT_LEAD = timedelta(minutes=15)
 HEARTBEAT_INTERVAL_S = 15
 # How often the worker looks for a job to run, in seconds. Short, because people
 # wait on some jobs ("Fetch now", the check of a newly added source).
@@ -60,7 +62,6 @@ WORK_POLL_S = 1
 logger = logging.getLogger("app.worker")
 
 __all__ = [
-    "DEFAULT_LEAD",
     "HEARTBEAT_INTERVAL_S",
     "RUN_WORKER_ENV",
     "WORK_POLL_S",
@@ -79,39 +80,6 @@ __all__ = [
 ]
 
 
-async def _pool_is_empty(
-    session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
-) -> bool:
-    """Whether this paper's pool holds no stored item at all (the empty-pool guard)."""
-    row = await session.execute(
-        text(
-            "SELECT NOT EXISTS ("
-            " SELECT 1 FROM items i JOIN paper_sources ps"
-            " ON ps.source_id = i.source_id AND ps.user_id = i.user_id"
-            " WHERE i.user_id = :u AND ps.paper_id = :p)"
-        ),
-        {"u": user_id, "p": profile_id},
-    )
-    return bool(row.scalar_one())
-
-
-async def _queue_ingest(
-    session: AsyncSession, *, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID
-) -> None:
-    """Queue the background `ingest` job that finishes a manual press's refresh."""
-    from app.services.jobs import enqueue
-
-    await enqueue(
-        session,
-        kind=INGEST,
-        user_id=user_id,
-        profile_id=profile_id,
-        slot="manual",
-        run_at=now,
-        payload={"trigger": "manual"},
-    )
-
-
 async def work_tick(
     session_factory: async_sessionmaker,
     wid: str,
@@ -119,7 +87,7 @@ async def work_tick(
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
     http: httpx.AsyncClient | None = None,
-    lead: timedelta = DEFAULT_LEAD,
+    policy: SchedulerPolicy = DEFAULT_POLICY,
     secrets_key: str | None = None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
@@ -151,13 +119,13 @@ async def work_tick(
     from app.services.jobs import claim_next, finish_job, reap_stale_running
     from app.services.scheduler import schedule_due
 
-    now = now or datetime.now(UTC)
+    now = resolve_now(now)
     async with session_factory() as session:
         reaped = await reap_stale_running(session, now=now)
         if reaped:
             logger.info("reaped stale running jobs: %s", reaped)
             await session.commit()
-        await schedule_due(session, now=now, lead=lead)
+        await schedule_due(session, now=now, policy=policy)
         await session.commit()
         claim_edge = transition(JobState.PENDING, JobState.RUNNING)
         users = await session.execute(
@@ -194,7 +162,7 @@ async def work_tick(
                     worker=wid,
                     user_id=user_id,
                     attempt=claim.attempt,
-                    now=datetime.now(UTC),
+                    now=now,
                     error="bad_payload",
                 )
                 if not finished:
@@ -215,7 +183,7 @@ async def work_tick(
                     now,
                     plugins,
                     http,
-                    lead,
+                    policy.lead,
                     secrets_key,
                     claim.attempt,
                     render,
@@ -232,12 +200,13 @@ async def work_tick(
                     now,
                     plugins,
                     http,
-                    lead,
+                    policy.lead,
                     secrets_key,
                     claim.attempt,
                     render,
                     provider_apps,
                     telemetry=telemetry,
+                    policy=policy,
                 )
             await session.commit()
 
@@ -306,7 +275,7 @@ async def _run_ingest(
         worker=wid,
         user_id=user_id,
         attempt=attempt,
-        now=datetime.now(UTC),
+        now=now,
     )
     rec.stage("job", started, "ok" if finished else "failed")
     if not finished:
@@ -329,17 +298,17 @@ async def _run_compose(
     provider_apps: Mapping[str, ProviderApp] | None = None,
     *,
     telemetry: PerformanceRecorder | None = None,
+    policy: SchedulerPolicy | None = None,
 ) -> None:
     from app.services.compose import ComposeService
     from app.services.job_failures import failure_code, failure_result
     from app.services.jobs import finish_job
-    from app.services.scheduler import effective_trigger
 
     started = time.monotonic()
     # Every manual press fetches first (ADR-0009; docs/user-flows.md §2a): "generate now"
     # waits for the fetch inside the job. A scheduled compose does not fetch — its ingest
     # job ran a lead time earlier. `first_edition` only picks the refresh budget in `_refresh`.
-    pool_empty = await _pool_is_empty(session, profile_id=job.profile_id, user_id=user_id)
+    pool_empty = await pool_is_empty(session, profile_id=job.profile_id, user_id=user_id)
     refreshing = refreshes_before_compose(
         trigger=job.trigger, first_edition=job.first_edition, pool_empty=pool_empty
     )
@@ -370,7 +339,7 @@ async def _run_compose(
             )
             rec.stage("refresh", stage_started, "ok")
         elif job.trigger == "manual":
-            await _queue_ingest(session, now=now, user_id=user_id, profile_id=job.profile_id)
+            await queue_ingest(session, now=now, user_id=user_id, profile_id=job.profile_id)
         if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()
@@ -381,7 +350,9 @@ async def _run_compose(
             rec.stage("pictures", stage_started, "ok")
         stage = "compose"
         stage_started = time.monotonic()
-        trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
+        trigger = (policy or SchedulerPolicy(lead=lead)).effective_trigger(
+            job.trigger, slot=job.slot, now=now
+        )
         # The job id is the publication act's retry identity (slice C): if
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
@@ -395,6 +366,7 @@ async def _run_compose(
             job.profile_id,
             now=now,
             trigger=trigger,
+            **_dating(job, trigger),
             request_key=f"job:{job.id}",
             after_plan=hook,
         )
@@ -410,7 +382,7 @@ async def _run_compose(
             worker=wid,
             user_id=user_id,
             attempt=attempt,
-            now=datetime.now(UTC),
+            now=now,
             result={"edition_id": str(edition_id)},
         )
         if not finished:
@@ -455,7 +427,7 @@ async def _run_compose(
             worker=wid,
             user_id=user_id,
             attempt=attempt,
-            now=datetime.now(UTC),
+            now=now,
             error=failure_code(exc),
             result=failure_result(exc),
         )
@@ -469,7 +441,7 @@ def work_tick_blocking(
     now: datetime | None = None,
     *,
     plugins: Mapping[str, LoadedPlugin] | None = None,
-    lead: timedelta = DEFAULT_LEAD,
+    policy: SchedulerPolicy = DEFAULT_POLICY,
     secrets_key: str | None = None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
@@ -483,7 +455,7 @@ def work_tick_blocking(
             wid,
             now=now,
             plugins=plugins,
-            lead=lead,
+            policy=policy,
             secrets_key=secrets_key,
             render=render,
             provider_apps=provider_apps,

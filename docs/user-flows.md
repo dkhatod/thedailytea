@@ -113,7 +113,10 @@ sequenceDiagram
 starter links — the 6 Substack publication starters followed once, if the paper
 never had a source, and the 8 configured defaults reconciled idempotently on
 every prepare while `onboarded_at` is null (a source the reader removes stays
-removed); `POST /v1/onboarding` unlinks only displayed, unticked sources from
+removed); each call captures one UTC instant from `app.services.clock` for the
+schedule restore (`services/onboarding_repair.py::restore_default_paper_schedule`),
+next slot and compose enqueue ([Time and the press clock](composition-engine.md#time-and-the-press-clock));
+`POST /v1/onboarding` unlinks only displayed, unticked sources from
 this paper, reuses an active or successful onboarding compose, queues one
 otherwise, and sets `onboarded_at` in the same transaction. The onboarding
 job's dedupe key carries `slot=onboarding`
@@ -138,7 +141,10 @@ empty edition must never print), a press on a non-empty pool composes the pool
 as it stands and queues a background `ingest` job for the refresh (ADR-0009
 am. 01). The edition names sources whose stories or pictures are still owed in
 `source_snapshot`. The compose job, its queue and the edition endpoints are
-TASK-DK0003's.
+TASK-DK0003's. `work_tick` resolves one UTC instant (`app.services.clock`) and
+reads one `SchedulerPolicy` (`app.core.scheduler_policy`) per tick; scheduled
+slots, catch-up grace and `next_compose_at` are in
+[Time and the press clock](composition-engine.md#time-and-the-press-clock).
 On Sources, the settings card remains interactive without JavaScript. Its native
 form posts changes for server validation.
 

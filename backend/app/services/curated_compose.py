@@ -68,6 +68,8 @@ from app.services.curated_record import (
 from app.services.edition_header import edition_header
 from app.services.paper_desks import editor_choices, followed_style
 from app.services.picture_facts_resolve import with_stored_facts
+from app.services.source_cap import SOURCE_POOL_CAP as SOURCE_POOL_CAP
+from app.services.source_cap import cap_source_pool as cap_source_pool
 
 #: The record's own derivations stay importable from here: callers reach them through the
 #: service that writes the row (the API and `test_curated_order_independence` do).
@@ -103,38 +105,6 @@ REASON_KIND = "composer"
 
 #: The group a notice prints in: the plan's "still to come" section (`RundownGroup`).
 AHEAD = "ahead"
-
-#: Bound the work from a prolific source before building item facts.
-SOURCE_POOL_CAP = 40
-
-
-def cap_source_pool(
-    candidates: Sequence[PoolCandidate], sources: Sequence[Source]
-) -> tuple[list[PoolCandidate], list[dict[str, object]]]:
-    """Keep each source's newest versions; record every excluded item without guessing its desk."""
-    grouped: dict[uuid.UUID, list[PoolCandidate]] = {}
-    for candidate in candidates:
-        grouped.setdefault(candidate.source_id, []).append(candidate)
-    kept_ids: set[uuid.UUID] = set()
-    excluded: list[dict[str, object]] = []
-    priorities = {source.source_id: source.priority for source in sources}
-    for source_id, items in grouped.items():
-        ordered = sorted(
-            items,
-            key=lambda item: (
-                item.ref.published_at or item.ref.first_seen_at,
-                priorities.get(source_id, 0),
-                str(item.ref.item_id),
-            ),
-            reverse=True,
-        )
-        kept_ids.update(item.ref.item_id for item in ordered[:SOURCE_POOL_CAP])
-        overflow = ordered[SOURCE_POOL_CAP:]
-        excluded.extend(
-            _left_out(item, "pool.source_cap", source_id=str(source_id), count=len(overflow))
-            for item in overflow
-        )
-    return [item for item in candidates if item.ref.item_id in kept_ids], excluded
 
 
 class CuratedQuestionRefused(ValueError):
@@ -414,6 +384,9 @@ class CuratedComposeService:
         fullest_desk: str | None = None,
         on_stage: OnStage | None = None,
         followed: Style | None = None,
+        trigger: str = "manual",
+        slot: datetime | None = None,
+        pinned_timezone: str | None = None,
     ) -> CuratedRun:
         """Decide one curated edition: its header, its facts, its plan, its pages.
 
@@ -434,6 +407,9 @@ class CuratedComposeService:
             pool=loaded.candidates,
             refused=loaded.refused_counts,
             now=now,
+            trigger=trigger,
+            slot=slot,
+            pinned_timezone=pinned_timezone,
         )
         style = followed or load_style(self._style_name)
         candidates, capped = cap_source_pool(loaded.candidates, sources)

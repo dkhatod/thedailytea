@@ -12,7 +12,7 @@ from __future__ import annotations
 import base64
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.clock import NowDep
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.edition_plan import router as edition_plan_router
@@ -28,13 +29,12 @@ from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.core.job_keys import dedupe_key
 from app.http_caching import etag_body
+from app.schemas.edition_summary import EditionListResponse, EditionSummary
 from app.schemas.editions import (
     EditionCutEntry,
     EditionCutsResponse,
     EditionDetailResponse,
-    EditionListResponse,
     EditionPreviewResponse,
-    EditionSummary,
 )
 from app.schemas.jobs import (
     FailedPaperJobResponse,
@@ -48,6 +48,7 @@ from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
 from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
+from app.services.preview_wire import LEGACY_ROW_FIELDS
 
 # why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
 PREVIEW_MODES = frozenset({"today", "fullest"})
@@ -117,11 +118,11 @@ async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id:
 async def post_editions(
     profile_id: uuid.UUID,
     request: Request,
+    now: NowDep,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
     await _own_profile_id(session, user.id, profile_id)
-    now = datetime.now(UTC)
     key = dedupe_key(COMPOSE, user.id, profile_id, "manual")
     existing = await session.scalar(
         text(
@@ -147,6 +148,7 @@ async def post_editions(
 async def post_edition_preview(
     profile_id: uuid.UUID,
     request: Request,
+    now: NowDep,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
@@ -180,6 +182,7 @@ async def post_edition_preview(
         draft=draft,
         mode=mode,
         section=section,
+        now=now,
     )
 
 
@@ -245,19 +248,7 @@ async def list_editions(
         limit=limit,
         cursor=decoded,
     )
-    items = [
-        EditionSummary(
-            id=str(r["id"]),
-            number=r["number"],
-            composed_at=r["composed_at"],
-            status=r["status"],
-            item_count=int(r["item_count"]),
-            cut_window_count=r["cut_window_count"],
-            cut_seen_count=r["cut_seen_count"],
-            cut_count=int(r["cut_count"]),
-        )
-        for r in rows
-    ]
+    items = [EditionSummary.from_row(r) for r in rows]
     next_cursor = _encode_cursor(items[-1]) if len(items) == limit else None
     body = EditionListResponse(items=items, next_cursor=next_cursor)
     return await etag_body(request, body.model_dump(mode="json"), _LIST_CACHE)
@@ -278,7 +269,7 @@ async def get_edition(
         raise NotFoundError("edition")
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
-    drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}}
+    drop = {"items": {"__all__": LEGACY_ROW_FIELDS}}
     return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 

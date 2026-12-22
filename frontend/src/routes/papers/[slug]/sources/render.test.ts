@@ -4,7 +4,7 @@ import type { PaperOverview } from '../../../../lib/paper/types';
 import Page from './+page.svelte';
 
 const overview: PaperOverview = {
-	paper: { id: 'paper-1', name: 'The Daily Tea' },
+	paper: { id: 'paper-1', name: 'The Daily Tea', timezone: 'UTC', as_of: '2026-10-23T10:00:00Z', today: '2026-10-23' },
 	sources: [],
 	tags: [],
 	catalog: [],

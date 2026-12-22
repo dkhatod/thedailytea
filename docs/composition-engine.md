@@ -410,6 +410,20 @@ against one token sheet (`backend/app/curated/styles/__init__.py:43-58,115`):
   each rendition honestly holds (`contracts/picture_facts.py`). The size ladder and the sharpness
   floors are style rows (`contracts/picture_floors.py:1-6`; `styles/magazine/rules.json`).
 
+## Time and the press clock
+
+The scheduler and worker take one UTC instant from `app.services.clock` per tick,
+with `app.core.scheduler_policy` owning the configurable lead (15 minutes by default)
+and grace floor (5 minutes; on-time is `now - slot <= max(lead, floor)`, one second
+past is catch-up). One ingest+compose pair serves a slot, missed slots catch up once,
+`next_compose_at` is strictly after `max(slot, now)`, and a manual compose never moves
+it. The paper schedule's timezone snapshot is authoritative: a scheduled or catch-up
+edition stores the intended slot's paper-local day as `local_date`, a manual edition
+stores the paper-local compose day, and `composed_at` remains the actual print
+instant. Retry by publication key never rewrites those facts; a malformed stored zone
+is typed unavailable rather than UTC. The wire and observation fields are owned by
+`docs/data-model.md` §5 and `docs/auth-and-api.md` §4.
+
 ## How to check this document
 
 Every claim above is a `path:line` in the tree. The claims with a measurement behind them are

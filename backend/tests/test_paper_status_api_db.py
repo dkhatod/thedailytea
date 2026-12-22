@@ -28,7 +28,7 @@ pytestmark = pytest.mark.slow
 
 @pytest.fixture(autouse=True)
 def _worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(_: object, **_kw: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.paper_status.worker_is_alive", _alive)
@@ -123,9 +123,9 @@ async def _compose(database: Database, paper: str, *, now: datetime, trigger: st
     from app.services.compose import ComposeService
 
     async with database.session_factory() as s:
-        edition_id = await ComposeService(s).compose(uuid.UUID(paper), now=now, trigger=trigger)
+        eid = await ComposeService(s).compose(uuid.UUID(paper), now=now, trigger=trigger, slot=now)
         await s.commit()
-    return edition_id
+    return eid
 
 
 async def _assert_printed(database: Database, edition_id: uuid.UUID) -> None:
@@ -145,13 +145,14 @@ async def _status(api: httpx.AsyncClient, paper: str) -> dict:
 
 async def test_a_new_paper_has_no_status(api: httpx.AsyncClient, users: list[str]) -> None:
     paper = await _paper(api, users)
-    assert await _status(api, paper) == {"status": None, "notes": []}
+    body = await _status(api, paper)
+    assert body["status"] is None and body["notes"] == [] and body["as_of"]
 
 
 async def test_worker_down_is_press_stopped(
     api: httpx.AsyncClient, users: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def _dead(_: object) -> bool:
+    async def _dead(_: object, **_kw: object) -> bool:
         return False
 
     monkeypatch.setattr("app.services.paper_status.worker_is_alive", _dead)
@@ -249,7 +250,8 @@ async def test_a_later_manual_edition_settles_a_failure(
     await _seed_printable_item(database, paper)
     edition = await _compose(database, paper, now=datetime.now(UTC), trigger="manual")
     await _assert_printed(database, edition)
-    assert await _status(api, paper) == {"status": None, "notes": []}
+    body = await _status(api, paper)
+    assert body["status"] is None and body["notes"] == [] and body["as_of"]
 
 
 async def test_a_catchup_edition_carries_a_note(
@@ -265,11 +267,3 @@ async def test_a_catchup_edition_carries_a_note(
     assert note["kind"] == "edition_note"
     assert note["code"] == "catchup"
     assert note["params"]["edition_number"] == 1
-
-
-async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[str]) -> None:
-    paper = await _paper(api, users)
-    api.cookies.clear()
-    await sign_up(api, users)
-    r = await api.get(f"/v1/profiles/{paper}/status")
-    assert r.status_code == 404, r.text

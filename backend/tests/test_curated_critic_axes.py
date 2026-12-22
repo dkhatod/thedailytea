@@ -23,7 +23,7 @@ from app.curated.critic.rules import check as check_rows
 from app.curated.critic.rules import text as text_rules
 from app.curated.flow import candidate_walk, compose_settle
 from app.curated.flow.choices import Candidate, Composed
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     LEFT,
     PLENTY,
     STYLE,

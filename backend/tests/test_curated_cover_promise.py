@@ -39,9 +39,9 @@ from app.curated.flow.furniture.covers import lead_family as lead_family_for
 from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.compose_cache import day_page
+from tests.curated_critic_fixture import editorial_of, facts_of, page, picture, text
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_covers import first_cover
-from tests.test_curated_critic_fixture import editorial_of, facts_of, page, picture, text
 
 pytestmark = pytest.mark.slow
 

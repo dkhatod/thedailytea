@@ -21,9 +21,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schedule import compute_next_compose_at
+from app.core.scheduler_policy import SchedulerPolicy
 from app.db import Database
 from app.plugins.host import LoadedPlugin
-from app.services.scheduler import catchup_grace, schedule_due
+from app.services.scheduler import schedule_due
 from app.worker import work_tick
 from tests.compose_fixtures import seed_profile
 from tests.feeds import FakeWeb, feed, sign_up
@@ -33,6 +34,7 @@ from tests.support import make_user
 pytestmark = pytest.mark.slow
 
 LEAD = timedelta(minutes=15)
+POLICY = SchedulerPolicy(lead=LEAD)
 # Tuesday 2026-10-13 10:45 UTC = 06:45 in New York (EDT).
 NOW = datetime(2026, 10, 13, 10, 45, tzinfo=UTC)
 SLOT = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)  # 07:00 EDT
@@ -76,7 +78,7 @@ async def test_a_paper_inside_the_lead_window_gets_ingest_then_compose(
     session: AsyncSession,
 ) -> None:
     paper = await _paper(session, SLOT)
-    await schedule_due(session, now=NOW, lead=LEAD)
+    await schedule_due(session, now=NOW, policy=POLICY)
 
     compose, ingest = await _jobs(session, paper)  # sorted by kind
     assert ingest["kind"] == "ingest"
@@ -92,7 +94,7 @@ async def test_ingest_never_runs_before_now(park: None, session: AsyncSession) -
     # The tick came late into the lead window: ingest now, compose on time.
     paper = await _paper(session, SLOT)
     late = SLOT - timedelta(minutes=4)
-    await schedule_due(session, now=late, lead=LEAD)
+    await schedule_due(session, now=late, policy=POLICY)
 
     compose, ingest = await _jobs(session, paper)  # sorted by kind
     assert ingest["run_at"] == late
@@ -105,7 +107,7 @@ async def test_a_paper_before_its_lead_window_is_left_alone(
     session: AsyncSession,
 ) -> None:
     paper = await _paper(session, SLOT)
-    await schedule_due(session, now=SLOT - LEAD - timedelta(seconds=1), lead=LEAD)
+    await schedule_due(session, now=SLOT - LEAD - timedelta(seconds=1), policy=POLICY)
 
     assert await _jobs(session, paper) == []
     assert await _next(session, paper) == SLOT
@@ -117,7 +119,7 @@ async def test_missed_slots_give_one_catchup_and_the_next_future_slot(
 ) -> None:
     # The worker was down from Friday to Tuesday 10:45 UTC: four slots missed.
     paper = await _paper(session, datetime(2026, 10, 9, 11, 0, tzinfo=UTC))
-    await schedule_due(session, now=NOW, lead=LEAD)
+    await schedule_due(session, now=NOW, policy=POLICY)
 
     jobs = await _jobs(session, paper)
     assert [j["kind"] for j in jobs] == ["compose", "ingest"]
@@ -133,7 +135,7 @@ async def test_a_slot_only_just_passed_is_still_on_time(park: None, session: Asy
     # downtime. Within the grace, the edition is `schedule`, run now.
     paper = await _paper(session, SLOT)
     now = SLOT + timedelta(seconds=30)
-    await schedule_due(session, now=now, lead=LEAD)
+    await schedule_due(session, now=now, policy=POLICY)
 
     compose = next(j for j in await _jobs(session, paper) if j["kind"] == "compose")
     assert compose["payload"]["trigger"] == "schedule"
@@ -142,8 +144,8 @@ async def test_a_slot_only_just_passed_is_still_on_time(park: None, session: Asy
 
 async def test_scheduling_twice_does_not_duplicate_jobs(park: None, session: AsyncSession) -> None:
     paper = await _paper(session, SLOT)
-    await schedule_due(session, now=NOW, lead=LEAD)
-    await schedule_due(session, now=NOW + timedelta(minutes=1), lead=LEAD)
+    await schedule_due(session, now=NOW, policy=POLICY)
+    await schedule_due(session, now=NOW + timedelta(minutes=1), policy=POLICY)
 
     assert len(await _jobs(session, paper)) == 2
 
@@ -164,7 +166,7 @@ async def test_archived_papers_and_disabled_users_are_skipped(
         ),
         {"p": disabled},
     )
-    await schedule_due(session, now=NOW, lead=LEAD)
+    await schedule_due(session, now=NOW, policy=POLICY)
 
     assert await _jobs(session, archived) == []
     assert await _jobs(session, disabled) == []
@@ -177,7 +179,7 @@ async def test_a_paper_with_no_next_slot_is_seeded_without_a_catchup(
     # Papers created before the scheduler existed have NULL. They start at
     # their next future slot; there is nothing to catch up on.
     paper = await _paper(session, None)
-    await schedule_due(session, now=NOW - timedelta(hours=1), lead=LEAD)
+    await schedule_due(session, now=NOW - timedelta(hours=1), policy=POLICY)
 
     assert await _next(session, paper) == SLOT
     assert await _jobs(session, paper) == []
@@ -201,18 +203,12 @@ async def test_a_malformed_schedule_is_skipped_not_fatal(
     user = await make_user(session)
     broken = await seed_profile(session, user_id=user, schedule=bad, next_compose_at=SLOT)
     good = await _paper(session, SLOT)
-    await schedule_due(session, now=NOW, lead=LEAD)
+    await schedule_due(session, now=NOW, policy=POLICY)
 
     assert await _jobs(session, broken) == []
     assert await _next(session, broken) is None
     assert len(await _jobs(session, good)) == 2
     assert "malformed schedule" in caplog.text
-
-
-def test_catchup_grace_has_a_floor() -> None:
-    # With lead 0 every tick would be "late"; the floor absorbs tick latency.
-    assert catchup_grace(timedelta(0)) == timedelta(minutes=5)
-    assert catchup_grace(LEAD) == LEAD
 
 
 # --- End to end through work_tick -------------------------------------------
@@ -278,7 +274,7 @@ async def _tick(
 ) -> None:
     factory = database.session_factory
     async with web.client() as http:
-        await work_tick(factory, "test-worker", now, plugins=plugins, http=http, lead=LEAD)
+        await work_tick(factory, "test-worker", now, plugins=plugins, http=http, policy=POLICY)
 
 
 async def test_on_time_paper_ingests_early_and_composes_at_the_slot(
@@ -406,7 +402,7 @@ async def test_parking_keeps_a_foreign_due_paper_out_of_the_schedule(
     parked = await park_due_profiles(database)
     try:
         async with database.session_factory() as session:
-            await schedule_due(session, now=SLOT, lead=timedelta())
+            await schedule_due(session, now=SLOT, policy=SchedulerPolicy(lead=timedelta()))
             jobs = await session.scalar(
                 text("SELECT count(*) FROM jobs WHERE user_id = :u"), {"u": user_id}
             )
@@ -428,5 +424,5 @@ async def test_parking_fixture_parks_a_due_profile_before_a_scheduler_case(
     """The fixture parks a row created before it; without it the slot is due."""
     paper = foreign_paper
     assert await _next(session, paper) == PARKED
-    await schedule_due(session, now=SLOT, lead=timedelta())
+    await schedule_due(session, now=SLOT, policy=SchedulerPolicy(lead=timedelta()))
     assert await _jobs(session, paper) == []

@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import TypedDict
 
 from sqlalchemy import text
@@ -157,21 +157,6 @@ async def recent_failed_paper_jobs(
         )
         for row in rows.mappings()
     ]
-
-
-WORKER_ALIVE_WITHIN = timedelta(seconds=60)
-
-
-async def worker_is_alive(session: AsyncSession) -> bool:
-    """Whether a worker has beaten recently (it beats every 15 seconds).
-
-    Used to decide whether waiting on the worker can possibly pay off.
-    """
-    row = await session.execute(
-        text("SELECT EXISTS (SELECT 1 FROM worker_heartbeat WHERE last_beat_at > :since)"),
-        {"since": datetime.now(UTC) - WORKER_ALIVE_WITHIN},
-    )
-    return bool(row.scalar_one())
 
 
 async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -> str | None:

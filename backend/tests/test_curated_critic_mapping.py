@@ -17,7 +17,7 @@ import pytest
 
 from app.curated.critic import geometry
 from app.curated.critic import rules as critic
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     FRAME,
     LEFT,
     PLENTY,
