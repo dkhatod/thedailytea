@@ -741,14 +741,45 @@ def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     assert "uv export --frozen --no-emit-project" in audit
     assert "uv run pip-audit --disable-pip" in audit
     assert "-r /tmp/tdt-reqs.txt" in audit
-    # The one dated exception verify.yml carries (orjson has no fixed release)
-    # travels verbatim: a night must be red for a NEW advisory, never for the
-    # known-unfixable one that already has an owner and an expiry date.
-    for vuln in ("PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"):
+    # why: exceptions stay verbatim so a night reds only on new advisories · security-pillow-audit-1
+    for vuln in (
+        "PYSEC-2026-4403",
+        "PYSEC-2026-4404",
+        "PYSEC-2026-4405",
+        "PYSEC-2026-4406",
+        "CVE-2026-137940",
+    ):
         assert f"--ignore-vuln {vuln}" in audit
+    assert "GHSA-rr9w-vmjp-9cg9" in audit
+    assert "OWNER-APPROVED 2026-12-22" in audit
     assert "2027-01-31" in section
     executable = "\n".join(
         line for line in section.splitlines() if not line.lstrip().startswith("#")
     )
     assert "continue-on-error" not in executable
     assert "NIGHTLY_COVERAGE_RC" not in executable
+
+
+def test_pip_audit_pillow_exception_is_narrow_dated_and_unexploitable() -> None:
+    """Both audit commands ignore only the reported CVE, with evidence and an expiry."""
+    verify_audit = _step_block(
+        _verify_job("backend"), "Audit Python dependencies (pip-audit, PyPI CVEs)"
+    )
+    nightly_audit = _step_block(_nightly_job("deps"), "Audit tonight's lock (pip-audit, PyPI CVEs)")
+    for audit in (verify_audit, nightly_audit):
+        assert audit.count("--ignore-vuln CVE-2026-137940") == 1
+        assert "GHSA-rr9w-vmjp-9cg9" in audit
+        assert "OWNER-APPROVED 2026-12-22" in audit
+        assert "2027-01-31" in audit
+        assert "no code in" in audit
+        assert "ImageMath" in audit
+    roots = (ROOT / "backend/app", ROOT / "scripts/edition_reel", ROOT / "plugins")
+    offenders = [
+        str(path.relative_to(ROOT))
+        for root in roots
+        for path in root.rglob("*.py")
+        if "ImageMath" in path.read_text() or "lambda_eval" in path.read_text()
+    ]
+    assert not offenders, (
+        f"Pillow CVE-2026-137940 exception assumes no ImageMath usage; re-review: {offenders}"
+    )
