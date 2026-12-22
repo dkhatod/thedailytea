@@ -280,7 +280,7 @@ def cmd_check(a) -> int:
         if not commands:
             failures.append(
                 f"[error] no executable seam check configured for touched seam: "
-                f"{touch.path} [{domain}] (add [seam_checks] in harness/harness.toml)"
+                f"{touch.path} [{domain}] (add [tool.tdt.seam_checks] in pyproject.toml)"
             )
             continue
         checked_domains.add(domain)
