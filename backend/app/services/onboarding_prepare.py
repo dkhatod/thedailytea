@@ -3,13 +3,13 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.onboarding.catalog import STARTER_SOURCES
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import resolve_now
+from app.services.onboarding_account import lock_account
 from app.services.onboarding_repair import restore_default_paper_schedule
 from app.services.onboarding_setup import follow_configured_defaults
 from app.services.papers import get_or_create_default
@@ -26,14 +26,7 @@ async def prepare_first_paper(
     a source the user later removes stays removed, and a user who already
     follows something is not given defaults on top. The caller commits.
     """
-    user = await session.execute(
-        text("SELECT timezone, onboarded_at FROM users WHERE id = :u FOR UPDATE"),
-        {"u": user_id},
-    )
-    account = user.mappings().first()
-    if account is None:
-        raise ValueError("user not found")
-
+    account = await lock_account(session, user_id)
     captured = resolve_now(now)
     profiles = ProfileRepository(session, user_id=user_id)
     profile = await profiles.first()

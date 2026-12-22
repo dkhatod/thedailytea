@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1202,
-  "inline": 1555,
-  "total": 2757
+  "shared": 1205,
+  "inline": 1553,
+  "total": 2758
  },
  "concepts": [
   {
@@ -334,7 +334,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 27
   },
   {
@@ -344,7 +344,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 5
   },
   {
@@ -354,7 +354,7 @@
    "symbol": "current_user",
    "area": "backend/api",
    "purpose": "The user behind the `tdt_session` cookie, or 401.",
-   "consumers": 18,
+   "consumers": 19,
    "lines": 19
   },
   {
@@ -444,7 +444,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 13
   },
   {
@@ -8704,7 +8704,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 478
   },
   {
@@ -8988,6 +8988,16 @@
    "lines": 76
   },
   {
+   "name": "RecipeRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/recipes.py",
+   "symbol": "RecipeRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 68
+  },
+  {
    "name": "SessionSummary",
    "kind": "class",
    "path": "backend/app/repositories/sessions.py",
@@ -9208,16 +9218,6 @@
    "lines": 21
   },
   {
-   "name": "resolve_now",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "resolve_now",
-   "area": "backend/services",
-   "purpose": "The caller's captured instant, or the system clock when none was passed.",
-   "consumers": 11,
-   "lines": 3
-  },
-  {
    "name": "enqueue",
    "kind": "function",
    "path": "backend/app/services/jobs.py",
@@ -9246,6 +9246,16 @@
    "purpose": "Write each loaded plugin's manifest to the catalog.",
    "consumers": 8,
    "lines": 9
+  },
+  {
+   "name": "resolve_now",
+   "kind": "function",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
+   "area": "backend/services",
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
+   "consumers": 8,
+   "lines": 3
   },
   {
    "name": "refresh_profile_sources",
@@ -9466,6 +9476,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 18
+  },
+  {
+   "name": "SettingsUnavailableError",
+   "kind": "class",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "SettingsUnavailableError",
+   "area": "backend/services",
+   "purpose": "The source's plugin has no recorded config schema.",
+   "consumers": 3,
+   "lines": 12
   },
   {
    "name": "Store",
@@ -9718,6 +9738,16 @@
    "lines": 32
   },
   {
+   "name": "RecipeNameTakenError",
+   "kind": "class",
+   "path": "backend/app/services/recipe_document.py",
+   "symbol": "RecipeNameTakenError",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "RecipePreviewError",
    "kind": "class",
    "path": "backend/app/services/recipe_preview.py",
@@ -9736,16 +9766,6 @@
    "purpose": "The route's scope as the reader reaches it: the cheap read first, then the proof.",
    "consumers": 2,
    "lines": 23
-  },
-  {
-   "name": "SettingsUnavailableError",
-   "kind": "class",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "SettingsUnavailableError",
-   "area": "backend/services",
-   "purpose": "The source's plugin has no recorded config schema.",
-   "consumers": 2,
-   "lines": 12
   },
   {
    "name": "SubjectBudget",
@@ -9795,7 +9815,7 @@
    "area": "backend/services",
    "purpose": "Follow a plugin source whose identity lives in its config document.",
    "consumers": 2,
-   "lines": 52
+   "lines": 54
   },
   {
    "name": "add_substack",
@@ -9805,7 +9825,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 32
+   "lines": 34
   },
   {
    "name": "admit_peak",
@@ -9836,6 +9856,16 @@
    "purpose": "Claim this user's oldest due pending job, or `None`.",
    "consumers": 2,
    "lines": 45
+  },
+  {
+   "name": "clean_recipe_name",
+   "kind": "function",
+   "path": "backend/app/services/recipe_document.py",
+   "symbol": "clean_recipe_name",
+   "area": "backend/services",
+   "purpose": "A name to store: trimmed, 1-80 characters, and no NUL byte for Postgres.",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "count_login_attempt",
@@ -9930,7 +9960,7 @@
   {
    "name": "get_source_settings",
    "kind": "function",
-   "path": "backend/app/services/sources.py",
+   "path": "backend/app/services/source_settings.py",
    "symbol": "get_source_settings",
    "area": "backend/services",
    "purpose": "The source, its plugin's config schema, and which secrets are stored.",

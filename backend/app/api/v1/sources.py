@@ -35,14 +35,11 @@ from app.api.v1.source_shapes import (
     AddRecipeRequest,
     AddSourceResponse,
     AddSubstackRequest,
-    AssignTagsRequest,
-    AssignTagsResponse,
     DraftCoverageIn,
     DraftCoverageOut,
     FetchNowResponse,
     SecretStatus,
     SectionCoverageOut,
-    SetTagsRequest,
     SettingsLookupIn,
     SettingsLookupOut,
     SettingsSourceChoice,
@@ -50,9 +47,9 @@ from app.api.v1.source_shapes import (
     SettingsTagPage,
     SourceOut,
     SourceSettingsOut,
-    SourceTagsOut,
     UpdateSettingsRequest,
 )
+from app.api.v1.source_tags import router as source_tags_router
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
 from app.services.paper_settings_search import (
@@ -64,22 +61,20 @@ from app.services.paper_settings_search import (
 )
 from app.services.papers import list_paper_sources
 from app.services.recipes import install_recipe
-from app.services.source_channels import (
-    RESERVED_TAGS,
-    assign_channels,
-    set_source_channels,
+from app.services.source_channels import RESERVED_TAGS
+from app.services.source_settings import (
+    SourceSettings,
+    get_source_settings,
+    remove_source,
+    update_source_settings,
 )
 from app.services.sources import (
     FollowResult,
     LinkedSource,
-    SourceSettings,
     add_configured,
     add_feed,
     add_substack,
     fetch_source_now,
-    get_source_settings,
-    remove_source,
-    update_source_settings,
     verify_new_source,
 )
 
@@ -265,47 +260,6 @@ async def post_recipe_source(
     return await _followed(session, user, result, now=now, verify=body.verify, allow_empty=True)
 
 
-@router.put("/sources/{source_id}/tags", response_model=SourceTagsOut)
-async def put_source_tags(
-    source_id: uuid.UUID,
-    body: SetTagsRequest,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> SourceTagsOut:
-    """Replace one source's channels (`feed.tags` matches them).
-
-    A channel is a reader-named tag: `Tech` and `tech` are one channel, and a
-    section written either way routes to the source. Another user's source is
-    404, never 403.
-    """
-    tags = await set_source_channels(session, user_id=user.id, source_id=source_id, tags=body.tags)
-    await session.commit()
-    return SourceTagsOut(source_id=source_id, channels=tags)
-
-
-@router.put("/sources/tags", response_model=AssignTagsResponse)
-async def put_tags_bulk(
-    body: AssignTagsRequest,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> AssignTagsResponse:
-    """Add or remove one channel across many sources, in one request.
-
-    At 10,000 sources a per-source decision is unusable, so naming a channel
-    once and assigning it in bulk is the scale path. All-or-nothing: one
-    source the user cannot see makes the whole request 404.
-    """
-    updated = await assign_channels(
-        session,
-        user_id=user.id,
-        source_ids=body.source_ids,
-        add=body.add,
-        remove=body.remove,
-    )
-    await session.commit()
-    return AssignTagsResponse(updated=updated)
-
-
 @router.get("/sources/{source_id}/settings", response_model=SourceSettingsOut)
 async def get_settings_route(
     source_id: uuid.UUID,
@@ -365,6 +319,7 @@ async def post_fetch_now(
 
 
 router.include_router(paper_router)
+router.include_router(source_tags_router)
 
 
 @router.post("/profiles/{profile_id}/settings/sources/lookup", response_model=SettingsLookupOut)
