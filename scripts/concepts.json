@@ -24,7 +24,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 34,
+   "consumers": 35,
    "lines": 283
   },
   {
