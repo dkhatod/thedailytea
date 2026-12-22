@@ -1,4 +1,5 @@
 import type { PagePlan } from "../curated/page-plan";
+import type { FrameSelection } from "./frames";
 
 /**
  * The shape the edition page renders (docs/schema.md §3.4,
@@ -440,6 +441,7 @@ export interface Edition {
    * A fixture may still carry `pagePlan` inline, and then there is no url.
    */
   planUrl?: string | null;
+  frames?: FrameSelection;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
   /**

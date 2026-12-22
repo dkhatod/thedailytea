@@ -13,7 +13,7 @@ from pydantic import Field, model_validator
 
 from .common import CuratedModel, Dpi, Px
 from .token_values import Tokens as Tokens  # re-exported for existing callers
-from .type_spec import TypeSpec
+from .type_scale import TypeScale
 
 #: How much of the page a page that prints no running head takes back (page kit §2, §7.6).
 #: A body page is the frame's margins; the cover, the contents and a back cover are whole
@@ -35,50 +35,6 @@ class Inset(CuratedModel):
     bottom_px: Px
 
 
-class TypeScale(CuratedModel):
-    """How a frame sets the paper's type: its own role table, not a factor (§12).
-
-    A phone is not a smaller A4. The old model was one factor per family (93 % text, 75 %
-    display), and every phone drift came from that factor: a 342 px column read from further
-    away is a different setting, not a scaled one. The token sheet states a cell per role per
-    device; a non-A4 frame carries that table here and `spec()` answers with it. An empty
-    table is A4, which sets the style's own roles, so a hand-built fixture is unchanged.
-    """
-
-    roles: dict[str, TypeSpec] = Field(
-        default_factory=dict,
-        description="The frame's role table: `{}` on A4, the device's cells on a phone.",
-    )
-    text: float = Field(default=1.0, gt=0, le=1.5)
-    display: float = Field(default=1.0, gt=0, le=1.5)
-
-    def of(self, family: str) -> float:
-        """The factor a frame's table leaves at 1: a lead head's fit steps are the only user."""
-        return self.display if family == "display" else self.text
-
-    def spec(self, role: str, base: TypeSpec) -> TypeSpec:
-        """This frame's cell for a role, else the style's own (which is the A4 cell)."""
-        return self.roles.get(role, base)
-
-    def scaled(self, step: float) -> TypeScale:
-        """The same table with every measurement multiplied: a bounded fit step (§7.5)."""
-        if not self.roles:
-            return TypeScale(text=round(self.text * step, 4), display=round(self.display * step, 4))
-        return TypeScale(
-            roles={
-                name: spec.model_copy(
-                    update={
-                        "size_px": round(spec.size_px * step, 2),
-                        "line_px": round(spec.line_px * step, 2),
-                    }
-                )
-                for name, spec in self.roles.items()
-            },
-            text=round(self.text * step, 4),
-            display=round(self.display * step, 4),
-        )
-
-
 class Frame(CuratedModel):
     """One page shape the style composes for: A4 desktop, or the phone (plan §2.7).
 
@@ -89,6 +45,7 @@ class Frame(CuratedModel):
     frame_id: str = Field(min_length=1)
     width_px: Px
     height_px: Px
+    min_width_px: Px
     dpi: Dpi = 96
     margin_left_px: Px
     margin_right_px: Px
@@ -135,3 +92,12 @@ class Frame(CuratedModel):
                 f"the content width {self.content_px}"
             )
         return self
+
+
+def check_frame_selection(frames: list[Frame]) -> list[Frame]:
+    thresholds = [frame.min_width_px for frame in frames]
+    if len(set(thresholds)) != len(thresholds):
+        raise ValueError("frame selection thresholds must be unique")
+    if thresholds.count(0) != 1:
+        raise ValueError("frame selection needs exactly one frame covering zero")
+    return frames

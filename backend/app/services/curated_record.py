@@ -59,7 +59,7 @@ def frozen_style(style: Style) -> dict[str, object]:
         "engine": _terms().CURATED,
         "style": {"name": style.name, "version": style.version},
         "frames": [
-            {"frame_id": frame.frame_id, "width_px": frame.width_px, "height_px": frame.height_px}
+            frame.model_dump(include={"frame_id", "width_px", "height_px", "min_width_px"})
             for frame in style.frames
         ],
     }

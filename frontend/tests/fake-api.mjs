@@ -684,7 +684,17 @@ export function fixtureDetail(slug, edition) {
 		number: edition.number,
 		composed_at: edition.composedAt ?? `${edition.localDate}T10:00:00Z`,
 		status: edition.status,
-		frozen_layout: edition.layout,
+		frozen_layout: {
+			...edition.layout,
+			...(edition.frames
+				? {
+						frames: edition.frames.map((frame) => ({
+							frame_id: frame.frameId,
+							min_width_px: frame.minWidthPx
+						}))
+					}
+				: {})
+		},
 		frozen_sources: {},
 		cut_window_count: 0,
 		cut_seen_count: 0,

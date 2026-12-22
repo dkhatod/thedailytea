@@ -25,6 +25,7 @@ from pydantic import Field, model_validator
 
 from .common import CuratedModel
 from .form_route import FormIds
+from .grid import Grid
 from .tokens_error import TokenError
 from .tokens_space import RuleTones, Space
 
@@ -54,6 +55,7 @@ OWNED_KEYS = {
         "gutter_px",
         "line_px",
         "folio_bottom_px",
+        "min_width_px",
         "insets",
         "type_scale",
     ),
@@ -127,32 +129,6 @@ class TypeRole(CuratedModel):
     initial_caps_words: int | None = Field(default=None, ge=1)
     a4: Cell
     phone: PhoneCell
-
-
-class Grid(CuratedModel):
-    """One frame's geometry: the page, its margins, its columns, its insets and its folio."""
-
-    width_px: int = Field(gt=0)
-    height_px: int = Field(gt=0)
-    margin_left_px: int = Field(ge=0)
-    margin_right_px: int = Field(ge=0)
-    margin_top_px: int = Field(ge=0)
-    margin_bottom_px: int = Field(ge=0)
-    columns_px: list[int] = Field(min_length=1)
-    gutter_px: int = Field(ge=0)
-    line_px: int = Field(gt=0)
-    folio_bottom_px: int = Field(gt=0)
-    insets: dict[str, dict[str, int]] = Field(default_factory=dict)
-
-    @model_validator(mode="after")
-    def _columns_fill_the_content_width(self) -> Grid:
-        content = self.width_px - self.margin_left_px - self.margin_right_px
-        gaps = self.gutter_px * (len(self.columns_px) - 1)
-        if sum(self.columns_px) + gaps != content:
-            raise TokenError(
-                f"columns {self.columns_px} and {gaps} px of gutters do not fill {content}"
-            )
-        return self
 
 
 class Colour(CuratedModel):
