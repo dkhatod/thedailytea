@@ -579,7 +579,7 @@
   "backend/tests/__init__.py": 0,
   "backend/tests/beat_style.py": 11,
   "backend/tests/compose_fixtures.py": 178,
-  "backend/tests/conftest.py": 107,
+  "backend/tests/conftest.py": 106,
   "backend/tests/connect_support.py": 105,
   "backend/tests/connection_settings.py": 20,
   "backend/tests/curated_editor_fixtures.py": 322,
