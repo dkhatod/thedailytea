@@ -35,7 +35,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 21,
-   "lines": 84
+   "lines": 82
   },
   {
    "name": "work_tick",

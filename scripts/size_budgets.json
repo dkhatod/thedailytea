@@ -398,7 +398,7 @@
   "backend/app/http_telemetry.py": 194,
   "backend/app/log_redaction.py": 23,
   "backend/app/logging_utils.py": 21,
-  "backend/app/main.py": 204,
+  "backend/app/main.py": 202,
   "backend/app/migrations.py": 116,
   "backend/app/models/__init__.py": 127,
   "backend/app/models/appearance_prefs.py": 10,
