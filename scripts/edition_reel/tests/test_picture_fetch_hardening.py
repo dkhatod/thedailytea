@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import threading
+import zlib
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +38,38 @@ def _png() -> bytes:
 
 PNG = _png()
 VALID_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2"/></svg>'
+
+
+def _avif() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (120, 80), (70, 120, 150)).save(buffer, format="AVIF")
+    return buffer.getvalue()
+
+
+def _chunk(kind: bytes, payload: bytes) -> bytes:
+    return (
+        len(payload).to_bytes(4, "big")
+        + kind
+        + payload
+        + zlib.crc32(kind + payload).to_bytes(4, "big")
+    )
+
+
+def _bomb_png(width: int = 9460, height: int = 9460) -> bytes:
+    header = width.to_bytes(4, "big") + height.to_bytes(4, "big") + b"\x01\x00\x00\x00\x00"
+    compressor = zlib.compressobj()
+    row = b"\x00" + b"\x00" * ((width + 7) // 8)
+    compressed = bytearray()
+    for _ in range(height):
+        compressed.extend(compressor.compress(row))
+    compressed.extend(compressor.flush())
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", header)
+        + _chunk(b"IDAT", bytes(compressed))
+        + _chunk(b"IEND", b"")
+    )
+
 
 MALFORMED_HOSTS = [
     "http://\u2460\u2461\u2466.0.0.1/x",
@@ -133,6 +166,25 @@ def test_valid_svg_is_fetched_and_cached(tmp_path: Path, stub: str) -> None:
 def test_magic_positive_raster_garbage_is_rejected() -> None:
     assert picture_fetch._valid_image(b"\x89PNG\r\n\x1a\n" + b"garbage", "png") is False
     assert picture_fetch._valid_image(PNG, "png") is True
+
+
+def test_decompression_bomb_is_not_a_valid_picture() -> None:
+    assert picture_fetch._valid_image(_bomb_png(), "png") is False
+
+
+def test_truncated_png_is_not_a_valid_picture() -> None:
+    assert picture_fetch._valid_image(PNG[:-5], "png") is False
+
+
+def test_malformed_png_is_not_a_valid_picture() -> None:
+    broken = PNG[:-8] + b"iEND" + PNG[-4:]
+    assert picture_fetch._valid_image(broken, "png") is False
+
+
+def test_corrupt_avif_is_not_a_valid_picture() -> None:
+    body = bytearray(_avif())
+    body[81] ^= 0xFF
+    assert picture_fetch._valid_image(bytes(body), "avif") is False
 
 
 def test_missing_pillow_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
