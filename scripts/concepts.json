@@ -11564,7 +11564,7 @@
    "symbol": "Selection",
    "area": "scripts",
    "purpose": "What a branch's change selects, and -- the honest half -- when it cannot be attributed.",
-   "consumers": 6,
+   "consumers": 5,
    "lines": 60
   },
   {
