@@ -141,13 +141,11 @@ URLs.
 - REST/JSON under `/v1`. Pydantic models define the OpenAPI schema, exported to
   a committed `openapi.json`. **CI regenerates the TypeScript client and fails
   on any diff.**
-- Errors are RFC 9457 `application/problem+json` with `{type, title, status, code, category, detail, request_id, retryable}`; `title` is the standard status phrase and `type` is `about:blank`. `category` is one of the closed set `validation, auth, forbidden, not_found, conflict, precondition, gone, rate_limit, dependency, internal, cancelled, unavailable` (`unavailable` is client-synthetic and never emitted by the server). `detail` is static per code and never echoes input or exception text.
-- Field errors are optional `errors: [{field, code, pointer}]` where `pointer` is an RFC 6901 JSON Pointer for body locations and `null` for query, path or header locations; at most 50 errors are returned and `errors_truncated: true` marks a capped list. Pydantic `input` and `msg` are never echoed.
-- Every problem response carries `Cache-Control: private, no-store`, `X-Request-ID` (validated 1-64 chars `[A-Za-z0-9._-]` or 32-hex generated) equal to `request_id`, and `WWW-Authenticate: Cookie realm="thedailytea"` on 401. 429 and 503 include `Retry-After` when a wait is known; 405 preserves `Allow`. Malformed JSON is 400 `invalid_json`; schema validation is 422 `validation_error`; framework 404/405 map to `not_found`/`method_not_allowed`, and framework 413/415 map to `payload_too_large`/`unsupported_media_type` (synthetic handler tests only; no route emits 415 today). Unexpected faults are 500 `internal_error` with no exception detail. `/healthz` and `/readyz` keep their health bodies and are excluded from the Problem default response; no route uses 207 or a second error envelope.
+- Errors follow the RFC 9457 Problem contract in [API errors](api-errors.md).
 - Ownership: every resource is scoped to the current user in the repository
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.
-- Cursor pagination on lists. Invalid cursors keep their existing per-route statuses for now (item search/editions 400, the old settings projections 422 with `validation_error`) until the route-disposition slice removes those projections. Editions are immutable, so reads send long-lived `private` cache headers and an ETag.
+- Cursor pagination on lists. Editions are immutable, so reads send long-lived `private` cache headers and an ETag.
 - Secrets are write-only. The API returns only `has_secret: true`.
 - Configurable size and count caps: layout JSON, source config, sources per
   user, papers per user.
