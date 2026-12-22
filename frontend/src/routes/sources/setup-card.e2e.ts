@@ -1,6 +1,7 @@
 import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
 
+const PAPER_SOURCES = '/papers/00000000-0000-4000-8000-000000000001/sources';
 const path = (link?: string) =>
 	`/sources?setup=all_events${link ? `&link=${encodeURIComponent(link)}` : ''}`;
 const city = (page: Page) => page.getByLabel('City', { exact: true }).first();
@@ -58,7 +59,7 @@ test('cancel leaves no source and the url', async ({ page }) => {
 	await open(page);
 	await city(page).fill('blacksburg');
 	await page.getByRole('link', { name: 'Cancel', exact: true }).click();
-	await expect(page).toHaveURL('/sources');
+	await expect(page).toHaveURL(PAPER_SOURCES);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -78,7 +79,7 @@ test('a valid city creates the source, closes the card and returns to the list',
 		add(page).click()
 	]);
 	// The action redirects: the card is gone and the list is back.
-	await expect(page).toHaveURL('/sources');
+	await expect(page).toHaveURL(PAPER_SOURCES);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

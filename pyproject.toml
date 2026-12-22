@@ -425,6 +425,12 @@ tests = [
   "scripts/tests/test_measure.py",
 ]
 why = "scripts/measure.py reads its source to name the spreads reporter; scripts/tests/test_measure.py asserts that row, and no import statement names the CLI"
+[[tool.tdt.visibility.data_edges]]
+glob = "frontend/scripts/subset-fonts.py"
+tests = [
+  "backend/tests/test_subset_font_licences.py",
+]
+why = "the hand-run font subsetting tool writes the subset fonts and fonts.css; backend/tests/test_subset_font_licences.py reads those outputs and pins the renamed families and metrics"
 
 [tool.tdt.seam_checks]
 "backend/app/plugins/"     = ["uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"]

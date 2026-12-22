@@ -521,8 +521,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-pin-ratchet",
         guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
         target="scripts/blind_pins.json",
-        find='"pinned": 8,',
-        replace='"pinned": 9,',
+        find='"pinned": 7,',
+        replace='"pinned": 8,',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_the_pinned_inventory_may_only_shrink -q",
         expect="reviewed ceiling",
