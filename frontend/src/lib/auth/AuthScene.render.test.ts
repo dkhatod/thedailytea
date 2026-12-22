@@ -50,11 +50,11 @@ describe('the sign-in scene', () => {
 describe('the sign-up scene', () => {
 	const page = html('register');
 
-	it('asks for username, password, email and timezone', () => {
+	it('asks for username, password and timezone, not an email', () => {
 		expect(page).toMatch(/name="username"/);
 		expect(page).toMatch(/name="password"/);
-		expect(page).toMatch(/name="email"/);
 		expect(page).toMatch(/name="timezone"/);
+		expect(page).not.toMatch(/name="email"/);
 	});
 
 	it('heads the card "New Reader" and the button "Bind my copy"', () => {
