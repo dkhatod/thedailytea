@@ -1394,7 +1394,7 @@
   "scripts/report_facts.py": 590,
   "scripts/run_drills.py": 876,
   "scripts/sabotage.py": 681,
-  "scripts/sabotage_catalogue.py": 259,
+  "scripts/sabotage_catalogue.py": 255,
   "scripts/scripts_inventory.py": 466,
   "scripts/seam_impact.py": 308,
   "scripts/setup.py": 1153,
