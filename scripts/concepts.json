@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1211,
-  "inline": 1550,
-  "total": 2761
+  "inline": 1556,
+  "total": 2767
  },
  "concepts": [
   {
@@ -578,6 +578,16 @@
    "lines": 6
   },
   {
+   "name": "content_hash",
+   "kind": "function",
+   "path": "backend/app/core/ingest_versions.py",
+   "symbol": "content_hash",
+   "area": "backend/core",
+   "purpose": "Hash the declared stable fields of a normalized payload.",
+   "consumers": 5,
+   "lines": 19
+  },
+  {
    "name": "dedupe_key",
    "kind": "function",
    "path": "backend/app/core/job_keys.py",
@@ -596,6 +606,16 @@
    "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
    "consumers": 5,
    "lines": 5
+  },
+  {
+   "name": "should_insert_version",
+   "kind": "function",
+   "path": "backend/app/core/ingest_versions.py",
+   "symbol": "should_insert_version",
+   "area": "backend/core",
+   "purpose": "True when this fetch's content differs from the latest stored version.",
+   "consumers": 5,
+   "lines": 9
   },
   {
    "name": "Highlight",
@@ -646,16 +666,6 @@
    "purpose": "The item's claim, or `None` when it makes none.",
    "consumers": 4,
    "lines": 27
-  },
-  {
-   "name": "content_hash",
-   "kind": "function",
-   "path": "backend/app/core/ingest_versions.py",
-   "symbol": "content_hash",
-   "area": "backend/core",
-   "purpose": "Hash the declared stable fields of a normalized payload.",
-   "consumers": 4,
-   "lines": 10
   },
   {
    "name": "default_schedule",
@@ -946,16 +956,6 @@
    "purpose": "The client's IANA zone if given and known, else the instance default.",
    "consumers": 3,
    "lines": 10
-  },
-  {
-   "name": "should_insert_version",
-   "kind": "function",
-   "path": "backend/app/core/ingest_versions.py",
-   "symbol": "should_insert_version",
-   "area": "backend/core",
-   "purpose": "True when this fetch's content differs from the latest stored version.",
-   "consumers": 3,
-   "lines": 9
   },
   {
    "name": "size_of",
@@ -8554,7 +8554,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 27,
+   "consumers": 30,
    "lines": 74
   },
   {
@@ -8614,8 +8614,8 @@
    "symbol": "parse_feed",
    "area": "backend/plugins",
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 8,
-   "lines": 51
+   "consumers": 9,
+   "lines": 65
   },
   {
    "name": "ScrapeRecipe",
@@ -8645,7 +8645,7 @@
    "area": "backend/plugins",
    "purpose": "The article, not the page around it: ads, nav and subscribe appeals go.",
    "consumers": 5,
-   "lines": 84
+   "lines": 81
   },
   {
    "name": "recipe_from_config",
@@ -9358,6 +9358,16 @@
    "lines": 30
   },
   {
+   "name": "version_row",
+   "kind": "function",
+   "path": "backend/app/services/ingest_store.py",
+   "symbol": "version_row",
+   "area": "backend/services",
+   "purpose": "One version row from a fetched item.",
+   "consumers": 5,
+   "lines": 28
+  },
+  {
    "name": "Clock",
    "kind": "class",
    "path": "backend/app/services/clock.py",
@@ -9476,16 +9486,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 2
-  },
-  {
-   "name": "version_row",
-   "kind": "function",
-   "path": "backend/app/services/ingest_store.py",
-   "symbol": "version_row",
-   "area": "backend/services",
-   "purpose": "One version row from a fetched item.",
-   "consumers": 4,
-   "lines": 28
   },
   {
    "name": "Composed",
