@@ -751,7 +751,7 @@
         "state": "manual",
         "via": "`make cover`"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-22"
     },
     "curated_store": {
       "role": "library",
@@ -2835,7 +2835,7 @@
         "state": "live",
         "via": "import from scripts/probes/engine_ab.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": "2026-12-22"
     },
     "parameter_inputs": {
       "role": "library",
@@ -3367,7 +3367,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_refetch_predating.py"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-22"
     },
     "repo_search": {
       "role": "view",
