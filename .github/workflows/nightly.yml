@@ -917,7 +917,8 @@ jobs:
     # 2027-01-31; no fixed 3.x release exists and scrapling[fetchers] needs it for
     # the render path), kept verbatim so a night is red for a NEW advisory only,
     # never for the known-unfixable one that already has an owner and an expiry
-    # date. PYSEC-2026-4403..4406.
+    # date. PYSEC-2026-4403..4406. The owner-approved Pillow exception (2026-12-22)
+    # is documented in the audit step below.
     #
     # Its own job beside guards, e2e, coverage, drills and schemathesis: dependency
     # news is not test news, and neither step may write the coverage lane's rc.
@@ -943,10 +944,18 @@ jobs:
       # not a floating `uvx pip-audit@x.y.z` the night cannot reproduce.
       - name: Audit tonight's lock (pip-audit, PyPI CVEs)
         run: |
+          # OWNER-APPROVED 2026-12-22 (narrow exception for this advisory only):
+          # Pillow 13.0.0 is latest on PyPI and the advisory's last_affected for
+          # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (ImageMath INT32_MIN / -1), so no
+          # fixed release exists. App exposure: no code in this tree imports
+          # ImageMath or divides/mods mode-I TIFF pixels; Pillow is used for
+          # decode/resize/filter/quantize only. Expiry/review 2027-01-31; remove
+          # this --ignore-vuln as soon as a fixed Pillow release ships.
           uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
           uv run pip-audit --disable-pip \
             --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940 \
             -r /tmp/tdt-reqs.txt
 
   # --- The harness suite that ran in no workflow (nightly-reds) ---------------
