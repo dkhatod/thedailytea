@@ -52,8 +52,11 @@ def _module_exists(dotted: str) -> bool:
     land in step order (app.main is step 9), and this test fails while a named
     module is still absent — which is the point.
     """
-    path = BACKEND / dotted.replace(".", "/")
-    return path.is_dir() or path.with_suffix(".py").is_file()
+    for base in (ROOT, BACKEND):
+        path = base / dotted.replace(".", "/")
+        if path.is_dir() or path.with_suffix(".py").is_file():
+            return True
+    return False
 
 
 def _importlinter_config() -> dict:

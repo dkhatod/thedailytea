@@ -226,7 +226,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         replace=ANCHOR + SPAWN_PROBE,
         gate="uv run pytest "
         f"{SPAWN_PIN_TESTS}::test_no_directory_outside_scripts_gained_a_raw_runner -q",
-        expect="more spawn(s) under harness/",
+        expect="more spawn(s) under tools/",
         note="the pin is one number per top directory, so the first spawn in a tool reds even "
         "though no entry names the file. It is also the counter that read 117 where the tree "
         "had 115 (CompletedProcess counted as a spawn), so the number is what the guard watches. "

@@ -1,6 +1,6 @@
 ---
 governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
-verified: 2026-12-21
+verified: 2026-12-22
 ---
 
 # Testing, deployment, observability
@@ -14,6 +14,10 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
 ## 1. Testing
 
 - Test evidence without rerunning suites: query the lake (`observe report|digest|brief|affected|sql`) first.
+- **Test visibility is a product tool.** `tools/test_visibility/` and `tools/observe` own the observer
+  and lake; `pyproject.toml` `[tool.tdt.visibility]` holds `path_roots`, `scan_roots` and
+  `data_edges`, and `[tool.tdt.seam_checks]` holds seam commands. Missing or malformed config
+  refuses exit 2; other harness settings remain in `harness/harness.toml`.
 
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses

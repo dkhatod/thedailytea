@@ -191,7 +191,7 @@ why = """the concept ledger moved its rows out of markdown into data in `scripts
 
 [[allow]]
 doc = "docs/concepts.md"
-heading = "harness/tools.test_visibility"
+heading = "tools/test_visibility"
 why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
   `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
   are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
