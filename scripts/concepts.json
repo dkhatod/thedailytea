@@ -2,21 +2,11 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1208,
-  "inline": 1570,
-  "total": 2778
+  "shared": 1240,
+  "inline": 1612,
+  "total": 2852
  },
  "concepts": [
-  {
-   "name": "Database",
-   "kind": "class",
-   "path": "backend/app/db.py",
-   "symbol": "Database",
-   "area": "backend",
-   "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 42,
-   "lines": 31
-  },
   {
    "name": "Settings",
    "kind": "class",
@@ -24,8 +14,18 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 38,
-   "lines": 267
+   "consumers": 47,
+   "lines": 227
+  },
+  {
+   "name": "Database",
+   "kind": "class",
+   "path": "backend/app/db.py",
+   "symbol": "Database",
+   "area": "backend",
+   "purpose": "Holds the engines and session factories for one process.",
+   "consumers": 43,
+   "lines": 31
   },
   {
    "name": "create_app",
@@ -34,8 +34,8 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 19,
-   "lines": 92
+   "consumers": 21,
+   "lines": 82
   },
   {
    "name": "work_tick",
@@ -54,7 +54,7 @@
    "symbol": "load_settings",
    "area": "backend",
    "purpose": "Build settings from the environment.",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 12
   },
   {
@@ -74,8 +74,8 @@
    "symbol": "_run_compose",
    "area": "backend",
    "purpose": "",
-   "consumers": 6,
-   "lines": 151
+   "consumers": 7,
+   "lines": 149
   },
   {
    "name": "to_sync_url",
@@ -84,7 +84,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 6,
+   "consumers": 7,
    "lines": 6
   },
   {
@@ -108,6 +108,26 @@
    "lines": 24
   },
   {
+   "name": "TargetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "TargetRefused",
+   "area": "backend",
+   "purpose": "A database target is not positively identified for the asked action.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "_JsonFormatter",
+   "kind": "class",
+   "path": "backend/app/main.py",
+   "symbol": "_JsonFormatter",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 15
+  },
+  {
    "name": "alembic_config",
    "kind": "function",
    "path": "backend/app/migrations.py",
@@ -126,6 +146,16 @@
    "purpose": "The kinds a comma-separated setting names; empty means every known kind.",
    "consumers": 3,
    "lines": 18
+  },
+  {
+   "name": "preflight_reset_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "preflight_reset_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 45
   },
   {
    "name": "query_report",
@@ -158,6 +188,16 @@
    "lines": 27
   },
   {
+   "name": "ResetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "ResetRefused",
+   "area": "backend",
+   "purpose": "A destructive development reset was refused before touching anything.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "SignupMode",
    "kind": "class",
    "path": "backend/app/config.py",
@@ -168,14 +208,24 @@
    "lines": 6
   },
   {
-   "name": "_JsonFormatter",
+   "name": "_Job",
    "kind": "class",
-   "path": "backend/app/main.py",
-   "symbol": "_JsonFormatter",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_Job",
    "area": "backend",
    "purpose": "",
    "consumers": 2,
-   "lines": 15
+   "lines": 10
+  },
+  {
+   "name": "_dating",
+   "kind": "function",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_dating",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "accepts_gzip",
@@ -278,6 +328,16 @@
    "lines": 15
   },
   {
+   "name": "parse_database_url",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "parse_database_url",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
    "name": "prune_inactive",
    "kind": "function",
    "path": "backend/app/telemetry_retention.py",
@@ -296,6 +356,26 @@
    "purpose": "Mask credential-shaped substrings in a log line.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "require_backup_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "require_backup_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 21
+  },
+  {
+   "name": "require_restore_scratch_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "require_restore_scratch_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 30
   },
   {
    "name": "run_migrations",
@@ -328,13 +408,23 @@
    "lines": 17
   },
   {
+   "name": "validate_reset_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "validate_reset_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 41
+  },
+  {
    "name": "get_session",
    "kind": "function",
    "path": "backend/app/api/deps.py",
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 5
   },
   {
@@ -344,7 +434,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 27
   },
   {
@@ -388,16 +478,6 @@
    "lines": 55
   },
   {
-   "name": "install_error_handlers",
-   "kind": "function",
-   "path": "backend/app/api/errors.py",
-   "symbol": "install_error_handlers",
-   "area": "backend/api",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 30
-  },
-  {
    "name": "client_address",
    "kind": "function",
    "path": "backend/app/api/deps.py",
@@ -406,16 +486,6 @@
    "purpose": "The caller's address, for throttling.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "problem",
-   "kind": "function",
-   "path": "backend/app/api/errors.py",
-   "symbol": "problem",
-   "area": "backend/api",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 18
   },
   {
    "name": "session_write_token",
@@ -434,7 +504,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 5
   },
   {
@@ -444,7 +514,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 13
   },
   {
@@ -528,6 +598,16 @@
    "lines": 7
   },
   {
+   "name": "encrypt_secrets",
+   "kind": "function",
+   "path": "backend/app/core/source_secrets.py",
+   "symbol": "encrypt_secrets",
+   "area": "backend/core",
+   "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
+   "consumers": 6,
+   "lines": 5
+  },
+  {
    "name": "InvalidCredentialsError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -556,6 +636,16 @@
    "purpose": "The caller is authenticated but lacks the role a route requires (§2).",
    "consumers": 5,
    "lines": 9
+  },
+  {
+   "name": "SecretsUnreadableError",
+   "kind": "class",
+   "path": "backend/app/core/source_secrets.py",
+   "symbol": "SecretsUnreadableError",
+   "area": "backend/core",
+   "purpose": "Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged.",
+   "consumers": 5,
+   "lines": 8
   },
   {
    "name": "SessionRevokedError",
@@ -598,16 +688,6 @@
    "lines": 8
   },
   {
-   "name": "encrypt_secrets",
-   "kind": "function",
-   "path": "backend/app/core/source_secrets.py",
-   "symbol": "encrypt_secrets",
-   "area": "backend/core",
-   "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
-   "consumers": 5,
-   "lines": 5
-  },
-  {
    "name": "should_insert_version",
    "kind": "function",
    "path": "backend/app/core/ingest_versions.py",
@@ -636,16 +716,6 @@
    "purpose": "Username + password, checked against `users.password_hash` (§1).",
    "consumers": 4,
    "lines": 31
-  },
-  {
-   "name": "SecretsUnreadableError",
-   "kind": "class",
-   "path": "backend/app/core/source_secrets.py",
-   "symbol": "SecretsUnreadableError",
-   "area": "backend/core",
-   "purpose": "Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged.",
-   "consumers": 4,
-   "lines": 8
   },
   {
    "name": "SessionExpiredError",
@@ -1374,7 +1444,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 240,
+   "consumers": 241,
    "lines": 207
   },
   {
@@ -1384,7 +1454,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 226,
+   "consumers": 228,
    "lines": 310
   },
   {
@@ -5168,6 +5238,16 @@
    "lines": 18
   },
   {
+   "name": "style_for_followed_topics",
+   "kind": "function",
+   "path": "backend/app/curated/editor/topic_desks.py",
+   "symbol": "style_for_followed_topics",
+   "area": "backend/curated",
+   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
+   "consumers": 3,
+   "lines": 20
+  },
+  {
    "name": "survives",
    "kind": "function",
    "path": "backend/app/curated/flow/stills.py",
@@ -8158,16 +8238,6 @@
    "lines": 4
   },
   {
-   "name": "style_for_followed_topics",
-   "kind": "function",
-   "path": "backend/app/curated/editor/topic_desks.py",
-   "symbol": "style_for_followed_topics",
-   "area": "backend/curated",
-   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
    "name": "subject_absent",
    "kind": "function",
    "path": "backend/app/curated/facts/picture_keeps.py",
@@ -8518,6 +8588,86 @@
    "lines": 11
   },
   {
+   "name": "ErrorRegistry",
+   "kind": "class",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "ErrorRegistry",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
+   "name": "ensure_request_id",
+   "kind": "function",
+   "path": "backend/app/platform/errors/request_ids.py",
+   "symbol": "ensure_request_id",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "ErrorSpec",
+   "kind": "class",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "ErrorSpec",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 21
+  },
+  {
+   "name": "Category",
+   "kind": "class",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "Category",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
+   "name": "normalize_app_errors",
+   "kind": "function",
+   "path": "backend/app/platform/errors/fields.py",
+   "symbol": "normalize_app_errors",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "normalize_validation_errors",
+   "kind": "function",
+   "path": "backend/app/platform/errors/fields.py",
+   "symbol": "normalize_validation_errors",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "problem",
+   "kind": "function",
+   "path": "backend/app/platform/errors/wire.py",
+   "symbol": "problem",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 35
+  },
+  {
+   "name": "status_title",
+   "kind": "function",
+   "path": "backend/app/platform/errors/spec.py",
+   "symbol": "status_title",
+   "area": "backend/platform",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "LoadedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -8754,7 +8904,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 32
   },
   {
@@ -8765,7 +8915,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 10,
-   "lines": 132
+   "lines": 117
   },
   {
    "name": "PoolRepository",
@@ -8793,9 +8943,19 @@
    "path": "backend/app/repositories/editions.py",
    "symbol": "Profile",
    "area": "backend/repositories",
-   "purpose": "The profile row as the composer needs it, locked.",
-   "consumers": 5,
+   "purpose": "The profile row as the composer needs it.",
+   "consumers": 7,
    "lines": 7
+  },
+  {
+   "name": "DeskChoice",
+   "kind": "class",
+   "path": "backend/app/repositories/profile_desks.py",
+   "symbol": "DeskChoice",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 5
   },
   {
    "name": "Source",
@@ -8806,6 +8966,36 @@
    "purpose": "One source of one paper: what it is, and what the reader made of it.",
    "consumers": 5,
    "lines": 20
+  },
+  {
+   "name": "CuratedMemory",
+   "kind": "class",
+   "path": "backend/app/repositories/curated_history.py",
+   "symbol": "CuratedMemory",
+   "area": "backend/repositories",
+   "purpose": "The paper's recent past: the items it printed, and the items the reader opened.",
+   "consumers": 4,
+   "lines": 5
+  },
+  {
+   "name": "EditionPlanWireRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/plan_wire.py",
+   "symbol": "EditionPlanWireRepo",
+   "area": "backend/repositories",
+   "purpose": "The precompressed reader slices of one reader's curated editions.",
+   "consumers": 4,
+   "lines": 53
+  },
+  {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 218
   },
   {
    "name": "Profile",
@@ -8838,16 +9028,6 @@
    "lines": 59
   },
   {
-   "name": "DeskChoice",
-   "kind": "class",
-   "path": "backend/app/repositories/profile_desks.py",
-   "symbol": "DeskChoice",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 5
-  },
-  {
    "name": "EditionLookupRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_lookup.py",
@@ -8856,16 +9036,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 11
-  },
-  {
-   "name": "EditionPlanWireRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/plan_wire.py",
-   "symbol": "EditionPlanWireRepo",
-   "area": "backend/repositories",
-   "purpose": "The precompressed reader slices of one reader's curated editions.",
-   "consumers": 3,
-   "lines": 53
   },
   {
    "name": "ItemVersionRead",
@@ -8978,16 +9148,6 @@
    "lines": 50
   },
   {
-   "name": "EditionWriteRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_writes.py",
-   "symbol": "EditionWriteRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 218
-  },
-  {
    "name": "LibraryRepository",
    "kind": "class",
    "path": "backend/app/repositories/library.py",
@@ -8995,7 +9155,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 111
+   "lines": 108
   },
   {
    "name": "ProfileDeskRepository",
@@ -9214,8 +9374,8 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 19,
-   "lines": 151
+   "consumers": 21,
+   "lines": 82
   },
   {
    "name": "PictureFactsStore",
@@ -9264,7 +9424,7 @@
    "symbol": "enqueue",
    "area": "backend/services",
    "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 30
   },
   {
@@ -9368,6 +9528,16 @@
    "lines": 4
   },
   {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/services/composed.py",
+   "symbol": "Composed",
+   "area": "backend/services",
+   "purpose": "Everything one compose decided, before a single row is written.",
+   "consumers": 4,
+   "lines": 51
+  },
+  {
    "name": "OwedStateStore",
    "kind": "class",
    "path": "backend/app/services/picture_owed_state.py",
@@ -9378,14 +9548,14 @@
    "lines": 124
   },
   {
-   "name": "followed_style",
+   "name": "cap_source_pool",
    "kind": "function",
-   "path": "backend/app/services/paper_desks.py",
-   "symbol": "followed_style",
+   "path": "backend/app/services/source_cap.py",
+   "symbol": "cap_source_pool",
    "area": "backend/services",
-   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
    "consumers": 4,
-   "lines": 13
+   "lines": 27
   },
   {
    "name": "from_settings",
@@ -9468,16 +9638,6 @@
    "lines": 2
   },
   {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/services/composed.py",
-   "symbol": "Composed",
-   "area": "backend/services",
-   "purpose": "Everything one compose decided, before a single row is written.",
-   "consumers": 3,
-   "lines": 47
-  },
-  {
    "name": "CuratedFailure",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
@@ -9486,6 +9646,16 @@
    "purpose": "The curated engine will not print this paper, and the job must say why.",
    "consumers": 3,
    "lines": 24
+  },
+  {
+   "name": "CuratedQuestionRefused",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedQuestionRefused",
+   "area": "backend/services",
+   "purpose": "A preview question the curated engine cannot answer without giving the wrong answer.",
+   "consumers": 3,
+   "lines": 20
   },
   {
    "name": "HeaderBudget",
@@ -9548,16 +9718,6 @@
    "lines": 14
   },
   {
-   "name": "cap_source_pool",
-   "kind": "function",
-   "path": "backend/app/services/source_cap.py",
-   "symbol": "cap_source_pool",
-   "area": "backend/services",
-   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
-   "consumers": 3,
-   "lines": 27
-  },
-  {
    "name": "cheap_passes",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -9576,6 +9736,16 @@
    "purpose": "Refuse a version that does not name the engine whose work is stored.",
    "consumers": 3,
    "lines": 30
+  },
+  {
+   "name": "claim_next",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "claim_next",
+   "area": "backend/services",
+   "purpose": "Claim this user's oldest due pending job, or `None`.",
+   "consumers": 3,
+   "lines": 45
   },
   {
    "name": "cutout_params",
@@ -9616,6 +9786,16 @@
    "purpose": "Finish only the specific, still-running claim.",
    "consumers": 3,
    "lines": 34
+  },
+  {
+   "name": "followed_style",
+   "kind": "function",
+   "path": "backend/app/services/paper_desks.py",
+   "symbol": "followed_style",
+   "area": "backend/services",
+   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "owed_addresses",
@@ -9688,14 +9868,24 @@
    "lines": 6
   },
   {
-   "name": "CuratedQuestionRefused",
+   "name": "CuratedComposeService",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedQuestionRefused",
+   "symbol": "CuratedComposeService",
    "area": "backend/services",
-   "purpose": "A preview question the curated engine cannot answer without giving the wrong answer.",
+   "purpose": "The curated run for one paper.",
    "consumers": 2,
-   "lines": 20
+   "lines": 193
+  },
+  {
+   "name": "CuratedRun",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedRun",
+   "area": "backend/services",
+   "purpose": "A decided curated edition, before one row is written.",
+   "consumers": 2,
+   "lines": 28
   },
   {
    "name": "FollowResult",
@@ -9716,6 +9906,16 @@
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "JobState",
+   "kind": "class",
+   "path": "backend/app/services/job_states.py",
+   "symbol": "JobState",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "MatteBudget",
@@ -9878,14 +10078,14 @@
    "lines": 74
   },
   {
-   "name": "claim_next",
+   "name": "capture_inputs",
    "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "claim_next",
+   "path": "backend/app/services/curated_inputs.py",
+   "symbol": "capture_inputs",
    "area": "backend/services",
-   "purpose": "Claim this user's oldest due pending job, or `None`.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 45
+   "lines": 44
   },
   {
    "name": "clean_recipe_name",
@@ -9896,6 +10096,16 @@
    "purpose": "A name to store: trimmed, 1-80 characters, and no NUL byte for Postgres.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "compose_run",
+   "kind": "function",
+   "path": "backend/app/services/curated_inputs.py",
+   "symbol": "compose_run",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 62
   },
   {
    "name": "count_login_attempt",
@@ -9938,6 +10148,16 @@
    "lines": 3
   },
   {
+   "name": "evaluation_key",
+   "kind": "function",
+   "path": "backend/app/services/compose_key.py",
+   "symbol": "evaluation_key",
+   "area": "backend/services",
+   "purpose": "Fingerprint of the inputs this decision was made under (slice B3).",
+   "consumers": 2,
+   "lines": 23
+  },
+  {
    "name": "facts_params",
    "kind": "function",
    "path": "backend/app/services/picture_owed_state.py",
@@ -9966,6 +10186,16 @@
    "purpose": "Where each field lives inside the block the reader picked.",
    "consumers": 2,
    "lines": 74
+  },
+  {
+   "name": "frozen_style",
+   "kind": "function",
+   "path": "backend/app/services/curated_record.py",
+   "symbol": "frozen_style",
+   "area": "backend/services",
+   "purpose": "What `editions.frozen_layout` holds for a curated edition: the style it was cut on.",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "get_paper",
@@ -10095,7 +10325,7 @@
    "area": "backend/services",
    "purpose": "The `ComposeService.compose(after_plan=…)` hook: pay the plan's printed-and-owed set.",
    "consumers": 2,
-   "lines": 23
+   "lines": 29
   },
   {
    "name": "page_plan",
@@ -10308,6 +10538,16 @@
    "lines": 5
   },
   {
+   "name": "topic_from_feed",
+   "kind": "function",
+   "path": "backend/app/services/paper_desks.py",
+   "symbol": "topic_from_feed",
+   "area": "backend/services",
+   "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
    "name": "wait_for_sources",
    "kind": "function",
    "path": "backend/app/services/refresh_wait.py",
@@ -10336,6 +10576,16 @@
    "purpose": "Whether a worker has beaten recently at the captured instant.",
    "consumers": 2,
    "lines": 10
+  },
+  {
+   "name": "write_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_publish.py",
+   "symbol": "write_edition",
+   "area": "backend/services",
+   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "consumers": 2,
+   "lines": 52
   },
   {
    "name": "AtlasChart",
@@ -10908,876 +11158,6 @@
    "lines": 9
   },
   {
-   "name": "slow",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 17,
-   "lines": 18
-  },
-  {
-   "name": "ReportSpec",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/_spec.py",
-   "symbol": "ReportSpec",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
-   "consumers": 16,
-   "lines": 20
-  },
-  {
-   "name": "hermeticity",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
-   "consumers": 12,
-   "lines": 45
-  },
-  {
-   "name": "signatures",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
-   "consumers": 11,
-   "lines": 16
-  },
-  {
-   "name": "canonical",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "canonical",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 2
-  },
-  {
-   "name": "digest_bytes",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "digest_bytes",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 2
-  },
-  {
-   "name": "digest_file",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "digest_file",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 6
-  },
-  {
-   "name": "error-budget",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
-   "consumers": 8,
-   "lines": 87
-  },
-  {
-   "name": "flakes",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
-   "consumers": 7,
-   "lines": 41
-  },
-  {
-   "name": "connect",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake.py",
-   "symbol": "connect",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Open the lake, creating the schema on a writable connect.",
-   "consumers": 6,
-   "lines": 19
-  },
-  {
-   "name": "run-health",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/health.py",
-   "symbol": "REPORTS_HEALTH",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Killed runs, plus untrustworthy/unknown verdicts, missing finished_at, or exit/failure disagreement; issues name killer/cap and killed_s is seconds lost.",
-   "consumers": 6,
-   "lines": 86
-  },
-  {
-   "name": "write_json",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "write_json",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 2
-  },
-  {
-   "name": "build_summary",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "build_summary",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 297
-  },
-  {
-   "name": "regressions",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
-   "consumers": 5,
-   "lines": 34
-  },
-  {
-   "name": "safe_location",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "safe_location",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Reduce any path that may leave cwd to a bare basename.",
-   "consumers": 5,
-   "lines": 17
-  },
-  {
-   "name": "skip-census",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs.",
-   "consumers": 5,
-   "lines": 32
-  },
-  {
-   "name": "RunOptions",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/options.py",
-   "symbol": "RunOptions",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 7
-  },
-  {
-   "name": "TEST_RUNS",
-   "kind": "sql",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/_shared.py",
-   "symbol": "TEST_RUNS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Which ``runs`` rows are *test* runs.",
-   "consumers": 4,
-   "lines": 1
-  },
-  {
-   "name": "_redact_secrets",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
-   "symbol": "_redact_secrets",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
-   "consumers": 4,
-   "lines": 7
-  },
-  {
-   "name": "_scrub_paths",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
-   "symbol": "_scrub_paths",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 4
-  },
-  {
-   "name": "compose-stages",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
-   "name": "compress_lines",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/coverage_collect.py",
-   "symbol": "compress_lines",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Sorted line numbers -> flattened ``[start, end, ...]`` range pairs.",
-   "consumers": 4,
-   "lines": 16
-  },
-  {
-   "name": "file-budget",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Total total_ms by source file in the latest run, with share of that run's total.",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
-   "name": "line",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "line",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`).",
-   "consumers": 4,
-   "lines": 16
-  },
-  {
-   "name": "refresh_signatures",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake_signatures.py",
-   "symbol": "refresh_signatures",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 23
-  },
-  {
-   "name": "route-risk",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/routes.py",
-   "symbol": "REPORTS_ROUTES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures.",
-   "consumers": 4,
-   "lines": 97
-  },
-  {
-   "name": "selection-cost",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/selection.py",
-   "symbol": "REPORTS_SELECTION",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per verify-changed selection row joined to its test-bearing run's results: selected files/timed tests, selected ms vs the run's test ms, share, worst 3 files, pr; newest first.",
-   "consumers": 4,
-   "lines": 79
-  },
-  {
-   "name": "CommandShapeError",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/binding.py",
-   "symbol": "CommandShapeError",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "The caller's command has an ambiguous or conflicting reporter shape.",
-   "consumers": 3,
-   "lines": 6
-  },
-  {
-   "name": "JsonCase",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "JsonCase",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 6
-  },
-  {
-   "name": "_parse_ts",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake_ingest.py",
-   "symbol": "_parse_ts",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
-   "consumers": 3,
-   "lines": 17
-  },
-  {
-   "name": "_rows",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/selector_common.py",
-   "symbol": "_rows",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
-   "name": "blind-spots",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/routes.py",
-   "symbol": "REPORTS_ROUTES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot.",
-   "consumers": 3,
-   "lines": 28
-  },
-  {
-   "name": "cache-hit",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Cache-stage spans by outcome (hit/miss effectiveness).",
-   "consumers": 3,
-   "lines": 13
-  },
-  {
-   "name": "compose-families",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/families.py",
-   "symbol": "REPORTS_FAMILIES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition.",
-   "consumers": 3,
-   "lines": 30
-  },
-  {
-   "name": "defect-density",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/quality.py",
-   "symbol": "REPORTS_QUALITY",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
-   "name": "lake_path_text",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/provenance.py",
-   "symbol": "lake_path_text",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "The lake file these commands read, resolved at call time.",
-   "consumers": 3,
-   "lines": 8
-  },
-  {
-   "name": "order-dependent",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates.",
-   "consumers": 3,
-   "lines": 37
-  },
-  {
-   "name": "parameter-flips",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed).",
-   "consumers": 3,
-   "lines": 56
-  },
-  {
-   "name": "parse_list",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "parse_list",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 36
-  },
-  {
-   "name": "read_json",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "read_json",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 2
-  },
-  {
-   "name": "release-ledger",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/quality.py",
-   "symbol": "REPORTS_QUALITY",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none).",
-   "consumers": 3,
-   "lines": 115
-  },
-  {
-   "name": "render_for_run",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/render_markdown.py",
-   "symbol": "render_for_run",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Use the renderer bound to the run's manifest, never a summary claim.",
-   "consumers": 3,
-   "lines": 11
-  },
-  {
-   "name": "risk-heatmap",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/risk.py",
-   "symbol": "REPORTS_RISK",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Where to add tests next, per backend/app file: churn x thin coverage x failure history.",
-   "consumers": 3,
-   "lines": 70
-  },
-  {
-   "name": "sanitize",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "sanitize",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Return an allowlisted code or an opaque, body-free classification.",
-   "consumers": 3,
-   "lines": 4
-  },
-  {
-   "name": "DiscoveryUnit",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "DiscoveryUnit",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
-   "name": "EventWriter",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "EventWriter",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Append events with (pid, local_sequence) identity, never a global seq.",
-   "consumers": 2,
-   "lines": 65
-  },
-  {
-   "name": "JunitCase",
-   "kind": "class",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "JunitCase",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
-   "name": "PAIR_LINES",
-   "kind": "sql",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/_shared.py",
-   "symbol": "PAIR_LINES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One row per covered line of a ``pairs`` row.",
-   "consumers": 2,
-   "lines": 1
-  },
-  {
-   "name": "_as_naive",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/selector_common.py",
-   "symbol": "_as_naive",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "_module_of",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/selector_imports.py",
-   "symbol": "_module_of",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Dotted import name for a python file, sys.path roots stripped.",
-   "consumers": 2,
-   "lines": 23
-  },
-  {
-   "name": "command_signature",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "command_signature",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 15
-  },
-  {
-   "name": "compute_escapes",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/escape_scoring.py",
-   "symbol": "compute_escapes",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Score a recorded selection against the truth run at its sha.",
-   "consumers": 2,
-   "lines": 132
-  },
-  {
-   "name": "delete_sql",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/schema.py",
-   "symbol": "delete_sql",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "``table -> DELETE`` for tables whose rows belong to a run.",
-   "consumers": 2,
-   "lines": 11
-  },
-  {
-   "name": "desk-debt",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last.",
-   "consumers": 2,
-   "lines": 42
-  },
-  {
-   "name": "env-attributed",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift.",
-   "consumers": 2,
-   "lines": 40
-  },
-  {
-   "name": "escape_line",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/impact_numbers.py",
-   "symbol": "escape_line",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One printed line with three distinct states, never a bare ``0 %``.",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
-   "name": "expand_lines",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/coverage_collect.py",
-   "symbol": "expand_lines",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Inverse of :func:`compress_lines` (a trailing odd value is dropped).",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "for_summary",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "for_summary",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "What a summary publishes: an exit, or a killed record with its elapsed time.",
-   "consumers": 2,
-   "lines": 24
-  },
-  {
-   "name": "fresh_heartbeat",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "fresh_heartbeat",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
-   "name": "has_refusal",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/tablemd.py",
-   "symbol": "has_refusal",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "True when a report refused itself: a `trusted` cell that starts with ``REFUSED``.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
-   "name": "inspect_command",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/binding.py",
-   "symbol": "inspect_command",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Detect a pytest token; never rewrite the caller's selection or flags.",
-   "consumers": 2,
-   "lines": 68
-  },
-  {
-   "name": "is_flaky",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/selector_common.py",
-   "symbol": "is_flaky",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Spike definition: failures and passes under more than one signature.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "is_kill",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "is_kill",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
-   "name": "load_events",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "load_events",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 39
-  },
-  {
-   "name": "measured_rows",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/tablemd.py",
-   "symbol": "measured_rows",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Data rows a rendered page actually shows (0 = nothing matched).",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "mttr",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix.",
-   "consumers": 2,
-   "lines": 45
-  },
-  {
-   "name": "n-plus-one",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/n_plus_one.py",
-   "symbol": "REPORTS_N_PLUS_ONE",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row.",
-   "consumers": 2,
-   "lines": 40
-  },
-  {
-   "name": "near-timeout",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
-   "name": "observer_dead",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "observer_dead",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
-   "name": "pairs_sql",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/_shared.py",
-   "symbol": "pairs_sql",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "The ``pairs`` CTE: one row per (file, test, start, end) line range.",
-   "consumers": 2,
-   "lines": 16
-  },
-  {
-   "name": "parse",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/receipt_sources.py",
-   "symbol": "parse",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Every parseable receipt line, and how many lines were not one.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
-   "name": "parse_junit",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/native.py",
-   "symbol": "parse_junit",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 64
-  },
-  {
-   "name": "product-latency",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/product.py",
-   "symbol": "REPORTS_PRODUCT",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history.",
-   "consumers": 2,
-   "lines": 49
-  },
-  {
-   "name": "receipt_run_id",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake_receipt_fields.py",
-   "symbol": "receipt_run_id",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "reconcile",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "reconcile",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Bind list keys to both outcome reports; every unmatched row is an issue.",
-   "consumers": 2,
-   "lines": 189
-  },
-  {
-   "name": "record_report_usage",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake.py",
-   "symbol": "record_report_usage",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Best-effort: append one report_usage row; never raises.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
-   "name": "refine",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "refine",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Name the cap or the memory that killed this run.",
-   "consumers": 2,
-   "lines": 25
-  },
-  {
-   "name": "render",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "render",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 33
-  },
-  {
-   "name": "run_seen",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake_index.py",
-   "symbol": "run_seen",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
-   "name": "scrub_run_evidence",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
-   "symbol": "scrub_run_evidence",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Scrub native/pytest.xml and top-level logs under ``run_path`` in place.",
-   "consumers": 2,
-   "lines": 17
-  },
-  {
-   "name": "statements",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/schema.py",
-   "symbol": "statements",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Every DDL statement in execution order: tables, then migrations, then indexes.",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
-   "name": "stored",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "stored",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "The run columns that persist who ended a run, its cap, and its lost seconds.",
-   "consumers": 2,
-   "lines": 37
-  },
-  {
-   "name": "suite-wall",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first.",
-   "consumers": 2,
-   "lines": 24
-  },
-  {
-   "name": "versions_digest",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "versions_digest",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "vitest_versions",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/vitest.py",
-   "symbol": "vitest_versions",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
-   "name": "with_staleness",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "with_staleness",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Refuse evidence whose binding no longer describes the working tree.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
-   "name": "write_snapshot",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/runner_common.py",
-   "symbol": "write_snapshot",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Write ``snapshot.json`` into a run dir and return the payload.",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "Selection",
    "kind": "class",
    "path": "scripts/impact.py",
@@ -11908,6 +11288,16 @@
    "lines": 22
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 66
+  },
+  {
    "name": "corpus_present",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -11978,6 +11368,16 @@
    "lines": 16
   },
   {
+   "name": "main",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "main",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 62
+  },
+  {
    "name": "modules",
    "kind": "function",
    "path": "scripts/reachable_graph.py",
@@ -11993,9 +11393,9 @@
    "path": "scripts/reachable_graph.py",
    "symbol": "path_roots",
    "area": "scripts",
-   "purpose": "The `sys.path` roots, from `harness/harness.toml` -- the owner of that fact, not a copy.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 11
+   "lines": 5
   },
   {
    "name": "reachability",
@@ -12048,6 +11448,16 @@
    "lines": 33
   },
   {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 50
+  },
+  {
    "name": "suite_workers",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -12078,6 +11488,16 @@
    "lines": 11
   },
   {
+   "name": "verify_backup",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "verify_backup",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 31
+  },
+  {
    "name": "wall_paths",
    "kind": "function",
    "path": "scripts/tip_audit.py",
@@ -12086,6 +11506,906 @@
    "purpose": "The files whose change invalidates this wall's certificate: declared, united with derived.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "slow",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
+   "consumers": 17,
+   "lines": 18
+  },
+  {
+   "name": "ReportSpec",
+   "kind": "class",
+   "path": "tools/test_visibility/reports_sql/_spec.py",
+   "symbol": "ReportSpec",
+   "area": "tools/test_visibility",
+   "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
+   "consumers": 16,
+   "lines": 20
+  },
+  {
+   "name": "hermeticity",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
+   "consumers": 12,
+   "lines": 45
+  },
+  {
+   "name": "signatures",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
+   "consumers": 11,
+   "lines": 16
+  },
+  {
+   "name": "canonical",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "canonical",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 2
+  },
+  {
+   "name": "run_root",
+   "kind": "function",
+   "path": "tools/test_visibility/home.py",
+   "symbol": "run_root",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 9,
+   "lines": 5
+  },
+  {
+   "name": "digest_bytes",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "digest_bytes",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 2
+  },
+  {
+   "name": "digest_file",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "digest_file",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 6
+  },
+  {
+   "name": "error-budget",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/budget.py",
+   "symbol": "REPORTS_BUDGET",
+   "area": "tools/test_visibility",
+   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
+   "consumers": 8,
+   "lines": 87
+  },
+  {
+   "name": "flakes",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
+   "consumers": 7,
+   "lines": 41
+  },
+  {
+   "name": "connect",
+   "kind": "function",
+   "path": "tools/test_visibility/lake.py",
+   "symbol": "connect",
+   "area": "tools/test_visibility",
+   "purpose": "Open the lake, creating the schema on a writable connect.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
+   "name": "run-health",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/health.py",
+   "symbol": "REPORTS_HEALTH",
+   "area": "tools/test_visibility",
+   "purpose": "Killed runs, plus untrustworthy/unknown verdicts, missing finished_at, or exit/failure disagreement; issues name killer/cap and killed_s is seconds lost.",
+   "consumers": 6,
+   "lines": 86
+  },
+  {
+   "name": "write_json",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "write_json",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 2
+  },
+  {
+   "name": "build_summary",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "build_summary",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 297
+  },
+  {
+   "name": "regressions",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
+   "consumers": 5,
+   "lines": 34
+  },
+  {
+   "name": "safe_location",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "safe_location",
+   "area": "tools/test_visibility",
+   "purpose": "Reduce any path that may leave cwd to a bare basename.",
+   "consumers": 5,
+   "lines": 17
+  },
+  {
+   "name": "skip-census",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs.",
+   "consumers": 5,
+   "lines": 32
+  },
+  {
+   "name": "RunOptions",
+   "kind": "class",
+   "path": "tools/test_visibility/options.py",
+   "symbol": "RunOptions",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "TEST_RUNS",
+   "kind": "sql",
+   "path": "tools/test_visibility/reports_sql/_shared.py",
+   "symbol": "TEST_RUNS",
+   "area": "tools/test_visibility",
+   "purpose": "Which ``runs`` rows are *test* runs.",
+   "consumers": 4,
+   "lines": 1
+  },
+  {
+   "name": "_redact_secrets",
+   "kind": "function",
+   "path": "tools/test_visibility/evidence_scrub.py",
+   "symbol": "_redact_secrets",
+   "area": "tools/test_visibility",
+   "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "_scrub_paths",
+   "kind": "function",
+   "path": "tools/test_visibility/evidence_scrub.py",
+   "symbol": "_scrub_paths",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 4
+  },
+  {
+   "name": "compose-stages",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
+   "name": "compress_lines",
+   "kind": "function",
+   "path": "tools/test_visibility/coverage_collect.py",
+   "symbol": "compress_lines",
+   "area": "tools/test_visibility",
+   "purpose": "Sorted line numbers -> flattened ``[start, end, ...]`` range pairs.",
+   "consumers": 4,
+   "lines": 16
+  },
+  {
+   "name": "file-budget",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Total total_ms by source file in the latest run, with share of that run's total.",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
+   "name": "line",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "line",
+   "area": "tools/test_visibility",
+   "purpose": "One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`).",
+   "consumers": 4,
+   "lines": 16
+  },
+  {
+   "name": "refresh_signatures",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_signatures.py",
+   "symbol": "refresh_signatures",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 23
+  },
+  {
+   "name": "route-risk",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/routes.py",
+   "symbol": "REPORTS_ROUTES",
+   "area": "tools/test_visibility",
+   "purpose": "Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures.",
+   "consumers": 4,
+   "lines": 97
+  },
+  {
+   "name": "selection-cost",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/selection.py",
+   "symbol": "REPORTS_SELECTION",
+   "area": "tools/test_visibility",
+   "purpose": "Per verify-changed selection row joined to its test-bearing run's results: selected files/timed tests, selected ms vs the run's test ms, share, worst 3 files, pr; newest first.",
+   "consumers": 4,
+   "lines": 79
+  },
+  {
+   "name": "CommandShapeError",
+   "kind": "class",
+   "path": "tools/test_visibility/binding.py",
+   "symbol": "CommandShapeError",
+   "area": "tools/test_visibility",
+   "purpose": "The caller's command has an ambiguous or conflicting reporter shape.",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
+   "name": "JsonCase",
+   "kind": "class",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "JsonCase",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
+   "name": "_parse_ts",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_ingest.py",
+   "symbol": "_parse_ts",
+   "area": "tools/test_visibility",
+   "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
+   "consumers": 3,
+   "lines": 17
+  },
+  {
+   "name": "_rows",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "_rows",
+   "area": "tools/test_visibility",
+   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
+   "name": "blind-spots",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/routes.py",
+   "symbol": "REPORTS_ROUTES",
+   "area": "tools/test_visibility",
+   "purpose": "Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot.",
+   "consumers": 3,
+   "lines": 28
+  },
+  {
+   "name": "cache-hit",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Cache-stage spans by outcome (hit/miss effectiveness).",
+   "consumers": 3,
+   "lines": 13
+  },
+  {
+   "name": "compose-families",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/families.py",
+   "symbol": "REPORTS_FAMILIES",
+   "area": "tools/test_visibility",
+   "purpose": "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition.",
+   "consumers": 3,
+   "lines": 30
+  },
+  {
+   "name": "defect-density",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/quality.py",
+   "symbol": "REPORTS_QUALITY",
+   "area": "tools/test_visibility",
+   "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
+   "consumers": 3,
+   "lines": 42
+  },
+  {
+   "name": "lake_path_text",
+   "kind": "function",
+   "path": "tools/test_visibility/provenance.py",
+   "symbol": "lake_path_text",
+   "area": "tools/test_visibility",
+   "purpose": "The lake file these commands read, resolved at call time.",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
+   "name": "order-dependent",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "tools/test_visibility",
+   "purpose": "Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates.",
+   "consumers": 3,
+   "lines": 37
+  },
+  {
+   "name": "parameter-flips",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed).",
+   "consumers": 3,
+   "lines": 56
+  },
+  {
+   "name": "parse_list",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "parse_list",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 36
+  },
+  {
+   "name": "read_json",
+   "kind": "function",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "read_json",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "release-ledger",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/quality.py",
+   "symbol": "REPORTS_QUALITY",
+   "area": "tools/test_visibility",
+   "purpose": "One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none).",
+   "consumers": 3,
+   "lines": 115
+  },
+  {
+   "name": "render_for_run",
+   "kind": "function",
+   "path": "tools/test_visibility/render_markdown.py",
+   "symbol": "render_for_run",
+   "area": "tools/test_visibility",
+   "purpose": "Use the renderer bound to the run's manifest, never a summary claim.",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
+   "name": "risk-heatmap",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/risk.py",
+   "symbol": "REPORTS_RISK",
+   "area": "tools/test_visibility",
+   "purpose": "Where to add tests next, per backend/app file: churn x thin coverage x failure history.",
+   "consumers": 3,
+   "lines": 70
+  },
+  {
+   "name": "sanitize",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "sanitize",
+   "area": "tools/test_visibility",
+   "purpose": "Return an allowlisted code or an opaque, body-free classification.",
+   "consumers": 3,
+   "lines": 4
+  },
+  {
+   "name": "ConfigError",
+   "kind": "class",
+   "path": "tools/test_visibility/config.py",
+   "symbol": "ConfigError",
+   "area": "tools/test_visibility",
+   "purpose": "A missing or malformed product configuration section.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "DiscoveryUnit",
+   "kind": "class",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "DiscoveryUnit",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
+   "name": "EventWriter",
+   "kind": "class",
+   "path": "tools/test_visibility/common.py",
+   "symbol": "EventWriter",
+   "area": "tools/test_visibility",
+   "purpose": "Append events with (pid, local_sequence) identity, never a global seq.",
+   "consumers": 2,
+   "lines": 65
+  },
+  {
+   "name": "JunitCase",
+   "kind": "class",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "JunitCase",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
+   "name": "PAIR_LINES",
+   "kind": "sql",
+   "path": "tools/test_visibility/reports_sql/_shared.py",
+   "symbol": "PAIR_LINES",
+   "area": "tools/test_visibility",
+   "purpose": "One row per covered line of a ``pairs`` row.",
+   "consumers": 2,
+   "lines": 1
+  },
+  {
+   "name": "_as_naive",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "_as_naive",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "_module_of",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_imports.py",
+   "symbol": "_module_of",
+   "area": "tools/test_visibility",
+   "purpose": "Dotted import name for a python file, sys.path roots stripped.",
+   "consumers": 2,
+   "lines": 23
+  },
+  {
+   "name": "command_signature",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "command_signature",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
+   "name": "compute_escapes",
+   "kind": "function",
+   "path": "tools/test_visibility/escape_scoring.py",
+   "symbol": "compute_escapes",
+   "area": "tools/test_visibility",
+   "purpose": "Score a recorded selection against the truth run at its sha.",
+   "consumers": 2,
+   "lines": 132
+  },
+  {
+   "name": "delete_sql",
+   "kind": "function",
+   "path": "tools/test_visibility/schema.py",
+   "symbol": "delete_sql",
+   "area": "tools/test_visibility",
+   "purpose": "``table -> DELETE`` for tables whose rows belong to a run.",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
+   "name": "desk-debt",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/budget.py",
+   "symbol": "REPORTS_BUDGET",
+   "area": "tools/test_visibility",
+   "purpose": "Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last.",
+   "consumers": 2,
+   "lines": 42
+  },
+  {
+   "name": "env-attributed",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift.",
+   "consumers": 2,
+   "lines": 40
+  },
+  {
+   "name": "escape_line",
+   "kind": "function",
+   "path": "tools/test_visibility/impact_numbers.py",
+   "symbol": "escape_line",
+   "area": "tools/test_visibility",
+   "purpose": "One printed line with three distinct states, never a bare ``0 %``.",
+   "consumers": 2,
+   "lines": 34
+  },
+  {
+   "name": "expand_lines",
+   "kind": "function",
+   "path": "tools/test_visibility/coverage_collect.py",
+   "symbol": "expand_lines",
+   "area": "tools/test_visibility",
+   "purpose": "Inverse of :func:`compress_lines` (a trailing odd value is dropped).",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "for_summary",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "for_summary",
+   "area": "tools/test_visibility",
+   "purpose": "What a summary publishes: an exit, or a killed record with its elapsed time.",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
+   "name": "fresh_heartbeat",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "fresh_heartbeat",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
+   "name": "has_refusal",
+   "kind": "function",
+   "path": "tools/test_visibility/tablemd.py",
+   "symbol": "has_refusal",
+   "area": "tools/test_visibility",
+   "purpose": "True when a report refused itself: a `trusted` cell that starts with ``REFUSED``.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "inspect_command",
+   "kind": "function",
+   "path": "tools/test_visibility/binding.py",
+   "symbol": "inspect_command",
+   "area": "tools/test_visibility",
+   "purpose": "Detect a pytest token; never rewrite the caller's selection or flags.",
+   "consumers": 2,
+   "lines": 68
+  },
+  {
+   "name": "is_flaky",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "is_flaky",
+   "area": "tools/test_visibility",
+   "purpose": "Spike definition: failures and passes under more than one signature.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "is_kill",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "is_kill",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
+  },
+  {
+   "name": "load_events",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "load_events",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 39
+  },
+  {
+   "name": "measured_rows",
+   "kind": "function",
+   "path": "tools/test_visibility/tablemd.py",
+   "symbol": "measured_rows",
+   "area": "tools/test_visibility",
+   "purpose": "Data rows a rendered page actually shows (0 = nothing matched).",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "mttr",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix.",
+   "consumers": 2,
+   "lines": 45
+  },
+  {
+   "name": "n-plus-one",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/n_plus_one.py",
+   "symbol": "REPORTS_N_PLUS_ONE",
+   "area": "tools/test_visibility",
+   "purpose": "Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row.",
+   "consumers": 2,
+   "lines": 40
+  },
+  {
+   "name": "near-timeout",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "observer_dead",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "observer_dead",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "pairs_sql",
+   "kind": "function",
+   "path": "tools/test_visibility/reports_sql/_shared.py",
+   "symbol": "pairs_sql",
+   "area": "tools/test_visibility",
+   "purpose": "The ``pairs`` CTE: one row per (file, test, start, end) line range.",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "parse",
+   "kind": "function",
+   "path": "tools/test_visibility/receipt_sources.py",
+   "symbol": "parse",
+   "area": "tools/test_visibility",
+   "purpose": "Every parseable receipt line, and how many lines were not one.",
+   "consumers": 2,
+   "lines": 27
+  },
+  {
+   "name": "parse_junit",
+   "kind": "function",
+   "path": "tools/test_visibility/native.py",
+   "symbol": "parse_junit",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 64
+  },
+  {
+   "name": "path_roots",
+   "kind": "function",
+   "path": "tools/test_visibility/config.py",
+   "symbol": "path_roots",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "product-latency",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/product.py",
+   "symbol": "REPORTS_PRODUCT",
+   "area": "tools/test_visibility",
+   "purpose": "Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history.",
+   "consumers": 2,
+   "lines": 49
+  },
+  {
+   "name": "receipt_run_id",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_receipt_fields.py",
+   "symbol": "receipt_run_id",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "reconcile",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "reconcile",
+   "area": "tools/test_visibility",
+   "purpose": "Bind list keys to both outcome reports; every unmatched row is an issue.",
+   "consumers": 2,
+   "lines": 189
+  },
+  {
+   "name": "record_report_usage",
+   "kind": "function",
+   "path": "tools/test_visibility/lake.py",
+   "symbol": "record_report_usage",
+   "area": "tools/test_visibility",
+   "purpose": "Best-effort: append one report_usage row; never raises.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "refine",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "refine",
+   "area": "tools/test_visibility",
+   "purpose": "Name the cap or the memory that killed this run.",
+   "consumers": 2,
+   "lines": 25
+  },
+  {
+   "name": "render",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "render",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 33
+  },
+  {
+   "name": "run_seen",
+   "kind": "function",
+   "path": "tools/test_visibility/lake_index.py",
+   "symbol": "run_seen",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
+   "name": "scrub_run_evidence",
+   "kind": "function",
+   "path": "tools/test_visibility/evidence_scrub.py",
+   "symbol": "scrub_run_evidence",
+   "area": "tools/test_visibility",
+   "purpose": "Scrub native/pytest.xml and top-level logs under ``run_path`` in place.",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
+   "name": "statements",
+   "kind": "function",
+   "path": "tools/test_visibility/schema.py",
+   "symbol": "statements",
+   "area": "tools/test_visibility",
+   "purpose": "Every DDL statement in execution order: tables, then migrations, then indexes.",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
+   "name": "stored",
+   "kind": "function",
+   "path": "tools/test_visibility/killer.py",
+   "symbol": "stored",
+   "area": "tools/test_visibility",
+   "purpose": "The run columns that persist who ended a run, its cap, and its lost seconds.",
+   "consumers": 2,
+   "lines": 37
+  },
+  {
+   "name": "suite-wall",
+   "kind": "spec",
+   "path": "tools/test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "tools/test_visibility",
+   "purpose": "Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first.",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
+   "name": "versions_digest",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "versions_digest",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "vitest_versions",
+   "kind": "function",
+   "path": "tools/test_visibility/vitest.py",
+   "symbol": "vitest_versions",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
+   "name": "with_staleness",
+   "kind": "function",
+   "path": "tools/test_visibility/summary.py",
+   "symbol": "with_staleness",
+   "area": "tools/test_visibility",
+   "purpose": "Refuse evidence whose binding no longer describes the working tree.",
+   "consumers": 2,
+   "lines": 27
+  },
+  {
+   "name": "write_snapshot",
+   "kind": "function",
+   "path": "tools/test_visibility/runner_common.py",
+   "symbol": "write_snapshot",
+   "area": "tools/test_visibility",
+   "purpose": "Write ``snapshot.json`` into a run dir and return the payload.",
+   "consumers": 2,
+   "lines": 5
   }
  ]
 }
