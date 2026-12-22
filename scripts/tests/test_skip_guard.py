@@ -13,7 +13,9 @@ import ast
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from harness.bin.tdt_test_visibility import selector
 from scripts import skip_guard
+from scripts.land_suite_config import SUITE_PATHS
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -358,6 +360,49 @@ def test_corpus_skipped_counts_only_non_xfail_corpus_skips() -> None:
         _row("skipped", DB_REASON),
     ]
     assert skip_guard.corpus_skipped(rows) == 3
+
+
+def _has_test_definition(tree: ast.Module) -> bool:
+    return any(
+        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_")
+        or isinstance(node, ast.ClassDef) and node.name.startswith("Test")
+        for node in ast.walk(tree)
+    )
+
+
+def _test_named_modules_without_tests(root: Path) -> list[str]:
+    found: list[str] = []
+    for relative in SUITE_PATHS:
+        for path in sorted((root / relative).rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            name = path.relative_to(root).as_posix()
+            if not selector._is_test_file(name):
+                continue
+            if not _has_test_definition(ast.parse(path.read_text(encoding="utf-8"))):
+                found.append(name)
+    return found
+
+
+def test_every_test_named_module_in_the_pytest_roots_holds_a_test() -> None:
+    """A test-named helper with no tests is selected, then refuses rule 4 as NOT MEASURED.
+
+    `selector._is_test_file` follows pytest's filename rule, so a fixture or support module that
+    wears a `test_*.py` name enters the selection, collects no testcase, writes no `test_results`
+    row and makes `skip_guard` refuse the whole gate. A helper belongs in a non-test name
+    (`*_fixtures.py`); this guard names any test-named module in the pytest roots holding no test.
+    """
+    assert _test_named_modules_without_tests(REPO) == []
+
+
+def test_the_testless_module_guard_fires_on_a_fixture_named_like_a_test(tmp_path: Path) -> None:
+    package = tmp_path / "backend" / "tests"
+    package.mkdir(parents=True)
+    (package / "test_a_fixture.py").write_text('"""Helpers, no tests."""\n', encoding="utf-8")
+    (package / "test_a_real_test.py").write_text(
+        "def test_one():\n    assert True\n", encoding="utf-8"
+    )
+    assert _test_named_modules_without_tests(tmp_path) == ["backend/tests/test_a_fixture.py"]
 
 
 def test_every_whole_file_guard_in_the_tree_is_classified_by_the_allowlist() -> None:

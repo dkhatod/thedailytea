@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.curated.contracts.facts import ItemFacts, can_dominate
 from app.curated.flow.furniture.covers import _can_dominate
 from tests.curated_editor_fixtures import drawn_picture
-from tests.test_curated_critic_fixture import facts_of
+from tests.curated_critic_fixture import facts_of
 
 
 def _lead(*, unsized: bool = False, size: tuple[int, int] | None = None) -> ItemFacts:

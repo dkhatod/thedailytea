@@ -27,7 +27,7 @@ from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.compose_cache import real_days
 from tests.curated_editor_fixtures import legacy_picture
-from tests.test_curated_critic_fixture import editorial_of, facts_of
+from tests.curated_critic_fixture import editorial_of, facts_of
 
 
 def first_cover(plan, facts, family=None):

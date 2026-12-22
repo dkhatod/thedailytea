@@ -680,7 +680,6 @@
   "backend/tests/test_curated_critic_counts.py": 97,
   "backend/tests/test_curated_critic_depth.py": 110,
   "backend/tests/test_curated_critic_editions.py": 39,
-  "backend/tests/test_curated_critic_fixture.py": 385,
   "backend/tests/test_curated_critic_length.py": 57,
   "backend/tests/test_curated_critic_mapping.py": 218,
   "backend/tests/test_curated_critic_membership.py": 395,

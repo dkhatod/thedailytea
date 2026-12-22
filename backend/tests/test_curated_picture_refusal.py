@@ -21,7 +21,7 @@ from app.curated.flow.page_templates import TEMPLATES, by_name
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
 from tests.test_curated_covers import first_cover
-from tests.test_curated_critic_fixture import editorial_of
+from tests.curated_critic_fixture import editorial_of
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)

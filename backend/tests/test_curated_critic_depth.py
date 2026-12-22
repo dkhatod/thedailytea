@@ -18,7 +18,7 @@ from app.curated.contracts.page_draw import Clip, Filter, ShapeGeometry
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.type_ground import printed_ink
 from tests.test_curated_critic_art import _codes, _with_picture
-from tests.test_curated_critic_fixture import COLS, TOP, page, picture, text, world_of
+from tests.curated_critic_fixture import COLS, TOP, page, picture, text, world_of
 
 #: A title big enough to read and small enough to cover: 300 x 60 px.
 TITLE = (COLS[0], TOP, 300, 60)

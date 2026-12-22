@@ -29,7 +29,7 @@ from app.curated.flow.page_templates import CROWNED_CAST
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
-from tests.test_curated_critic_fixture import FRAME, page, plan_of, text
+from tests.curated_critic_fixture import FRAME, page, plan_of, text
 
 STEPS = (0.0, 0.5, 1.0)
 TIE_STEPS = (0.0, 0.5)

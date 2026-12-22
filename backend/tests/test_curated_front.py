@@ -15,7 +15,7 @@ from app.curated.flow.furniture.cover import cover_page
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import legacy_picture
 from tests.test_curated_cover_promise import _cover, _plan_with_art, _plan_with_desks, _texts
-from tests.test_curated_critic_fixture import editorial_of, facts_of
+from tests.curated_critic_fixture import editorial_of, facts_of
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
