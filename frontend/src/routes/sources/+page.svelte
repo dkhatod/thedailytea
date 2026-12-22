@@ -17,7 +17,7 @@
 	} from '../../lib/settings/prefetch';
 	import type { PageProps } from './$types';
 
-	let { data, form, params }: PageProps = $props();
+	let { data, form, actionPath = '/sources' }: PageProps & { actionPath?: string } = $props();
 	let loadingSettings = $state(false);
 	beforeNavigate((navigation) => { if (!navigation.shallow) stopSettingsReads(); });
 	onDestroy(stopSettingsReads);
@@ -159,7 +159,7 @@
 
 <HomeOverview
 	{data}
-	{form} actionPath={params.slug ? `/papers/${encodeURIComponent(params.slug)}/sources` : '/sources'}
+	{form} {actionPath}
 	onsettings={openSettings}
 	onsettingsdown={openSettingsDown}
 	onsettinghover={settingHover}
