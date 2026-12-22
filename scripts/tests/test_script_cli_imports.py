@@ -7,7 +7,7 @@ ran before `ROOT` was on `sys.path`. Four were named in the brief (`brief_check`
 because
 the sweep covered every module rather than the named list: `engine_ab_index` and `engine_ab_page`
 (`No module named 'plan_diff'`, in `scripts/edition_reel`) and `tip_inputs`
-(`No module named 'tdt_test_visibility'`, in `harness/bin`). Two looked green only by accident:
+(`No module named 'tools.test_visibility'`, in `harness/bin`). Two looked green only by accident:
 `verdict` because importing `verdict_base` reached `lanes_ledger.py`'s `sys.path.insert` before
 `verdict` reached `harness`, and `verdict_lake` because `verify_tally` did the same — agreement
 by coincidence, not a guarantee; both now insert `ROOT` themselves.

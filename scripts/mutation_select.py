@@ -13,7 +13,7 @@ guessed from the import graph rather than measured.
 
 Populate the lake once per module with
 
-    TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run coverage -- uv run pytest <files>
+    TDT_COVERAGE_NIGHTLY=1 uv run python tools/observe run coverage -- uv run pytest <files>
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from mutation_catalogue import Mutation  # noqa: E402  # pyrefly: ignore[missing
 def _harness() -> tuple[Any, Callable[[list[int]], set[int]]]:
     if str(HARNESS) not in sys.path:
         sys.path.insert(0, str(HARNESS))
-    from tdt_test_visibility import coverage_collect, lake
+    from tools.test_visibility import coverage_collect, lake
 
     return lake, coverage_collect.expand_lines
 

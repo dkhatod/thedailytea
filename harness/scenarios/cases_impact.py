@@ -37,8 +37,8 @@ from harness.scenarios.cases import Case
 if str(Path(__file__).resolve().parents[1] / "bin") not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 
-from tdt_test_visibility.selector import _is_test_file
-from tdt_test_visibility.selector_closure import LOAD_SITES, MAX_TEST_DEPTH
+from tools.test_visibility.selector import _is_test_file
+from tools.test_visibility.selector_closure import LOAD_SITES, MAX_TEST_DEPTH
 
 #: The checkout's own declaration: which directories are sys.path roots and which can hold an
 #: importer. Written as data because the library refuses to guess (see its ``Layout``); a case that

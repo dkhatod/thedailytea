@@ -221,7 +221,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="spawn-pin-outside-scripts",
         guard=f"{SPAWN_PIN_TESTS}::test_no_directory_outside_scripts_gained_a_raw_runner",
-        target="harness/bin/tdt_test_visibility/reason_codes.py",
+        target="tools/test_visibility/reason_codes.py",
         find=ANCHOR,
         replace=ANCHOR + SPAWN_PROBE,
         gate="uv run pytest "
@@ -498,7 +498,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="blind-inventory-malformed-edge-row",
         guard="scripts/tests/test_blind_inventory.py::test_the_checkout_declares_valid_edges",
-        target="harness/harness.toml",
+        target="pyproject.toml",
         find=(
             'glob = "backend/vulture_whitelist.py"\n'
             "tests = [\n"
@@ -641,9 +641,9 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     #
     # A data file a test opens by path has no import edge, so the selector could not see a
     # census re-derive and left the guard outside `verify-changed` (two reviews recorded the red).
-    # The row lives in `harness/harness.toml` `[[visibility.data_edges]]`; these four mutations are
-    # the fourth guard file's price: four new tests, one mutation each, so the wall stays at its
-    # pin and the edge cannot rot back to an empty selection.
+    # The row lives in `pyproject.toml` `[[tool.tdt.visibility.data_edges]]`; these four
+    # mutations are the fourth guard file's price: four new tests, one mutation each, so the
+    # wall stays at its pin and the edge cannot rot back to an empty selection.
     Entry(
         name="verify-changed-data-not-doc-only",
         guard=f"{VERIFY_CHANGED_TESTS}"

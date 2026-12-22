@@ -1,10 +1,9 @@
 """Reading the tree's text and its import graph: the raw material of the concept index.
 
 Split from `concepts.py` for one reason: this half knows how to read Python imports, Svelte
-comments and dotted names, and it knows nothing about what a concept is or what a ledger looks
-like. Every function here is pure — text in, names out — so the collectors in `concepts.py` stay
-readable and a test can exercise the readers without a tree.
-
+comments and dotted names, not what a concept is or what a ledger looks like. Every function is
+pure — text in, names out — so `concepts.py` stays readable and a test can exercise the readers
+without a tree.
 `SOURCE_ROOTS` is the whole trick: an import's module name may start at any of them, and the first
 root that resolves wins, so a name resolves one way only.
 """
@@ -113,6 +112,7 @@ def area_of(path: str) -> str:
         ("frontend/src/lib/", "frontend"),
         ("frontend/src/", "frontend"),
         ("harness/bin/", "harness"),
+        ("tools/", "tools"),
         ("scripts/", "scripts"),
         ("plugins/", "plugins"),
     ):

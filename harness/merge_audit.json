@@ -589,7 +589,7 @@
     },
     {
       "branch": "lane/dx-run-health-kill-1-pass2",
-      "path": "harness/bin/tdt_test_visibility/vtsummary.py",
+      "path": "tools/test_visibility/vtsummary.py",
       "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 09c0b48101c29f372fac77f5890d6f2739b487b7); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
       "date": "2026-12-20"
     },

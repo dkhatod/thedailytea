@@ -35,7 +35,7 @@ Four things make it evidence rather than a scoreboard:
    dropped, never split into forty.
 
 `--path FILE` reads a lake other than `run_root()/receipts.jsonl` (the owner is
-`harness/bin/tdt_test_visibility/lake_receipts.py::receipts_path`, which is `home.run_root()`, never
+`tools/test_visibility/lake_receipts.py::receipts_path`, which is `home.run_root()`, never
 a hardcoded `~`). Any other argument is a refusal: a mode nobody audited must not read green.
 """
 
@@ -50,15 +50,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # `ROOT` only: `harness/bin/harness.py` is a *module* named `harness`, so putting `harness/bin` on
 # the path first makes `import harness.bin.…` fail with "'harness' is not a package" -- the exact
-# shadow `scripts/evidence.py` avoids by importing `tdt_test_visibility.home` from that dir instead.
+# shadow `scripts/evidence.py` avoids by importing `tools.test_visibility.home` directly.
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+from harness.session.receipts_rows import kit_corroborated  # noqa: E402
+from tools.test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
     RECEIPTS_NAME,
     receipts_path,
 )
-from harness.session.receipts_rows import kit_corroborated  # noqa: E402
 
 #: The lake's own timestamp shape, and the only thing a window bound may be. A bound that is not a
 #: timestamp does not fail loudly by itself: `--since not-a-date` sorts above every stamp (so it
@@ -120,7 +120,7 @@ PAIR_BY_KEY = {pair.key: pair for pair in PAIRS}
 # stores that same verdict at ingest (`commands.index_fields`), so the raw fraction and the lake's
 # fraction cannot drift into two different answers. Re-exported under the names this file's tests
 # have always used.
-from harness.bin.tdt_test_visibility.commands import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+from tools.test_visibility.commands import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
     DETACHED,
     session_of,
     verdict,

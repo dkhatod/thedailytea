@@ -13,7 +13,6 @@
         ],
         "tests": [
           "backend/tests/test_migrate.py",
-          "harness/tests/test_visibility_lake_catchup.py",
           "scripts/edition_reel/tests/test_page_shots.py",
           "scripts/tests/test_land_floor.py",
           "scripts/tests/test_rederive_docs.py",
@@ -43,7 +42,6 @@
           "scripts/piped.py"
         ],
         "tests": [
-          "harness/tests/test_visibility_receipt_adoption.py",
           "scripts/tests/test_adoption.py"
         ],
         "docs": [],
@@ -338,7 +336,7 @@
     "check_sizes": {
       "role": "gate",
       "owner": "sizes",
-      "lines": 425,
+      "lines": 423,
       "callers": {
         "make": [
           "check-sizes",
@@ -577,7 +575,7 @@
     "concept_scan": {
       "role": "library",
       "owner": "docs",
-      "lines": 174,
+      "lines": 175,
       "callers": {
         "make": [],
         "scripts": [
@@ -1634,7 +1632,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 697,
+      "lines": 698,
       "callers": {
         "make": [
           "impact",
@@ -2069,7 +2067,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 402,
+      "lines": 403,
       "callers": {
         "make": [],
         "scripts": [
@@ -3061,7 +3059,6 @@
           "scripts/verdict.py"
         ],
         "tests": [
-          "harness/tests/test_visibility_honesty.py",
           "scripts/tests/test_quarantine.py"
         ],
         "docs": [],
@@ -3218,7 +3215,7 @@
     "reachable_graph": {
       "role": "library",
       "owner": "harness",
-      "lines": 424,
+      "lines": 418,
       "callers": {
         "make": [],
         "scripts": [
@@ -3405,8 +3402,6 @@
         ],
         "tests": [
           "harness/tests/test_capacity.py",
-          "harness/tests/test_visibility_cli.py",
-          "harness/tests/test_visibility_secrecy.py",
           "scripts/tests/test_report.py"
         ],
         "docs": [
@@ -3866,7 +3861,7 @@
     "static_delta": {
       "role": "gate",
       "owner": "landing",
-      "lines": 332,
+      "lines": 327,
       "callers": {
         "make": [
           "verify-static-delta"

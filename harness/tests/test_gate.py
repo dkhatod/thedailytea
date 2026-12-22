@@ -10,7 +10,6 @@ CLI through subprocess.
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -43,14 +42,10 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _set_seam_checks(repo: Path, checks: dict[str, list[str]]) -> None:
-    """Replace the [seam_checks] table in the fixture copy of harness.toml."""
-    config = repo / "harness" / "harness.toml"
-    text = config.read_text()
-    text = re.sub(r"\[seam_checks\].*?(?=\n\[|\Z)", "", text, flags=re.S)
-    lines = ["[seam_checks]"]
+    lines = ["[tool.tdt.seam_checks]"]
     for key, commands in checks.items():
         lines.append(f"{json.dumps(key)} = {json.dumps(commands)}")
-    config.write_text(text.rstrip() + "\n\n" + "\n".join(lines) + "\n")
+    (repo / "pyproject.toml").write_text("\n".join(lines) + "\n")
 
 
 def _head(repo: Path) -> str:

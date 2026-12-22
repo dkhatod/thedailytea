@@ -36,7 +36,7 @@ HOUSE_PATTERN_KIND = "missing-import"
 #: The trees where code runs by path rather than by package. A `missing-import` ignore is the rig
 #: there; the same ignore in `backend/` or `plugins/` would be a real broken import, so it is not
 #: free — which is why this is a directory list and not a blanket kind exemption.
-HOUSE_PATTERN_DIRS = ("harness", "scripts")
+HOUSE_PATTERN_DIRS = ("harness", "scripts", "tools")
 #: The floor, per population: how many `# pyrefly: ignore` comments this tree holds under exactly
 #: `_SUPPRESSION` below and its `noqa`-prefixed spelling, split by the tree that holds them.
 #: Constants, not a recount: the first version of this walk anchored at the `#` and read 11 of 466
@@ -52,7 +52,7 @@ HOUSE_PATTERN_DIRS = ("harness", "scripts")
 #: (6 and 1 sites of slack), so losing the whole type half (62 sites in these two trees, 63 with
 #: evidence/) reads 537/75 and the floors refuse it, while an honest paydown stays green. The
 #: floors moved with the rebase's 4 new `missing-import` ignores under `scripts/`.
-FLOOR_SUPPRESSIONS = {"scripts/": 560, "harness/": 107}
+FLOOR_SUPPRESSIONS = {"scripts/": 560, "harness/": 80, "tools/": 30}
 SUPPRESSION_REGISTRY = Path(__file__).with_name("pyrefly_suppressions.toml")
 
 _SUPPRESSION = re.compile(r"(?<![`\w])#\s*pyrefly:\s*ignore")
@@ -71,7 +71,7 @@ _TYPE_IGNORE = re.compile(r"(?<![`\w])#\s*type:\s*ignore")
 #: evidence) and the trees outside it are backend/frontend/plugins today, which carry legacy mypy
 #: ignores. Those are not unguarded: pyrefly checks `.`, so a new ignore there still silences a
 #: finding, and `FROZEN_OUT_OF_SCOPE_TYPE_IGNORES` below holds their exact counts.
-_TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence"})
+_TYPE_IGNORE_DIRS = frozenset({"scripts", "harness", "evidence", "tools"})
 #: The trees `_TYPE_IGNORE_DIRS` leaves out, whose `# type: ignore` comments are frozen instead of
 #: tabled (380 legacy backend comments in 150 files would be 150 invented reasons). The walk takes
 #: the complement rather than this hand-written list: every non-hidden top-level tree holding a

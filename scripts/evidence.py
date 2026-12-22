@@ -44,13 +44,15 @@ LANE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
 def shared_checkout(root: Path | None = None) -> Path:
     """The checkout that owns the shared `harness-local/`: see the owner, never re-derive it.
 
-    `tdt_test_visibility.home.shared_checkout` resolves a linked worktree to the checkout
+    `tools.test_visibility.home.shared_checkout` resolves a linked worktree to the checkout
     whose lake and evidence dir the lanes share — the same fact the observer needs, recorded
     once in `<git-dir>/tea-shared-checkout`, beside `tea-lanes`. One owner, so `make evidence`
     and a run's `run_root()` can never point at two different checkouts.
     """
     sys.path.insert(0, str(ROOT / "harness" / "bin"))
-    from tdt_test_visibility.home import shared_checkout as owner  # pyrefly: ignore[missing-import]
+    from tools.test_visibility.home import (
+        shared_checkout as owner,  # pyrefly: ignore[missing-import]
+    )
 
     return owner(root if root is not None else ROOT)
 

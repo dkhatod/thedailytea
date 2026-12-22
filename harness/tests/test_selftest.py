@@ -49,7 +49,7 @@ from harness.core.selftest import (  # pyrefly: ignore[missing-import]
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 
-from tdt_test_visibility import home  # noqa: E402
+from tools.test_visibility import home  # noqa: E402
 
 from harness.core.registry import dead_recipe_scripts, script_commands  # noqa: E402
 
@@ -398,7 +398,7 @@ import sys
 
 sys.path.insert(0, {bin_dir!r})
 
-from tdt_test_visibility import home  # noqa: E402
+from tools.test_visibility import home  # noqa: E402
 
 
 if "--bad" in sys.argv:

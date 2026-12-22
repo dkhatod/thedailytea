@@ -86,7 +86,7 @@ PARALLEL_FROM = 2
 #: When `verify-changed` sets `TDTOBS_TESTS_OBSERVE=<stage>`, the guarded pytest runs through
 #: `observe run <stage>` so the run carries per-test rows; a bare `make tests` stays receipt-only.
 OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
-OBSERVE = ("uv", "run", "python", "harness/bin/observe", "run")
+OBSERVE = ("uv", "run", "python", "tools/observe", "run")
 
 
 def observed(argv: Sequence[str]) -> list[str]:

@@ -57,7 +57,7 @@ def run_home() -> Path:
     """The observer's run root: `VISIBILITY_HOME`, else the repo's cache.
 
     Spelled here rather than imported: the harness package moves (bin/ ->
-    harness/tdt_test_visibility/) and a wire script must not break with it.
+    harness/tools.test_visibility/) and a wire script must not break with it.
     """
     override = os.environ.get("VISIBILITY_HOME")
     return Path(override) if override else ROOT / ".cache" / "tdt-visibility" / "runs"
