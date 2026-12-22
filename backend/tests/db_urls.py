@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import PostgresDsn
@@ -25,6 +26,10 @@ ENV_FILE = REPO_ROOT / ".env"
 IDENTIFIER_LIMIT = 63
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 MISSING_TEST_DATABASE_URL = "no TEST_DATABASE_URL (set it to a disposable Postgres)"
+MISSING_DATABASE_MARKER = (
+    "this test reaches the test database but TEST_DATABASE_URL is unset"
+    " and the test is not marked slow; set TEST_DATABASE_URL or mark the DB test slow"
+)
 
 
 def dsn(url: URL) -> str:
@@ -69,21 +74,76 @@ def sync_test_url() -> URL:
     return url
 
 
+def slow_marked(item: object) -> bool:
+    """Whether `item` carries `slow`, the one marker allowed to skip for an unset URL."""
+    closest = getattr(item, "get_closest_marker", None)
+    return closest is not None and closest("slow") is not None
+
+
+def fixture_closure(item: object) -> frozenset[str]:
+    """Every fixture `item` resolves, following each fixture's own parameter names.
+
+    pytest already puts the closure in `item.fixturenames`; walking
+    `_fixtureinfo.name2fixturedefs` as well keeps the guard honest for an item
+    handed to it directly and shows the edge (`client` -> `api` -> `database`)
+    rather than trusting the flat list.
+    """
+    info = getattr(item, "_fixtureinfo", None)
+    definitions = getattr(info, "name2fixturedefs", None) or {}
+    seen: set[str] = set()
+    pending = list(getattr(item, "fixturenames", ()))
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        for definition in definitions.get(name) or ():
+            pending.extend(getattr(definition, "argnames", ()))
+    return frozenset(seen)
+
+
 def require_database_marker(item: object) -> None:
     """Only the documented slow-marked DB tests may skip for an unset test database.
 
-    A test that reaches the `database` fixture without the `slow` marker fails: real-PG
-    coverage must not disappear silently because the environment was incomplete.
+    A test that reaches the `database` fixture - directly, or through the fixtures
+    it depends on - without the `slow` marker fails: real-PG coverage must not
+    disappear silently because the environment was incomplete.
     """
-    fixturenames = getattr(item, "fixturenames", ())
-    if "database" not in fixturenames or configured_test_url() is not None:
+    if configured_test_url() is not None or "database" not in fixture_closure(item):
         return
-    closest = getattr(item, "get_closest_marker", None)
-    if closest is None or closest("slow") is None:
-        pytest.fail(
-            "this test reaches the test database but TEST_DATABASE_URL is unset"
-            " and the test is not marked slow; set TEST_DATABASE_URL or mark the DB test slow"
-        )
+    if not slow_marked(item):
+        pytest.fail(MISSING_DATABASE_MARKER)
+
+
+def enforce_database_marker(item: object, report: Any) -> None:
+    """Fail an unmarked test whose run skipped for a missing `TEST_DATABASE_URL`.
+
+    `require_database_marker` only sees tests that depend on the `database` fixture.
+    A fixture body (`app_settings`, `db_url`) or a local `client` reaches
+    `sync_test_url` without that fixture edge, and must not turn a real coverage
+    loss into a quiet skip: the `slow` marker is the only allowance.
+    """
+    if not getattr(report, "skipped", False):
+        return
+    if MISSING_TEST_DATABASE_URL not in str(getattr(report, "longrepr", "")):
+        return
+    if slow_marked(item):
+        return
+    report.outcome = "failed"
+    report.longrepr = f"{getattr(item, 'nodeid', item)}: {MISSING_DATABASE_MARKER}"
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Refuse an unmarked item whose fixture chain needs the test database."""
+    require_database_marker(item)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
+    """Apply the marker contract to whichever phase resolved the missing URL."""
+    outcome = yield
+    enforce_database_marker(item, outcome.get_result())
 
 
 def is_local(url: URL) -> bool:

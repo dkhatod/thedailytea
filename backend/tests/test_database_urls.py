@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import re
 import textwrap
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -401,9 +402,15 @@ def test_db_url_returns_the_real_password_after_the_head_guard(
 
 
 class _Item:
-    def __init__(self, fixturenames: list[str], marker: object | None = None) -> None:
+    def __init__(
+        self,
+        fixturenames: list[str],
+        marker: object | None = None,
+        fixturedefs: Mapping[str, Sequence[object]] | None = None,
+    ) -> None:
         self.fixturenames = fixturenames
         self._marker = marker
+        self._fixtureinfo = SimpleNamespace(name2fixturedefs=fixturedefs or {})
 
     def get_closest_marker(self, name: str) -> object | None:
         return self._marker if name == "slow" else None
@@ -419,6 +426,59 @@ def test_only_slow_marked_database_tests_may_skip_without_test_database(
     with pytest.raises(pytest.fail.Exception) as failed:
         db_urls.require_database_marker(_Item(["database"]))
     assert "TEST_DATABASE_URL" in str(failed.value)
+
+
+def test_a_transitive_fixture_chain_reaches_the_database_marker_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(db_urls, "configured_test_url", lambda: None)
+    chain = {
+        "client": (SimpleNamespace(argnames=("api",)),),
+        "api": (SimpleNamespace(argnames=("database",)),),
+        "database": (SimpleNamespace(argnames=()),),
+    }
+
+    assert (
+        db_urls.require_database_marker(
+            _Item(["client"], marker=SimpleNamespace(), fixturedefs=chain)
+        )
+        is None
+    )
+    with pytest.raises(pytest.fail.Exception) as failed:
+        db_urls.require_database_marker(_Item(["client", "tmp_path"], fixturedefs=chain))
+    assert "TEST_DATABASE_URL" in str(failed.value)
+
+
+def test_the_suite_cannot_skip_unmarked_when_a_fixture_body_needs_the_test_database() -> None:
+    missing = (
+        "backend/tests/test_account.py",
+        100,
+        f"Skipped: {db_urls.MISSING_TEST_DATABASE_URL}",
+    )
+    unmarked = _Item(["client"])
+    converted = SimpleNamespace(outcome="skipped", skipped=True, longrepr=missing)
+
+    db_urls.enforce_database_marker(unmarked, converted)
+
+    assert converted.outcome == "failed"
+    assert "TEST_DATABASE_URL" in str(converted.longrepr)
+    assert "slow" in str(converted.longrepr)
+
+    allowed = SimpleNamespace(outcome="skipped", skipped=True, longrepr=missing)
+    db_urls.enforce_database_marker(_Item(["client"], marker=SimpleNamespace()), allowed)
+    assert allowed.outcome == "skipped"
+
+    other = SimpleNamespace(
+        outcome="skipped",
+        skipped=True,
+        longrepr=("x", 1, "Skipped: the private corpus is not here"),
+    )
+    db_urls.enforce_database_marker(unmarked, other)
+    assert other.outcome == "skipped"
+
+    passed = SimpleNamespace(outcome="passed", skipped=False, longrepr=None)
+    db_urls.enforce_database_marker(unmarked, passed)
+    assert passed.outcome == "passed"
 
 
 def test_migrate_real_engine_uses_the_shared_test_url_not_localhost(
