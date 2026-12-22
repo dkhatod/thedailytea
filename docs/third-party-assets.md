@@ -29,10 +29,12 @@ Fraunces and Newsreader. Archivo Narrow and Shippori Mincho have notices beside
 their font files. Shippori Mincho's source font also has a notice in
 `backend/app/curated/typeset/sources/`.
 
-These files include subsets or conversions. Confirm the source, license and
-font-name requirements for each exact file. In particular, the notices for
-Playfair Display and UnifrakturMaguntia state reserved font names; check the
-names embedded in the modified files against the SIL OFL before publication.
+These files include subsets or conversions. The modified Playfair Display and
+UnifrakturMaguntia subsets carry the replacement names TDT Playfair and TDT
+Maguntia in their font-name fields, keep their upstream copyright and licence
+metadata, and are checked by `backend/tests/test_subset_font_licences.py`.
+Confirm the source, license and font-name requirements for every other exact
+file against the SIL OFL before publication.
 
 ## Screenshots and illustrative images
 

@@ -532,7 +532,7 @@
 	}
 
 	.done-line {
-		font-family: 'Playfair Display', Georgia, serif;
+		font-family: 'TDT Playfair', Georgia, serif;
 		font-weight: 600;
 		font-size: clamp(15px, 3.4cqw, 23px);
 		line-height: 1.25;

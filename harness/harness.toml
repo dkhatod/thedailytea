@@ -400,6 +400,13 @@ tests = [
 ]
 why = "scripts/measure.py reads its source to name the spreads reporter; scripts/tests/test_measure.py asserts that row, and no import statement names the CLI"
 
+[[visibility.data_edges]]
+glob = "frontend/scripts/subset-fonts.py"
+tests = [
+  "backend/tests/test_subset_font_licences.py",
+]
+why = "the hand-run font subsetting tool writes the subset fonts and fonts.css; backend/tests/test_subset_font_licences.py reads those outputs and pins the renamed families and metrics"
+
 [seam_warn]
 enabled = true
 warn_paths = [

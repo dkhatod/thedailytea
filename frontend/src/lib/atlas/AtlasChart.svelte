@@ -101,7 +101,7 @@
 	let fontsReady = $state(0);
 	$effect(() => {
 		if (typeof document === 'undefined' || !document.fonts) return;
-		void Promise.all(['italic 20px "Playfair Display"', 'italic 14px "Source Serif 4"']).then((fs) => Promise.all(fs.map((f) => document.fonts.load(f)))).then(() => { widths.clear(); fontsReady++; });
+		void Promise.all(['italic 20px "TDT Playfair"', 'italic 14px "Source Serif 4"']).then((fs) => Promise.all(fs.map((f) => document.fonts.load(f)))).then(() => { widths.clear(); fontsReady++; });
 	});
 	let measure: CanvasRenderingContext2D | null = null;
 	const widths = new Map<string, number>();
@@ -119,7 +119,7 @@
 	const labels = $derived.by(() => {
 		fontsReady;
 		const px = LABEL_PX / scale;
-		const font = `italic ${LABEL_PX}px "Playfair Display", serif`;
+		const font = `italic ${LABEL_PX}px "TDT Playfair", serif`;
 		const crowded = scene.sources.length > 60;
 		const cap = crowded ? Math.round(14 + 14 * Math.pow(zoom, 1.5)) : Infinity;
 		const ranked = crowded ? [...scene.sources].sort((a, b) => b.editions + b.priority * 4 - (a.editions + a.priority * 4) || a.id.localeCompare(b.id)).slice(0, cap) : scene.sources;
@@ -158,7 +158,7 @@
 			for (const f of [1, 0.82, 0.68]) {
 				const size = shelfSize(sh.sources) * f;
 				const lines = wrap(sh.name);
-				const font = `italic ${size}px "Playfair Display", serif`;
+				const font = `italic ${size}px "TDT Playfair", serif`;
 				const w = Math.max(...lines.map((l) => textWidth(l, font))) * 1.05;
 				const h = size * 1.15 * lines.length;
 				const p = placeShelfName({ x: sh.x, y: sh.y }, { w: sh.w, h: sh.h }, { w, h }, marks, taken, (q) => landAt(scene.sources.filter((m) => m.shelf === sh.index), q.x, q.y));
@@ -390,7 +390,7 @@
 	.ground { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 	.ground.off { background: var(--paper); }
 	.ink { position: absolute; inset: 0; width: 100%; height: 100%; }
-	text { font-family: 'Playfair Display', Georgia, serif; user-select: none; }
+	text { font-family: 'TDT Playfair', Georgia, serif; user-select: none; }
 	.shelf { font-style: italic; font-weight: 400; fill: var(--c); opacity: 0.9; paint-order: stroke; stroke: var(--paper); stroke-width: 0.5; stroke-opacity: 0.35; }
 	.place-name { font-style: italic; font-weight: 400; }
 	.place-sub { font-style: italic; font-family: 'Source Serif 4', Georgia, serif; }
@@ -402,7 +402,7 @@
 	.frame { position: absolute; inset: 14px; border: 1px solid color-mix(in srgb, var(--ink) 70%, transparent); pointer-events: none; }
 	.frame::after { content: ''; position: absolute; inset: 4px; border: 0.5px solid color-mix(in srgb, var(--ink) 45%, transparent); }
 	.cartouche { position: absolute; left: 38px; top: 32px; max-width: 360px; pointer-events: none; color: var(--ink); }
-	.cartouche h1 { font: 400 44px/1 'UnifrakturMaguntia', 'Playfair Display', serif; margin: 0 0 8px; letter-spacing: 0.01em; }
+	.cartouche h1 { font: 400 44px/1 'TDT Maguntia', 'TDT Playfair', serif; margin: 0 0 8px; letter-spacing: 0.01em; }
 	.cartouche p { font: italic 400 13.5px/1.4 'Source Serif 4', Georgia, serif; margin: 0; color: color-mix(in srgb, var(--ink) 72%, transparent); max-width: 29ch; }
 	.dateline { position: absolute; left: 38px; bottom: 112px; font: italic 400 15px/1.2 'Source Serif 4', Georgia, serif; color: var(--ink); display: grid; gap: 2px; pointer-events: none; }
 	.dateline .ed { font-size: 12.5px; opacity: 0.7; }

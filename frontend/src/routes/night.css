@@ -45,6 +45,7 @@ body[data-time='night'] .weather-ground,
 body[data-time='night'] .paper-screen,
 body[data-time='night'] .sources-desk {
 	background: radial-gradient(ellipse at 86% -4%, #4a3220, transparent 52%), linear-gradient(#150f0b, #20150e 55%, #2b1d13);
+	background-color: #150f0b;
 }
 body[data-time='night'] .newsstand {
 	--home-sheet: #ece3cf;

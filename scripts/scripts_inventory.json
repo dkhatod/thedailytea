@@ -116,7 +116,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 691,
+      "lines": 700,
       "callers": {
         "make": [
           "check-comments",
