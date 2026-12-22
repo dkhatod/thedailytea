@@ -36,7 +36,7 @@ from tests.support import app_settings
 from tests.test_image_size import jpeg
 from tests.test_plugin_spotify import NOW, FakeApi
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 SECRETS_KEY = "k" * 32
 APPS = {

@@ -22,7 +22,7 @@ from app.services.sources import fetch_source_now
 from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 
 async def _follow(api: httpx.AsyncClient, users: list[str]) -> tuple[str, str]:

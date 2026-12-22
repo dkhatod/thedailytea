@@ -33,11 +33,9 @@ from tests.db_server import (
     worker_url,
 )
 from tests.fixtures_app import api, client, plugins, users, web
+from tests.fixtures_clock import pin_press_clock
 from tests.fixtures_db import cleanup, database, session
-from tests.fixtures_isolation import (
-    _isolate_from_local_env,
-    _no_live_worker,
-)
+from tests.fixtures_isolation import _isolate_from_local_env, _no_live_worker
 
 __all__ = [
     "_isolate_from_local_env",
@@ -46,6 +44,7 @@ __all__ = [
     "cleanup",
     "client",
     "database",
+    "pin_press_clock",
     "plugins",
     "session",
     "users",
