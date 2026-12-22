@@ -2,11 +2,21 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1211,
-  "inline": 1556,
-  "total": 2767
+  "shared": 1222,
+  "inline": 1574,
+  "total": 2796
  },
  "concepts": [
+  {
+   "name": "Settings",
+   "kind": "class",
+   "path": "backend/app/config.py",
+   "symbol": "Settings",
+   "area": "backend",
+   "purpose": "Resolved instance configuration.",
+   "consumers": 43,
+   "lines": 240
+  },
   {
    "name": "Database",
    "kind": "class",
@@ -16,16 +26,6 @@
    "purpose": "Holds the engines and session factories for one process.",
    "consumers": 42,
    "lines": 31
-  },
-  {
-   "name": "Settings",
-   "kind": "class",
-   "path": "backend/app/config.py",
-   "symbol": "Settings",
-   "area": "backend",
-   "purpose": "Resolved instance configuration.",
-   "consumers": 38,
-   "lines": 280
   },
   {
    "name": "create_app",
@@ -54,7 +54,7 @@
    "symbol": "load_settings",
    "area": "backend",
    "purpose": "Build settings from the environment.",
-   "consumers": 13,
+   "consumers": 14,
    "lines": 12
   },
   {
@@ -68,6 +68,16 @@
    "lines": 288
   },
   {
+   "name": "to_sync_url",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "to_sync_url",
+   "area": "backend",
+   "purpose": "Return `url` with the sync psycopg driver explicit.",
+   "consumers": 7,
+   "lines": 6
+  },
+  {
    "name": "_run_compose",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -76,16 +86,6 @@
    "purpose": "",
    "consumers": 6,
    "lines": 151
-  },
-  {
-   "name": "to_sync_url",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "to_sync_url",
-   "area": "backend",
-   "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 6,
-   "lines": 6
   },
   {
    "name": "_run_ingest",
@@ -108,6 +108,16 @@
    "lines": 24
   },
   {
+   "name": "TargetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "TargetRefused",
+   "area": "backend",
+   "purpose": "A database target is not positively identified for the asked action.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "alembic_config",
    "kind": "function",
    "path": "backend/app/migrations.py",
@@ -126,6 +136,16 @@
    "purpose": "The kinds a comma-separated setting names; empty means every known kind.",
    "consumers": 3,
    "lines": 18
+  },
+  {
+   "name": "preflight_reset_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "preflight_reset_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 45
   },
   {
    "name": "query_report",
@@ -156,6 +176,16 @@
    "purpose": "Best-effort spans for one job; errors are logged, never raised.",
    "consumers": 2,
    "lines": 27
+  },
+  {
+   "name": "ResetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "ResetRefused",
+   "area": "backend",
+   "purpose": "A destructive development reset was refused before touching anything.",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "SignupMode",
@@ -278,6 +308,16 @@
    "lines": 15
   },
   {
+   "name": "parse_database_url",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "parse_database_url",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
    "name": "prune_inactive",
    "kind": "function",
    "path": "backend/app/telemetry_retention.py",
@@ -296,6 +336,26 @@
    "purpose": "Mask credential-shaped substrings in a log line.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "require_backup_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "require_backup_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 21
+  },
+  {
+   "name": "require_restore_scratch_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "require_restore_scratch_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 30
   },
   {
    "name": "run_migrations",
@@ -326,6 +386,16 @@
    "purpose": "The recorder for this worker process, or None when off/unavailable.",
    "consumers": 2,
    "lines": 17
+  },
+  {
+   "name": "validate_reset_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "validate_reset_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 41
   },
   {
    "name": "get_session",
@@ -528,6 +598,16 @@
    "lines": 7
   },
   {
+   "name": "encrypt_secrets",
+   "kind": "function",
+   "path": "backend/app/core/source_secrets.py",
+   "symbol": "encrypt_secrets",
+   "area": "backend/core",
+   "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
+   "consumers": 6,
+   "lines": 5
+  },
+  {
    "name": "InvalidCredentialsError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -556,6 +636,16 @@
    "purpose": "The caller is authenticated but lacks the role a route requires (§2).",
    "consumers": 5,
    "lines": 9
+  },
+  {
+   "name": "SecretsUnreadableError",
+   "kind": "class",
+   "path": "backend/app/core/source_secrets.py",
+   "symbol": "SecretsUnreadableError",
+   "area": "backend/core",
+   "purpose": "Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged.",
+   "consumers": 5,
+   "lines": 8
   },
   {
    "name": "SessionRevokedError",
@@ -598,16 +688,6 @@
    "lines": 8
   },
   {
-   "name": "encrypt_secrets",
-   "kind": "function",
-   "path": "backend/app/core/source_secrets.py",
-   "symbol": "encrypt_secrets",
-   "area": "backend/core",
-   "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
-   "consumers": 5,
-   "lines": 5
-  },
-  {
    "name": "should_insert_version",
    "kind": "function",
    "path": "backend/app/core/ingest_versions.py",
@@ -636,16 +716,6 @@
    "purpose": "Username + password, checked against `users.password_hash` (§1).",
    "consumers": 4,
    "lines": 31
-  },
-  {
-   "name": "SecretsUnreadableError",
-   "kind": "class",
-   "path": "backend/app/core/source_secrets.py",
-   "symbol": "SecretsUnreadableError",
-   "area": "backend/core",
-   "purpose": "Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged.",
-   "consumers": 4,
-   "lines": 8
   },
   {
    "name": "SessionExpiredError",
@@ -11938,6 +12008,16 @@
    "lines": 22
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 66
+  },
+  {
    "name": "corpus_present",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -12006,6 +12086,16 @@
    "purpose": "`classname::name` per failing or erroring testcase in a junit report, or `[]`.",
    "consumers": 2,
    "lines": 16
+  },
+  {
+   "name": "main",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "main",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 62
   },
   {
    "name": "modules",
@@ -12078,6 +12168,16 @@
    "lines": 33
   },
   {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 50
+  },
+  {
    "name": "suite_workers",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -12106,6 +12206,16 @@
    "purpose": "The environment a tool runs in for `cwd`, with the venv pinned when the tree owns one.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "verify_backup",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "verify_backup",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 31
   },
   {
    "name": "wall_paths",

@@ -795,7 +795,7 @@
         "state": "live",
         "via": "import from backend/tests/test_db_backup_pg.py"
       },
-      "last_change": null
+      "last_change": "2026-12-22"
     },
     "defect_replay": {
       "role": "probe",
