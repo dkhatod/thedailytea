@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/critic/art/ backend/app/curated/contracts/art.py backend/app/curated/contracts/type_ground.py
-verified: 2026-12-22
+verified: 2026-12-20
 ---
 
 # Art direction: one paper, many voices
@@ -149,7 +149,6 @@ The picture's scale is set by what it can bear, not by the space it is given:
   sky behind the type, never the figure.
 - **Full bleed is earned.** Only a picture that passes the poster floor bleeds. A picture that
   does not earn its size steps down to a column figure, then to a small mark, then to type.
-- **A contact sheet keeps its row floor.** A row the page would squeeze below `WallSpec.row_floor_share` (default 0.62) of its wanted height does not print as postage stamps; its frames go to the band at the foot, with their captions. The row floor is separate from `size_floor`, which bounds the shortest screen against the tallest.
 
 ## 6. The page is a structure
 

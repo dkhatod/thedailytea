@@ -27,9 +27,8 @@ cannot render.
 Three consequences hold everywhere below:
 
 - **Choices are data.** A number a designer would tune is a style row (the `styles/magazine/*.json`
-  fragments), not a Python constant. The contact sheet's row floor is `WallSpec.row_floor_share`
-  (`contracts/wall_spec.py::WallSpec`, default 0.62); the reader's 700 px frame breakpoint is still
-  code until the frame-selection contract lands.
+  fragments), not a Python constant. Two are still not; they are named in
+  [`composition-engine-gaps.md`](composition-engine-gaps.md) GAP-04.
 - **Every choice states its reason.** `Reason` is `{kind, code, params}`
   (`backend/app/curated/contracts/common.py:116`); the sentence a reader sees is a style label.
 - **The page plan is measured.** Every line is broken by the composer, so the reader draws what the
@@ -388,10 +387,6 @@ against one token sheet (`backend/app/curated/styles/__init__.py:43-58,115`):
   printed twice in a row (ADR-0113 §4).
 - **Blocks** are the style's trees of primitives (`styles/magazine/blocks.json`); a block prints only
   text the source wrote (page kit §1).
-- **Wall rows.** A desk's `wall` row (`contracts/wall_spec.py::WallSpec`) owns the wall's typed numbers.
-  `flow/wall.py::wall` passes `row_floor_share` through both `_board` passes into `flow/contact_sheet.py::_sheet`,
-  where a squeezed row below the share goes to the band at the foot; `size_floor` remains the separate
-  dominance floor.
 - **Forms and recipes.** A form route names predicates, rungs and a `FormRecipe` that states page
   ownership, bounds, predicates and the crop rule's target (`contracts/form_recipe.py:1-8`). Effects
   are recipes too: a closed stamp vocabulary and constant field writes, and a block that names an
