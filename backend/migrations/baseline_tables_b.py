@@ -4,6 +4,22 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pgsql
 
+_JOB_ERROR_CHECK = (
+    "error IS NULL OR ("
+    "jsonb_typeof(error) = 'object' AND error ? 'code' AND error ? 'category' "
+    "AND error ? 'retryable' AND jsonb_typeof(error->'code') = 'string' "
+    "AND btrim(error->>'code') <> '' AND jsonb_typeof(error->'category') = 'string' "
+    "AND error->>'category' IN ('validation', 'auth', 'forbidden', 'not_found', "
+    "'conflict', 'precondition', 'gone', 'rate_limit', 'dependency', 'internal', "
+    "'cancelled', 'unavailable') "
+    "AND jsonb_typeof(error->'retryable') = 'boolean' AND ("
+    "NOT error ? 'reason' OR (jsonb_typeof(error->'reason') = 'object' "
+    "AND error->'reason' ? 'kind' AND error->'reason' ? 'code' "
+    "AND error->'reason' ? 'params' "
+    "AND jsonb_typeof(error->'reason'->'kind') = 'string' "
+    "AND jsonb_typeof(error->'reason'->'code') = 'string')))"
+)
+
 
 def upgrade() -> None:
     op.create_table(
@@ -491,7 +507,7 @@ def upgrade() -> None:
         sa.Column("max_attempts", sa.Integer(), server_default=sa.text("5"), nullable=False),
         sa.Column("locked_by", sa.Text()),
         sa.Column("locked_at", sa.DateTime(timezone=True)),
-        sa.Column("last_error", sa.Text()),
+        sa.Column("error", pgsql.JSONB()),
         sa.Column("dedupe_key", sa.Text()),
         sa.Column(
             "created_at",
@@ -514,8 +530,50 @@ def upgrade() -> None:
             name="jobs_state_check",
         ),
         sa.PrimaryKeyConstraint("id", name="jobs_pkey"),
+        sa.UniqueConstraint("id", "user_id", name="jobs_id_user_id_key"),
         sa.CheckConstraint("attempts >= 0", name="jobs_attempts_check"),
         sa.CheckConstraint("jsonb_typeof(payload) = 'object'", name="jobs_payload_check"),
+        sa.CheckConstraint(_JOB_ERROR_CHECK, name="jobs_error_check"),
+    )
+
+    op.create_table(
+        "job_requests",
+        sa.Column("user_id", sa.Uuid(), nullable=False),
+        sa.Column("verb", sa.Text(), nullable=False),
+        sa.Column("resource_id", sa.Text(), nullable=False),
+        sa.Column("idempotency_key", sa.Text(), nullable=False),
+        sa.Column("request_digest", sa.CHAR(64), nullable=False),
+        sa.Column("response_status", sa.Integer(), nullable=False),
+        sa.Column("response", pgsql.JSONB(), nullable=False),
+        sa.Column("job_id", sa.BigInteger(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "expires_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now() + interval '24 hours'"),
+            nullable=False,
+        ),
+        sa.ForeignKeyConstraint(
+            ["job_id", "user_id"],
+            ["jobs.id", "jobs.user_id"],
+            name="job_requests_job_id_user_fkey",
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint(
+            "user_id", "verb", "resource_id", "idempotency_key", name="job_requests_pkey"
+        ),
+        sa.CheckConstraint("verb <> ''", name="job_requests_verb_check"),
+        sa.CheckConstraint("resource_id <> ''", name="job_requests_resource_id_check"),
+        sa.CheckConstraint("idempotency_key <> ''", name="job_requests_idempotency_key_check"),
+        sa.CheckConstraint(
+            "response_status >= 200 AND response_status <= 299",
+            name="job_requests_response_status_check",
+        ),
     )
 
     op.create_table(

@@ -301,7 +301,7 @@ async def _run_compose(
     policy: SchedulerPolicy | None = None,
 ) -> None:
     from app.services.compose import ComposeService
-    from app.services.job_failures import failure_code, failure_result
+    from app.services.job_failures import failure_error, failure_result
     from app.services.jobs import finish_job
 
     started = time.monotonic()
@@ -428,7 +428,7 @@ async def _run_compose(
             user_id=user_id,
             attempt=attempt,
             now=now,
-            error=failure_code(exc),
+            error=failure_error(exc),
             result=failure_result(exc),
         )
         if not finished:

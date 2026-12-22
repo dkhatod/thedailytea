@@ -302,7 +302,8 @@ async def _measure_issue(
     async with session_factory() as session:
         row = (
             await session.execute(
-                sql("select state, last_error, result from jobs where id=:i"), {"i": job_id}
+                sql("select state, error->>'code' as last_error, result from jobs where id=:i"),
+                {"i": job_id},
             )
         ).one()
         state, last_error, result = row[0], row[1], row[2]

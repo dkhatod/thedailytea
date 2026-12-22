@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import (
+    CHAR,
     BigInteger,
     CheckConstraint,
     Column,
@@ -13,11 +14,13 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     Table,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.models import Base
+from app.models.checks import JOB_ERROR_SHAPE_CHECK
 
 jobs = Table(
     "jobs",
@@ -31,13 +34,14 @@ jobs = Table(
     Column("max_attempts", Integer, nullable=False, server_default=text("5")),
     Column("locked_by", Text),
     Column("locked_at", DateTime(timezone=True)),
-    Column("last_error", Text),
+    Column("error", JSONB),
     Column("dedupe_key", Text),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     Column("user_id", UUID(as_uuid=True)),
     Column("result", JSONB),
     PrimaryKeyConstraint("id", name="jobs_pkey"),
+    UniqueConstraint("id", "user_id", name="jobs_id_user_id_key"),
     CheckConstraint("kind <> ''", name="jobs_kind_check"),
     CheckConstraint("jsonb_typeof(payload) = 'object'", name="jobs_payload_check"),
     CheckConstraint(
@@ -46,6 +50,43 @@ jobs = Table(
     ),
     CheckConstraint("attempts >= 0", name="jobs_attempts_check"),
     CheckConstraint("max_attempts >= 1", name="jobs_max_attempts_check"),
+    CheckConstraint(JOB_ERROR_SHAPE_CHECK, name="jobs_error_check"),
+)
+
+job_requests = Table(
+    "job_requests",
+    Base,
+    Column("user_id", UUID(as_uuid=True), nullable=False),
+    Column("verb", Text, nullable=False),
+    Column("resource_id", Text, nullable=False),
+    Column("idempotency_key", Text, nullable=False),
+    Column("request_digest", CHAR(64), nullable=False),
+    Column("response_status", Integer, nullable=False),
+    Column("response", JSONB, nullable=False),
+    Column("job_id", BigInteger, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Column(
+        "expires_at",
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now() + interval '24 hours'"),
+    ),
+    PrimaryKeyConstraint(
+        "user_id", "verb", "resource_id", "idempotency_key", name="job_requests_pkey"
+    ),
+    ForeignKeyConstraint(
+        ["job_id", "user_id"],
+        ["jobs.id", "jobs.user_id"],
+        name="job_requests_job_id_user_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("verb <> ''", name="job_requests_verb_check"),
+    CheckConstraint("resource_id <> ''", name="job_requests_resource_id_check"),
+    CheckConstraint("idempotency_key <> ''", name="job_requests_idempotency_key_check"),
+    CheckConstraint(
+        "response_status >= 200 AND response_status <= 299",
+        name="job_requests_response_status_check",
+    ),
 )
 
 worker_heartbeat = Table(
@@ -90,3 +131,4 @@ Index(
 )
 Index("jobs_stale_running_idx", jobs.c.locked_at, postgresql_where=text("state = 'running'"))
 Index("jobs_user_id_idx", jobs.c.user_id, postgresql_where=text("user_id IS NOT NULL"))
+Index("job_requests_user_job_idx", job_requests.c.user_id, job_requests.c.job_id)

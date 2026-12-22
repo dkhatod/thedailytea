@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
+from app.services.job_failures import error_json
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
@@ -136,8 +137,8 @@ async def test_recent_failed_jobs_are_bounded_and_scoped(
         session, user_id=other, profile_id=other_profile, slot="two", now=NOW
     )
     await session.execute(
-        text("UPDATE jobs SET state='failed', last_error='compose_failed' WHERE id IN (:a, :b)"),
-        {"a": own, "b": foreign},
+        text("UPDATE jobs SET state='failed', error = CAST(:e AS jsonb) WHERE id IN (:a, :b)"),
+        {"a": own, "b": foreign, "e": error_json("compose_failed")},
     )
     await session.commit()
     await _auth_cookie(client, session, user)
@@ -169,10 +170,8 @@ async def test_unresolved_page_limit_failures_are_scoped_and_clear_after_success
         session, user_id=other, profile_id=foreign_profile, slot="foreign", now=NOW
     )
     await session.execute(
-        text(
-            "UPDATE jobs SET state='failed', last_error='edition_page_limit' WHERE id IN (:a, :b)"
-        ),
-        {"a": own, "b": foreign},
+        text("UPDATE jobs SET state='failed', error = CAST(:e AS jsonb) WHERE id IN (:a, :b)"),
+        {"a": own, "b": foreign, "e": error_json("edition_page_limit")},
     )
     await session.commit()
     await _auth_cookie(client, session, user)

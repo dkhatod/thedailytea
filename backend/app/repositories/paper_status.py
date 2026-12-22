@@ -29,7 +29,7 @@ class PaperStatusRepository(BaseRepository):
         """The newest scheduled compose job for the paper that is due by `now`."""
         row = await self._session.execute(
             text(
-                "SELECT id, state, last_error, run_at FROM jobs"
+                "SELECT id, state, error->>'code' AS error_code, run_at FROM jobs"
                 " WHERE user_id = :u AND kind = 'compose'"
                 " AND dedupe_key LIKE :prefix AND dedupe_key <> :manual"
                 " AND run_at <= :now"
@@ -48,7 +48,7 @@ class PaperStatusRepository(BaseRepository):
         return ComposeJob(
             id=int(record["id"]),
             state=str(record["state"]),
-            last_error=record["last_error"],
+            error_code=record["error_code"],
             run_at=record["run_at"],
         )
 
