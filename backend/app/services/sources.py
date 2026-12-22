@@ -429,7 +429,7 @@ class SourceCheckError(AppError):
 def check_failure(run_error: str | None) -> SourceCheckError:
     """The error for a first fetch that failed with this typed run error."""
     code = _CHECK_CODES.get(run_error or "", "unsupported_source")
-    return SourceCheckError(code, f"the first fetch failed: {run_error or 'unknown'}")
+    return SourceCheckError(code, "the first fetch failed")
 
 
 async def verify_new_source(

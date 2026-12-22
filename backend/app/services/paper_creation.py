@@ -83,7 +83,7 @@ async def create_paper(
         {"user_id": user_id},
     )
     if int(count or 0) >= max_papers:
-        raise PaperCreateError("paper_limit", f"a reader may have at most {max_papers} papers")
+        raise PaperCreateError("paper_limit", "paper limit reached")
     schedule = default_schedule(await profiles.owner_timezone())
     return await profiles.create(
         name=clean[:80],

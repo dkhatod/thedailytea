@@ -204,3 +204,14 @@ _ = plan_index_rows  # why: schema serialiser + test parity are scan-set invisib
 # why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 read_generation = None
 _ = read_generation  # why: schema serialiser is scan-set invisible · vulture
+
+_app_error = None
+_ = _app_error
+_validation_error = None
+_ = _validation_error
+_http_error = None
+_ = _http_error
+_unexpected = None
+_ = _unexpected
+request_id_middleware = None
+_ = request_id_middleware

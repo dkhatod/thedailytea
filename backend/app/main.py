@@ -13,18 +13,15 @@ from __future__ import annotations
 
 import json
 import logging
-import secrets
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import db
-from app.api.errors import install_error_handlers
 from app.api.v1.account import router as account_router
 from app.api.v1.appearance_prefs import router as appearance_prefs_router
 from app.api.v1.auth import router as auth_router
@@ -54,8 +51,9 @@ from app.http_telemetry import enable_if_configured
 from app.log_redaction import redact
 from app.logging_utils import safe_exception
 from app.migrations import alembic_config
-
-request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
+from app.openapi_contract import install_openapi_contract
+from app.platform.errors import install_error_handlers
+from app.request_ids import install_request_ids, request_id_var
 
 
 class _RedactionFilter(logging.Filter):
@@ -135,6 +133,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_toucher = SessionToucher()
     app.state.background_tasks = set()
     install_error_handlers(app)
+    install_openapi_contract(app)
+    install_request_ids(app)
     install_http_compression(app)
     enable_if_configured(app, engine, settings)
     app.include_router(auth_router)
@@ -158,17 +158,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reads_router)
     app.include_router(schedules_router)
     app.include_router(paper_desks_router)
-
-    @app.middleware("http")
-    async def request_id_middleware(request: Request, call_next):
-        rid = request.headers.get("X-Request-ID") or secrets.token_hex(16)
-        token = request_id_var.set(rid)
-        try:
-            response = await call_next(request)
-        finally:
-            request_id_var.reset(token)
-        response.headers["X-Request-ID"] = rid
-        return response
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

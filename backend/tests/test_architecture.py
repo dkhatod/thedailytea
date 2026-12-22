@@ -21,7 +21,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = ROOT / "pyproject.toml"
 BACKEND = ROOT / "backend"
-
 # Layers from §5 and the Foundation plan. Adding one is a deliberate act.
 EXPECTED_LAYERS = {
     "api",
@@ -30,6 +29,7 @@ EXPECTED_LAYERS = {
     "fetch",
     "models",
     "onboarding",
+    "platform",
     "plugins",
     "repositories",
     "schemas",

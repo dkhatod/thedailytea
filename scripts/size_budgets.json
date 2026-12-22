@@ -2,7 +2,6 @@
   "backend/app/__init__.py": 3,
   "backend/app/api/__init__.py": 0,
   "backend/app/api/deps.py": 132,
-  "backend/app/api/errors.py": 72,
   "backend/app/api/roles.py": 25,
   "backend/app/api/session_token.py": 15,
   "backend/app/api/v1/__init__.py": 0,
