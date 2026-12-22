@@ -203,9 +203,8 @@ jobs:
       # Chromium, because `make tests-fe` — its no-FILES floor and its selected `.e2e.ts` files
       # alike — launches Playwright, and `land-check`'s owner-tests can reach that path whenever
       # the diff touches frontend routes or the selection falls back. The e2e job installs the
-      # same browsers; without them the selection reds on `Executable doesn't exist` (PR #129:
-      # owner-tests exit 2, 362 s; PR #142: archive.e2e.ts launches WebKit too, as nightly
-      # installs chromium webkit for it) instead of measuring the selected tests.
+      # same browser; without it the fallback reds on `Executable doesn't exist` (PR #129:
+      # owner-tests exit 2, 362 s) instead of measuring the smoke floor. One engine, as in e2e.
       - name: Install Chromium and WebKit (verify-changed's tests-fe fallback)
         working-directory: frontend
         run: npx playwright install --with-deps chromium webkit
