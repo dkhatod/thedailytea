@@ -23,6 +23,7 @@ from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.plan_wire import EditionPlanWireRepo
 from app.services import curated_compose
 from app.services.compose import ComposeService
+from app.services.compose_publication import PublicationLeaseLost, PublicationStale
 from app.services.jobs import COMPOSE, claim_next, enqueue
 from app.services.worker_helpers import queue_ingest
 from app.worker import _Job, _run_compose
@@ -318,6 +319,88 @@ async def test_changed_zone_during_plan_recomputes_the_manual_day(
     assert calls == [1, 1]
     rows = await _edition_rows(database, paper)
     assert [row["local_date"] for row in rows] == [date(2026, 10, 14)]
+
+
+async def test_stale_inputs_exhausted_retries_raise_a_typed_reason(
+    session: AsyncSession, database: Database
+) -> None:
+    user = await make_user(session)
+    paper = await _paper(session, user_id=user)
+    await session.commit()
+    attempts: list[int] = []
+
+    async with database.session_factory() as s:
+
+        async def after_plan(_composed: Any) -> None:
+            attempts.append(1)
+            await s.execute(
+                text(
+                    "UPDATE paper_sources SET priority = CASE WHEN priority = 5 THEN 4 ELSE 5 END"
+                    " WHERE paper_id = :p AND user_id = :u"
+                ),
+                {"p": paper, "u": user},
+            )
+
+        with pytest.raises(PublicationStale) as raised:
+            await ComposeService(s).compose(
+                paper,
+                now=NOW,
+                trigger="manual",
+                after_plan=after_plan,
+            )
+        await s.rollback()
+
+    assert attempts == [1, 1, 1]
+    assert raised.value.reason == {
+        "kind": "publication",
+        "code": "stale_inputs",
+        "params": {"attempts": 3},
+    }
+    counts = await _counts(database, user)
+    assert all(value == 0 for value in counts.values()), counts
+
+
+async def test_lost_lease_refuses_publication_with_a_typed_reason(
+    session: AsyncSession, database: Database
+) -> None:
+    user = await make_user(session)
+    paper = await _paper(session, user_id=user)
+    await session.commit()
+    async with database.session_factory() as s:
+        job_id = await enqueue(
+            s,
+            kind=COMPOSE,
+            user_id=user,
+            profile_id=paper,
+            slot="manual",
+            run_at=NOW,
+            payload={"trigger": "manual"},
+        )
+        claim = await claim_next(s, user_id=user, worker="w-old", now=NOW)
+        assert claim is not None
+        await s.execute(
+            text("UPDATE jobs SET locked_by = 'w-new', attempts = attempts + 1 WHERE id = :id"),
+            {"id": job_id},
+        )
+        await s.commit()
+    async with database.session_factory() as s:
+        with pytest.raises(PublicationLeaseLost) as raised:
+            await ComposeService(s).compose(
+                paper,
+                user_id=user,
+                now=NOW,
+                trigger="manual",
+                request_key=f"job:{job_id}",
+                fence=(job_id, "w-old", claim.attempt),
+            )
+        await s.rollback()
+
+    assert raised.value.reason == {
+        "kind": "publication",
+        "code": "lease_lost",
+        "params": {},
+    }
+    assert await _edition_rows(database, paper) == []
 
 
 async def test_lost_worker_lease_cannot_publish_a_stale_edition(
