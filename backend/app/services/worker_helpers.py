@@ -42,3 +42,14 @@ async def queue_ingest(
         run_at=now,
         payload={"trigger": "manual"},
     )
+
+
+def publish_ingest(*, enabled: bool, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID):
+    """The Jobs port callback that enqueues the refresh inside the publication transaction."""
+    if not enabled:
+        return None
+
+    async def on_publish(session: AsyncSession) -> None:
+        await queue_ingest(session, now=now, user_id=user_id, profile_id=profile_id)
+
+    return on_publish

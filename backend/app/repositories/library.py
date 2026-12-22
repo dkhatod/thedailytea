@@ -334,13 +334,10 @@ class LibraryRepository(BaseRepository):
         treatment: object = UNSET,
         muted: object = UNSET,
     ) -> int:
-        """Change the paper's choices on these sources; returns the count.
-
-        Aborting is the caller's job: the API commits once, so a refusal writes
-        nothing.
-        """
+        """Change the paper's choices on these sources; returns the count."""
         if desk is UNSET and treatment is UNSET and muted is UNSET:
             return 0
+        await self.lock_profile(profile_id)
         params: dict[str, object] = {
             "user_id": self.user_id,
             "paper_id": profile_id,

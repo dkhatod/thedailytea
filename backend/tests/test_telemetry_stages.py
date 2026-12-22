@@ -22,7 +22,9 @@ from app.compose_families import FAMILIES
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import Reason
 from app.curated.editor.edition_plan import PlanSet, PlanVariant, make_plan
-from app.services import curated_compose
+from app.repositories.curated_history import CuratedMemory
+from app.repositories.editions import PoolRead
+from app.services import curated_compose, curated_inputs
 from app.telemetry import PerformanceRecorder
 from app.telemetry_cli import query_report
 from app.telemetry_stages import ALLOWED_STAGES, COMPOSE_STAGES
@@ -88,22 +90,26 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
     reason = Reason(kind="editor", code="test.incumbent", params={})
     variants = PlanSet((PlanVariant(plan, "incumbent", reason, reason),))
     profile: Any = SimpleNamespace(
-        id=uuid.uuid4(), user_id=uuid.uuid4(), name="Reader", schedule=None, composer="curated"
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        name="Reader",
+        schedule={"timezone": "UTC"},
+        composer="curated",
     )
     service = curated_compose.CuratedComposeService(AsyncMock(), user_id=profile.user_id)
     service._reads = MagicMock()
     service._reads.load_sources = AsyncMock(return_value=[])
-    service._reads.load_pool = AsyncMock(
-        return_value=SimpleNamespace(candidates=[], refused_counts={})
-    )
+    service._reads.load_pool = AsyncMock(return_value=PoolRead([], [], {}))
+    service._history.read = AsyncMock(return_value=CuratedMemory())
+    service._desks.list = AsyncMock(return_value=[])
+    service._plugins.plugins = AsyncMock(return_value={})
     monkeypatch.setattr(service, "facts", AsyncMock(return_value=(facts, [])))
     monkeypatch.setattr(service, "editorial_set", AsyncMock(return_value=variants))
     monkeypatch.setattr(
-        curated_compose, "edition_header", AsyncMock(return_value=(1, date(2026, 12, 17), {}))
+        curated_inputs, "edition_header", AsyncMock(return_value=(1, date(2026, 12, 17), {}))
     )
-    monkeypatch.setattr(curated_compose, "load_style", lambda name: style)
-    monkeypatch.setattr(curated_compose, "followed_style", AsyncMock(return_value=style))
-    monkeypatch.setattr(curated_compose, "goodbye_words", lambda *_args, **_kw: "")
+    monkeypatch.setattr(curated_inputs, "load_style", lambda name: style)
+    monkeypatch.setattr(curated_inputs, "goodbye_words", lambda *_args, **_kw: "")
     seen: list[tuple[str, int]] = []
 
     def on_stage(name: str, ms: int) -> None:
