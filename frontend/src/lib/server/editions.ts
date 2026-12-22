@@ -7,7 +7,8 @@
  * does for auth. FastAPI is never reached from the browser.
  */
 import { error, redirect } from '@sveltejs/kit';
-import type { EditionDetailDto, EditionSummaryDto } from '../api/editions';
+import type { EditionDetailDto } from '../api/editions';
+import type { components } from '../api/generated/client';
 import { editionLink, toEdition } from '../layout/adapt';
 import type { EditionPageData, NextEdition } from '../layout/types';
 import type { PagePlan } from '../curated/page-plan';
@@ -17,14 +18,7 @@ const SESSION_COOKIE = 'tdt_session';
 /** How many recent editions the reader sidebar asks for. */
 const SIDEBAR_LIMIT = 100;
 
-/** The by-number lookup's answer (`GET /v1/profiles/{id}/editions/by-number/{n}`). */
-interface EditionLookupDto {
-	edition: EditionSummaryDto;
-	previous: EditionSummaryDto | null;
-	next: EditionSummaryDto | null;
-	recent: EditionSummaryDto[];
-	has_more: boolean;
-}
+type EditionLookupDto = components['schemas']['EditionLookupResponse'];
 
 interface Reader {
 	fetch: typeof fetch;

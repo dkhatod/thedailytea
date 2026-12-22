@@ -1602,14 +1602,27 @@ const server = http.createServer(async (req, res) => {
 		const number = Number(byNumber[2]);
 		const edition = rows.find((row) => row.number === number);
 		if (!edition) return send(res, 404, { code: 'not_found' });
+		const rawLimit = url.searchParams.get('limit');
+		const limit = rawLimit === null ? 100 : Number(rawLimit);
+		if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+			return send(res, 422, {
+				type: 'about:blank',
+				title: 'Validation error',
+				status: 422,
+				code: 'validation_error',
+				detail: 'request body is not valid',
+				errors: [{ field: 'limit', code: 'invalid' }]
+			});
+		}
 		const older = rows.filter((row) => row.number < number).sort((a, b) => b.number - a.number);
 		const newer = rows.filter((row) => row.number > number).sort((a, b) => a.number - b.number);
+		const recent = rows.slice(0, limit);
 		return send(res, 200, {
 			edition,
 			previous: older[0] ?? null,
 			next: newer[0] ?? null,
-			recent: rows,
-			has_more: false
+			recent,
+			has_more: recent.length === limit
 		});
 	}
 	if (list && req.method === 'POST') {
