@@ -20,7 +20,7 @@ _PASS_OUTCOMES = ("passed", "pass")
 
 
 def _is_test_file(path: str) -> bool:
-    """Whether a path is a test file, not a top-level `scripts/test_*.py` tool module."""
+    """Whether a path is a test file, not a tool module named `test_*.py`."""
     p = Path(path)
     name = p.name
     if ".test." in name or ".spec." in name:
