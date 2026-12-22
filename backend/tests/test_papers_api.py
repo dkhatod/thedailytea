@@ -53,7 +53,7 @@ async def test_a_new_paper_needs_no_engine_column(
     created = await client.post("/v1/profiles", json={"name": "Second paper"})
     assert created.status_code == 201, created.text
 
-    rows = await session.execute(text("SELECT id FROM profiles WHERE user_id = :u"), {"u": user_id})
+    rows = await session.execute(text("SELECT id FROM papers WHERE user_id = :u"), {"u": user_id})
     assert {str(row["id"]) for row in rows.mappings()} == {default["id"], created.json()["id"]}
 
 

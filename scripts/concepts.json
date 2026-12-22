@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1211,
-  "inline": 1556,
-  "total": 2767
+  "shared": 1207,
+  "inline": 1569,
+  "total": 2776
  },
  "concepts": [
   {
@@ -25,7 +25,7 @@
    "area": "backend",
    "purpose": "Resolved instance configuration.",
    "consumers": 38,
-   "lines": 280
+   "lines": 267
   },
   {
    "name": "create_app",
@@ -54,7 +54,7 @@
    "symbol": "load_settings",
    "area": "backend",
    "purpose": "Build settings from the environment.",
-   "consumers": 13,
+   "consumers": 14,
    "lines": 12
   },
   {
@@ -1008,16 +1008,6 @@
    "lines": 7
   },
   {
-   "name": "EmailTakenError",
-   "kind": "class",
-   "path": "backend/app/core/auth/errors.py",
-   "symbol": "EmailTakenError",
-   "area": "backend/core",
-   "purpose": "Signup collided with an existing email (`users_email_lower_key`).",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "InvalidConfigError",
    "kind": "class",
    "path": "backend/app/core/sources/settings.py",
@@ -1026,16 +1016,6 @@
    "purpose": "A source-creation config the plugin's schema refuses.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "InvalidEmailError",
-   "kind": "class",
-   "path": "backend/app/core/auth/errors.py",
-   "symbol": "InvalidEmailError",
-   "area": "backend/core",
-   "purpose": "The optional email is not a plausible address.",
-   "consumers": 2,
-   "lines": 5
   },
   {
    "name": "InvalidTimezoneError",
@@ -1258,16 +1238,6 @@
    "lines": 3
   },
   {
-   "name": "normalize_email",
-   "kind": "function",
-   "path": "backend/app/core/auth/signup_rules.py",
-   "symbol": "normalize_email",
-   "area": "backend/core",
-   "purpose": "Trim; blank becomes `None`; otherwise check length and shape.",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "normalize_feed",
    "kind": "function",
    "path": "backend/app/core/sources/feed.py",
@@ -1414,7 +1384,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 225,
+   "consumers": 226,
    "lines": 310
   },
   {
@@ -8518,6 +8488,26 @@
    "lines": 4
   },
   {
+   "name": "append_guard_trigger_name",
+   "kind": "function",
+   "path": "backend/app/models/triggers.py",
+   "symbol": "append_guard_trigger_name",
+   "area": "backend/models",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "set_updated_at_trigger_name",
+   "kind": "function",
+   "path": "backend/app/models/triggers.py",
+   "symbol": "set_updated_at_trigger_name",
+   "area": "backend/models",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "StarterSource",
    "kind": "class",
    "path": "backend/app/onboarding/catalog.py",
@@ -8744,8 +8734,8 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 15,
-   "lines": 478
+   "consumers": 14,
+   "lines": 467
   },
   {
    "name": "rowcount",
@@ -8754,7 +8744,7 @@
    "symbol": "rowcount",
    "area": "backend/repositories",
    "purpose": "Rows affected by a DML statement.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 10
   },
   {
@@ -8764,8 +8754,8 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 10,
-   "lines": 33
+   "consumers": 11,
+   "lines": 32
   },
   {
    "name": "EditionReadRepo",
@@ -8775,7 +8765,17 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 10,
-   "lines": 131
+   "lines": 132
+  },
+  {
+   "name": "PoolRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/pool.py",
+   "symbol": "PoolRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 203
   },
   {
    "name": "ProfileRepository",
@@ -8786,16 +8786,6 @@
    "purpose": "",
    "consumers": 10,
    "lines": 105
-  },
-  {
-   "name": "PoolRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/pool.py",
-   "symbol": "PoolRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 203
   },
   {
    "name": "Profile",
@@ -8935,7 +8925,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 3,
-   "lines": 75
+   "lines": 69
   },
   {
    "name": "Account",
@@ -8975,7 +8965,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 37
+   "lines": 33
   },
   {
    "name": "EditionListReadRepo",
@@ -8995,7 +8985,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 224
+   "lines": 218
   },
   {
    "name": "LibraryRepository",
@@ -9005,7 +8995,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 120
+   "lines": 111
   },
   {
    "name": "ProfileDeskRepository",
@@ -9035,7 +9025,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 68
+   "lines": 67
   },
   {
    "name": "SessionSummary",
@@ -9155,7 +9145,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 22
+   "lines": 21
   },
   {
    "name": "ItemSearchResponse",
@@ -9308,6 +9298,16 @@
    "lines": 3
   },
   {
+   "name": "erase_owned_rows",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_owned_rows",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 11
+  },
+  {
    "name": "refresh_profile_sources",
    "kind": "function",
    "path": "backend/app/services/refresh.py",
@@ -9336,16 +9336,6 @@
    "purpose": "The payload with each picture measured from its own pixels, and how many it filled.",
    "consumers": 6,
    "lines": 72
-  },
-  {
-   "name": "JobState",
-   "kind": "class",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "JobState",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 6
   },
   {
    "name": "provenance",
@@ -9386,16 +9376,6 @@
    "purpose": "A directory of one JSON record per address+params key.",
    "consumers": 4,
    "lines": 124
-  },
-  {
-   "name": "active_state_literals",
-   "kind": "function",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "active_state_literals",
-   "area": "backend/services",
-   "purpose": "Return the declared active states in stable graph order.",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "followed_style",
@@ -9848,16 +9828,6 @@
    "lines": 69
   },
   {
-   "name": "active_states",
-   "kind": "function",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "active_states",
-   "area": "backend/services",
-   "purpose": "Return the states that hold a job's deduplication key.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "add_configured",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -10016,16 +9986,6 @@
    "purpose": "The source, its plugin's config schema, and which secrets are stored.",
    "consumers": 2,
    "lines": 15
-  },
-  {
-   "name": "gzip_bytes",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "gzip_bytes",
-   "area": "backend/services",
-   "purpose": "Gzip-9 with a fixed mtime: deterministic bytes for a deterministic ETag.",
-   "consumers": 2,
-   "lines": 3
   },
   {
    "name": "inspect_page",
@@ -10253,9 +10213,9 @@
    "path": "backend/app/services/edition_readable.py",
    "symbol": "readable_edition",
    "area": "backend/services",
-   "purpose": "Whether this reader owns an edition the current composer can render.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 9
+   "lines": 8
   },
   {
    "name": "reap_stale_running",

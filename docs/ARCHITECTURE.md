@@ -48,8 +48,8 @@ Principles, in priority order when they conflict:
 
 | Term | Meaning |
 |---|---|
-| **Paper** | One reader’s newspaper, stored as a `profile`. Its source links and section choices belong to this paper. |
-| **Edition** | A dated, immutable publication. Curated pages are frozen page plans. Legacy editions store placements. |
+| **Paper** | One reader’s newspaper, stored in `papers`. Its source links and section choices belong to this paper. |
+| **Edition** | A dated, immutable publication. Pages are frozen page plans and printed membership is `edition_items`. |
 | **Section** | An editorial grouping. Do not assume it mirrors a folder, a single source or a fixed number of pages. |
 | **Page** | A composed surface. The curated reader paints a `PagePlan`; it does not select the material again. |
 | **Module and placement** | Legacy layout terms. Do not infer the curated page model from them. |
@@ -59,12 +59,12 @@ Principles, in priority order when they conflict:
 | **Pool** | All ingested item versions, printed or not. Not the edition shelf, not composition backfill, and not a soft-deleted source (see the next three rows). Nothing is deleted at compose time. |
 | **Edition shelf** | Past editions of one paper, listed by the reader (the `/archive` page shows the default paper). Not the pool. |
 | **Composition backfill** | Retired with the legacy composer; `services/archive.py` was deleted. "Archive" here names no user-facing library. |
-| **Archived source** | A soft-deleted source: `sources.archived_at` is set, across all of the owner's papers. Per-paper removal is a different act (data-model §3). |
-| **Kept material** | What a notebook keeps: a highlight pins one exact version; an attached source follows that item's latest version (data-model §9). |
+| **Removed source** | A soft-removed source: `sources.removed_at` is set, across all of the owner's papers. Per-paper removal deletes a `paper_sources` row (data-model §3). |
+| **Kept material** | What a notebook keeps: a mark pins one exact version and an attached source cites one exact version (data-model §7). |
 | **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
 | **Ranker** | Retired with the legacy composer; `app.rankers` was deleted. |
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
-| **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention and account deletion are designed, not yet jobs (data-model §8). Has no HTTP surface. The only place plugin code runs. |
+| **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention is policy only; account erase is an explicit ordered service (data-model §9). Has no HTTP surface. The only place plugin code runs. |
 
 `capabilities` was retired: the
 browser is a fetch-layer capability, not a manifest field.
@@ -128,9 +128,9 @@ different commands.
   directly.** FastAPI is on the internal network only.
 - **api (FastAPI).** Auth, CRUD for papers and sources, reading
   editions, config import/export. It enqueues jobs and never scrapes.
-- **worker.** Scheduler tick, ingest jobs, and compose jobs. Retention and
-  account deletion are designed policies, not yet jobs (data-model §8);
-  decision-model inference comes later. **The only place plugin code runs.**
+- **worker.** Scheduler tick, ingest jobs, and compose jobs. Retention is a
+  documented policy, not a running job; account erase is explicit ordered
+  service logic (data-model §9). **The only place plugin code runs.**
 - **postgres.** Domain data, job queue, sessions.
 
 **Backend layering, enforced by `import-linter` in CI:**
@@ -149,18 +149,19 @@ different commands.
 - module import boundaries are enforced by `pyproject.toml` `[tool.importlinter]`; see
   `docs/extension-seams.md`.
 
-**Persistence conventions**: repositories use SQLAlchemy Core
-expressions. `app/models/` mirrors `docs/schema.md` as plain `Table`
-definitions (no ORM); the contract stays the source of truth. Raw `text()` is
-reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`). One
-repository module per aggregate, split into Read and Write classes.
+**Persistence conventions**: one SQLAlchemy Core `MetaData` catalog in
+`app/models/` declares every live table as plain `Table` definitions (no ORM).
+The single hand-reviewed baseline migration owns DDL and triggers; the catalog
+is the runtime model and drift tests compare both to the live catalog. Raw
+`text()` is reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`).
+One repository module per aggregate, split into Read and Write classes.
 
 **Data flow.** Scheduled ingestion appends versions to the pool. Composition
 selects material for one paper and freezes the result with its decisions.
-The curated engine stores one page plan per frame and the edition's editorial
-record. Opening an edition reads the frozen publication, not a fresh selection;
-an edition written by a retired composer is deleted by migration 0043 and is
-not served ([root contracts](../AGENTS.md)).
+The curated engine stores one page plan per frame, the stored reader wire and
+the edition's manifest and editorial record. Opening an edition reads the frozen
+publication, not a fresh selection; ownership is checked first and the stored
+presentation version dispatches the reader.
 Notebook inspection is separate: a mark opens its exact version;
 an attachment can open the latest saved version of the item.
 
@@ -189,7 +190,7 @@ The original MVP checklist described the retired layout engine. For the current 
 
 ## 8. Open items and assumptions
 
-- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable ([root contracts](../AGENTS.md)).
+- The composer and reader share the page plan contract. Check a change at both ends; stored renderer retirement and exact frozen-artifact format remain pending owner design (B6).
 - In-process plugins require trust. See [the plugin boundary](plugins.md) before considering new execution models.
-- Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants).
+- Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants-and-retention).
 - Revisit [the open product questions](product-architecture.md#paper-settings-decisions-under-pressure) with real paper examples before making a storage choice irreversible.

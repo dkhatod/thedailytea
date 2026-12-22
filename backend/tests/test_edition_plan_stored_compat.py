@@ -84,10 +84,11 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/' || :v, :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/' || :v, 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {
             "e": edition_id,

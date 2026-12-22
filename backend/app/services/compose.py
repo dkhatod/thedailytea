@@ -150,7 +150,6 @@ class ComposeService:
             # A curated edition cuts nothing and claims no seen item: the editor's own
             # history is its memory (last week's paper and reads), not a watermark.
             cut_rows=[],
-            seen_rows=[],
             window_cuts=0,
             seen_cuts=0,
             page_count=run.page_count,
@@ -158,6 +157,7 @@ class ComposeService:
             geometry={},
             type_spec={},
             composer_plan=curated_compose.composer_plan(plans, run.left_out),
+            font_records=run.font_records,
             page_plans=curated_compose.stored_plans(plans),
             evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )

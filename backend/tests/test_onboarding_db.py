@@ -58,7 +58,7 @@ async def test_skip_onboarding_retries_reuse_first_paper_and_active_job(
     first = await api.post("/v1/onboarding", json={"skip_setup": True})
     profile_id = first.json()["profile_id"]
     await session.execute(
-        text("UPDATE profiles SET schedule = CAST(:schedule AS jsonb) WHERE id = :p"),
+        text("UPDATE papers SET schedule = CAST(:schedule AS jsonb) WHERE id = :p"),
         {
             "schedule": '{"schema":1,"days":[1,2,3,4,5],"time":"09:30","timezone":"UTC"}',
             "p": profile_id,
@@ -71,7 +71,7 @@ async def test_skip_onboarding_retries_reuse_first_paper_and_active_job(
     assert retry.status_code == 200, retry.text
     assert retry.json() == first.json()
     saved = await session.scalar(
-        text("SELECT schedule FROM profiles WHERE id = :p"), {"p": profile_id}
+        text("SELECT schedule FROM papers WHERE id = :p"), {"p": profile_id}
     )
     assert saved["time"] == "09:30"
 
@@ -232,17 +232,17 @@ async def test_selection_only_unlinks_unchecked_from_first_paper(
     kept, removed = shown[0], shown[1]
     other_profile = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+            "INSERT INTO papers (user_id, name, schedule, next_compose_at)"
             " SELECT user_id, 'Another paper', schedule, next_compose_at"
-            " FROM profiles WHERE id = :p AND user_id = :u RETURNING id"
+            " FROM papers WHERE id = :p AND user_id = :u RETURNING id"
         ),
         {"p": profile_id, "u": user_id},
     )
     await session.execute(
         text(
-            "INSERT INTO profile_sources (user_id, profile_id, source_id, alias, priority, muted)"
-            " SELECT user_id, :other, source_id, alias, priority, muted FROM profile_sources"
-            " WHERE user_id = :u AND profile_id = :p AND source_id = :source"
+            "INSERT INTO paper_sources (user_id, paper_id, source_id, alias, priority, muted)"
+            " SELECT user_id, :other, source_id, alias, priority, muted FROM paper_sources"
+            " WHERE user_id = :u AND paper_id = :p AND source_id = :source"
         ),
         {"other": other_profile, "u": user_id, "p": profile_id, "source": removed},
     )
@@ -258,7 +258,7 @@ async def test_selection_only_unlinks_unchecked_from_first_paper(
     remaining = (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
     assert [source["id"] for source in remaining] == [kept]
     archived = await session.scalar(
-        text("SELECT archived_at IS NOT NULL FROM sources WHERE user_id = :u AND id = :id"),
+        text("SELECT removed_at IS NOT NULL FROM sources WHERE user_id = :u AND id = :id"),
         {"u": user_id, "id": removed},
     )
     assert archived is False

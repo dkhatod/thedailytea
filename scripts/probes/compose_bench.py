@@ -195,7 +195,7 @@ def _profile_from_pool(scratch_url: str, pool_text: str) -> tuple[uuid.UUID, uui
     import psycopg
 
     with psycopg.connect(scratch_url) as conn:
-        row = conn.execute("select user_id from profiles where id=%s", (profile,)).fetchone()
+        row = conn.execute("select user_id from papers where id=%s", (profile,)).fetchone()
     if row is None:
         raise Refusal(f"pool's profile {profile} is not in the seeded database")
     return uuid.UUID(profile), uuid.UUID(str(row[0]))
@@ -249,12 +249,8 @@ async def _one_issue(
         # next slot and enqueue an ingest whose id wins the tick's single claim, leaving the
         # bench's own compose pending (measured: issue 1 ended `pending`).
         await session.execute(
-            sql("update profiles set next_compose_at = :far where id = :p"),
+            sql("update papers set next_compose_at = :far where id = :p"),
             {"p": profile, "far": bench_now + timedelta(days=3650)},
-        )
-        await session.execute(
-            sql("delete from profile_item_seen where profile_id=:p and user_id=:u"),
-            {"p": profile, "u": user},
         )
         job_id = await enqueue(
             session,

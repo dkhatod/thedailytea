@@ -160,18 +160,5 @@ KNOWN_UNASSERTED = frozenset(
         "test_db.py::test_database_disposes_cleanly",
         "test_performance_telemetry.py::test_unwritable_path_never_raises",
         "test_plugins_sdk.py::test_protocol_accepts_duck_typed_context",
-        "test_schema_invariants.py::test_a_block_range_cannot_run_backwards",
-        "test_schema_invariants.py::test_a_half_placement_is_rejected",
-        "test_schema_invariants.py::test_a_split_must_be_numbered_within_itself",
-        "test_schema_invariants.py::test_a_split_part_must_name_its_blocks",
-        "test_schema_invariants.py::test_canonical_url_requires_a_version",
-        "test_schema_invariants.py::test_cross_tenant_cut_reference_is_rejected",
-        "test_schema_invariants.py::test_invite_used_by_requires_used_at",
-        "test_schema_invariants.py::test_item_version_appears_once_per_edition",
-        "test_schema_invariants.py::test_page_references_have_one_shape",
-        "test_schema_invariants.py::test_reasons_must_hold_structured_objects",
-        "test_schema_invariants.py::test_sources_config_hash_unique_is_total",
-        "test_schema_invariants.py::test_the_role_set_is_closed",
-        "test_schema_invariants.py::test_the_same_part_twice_is_rejected",
     }
 )

@@ -18,9 +18,9 @@ async def pool_is_empty(
     row = await session.execute(
         text(
             "SELECT NOT EXISTS ("
-            " SELECT 1 FROM items i JOIN profile_sources ps"
+            " SELECT 1 FROM items i JOIN paper_sources ps"
             " ON ps.source_id = i.source_id AND ps.user_id = i.user_id"
-            " WHERE i.user_id = :u AND ps.profile_id = :p)"
+            " WHERE i.user_id = :u AND ps.paper_id = :p)"
         ),
         {"u": user_id, "p": profile_id},
     )

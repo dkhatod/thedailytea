@@ -16,7 +16,7 @@ The rules need components that are still empty packages:
   floor above the longest allowed window plus a margin, and retry a compose
   once on `23503` (foreign key violation) when retention races it.
   Needs: the retention job (`app/services/retention.py`, not written).
-- **(E) edition-number allocation.** `SELECT ... FROM profiles WHERE id = $1
+- **(E) edition-number allocation.** `SELECT ... FROM papers WHERE id = $1
   FOR UPDATE` at compose start, which also serialises composes per paper.
   Needs: the compose service (`app/services/compose.py`, not written).
 - **(L) one owner for `next_compose_at`.** The composer and the API (on a

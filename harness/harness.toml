@@ -233,23 +233,9 @@ tests = [
 why = "the test copies the toy fixture and runs app.py and check.py as children"
 
 [[visibility.data_edges]]
-glob = "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py"
-tests = [
-  "backend/tests/test_migration_substack.py",
-  "harness/tests/test_primitive_duplication.py",
-  "harness/tests/test_named_paths.py",
-]
-why = "loaded by spec_from_file_location; deferred so alembic never walks it"
-
-[[visibility.data_edges]]
 glob = "backend/migrations/versions/*.py"
 tests = [
   "backend/tests/test_migration_graph.py",
-  "backend/tests/test_migration_curated_default.py",
-  "backend/tests/test_migration_curated_page_plans.py",
-  "backend/tests/test_migration_edition_status.py",
-  "backend/tests/test_migration_reader_depth.py",
-  "backend/tests/test_migration_source_names.py",
   "backend/tests/test_retention.py",
   "backend/tests/test_test_database_head_guard.py",
   "harness/tests/test_primitive_duplication.py",
@@ -260,11 +246,6 @@ why = "alembic loads a version file by filename, not by import; the graph test w
 [[visibility.data_edges]]
 glob = "backend/migrations/env.py"
 tests = [
-  "backend/tests/test_migration_curated_default.py",
-  "backend/tests/test_migration_curated_page_plans.py",
-  "backend/tests/test_migration_edition_status.py",
-  "backend/tests/test_migration_reader_depth.py",
-  "backend/tests/test_migration_source_names.py",
   "backend/tests/test_migrate.py",
   "backend/tests/test_test_database_head_guard.py",
   "harness/tests/test_primitive_duplication.py",

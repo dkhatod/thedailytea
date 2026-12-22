@@ -115,7 +115,7 @@ It times the composer (`work_tick` → `ComposeService.compose`) on a **throwawa
 from the frozen pool `harness-local/performance/bench/pool.sql` (gitignored; `--freeze-pool`
 copies the 16-source dev paper's sources, profile, items and item_versions read-only, with no
 secrets — placeholder user identity and digest — and re-freeze after schema or profile changes).
-Before every issue `profile_item_seen` is cleared and `next_compose_at` parked +3650 days; bench
+Before every issue the bench resets any prior watermark state and parks `next_compose_at` +3650 days; bench
 spans go to `/tmp/bench/perf` so they never reach the lake or `compose-stages`.
 
 **The clock is pinned to the pool, never raw wall time.** The bench pins the tick's `now` to the

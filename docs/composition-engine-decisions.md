@@ -26,9 +26,9 @@ reason. The editor cannot select an item excluded before its pool. These checks 
 availability and printability, not source credibility or factual accuracy.
 
 The editor's `Edition` supports a preset, favourites, desk-room choices, source treatments and history
-(`curated/editor/types.py`). The production service's `_edition` currently supplies the default preset,
-no favourites or desk-room choices, source desks and treatments, and featured/opened history. The
-editor's supported inputs are not all wired to this caller. A `list_only` source remains eligible for
+(`curated/editor/types.py`). The production service's `_edition` supplies the default preset, no
+favourites, the paper's chosen desk rooms/hidden/order from `paper_sections`, source desks and
+treatments, and featured/opened history. The editor's supported inputs are not all wired to this caller. A `list_only` source remains eligible for
 rows but not features; `always_feature` prioritizes eligible candidates without overriding the other
 gates or the budget (`curated/editor/treatment.py`, `curated/editor/select.py`). The service passes
 the worker's `trigger`, `slot` and pinned schedule zone to
@@ -112,7 +112,9 @@ catalogue lives in [`picture-facts.md`](picture-facts.md).
 ## What confirms the result
 
 The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and
-reasons. The reader draws the stored plan through the signed-in SvelteKit/internal API path. The critic
+reasons. Publish also stores the deterministic `artifact_manifest` (style/source snapshot hashes,
+plan/wire digests and font/native-face digests; physical font-byte pinning remains B3). The reader
+draws the stored plan through the signed-in SvelteKit/internal API path. The critic
 reads the plan and style and reports findings; a finding is not itself a repair or proof that a bad
 edition was blocked. A plan test, a stored-plan API check and an authenticated reader check prove
 different boundaries. The operating guide names the commands and their limits.

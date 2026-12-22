@@ -96,9 +96,10 @@ responses and profile pages use `Cache-Control: private, no-store`.
   to PNG before upload. Without JavaScript, upload a PNG within the API limits.
   Origin checks apply to mutations at both boundaries. No paper switcher is added.
 
-Storage and request-size configuration are owned by
-`docs/testing-and-deployment.md` §2. Reserved outbound email/reset and public
-sharing seams remain unimplemented.
+Signup accepts username, password and optional timezone; there is no email
+field or stored email. Storage and request-size configuration are owned by
+`docs/testing-and-deployment.md` §2. Reserved outbound password-reset and
+public-sharing seams remain unimplemented.
 
 ## 2. Roles
 
@@ -106,35 +107,31 @@ sharing seams remain unimplemented.
 command**, never from the web, and an instance with no admin shows a
 setup-instructions page instead of a login form.
 
-**Admins can:** list, disable and re-enable users and change roles; create and
-revoke invites; reset a user's password (a one-time link shown to the admin
-once, which revokes that user's sessions); change signup mode and quotas; view
-operational metadata (plugin and model load status, queue health, failing
-sources instance-wide); **read any user's papers, sources, layouts, editions
-and cuts**.
+**Admins can:** list, disable and re-enable users and change roles; reset a
+user's password (a one-time link shown to the admin once, which revokes that
+user's sessions); change signup mode and quotas; view operational metadata
+(plugin and model load status, queue health, failing sources instance-wide);
+**read any user's papers, sources, editions and cuts**.
 
 **Admins cannot:** see passwords or encrypted secrets in plaintext, or install
 plugins or models from the web. Plugin code installation stays operator-only on
 the filesystem (see `docs/plugins.md`).
 
-**Admin content reads are logged.** Every read of another user's content
-through an admin route writes an `audit_log` row: actor, target user, resource,
-time. Reads through ordinary user routes are not logged this way. The log
-records the access, not the content.
+Admin content reads are scoped to the active admin session; the baseline has
+no `audit_log` table. Re-add an audit record only with a real writer and a
+retention policy.
 
 **Limit, stated plainly in the docs:** this is access control *inside the app*.
 Whoever operates the server and holds `SECRETS_KEY` can still read the database.
 
 **Guardrails:** the last active admin cannot be demoted or disabled; disabling
-a user revokes sessions and makes the worker skip their schedules and sources;
-admin actions go to `audit_log`. Role checks live in a FastAPI dependency. A
-hidden UI link is not a permission.
+a user revokes sessions and makes the worker skip their schedules and sources.
+Role checks live in a FastAPI dependency. A hidden UI link is not a permission.
 
-**Signup modes** (`instance_settings`): `open`, `invite` (needs a valid invite
-token), `closed` (accounts created by an admin with a one-time password link).
-The dev compose file defaults to `open`; the docs say to change it before
-exposing an instance publicly, because every user can make the server fetch
-URLs.
+**Signup modes** (`instance_settings`): `open` and `closed`; the legacy
+`invite` value fails closed and there is no invite table or route. The dev
+compose file defaults to `open`; change it before exposing an instance
+publicly, because every user can make the server fetch URLs.
 
 ## 3. API conventions
 
@@ -148,8 +145,8 @@ URLs.
 - Cursor pagination on lists. Editions are immutable, so reads send long-lived
   `private` cache headers and an ETag.
 - Secrets are write-only. The API returns only `has_secret: true`.
-- Configurable size and count caps: layout JSON, source config, sources per
-  user, papers per user.
+- Configurable size and count caps: source config, sources per user, papers per
+  user.
 
 ## 4. Endpoints (MVP)
 
@@ -164,7 +161,7 @@ URLs.
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads` (an open), `PUT /editions/{id}/reads/{item_id}` (every other act on one printed piece: seen unopened, a quick leave, a depth in basis points, a dismissal; one monotonic merge into one row, ADR-0096 amendment 1 §4.1), `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`, `DELETE /reads` (forget what I opened: clears reads, depth and passes; dismissals survive); `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
 | Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `POST /sources/feed` (any RSS or Atom link); `POST /sources/plugin` (a plugin source with its config document, schema-validated, secrets refused, defaults applied; verify-on-add like the feed); `GET`/`POST /recipes`, `PATCH /recipes/{id}` and `DELETE /recipes/{id}` (the caller's saved web recipes); `POST /recipes/preview` (one dry run of an unsaved recipe; stores nothing, rate-limited); `POST /recipes/inspect` (read a page once and hold the document in an in-process page tab under an opaque, per-reader token; answers the repeated blocks on it and spends the same hourly budget as preview); `POST /recipes/probe` (resolve a recipe against a held tab: no network, no rate, no write, and `410 page_expired` when the tab is gone, which the reader clears by reading the page again); `POST /sources/recipe` (install a saved recipe as a `web_recipe` source); `GET /plugins` (every loaded plugin from the worker-recorded catalog: id, name, version, config schema, fetch budget — the setup card builds its form from it); `DELETE /sources/{id}` (soft delete); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `PUT /sources/{id}/tags` (the reader's tags on one source) and `PUT /sources/tags` (one tag across many sources; no surface uses it yet); a tag is a `sources.tags` entry and a section routes by it, case-folded (TASK-DK0102); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
 | Catalog and presets | `GET /catalog` (static starter suggestions), `GET /presets` (paper presets) |
-| Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
+| Sharing | Export packet scope is fixed in [the data model](data-model.md#9-erase-export-and-backups-owner-decision-b4) (`account_export`); sharing routes and import remain future work |
 | Pictures and plates | `GET /v1/items/{item_id}/picture?url=&width=` (ADR-0090 §2/§4) and `GET /v1/items/{item_id}/cutout?url=/cutouts/<digest>.webp` (ADR-0125): both are item-scoped, both 404 for another reader's item, a url the item does not hold, or a shape that is not a reference; both are proxied by SvelteKit (`/api/pictures/…`, `/api/cutouts/…`) and cache `private, immutable`. The cut-out route additionally requires the plate's sidecar to recompute to the digest it names and to name a source that is exactly one of the item's stored pictures. |
 | Onboarding | `GET /onboarding/paper` (prepare the paper with its starter sources; idempotent), `POST /onboarding` (build the first edition), `GET /onboarding/catalog` (the static starter suggestions) |
 | Connected accounts | `GET /connections/providers` (which providers this instance can connect), `GET /connections` (never tokens), `POST /connections/{provider}/start` (begin a sign-in; answers the provider page), `POST /connections/{provider}/callback` (finish it; called by SvelteKit with the session), `POST /connections/{id}/disconnect` (ADR-0118, `docs/connect-spotify.md`) |

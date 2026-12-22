@@ -11,8 +11,8 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.auth.errors import InvalidEmailError, InvalidTimezoneError, InvalidUsernameError
-from app.core.auth.signup_rules import normalize_email, normalize_username, resolve_timezone
+from app.core.auth.errors import InvalidTimezoneError, InvalidUsernameError
+from app.core.auth.signup_rules import normalize_username, resolve_timezone
 from tests.test_main import make_settings
 
 # ----------------------------------------------------------------- username
@@ -36,26 +36,6 @@ def test_trailing_newline_is_not_smuggled_past_the_pattern() -> None:
     # Inside the string, not trimmable: `$` would have accepted this.
     with pytest.raises(InvalidUsernameError):
         normalize_username("abc\ndef")
-
-
-# -------------------------------------------------------------------- email
-
-
-@pytest.mark.parametrize("blank", [None, "", "   "])
-def test_blank_email_becomes_none(blank: str | None) -> None:
-    assert normalize_email(blank) is None
-
-
-def test_email_is_trimmed_and_otherwise_kept_as_typed() -> None:
-    assert normalize_email(" Ann@example.com ") == "Ann@example.com"
-
-
-@pytest.mark.parametrize(
-    "bad", ["nope", "a@b", "a b@example.com", "@c.de", "a@" + "b" * 250 + ".com"]
-)
-def test_bad_emails_are_rejected(bad: str) -> None:
-    with pytest.raises(InvalidEmailError):
-        normalize_email(bad)
 
 
 # ----------------------------------------------------------------- timezone

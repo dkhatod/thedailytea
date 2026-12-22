@@ -68,8 +68,23 @@ Apply migrations once per database:
 uv run python scripts/migrate.py
 ```
 
-The API does not migrate on start; the `compose --profile app` flow runs this
-in its `migrate` service before the API and worker boot.
+The API and worker never migrate on start. For a container deployment run the
+migration step explicitly before boot:
+
+```bash
+docker compose --profile migrate run --rm migrate
+docker compose --profile app up -d
+```
+
+The app profile never starts `migrate`; its api health check is `/readyz`
+(database plus migration head), and web and worker wait for it, so starting
+without the migration step fails closed instead of racing.
+
+Cloud/remote databases are probed but never migrated implicitly; run
+`scripts/migrate.py` with the intended URL explicitly. A local development
+database can be wiped and rebuilt through `scripts/reset_dev_db.py`; it
+refuses non-development, test, production, non-local or unconfirmed targets and
+requires a non-empty backup file before `--apply`.
 
 <details>
 <summary>Doing it by hand</summary>

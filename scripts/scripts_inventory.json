@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 192,
+  "count": 194,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -9,7 +9,8 @@
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/probes/compose_bench.py"
+          "scripts/probes/compose_bench.py",
+          "scripts/reset_dev_db.py"
         ],
         "tests": [
           "backend/tests/test_migrate.py",
@@ -1124,7 +1125,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_view.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "explain_non_gates": {
       "role": "library",
@@ -1303,7 +1304,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 42,
+      "lines": 43,
       "callers": {
         "make": [],
         "scripts": [
@@ -1319,7 +1320,7 @@
         "state": "live",
         "via": "import from scripts/explain_shape_steps.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "explain_shape_setup": {
       "role": "library",
@@ -1629,7 +1630,7 @@
         "state": "manual",
         "via": "`make schema-doc`"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-22"
     },
     "impact": {
       "role": "view",
@@ -3449,6 +3450,30 @@
       },
       "last_change": "2026-12-16"
     },
+    "reset_dev_db": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 152,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_reset_dev_db.py"
+        ],
+        "docs": [
+          "docs/development-setup.md",
+          "docs/testing-and-deployment.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from backend/tests/test_reset_dev_db.py"
+      },
+      "last_change": "2026-12-22"
+    },
     "review_verdict": {
       "role": "library",
       "owner": "harness",
@@ -3500,7 +3525,7 @@
         "state": "live",
         "via": ".github/workflows/verify.yml"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-22"
     },
     "sabotage": {
       "role": "gate",
@@ -3738,7 +3763,7 @@
     "setup": {
       "role": "probe",
       "owner": "product",
-      "lines": 1168,
+      "lines": 1153,
       "callers": {
         "make": [],
         "scripts": [],
@@ -3756,7 +3781,28 @@
         "state": "live",
         "via": "argv from backend/tests/test_setup.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
+    },
+    "setup_db": {
+      "role": "library",
+      "owner": "product",
+      "lines": 48,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/setup.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/setup.py"
+      },
+      "last_change": "2026-12-22"
     },
     "showcase_png": {
       "role": "probe",
@@ -4819,7 +4865,7 @@
         "state": "live",
         "via": "make view"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "vocab": {
       "role": "gate",
