@@ -5,7 +5,7 @@
  * (`unknown | ok | degraded | failed`, docs/plugins.md §6); the error is a
  * typed code, never prose.
  */
-import type { PluginOut, Source, StarterSource } from './types';
+import type { PluginOut, Source, SourceCatalogItem } from './types';
 
 export type SourceKind = 'substack' | 'feed';
 
@@ -76,14 +76,6 @@ export function groupSources(sources: Source[]): SourceGroup[] {
 		if (byRank !== 0) return byRank;
 		return a.label.localeCompare(b.label);
 	});
-}
-
-/** Whether the reader already follows a catalog entry (by its feed, or its name). */
-export function isAdded(entry: StarterSource, sources: Source[]): boolean {
-	const name = entry.name.toLowerCase();
-	return sources.some(
-		(source) => (entry.plugin_id === 'substack' && source.feed_url === entry.feed_url) || source.name.toLowerCase() === name
-	);
 }
 
 /**
@@ -802,12 +794,27 @@ export function feedHost(url: string | null | undefined): string {
 	}
 }
 
-/** The catalog entry the user typed, by name or alias, ignoring case. */
-export function findStarter(catalog: StarterSource[], typed: string): StarterSource | undefined {
+/** The suggestion cards the current platform or all-suggestions view shows. */
+export function visibleCatalog(
+	catalog: SourceCatalogItem[],
+	shown: string,
+	query: string,
+	onlyAdded: boolean
+): SourceCatalogItem[] {
+	const q = query.trim().toLowerCase();
+	return catalog.filter((entry) => {
+		const text = `${entry.name} ${entry.topic ?? ''} ${entry.description}`.toLowerCase();
+		const inShown = shown === 'all' || shown !== 'substack' || entry.plugin_id === 'substack';
+		return inShown && (!q || text.includes(q)) && (!onlyAdded || entry.added_to_paper);
+	});
+}
+
+/** The catalog entry the user typed, by name or slug, ignoring case. */
+export function findStarter(catalog: SourceCatalogItem[], typed: string): SourceCatalogItem | undefined {
 	const wanted = typed.trim().toLowerCase();
 	if (!wanted) return undefined;
 	return catalog.find(
-		(entry) => entry.name.toLowerCase() === wanted || entry.alias.toLowerCase() === wanted
+		(entry) => entry.name.toLowerCase() === wanted || entry.id.toLowerCase() === wanted
 	);
 }
 

@@ -321,7 +321,7 @@ glob = "plugins/google_news/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
   "backend/tests/test_google_news_topic_desks.py",
-  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_papers_onboarding_contract.py",
   "backend/tests/test_plugin_google_news.py",
   "backend/tests/test_plugin_host_repo.py",
   "backend/tests/test_plugins_catalog.py",
@@ -331,7 +331,7 @@ why = "the plugin host opens this package's __init__.py by path, not by import; 
 glob = "plugins/rss/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
-  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_papers_onboarding_contract.py",
   "backend/tests/test_plugin_host_repo.py",
   "backend/tests/test_plugin_parse_offload.py",
   "backend/tests/test_plugin_rss.py",
@@ -352,7 +352,7 @@ why = "the plugin host opens this package's __init__.py by path, not by import; 
 glob = "plugins/substack/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
-  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_papers_onboarding_contract.py",
   "backend/tests/test_plugin_host_repo.py",
   "backend/tests/test_plugin_parse_offload.py",
   "backend/tests/test_plugin_substack.py",
@@ -365,7 +365,7 @@ why = "the plugin host opens this package's __init__.py by path, not by import; 
 glob = "plugins/web_recipe/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
-  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_papers_onboarding_contract.py",
   "backend/tests/test_plugin_host_repo.py",
   "backend/tests/test_plugin_web_recipe.py",
   "backend/tests/test_plugin_web_recipe_shape.py",
@@ -377,7 +377,7 @@ why = "the plugin host opens this package's __init__.py by path, not by import; 
 glob = "plugins/youtube/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
-  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_papers_onboarding_contract.py",
   "backend/tests/test_plugin_host_repo.py",
   "backend/tests/test_plugin_source_name.py",
   "backend/tests/test_plugin_youtube.py",
@@ -757,7 +757,6 @@ forbidden_modules = [
   "app.curated",
   "app.plugins",
   "app.fetch",
-  "app.onboarding",
   "app.config",
   "app.db",
   "app.schemas",

@@ -7,7 +7,7 @@ vi.mock('../../lib/server/api', () => ({
 	messageFor: () => 'Try again.'
 }));
 
-function event(fields: [string, string][]) {
+function event(fields: [string, string][] = []) {
 	const body = new FormData();
 	for (const [name, value] of fields) body.append(name, value);
 	const url = new URL('http://127.0.0.1/onboarding');
@@ -16,28 +16,27 @@ function event(fields: [string, string][]) {
 
 beforeEach(() => api.mockReset());
 
-it('sends the displayed and checked sources when building the paper', async () => {
+it('builds the first edition from the linked sources, sending no selection protocol', async () => {
 	api.mockResolvedValue({ ok: true, data: { profile_id: 'paper', job_id: 42 } });
 	await expect(actions.createPaper(event([
-		['selection_present', '1'], ['shown_source', 'a'], ['shown_source', 'b'], ['selected_source', 'a']
+		['selection_present', '1'], ['shown_source', 'a'], ['selected_source', 'a']
 	]))).rejects.toMatchObject({ status: 303 });
 	expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/onboarding', {
-		method: 'POST', body: { skip_setup: true, selection: { shown: ['a', 'b'], selected: ['a'] } }
+		method: 'POST', body: {}
 	});
 });
 
-it('keeps retry requests without a selection compatible', async () => {
-	api.mockResolvedValue({ ok: true, data: { profile_id: 'paper', job_id: 42 } });
-	await expect(actions.createPaper(event([]))).rejects.toMatchObject({ status: 303 });
-	expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/onboarding', {
-		method: 'POST', body: { skip_setup: true }
+it('reports a typed refusal for the first edition', async () => {
+	api.mockResolvedValue({ ok: false, status: 422, code: 'onboarding_sources_required' });
+	const result = await actions.createPaper(event([]));
+	expect(result).toMatchObject({
+		status: 422,
+		data: { action: 'createPaper', message: 'Try again.' }
 	});
 });
 
-it('keeps unchecked choices when creating the paper fails', async () => {
+it('maps a backend outage to a gateway failure', async () => {
 	api.mockResolvedValue({ ok: false, status: 503 });
-	const result = await actions.createPaper(event([
-		['selection_present', '1'], ['shown_source', 'a'], ['shown_source', 'b'], ['selected_source', 'a']
-	]));
-	expect(result).toMatchObject({ status: 502, data: { selectedSources: ['a'] } });
+	const result = await actions.createPaper(event([]));
+	expect(result).toMatchObject({ status: 502, data: { action: 'createPaper' } });
 });

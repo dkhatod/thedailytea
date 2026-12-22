@@ -28,7 +28,6 @@ EXPECTED_LAYERS = {
     "curated",
     "fetch",
     "models",
-    "onboarding",
     "platform",
     "plugins",
     "repositories",

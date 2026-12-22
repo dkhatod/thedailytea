@@ -8,7 +8,8 @@ export type Paper = Schemas["PaperOut"];
 export type Source = Schemas["SourceOut"];
 export type AddSourceResponse = Schemas["AddSourceResponse"];
 export type FetchNowResponse = Schemas["FetchNowResponse"];
-export type StarterSource = Schemas["StarterSourceResponse"];
+export type SourceCatalogItem = Schemas["SourceCatalogItem"];
+export type SourceCatalogOut = Schemas["SourceCatalogOut"];
 
 /** A loaded plugin from the catalog the worker writes; the setup card opens on one. */
 export type PluginOut = Schemas["PluginOut"];
@@ -51,8 +52,8 @@ export interface PaperOverview {
   sources: Source[];
   /** Every tag the paper uses: what the tag fields offer as you type. */
   tags: string[];
-  /** The starter catalog, offered as suggestions when adding a source. */
-  catalog: StarterSource[];
+  /** The metadata-only suggestion catalog, with this paper's added state. */
+  catalog: SourceCatalogItem[];
   /** The loaded plugins; the setup card opens on one. */
   plugins: PluginOut[];
   /** Which outside accounts this instance has set up; null when it could not be read. */

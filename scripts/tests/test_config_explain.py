@@ -137,7 +137,10 @@ def test_env_names_are_the_alias_choices_plus_the_field_name_only() -> None:
 
 def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
     """A valid env value for the field that differs from its default."""
+    catalog = tmp_path / "suggestions.toml"
+    catalog.write_text("suggestions = []\n", encoding="utf-8")
     explicit: dict[str, str] = {
+        "suggested_sources_file": str(catalog),
         "database_url": "postgresql://u:p@localhost/moved",
         "secrets_key": "y" * 40,
         "database_direct_url": "postgresql://u:p@localhost/moved-direct",

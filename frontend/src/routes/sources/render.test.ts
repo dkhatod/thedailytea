@@ -1,18 +1,21 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { Source, StarterSource } from '../../lib/paper/types';
+import type { Source, SourceCatalogItem } from '../../lib/paper/types';
 import Home from './+page.svelte';
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
-const CATALOG: StarterSource[] = [
+const CATALOG: SourceCatalogItem[] = [
 	{
-		alias: 'platformer',
+		id: 'platformer',
 		name: 'Platformer',
-		genre: 'technology',
+		topic: 'technology',
 		description: 'Technology and the platforms that shape it.',
-		feed_url: 'https://platformer.news/feed',
-			plugin_id: 'substack'
+		url: 'https://platformer.news',
+		plugin_id: 'substack',
+		type_label: 'Substack',
+		added_to_paper: false,
+		source_id: null
 	}
 ];
 
@@ -215,9 +218,30 @@ describe('the source manager', () => {
 		expect(body).toContain('Showing 1 source');
 	});
 
-	it('marks a starter the reader already follows as added', () => {
-		const body = html(null, [SOURCE]);
+	it('marks a suggestion the API says is added without heuristics', () => {
+		const body = render(Home, {
+			props: {
+				data: {
+					paper: { id: PAPER, name: 'My Tea', timezone: 'UTC', as_of: '2026-10-23T10:00:00Z', today: '2026-10-23' },
+					sources: [SOURCE],
+					tags: [],
+					catalog: [{ ...CATALOG[0], added_to_paper: true, source_id: 's-1' }],
+					plugins: [],
+					job: null,
+					pageLimitFailure: false,
+					latest: null,
+					error: null,
+					openSettings: null,
+					settingsError: null,
+					openSetup: null,
+					setupLink: null
+				},
+				form: null,
+				params: {}
+			}
+		}).body.replace(/\s+/g, ' ');
 		expect(body).toContain('>Added<');
+		expect(body).toContain('disabled');
 	});
 
 	it('shows the add error and keeps what was typed', () => {

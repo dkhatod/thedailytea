@@ -10,10 +10,14 @@ function json(body: unknown, status = 200): Response {
 	});
 }
 
-/** The onboarding load only needs these four fields from the SvelteKit event. */
-function event(search: string, responses: Record<string, unknown>): Parameters<typeof load>[0] {
-	const fetch = vi.fn(async (input: RequestInfo | URL) => {
+type Call = { path: string; method: string };
+
+/** The onboarding load only needs these fields from the SvelteKit event. */
+function event(search: string, responses: Record<string, unknown>): Parameters<typeof load>[0] & { calls: Call[] } {
+	const calls: Call[] = [];
+	const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const { pathname } = new URL(String(input));
+		calls.push({ path: pathname, method: init?.method ?? 'GET' });
 		const body = responses[pathname];
 		return body === undefined ? json({ code: 'not_found' }, 404) : json(body);
 	});
@@ -22,8 +26,9 @@ function event(search: string, responses: Record<string, unknown>): Parameters<t
 		fetch: fetch as typeof fetch,
 		cookies: { get: () => 'session-token', set: vi.fn() },
 		request: new Request(url),
-		url
-	} as unknown as Parameters<typeof load>[0];
+		url,
+		calls
+	} as unknown as Parameters<typeof load>[0] & { calls: Call[] };
 }
 
 describe('onboarding load', () => {
@@ -34,12 +39,10 @@ describe('onboarding load', () => {
 		});
 		const result = (await load(request)) as { stage: string; readerPath: string };
 
-		// The delivery cookie is still set: the home page plays its own arrival.
 		expect(request.cookies.set).toHaveBeenCalledWith('tdt_pending_delivery', '1', {
 			path: '/home', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 300
 		});
 
-		// No redirect: the client reveals the reader from the ready payload.
 		expect(result).toMatchObject({
 			stage: 'ready',
 			readerPath: `/papers/${PROFILE}/editions/3`
@@ -74,7 +77,6 @@ describe('onboarding load', () => {
 		)) as { stage: string; reveal: { phase: string; work: { stage: string; done: number; total: number } } };
 
 		expect(data.stage).toBe('progress');
-		// The scene's data rides on the load, so it is server-rendered: no card.
 		expect(data.reveal.phase).toBe('steeping');
 		expect(data.reveal.work).toMatchObject({ stage: 'fetching', done: 1, total: 3 });
 	});
@@ -103,14 +105,14 @@ describe('onboarding load', () => {
 		expect(data.reveal.work.fraction).toBeNull();
 	});
 
-	it('opens on the default paper with its sources already followed', async () => {
-		const data = (await load(
-			event('', {
-				'/v1/onboarding/paper': { profile_id: PROFILE, name: 'Ada Daily Tea' },
-				[`/v1/profiles/${PROFILE}/sources`]: [{ id: 's-1', name: 'Platformer' }],
-				'/v1/onboarding/catalog': [{ alias: 'platformer', name: 'Platformer' }]
-			})
-		)) as {
+	it('explicitly ensures the paper and shows only what is linked to it', async () => {
+		const request = event('', {
+			'/v1/onboarding/paper': { profile_id: PROFILE, name: 'Ada Daily Tea' },
+			[`/v1/profiles/${PROFILE}/sources`]: [{ id: 's-1', name: 'Platformer' }],
+			'/v1/source-catalog': { items: [{ id: 'platformer', name: 'Platformer' }] },
+			'/v1/plugins': []
+		});
+		const data = (await load(request)) as {
 			stage: string;
 			paper: { id: string; name: string };
 			sources: unknown[];
@@ -121,6 +123,12 @@ describe('onboarding load', () => {
 		expect(data.paper).toEqual({ id: PROFILE, name: 'Ada Daily Tea' });
 		expect(data.sources).toHaveLength(1);
 		expect(data.catalog).toHaveLength(1);
+		expect(request.calls).toContainEqual({ path: '/v1/onboarding/paper', method: 'PUT' });
+		expect(request.calls).toContainEqual({
+			path: '/v1/source-catalog',
+			method: 'GET'
+		});
+		expect(request.calls.map((call) => call.path)).not.toContain('/v1/onboarding/catalog');
 	});
 
 	it('still opens when the suggestions cannot be loaded', async () => {

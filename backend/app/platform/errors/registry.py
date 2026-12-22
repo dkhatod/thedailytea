@@ -103,6 +103,14 @@ SPECS = (
         "invalid_desk_choice", _C.VALIDATION, 422, False, "papers", "desk choice is not valid"
     ),
     ErrorSpec("invalid_paper_name", _C.VALIDATION, 422, False, "papers", "paper name is not valid"),
+    ErrorSpec(
+        "onboarding_sources_required",
+        _C.VALIDATION,
+        422,
+        False,
+        "papers",
+        "add at least one source before creating the first edition",
+    ),
     ErrorSpec("paper_limit", _C.VALIDATION, 422, False, "papers", "paper limit reached"),
     ErrorSpec(
         "pending_job_conflict", _C.CONFLICT, 409, False, "papers", "another job is already pending"

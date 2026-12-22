@@ -16,7 +16,9 @@ from pathlib import Path
 from typing import Any, ClassVar, Self
 
 from dotenv import dotenv_values
-from pydantic import BaseModel, model_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
+
+from app.core.suggested_sources import SuggestedSourcesError, load_suggested_sources
 
 
 class EnvNamespaceConfig(BaseModel):
@@ -26,6 +28,26 @@ class EnvNamespaceConfig(BaseModel):
     # else in the environment is not our business (PATH, HOME, ...), so only
     # these are checked for typos.
     ENV_PREFIXES: ClassVar[tuple[str, ...]] = ("TDT_",)
+
+    suggested_sources_file: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_SUGGESTED_SOURCES_FILE"),
+        description=(
+            "Metadata-only suggested sources file replacing the bundled catalog. "
+            "Unset uses the bundled file; an empty suggestions list hides suggestions."
+        ),
+    )
+
+    @field_validator("suggested_sources_file", mode="after")
+    @classmethod
+    def _suggestions_file_loads(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        try:
+            load_suggested_sources(value)
+        except SuggestedSourcesError as exc:
+            raise ValueError(f"suggested sources file is invalid: {exc.reason}") from exc
+        return value
 
     @classmethod
     def tdt_env_names(cls) -> frozenset[str]:

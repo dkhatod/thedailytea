@@ -1,0 +1,153 @@
+# Metadata-only starter suggestions. The API exposes only the presentation
+# fields; each secret-free config is resolved server-side through the normal
+# source-add path. No content, no auto-subscription, no pre-checked defaults.
+
+[[suggestions]]
+id = "platformer"
+name = "Platformer"
+description = "Technology and the platforms that shape it: social networks, AI and policy."
+topic = "technology"
+url = "https://platformer.news"
+plugin_id = "substack"
+[suggestions.config]
+url = "https://platformer.news/feed"
+
+[[suggestions]]
+id = "the-ankler"
+name = "The Ankler"
+description = "Hollywood business news and analysis."
+topic = "film and entertainment"
+url = "https://theankler.substack.com"
+plugin_id = "substack"
+[suggestions.config]
+url = "https://theankler.substack.com/feed"
+
+[[suggestions]]
+id = "switched-on-pop"
+name = "Switched On Pop"
+description = "The musicology behind pop songs, with episode notes."
+topic = "music"
+url = "https://switchedonpop.substack.com"
+plugin_id = "substack"
+[suggestions.config]
+url = "https://switchedonpop.substack.com/feed"
+
+[[suggestions]]
+id = "blackbirdspyplane"
+name = "Blackbird Spyplane"
+description = "Style, design and the culture around clothes."
+topic = "fashion and culture"
+url = "https://www.blackbirdspyplane.com"
+plugin_id = "substack"
+[suggestions.config]
+url = "https://www.blackbirdspyplane.com/feed"
+
+[[suggestions]]
+id = "doomberg"
+name = "Doomberg"
+description = "Energy, markets and geopolitics, explained plainly."
+topic = "finance"
+url = "https://newsletter.doomberg.com"
+plugin_id = "substack"
+[suggestions.config]
+url = "https://newsletter.doomberg.com/feed"
+
+[[suggestions]]
+id = "velvetnoise"
+name = "Velvet Noise by Maja"
+description = "Personal essays and cultural criticism."
+topic = "culture and essays"
+url = "https://velvetnoise.substack.com"
+plugin_id = "substack"
+[suggestions.config]
+url = "https://velvetnoise.substack.com/feed"
+
+[[suggestions]]
+id = "ethoslab"
+name = "EthosLab"
+description = "Minecraft builds, experiments and survival adventures."
+topic = "video"
+url = "https://www.youtube.com/user/EthosLab"
+plugin_id = "youtube"
+[suggestions.config]
+url = "https://www.youtube.com/user/EthosLab"
+
+[[suggestions]]
+id = "super-eyepatch-wolf"
+name = "Super Eyepatch Wolf"
+description = "Video essays on anime, games and culture."
+topic = "video"
+url = "https://www.youtube.com/channel/UCtGoikgbxP4F3rgI9PldI9g"
+plugin_id = "youtube"
+[suggestions.config]
+url = "https://www.youtube.com/channel/UCtGoikgbxP4F3rgI9PldI9g"
+
+[[suggestions]]
+id = "michael-reeves"
+name = "Michael Reeves"
+description = "Inventive engineering projects and experiments."
+topic = "video"
+url = "https://www.youtube.com/@MichaelReeves"
+plugin_id = "youtube"
+[suggestions.config]
+url = "https://www.youtube.com/@MichaelReeves"
+
+[[suggestions]]
+id = "optimum"
+name = "Optimum"
+description = "PC hardware, gaming and technology."
+topic = "video"
+url = "https://www.youtube.com/@optimumtech"
+plugin_id = "youtube"
+[suggestions.config]
+url = "https://www.youtube.com/@optimumtech"
+
+[[suggestions]]
+id = "nevertoosmall"
+name = "NEVER TOO SMALL"
+description = "Featuring award-winning designers and their tiny or micro apartments."
+topic = "video"
+url = "https://www.youtube.com/@nevertoosmall"
+plugin_id = "youtube"
+[suggestions.config]
+url = "https://www.youtube.com/@nevertoosmall"
+
+[[suggestions]]
+id = "news-space"
+name = "Space exploration"
+description = "Reporting about space exploration from many outlets."
+topic = "news"
+url = "https://news.google.com"
+plugin_id = "google_news"
+[suggestions.config]
+feed = "search:space exploration"
+
+[[suggestions]]
+id = "the-verge"
+name = "The Verge"
+description = "Technology news, reviews and culture."
+topic = "technology"
+url = "https://www.theverge.com/"
+plugin_id = "rss"
+[suggestions.config]
+url = "https://www.theverge.com/rss/index.xml"
+
+[[suggestions]]
+id = "smitten-kitchen"
+name = "Smitten Kitchen"
+description = "Recipes and stories from a home kitchen."
+topic = "food"
+url = "https://smittenkitchen.com/"
+plugin_id = "web_recipe"
+[suggestions.config]
+url = "https://smittenkitchen.com/"
+items = "article"
+[suggestions.config.fields.title]
+selector = "h1.entry-title a"
+[suggestions.config.fields.url]
+selector = "h1.entry-title a"
+attr = "href"
+[suggestions.config.fields.body]
+selector = ".entry-summary"
+html = true
+required = false

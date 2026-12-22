@@ -28,6 +28,7 @@ DECISION_MODULES = (
     "services/paper_creation.py",
     "services/onboarding.py",
     "services/onboarding_prepare.py",
+    "services/onboarding_setup.py",
     "services/curated_preview.py",
     "services/compose.py",
     "services/edition_day.py",
@@ -93,7 +94,6 @@ CLOCK_CALLS = frozenset(
         "get_or_create_default",
         "create_paper",
         "install_recipe",
-        "follow_configured_defaults",
     }
 )
 
@@ -102,7 +102,6 @@ CLOCK_MODULES = (
     "services/worker_health.py",
     "services/paper_creation.py",
     "services/recipes.py",
-    "services/onboarding_setup.py",
 )
 
 REQUIRED_NOW = {
@@ -117,7 +116,7 @@ REQUIRED_NOW = {
     "services/worker_health.py": ("worker_is_alive",),
     "services/paper_creation.py": ("get_or_create_default", "create_paper"),
     "services/recipes.py": ("install_recipe",),
-    "services/onboarding_setup.py": ("follow_configured_defaults",),
+    "services/onboarding_prepare.py": ("ensure_first_paper",),
 }
 
 SOURCE_CLOCK_ROUTES = (

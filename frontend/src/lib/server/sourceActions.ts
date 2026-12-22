@@ -2,8 +2,8 @@
  * The source manager's form actions, shared by every page that mounts
  * `SourceManager` (home and setup): add a source, fetch one now, remove one.
  *
- * A card from the starter catalog is followed by its feed; anything else is a
- * handle or a link, and the platform is read from it (`detectSource`). "Fetch now" waits for the
+ * A catalog card is added by its id and resolved server-side; anything else is
+ * a handle or a link, and the platform is read from it (`detectSource`). "Fetch now" waits for the
  * worker (`POST /v1/sources/{id}/fetch`); "Remove" is a soft delete.
  */
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
@@ -15,7 +15,8 @@ import type {
 	AddSourceResponse,
 	FetchNowResponse,
 	PluginOut,
-	StarterSource
+	SourceCatalogItem,
+	SourceCatalogOut
 } from '../paper/types';
 import { apiFetch, messageFor } from './api';
 
@@ -117,27 +118,56 @@ export const sourceActions = {
 		redirect(303, sourcesPath(event));
 	},
 
+	addSuggestion: async (event: RequestEvent) => {
+		const form = await event.request.formData();
+		const suggestionId = String(form.get('suggestion_id') ?? '').trim();
+		const label = String(form.get('source') ?? '').trim();
+		const tags = parseTags(String(form.get('tags') ?? ''));
+		const result = await apiFetch<AddSourceResponse>(
+			event,
+			`/v1/source-catalog/${encodeURIComponent(suggestionId)}/add`,
+			{
+				method: 'POST',
+				body: {
+					...paperContext(event),
+					...(tags.length ? { tags } : {})
+				}
+			}
+		);
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				action: 'addSource' as const,
+				message: messageFor(result.code),
+				source: label
+			});
+		}
+		const filingError = await fileInSection(event, form, result.data);
+		if (filingError) return fail(502, { action: 'addSource' as const, message: filingError, source: label });
+		return { action: 'addSource' as const, added: result.data.name, already: result.data.already_following };
+	},
+
 	addSource: async (event: RequestEvent) => {
 		const form = await event.request.formData();
 		const typed = String(form.get('source') ?? '').trim();
 		// Blank leaves the source with its platform's tag (the service seed).
 		const tags = parseTags(String(form.get('tags') ?? ''));
 
-		// A card from the starter catalog is followed by its feed. Anything else is
-		// a handle or a link, and the platform is read from it.
-		const catalog = await apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog');
-		const starter = catalog.ok ? findStarter(catalog.data, typed) : undefined;
-		if (starter?.config) {
-			const result = await apiFetch<AddSourceResponse>(event, '/v1/sources/plugin', {
-				method: 'POST',
-				body: {
-					plugin_id: starter.plugin_id,
-					...paperContext(event),
-					config: starter.config,
-					name: starter.name,
-					...(tags.length ? { tags } : {})
+		// A catalog entry typed by name is resolved server-side like a card add.
+		const catalog = await apiFetch<SourceCatalogOut>(event, '/v1/source-catalog');
+		const starter = catalog.ok ? findStarter(catalog.data.items, typed) : undefined;
+		if (starter) {
+			const result = await apiFetch<AddSourceResponse>(
+				event,
+				`/v1/source-catalog/${encodeURIComponent(starter.id)}/add`,
+				{
+					method: 'POST',
+					body: {
+						...paperContext(event),
+						...(tags.length ? { tags } : {})
+					}
 				}
-			});
+			);
 			if (!result.ok) {
 				if (result.status === 401) redirect(303, '/login');
 				return fail(result.status >= 500 ? 502 : result.status, {
@@ -150,7 +180,7 @@ export const sourceActions = {
 			if (filingError) return fail(502, { action: 'addSource' as const, message: filingError, source: typed });
 			return { action: 'addSource' as const, added: result.data.name, already: result.data.already_following };
 		}
-		const detected: Detected = starter ? { kind: 'substack' } : detectSource(typed);
+		const detected: Detected = detectSource(typed);
 		if ('error' in detected) {
 			return fail(422, { action: 'addSource' as const, message: detected.error, source: typed });
 		}
@@ -175,17 +205,9 @@ export const sourceActions = {
 						body: { url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
 					})
 				: await apiFetch<AddSourceResponse>(event, '/v1/sources/substack', {
-							method: 'POST',
-							body: starter
-								? {
-										handle_or_url: starter.feed_url,
-										...paperContext(event),
-										name: starter.name,
-										verify: false,
-										...(tags.length ? { tags } : {})
-									}
-								: { handle_or_url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
-						});
+						method: 'POST',
+						body: { handle_or_url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
+					});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {

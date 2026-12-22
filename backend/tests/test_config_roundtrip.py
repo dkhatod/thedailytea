@@ -1,9 +1,6 @@
 """A settings object round-trips its own dump.
-
-`validation_alias` replaces the field name as an accepted input key unless the model says
-otherwise, and `extra="forbid"` rejects the name. Without `validate_by_name` on `Settings`,
-every dump→validate path dies on the alias-bearing fields (corpus, telemetry, workers): a
-queue payload, `model_copy(update=...)` and re-validation (`test_connections_rules.py`).
+`validation_alias` replaces the field name unless names are allowed; without
+`validate_by_name`, dump→validate dies on alias fields and `model_copy` paths.
 """
 
 from __future__ import annotations
@@ -31,6 +28,9 @@ def make_settings(**overrides: Any) -> Settings:
 def aliased_values(root: Path) -> dict[str, Any]:
     """A non-default value for every alias-bearing field, under a test's own root."""
     return {
+        "suggested_sources_file": (
+            Path(__file__).parents[2] / "backend/app/core/suggested_sources.toml"
+        ),
         "corpus_dir": root / "corpus",
         "refetched_corpus": root / "refetched",
         "measured_corpus": root / "measured",

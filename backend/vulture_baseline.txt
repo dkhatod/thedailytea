@@ -11,8 +11,6 @@
 # Spike verdict: @60 on backend/app measured ~530 findings at ~30% precision
 # with bimodal confidence -- a nightly triage feed, never a PR gate (@100
 # already gates verify-static). The nightly job fails only on findings NOT
-# in this file; a finding leaving the set is a notice, and regenerating this
-# file to shrink it is the welcome direction.
 backend/app/api/v1/account.py: unused function 'delete_avatar'
 backend/app/api/v1/account.py: unused function 'get_avatar'
 backend/app/api/v1/account.py: unused function 'get_me'
@@ -40,9 +38,7 @@ backend/app/api/v1/highlights.py: unused function 'create_highlight'
 backend/app/api/v1/instance.py: unused function 'delete_connected_app'
 backend/app/api/v1/instance.py: unused function 'put_connected_app'
 backend/app/api/v1/item_search.py: unused function 'search_items'
-backend/app/api/v1/onboarding.py: unused function 'get_onboarding_paper'
 backend/app/api/v1/onboarding.py: unused function 'post_onboarding'
-backend/app/api/v1/onboarding_shapes.py: unused variable 'skip_setup'
 backend/app/api/v1/paper_desks.py: unused attribute 'recent_sources'
 backend/app/api/v1/paper_desks.py: unused function 'get_paper_desks'
 backend/app/api/v1/paper_desks.py: unused function 'put_paper_desks'
@@ -386,7 +382,6 @@ backend/app/main.py: unused function 'readyz'
 backend/app/migrations.py: unused function 'assert_direct_connection'
 backend/app/migrations.py: unused function 'run_migrations'
 backend/app/migrations.py: unused variable 'ALEMBIC_INI'
-backend/app/onboarding/catalog.py: unused variable 'STARTER_SET_VERSION'
 backend/app/plugins/blocks.py: unused method 'handle_data'
 backend/app/plugins/blocks.py: unused method 'handle_endtag'
 backend/app/plugins/blocks.py: unused method 'handle_starttag'

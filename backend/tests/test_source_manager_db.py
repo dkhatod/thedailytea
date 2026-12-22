@@ -300,15 +300,6 @@ async def test_tags_given_while_adding_replace_the_default(
     assert too_long.json()["code"] == "invalid_channel"
 
 
-async def test_the_starter_catalog_carries_a_description_for_each_card(
-    api: httpx.AsyncClient, users: list[str]
-) -> None:
-    await sign_up(api, users)
-    catalog = (await api.get("/v1/onboarding/catalog")).json()
-    assert len(catalog) > 6
-    assert all(entry["description"] for entry in catalog)
-
-
 async def test_a_link_to_a_platform_with_no_plugin_is_refused_by_the_api(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:

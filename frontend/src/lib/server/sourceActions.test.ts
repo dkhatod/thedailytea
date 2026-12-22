@@ -15,29 +15,65 @@ function event(source: string) {
 	} as unknown as Parameters<typeof sourceActions.addSource>[0];
 }
 
+function suggestionEvent(id: string, label: string, tags = '') {
+	const body = new FormData();
+	body.set('suggestion_id', id);
+	body.set('source', label);
+	if (tags) body.set('tags', tags);
+	return {
+		url: new URL('http://localhost/onboarding'),
+		request: new Request('http://localhost/onboarding', { method: 'POST', body }),
+		cookies: { get: () => 'session' },
+		fetch: async () => new Response('{}')
+	} as unknown as Parameters<typeof sourceActions.addSuggestion>[0];
+}
+
 beforeEach(() => fetchMock.mockReset());
 
 it.each([
-	['EthosLab', 'youtube', { url: 'https://www.youtube.com/user/EthosLab' }],
-	['Space exploration', 'google_news', { feed: 'search:space exploration' }],
-	['Smitten Kitchen', 'web_recipe', { url: 'https://smittenkitchen.com/', items: 'article' }]
-])('follows %s through its plugin, not Substack', async (name, plugin, config) => {
-	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: name, name, plugin_id: plugin, config }] });
+	['EthosLab', 'ethoslab', 'youtube'],
+	['Space exploration', 'news-space', 'google_news'],
+	['Smitten Kitchen', 'smitten-kitchen', 'web_recipe']
+])('follows %s through its server-resolved suggestion id', async (name, id, plugin) => {
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: { items: [{ id, name, plugin_id: plugin, added_to_paper: false, source_id: null }] }
+	});
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { name, already_following: false } });
 	await expect(sourceActions.addSource(event(name))).resolves.toMatchObject({ added: name });
-	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources/plugin', {
-		method: 'POST', body: { plugin_id: plugin, config, name }
-	});
+	expect(fetchMock).toHaveBeenNthCalledWith(1, expect.anything(), '/v1/source-catalog');
+	expect(fetchMock).toHaveBeenLastCalledWith(
+		expect.anything(),
+		`/v1/source-catalog/${id}/add`,
+		{ method: 'POST', body: {} }
+	);
+});
+
+it('adds a suggested card by its id with no client-supplied config', async () => {
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { name: 'Platformer', already_following: false } });
+	await expect(
+		sourceActions.addSuggestion(suggestionEvent('platformer', 'Platformer', 'tech'))
+	).resolves.toMatchObject({ added: 'Platformer' });
+	expect(fetchMock).toHaveBeenLastCalledWith(
+		expect.anything(),
+		'/v1/source-catalog/platformer/add',
+		{ method: 'POST', body: { tags: ['tech'] } }
+	);
 });
 
 it('follows a source on the paper addressed by the page, not the default paper', async () => {
-	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'News', name: 'News', plugin_id: 'google_news', config: { feed: 'topic:WORLD' } }] });
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: { items: [{ id: 'news', name: 'News', plugin_id: 'google_news' }] }
+	});
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { name: 'News', already_following: false } });
 	const request = { ...event('News'), params: { slug: 'paper-b' } };
 	await sourceActions.addSource(request);
-	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources/plugin', {
-		method: 'POST', body: { plugin_id: 'google_news', config: { feed: 'topic:WORLD' }, name: 'News', profile_id: 'paper-b' }
-	});
+	expect(fetchMock).toHaveBeenLastCalledWith(
+		expect.anything(),
+		'/v1/source-catalog/news/add',
+		{ method: 'POST', body: { profile_id: 'paper-b' } }
+	);
 });
 
 it('removes only the addressed paper link rather than archiving the account source', async () => {
@@ -51,7 +87,10 @@ it('removes only the addressed paper link rather than archiving the account sour
 });
 
 it('files a source added from a section on the addressed paper', async () => {
-	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'News', name: 'News', plugin_id: 'google_news', config: { feed: 'topic:WORLD' } }] });
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: { items: [{ id: 'news', name: 'News', plugin_id: 'google_news' }] }
+	});
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'News', already_following: false } });
 	fetchMock.mockResolvedValueOnce({ ok: true, data: {} });
 	const body = new FormData(); body.set('source', 'News'); body.set('section', 'world');
@@ -61,7 +100,10 @@ it('files a source added from a section on the addressed paper', async () => {
 });
 
 it('reports when a newly added source could not be filed', async () => {
-	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'News', name: 'News', plugin_id: 'google_news', config: { feed: 'topic:WORLD' } }] });
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: { items: [{ id: 'news', name: 'News', plugin_id: 'google_news' }] }
+	});
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'News', already_following: false } });
 	fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
 	const body = new FormData(); body.set('source', 'News'); body.set('section', 'world');
@@ -90,7 +132,10 @@ it('lets a topic added from News reach its generated subsection', async () => {
 });
 
 it('keeps a starter Google News topic automatic when added from News', async () => {
-	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'Space', name: 'Space', plugin_id: 'google_news', config: { feed: 'search:space' } }] });
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: { items: [{ id: 'space', name: 'Space', plugin_id: 'google_news' }] }
+	});
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'Space', already_following: false } });
 	const body = new FormData(); body.set('source', 'Space'); body.set('section', 'news');
 	const request = { ...event(''), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };

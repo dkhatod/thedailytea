@@ -83,22 +83,20 @@
 			{:else}
 				<div class="mx-auto mt-8">
 					<p class="text-center text-lg leading-relaxed text-(--pp-ink-2)">
-						Here is your paper, with a starter mix of sources. Choose what to follow, then build
-						your first edition. You can change all of this later.
+						Your paper is ready. Add only the suggested or custom sources you want; your first
+						edition is built from what you add. You can change all of this later.
 					</p>
 
 					<SourceManager
 						sources={data.sources}
 						catalog={data.catalog}
 						plugins={'plugins' in data ? data.plugins : []}
-						showSourceList={false}
+						showAllSuggestions
 						{form}
 					/>
 
 					<CreatePaperForm
-						sources={data.sources}
 						message={form?.action === 'createPaper' ? form.message : undefined}
-						selected={form?.action === 'createPaper' ? form.selectedSources : undefined}
 					/>
 				</div>
 			{/if}

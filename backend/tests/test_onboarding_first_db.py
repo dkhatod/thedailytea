@@ -1,4 +1,4 @@
-"""First paper creates its sources and curated compose job."""
+"""First edition creates its compose job from the paper's linked sources."""
 
 import uuid
 
@@ -9,12 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import DEFAULT_PAPER_NAME
 from tests.feeds import sign_up
-from tests.test_onboarding_db import EXPECTED_FEEDS, EXPECTED_STARTER_NAMES
 
 pytestmark = pytest.mark.slow
 
 
-async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
+async def test_first_edition_uses_only_the_linked_sources(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
@@ -22,12 +21,19 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         text("UPDATE users SET timezone = 'America/New_York' WHERE id = :u"), {"u": user_id}
     )
     await session.commit()
+    paper = (await api.put("/v1/onboarding/paper")).json()["profile_id"]
+    added = await api.post(
+        "/v1/sources/feed",
+        json={"url": "https://hnrss.org/frontpage", "profile_id": paper, "verify": False},
+    )
+    assert added.status_code == 201, added.text
 
-    response = await api.post("/v1/onboarding", json={"skip_setup": True})
+    response = await api.post("/v1/onboarding", json={})
 
     assert response.status_code == 202, response.text
     result = response.json()
     profile_id = uuid.UUID(result["profile_id"])
+    assert profile_id == uuid.UUID(paper)
     assert isinstance(result["job_id"], int)
 
     profile = (
@@ -42,8 +48,6 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     )
     assert profile["user_id"] == user_id
     assert profile["name"] == DEFAULT_PAPER_NAME
-    # The scheduler owns the slot from here on (TASK-U0003): the paper starts
-    # with its next one, not NULL.
     assert profile["next_compose_at"] is not None
     assert profile["schedule"] == {
         "schema": 1,
@@ -61,16 +65,9 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         {"p": profile_id, "u": user_id},
     )
     source_rows = list(sources.mappings())
-    assert {row["feed_url"] for row in source_rows} >= EXPECTED_FEEDS
-    assert {row["plugin_id"] for row in source_rows} >= {
-        "substack",
-        "youtube",
-        "google_news",
-        "rss",
-        "web_recipe",
-    }
-    assert len(source_rows) == len(EXPECTED_STARTER_NAMES)
-    assert all("substack" in row["tags"] for row in source_rows if row["plugin_id"] == "substack")
+    assert [row["feed_url"] for row in source_rows] == ["https://hnrss.org/frontpage"]
+    assert source_rows[0]["plugin_id"] == "rss"
+    assert source_rows[0]["tags"] == ["feed", "article"]
 
     job = (
         (

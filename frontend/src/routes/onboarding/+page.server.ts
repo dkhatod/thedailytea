@@ -1,8 +1,8 @@
 /**
- * Setup: the default paper, already made, with its starter sources followed.
- * The user adds or removes sources as they please (the shared source manager),
- * then builds the first edition. `GET /v1/onboarding/paper` prepares the paper
- * and is safe to open again; `POST /v1/onboarding` builds the edition.
+ * Setup: explicit ensure of the first paper, then the reader adds sources they
+ * choose and builds the first edition from what is linked. `PUT
+ * /v1/onboarding/paper` is idempotent and links nothing; `POST /v1/onboarding`
+ * builds the edition or returns a typed refusal when no source is linked.
  */
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
@@ -10,7 +10,7 @@ import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
 import { readerPath } from '../../lib/paper/routes';
 import { sceneFor } from '../../lib/onboarding/work';
-import type { PluginOut, Source, StarterSource } from '../../lib/paper/types';
+import type { PluginOut, Source, SourceCatalogItem, SourceCatalogOut } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
 interface SetupPaper {
@@ -37,7 +37,7 @@ const PROFILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 /** The page's data when there is no paper to show (an error, or progress). */
 const NO_PAPER = {
 	sources: [] as Source[],
-	catalog: [] as StarterSource[],
+	catalog: [] as SourceCatalogItem[],
 	plugins: [] as PluginOut[],
 	paper: null
 };
@@ -48,14 +48,17 @@ export const load: PageServerLoad = async (event) => {
 	const profileId = event.url.searchParams.get('profile');
 	const jobId = event.url.searchParams.get('job');
 	if (!profileId && !jobId) {
-		const paper = await apiFetch<SetupPaper>(event, '/v1/onboarding/paper');
+		const paper = await apiFetch<SetupPaper>(event, '/v1/onboarding/paper', { method: 'PUT' });
 		if (!paper.ok) {
 			if (paper.status === 401) redirect(303, '/login');
 			return { stage: 'error' as const, message: messageFor(paper.code), ...NO_PAPER };
 		}
 		const [sources, catalog, plugins] = await Promise.all([
 			apiFetch<Source[]>(event, `/v1/profiles/${paper.data.profile_id}/sources`),
-			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
+			apiFetch<SourceCatalogOut>(
+				event,
+				`/v1/source-catalog?paper_id=${encodeURIComponent(paper.data.profile_id)}`
+			),
 			apiFetch<PluginOut[]>(event, '/v1/plugins')
 		]);
 		if (!sources.ok) {
@@ -67,7 +70,7 @@ export const load: PageServerLoad = async (event) => {
 			paper: { id: paper.data.profile_id, name: paper.data.name },
 			sources: sources.data,
 			// Suggestions are a convenience: without them the field still takes a link.
-			catalog: catalog.ok ? catalog.data : [],
+			catalog: catalog.ok ? catalog.data.items : [],
 			// The configured-plugin cards; without them the field still works.
 			plugins: plugins.ok ? plugins.data : []
 		};
@@ -96,10 +99,6 @@ export const load: PageServerLoad = async (event) => {
 	const latest = editions.data.items?.[0];
 	if (job.data.status === 'succeeded') {
 		if (latest) {
-			// The paper is built. The preparing scene (root layout) is rendered from
-			// this data, so the first paint after the build is already the scene; it
-			// holds, then lifts into the reader. Without JavaScript the same payload
-			// is a still, ready sheet with a working link.
 			markDeliveryPending(event);
 			const target = readerPath(profileId, latest.number);
 			return {
@@ -127,7 +126,6 @@ export const load: PageServerLoad = async (event) => {
 		};
 	}
 	if (!['pending', 'running'].includes(job.data.status)) {
-		// A dead job is the retry page, not the scene.
 		return {
 			stage: 'progress' as const,
 			...NO_PAPER,
@@ -137,9 +135,6 @@ export const load: PageServerLoad = async (event) => {
 		};
 	}
 
-	// The pour follows the worker's own record: each source writes a run row as it
-	// starts and finishes, and this list reports the latest one. Without it the
-	// scene still runs, indeterminate rather than inventing counts.
 	const sources = await apiFetch<Source[]>(event, `/v1/profiles/${profileId}/sources`);
 
 	return {
@@ -156,21 +151,15 @@ export const actions: Actions = {
 	...sourceActions,
 
 	createPaper: async (event) => {
-		const form = await event.request.formData();
-		const selectedSources = form.getAll('selected_source').map(String);
-		const selection = form.has('selection_present')
-			? { shown: form.getAll('shown_source').map(String), selected: selectedSources }
-			: undefined;
 		const result = await apiFetch<OnboardingCreated>(event, '/v1/onboarding', {
 			method: 'POST',
-			body: { skip_setup: true, ...(selection ? { selection } : {}) }
+			body: {}
 		});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {
 				action: 'createPaper' as const,
-				message: messageFor(result.code),
-				selectedSources: selection ? selectedSources : undefined
+				message: messageFor(result.code)
 			});
 		}
 		redirect(

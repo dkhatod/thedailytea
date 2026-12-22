@@ -18,7 +18,6 @@ import {
 	feedHost,
 	findStarter,
 	groupSources,
-	isAdded,
 	lastSuccessText,
 	lastSuccessOf,
 	parseTags,
@@ -265,18 +264,21 @@ describe('feed host', () => {
 describe('finding a catalog entry', () => {
 	const catalog = [
 		{
-			alias: 'platformer',
+			id: 'platformer',
 			name: 'Platformer',
-			genre: 'technology',
 			description: 'Technology.',
-			feed_url: 'https://platformer.news/feed',
-			plugin_id: 'substack'
+			topic: 'technology',
+			url: 'https://platformer.news',
+			plugin_id: 'substack',
+			type_label: 'Substack',
+			added_to_paper: false,
+			source_id: null
 		}
 	];
 
-	it('matches by name or alias, ignoring case and spaces', () => {
+	it('matches by name or id, ignoring case and spaces', () => {
 		expect(findStarter(catalog, ' platformer ')?.name).toBe('Platformer');
-		expect(findStarter(catalog, 'PLATFORMER')?.alias).toBe('platformer');
+		expect(findStarter(catalog, 'PLATFORMER')?.id).toBe('platformer');
 	});
 
 	it('does not match a partial name or an empty entry', () => {
@@ -358,25 +360,6 @@ describe('containers by platform', () => {
 
 	it('keeps Substack a tag, whatever plugin the source came from', () => {
 		expect(groupOf(src({ tags: ['substack'] })).key).toBe('substack');
-	});
-});
-
-describe('which catalog entries are already followed', () => {
-	const entry = {
-		alias: 'platformer',
-		name: 'Platformer',
-		genre: 'technology',
-		description: 'x.',
-		feed_url: 'https://platformer.news/feed',
-			plugin_id: 'substack'
-	};
-
-	it('matches by feed address or by name', () => {
-		expect(isAdded(entry, [src({ feed_url: 'https://platformer.news/feed' })])).toBe(true);
-		expect(isAdded(entry, [src({ name: 'platformer', feed_url: 'https://other.example/f' })])).toBe(
-			true
-		);
-		expect(isAdded(entry, [src({})])).toBe(false);
 	});
 });
 

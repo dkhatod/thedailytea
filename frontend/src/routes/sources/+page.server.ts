@@ -25,7 +25,7 @@ import {
   type PluginOut,
   type Connection,
   type ProviderStatus,
-  type StarterSource,
+  type SourceCatalogOut,
 } from "../../lib/paper/types";
 import {
   directUpdateFromForm,
@@ -129,7 +129,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
     pageLimitFailures,
   ] = await Promise.all([
     apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
-    apiFetch<StarterSource[]>(event, "/v1/onboarding/catalog"),
+    apiFetch<SourceCatalogOut>(event, `/v1/source-catalog?paper_id=${encodeURIComponent(paper.id)}`),
     apiFetch<PluginOut[]>(event, "/v1/plugins"),
     apiFetch<ProviderStatus[]>(event, "/v1/connections/providers"),
     apiFetch<Connection[]>(event, "/v1/connections"),
@@ -153,7 +153,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
     // one spelling instead of growing a second vocabulary.
     tags: tagsOf(sources.ok ? sources.data : []),
     // Suggestions are a convenience: without them the field still takes a link.
-    catalog: catalog.ok ? catalog.data : [],
+    catalog: catalog.ok && Array.isArray(catalog.data.items) ? catalog.data.items : [],
     // The setup card opens on one; like the catalog, it is a convenience.
     plugins: plugins.ok ? plugins.data : [],
     // Connected accounts: null means "could not be read", which the card says

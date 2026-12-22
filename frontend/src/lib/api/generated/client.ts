@@ -894,7 +894,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/onboarding/catalog": {
+    "/v1/source-catalog": {
         parameters: {
             query?: never;
             header?: never;
@@ -902,12 +902,32 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Onboarding Catalog
-         * @description The starter catalog: suggestions for the add field, not a requirement.
+         * Get Source Catalog
+         * @description Suggestions for explicit adds; metadata only, never content or follow config.
          */
-        get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
+        get: operations["get_source_catalog_v1_source_catalog_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/source-catalog/{suggestion_id}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Suggestion Add
+         * @description Add one suggestion to the reader's paper through normal source validation.
+         */
+        post: operations["post_suggestion_add_v1_source_catalog__suggestion_id__add_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -921,16 +941,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
         /**
-         * Get Onboarding Paper
-         * @description The paper setup works on, with the starter sources already followed.
-         *
-         *     Idempotent: the first call creates it, later calls return the same paper
-         *     and never re-add a source the user removed. It builds no edition; that is
-         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+         * Put Onboarding Paper
+         * @description Explicit idempotent ensure of the first paper; never touches sources.
          */
-        get: operations["get_onboarding_paper_v1_onboarding_paper_get"];
-        put?: never;
+        put: operations["put_onboarding_paper_v1_onboarding_paper_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -947,7 +963,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Onboarding */
+        /**
+         * Post Onboarding
+         * @description Build the first edition from the sources already linked to the paper.
+         */
         post: operations["post_onboarding_v1_onboarding_post"];
         delete?: never;
         options?: never;
@@ -2729,14 +2748,7 @@ export interface components {
             name: string;
         };
         /** OnboardingRequest */
-        OnboardingRequest: {
-            /**
-             * Skip Setup
-             * @constant
-             */
-            skip_setup: true;
-            selection?: components["schemas"]["OnboardingSelection"] | null;
-        };
+        OnboardingRequest: Record<string, never>;
         /** OnboardingResponse */
         OnboardingResponse: {
             /**
@@ -2746,13 +2758,6 @@ export interface components {
             profile_id: string;
             /** Job Id */
             job_id: number;
-        };
-        /** OnboardingSelection */
-        OnboardingSelection: {
-            /** Shown */
-            shown: string[];
-            /** Selected */
-            selected: string[];
         };
         /** @enum {string} */
         PageRole: "cover" | "contents" | "body" | "closing" | "back-cover" | "colophon";
@@ -3428,6 +3433,32 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
+        /** SourceCatalogItem */
+        SourceCatalogItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Topic */
+            topic: string | null;
+            /** Url */
+            url: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Type Label */
+            type_label: string;
+            /** Added To Paper */
+            added_to_paper: boolean;
+            /** Source Id */
+            source_id: string | null;
+        };
+        /** SourceCatalogOut */
+        SourceCatalogOut: {
+            /** Items */
+            items: components["schemas"]["SourceCatalogItem"][];
+        };
         /** SourceOut */
         SourceOut: {
             /**
@@ -3512,28 +3543,6 @@ export interface components {
             /** Authorize Url */
             authorize_url: string;
         };
-        /** StarterSourceResponse */
-        StarterSourceResponse: {
-            /** Alias */
-            alias: string;
-            /** Name */
-            name: string;
-            /** Genre */
-            genre: string;
-            /** Description */
-            description: string;
-            /** Feed Url */
-            feed_url: string;
-            /**
-             * Plugin Id
-             * @default substack
-             */
-            plugin_id: string;
-            /** Config */
-            config?: {
-                [key: string]: unknown;
-            } | null;
-        };
         /**
          * StatusReason
          * @description A structured reason (docs/composition-engine.md); the UI owns the sentence.
@@ -3547,6 +3556,18 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** SuggestionAddRequest */
+        SuggestionAddRequest: {
+            /** Profile Id */
+            profile_id?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
         };
         /** TodayCounts */
         TodayCounts: {
@@ -6606,9 +6627,11 @@ export interface operations {
             };
         };
     };
-    get_onboarding_catalog_v1_onboarding_catalog_get: {
+    get_source_catalog_v1_source_catalog_get: {
         parameters: {
-            query?: never;
+            query?: {
+                paper_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -6623,7 +6646,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StarterSourceResponse"][];
+                    "application/json": components["schemas"]["SourceCatalogOut"];
                 };
             };
             /** @description Validation Error */
@@ -6654,7 +6677,61 @@ export interface operations {
             };
         };
     };
-    get_onboarding_paper_v1_onboarding_paper_get: {
+    post_suggestion_add_v1_source_catalog__suggestion_id__add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_onboarding_paper_v1_onboarding_paper_put: {
         parameters: {
             query?: never;
             header?: never;

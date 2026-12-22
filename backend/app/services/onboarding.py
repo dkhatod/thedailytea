@@ -12,39 +12,26 @@ from app.core.job_keys import dedupe_key
 from app.services.clock import resolve_now
 from app.services.job_lifecycle import JobState, active_states
 from app.services.jobs import COMPOSE, enqueue_compose
-from app.services.onboarding_prepare import prepare_first_paper as prepare_first_paper
+from app.services.onboarding_prepare import ensure_first_paper as ensure_first_paper
 from app.services.onboarding_result import OnboardingResult
-from app.services.onboarding_setup import apply_initial_source_selection
+from app.services.onboarding_setup import require_linked_source
 
 
 async def create_first_paper(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    selection: tuple[set[uuid.UUID], set[uuid.UUID]] | None = None,
     now: datetime | None = None,
 ) -> OnboardingResult:
-    """Build the first edition of the onboarding paper; the route owns the commit.
+    """Build the first edition of the onboarding paper from its linked sources.
 
-    Prepares the paper first (a no-op when setup already did), so this works
-    from a bare account too. An active or successful onboarding compose is
-    reused; a failed job can be retried with a new job.
+    Ensures the paper, refuses before any state change when the paper follows
+    no source, then queues or reuses the onboarding compose job and marks the
+    account onboarded. The route owns the commit.
     """
     captured = resolve_now(now)
-    profile = await prepare_first_paper(session, user_id=user_id, now=captured)
-    if selection is not None:
-        onboarded = await session.scalar(
-            text("SELECT onboarded_at FROM users WHERE id = :u"), {"u": user_id}
-        )
-        if onboarded is None:
-            await apply_initial_source_selection(
-                session,
-                user_id=user_id,
-                profile_id=profile.id,
-                shown=selection[0],
-                selected=selection[1],
-            )
-
+    profile = await ensure_first_paper(session, user_id=user_id, now=captured)
+    await require_linked_source(session, user_id=user_id, profile_id=profile.id)
     job = await session.execute(
         text(
             "SELECT id, state FROM jobs WHERE user_id = :u AND dedupe_key = :key"

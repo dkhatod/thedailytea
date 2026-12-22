@@ -186,14 +186,11 @@ const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
 // The onboarding first-paper flow: a starter catalog, one job to create, and
 // jobs to poll. Job 1 stays `running` for two polls before it succeeds, so the
 // preparing scene's pour is on screen; job 2 succeeds at once; job 3 fails.
-const ONBOARDING_CATALOG = [
-	{ alias: 'the-verge', name: 'The Verge', genre: 'technology', feed_url: 'https://www.theverge.com/rss/index.xml' },
-	{ alias: 'wired', name: 'Wired', genre: 'technology', feed_url: 'https://www.wired.com/feed/rss' },
-	{ alias: 'nautil-us', name: 'Nautilus', genre: 'science', feed_url: 'https://nautil.us/rss' },
-	{ alias: 'stratechery', name: 'Stratechery', genre: 'business', feed_url: 'https://stratechery.com/feed/' },
-	{ alias: 'hacker-news', name: 'Hacker News', genre: 'technology', feed_url: 'https://hnrss.org/frontpage' },
-	{ alias: 'ft-technology', name: 'FT Technology', genre: 'business', feed_url: 'https://www.ft.com/rss/technology' }
+const SOURCE_CATALOG = [
+	{ id: 'platformer', name: 'Platformer', description: 'Technology and the platforms that shape it.', topic: 'technology', url: 'https://platformer.news', plugin_id: 'substack', type_label: 'Substack', added_to_paper: false, source_id: null },
+	{ id: 'doomberg', name: 'Doomberg', description: 'Energy, markets and geopolitics, explained plainly.', topic: 'finance', url: 'https://newsletter.doomberg.com', plugin_id: 'substack', type_label: 'Substack', added_to_paper: false, source_id: null }
 ];
+const addedSuggestions = new Map();
 const ONBOARDING_JOB = 7;
 /** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
 let generatedJobId = 500;
@@ -932,6 +929,7 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/__reset' && req.method === 'POST') {
 		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
 		reads.length = 0;
+		addedSuggestions.clear();
 		// The onboarding job counter is per session, and only the caller's counts
 		// are cleared: a spec that resets its own fixtures mid-run must not stall
 		// another spec's reveal, which is still polling the same job id.
@@ -1309,13 +1307,44 @@ const server = http.createServer(async (req, res) => {
 	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		[
 			...Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })),
+			...[addedSuggestions.values()].map((source) => ({ id: source.source_id, alias: source.alias, name: source.name, plugin_id: source.plugin_id, health: 'unknown', tags: [source.plugin_id], channels: [] })),
 			// Sources a connected Spotify account added in this session (ADR-0118).
 			...(anySources[1] === PROFILE ? connectionsFor(req).sources : [])
 		]);
-	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
-		{ alias: 'platformer', name: 'Platformer', plugin_id: 'substack', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
-		{ alias: 'doomberg', name: 'Doomberg', plugin_id: 'substack', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
-	]);
+	if (url.pathname === '/v1/source-catalog' && req.method === 'GET') {
+		return send(res, 200, {
+			items: SOURCE_CATALOG.map((entry) => {
+				const added = addedSuggestions.get(entry.id);
+				return { ...entry, added_to_paper: Boolean(added), source_id: added?.source_id ?? null };
+			})
+		});
+	}
+	const suggestionAdd = url.pathname.match(/^\/v1\/source-catalog\/([^/]+)\/add$/);
+	if (suggestionAdd && req.method === 'POST') {
+		await readJson(req);
+		const entry = SOURCE_CATALOG.find((one) => one.id === suggestionAdd[1]);
+		if (!entry) return send(res, 404, { code: 'not_found' });
+		const existing = addedSuggestions.get(entry.id);
+		if (!existing) {
+			addedSuggestions.set(entry.id, {
+				...entry,
+				source_id: '70000000-0000-4000-8000-00000000000' + (addedSuggestions.size + 1),
+				alias: entry.id,
+				profile_id: PROFILE
+			});
+		}
+		const source = addedSuggestions.get(entry.id);
+		return send(res, 201, {
+			source_id: source.source_id,
+			profile_id: PROFILE,
+			alias: source.id,
+			name: source.name,
+			feed_url: null,
+			created: !existing,
+			already_following: Boolean(existing),
+			checked: false
+		});
+	}
 	// --- the recipe box: one page, read once, asked many times (ADR-0069) ---
 	if (url.pathname === '/v1/recipes' && req.method === 'GET') return send(res, 200, RECIPES);
 	if (url.pathname === '/v1/recipes/inspect' && req.method === 'POST') {
@@ -1874,16 +1903,13 @@ const server = http.createServer(async (req, res) => {
 		const served = detail[1] === CURATED_ID && sessionOf(req) === PINNED_SESSION ? pinnedCuratedDetail() : found;
 		return send(res, 200, served);
 	}
-	if (url.pathname === '/v1/onboarding/catalog' && req.method === 'GET') {
-		return send(res, 200, ONBOARDING_CATALOG);
-	}
-	if (url.pathname === '/v1/onboarding/paper' && req.method === 'GET') {
-		// The setup page's first load: the paper already exists, with starters.
+	if (url.pathname === '/v1/onboarding/paper' && req.method === 'PUT') {
 		return send(res, 200, { profile_id: PROFILE, name: 'The Daily Tea' });
 	}
 	if (url.pathname === '/v1/onboarding' && req.method === 'POST') {
 		await readJson(req);
-		return send(res, 201, { profile_id: PROFILE, job_id: ONBOARDING_JOB });
+		if (addedSuggestions.size === 0) return send(res, 422, { code: 'onboarding_sources_required' });
+		return send(res, 202, { profile_id: PROFILE, job_id: ONBOARDING_JOB });
 	}
 	const job = url.pathname.match(/^\/v1\/jobs\/(\d+)$/);
 	if (job && req.method === 'GET') {

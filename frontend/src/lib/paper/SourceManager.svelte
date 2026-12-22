@@ -12,14 +12,14 @@
 		feedHost,
 		fetchFormat,
 		groupSources,
-		isAdded,
 		lastSuccessText,
 		seedTagFor,
 		setupPlugins,
 		statusLabel,
-		type ActionResultLike
+		type ActionResultLike,
+		visibleCatalog
 	} from './sources';
-	import type { Connection, PluginOut, ProviderStatus, Source, StarterSource } from './types';
+	import type { Connection, PluginOut, ProviderStatus, Source, SourceCatalogItem } from './types';
 	import { copyFor } from './pluginCopy';
 
 	/**
@@ -33,6 +33,7 @@
 	let {
 		sources,
 		catalog,
+		showAllSuggestions = false,
 		plugins = [],
 		providers,
 		connections,
@@ -47,7 +48,9 @@
 		onsettinghoverleave
 	}: {
 		sources: Source[];
-		catalog: StarterSource[];
+		catalog: SourceCatalogItem[];
+		/** Onboarding shows every suggestion before the first paper exists. */
+		showAllSuggestions?: boolean;
 		/** The loaded plugins: each gets its own platform and setup card. */
 		plugins?: PluginOut[];
 		/** Which outside accounts the instance has set up. Omit where they were not loaded. */
@@ -116,7 +119,7 @@
 	 * server-side from `?setup=<plugin>`, so a plugin source is still addable
 	 * without JS.
 	 */
-	const shown = $derived(platform ?? 'substack');
+	const shown = $derived(platform ?? (showAllSuggestions ? 'all' : 'substack'));
 
 	const result = $derived(asSourceResult(form));
 
@@ -170,13 +173,7 @@
 			})
 		}))
 	);
-	const cards = $derived(
-		catalog.filter((entry) => {
-			const q = browseQuery.trim().toLowerCase();
-			const text = `${entry.name} ${entry.genre} ${entry.description}`.toLowerCase();
-			return (shown !== 'substack' || entry.plugin_id === 'substack') && (!q || text.includes(q)) && (!onlyAdded || isAdded(entry, sources));
-		})
-	);
+	const cards = $derived(visibleCatalog(catalog, shown, browseQuery, onlyAdded));
 </script>
 
 <section class="sm" aria-labelledby="sources">
@@ -274,7 +271,7 @@
 							<h3>{platformLabel}</h3>
 						</div>
 					{/if}
-					{#if shown === 'substack'}
+					{#if shown === 'substack' || shown === 'all'}
 						<div class="browse-bar">
 							{#if mounted}
 								<input
@@ -296,30 +293,31 @@
 							</p>
 						</div>
 						<ul class="cards">
-							{#each cards as entry (entry.alias)}
-								{@const have = isAdded(entry, sources)}
+							{#each cards as entry (entry.id)}
+								{@const have = entry.added_to_paper}
 								<li class="card">
 									<form
 										method="POST"
-										action={`${actionPath}?/addSource`}
+										action={`${actionPath}?/addSuggestion`}
 										use:enhance={() => {
-											addingCard = entry.name;
+											addingCard = entry.id;
 											return async ({ update }) => {
 												await update({ reset: false });
 												addingCard = null;
 											};
 										}}
 									>
+										<input type="hidden" name="suggestion_id" value={entry.id} />
 										<input type="hidden" name="source" value={entry.name} />
 										<div class="card-top">
 											<strong class="card-name">{entry.name}</strong>
 											{#if have}<span class="badge">Added</span>{/if}
 										</div>
-										<span class="genre">{entry.genre}</span>
-										<span class="host" title={feedHost(entry.feed_url)}>{feedHost(entry.feed_url)}</span>
+										<span class="genre">{entry.topic ?? entry.type_label}</span>
+										<span class="host" title={entry.url}>{feedHost(entry.url)}</span>
 										<p class="desc">{entry.description}</p>
-										<button class="card-add" disabled={have || addingCard === entry.name}>
-											{have ? 'Added' : addingCard === entry.name ? 'Adding…' : 'Add'}
+										<button class="card-add" disabled={have || addingCard === entry.id}>
+											{have ? 'Added' : addingCard === entry.id ? 'Adding…' : 'Add'}
 										</button>
 									</form>
 								</li>

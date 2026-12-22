@@ -74,12 +74,12 @@ test.describe('first paper reveal', () => {
 
 	test('the whole journey: build the paper, watch the pour, land in the reader @smoke', async ({ page }) => {
 
-		// The setup page offers its starter sources and one build button (the
-		// source manager rewrote this step on main; the reveal below is this
-		// branch's).
+		// The setup page offers suggested sources to add explicitly and one build button.
 		await page.goto('/onboarding');
 		await expect(page.locator('.mastbar')).toHaveCount(0);
-		await expect(page.getByText('a starter mix of sources')).toBeVisible();
+		await expect(page.getByText('Add only the suggested or custom sources you want')).toBeVisible();
+		await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+		await expect(page.getByRole('status')).toContainText('Following');
 		await page.getByRole('button', { name: 'Create my paper' }).click();
 
 		// The build redirects mid-flow, so the scene comes up while the job runs.
