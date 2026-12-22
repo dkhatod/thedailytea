@@ -46,7 +46,7 @@ ALLOWED_BLOCKING = frozenset(
             "Install frontend tree (verify-changed's whole-suite fallback)",
         ),
         ("verify", "backend", "Install ripgrep"),
-        ("verify", "backend", "Install Chromium (verify-changed's tests-fe fallback)"),
+        ("verify", "backend", "Install Chromium and WebKit (verify-changed's tests-fe fallback)"),
         ("verify", "backend", "Create disposable test database"),
         ("verify", "backend", "Apply migrations to the disposable test database"),
         ("verify", "frontend", "Install"),

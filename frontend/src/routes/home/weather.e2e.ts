@@ -1,6 +1,6 @@
 import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
-import { CITY, EDITION, LATEST, LOCATION_KEY, UNIT_KEY, PARIS, backdropCases, delayedForecast, expectTheme, iconPaths, mockWeather, mockWeatherPrefs, openWeather, selectCity, skipEntrance } from './homepage-support';
+import { CITY, EDITION, LATEST, LOCATION_KEY, UNIT_KEY, PAPER_ID, PARIS, backdropCases, delayedForecast, expectTheme, iconPaths, mockDayAppearance, mockWeather, mockWeatherPrefs, openWeather, selectCity, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
@@ -906,7 +906,7 @@ test("temperature preference persists through reload and navigation independentl
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "My Sources", exact: true })
     .click();
-  await expect(page).toHaveURL("/sources");
+  await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await page.goBack();
   await expect(page).toHaveURL("/home");
   await openWeather(page);
@@ -938,6 +938,7 @@ for (const weather of backdropCases) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await mockWeatherPrefs(page, { location: PARIS, unit: 'F' });
+    await mockDayAppearance(page);
     await page.route("https://api.open-meteo.com/**", (route) =>
       route.fulfill({
         json: {
@@ -951,6 +952,7 @@ for (const weather of backdropCases) {
       }),
     );
     await page.goto("/home");
+    await expect(page.locator("body")).toHaveAttribute("data-time", "day");
     await expectTheme(page, weather.theme);
     const backdrop = page.locator(".backdrop");
     const newsstand = page.locator(".newsstand");

@@ -106,7 +106,7 @@
 	.slip { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 6px; padding: 22px 22px 20px; background: color-mix(in srgb, var(--paper) 94%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent); color: var(--ink); font: 400 14px/1.45 'Source Serif 4', Georgia, serif; backdrop-filter: blur(3px); animation: slip-in 220ms cubic-bezier(0.23, 1, 0.32, 1); }
 	@keyframes slip-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
 	.slip::before { content: ''; position: absolute; inset: 3px; border: 0.5px solid color-mix(in srgb, var(--ink) 30%, transparent); pointer-events: none; }
-	h2 { font: italic 400 24px/1.15 'Playfair Display', Georgia, serif; margin: 2px 26px 6px 0; }
+	h2 { font: italic 400 24px/1.15 'TDT Playfair', Georgia, serif; margin: 2px 26px 6px 0; }
 	h3 { font: 600 12.5px/1 'Inter', system-ui, sans-serif; margin: 20px 0 8px; color: color-mix(in srgb, var(--ink) 70%, transparent); letter-spacing: 0.01em; }
 	.lede { margin: 0 0 12px; color: color-mix(in srgb, var(--ink) 78%, transparent); font-style: italic; }
 	dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 0; }

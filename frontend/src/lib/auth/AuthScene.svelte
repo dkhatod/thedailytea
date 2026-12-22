@@ -316,7 +316,7 @@
 		--tea: #8e5f2e;
 		--coffee: #3e2413;
 		--serif: 'Source Serif 4', Georgia, serif;
-		--display: 'Playfair Display', Georgia, serif;
+		--display: 'TDT Playfair', Georgia, serif;
 		--ui: 'Inter', system-ui, sans-serif;
 		--radius: 14px;
 		--paper-tex: url('/textures/newspaper.jpg');

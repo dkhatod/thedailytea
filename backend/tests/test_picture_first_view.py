@@ -35,12 +35,13 @@ def png(width: int = 1000, height: int = 750) -> bytes:
 
 
 @pytest.fixture(autouse=True)
-def picture_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _isolated_picture_stores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Per-test picture stores keep stored bytes and derived images out of other cases."""
     monkeypatch.setenv("PICTURE_CACHE_DIR", str(tmp_path / "pictures"))
     monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path / "derived"))
 
 
-async def auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
+async def auth(api: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
     raw, digest = tokens.new_session_token()
     from datetime import UTC, datetime, timedelta
 
@@ -52,7 +53,7 @@ async def auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.U
         {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
     )
     await session.commit()
-    client.cookies.set(COOKIE, raw)
+    api.cookies.set(COOKIE, raw)
 
 
 async def measured_item(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:

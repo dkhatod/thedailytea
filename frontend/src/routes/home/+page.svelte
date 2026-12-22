@@ -4,7 +4,6 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 		import { greeting, todayCounts } from './summary';
 	import { readEditionView, VIEW_STORAGE_PREFIX } from '../../lib/paper/editionViews';
-	// Playfair Display is declared in src/lib/fonts/fonts.css (subset).
 	import { homeWeather } from '../../lib/weather/context';
 
 	import { readerPath } from '../../lib/paper/routes';
@@ -147,7 +146,7 @@
 	h1, h3, p { margin: 0; }
 
 	.editions-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 18px; }
-		.greeting { font: 600 clamp(24px, 4vw, 36px)/1.2 'Playfair Display', Georgia, serif; }
+		.greeting { font: 600 clamp(24px, 4vw, 36px)/1.2 'TDT Playfair', Georgia, serif; }
 		.seg { flex-shrink: 0; }
 	.seg { display: inline-flex; background: #ffffff88; border: 1px solid var(--home-line); border-radius: 10px; padding: 3px; }
 	.seg button { cursor: pointer; border: 0; background: none; padding: 9px 14px; border-radius: 7px; font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; }
@@ -163,12 +162,12 @@
 	.c-foot a { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 	.stamp { position: absolute; top: -10px; right: 12px; rotate: 4deg; padding: 3px 7px; border: 1px solid #a4472d; color: #a4472d; background: var(--home-sheet); font: 700 9px system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; }
 	.c-top, .c-foot { display: flex; justify-content: space-between; gap: 8px; font: 600 8px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--home-soft); }
-	.c-name { font: 800 30px/1.05 'Playfair Display', Georgia, serif; text-align: center; margin: 12px 0 9px; overflow-wrap: anywhere; }
+	.c-name { font: 800 30px/1.05 'TDT Playfair', Georgia, serif; text-align: center; margin: 12px 0 9px; overflow-wrap: anywhere; }
 	.c-rule { border-top: 3px double var(--home-ink); border-bottom: 1px solid #a4472d; height: 6px; margin-bottom: 10px; }
 	.c-img { min-height: 110px; position: relative; display: grid; place-content: center; text-align: center; border: 1px solid var(--home-line); background: radial-gradient(#a4472d66 1.4px, transparent 1.6px) 0 0/8px 8px, #eee1d4; color: #7f3925; margin-bottom: 12px; }
 	.c-img .cup { font-size: 52px; line-height: 1; background: #eee1d4; }
 	.c-img span { font: 700 8px system-ui, sans-serif; letter-spacing: .24em; background: #eee1d4; padding: 4px; }
-	.c-head { font: 600 21px/1.2 'Playfair Display', Georgia, serif; margin-bottom: 6px; }
+	.c-head { font: 600 21px/1.2 'TDT Playfair', Georgia, serif; margin-bottom: 6px; }
 	.c-dek { font-size: 12px; line-height: 1.5; color: var(--home-soft); }
 	.print-lines { margin: 12px 0; min-height: 20px; background: repeating-linear-gradient(transparent 0 4px, #5c4a3d22 4px 5px); }
 	.c-foot { margin-top: auto; border-top: 1px solid var(--home-line); padding-top: 10px; font-size: 9px; }
@@ -177,7 +176,7 @@
 	.hero-side { padding: 20px 0; }
 	.teacup { color: #a9825a; margin-bottom: 18px; }
 	.kicker { font: 600 10px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .2em; color: var(--home-muted); }
-	.hero-side h3 { font: 600 32px/1.2 'Playfair Display', Georgia, serif; margin: 8px 0 20px; overflow-wrap: anywhere; }
+	.hero-side h3 { font: 600 32px/1.2 'TDT Playfair', Georgia, serif; margin: 8px 0 20px; overflow-wrap: anywhere; }
 	dl { margin: 0 0 24px; }
 	dl div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--home-line); padding: 10px 0; }
 	dt { font-style: italic; color: var(--home-soft); } dd { margin: 0; }
@@ -209,8 +208,8 @@
 	.list { max-width: 880px; margin: 30px auto; }
 	.row { display: grid; grid-template-columns: 54px 1fr auto auto; align-items: center; gap: 18px; padding: 16px; border: 1px solid var(--home-line); border-left: 5px solid #a4472d; background: #fbf9f4cc; text-decoration: none; }
 	.row:hover { background: var(--home-sheet); }
-	.sw { display: grid; place-items: center; width: 54px; height: 64px; border: 1px solid var(--home-line); box-shadow: 2px 2px var(--home-line); font: 800 28px 'Playfair Display', Georgia, serif; color: #a4472d; }
-	.row h3 { font: 600 23px 'Playfair Display', Georgia, serif; overflow-wrap: anywhere; }
+	.sw { display: grid; place-items: center; width: 54px; height: 64px; border: 1px solid var(--home-line); box-shadow: 2px 2px var(--home-line); font: 800 28px 'TDT Playfair', Georgia, serif; color: #a4472d; }
+	.row h3 { font: 600 23px 'TDT Playfair', Georgia, serif; overflow-wrap: anywhere; }
 	.r-tag { display: block; font-style: italic; font-size: 14px; color: var(--home-soft); }
 	.r-src { display: block; font: 11px system-ui, sans-serif; margin-top: 6px; color: var(--home-muted); }
 	.chip, .r-go { font: 600 10px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; }
@@ -219,14 +218,14 @@
 	.stamp.is-read, .chip.is-read { color: #47664e; border-color: #7f9683; }
 	.reading-status.is-read { color: #47664e; }
 	.paper-status { max-width: 900px; margin: 18px auto 6px; border: 1px solid #a4472d; border-left-width: 5px; background: #fbf9f4e6; padding: 16px 20px; }
-	.paper-status h2 { margin: 0; font: 600 22px/1.25 'Playfair Display', Georgia, serif; }
+	.paper-status h2 { margin: 0; font: 600 22px/1.25 'TDT Playfair', Georgia, serif; }
 	.paper-status p { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--home-soft); }
 	.paper-status a { display: inline-block; margin-top: 10px; font: 600 12px system-ui, sans-serif; letter-spacing: .06em; text-underline-offset: 5px; color: inherit; }
 	.late-note { margin: -12px 0 20px; font-size: 13px; font-style: italic; color: #8a3926; }
 	.r-src.late-note { margin: 4px 0 0; }
 	.empty { max-width: 580px; margin: 30px auto; border: 2px dashed #a9825a; padding: 36px 24px; text-align: center; background: #fbf9f499; }
 	.empty svg { margin: 0 auto 20px; color: #a9825a; }
-	.empty h3 { font: 600 30px 'Playfair Display', Georgia, serif; }
+	.empty h3 { font: 600 30px 'TDT Playfair', Georgia, serif; }
 	.empty p { font-size: 17px; font-style: italic; color: var(--home-soft); line-height: 1.5; margin: 12px 0 24px; }
 	.btn { display: inline-block; background: #3f2417; color: #f6f2ea; border-radius: 5px; padding: 14px 20px; font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .13em; text-decoration: none; }
 	.colophon { text-align: center; margin: 45px auto 0; color: var(--home-muted); font-style: italic; font-size: 15px; }
