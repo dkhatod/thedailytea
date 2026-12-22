@@ -17,7 +17,9 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
 - **Test visibility is a product tool.** `tools/test_visibility/` and `tools/observe` own the observer
   and lake; `pyproject.toml` `[tool.tdt.visibility]` holds `path_roots`, `scan_roots` and
   `data_edges`, and `[tool.tdt.seam_checks]` holds seam commands. Missing or malformed config
-  refuses exit 2; other harness settings remain in `harness/harness.toml`.
+  refuses exit 2: the product reader raises `tools/test_visibility/config.py::ConfigError`, and
+  the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file,
+  absent table, or invalid TOML. Other harness settings remain in `harness/harness.toml`.
 
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses

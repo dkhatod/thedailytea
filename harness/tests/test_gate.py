@@ -75,7 +75,7 @@ def harness_repo(tmp_path: Path) -> Path:
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     shutil.copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
-    (tmp_path / "README.md").write_text("fixture\n")
+    _set_seam_checks(tmp_path, {})
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "base")

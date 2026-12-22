@@ -367,7 +367,7 @@ jobs:
             echo "::warning title=nightly lake::No accumulated lake to prune; skipping."
             exit 0
           fi
-          PYTHONPATH=harness/bin uv run python -c "
+          PYTHONPATH=. uv run python -c "
           from tools.test_visibility.lake import connect, prune_lake
           conn = connect()
           try:
@@ -476,7 +476,7 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          PYTHONPATH=harness/bin uv run python -c "
+          PYTHONPATH=. uv run python -c "
           try:
               from tools.test_visibility.lake import connect
               from tools.test_visibility.selector import compute_escapes

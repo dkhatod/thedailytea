@@ -191,7 +191,8 @@ checks **only pending work**. CI supplies the PR base or previous main commit.
 If the base is unavailable, fetch the correct history; don't substitute HEAD.
 
 Matching documentation rules print once each, including for paths without
-an automated test. Changed boundaries select executable checks from [harness.toml](harness.toml).
+an automated test. Changed boundaries select executable checks from `[tool.tdt.seam_checks]`
+in [`pyproject.toml`](../pyproject.toml).
 Run only trusted checkouts: the checks and `corpus run` execute repository
 commands. Inspect a scenario first with `corpus show <id>`. A passing check
 establishes only that contract, not review of the entire change. For example,

@@ -33,6 +33,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.test_visibility.home import shared_checkout as _shared_checkout  # noqa: E402
 
 #: The override a caller may set instead of relying on the resolution (a scratch sweep, a test).
 ENV = "TDTOBS_EVIDENCE"
@@ -49,12 +53,7 @@ def shared_checkout(root: Path | None = None) -> Path:
     once in `<git-dir>/tea-shared-checkout`, beside `tea-lanes`. One owner, so `make evidence`
     and a run's `run_root()` can never point at two different checkouts.
     """
-    sys.path.insert(0, str(ROOT / "harness" / "bin"))
-    from tools.test_visibility.home import (
-        shared_checkout as owner,  # pyrefly: ignore[missing-import]
-    )
-
-    return owner(root if root is not None else ROOT)
+    return _shared_checkout(root if root is not None else ROOT)
 
 
 def evidence_root() -> Path:

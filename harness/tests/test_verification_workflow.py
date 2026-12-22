@@ -453,7 +453,7 @@ def test_nightly_coverage_computes_selector_escapes_after_upload_warn_only() -> 
     step = _step_block(section, ESCAPES_STEP)
     assert "if: always()" in step
     assert "continue-on-error: true" in step
-    assert "PYTHONPATH=harness/bin" in step
+    assert "PYTHONPATH=." in step
     assert "compute_escapes" in step
     assert "selection_runs" in step
     assert "escapes: escaped=" in step
