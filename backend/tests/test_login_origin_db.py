@@ -20,6 +20,7 @@ async def test_origin_is_enforced_outside_development(
 ) -> None:
     name = "t" + uuid.uuid4().hex[:12]
     uid = await make_user(session, username=name, password=TEST_PASSWORD)
+    await session.commit()
     cleanup.append(uid)
     app = create_app(app_settings(environment="test", allowed_origins="https://tea.example.com"))
     try:
