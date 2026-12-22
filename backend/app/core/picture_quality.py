@@ -38,7 +38,6 @@ import hashlib
 import math
 from collections import Counter
 from dataclasses import dataclass
-from io import BytesIO
 
 from .picture_frame import _bands
 from .picture_text import text_boxes
@@ -200,14 +199,14 @@ class Quality:
 
 def measure(body: bytes) -> Quality | None:
     """The picture's measurements, or `None` for bytes that are not a picture Pillow reads."""
-    from PIL import Image, UnidentifiedImageError
+    from .image_decode import ImageDecodeError, decode_image
 
     try:
-        with Image.open(BytesIO(body)) as opened:
+        with decode_image(body) as opened:
             animated = int(getattr(opened, "n_frames", 1) or 1) > 1
             opened.load()
             image = opened.convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+    except ImageDecodeError:
         return None
     width, height = image.size
     if width <= 0 or height <= 0:
