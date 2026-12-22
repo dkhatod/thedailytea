@@ -29,7 +29,7 @@ from compose_bench_summary import POOL_MAGIC, Refusal  # pyrefly: ignore[missing
 #: `Final` keeps it a literal string, which is what psycopg's typed `execute` requires.
 USER_SELECT: Final = (
     "select id, timezone, role, onboarded_at"
-    " from users where id=(select user_id from profiles where id=%s)"
+    " from users where id=(select user_id from papers where id=%s)"
 )
 USER_COLUMNS: tuple[str, ...] = tuple(
     part.strip() for part in USER_SELECT.split(" from ", 1)[0].removeprefix("select ").split(",")
@@ -57,33 +57,31 @@ def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:
         user = cur.fetchone()
         if user is None:
             raise Refusal(f"profile {profile} not found in the source DB")
-        cur.execute(
-            "select id, user_id, name, schedule, layout from profiles where id=%s", (profile,)
-        )
+        cur.execute("select id, user_id, name, schedule from papers where id=%s", (profile,))
         prof = cur.fetchone()
         if prof is None:
             raise Refusal(f"profile {profile} not found in the source DB")
         user_id = prof[1]
         cur.execute(
             "select s.id, s.user_id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
-            " s.allow_external_processing, s.catalog_ref, s.display_alias, s.stated_name,"
-            " s.config_hash from profile_sources ps join sources s on s.id=ps.source_id"
-            " where ps.profile_id=%s order by s.id",
+            " s.display_alias, s.stated_name, s.config_hash"
+            " from paper_sources ps join sources s on s.id=ps.source_id"
+            " where ps.paper_id=%s order by s.id",
             (profile,),
         )
         sources = cur.fetchall()
         if not sources:
             raise Refusal(f"profile {profile} has no sources — nothing to bench")
         cur.execute(
-            "select profile_id, source_id, alias, priority, muted, user_id, desk, treatment"
-            " from profile_sources where profile_id=%s order by source_id",
+            "select paper_id, source_id, alias, priority, muted, user_id, section_key, treatment"
+            " from paper_sources where paper_id=%s order by source_id",
             (profile,),
         )
         profile_sources = cur.fetchall()
         cur.execute(
             "select i.id, i.source_id, i.external_id, i.created_at, i.user_id from items i"
             " where i.user_id=%s and i.source_id in"
-            " (select source_id from profile_sources where profile_id=%s) order by i.id",
+            " (select source_id from paper_sources where paper_id=%s) order by i.id",
             (user_id, profile),
         )
         items = cur.fetchall()
@@ -95,7 +93,7 @@ def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:
             " nulls first, v.id)"
             " from item_versions v"
             " where v.item_id in (select i.id from items i where i.user_id=%s and i.source_id in"
-            " (select source_id from profile_sources where profile_id=%s)) order by v.id",
+            " (select source_id from paper_sources where paper_id=%s)) order by v.id",
             (user_id, profile),
         )
         # The dev DB predates `item_versions.revision`: number each item's versions oldest-first
@@ -131,9 +129,9 @@ def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:
         [(user[0], POOL_USERNAME, POOL_PASSWORD_HASH, user[1], user[2], user[3])],
     )
     emit(
-        "profiles",
-        ("id", "user_id", "name", "schedule", "layout"),
-        ("uuid", "uuid", "", "jsonb", "jsonb"),
+        "papers",
+        ("id", "user_id", "name", "schedule"),
+        ("uuid", "uuid", "", "jsonb"),
         [prof],
     )
     emit(
@@ -146,18 +144,25 @@ def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:
             "config",
             "tags",
             "enabled",
-            "allow_external_processing",
-            "catalog_ref",
             "display_alias",
             "stated_name",
             "config_hash",
         ),
-        ("uuid", "uuid", "", "", "jsonb", "text[]", "bool", "bool", "", "", "", ""),
+        ("uuid", "uuid", "", "", "jsonb", "text[]", "bool", "", "", ""),
         sources,
     )
     emit(
-        "profile_sources",
-        ("profile_id", "source_id", "alias", "priority", "muted", "user_id", "desk", "treatment"),
+        "paper_sources",
+        (
+            "paper_id",
+            "source_id",
+            "alias",
+            "priority",
+            "muted",
+            "user_id",
+            "section_key",
+            "treatment",
+        ),
         ("uuid", "uuid", "", "int", "bool", "uuid", "", ""),
         profile_sources,
     )

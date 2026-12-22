@@ -58,7 +58,6 @@ class Composed:
     composer_version: str
     item_rows: list[dict[str, object]]
     cut_rows: list[dict[str, object]]
-    seen_rows: list[dict[str, object]]
     window_cuts: int
     seen_cuts: int
     page_count: int
@@ -76,6 +75,7 @@ class Composed:
     notes: tuple[Mapping[str, object], ...] = ()
     # why: composer_plan is the engine's own plan, stored beside the edition · ADR-0089 §4
     composer_plan: Mapping[str, object] | None = None
+    font_records: tuple[Mapping[str, object], ...] = ()
     # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
     # with the edition and never updated.
     page_plans: Mapping[str, Mapping[str, object]] | None = None
@@ -191,7 +191,6 @@ class ComposeService:
             # A curated edition cuts nothing and claims no seen item: the editor's own
             # history is its memory (last week's paper and reads), not a watermark.
             cut_rows=[],
-            seen_rows=[],
             window_cuts=0,
             seen_cuts=0,
             page_count=run.page_count,
@@ -199,6 +198,7 @@ class ComposeService:
             geometry={},
             type_spec={},
             composer_plan=curated_compose.composer_plan(plans, run.left_out),
+            font_records=run.font_records,
             page_plans=curated_compose.stored_plans(plans),
             evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )

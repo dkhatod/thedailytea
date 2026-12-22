@@ -5,9 +5,8 @@ rolls back, so the module needs no sweep.
 
 - **One open is one row.** `mark_read` is the only producer the product has, and §7.3's measure
   is a row count: a second row per open inflates it exactly the way a missing writer deflates it.
-- **The read names the feature, its desk and its weight.** `app.curated.probes.outcomes` joins
-  `item_reads` to the edition's frozen `composer_plan`; the desk is the one that owns the feature,
-  and an unopened feature is reported as unopened rather than dropped.
+- **The read names the feature, its desk and its weight.** `outcomes` joins `item_reads` to
+  the edition's frozen `composition_plan`; an unopened feature is reported as unopened.
 
 The editions here are inserted rows, not composes: the read is about what a stored plan says, so
 the plan is the fixture. `test_reads.py` owns the route-level contract (idempotent, 404 for
@@ -81,10 +80,11 @@ async def _stored(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, composer_plan, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/5', :plan, :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
+            " CAST(:plan AS jsonb), 'curated/5', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
         ),
         {
             "e": edition_id,
@@ -98,8 +98,8 @@ async def _stored(
     for position, version_id in enumerate(versions):
         await session.execute(
             text(
-                "INSERT INTO edition_items (edition_id, section_key, position, item_version_id,"
-                " reasons, user_id) VALUES (:e, 'read', :pos, :v, :reasons, :u)"
+                "INSERT INTO edition_items (edition_id, rundown_group, position, item_version_id,"
+                " reasons, user_id) VALUES (:e, 'read', :pos, :v, CAST(:reasons AS jsonb), :u)"
             ),
             {
                 "e": edition_id,

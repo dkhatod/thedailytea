@@ -30,7 +30,7 @@ class ProfileRepository(BaseRepository):
     async def get(self, profile_id: uuid.UUID) -> Profile:
         row = await self._session.execute(
             text(
-                "SELECT id, name, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM papers"
                 " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
             ),
             {"id": profile_id, "user_id": self.user_id},
@@ -44,7 +44,7 @@ class ProfileRepository(BaseRepository):
         """Every live paper of this user, oldest first."""
         rows = await self._session.execute(
             text(
-                "SELECT id, name, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM papers"
                 " WHERE user_id = :user_id AND archived_at IS NULL"
                 " ORDER BY created_at, id"
             ),
@@ -56,7 +56,7 @@ class ProfileRepository(BaseRepository):
         """The user's oldest live paper, or None."""
         row = await self._session.execute(
             text(
-                "SELECT id, name, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM papers"
                 " WHERE user_id = :user_id AND archived_at IS NULL"
                 " ORDER BY created_at, id LIMIT 1"
             ),
@@ -68,7 +68,7 @@ class ProfileRepository(BaseRepository):
     async def list_for_timezone_change(self) -> list[Profile]:
         rows = await self._session.execute(
             text(
-                "SELECT id, name, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM papers"
                 " WHERE user_id = :user_id AND archived_at IS NULL FOR UPDATE"
             ),
             {"user_id": self.user_id},
@@ -96,7 +96,7 @@ class ProfileRepository(BaseRepository):
         migration 0043; the curated engine is the only composer."""
         row = await self._session.execute(
             text(
-                "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+                "INSERT INTO papers (user_id, name, schedule, next_compose_at)"
                 " VALUES (:user_id, :name, CAST(:schedule AS jsonb), :next_compose_at)"
                 " RETURNING id, name, schedule, next_compose_at"
             ),
@@ -115,7 +115,7 @@ class ProfileRepository(BaseRepository):
         """Store a schedule and its next slot together (the scheduler reads both)."""
         row = await self._session.execute(
             text(
-                "UPDATE profiles SET schedule = CAST(:schedule AS jsonb),"
+                "UPDATE papers SET schedule = CAST(:schedule AS jsonb),"
                 " next_compose_at = :next_compose_at"
                 " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
                 " RETURNING id, name, schedule, next_compose_at"

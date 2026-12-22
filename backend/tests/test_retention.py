@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.retention import RETENTION_REGISTRY
 
-MIGRATIONS = Path(__file__).resolve().parents[2] / "backend" / "migrations" / "versions"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "backend" / "migrations"
 ITEM_VERSIONS = "item_versions"
 
 
@@ -64,7 +64,7 @@ def _tables_referencing_item_versions() -> set[str]:
     `op.create_foreign_key`.
     """
     found: set[str] = set()
-    for path in sorted(MIGRATIONS.glob("*.py")):
+    for path in sorted(MIGRATIONS.glob("*.py")) + sorted((MIGRATIONS / "versions").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):

@@ -47,6 +47,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.probes import setup_readiness  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts.setup_db import apply_migrations, probe_database  # noqa: E402
 
 MIN_NODE_MAJOR = 26
 DOCKER_HINT = "Docker Desktop, OrbStack, Colima or Podman"
@@ -886,21 +887,6 @@ def start_local_container(report: Report) -> bool:
     return True
 
 
-def apply_migrations(report: Report, url: str, *, label: str) -> bool:
-    """Run migrations against `url` via an env override.
-
-    Environment variables take precedence over `.env` in pydantic-settings, so
-    the override wins without rewriting the file.
-    """
-    env = {**os.environ, "DATABASE_URL": url, "DATABASE_DIRECT_URL": url}
-    result = run(["uv", "run", "python", "scripts/migrate.py"], cwd=ROOT, check=False, env=env)
-    if result.returncode != 0:
-        report.fail(f"migrations failed on {label} ({redact_url(url)})")
-        return False
-    report.ok(f"migrations applied to {label}")
-    return True
-
-
 def provision_test_database(report: Report, choices: Choices) -> bool:
     """Create, reset and migrate the disposable test database."""
     local = choices.local
@@ -957,8 +943,7 @@ def setup_databases(report: Report, *, choices: Choices, test_db_enabled: bool) 
     if not started:
         return False
 
-    # Prove a remote URL works now rather than failing later with a typo.
-    cloud_ok = choices.app_db != APP_DB_CLOUD or apply_migrations(
+    cloud_ok = choices.app_db != APP_DB_CLOUD or probe_database(
         report, choices.direct_url, label="the cloud database"
     )
     if not cloud_ok:

@@ -138,9 +138,6 @@ services:
       - avatar-data:/var/lib/dailytea/avatars
       - derived-picture-data:/var/lib/dailytea/derived-pictures
       - performance-data:/var/lib/dailytea/telemetry
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
     ports:
       # Internal only in production (§5): the browser talks to SvelteKit, never
       # to FastAPI. Exposed on loopback for local debugging; the reverse proxy
@@ -186,9 +183,6 @@ services:
     volumes:
       - performance-data:/var/lib/dailytea/telemetry
       - derived-picture-data:/var/lib/dailytea/derived-pictures
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
     # The shared backend image has an API HTTP health check. The worker has no
     # HTTP listener; its heartbeat is checked from the admin ops page instead.
     healthcheck:

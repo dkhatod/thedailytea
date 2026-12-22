@@ -25,7 +25,7 @@ async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetim
         rows = (
             await session.execute(
                 text(
-                    "SELECT id, next_compose_at FROM profiles"
+                    "SELECT id, next_compose_at FROM papers"
                     " WHERE next_compose_at IS NULL OR next_compose_at < :parked"
                 ),
                 {"parked": PARKED},
@@ -34,7 +34,7 @@ async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetim
         if rows:
             await session.execute(
                 text(
-                    "UPDATE profiles SET next_compose_at = :parked"
+                    "UPDATE papers SET next_compose_at = :parked"
                     " WHERE next_compose_at IS NULL OR next_compose_at < :parked"
                 ),
                 {"parked": PARKED},
@@ -54,8 +54,7 @@ async def unpark_profiles(
     async with database.session_factory() as session:
         await session.execute(
             text(
-                "UPDATE profiles SET next_compose_at = :w"
-                " WHERE id = :i AND next_compose_at = :parked"
+                "UPDATE papers SET next_compose_at = :w WHERE id = :i AND next_compose_at = :parked"
             ),
             [{"w": when, "i": paper_id, "parked": PARKED} for paper_id, when in parked],
         )

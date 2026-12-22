@@ -19,6 +19,11 @@ from typing import TYPE_CHECKING
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.plan_wire import EditionPlanWireRepo
+from app.services.artifact_manifest import (
+    PLAN_SCHEMA_VERSION,
+    RENDERER_VERSION,
+    build_artifact_manifest,
+)
 from app.services.composer_record import check_binding
 from app.services.reader_plan import wire_artifacts
 
@@ -37,6 +42,27 @@ async def write_edition(
     reader fetches (`edition_plan_wire`, ADR-0197) are computed here, once at publish.
     """
     check_binding(composed.composer_version, composed.composer_plan, composed.page_plans)
+    plans = composed.page_plans or {}
+    wire_rows = [
+        {
+            "frame_id": frame_id,
+            "page_n": page_n,
+            "gzip": artifact.gzip,
+            "etag": artifact.etag,
+        }
+        for frame_id, plan in plans.items()
+        for page_n, artifact in wire_artifacts(plan).items()
+    ]
+    manifest = build_artifact_manifest(
+        style_snapshot=composed.frozen_layout,
+        source_snapshot=composed.frozen_sources,
+        composition_version=composed.composer_version,
+        plan_schema_version=PLAN_SCHEMA_VERSION,
+        renderer_version=RENDERER_VERSION,
+        page_plans=plans,
+        wire_artifacts=wire_rows,
+        fonts=composed.font_records,
+    )
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,
@@ -53,30 +79,18 @@ async def write_edition(
         cut_window_count=composed.window_cuts,
         cut_seen_count=composed.seen_cuts,
         page_count=composed.page_count,
-        geometry=composed.geometry,
-        type_spec=composed.type_spec,
+        plan_schema_version=PLAN_SCHEMA_VERSION,
+        renderer_version=RENDERER_VERSION,
+        artifact_manifest=manifest,
     )
-    if composed.page_plans:
-        await page_plans.add(edition_id=composed.edition_id, plans=composed.page_plans)
+    if plans:
+        await page_plans.add(edition_id=composed.edition_id, plans=plans)
         await EditionPlanWireRepo.beside(page_plans).add_wire(
             edition_id=composed.edition_id,
-            artifacts=[
-                {
-                    "frame_id": frame_id,
-                    "page_n": page_n,
-                    "gzip": artifact.gzip,
-                    "etag": artifact.etag,
-                }
-                for frame_id, plan in composed.page_plans.items()
-                for page_n, artifact in wire_artifacts(plan).items()
-            ],
+            artifacts=wire_rows,
         )
     await writes.add_items(composed.item_rows)
     await writes.add_cuts(composed.cut_rows)
-    # Qualification evidence rides the same transaction (slice B3): the
-    # decisions this edition embodied are stored with the edition that
-    # embodied them, so a retry cannot double-count and a later settings
-    # change cannot rewrite what was decided here.
     await writes.record_qualifications(
         user_id=composed.user_id,
         profile_id=composed.profile_id,
@@ -84,5 +98,4 @@ async def write_edition(
         evidence_key=composed.evaluation_key,
         rows=[*composed.item_rows, *composed.cut_rows],
     )
-    await writes.mark_seen(composed.seen_rows)
     return composed.edition_id

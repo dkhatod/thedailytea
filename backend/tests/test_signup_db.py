@@ -60,7 +60,7 @@ async def test_signup_creates_the_user_and_sets_the_cookie(
     name = _name()
     r = await client.post(
         "/v1/signup",
-        json={"username": name.upper(), "password": TEST_PASSWORD, "email": " a@example.com "},
+        json={"username": name.upper(), "password": TEST_PASSWORD},
     )
     assert r.status_code == 201
     body = r.json()
@@ -131,28 +131,23 @@ async def test_duplicate_username_is_409_username_taken(client: httpx.AsyncClien
     assert "set-cookie" not in second.headers
 
 
-async def test_duplicate_email_is_not_revealed_and_is_not_stored_twice(
+async def test_email_is_not_an_accepted_signup_field(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    first = await client.post(
+    response = await client.post(
         "/v1/signup",
         json={"username": _name(), "password": TEST_PASSWORD, "email": "Dup@example.com"},
     )
-    second = await client.post(
-        "/v1/signup",
-        json={"username": _name(), "password": TEST_PASSWORD, "email": "dup@example.com"},
-    )
-    assert first.status_code == 201
-    assert second.status_code == 201
-    # Same shape and no email field, so the two responses look alike.
-    assert set(first.json()) == set(second.json())
-    assert "set-cookie" in second.headers
-    stored = (
-        await session.execute(
-            text("SELECT email FROM users WHERE id = :id"), {"id": second.json()["id"]}
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["errors"][0]["code"] == "extra_forbidden"
+    has_email = await session.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.columns"
+            " WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email'"
         )
-    ).scalar_one()
-    assert stored is None
+    )
+    assert has_email == 0
 
 
 async def test_signup_is_rate_limited_per_client_and_failures_count(
@@ -220,17 +215,12 @@ async def test_concurrent_signups_with_one_username_yield_one_201_and_one_409(
         ),
         (lambda name: {"username": name, "password": "abc"}, 422, "password_policy"),
         (
-            lambda name: {"username": name, "password": TEST_PASSWORD, "email": "nope"},
-            422,
-            "invalid_email",
-        ),
-        (
             lambda name: {"username": name, "password": TEST_PASSWORD, "timezone": "Mars/Olympus"},
             422,
             "invalid_timezone",
         ),
     ],
-    ids=["reserved", "too_short", "password", "email", "timezone"],
+    ids=["reserved", "too_short", "password", "timezone"],
 )
 async def test_invalid_input_codes(
     client: httpx.AsyncClient, session: AsyncSession, build: object, status: int, code: str

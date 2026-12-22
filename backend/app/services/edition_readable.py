@@ -12,15 +12,12 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.composer_record import CURRENT_VERSION
-
 
 async def readable_edition(
     session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID
 ) -> bool:
-    """Whether this reader owns an edition the current composer can render."""
     found = await session.scalar(
-        text("SELECT 1 FROM editions WHERE id = :id AND user_id = :u AND composer_version = :v"),
-        {"id": edition_id, "u": user_id, "v": CURRENT_VERSION},
+        text("SELECT 1 FROM editions WHERE id = :id AND user_id = :u"),
+        {"id": edition_id, "u": user_id},
     )
     return found is not None

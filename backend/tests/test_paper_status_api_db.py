@@ -42,7 +42,7 @@ async def _paper(api: httpx.AsyncClient, users: list[str]) -> str:
 async def _owner(database: Database, paper: str) -> uuid.UUID:
     async with database.session_factory() as s:
         return (
-            await s.execute(text("SELECT user_id FROM profiles WHERE id = :p"), {"p": paper})
+            await s.execute(text("SELECT user_id FROM papers WHERE id = :p"), {"p": paper})
         ).scalar_one()
 
 
@@ -211,7 +211,7 @@ async def test_no_next_slot_is_unavailable(
     paper = await _paper(api, users)
     async with database.session_factory() as s:
         await s.execute(
-            text("UPDATE profiles SET next_compose_at = NULL WHERE id = :p"), {"p": paper}
+            text("UPDATE papers SET next_compose_at = NULL WHERE id = :p"), {"p": paper}
         )
         await s.commit()
     body = await _status(api, paper)

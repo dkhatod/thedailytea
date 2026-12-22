@@ -44,7 +44,7 @@ async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> P
         # name and schedule; the legacy layout column stays untouched (inert).
         await session.execute(
             text(
-                "UPDATE profiles SET name = :name, schedule = CAST(:schedule AS jsonb),"
+                "UPDATE papers SET name = :name, schedule = CAST(:schedule AS jsonb),"
                 " next_compose_at = :next WHERE id = :p AND user_id = :u"
             ),
             {

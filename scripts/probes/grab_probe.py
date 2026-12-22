@@ -421,14 +421,9 @@ async def main(args: argparse.Namespace) -> None:
 
     async with sf() as session:
         user_id = (
-            await session.execute(sql("select user_id from profiles where id=:p"), {"p": pid})
+            await session.execute(sql("select user_id from papers where id=:p"), {"p": pid})
         ).scalar_one()
-        await session.execute(sql("update profiles set next_compose_at = null"))
-        if args.trigger == "manual" and not args.first_edition:
-            await session.execute(
-                sql("delete from profile_item_seen where profile_id=:p and user_id=:u"),
-                {"p": pid, "u": user_id},
-            )
+        await session.execute(sql("update papers set next_compose_at = null"))
         if args.trigger == "schedule":
             from app.services.jobs import enqueue
 

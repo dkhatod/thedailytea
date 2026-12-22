@@ -99,7 +99,7 @@ sequenceDiagram
         P-->>Wk: Items or typed failure
         Wk->>DB: INSERT items, item_versions, source_runs
     end
-    Wk->>DB: Compose immutable edition: number, then date = the paper's calendar day now, then INSERT edition, edition_items, edition_cuts, profile_item_seen
+    Wk->>DB: Compose immutable edition: number, then date = the paper's calendar day now, then INSERT edition, edition_items, edition_cuts, plans and wire
     W->>A: GET /v1/jobs/{job_id} (poll)
     A-->>W: pending/running/succeeded/failed
     W->>A: GET /v1/profiles/{profile_id}/editions
@@ -154,7 +154,7 @@ sequenceDiagram
 
     B->>W:  POST ?/addSubstack {handle}
     W->>A:  POST /v1/sources/substack (session cookie, Origin)
-    A->>DB: get-or-create default paper; INSERT/revive sources; INSERT profile_sources
+    A->>DB: get-or-create default paper; INSERT/revive sources; INSERT paper_sources
     A-->>W: 201 {source_id, alias, feed_url, created}
 
     B->>W:  POST ?/generate
@@ -171,7 +171,7 @@ sequenceDiagram
     else pool holds items (ADR-0009 am. 01)
         Wk->>DB: enqueue background ingest job (slot "manual")
     end
-    Wk->>DB: ComposeService.compose: edition, items, cuts, seen (one tx)
+    Wk->>DB: ComposeService.compose: edition, items, cuts, plans, wire (one tx)
     Note over Wk,DB: the background ingest job then fetches due sources, skips source_state.next_fetch_at deferrals, and its failures stay on the source
 
     B->>W:  GET /home?job=<id>
@@ -184,8 +184,9 @@ sequenceDiagram
 
 ## 4. Admin content read
 
-Admins can read any user's content. Every read through an admin route writes an
-`audit_log` row. Ordinary user-route reads are not logged this way.
+Admins can read any user's content through scoped admin routes. The baseline
+has no `audit_log` table; ordinary and admin user-route reads are not logged
+this way.
 
 ``` mermaid
 sequenceDiagram
@@ -198,21 +199,20 @@ sequenceDiagram
     Adm->>W: GET /admin/users/{id}/papers
     W->>A: GET /v1/admin/users/{id}/profiles
     A->>A: role check (admin)
-    A->>DB: SELECT profiles WHERE user_id = {id}
-    A->>DB: INSERT audit_log (actor_id, action=content_read, target_type, target_id)
+    A->>DB: SELECT papers WHERE user_id = {id}
     A-->>W: JSON
     W-->>Adm: rendered list
 ```
 
-**Why this matters for review.** This is the visible, logged path. The
-unlogged path is direct database access by the operator, which the docs state
-plainly. The log does not pretend to cover that.
+**Why this matters for review.** This is the scoped admin path. Direct
+database access by the operator is documented plainly and is not covered by
+any application log.
 
 ---
 
 ## 5. Account deletion
 
-Deletion is an explicit job. It removes editions before pool rows, because of
+Deletion is an explicit ordered erase. It removes editions before pool rows, because of
 the `RESTRICT` rule on `edition_items`.
 
 ``` mermaid
@@ -223,23 +223,22 @@ sequenceDiagram
     participant DB as Postgres
     participant Wk as worker
 
-    U->>A: DELETE /v1/me
-    A->>DB: INSERT jobs (delete_account, dedupe per user)
-    A-->>U: 202
-
-    Wk->>DB: claim delete_account
-    Wk->>DB: BEGIN
-    Wk->>DB: DELETE editions (cascades to edition_items, edition_cuts)
-    Wk->>DB: DELETE items (cascades to item_versions, profile_item_seen)
-    Wk->>DB: DELETE sources, profiles
-    Wk->>DB: DELETE sessions, invites
-    Wk->>DB: DELETE users
-    Wk->>DB: COMMIT
+    U->>A: delete account (ordered erase service; no anonymous keepsake)
+    A->>DB: BEGIN
+    A->>DB: DELETE notes, marks, note_sources, highlights, reads, clearings
+    A->>DB: DELETE qualification_matches, qualifications, publication_requests
+    A->>DB: DELETE edition_cuts, edition_items, page_plans, wire, editions
+    A->>DB: DELETE paper_sources, paper_sections, papers
+    A->>DB: DELETE source_state, source_runs, recipes, connections, states
+    A->>DB: DELETE item_versions, items, sources, jobs, prefs, sessions
+    A->>DB: DELETE users
+    A->>DB: COMMIT
 ```
 
 **Why this matters for review.** The order matters. A naive delete of items
-first would fail against `edition_items.item_version_id RESTRICT`. The job
-encodes the order.
+first would fail against `edition_items.item_version_id RESTRICT`.
+`app.services.account_erase.ERASE_ORDER` owns the order; `account_export`
+exports the decided packet scope without secrets or other accounts.
 
 ---
 

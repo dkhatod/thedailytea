@@ -167,12 +167,15 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   exists only to check a change against a hosted runtime without Docker:
   optional, never required for local verification, disposable.
 - **Docker self-hosting:** `compose.yaml` builds the backend and web images,
-  runs migrations, and starts Postgres, the API, worker and web app. Follow the
+  runs the explicit `migrate` step and starts Postgres, the API, worker and web app. Follow the
   [README](../README.md#self-host-with-docker) for the local setup. The app
   profile currently starts its bundled Postgres even when database URLs name a
   remote server.
-- **Migrations** run as a one-shot step before `api` and `worker` start. A
-  Postgres advisory lock guards them.
+- **Migrations** run explicitly before `api` and `worker` start; a Postgres
+  advisory lock guards them. Compose no longer starts them implicitly, and
+  cloud setup probes connectivity without migrating. A local development reset
+  uses `scripts/reset_dev_db.py`, which refuses ambiguous/non-development
+  targets.
 - **Postgres version:** pin the major version in CI and compose. A hosted dev
   database may differ from what operators run.
 - **Pooled connections (Supabase and similar):** transaction-mode pooling (port

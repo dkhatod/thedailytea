@@ -16,10 +16,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth.errors import EmailTakenError, UsernameTakenError
+from app.core.auth.errors import UsernameTakenError
 
 _USERNAME_CONSTRAINT = "users_username_key"
-_EMAIL_INDEX = "users_email_lower_key"
 
 
 @dataclass(frozen=True)
@@ -28,7 +27,6 @@ class CreatedUser:
 
     id: uuid.UUID
     username: str
-    email: str | None
     timezone: str
     role: str
 
@@ -50,9 +48,7 @@ class UserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def create(
-        self, *, username: str, email: str | None, timezone: str, password_hash: str
-    ) -> CreatedUser:
+    async def create(self, *, username: str, timezone: str, password_hash: str) -> CreatedUser:
         """Insert a `user`-role account.
 
         Role is a literal here, never a parameter: admins come from the CLI
@@ -64,13 +60,12 @@ class UserRepository:
             async with self._session.begin_nested():
                 row = await self._session.execute(
                     text(
-                        "INSERT INTO users (username, email, timezone, password_hash, role)"
-                        " VALUES (:username, :email, :timezone, :password_hash, 'user')"
-                        " RETURNING id, username, email, timezone, role"
+                        "INSERT INTO users (username, timezone, password_hash, role)"
+                        " VALUES (:username, :timezone, :password_hash, 'user')"
+                        " RETURNING id, username, timezone, role"
                     ),
                     {
                         "username": username,
-                        "email": email,
                         "timezone": timezone,
                         "password_hash": password_hash,
                     },
@@ -79,14 +74,11 @@ class UserRepository:
             constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
             if constraint == _USERNAME_CONSTRAINT:
                 raise UsernameTakenError("username is already taken") from None
-            if constraint == _EMAIL_INDEX:
-                raise EmailTakenError("email is already in use") from None
             raise
         created = row.mappings().one()
         return CreatedUser(
             id=created["id"],
             username=created["username"],
-            email=created["email"],
             timezone=created["timezone"],
             role=created["role"],
         )

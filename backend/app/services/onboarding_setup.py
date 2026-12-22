@@ -39,9 +39,9 @@ async def follow_configured_defaults(
         entries.append((source, digest))
     rows = await session.execute(
         text(
-            "SELECT s.id, s.plugin_id, s.config_hash, s.archived_at,"
-            " EXISTS (SELECT 1 FROM profile_sources ps WHERE ps.user_id = :user_id"
-            " AND ps.profile_id = :profile_id AND ps.source_id = s.id) AS linked"
+            "SELECT s.id, s.plugin_id, s.config_hash, s.removed_at AS archived_at,"
+            " EXISTS (SELECT 1 FROM paper_sources ps WHERE ps.user_id = :user_id"
+            " AND ps.paper_id = :profile_id AND ps.source_id = s.id) AS linked"
             " FROM sources s WHERE s.user_id = :user_id AND s.config_hash = ANY(:hashes)"
         ),
         {"user_id": user_id, "profile_id": profile_id, "hashes": [digest for _, digest in entries]},

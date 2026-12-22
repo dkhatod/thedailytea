@@ -1,9 +1,8 @@
 """Edition reads: the compose loads and the API list (docs/data-model.md invariants).
 
 `EditionReadRepo` is the compose loads (whose `FOR UPDATE` and `DISTINCT ON`
-read best as raw SQL) and the API list query. The compose's writes live in
-`app.repositories.edition_writes`, re-exported here so every existing import
-(`from app.repositories.editions import EditionWriteRepo`) keeps working.
+read best as raw SQL) and the API list query; writes live in
+`app.repositories.edition_writes`, re-exported here for existing imports.
 
 Nothing here commits: the caller owns the transaction. Every read is scoped by
 `user_id`; another user's row is simply not found (404, never 403).
@@ -15,7 +14,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
+from sqlalchemy import RowMapping, distinct, func, literal, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.item_ref import ItemRef
@@ -37,7 +36,7 @@ __all__ = [
 ]
 
 
-_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
+_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM papers WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 
 
@@ -76,7 +75,7 @@ class EditionReadRepo:
     async def next_edition_number(self, profile_id: uuid.UUID) -> int:
         """The next sequential edition number (rule E: never reused)."""
         number = await self._session.scalar(
-            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE profile_id = :p"),
+            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE paper_id = :p"),
             {"p": profile_id},
         )
         return int(number)
@@ -85,11 +84,12 @@ class EditionReadRepo:
         rows = await self._session.execute(
             text(
                 "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
-                " ps.desk, ps.treatment, st.next_fetch_at"
-                " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
-                " LEFT JOIN source_state st ON st.source_id = ps.source_id"
-                " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
-                "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
+                " ps.section_key AS desk, ps.treatment, st.next_fetch_at"
+                " FROM paper_sources ps JOIN sources s ON s.id = ps.source_id"
+                " LEFT JOIN source_state st"
+                "   ON st.source_id = ps.source_id AND st.user_id = ps.user_id"
+                " WHERE ps.paper_id = :p AND ps.user_id = :u AND s.user_id = :u"
+                "   AND s.enabled AND s.removed_at IS NULL AND NOT ps.muted"
                 " ORDER BY ps.alias"
             ),
             {"p": profile_id, "u": user_id},
@@ -140,7 +140,7 @@ class EditionReadRepo:
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
-                " JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p"
+                " JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p"
                 " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
                 " ORDER BY i.id, v.revision DESC"
             ),
@@ -209,14 +209,14 @@ class EditionReadRepo:
                 editions.c.id,
                 editions.c.number,
                 editions.c.composed_at,
-                editions.c.status,
+                literal("ready").label("status"),
                 item_count.label("item_count"),
                 editions.c.cut_window_count,
                 editions.c.cut_seen_count,
                 cut_count.label("cut_count"),
             )
             .where(
-                editions.c.profile_id == profile_id,
+                editions.c.paper_id == profile_id,
                 editions.c.user_id == user_id,
             )
             .order_by(editions.c.composed_at.desc(), editions.c.id.desc())

@@ -3351,8 +3351,6 @@ export interface components {
              * Format: password
              */
             password: string;
-            /** Email */
-            email?: string | null;
             /** Timezone */
             timezone?: string | null;
         };

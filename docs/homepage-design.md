@@ -14,7 +14,7 @@ Manage follows in the chosen newspaper. When a paper is available, the [compatib
 
 ## Weather and privacy
 
-Weather is optional. Do not invent conditions, imply that rounding makes a location anonymous, or promise that it stays on the device. The [account preference](data-model.md#2-identity-and-instance) can include an approximate location. Read the [weather integration](../frontend/src/lib/weather/README.md) for provider disclosures, permission, refresh, clearing and failure behavior. A reader who declines weather still gets the paper.
+Weather is optional. Do not invent conditions, imply that rounding makes a location anonymous, or promise that it stays on the device. The [account preference](data-model.md#2-accounts-and-instance) can include an approximate location. Read the [weather integration](../frontend/src/lib/weather/README.md) for provider disclosures, permission, refresh, clearing and failure behavior. A reader who declines weather still gets the paper.
 
 ## Animation
 

@@ -36,6 +36,8 @@ ALLOWED = {
     (JobState.RUNNING, JobState.SUCCEEDED),
     (JobState.RUNNING, JobState.FAILED),
     (JobState.RUNNING, JobState.DEAD),
+    (JobState.PENDING, JobState.CANCELLED),
+    (JobState.RUNNING, JobState.CANCELLED),
 }
 
 

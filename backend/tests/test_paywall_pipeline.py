@@ -84,7 +84,7 @@ async def _printed(session: AsyncSession, edition_id: uuid.UUID) -> list[str]:
         text(
             "SELECT v.title FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id"
-            " WHERE ei.edition_id = :e ORDER BY ei.section_key, ei.position"
+            " WHERE ei.edition_id = :e ORDER BY ei.rundown_group, ei.position"
         ),
         {"e": edition_id},
     )
@@ -93,7 +93,7 @@ async def _printed(session: AsyncSession, edition_id: uuid.UUID) -> list[str]:
 
 async def _snapshot(session: AsyncSession, edition_id: uuid.UUID) -> dict:
     row = await session.execute(
-        text("SELECT frozen_sources FROM editions WHERE id = :e"), {"e": edition_id}
+        text("SELECT source_snapshot FROM editions WHERE id = :e"), {"e": edition_id}
     )
     return row.scalar_one()["alpha"]
 

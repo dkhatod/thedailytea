@@ -39,7 +39,7 @@ _POOL_SQL = """
      ps.source_id, ps.alias
     FROM item_versions v
     JOIN items i ON i.id = v.item_id
-    JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p
+    JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p
     WHERE i.user_id = :u AND ps.source_id = ANY(:ids)
     ORDER BY i.id, v.revision DESC
 """

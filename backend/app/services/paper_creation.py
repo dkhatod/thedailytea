@@ -79,7 +79,7 @@ async def create_paper(
     )
     profiles = ProfileRepository(session, user_id=user_id)
     count = await session.scalar(
-        text("SELECT count(*) FROM profiles WHERE user_id = :user_id AND archived_at IS NULL"),
+        text("SELECT count(*) FROM papers WHERE user_id = :user_id AND archived_at IS NULL"),
         {"user_id": user_id},
     )
     if int(count or 0) >= max_papers:

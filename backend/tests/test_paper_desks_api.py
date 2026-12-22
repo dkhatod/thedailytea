@@ -99,7 +99,7 @@ async def test_followed_topic_creates_a_desk_only_for_its_paper_and_composes(
     await session.commit()
     plan = await session.scalar(
         text(
-            "SELECT composer_plan FROM editions WHERE id = :e AND user_id = :u AND profile_id = :p"
+            "SELECT composition_plan FROM editions WHERE id = :e AND user_id = :u AND paper_id = :p"
         ),
         {"e": edition, "u": user_id, "p": paper},
     )

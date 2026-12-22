@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.db import Database
 from app.plugins.host import PluginHost
+from app.services.account_erase import erase_owned_rows
 from app.services.plugins import record_loaded_plugins
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.feeds import REPO_ROOT
@@ -35,29 +36,6 @@ pytestmark = pytest.mark.slow
 
 COOKIE = "tdt_session"
 _CREATED: list[uuid.UUID] = []
-_SWEEP = (
-    "DELETE FROM instance_secrets",
-    "DELETE FROM weather_prefs WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_marks WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM notes WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_desks WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_reads WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_cuts WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_page_plans WHERE user_id = ANY(:ids)",
-    "DELETE FROM editions WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM recipes WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
 
 RECIPE = {
     "url": "https://example.com/list",
@@ -80,8 +58,8 @@ async def client(database: Database, session: AsyncSession) -> AsyncIterator[htt
         yield c
     await session.rollback()
     if _CREATED:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": _CREATED})
+        await session.execute(text("DELETE FROM instance_secrets"))
+        await erase_owned_rows(session, user_ids=list(_CREATED))
         _CREATED.clear()
     await session.commit()
 

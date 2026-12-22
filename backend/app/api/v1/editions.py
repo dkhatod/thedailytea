@@ -106,7 +106,7 @@ class NotFoundError(AppError):
 async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
     """404 (never 403) when the paper is not the caller's."""
     row = await session.execute(
-        text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u"),
+        text("SELECT 1 FROM papers WHERE id = :p AND user_id = :u"),
         {"p": profile_id, "u": user_id},
     )
     if row.scalar_one_or_none() is None:
@@ -293,11 +293,11 @@ async def get_edition_cuts(
         raise NotFoundError("edition")
     rows = await session.execute(
         text(
-            "SELECT c.section_key, c.item_version_id, c.source_id, c.title_snapshot,"
-            " c.url_snapshot, c.reasons, v.item_id FROM edition_cuts c"
+            "SELECT c.rundown_group AS section_key, c.item_version_id, c.source_id,"
+            " c.title_snapshot, c.url_snapshot, c.reasons, v.item_id FROM edition_cuts c"
             " LEFT JOIN item_versions v ON v.id = c.item_version_id AND v.user_id = :u"
             " WHERE c.edition_id = :id AND c.user_id = :u"
-            " ORDER BY c.section_key, c.id"
+            " ORDER BY c.rundown_group, c.id"
         ),
         {"id": edition_id, "u": user.id},
     )

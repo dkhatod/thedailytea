@@ -15,33 +15,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 _MATCH_SQL = text(
     """
-    SELECT e.id, e.number, e.composed_at, e.status,
+    SELECT e.id, e.number, e.composed_at, 'ready' AS status,
            e.cut_window_count, e.cut_seen_count,
            (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
              WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
            (SELECT count(*) FROM edition_cuts c
              WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count,
            (SELECT max(o.number) FROM editions o
-             WHERE o.profile_id = e.profile_id AND o.user_id = :u
+             WHERE o.paper_id = e.paper_id AND o.user_id = :u
                AND o.number < e.number) AS previous_number,
            (SELECT min(o.number) FROM editions o
-             WHERE o.profile_id = e.profile_id AND o.user_id = :u
+             WHERE o.paper_id = e.paper_id AND o.user_id = :u
                AND o.number > e.number) AS next_number
       FROM editions e
-      JOIN profiles p ON p.id = e.profile_id AND p.user_id = e.user_id
-     WHERE e.profile_id = :p AND e.user_id = :u AND e.number = :n
+      JOIN papers p ON p.id = e.paper_id AND p.user_id = e.user_id
+     WHERE e.paper_id = :p AND e.user_id = :u AND e.number = :n
     """
 )
 _NEIGHBOURS_SQL = text(
     """
-    SELECT e.id, e.number, e.composed_at, e.status,
+    SELECT e.id, e.number, e.composed_at, 'ready' AS status,
            e.cut_window_count, e.cut_seen_count,
            (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
              WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
            (SELECT count(*) FROM edition_cuts c
              WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count
       FROM editions e
-     WHERE e.profile_id = :p AND e.user_id = :u AND e.number IN (:prev, :next)
+     WHERE e.paper_id = :p AND e.user_id = :u AND e.number IN (:prev, :next)
     """
 )
 

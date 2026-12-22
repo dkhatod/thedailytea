@@ -57,7 +57,7 @@ async def _jobs(session: AsyncSession, profile_id: uuid.UUID) -> list[dict]:
 
 async def _next(session: AsyncSession, profile_id: uuid.UUID) -> datetime | None:
     return await session.scalar(
-        text("SELECT next_compose_at FROM profiles WHERE id = :p"), {"p": profile_id}
+        text("SELECT next_compose_at FROM papers WHERE id = :p"), {"p": profile_id}
     )
 
 
@@ -154,13 +154,13 @@ async def test_archived_papers_and_disabled_users_are_skipped(
 ) -> None:
     archived = await _paper(session, SLOT)
     await session.execute(
-        text("UPDATE profiles SET archived_at = now() WHERE id = :p"), {"p": archived}
+        text("UPDATE papers SET archived_at = now() WHERE id = :p"), {"p": archived}
     )
     disabled = await _paper(session, SLOT)
     await session.execute(
         text(
             "UPDATE users SET disabled_at = now()"
-            " WHERE id = (SELECT user_id FROM profiles WHERE id = :p)"
+            " WHERE id = (SELECT user_id FROM papers WHERE id = :p)"
         ),
         {"p": disabled},
     )
@@ -248,7 +248,7 @@ async def _setup(api: httpx.AsyncClient, database: Database, users: list[str], w
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     async with database.session_factory() as s:
         await s.execute(
-            text("UPDATE profiles SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
+            text("UPDATE papers SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
             {"s": json.dumps(WEEKDAYS_7AM), "p": paper},
         )
         await s.commit()
@@ -258,7 +258,7 @@ async def _setup(api: httpx.AsyncClient, database: Database, users: list[str], w
 async def _set_next(database: Database, paper: str, at: datetime) -> None:
     async with database.session_factory() as s:
         await s.execute(
-            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p"),
+            text("UPDATE papers SET next_compose_at = :t WHERE id = :p"),
             {"t": at, "p": paper},
         )
         await s.commit()
@@ -354,8 +354,8 @@ async def test_ingest_skips_a_source_fetched_inside_the_lead_window(
         await s.execute(
             text(
                 "INSERT INTO source_runs (source_id, user_id, status, started_at, finished_at)"
-                " SELECT ps.source_id, ps.user_id, 'ok', :t, :t FROM profile_sources ps"
-                " WHERE ps.profile_id = :p"
+                " SELECT ps.source_id, ps.user_id, 'ok', :t, :t FROM paper_sources ps"
+                " WHERE ps.paper_id = :p"
             ),
             {"t": datetime.now(UTC) - timedelta(minutes=5), "p": paper},
         )
