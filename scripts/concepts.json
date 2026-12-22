@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1186,
-  "inline": 1538,
-  "total": 2724
+  "inline": 1540,
+  "total": 2726
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 283
   },
   {
@@ -34,8 +34,8 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 16,
-   "lines": 92
+   "consumers": 17,
+   "lines": 91
   },
   {
    "name": "work_tick",

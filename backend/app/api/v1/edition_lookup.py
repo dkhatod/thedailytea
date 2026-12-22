@@ -16,6 +16,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
+from app.api.errors import PROBLEM_JSON
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.http_caching import etag_body
@@ -28,6 +29,18 @@ router = APIRouter(tags=["editions"], dependencies=[Depends(require_same_origin)
 # The payload mixes the immutable by-number match with the *mutable* `recent` sidebar
 # page (newest editions), so it must revalidate: one minute, private, never `immutable`.
 _LOOKUP_CACHE = "private, max-age=60"
+_LOOKUP_HEADERS = {
+    "ETag": {"description": "Weak validator for the JSON body", "schema": {"type": "string"}},
+    "Cache-Control": {"description": _LOOKUP_CACHE, "schema": {"type": "string"}},
+    "Vary": {"description": "Accept-Encoding", "schema": {"type": "string"}},
+}
+
+
+def _problem_response(description: str) -> dict[str, object]:
+    return {
+        "description": description,
+        "content": {PROBLEM_JSON: {"schema": {"$ref": "#/components/schemas/Problem"}}},
+    }
 
 
 class NotFoundError(AppError):
@@ -53,7 +66,18 @@ def _summary(row: dict[str, Any]) -> EditionSummary:
     )
 
 
-@router.get("/profiles/{profile_id}/editions/by-number/{number}")
+@router.get(
+    "/profiles/{profile_id}/editions/by-number/{number}",
+    response_model=EditionLookupResponse,
+    responses={
+        200: {"headers": _LOOKUP_HEADERS},
+        304: {"description": "Not Modified", "headers": _LOOKUP_HEADERS},
+        401: _problem_response("Authentication is missing or invalid"),
+        404: _problem_response("No such edition for this reader"),
+        422: _problem_response("Invalid path or query parameter"),
+    },
+    openapi_extra={"security": [{"cookieAuth": []}]},
+)
 async def get_edition_by_number(
     profile_id: uuid.UUID,
     number: int,
