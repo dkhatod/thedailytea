@@ -20,16 +20,41 @@ SUMMARY = re.compile(r"^(?:FAILED|ERROR)\s+\S+")
 RUN_PATH = re.compile(r"^summary=(\S+)/summary\.json$", re.M)
 #: How much of an observer log to read: the short summary sits at its end.
 TAIL_BYTES = 200_000
+#: How many assertion excerpts a red selected run prints beside its FAILED lines.
+ASSERTION_SHOWN = 4
+#: Longest assertion excerpt, so a giant repr cannot bury the counts line.
+ASSERTION_WIDTH = 180
+E_LINE = re.compile(r"^\s*E\s+(?P<body>.+?)\s*$")
+EXC_LINE = re.compile(r"^\s*[A-Za-z_][\w.]*(?:Error|Exception)\s*:\s*(?P<body>.+?)\s*$")
+
+
+def assertion_lines(text: str, limit: int = ASSERTION_SHOWN) -> list[str]:
+    """Bounded pytest assertion/exception excerpts from the failure blocks' `E` lines."""
+    found: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        body = ""
+        for pattern in (E_LINE, EXC_LINE):
+            match = pattern.match(line)
+            if match:
+                body = str(match.group("body")).strip()
+                break
+        if body and body[:ASSERTION_WIDTH] not in found:
+            found.append(body[:ASSERTION_WIDTH])
+        if len(found) >= limit:
+            break
+    return found
 
 
 def red_lines(text: str, limit: int = RED_SHOWN) -> list[str]:
-    """pytest's `FAILED`/`ERROR` lines, indented, deduped, capped — the shape `land_check` reads."""
+    """pytest's `FAILED`/`ERROR` lines plus bounded assertion excerpts, indented."""
     found: list[str] = []
     for line in text.splitlines():
         said = line.strip()
         if SUMMARY.match(said) and said not in found:
             found.append(said)
-    return [f"   {one}" for one in found[:limit]]
+    lines = [f"   {one}" for one in found[:limit]]
+    return lines + [f"   {one}" for one in assertion_lines(text)]
 
 
 def with_observer_logs(text: str) -> str:

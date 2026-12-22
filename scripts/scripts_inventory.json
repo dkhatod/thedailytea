@@ -1169,7 +1169,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "explain_non_gates_probes": {
       "role": "library",
@@ -1211,7 +1211,7 @@
         "state": "live",
         "via": "import from scripts/explain_targets.py"
       },
-      "last_change": "2026-12-21"
+      "last_change": "2026-12-22"
     },
     "explain_provenance_perf": {
       "role": "library",
@@ -3046,13 +3046,15 @@
         "docs": [],
         "ci": []
       },
-      "selftest": [],
+      "selftest": [
+        "excluded:scripts/prepush.py"
+      ],
       "test": "scripts/tests/test_prepush.py",
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_prepush.py"
       },
-      "last_change": null
+      "last_change": "2026-12-22"
     },
     "pytest_counts": {
       "role": "library",
