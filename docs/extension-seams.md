@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
-verified: 2026-12-22
+verified: 2026-12-23
 ---
 
 # Extension seams
@@ -18,6 +18,7 @@ Derived values carry their version: `item_versions` has `canonical_url_version` 
 | Source behaviour | `backend/app/curated/facts/adapters/` declares `Capabilities` | A channel/grouping/row behaviour is a flag in the adapter, never a source name in an engine file. |
 | New item kinds | Open item envelope (`type`, `schema_version`, `payload`); types in `plugins/*/plugin.toml` | Add a type/schema version; unknown types render through the generic fallback. An event carries `payload.starts_at` (`app.core.itemtime`). |
 | Source settings | JSON Schema in `config.schema.json`; `data_class` and `timeout_s` manifest fields | New settings and write-only secrets are schema rows, not code. |
+| Source identity | Top-level `"readOnly": true` fields in the plugin's `config.schema.json` (the only keys feeding `config_hash`; no core plugin map) | An operator plugin declares its identity fields in its schema; `POST /v1/sources/plugin` follows it with no backend edit. A schema without identity is refused at manifest load (`missing_identity`); a broken catalog row is `422 plugin_identity_missing`. |
 | Connected accounts | Manifest `[auth]` + `connection_id` | Add a provider behind the account service; plugin sees only a per-call `access_token`. |
 | Catalogues and collections | Feature module + side tables pinning item versions under the retention registry | No new core table; keep positions in entries. |
 | Summarizer | Name-only interface | Cache per item version/provider; fall back to first-sentence extraction. |

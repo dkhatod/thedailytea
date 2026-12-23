@@ -169,6 +169,14 @@ SPECS = (
     ErrorSpec("page_expired", _C.GONE, 410, False, "plugins", "page is no longer available"),
     ErrorSpec("plugin_unknown", _C.NOT_FOUND, 404, False, "plugins", "plugin is not known"),
     ErrorSpec(
+        "plugin_identity_missing",
+        _C.VALIDATION,
+        422,
+        False,
+        "plugins",
+        "plugin config schema declares no readOnly identity field",
+    ),
+    ErrorSpec(
         "preview_layout_unsupported",
         _C.VALIDATION,
         422,

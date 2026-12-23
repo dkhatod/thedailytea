@@ -126,7 +126,7 @@ def test_invalid_toml_is_a_structured_error(p: Path) -> None:
 
 SCHEMA = """
 {
-  "type": "object",
+  "type": "object", "required": ["url"],
   "properties": {
     "url": {"type": "string", "readOnly": true},
     "token": {"type": "string", "secret": true}
