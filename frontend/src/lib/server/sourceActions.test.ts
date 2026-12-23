@@ -152,6 +152,7 @@ it('adds a pasted feed through the discriminated source route', async () => {
 		params: { slug: 'paper-b' },
 		request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body })
 	};
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { items: [] } });
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { name: 'Example', already_following: false } });
 	await expect(sourceActions.addSource(request as never)).resolves.toMatchObject({ added: 'Example' });
 	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources', {
@@ -163,6 +164,7 @@ it('adds a pasted feed through the discriminated source route', async () => {
 it('adds a pasted Substack handle through the discriminated source route', async () => {
 	const body = new FormData();
 	body.set('source', 'demo');
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { items: [] } });
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { name: 'Demo', already_following: false } });
 	await expect(sourceActions.addSource(event('demo') as never)).resolves.toMatchObject({ added: 'Demo' });
 	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources', {

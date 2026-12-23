@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1242,
-  "inline": 1613,
-  "total": 2855
+  "inline": 1609,
+  "total": 2851
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 227
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 22,
+   "consumers": 23,
    "lines": 82
   },
   {
@@ -483,9 +483,9 @@
    "path": "backend/app/api/v1/source_shapes.py",
    "symbol": "AddSourceResponse",
    "area": "backend/api",
-   "purpose": "A source that was just followed, by any of the three add routes.",
+   "purpose": "A source that was just followed through the one add route.",
    "consumers": 2,
-   "lines": 22
+   "lines": 23
   },
   {
    "name": "client_address",
@@ -8724,7 +8724,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 74
   },
   {
@@ -8904,7 +8904,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 23,
+   "consumers": 22,
    "lines": 14
   },
   {
@@ -8915,7 +8915,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 13,
-   "lines": 456
+   "lines": 432
   },
   {
    "name": "rowcount",
@@ -9458,6 +9458,16 @@
    "lines": 30
   },
   {
+   "name": "record_loaded_plugins",
+   "kind": "function",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "record_loaded_plugins",
+   "area": "backend/services",
+   "purpose": "Write each loaded plugin's manifest to the catalog.",
+   "consumers": 10,
+   "lines": 9
+  },
+  {
    "name": "enqueue_compose",
    "kind": "function",
    "path": "backend/app/services/jobs.py",
@@ -9466,16 +9476,6 @@
    "purpose": "Enqueue a manual compose job, or return the active one for this key.",
    "consumers": 9,
    "lines": 18
-  },
-  {
-   "name": "record_loaded_plugins",
-   "kind": "function",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "record_loaded_plugins",
-   "area": "backend/services",
-   "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 9,
-   "lines": 9
   },
   {
    "name": "erase_owned_rows",

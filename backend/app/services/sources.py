@@ -295,7 +295,7 @@ async def fetch_source_now(
         profile_id=profile_id,
         slot=f"source-{source_id}",
         run_at=now,
-        payload={"source_id": str(source_id)},
+        payload={"source_id": str(source_id), "trigger": "manual"},
     )
     await session.commit()
     loop = asyncio.get_running_loop()
