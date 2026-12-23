@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 import sys
@@ -22,6 +23,7 @@ VERIFIED = re.compile(
     re.MULTILINE,
 )
 CANONICAL_DAY = "2000-01-01"
+DOC_SUFFIXES = (".md", ".markdown", ".mdx", ".rst")
 
 
 def _git(root: Path, args: tuple[str, ...], data: bytes | None = None) -> tuple[int, bytes]:
@@ -35,6 +37,31 @@ def _normalized_day(match: re.Match[str]) -> str:
     except ValueError:
         return match.group(0)
     return f"{match.group('head')}{CANONICAL_DAY}{match.group('tail')}"
+
+
+def is_document(path: str) -> bool:
+    return path.startswith("docs/") or path.endswith(DOC_SUFFIXES)
+
+
+@functools.lru_cache(maxsize=2)
+def anchors_by_target() -> dict[str, tuple[str, ...]]:
+    import sabotage  # pyrefly: ignore[missing-import]
+
+    entries, _unprovable, _globs = sabotage._catalogue()
+    found: dict[str, list[str]] = {}
+    for entry in entries:
+        if is_document(entry.target) and entry.find:
+            found.setdefault(entry.target, []).append(entry.find)
+    return {target: tuple(anchors) for target, anchors in found.items()}
+
+
+def keeps_document(path: str) -> bool:
+    return not is_document(path) or path in anchors_by_target()
+
+
+def anchor_token(text: str, anchors: tuple[str, ...]) -> str:
+    counts = sorted((anchor, text.count(anchor)) for anchor in set(anchors))
+    return hashlib.sha256(repr(counts).encode("utf-8")).hexdigest()
 
 
 def normalize_document(text: str) -> str:
@@ -98,6 +125,7 @@ def digest(paths: tuple[str, ...], root: Path, ref: str = "HEAD") -> str:
     if not entries:
         return ""
     docs = _documents(entries, root)
+    anchors = anchors_by_target()
     lines: list[str] = []
     for mode, kind, sha, name in entries:
         token = sha
@@ -108,9 +136,13 @@ def digest(paths: tuple[str, ...], root: Path, ref: str = "HEAD") -> str:
             except UnicodeDecodeError:
                 text = None
             if text is not None:
-                normalized = normalize_document(text)
-                if normalized != text:
-                    token = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                targeted = anchors.get(name)
+                if targeted is not None:
+                    token = anchor_token(text, targeted)
+                else:
+                    normalized = normalize_document(text)
+                    if normalized != text:
+                        token = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
         lines.append(f"{mode} {kind} {token}\t{name}")
     return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()[:16]
 

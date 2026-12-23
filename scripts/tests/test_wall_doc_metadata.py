@@ -12,6 +12,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_digest  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
 DOC = "---\ngoverns: code.py\nverified: 2026-12-01\n---\n\n# Page\n\nbody\n"
@@ -150,3 +151,77 @@ def test_refresh_runs_zero_walls_for_metadata_only_commit(tmp_path, monkeypatch)
     _commit(root, "bump verified date")
     assert tip_stamps.refresh(root) == 0
     assert not (root.parent / "ran.log").exists(), "no wall command runs for metadata only"
+
+
+def test_real_wall_closures_drop_documentation_paths() -> None:
+    import tip_inputs  # pyrefly: ignore[missing-import]
+
+    for wall in tip_audit.WALLS:
+        paths = set(tip_audit.wall_paths(wall))
+        docs = {one for one in paths if tip_inputs.tip_digest.is_document(one)}
+        if wall.name == "sabotage":
+            assert {
+                "docs/composition-engine.md",
+                "docs/extension-seams.md",
+            } <= docs, docs
+        else:
+            assert not docs, f"{wall.name} still watches documentation: {sorted(docs)}"
+    proofs = set(
+        tip_audit.wall_paths(next(w for w in tip_audit.WALLS if w.name == "parameter-proofs"))
+    )
+    assert "scripts/size_budgets.json" in proofs
+
+
+def test_a_doc_named_by_a_module_is_not_a_derived_input(tmp_path, monkeypatch) -> None:
+    import tip_inputs  # pyrefly: ignore[missing-import]
+
+    monkeypatch.setattr(tip_digest, "anchors_by_target", lambda: {})
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "page.md").write_text("# page\n", encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "budgets.json").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "data/"]\nscan_roots = ["."]\n', encoding="utf-8"
+    )
+    (tmp_path / "Makefile").write_text("wall:\n\tuv run python a.py\n", encoding="utf-8")
+    (tmp_path / "a.py").write_text("import b\n\nprint(b.rows())\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text(
+        "from pathlib import Path\n\nROOT = Path(__file__).parent\n"
+        'DOC = ROOT / "docs" / "page.md"\n'
+        'BUDGETS = ROOT / "data" / "budgets.json"\n\n\n'
+        "def rows():\n    return DOC.read_text() + BUDGETS.read_text()\n",
+        encoding="utf-8",
+    )
+    derived = set(tip_inputs.inputs_for("make wall", tmp_path))
+    assert "data/budgets.json" in derived, derived
+    assert "docs/page.md" not in derived, derived
+
+
+def test_sabotage_anchor_doc_change_stales_but_prose_does_not(tmp_path, monkeypatch) -> None:
+    root = _tree(tmp_path, monkeypatch)
+    (root / "doc.md").unlink()
+    (root / "docs").mkdir()
+    target = root / "docs" / "composition-engine.md"
+    target.write_text("# Page\n\n## The one law\n\nbody\n", encoding="utf-8")
+    wall = tip_audit.Wall(
+        "sabotage",
+        "guards that bit",
+        ("docs/composition-engine.md", "code.py"),
+        "true",
+        "true",
+        "",
+    )
+    monkeypatch.setattr(tip_audit, "WALLS", (wall,))
+    monkeypatch.setattr(
+        tip_digest,
+        "anchors_by_target",
+        lambda: {"docs/composition-engine.md": ("## The one law\n",)},
+    )
+    _commit(root, "anchor document")
+    _sign(root)
+    target.write_text("# Page\n\n## The one law\n\nnew prose\n", encoding="utf-8")
+    _commit(root, "prose only")
+    assert _state(root) == "ok"
+    target.write_text("# Page\n\n## The law\n\nnew prose\n", encoding="utf-8")
+    _commit(root, "anchor broke")
+    assert _state(root) == "STALE"
