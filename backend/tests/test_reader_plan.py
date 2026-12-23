@@ -263,7 +263,7 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
     from app.schemas.page_plans import ReaderEditionPlanResponse, ReaderPage, ReaderPagePlan
 
     minimal = {
-        "schema_version": "13",
+        "schema_version": "14",
         "edition_id": "e",
         "frame_id": "a4",
         "palette": load_lead()["palette"],
@@ -274,7 +274,7 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
     envelope = {
         "edition_id": "e",
         "frame_id": "a4",
-        "schema_version": "13",
+        "schema_version": "14",
         "page_plan": projected,
     }
     model = ReaderEditionPlanResponse.model_validate(envelope)

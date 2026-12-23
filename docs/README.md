@@ -1,64 +1,33 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
-verified: 2026-12-22
+verified: 2026-12-23
 ---
 
 # Documentation
 
-## Start by task
+One row per task; start at the owner and follow only the next question.
 
-One row per task; the second link is the contract or evidence.
+## Start by task
 
 | Task | Start here | Next question |
 |---|---|---|
-| Run the app | [Development setup](development-setup.md) | [How do I contribute?](../CONTRIBUTING.md) |
-| Understand the product | [Reader goals](product-direction.md) | [Person, paper or edition?](product-architecture.md) |
-| Change Collection, Atlas, Settings | [Collection and discovery](product-architecture.md#collection-and-discovery) | [Design tensions](product-architecture.md#paper-settings-decisions-under-pressure) · [User flows](user-flows.md) |
-| Trace a service | [Technical architecture](ARCHITECTURE.md) | [Authentication and API](auth-and-api.md) |
-| Review the PostgreSQL redesign | [Architecture and proof](postgres-architecture.md) | [Reader scenarios](postgres-design.md) · proposal, not current schema |
-| Implement a database-backed feature | [Agent brief: one slice](postgres-implementation-brief.md) | [Guarantees](data-model.md) · [Seam review](extension-seams.md) |
-| Change stored data | [Data model and invariants](data-model.md) | [SQL and ER diagram](schema.md) |
-| Change a composition stage | [Composition engine](composition-engine.md) | [Cards](agent-context/README.md#composition-cards) · [Decisions](composition-engine-decisions.md) |
-| Add a source plugin | [Plugin SDK and trust boundary](plugins.md) | [Reserved seams](extension-seams.md) |
-| Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
-| Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
-| Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
-| Run the pre-PR/pre-push gate | [Tests, CI and deployment](testing-and-deployment.md) | `make land-check [BASE=<sha>]` (owner-tests: `make verify-changed BASE=<sha>`) |
+| Self-host and operate | [README self-host](../README.md#self-host-with-docker) | [Spotify](connect-spotify.md) |
+| Run locally | [Development setup](development-setup.md) | [Databases](development-databases.md) · [Backup and reset](development-databases.md#backup-restore-and-reset) |
+| Product and Settings | [Product](product.md) | — |
+| Trace a service or boundary | [Architecture](ARCHITECTURE.md) | — |
+| Change auth, roles or API | [Auth and API](auth-and-api.md) | [API errors](api-errors.md) |
+| Handle API errors | [API errors](api-errors.md) | [Auth and API](auth-and-api.md) |
+| Change data or migrate | [Data model](data-model.md) | [Migrations](migrations.md) · [Schema](schema.md) |
+| Add a source plugin | [Plugins](plugins.md) | [Seams](extension-seams.md) · [Spotify](connect-spotify.md) |
+| Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) |
+| Style, art, printed pages | [Style authoring](style-authoring.md) | [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) · [Picture facts](picture-facts.md) |
+| Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) |
+| Name a product/code concept | [Terminology](terminology.md) | [Data model](data-model.md) |
+| Verify a change | [Tooling](tooling.md) | [Test visibility](testing-visibility.md) · [Test value](test-value.md) |
+| Database design rationale | [PostgreSQL architecture](postgres-architecture.md) | [Data model](data-model.md) · [Schema](schema.md) |
+| Find an existing concept | [Concepts](concepts.md) — `make concepts` | — |
+| History/mockups | [Archive](archive/README.md) | [Mockups](mockups/curated-edition/README.md) |
+| Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |
+| Report a vulnerability | [SECURITY](../SECURITY.md) | — |
 
-## Read in this order
-
-**Reader intent → governing contract → current consumer**. Tests establish today. History: [what a paper can prove](data-model.md#what-a-paper-can-prove), [when a choice changes](product-architecture.md#when-a-choice-changes).
-
-## Current direction
-
-Printed editions: [curated design](curated-edition-design.md), [page kit](curated-edition-page-kit.md), [Edition 1 milestone](curated-edition-design.md#16-the-edition-1-milestone-owner-1-december-2026).
-
-## The drawing vocabulary
-
-[Drawing vocabulary](drawing-vocabulary.md) connects marks to style rows; [mockups](mockups/curated-edition/README.md) guide printed pages, not controls.
-
-## The engine as built
-
-- [Composition engine](composition-engine.md): stages, contracts, style data and `PagePlan`.
-- [Decisions](composition-engine-decisions.md) · [Operating guide](composition-engine-operating.md) · [Gaps](composition-engine-gaps.md).
-
-## Reference
-
-| Concern | Focused reading |
-|---|---|
-| Reader | [Reading modes](reader-rebuild-design.md), [onboarding](onboarding.md) |
-| Personal material | [Notebook discovery](notebook-source-discovery-design.md), [marks](data-model.md), [Notebook study](reading-notebook-design.md) |
-| Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md), [third-party assets](third-party-assets.md) |
-| Composition | [The curated engine](composition-engine.md), [picture facts](picture-facts.md) |
-| Prior work | [Home](homepage-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md) |
-| Find a concept | [Concept index](concepts.md) — ledger, `make search TERM=<term>` |
-
-## Expired documents
-
-**Expired** material and [archived](archive/) pages are history; **partly expired** pages name retired sections. Old plans are not current behavior.
-
-## Conventions
-
-- One owner per topic; link, never copy; preserve incoming anchors.
-- Cite code as `file::symbol` (`repositories/read_state.py::forget`), not line ranges: `scripts/check_doc_citations.py` fails on a dead citation.
-- Declare `governs:` and `verified:` above the first heading; `scripts/check_doc_freshness.py` ages them. `> **Partly expired (DATE).**` is an expiry claim; a retired page says `Expired on DATE`. No secrets.
+Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); `scripts/rederive.py` refreshes generated pins.

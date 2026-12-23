@@ -106,7 +106,7 @@ def finding_cost(rows: Iterable[RuleRow], weights: Mapping[str, int], page: int 
 
 def page_badness(page: Page, rows: Iterable[RuleRow], weights: Mapping[str, int]) -> float:
     """One page's cost: the findings on it, and the foot it left empty."""
-    return finding_cost(rows, weights, page.n) + slack_cost(page.slack_px)
+    return finding_cost(rows, weights, page.n) + slack_cost(0 if page.air else page.slack_px)
 
 
 def fit_cost(plan: PagePlan, *, scale_step: float | None = None) -> float:
@@ -115,7 +115,7 @@ def fit_cost(plan: PagePlan, *, scale_step: float | None = None) -> float:
     return (
         abs(step) * SCALE_COST
         + len(plan.pages) * PAGE_COST
-        + sum(slack_cost(page.slack_px) for page in plan.pages)
+        + sum(slack_cost(0 if page.air else page.slack_px) for page in plan.pages)
     )
 
 

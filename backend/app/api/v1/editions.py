@@ -39,15 +39,15 @@ from app.schemas.editions import (
 from app.schemas.jobs import (
     FailedPaperJobResponse,
     FailedPaperJobsResponse,
-    JobFailureReason,
     JobStatusResponse,
 )
 from app.services import curated_preview
 from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
+from app.services.job_failures import recent_failed_paper_jobs
 from app.services.job_lifecycle import active_state_literals
-from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
+from app.services.jobs import COMPOSE, enqueue_compose, read_job_status
 from app.services.preview_wire import LEGACY_ROW_FIELDS
 
 # why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
@@ -214,20 +214,10 @@ async def get_job(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JobStatusResponse:
-    row = await session.execute(
-        text("SELECT state, last_error, result FROM jobs WHERE id = :id AND user_id = :u"),
-        {"id": job_id, "u": user.id},
-    )
-    record = row.mappings().first()
-    if record is None:
+    job = await read_job_status(session, job_id=job_id, user_id=user.id)
+    if job is None:
         raise NotFoundError("job")
-    result = record["result"] if isinstance(record["result"], dict) else {}
-    reason = result.get("reason")
-    return JobStatusResponse(
-        status=record["state"],
-        error=record["last_error"],
-        reason=JobFailureReason(**reason) if isinstance(reason, dict) else None,
-    )
+    return JobStatusResponse(status=job.state, error=job.error, reason=job.reason)
 
 
 @router.get("/profiles/{profile_id}/editions", response_model=EditionListResponse)

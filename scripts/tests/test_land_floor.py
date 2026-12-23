@@ -1,10 +1,12 @@
-"""Which base a landing floor uses: the PR base on pull requests, the last landed floor on pushes.
+"""Which base a landing floor uses: the PR base on pull requests, the bounded push before sha on
+pushes.
 
 Owner ruling (21 Dec, fixing PR #142): a PR floor uses `github.event.pull_request.base.sha`
-(`--pr-base`), not a landed receipt from its ancestry. PR #142 was based on `856180c` but CI
-selected `8d4259bc`, so owner-tests selected history the PR did not change. A push still uses the
-last landed land-suite receipt, falling back to its before sha when none exists. Every case builds
-a real git repository in `tmp_path` and asks the one owner, `scripts/land_floor.py`.
+(`--pr-base`), not a landed receipt from its ancestry. A push uses its `before` sha as the same
+bounded base; a landed land-suite receipt replaces it only when it is at or after that before sha,
+so a stale receipt far behind the push is never selected. An unknown before sha refuses exit 2.
+Every case builds a real git repository in `tmp_path` and asks the one owner,
+`scripts/land_floor.py`.
 
 The walls receipt is the trap this file pins: `chore(receipt): walls green at this tree` sits
 between two land-suite receipts on this tree (`fc47ac0f1` above `8b4a44baa`), so a loose
@@ -76,9 +78,9 @@ def test_a_pr_head_that_is_a_receipt_compares_with_its_pr_base(repo: Path) -> No
     _receipt(repo, "land-78")
     base, line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
     assert base == PR_BASE, "the PR run compares with the PR base, not a landed receipt"
-    assert line == (
-        f"land-check base: {PR_BASE} (PR base; last landed floor reserved for pushes)"
-    ), line
+    assert line == (f"land-check base: {PR_BASE} (PR base; push floor uses the push before sha)"), (
+        line
+    )
 
 
 def test_a_pr_head_above_the_receipt_compares_with_its_pr_base(repo: Path) -> None:
@@ -158,28 +160,46 @@ def test_a_git_error_still_uses_the_pr_base(repo: Path) -> None:
     assert "(PR base;" in line, line
 
 
-def test_a_push_run_compares_with_the_last_landed_receipt(repo: Path) -> None:
-    _receipt(repo, "land-77")
+def test_a_push_run_uses_a_landed_floor_at_or_after_its_before_sha(repo: Path) -> None:
+    before = _work(repo, "push before")
     floor = _receipt(repo, "land-78")
     _work(repo, "the merged push head")
-    base, line = land_floor.resolve(BEFORE, "", root=repo)
-    assert base == floor, "a push run compares with the last landed floor, not its before sha"
+    base, line = land_floor.resolve(before, "", root=repo)
+    assert base == floor, "a receipt landed after the push before sha is the floor"
+    assert line == (f"land-check base: {floor} (landed floor at or after push before {before})"), (
+        line
+    )
+
+
+def test_a_push_run_ignores_a_stale_landed_floor_and_uses_its_before_sha(repo: Path) -> None:
+    stale = _receipt(repo, "land-77")
+    before = _work(repo, "revamp before this push")
+    _work(repo, "hundreds of commits after the stale receipt")
+    base, line = land_floor.resolve(before, "", root=repo)
+    assert base == before and base != stale, (
+        f"a push compares with its before sha {before[:9]}, not stale receipt {stale[:9]}"
+    )
     assert line == (
-        f"land-check base: {floor} (last landed floor; "
-        f"push before {BEFORE} reserved for the seam gate)"
+        f"land-check base: {before} (push before sha; stale landed floor {stale} predates it)"
     ), line
 
 
-def test_a_push_run_without_a_receipt_falls_back_to_its_before_sha(repo: Path) -> None:
-    _work(repo, "a push with no land-suite receipt")
+def test_a_push_run_without_a_receipt_uses_its_before_sha(repo: Path) -> None:
+    before = _work(repo, "the previous branch tip")
+    _work(repo, "the pushed head")
+    base, line = land_floor.resolve(before, "", root=repo)
+    assert base == before, "with no receipt after the before sha, the before sha is the base"
+    assert line == f"land-check base: {before} (push before sha)", line
+
+
+def test_a_push_run_refuses_an_unknown_before_sha(repo: Path) -> None:
+    _work(repo, "the pushed head")
     base, line = land_floor.resolve(BEFORE, "", root=repo)
-    assert base == BEFORE, "with no receipt before HEAD the push before sha is the only base left"
-    assert line == (
-        f"land-check base: {BEFORE} (no land-suite receipt before HEAD, push before sha fallback)"
-    ), line
+    assert base == "", "an unknown before sha is never replaced by a guessed base"
+    assert "refused" in line and BEFORE in line and "not a commit" in line, line
 
 
-def test_a_shallow_push_clone_falls_back_to_its_before_sha(repo: Path, tmp_path: Path) -> None:
+def test_a_shallow_push_clone_refuses_an_unknown_before_sha(repo: Path, tmp_path: Path) -> None:
     _receipt(repo, "land-77")
     _work(repo, "the merged push head")
     clone = tmp_path / "shallow"
@@ -190,15 +210,15 @@ def test_a_shallow_push_clone_falls_back_to_its_before_sha(repo: Path, tmp_path:
     )
     assert ran.code == 0, ran.stderr
     base, line = land_floor.resolve(BEFORE, "", root=clone)
-    assert base == BEFORE, "depth-1 reaches no receipt; the push before sha is the fallback"
-    assert "no land-suite receipt" in line and "push before sha fallback" in line, line
+    assert base == "", "depth-1 cannot verify the before sha; it refuses instead of guessing"
+    assert "refused" in line and "not a commit" in line, line
 
 
-def test_a_git_error_on_a_push_falls_back_to_its_before_sha(repo: Path) -> None:
-    _receipt(repo, "land-77")
-    base, line = land_floor.resolve(BEFORE, "", head="no-such-ref", root=repo)
-    assert base == BEFORE, "a failed git log is no receipt, never a guessed base"
-    assert "no land-suite receipt" in line and "push before sha fallback" in line, line
+def test_a_git_error_on_a_push_refuses_an_unknown_base(repo: Path) -> None:
+    before = _work(repo, "the previous branch tip")
+    base, line = land_floor.resolve(before, "", head="no-such-ref", root=repo)
+    assert base == "", "a failed ancestry check is no base, never a guessed one"
+    assert "refused" in line and before in line, line
 
 
 def test_the_cli_prints_the_floor_to_stdout_and_the_line_to_stderr(repo: Path) -> None:
@@ -220,3 +240,15 @@ def test_the_cli_prints_the_floor_to_stdout_and_the_line_to_stderr(repo: Path) -
     assert str(ran.stdout).strip() == PR_BASE, (ran.stdout, ran.stderr)
     assert f"land-check base: {PR_BASE} (PR base;" in str(ran.stderr), ran.stderr
     assert floor
+
+
+def test_the_cli_refuses_an_unknown_push_base_exit_2(repo: Path) -> None:
+    _work(repo, "the pushed head")
+    ran = proc.run(
+        [sys.executable, str(SCRIPTS / "land_floor.py"), "--compare-base", BEFORE],
+        cwd=repo,
+        timeout=60,
+    )
+    assert ran.code == 2, (ran.code, ran.stdout, ran.stderr)
+    assert str(ran.stdout).strip() == "", ran.stdout
+    assert "refused" in str(ran.stderr) and BEFORE in str(ran.stderr), ran.stderr

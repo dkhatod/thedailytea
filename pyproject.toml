@@ -414,6 +414,155 @@ tests = [
 ]
 why = "the hand-run font subsetting tool writes the subset fonts and fonts.css; backend/tests/test_subset_font_licences.py reads those outputs and pins the renamed families and metrics"
 
+[tool.tdt.obligations]
+version = 1
+
+[[tool.tdt.obligations.entry]]
+id = "selection-tooling"
+lane = "fast"
+claim = "Changed-path selection, obligation matching and evidence recording stay covered by their fast tests."
+applies_to = [
+  "scripts/impact.py",
+  "scripts/impact_frontend.py",
+  "scripts/verify_changed.py",
+  "tools/test_visibility/obligations.py",
+  "tools/test_visibility/selection.py",
+  "tools/test_visibility/verify_selection.py",
+  "tools/test_visibility/config.py",
+]
+tests = [
+  "scripts/tests/test_impact_base.py",
+  "scripts/tests/test_verify_changed.py",
+  "scripts/tests/test_verify_changed_selection.py",
+  "tools/test_visibility/tests/test_visibility_obligations.py",
+]
+owner = "tools/test_visibility/obligations.py"
+why = "Path matching, witness merge and selection recording are load-bearing gate logic; their own scaled tests must run with them."
+
+[[tool.tdt.obligations.entry]]
+id = "seam-config"
+lane = "seam"
+claim = "Config and seam readers gate the visibility layout, data edges, obligation rows and seam checks."
+applies_to = [
+  "pyproject.toml",
+  "harness/harness.toml",
+  "scripts/seam_impact.py",
+  "harness/bin/seam_config.py",
+  "harness/bin/harness.py",
+]
+tests = [
+  "harness/tests/test_seam_config.py",
+  "harness/tests/test_seam_impact.py",
+  "tools/test_visibility/tests/test_visibility_config.py",
+]
+checks = ["uv run harness/bin/harness.py check --fail-on-seam"]
+owner = "harness/bin/seam_config.py"
+why = "A config or seam edit changes the contract every selector and gate reads, so both readers and the seam gate stay required."
+
+[[tool.tdt.obligations.entry]]
+id = "db-migration"
+lane = "db"
+claim = "Schema and migration changes keep the clean-baseline, graph and append-only invariant witnesses."
+applies_to = [
+  "backend/migrations/**",
+  "backend/app/db.py",
+  "backend/app/db_targets.py",
+  "backend/app/models/**",
+]
+tests = [
+  "backend/tests/test_migration_graph.py",
+  "backend/tests/test_schema_baseline.py",
+  "backend/tests/test_schema_invariants.py",
+]
+owner = "backend/tests/test_schema_baseline.py"
+why = "The import graph does not connect DDL files to the schema invariants that prevent a corrupted baseline."
+
+[[tool.tdt.obligations.entry]]
+id = "print-edition"
+lane = "print-a11y"
+claim = "Printed-page changes keep the screen print, print-only-what-is-held and print renderer witnesses."
+applies_to = [
+  "backend/app/curated/typeset/**",
+  "backend/app/curated/editor/**",
+  "backend/app/curated/flow/**",
+]
+tests = [
+  "backend/tests/test_curated_screen_print.py",
+  "backend/tests/test_page_prints_only_what_it_holds.py",
+  "frontend/src/lib/reader/PrintEdition.render.test.ts",
+]
+owner = "backend/tests/test_curated_screen_print.py"
+why = "Composition code is exercised by many unit tests, but the printed-result and renderer witnesses answer a different failure."
+
+[[tool.tdt.obligations.entry]]
+id = "settings-contrast"
+lane = "print-a11y"
+claim = "Settings appearance changes keep the day and night contrast browser witness."
+applies_to = [
+  "frontend/src/routes/papers/*/settings/**",
+]
+tests = [
+  "frontend/src/routes/papers/settings.contrast.e2e.ts",
+]
+owner = "frontend/src/routes/papers/settings.contrast.e2e.ts"
+why = "Vitest render tests do not read computed contrast in the browser; the contrast flow is its own accessibility witness."
+
+[[tool.tdt.obligations.entry]]
+id = "notebook-browser"
+lane = "browser"
+claim = "Notebook state survives a browser reload through the API, not only in unit state."
+applies_to = [
+  "frontend/src/lib/notes/**",
+  "frontend/src/routes/notes/**",
+  "frontend/src/routes/api/notes/**",
+]
+tests = [
+  "frontend/tests/notebook/basics.e2e.ts",
+]
+owner = "frontend/tests/notebook/basics.e2e.ts"
+why = "Notebook writes cross API, storage and reader reload; the browser smoke is the witness unit tests cannot replace."
+
+[[tool.tdt.obligations.entry]]
+id = "docs-static"
+lane = "docs-static"
+claim = "Docs and markdown edits keep the citation, freshness and heading guard witnesses and their checkers."
+applies_to = [
+  "docs/**",
+  "*.md",
+  ".agents/**",
+]
+tests = [
+  "scripts/tests/test_check_doc_citations.py",
+  "scripts/tests/test_check_doc_freshness.py",
+  "scripts/tests/test_check_doc_headings.py",
+]
+checks = ["make verify-docs"]
+owner = "scripts/check_doc_citations.py"
+why = "A docs-only branch previously ran no tests; its citations, freshness dates and headings still need their guards."
+
+[[tool.tdt.obligations.entry]]
+id = "derived-pins"
+lane = "derived"
+claim = "Derived pins and stamps keep their re-derive, stamp and size-pin witnesses."
+applies_to = [
+  "scripts/rederive.py",
+  "scripts/tip_stamps.py",
+  "scripts/size_pins.py",
+  "scripts/scripts_inventory.py",
+  "scripts/scripts_inventory.json",
+  "scripts/size_budgets.json",
+  "scripts/tip_stamps.json",
+  "scripts/blind_pins.json",
+  "harness/*.toml",
+]
+tests = [
+  "scripts/tests/test_rederive.py",
+  "scripts/tests/test_tip_stamps.py",
+  "scripts/tests/test_size_pins.py",
+]
+owner = "scripts/rederive.py"
+why = "Generated pins and stamps are checkable only by their own tests, and a stale pin is a landing failure not an import failure."
+
 [tool.tdt.seam_checks]
 "backend/app/plugins/"     = ["uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"]
 "backend/app/repositories/" = [
@@ -433,6 +582,7 @@ testpaths = ["backend/tests"]
 # must never block a merge (§13).
 markers = [
   "slow: needs live network or a Docker boot; excluded from verify-fast",
+  "heavy: measured high-memory test; run alone under a recorded cap, not in a light selection",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

@@ -109,6 +109,7 @@ def test_the_render_cache_keys_on_every_block_context_field() -> None:
         "hold_h_px": 10,
         "entry_scope": object(),
         "cell_scope": object(),
+        "coverage": object(),
         "picture_span_px": 640,
     }
     assert set(changes) == {f.name for f in dataclasses.fields(BlockContext)}
