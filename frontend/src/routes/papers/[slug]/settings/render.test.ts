@@ -84,6 +84,25 @@ it('puts source addition on main sections, not nested topics', () => {
 	expect(html).not.toContain('aria-label="Add source to Space"');
 });
 
+it('keeps add-source routing separate from generated rows and preserves no-source behaviour', () => {
+	const deskRows = [
+		{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+		{ desk_id: 'practical', name: 'Practical', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+		{ desk_id: 'local', name: 'Local', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false }
+	];
+	const html = render(Page, { props: { data: { ...data, deskRows, sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
+	expect(html).toContain('Articles from your sources');
+	expect(html).toContain('Recipes and how-tos, with steps');
+	expect(html).toContain('Events near you');
+	expect(html).toContain('aria-label="Add source to News"');
+	expect(html).toContain('setup=google_news');
+	expect(html).toContain('aria-label="Add source to Local"');
+	expect(html).toContain('setup=all_events');
+	expect(html).not.toContain('aria-label="Add source to Practical"');
+	expect(html).toContain('No sources assigned');
+	expect(html).toContain('Stories may be filed here automatically');
+});
+
 it('names the destination of each section add-source link for assistive technology', () => {
 	const html = render(Page, { props: { data: { ...data, deskRows: [{ desk_id: 'listening', name: 'Listening', room: 'usual', hidden: false, position: null, default_hidden: false, stated: false }], sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
 	expect(html).toContain('aria-label="Add source to Listening"');

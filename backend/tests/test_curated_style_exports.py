@@ -95,6 +95,34 @@ def test_a_look_row_reaches_the_gallery_rows_with_no_code_change() -> None:
     assert grown != base
 
 
+def test_two_desk_rows_move_together_and_leave_a_neighbour_alone() -> None:
+    base = export.export(Style.model_validate(_document()))
+    document = _document()
+    for row in document["desks"]:
+        if row["id"] == "news":
+            row["name"] = "News Desk"
+        if row["id"] == "practical":
+            row["name"] = "How-tos"
+    document["labels"]["desk.how.news"] = "Stories from your own feeds"
+    document["labels"]["desk.how.practical"] = "Everyday instructions"
+    grown = export.export(Style.model_validate(document))
+    assert (
+        "{ id: 'news', name: 'News Desk', format: 'briefing', "
+        "how: 'Stories from your own feeds' }" in grown
+    )
+    assert (
+        "{ id: 'practical', name: 'How-tos', format: 'briefing', "
+        "how: 'Everyday instructions' }" in grown
+    )
+    neighbour = "{ id: 'local', name: 'Local', format: 'agenda', how: 'Events near you' }"
+    assert neighbour in base
+    assert neighbour in grown
+    assert (
+        "{ id: 'news', name: 'News', format: 'briefing', how: 'Articles from your sources' }"
+        not in grown
+    )
+
+
 def test_a_desk_without_its_how_word_refuses_and_names_file_key_and_fix() -> None:
     document = _document()
     del document["labels"]["desk.how.news"]
