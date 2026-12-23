@@ -12,9 +12,23 @@ the constants that go with it.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
+from app.curated.contracts.page_geometry import (
+    BACK_ROLE as BACK_ROLE,
+)
+from app.curated.contracts.page_geometry import (
+    FOLIO_ROLE,
+    Box,
+    inset_of,
+    page_content,
+)
+from app.curated.contracts.page_geometry import (
+    INSET_KEY as INSET_KEY,
+)
+from app.curated.contracts.page_geometry import (
+    measured_slack as measured_slack,
+)
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame
 
@@ -81,32 +95,6 @@ TOLERANCE_PX = 2
 OUTSIDE_PX = 1
 
 
-@dataclass(frozen=True)
-class Box:
-    """A rectangle in page coordinates, and the primitive it came from, if any."""
-
-    x: int
-    y: int
-    w: int
-    h: int
-    primitive: Primitive | None = None
-
-    @property
-    def right(self) -> int:
-        return self.x + self.w
-
-    @property
-    def bottom(self) -> int:
-        return self.y + self.h
-
-    def overlap_px(self, other: Box) -> tuple[int, int]:
-        """How far two boxes overlap on each axis. Negative when they are apart."""
-        return (
-            min(self.right, other.right) - max(self.x, other.x),
-            min(self.bottom, other.bottom) - max(self.y, other.y),
-        )
-
-
 def content_area(frame: Frame) -> Box:
     """The area everything must print inside: the frame less its margins (page kit §2)."""
     return Box(
@@ -115,39 +103,6 @@ def content_area(frame: Frame) -> Box:
         frame.content_px,
         frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
     )
-
-
-#: The name the style states each page role's content box under (page kit §2).
-INSET_KEY = "insets"
-#: The page the style calls the back cover while the plan still calls it a body page.
-BACK_ROLE = "back-cover"
-
-
-def inset_of(frame: Frame, role: str, section: str = "") -> tuple[int, int]:
-    """The page's content box as (top, foot), from the style's inset for its role.
-
-    The plan names a back cover as `role="back-cover"`. A plan written before the role
-    existed calls it a body page and names its section `end`, so that reads the back cover's
-    box too. A role with no inset takes the frame's margins, which is a body page.
-    """
-    insets = getattr(frame, INSET_KEY, None) or {}
-    inset = insets.get(BACK_ROLE if section == "end" else role) or insets.get("body")
-    top = inset.top_px if inset is not None else frame.margin_top_px
-    bottom = inset.bottom_px if inset is not None else frame.margin_bottom_px
-    return int(top), int(frame.height_px - bottom)
-
-
-def page_content(frame: Frame, page: Page) -> Box:
-    """The area one page prints inside: the frame's margins, or its role's own inset.
-
-    Page kit §2 puts the running head and the foot in the margins, so a page that prints
-    neither may use them: the cover and the back cover print no running head, and the
-    style states how much room each takes back. The plan carries no inset, so the style's
-    frame does — the same data the pour reads, which keeps the judge and the composer
-    looking at one number.
-    """
-    top, bottom = inset_of(frame, page.role, page.section)
-    return Box(frame.margin_left_px, top, frame.content_px, bottom - top)
 
 
 def furniture_area(frame: Frame) -> Box:
@@ -163,9 +118,8 @@ def furniture_area(frame: Frame) -> Box:
 #: cover print none (page kit §7.6), so their own art may use the top of the page.
 HEAD_ROLES = ("body", "contents")
 
-#: The role the running head's words carry, and the page foot's.
+#: The role the running head's words carry.
 HEAD_ROLE = "label"
-FOLIO_ROLE = "folio"
 
 
 def head_band(frame: Frame, page: Page) -> Box | None:
@@ -258,17 +212,21 @@ def column_spans(frame: Frame) -> list[tuple[int, int]]:
 
 
 def column_bottoms(frame: Frame, page: Page) -> list[int]:
-    """How deep each column of the page reaches.
+    """How deep each column's content reaches, clipped to the page's content box.
 
     A primitive that spans two columns — a section's head — raises both, because it sits
-    over both (page kit §7.2).
+    over both (page kit §7.2). The folio prints in the foot's own band, not in a column,
+    and a box that bleeds past the content box reaches no deeper than its foot.
     """
-    top = page_content(frame, page).y
-    bottoms = [top] * len(frame.columns_px)
+    content = page_content(frame, page)
+    bottoms = [content.y] * len(frame.columns_px)
     for box in boxes_of(page):
+        if box.primitive is not None and box.primitive.role == FOLIO_ROLE:
+            continue
+        bottom = min(box.bottom, content.bottom)
         for index, (left, width) in enumerate(column_spans(frame)):
             if min(box.right, left + width) - max(box.x, left) > width * 0.5:
-                bottoms[index] = max(bottoms[index], box.bottom)
+                bottoms[index] = max(bottoms[index], bottom)
     return bottoms
 
 
@@ -291,26 +249,6 @@ def cell_px(frame: Frame, box: Box) -> int | None:
         if box.x >= left - TOLERANCE_PX and box.right <= left + width + TOLERANCE_PX:
             return width
     return None
-
-
-def measured_slack(frame: Frame, page: Page) -> int:
-    """How much empty page is left at the foot, as the plan's own flow shows it.
-
-    A page that continues holds one line at the column foot for `Continued on page N`
-    (page kit §5), and the pour's own record takes that line off, so this does too. The
-    page's furniture is not flow: the folio prints in the foot's own band (§2), and counting
-    it as content measured every composed page as full — 64 `slack.record` findings against
-    records the pour had made correctly.
-    """
-    content = page_content(frame, page)
-    flow = [
-        box for box in boxes_of(page) if box.primitive is None or box.primitive.role != FOLIO_ROLE
-    ]
-    deepest = max((box.bottom for box in flow), default=content.y)
-    deepest = min(deepest, content.bottom)
-    # No jump line holds a line at the foot (page kit §4, the owner's decision): the text runs
-    # to the column's foot and the folio alone stands below it.
-    return max(content.bottom - deepest, 0)
 
 
 from .box_memo import boxes_of as boxes_of  # noqa: E402 - re-export
