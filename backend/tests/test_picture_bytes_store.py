@@ -61,7 +61,9 @@ async def test_a_corrupt_stored_original_is_refetched_and_repaired(
     remember_origin(URL, PNG)
     store = PictureBytesStore.at()
     store.path(URL).write_bytes(PNG + b"corrupt")
-    monkeypatch.setattr(pictures, "resize", lambda body, width: body[:12] + str(width).encode())
+    monkeypatch.setattr(
+        pictures, "screen_rendition", lambda body, width, url: body[:12] + str(width).encode()
+    )
     calls = 0
 
     async def fetch(url: str) -> bytes:
@@ -133,13 +135,13 @@ async def test_stored_read_verify_and_resize_run_off_the_event_loop(
         time.sleep(0.15)
         return original_read(self, address)
 
-    def slow_resize(body: bytes, width: int) -> bytes:
+    def slow_resize(body: bytes, width: int, url: str) -> bytes:
         threads.append(threading.get_ident())
         time.sleep(0.15)
         return body[:8]
 
     monkeypatch.setattr(PictureBytesStore, "read", slow_read)
-    monkeypatch.setattr(pictures, "resize", slow_resize)
+    monkeypatch.setattr(pictures, "screen_rendition", slow_resize)
     ticks = 0
     done = False
 

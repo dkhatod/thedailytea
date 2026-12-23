@@ -22,145 +22,25 @@ serves a cache hit without it.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import os
 import uuid
-from collections.abc import Iterable
-from dataclasses import dataclass
-from io import BytesIO
-from pathlib import Path
 
-from app.core.image_decode import decode_image
 from app.services.picture_bytes_store import remember_origin as _remember_origin
 from app.services.picture_bytes_store import stored_origin as _stored_origin
+from app.services.picture_renditions import screen_rendition
 from app.services.picture_sources import MAX_FETCH_BYTES as MAX_FETCH_BYTES
 from app.services.picture_sources import PictureUnavailable as PictureUnavailable
 from app.services.picture_sources import _derived as _derived
 from app.services.picture_sources import _fetch as _fetch
-
-#: The widths the paper draws at: a phone at 2x, a page at 1x, a page at 2x.
-WIDTHS: tuple[int, ...] = (480, 960, 1440)
-
-#: The one format: every browser the reader targets decodes WebP (ADR-0090 §1).
-FORMAT = "webp"
-
-#: What a stored picture is worth to the cache, in bytes, before the oldest are evicted.
-DEFAULT_MAX_BYTES = 512 * 1024 * 1024
-
-#: Quality: high enough that a 960 px lead reads sharp on a retina screen, low enough that a
-#: 5 MB original lands in the tens of kilobytes.
-QUALITY = 80
-
-
-def snap_width(requested: int) -> int:
-    """The width an ask snaps to: the smallest in `WIDTHS` that is at least it, else the largest."""
-    if requested <= 0:
-        return WIDTHS[0]
-    for width in WIDTHS:
-        if requested <= width:
-            return width
-    return WIDTHS[-1]
-
-
-def width_for(box_px: float, device_pixel_ratio: float) -> int:
-    """The width a reading box asks for: the box in device pixels, snapped."""
-    return snap_width(int(box_px * max(1.0, device_pixel_ratio)))
-
-
-def cache_key(url: str, width: int) -> str:
-    """The cache's name for one picture at one width: its url's sha256, not the url.
-
-    A hash keeps a filesystem free of filenames built from an arbitrary url (lengths, `..`,
-    encoded separators), and it keeps the url out of a directory listing.
-    """
-    digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
-    return f"{digest[:32]}-{width}.{FORMAT}"
-
-
-@dataclass(frozen=True)
-class Cache:
-    """A directory of resized pictures, with a byte ceiling and no database."""
-
-    root: Path
-    max_bytes: int = DEFAULT_MAX_BYTES
-
-    @classmethod
-    def at(cls, root: str | os.PathLike[str], *, max_bytes: int | None = None) -> Cache:
-        """The cache under `root`, created if it is not there yet."""
-        directory = Path(root).expanduser()
-        directory.mkdir(parents=True, exist_ok=True)
-        return cls(root=directory, max_bytes=max_bytes or DEFAULT_MAX_BYTES)
-
-    def path(self, url: str, width: int) -> Path:
-        return self.root / cache_key(url, width)
-
-    def read(self, url: str, width: int) -> bytes | None:
-        """The stored picture, or `None` — a missing file is a cold cache, not an error."""
-        try:
-            return self.path(url, width).read_bytes()
-        except OSError:
-            return None
-
-    def write(self, url: str, width: int, body: bytes) -> None:
-        """Store one picture atomically, then keep the cache under its ceiling."""
-        target = self.path(url, width)
-        temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
-        try:
-            temporary.write_bytes(body)
-            os.replace(temporary, target)
-        finally:
-            temporary.unlink(missing_ok=True)
-
-    def entries(self) -> Iterable[tuple[Path, int, float]]:
-        """Every stored file with its size and modification time; hidden files are not entries."""
-        for path in self.root.iterdir():
-            if path.name.startswith("."):
-                continue
-            try:
-                stat = path.stat()
-            except OSError:
-                continue
-            if path.is_file():
-                yield path, stat.st_size, stat.st_mtime
-
-    def size(self) -> int:
-        return sum(size for _path, size, _at in self.entries())
-
-    def evict(self) -> int:
-        """Delete the oldest files until the cache is under `max_bytes`; returns how many went."""
-        stored = sorted(self.entries(), key=lambda entry: entry[2])
-        total = sum(size for _path, size, _at in stored)
-        removed = 0
-        for path, size, _at in stored:
-            if total <= self.max_bytes:
-                break
-            try:
-                path.unlink()
-            except OSError:
-                continue
-            total -= size
-            removed += 1
-        return removed
-
-
-def resize(body: bytes, width: int) -> bytes:
-    """One picture at one width, as WebP. The only place in the backend that decodes pixels.
-
-    A picture already narrower than the width is not enlarged: an upscaled original is a blurry
-    file that costs bytes. Its own width is kept, so the file is still a resized one.
-    """
-    from PIL import Image
-
-    with decode_image(body) as image:
-        image.load()
-        if image.width > width:
-            height = max(1, round(image.height * width / image.width))
-            image = image.resize((width, height), Image.Resampling.LANCZOS)
-        if image.mode not in ("RGB", "RGBA"):
-            image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-        out = BytesIO()
-        image.save(out, format="WEBP", quality=QUALITY, method=4)
-        return out.getvalue()
+from app.services.picture_store import DEFAULT_MAX_BYTES as DEFAULT_MAX_BYTES
+from app.services.picture_store import FORMAT as FORMAT
+from app.services.picture_store import QUALITY as QUALITY
+from app.services.picture_store import WIDTHS as WIDTHS
+from app.services.picture_store import Cache as Cache
+from app.services.picture_store import cache_key as cache_key
+from app.services.picture_store import resize as resize
+from app.services.picture_store import snap_width as snap_width
+from app.services.picture_store import width_for as width_for
 
 
 async def served(
@@ -192,7 +72,7 @@ async def served(
             body = await _fetch(url)
             await asyncio.to_thread(_remember_origin, url, body)
     try:
-        resized = await asyncio.to_thread(resize, body, snapped)
+        resized = await asyncio.to_thread(screen_rendition, body, snapped, url)
     except Exception as error:  # Pillow raises a variety; a broken image is one answer.
         raise PictureUnavailable("not a decodable image") from error
     cache.write(url, snapped, resized)

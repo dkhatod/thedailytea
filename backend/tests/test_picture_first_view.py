@@ -96,7 +96,7 @@ async def test_origin_offline_after_measurement_serves_the_same_picture_with_zer
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == "image/webp"
         assert "immutable" in response.headers["cache-control"]
-        assert response.content == pictures.resize(original, snapped)
+        assert response.content == pictures.screen_rendition(original, snapped, HELD)
     assert fetches == 0, "the measured bytes are already held; the origin is not asked again"
 
 
