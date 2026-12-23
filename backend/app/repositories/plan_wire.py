@@ -1,7 +1,7 @@
 """The reader's precompressed page-plan slices, stored once at publish (ADR-0197).
 
 The reader wire is the projected plan (`app.services.reader_plan`), one page at a time,
-with gzip-9 bytes and a strong ETag computed once at publish instead of per request.
+with brotli-11 bytes and a strong ETag computed once at publish instead of per request.
 A slice row is `page_n = 0` for the whole frame and `page_n = n` for page `n`.
 
 Write-once and reader-scoped like the plans: the rows are written in the same
@@ -22,12 +22,12 @@ from app.repositories.page_plans import EditionPagePlanRepo
 
 _INSERT = text(
     "INSERT INTO edition_plan_wire"
-    " (edition_id, frame_id, user_id, page_n, gzip, etag)"
-    " VALUES (:edition_id, :frame_id, :user_id, :page_n, CAST(:gzip AS bytea), :etag)"
+    " (edition_id, frame_id, user_id, page_n, body, etag)"
+    " VALUES (:edition_id, :frame_id, :user_id, :page_n, :body, :etag)"
 )
 
 _READ = text(
-    "SELECT gzip, etag FROM edition_plan_wire"
+    "SELECT body, etag FROM edition_plan_wire"
     " WHERE user_id = :user_id AND edition_id = :edition_id"
     " AND frame_id = :frame_id AND page_n = :page_n"
 )
@@ -50,7 +50,7 @@ class EditionPlanWireRepo(BaseRepository):
     ) -> None:
         """Write the precompressed reader slices of one edition's frames, once.
 
-        `artifacts` are `{frame_id, page_n, gzip, etag}` rows computed at publish by
+        `artifacts` are `{frame_id, page_n, body, etag}` rows computed at publish by
         `app.services.reader_plan`: `page_n = 0` is the whole frame, `n` one page. The
         caller owns the transaction; the rows are write-once like the plans.
         """
@@ -60,7 +60,7 @@ class EditionPlanWireRepo(BaseRepository):
                 "frame_id": artifact["frame_id"],
                 "user_id": self.user_id,
                 "page_n": artifact["page_n"],
-                "gzip": artifact["gzip"],
+                "body": artifact["body"],
                 "etag": artifact["etag"],
             }
             for artifact in artifacts
@@ -71,7 +71,7 @@ class EditionPlanWireRepo(BaseRepository):
     async def read_wire(
         self, *, edition_id: uuid.UUID, frame_id: str, page_n: int
     ) -> tuple[bytes, str] | None:
-        """One stored slice's gzip bytes and ETag, or `None` when it was not stored."""
+        """One stored slice's brotli bytes and ETag, or `None` when it was not stored."""
         row = (
             await self._session.execute(
                 _READ,

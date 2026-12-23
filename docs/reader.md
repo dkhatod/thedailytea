@@ -18,6 +18,10 @@ Fitted paper and overview are distinct stops (Magazine has no shelf and stops at
 
 Magazine needs no all-pages overlay because the cover is its contents; Newspaper and Single offer the all-pages overview. The reader keeps visible chrome minimal over the page, supports keyboard/touch/focus/contrast/reduced-motion, and opens a valid item URL in a new tab only when the item states `open_at: "source"`. Highlights and comments are attached to the reader account, not a tab: a note is identified by its own id and a kept mark pins the exact item version; the article overlay hosts the `Aa` appearance popover (background, serif/sans, text size) and Escape closes the popover before the overlay. A comment cannot be empty.
 
+## Pictures
+
+Pictures request one of three widths (480, 960, 1440 px) and the server snaps an ask to the smallest width at least as wide, else the largest. The plan-aware lister (`services/picture_renditions.py::drawn_renditions`) derives the exact `(src, width)` pairs stored plans draw at the reader's retina factor, so unused widths are not blanket-pinned. The screen encoder measures each candidate against an independent LANCZOS reference (`core/picture_oracle.py`: luma SSIM, PSNR, relative gradient error, alpha MAE): photographs take quality 70 only when the measured gate passes else 80/85/90, lettered pictures use the stricter text gate and never quality 70, alpha plates keep exact alpha, and a failed gate falls back to lossless WebP. Print masters are explicit lossless output, never lossy screen renditions, and no page bitmap is stored as edition data.
+
 ## Preferences: what is stored where
 
 - **Server** (`GET/PUT /v1/reader/prefs`, `backend/app/schemas/reader.py`): `pace` (`paper|magazine`), `pages` (1|2), `text_size_px`, `turn` (`none|slide`), `motion` (`auto|reduce`). This is the full `ReaderPrefsPayload`.

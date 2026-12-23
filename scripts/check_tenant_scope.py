@@ -86,7 +86,7 @@ MANIFEST: dict[str, str] = {
     "repositories/instance_settings.py::get_setting": (
         "instance-wide settings row; the table has no user owner"
     ),
-    "repositories/item_versions.py::ItemVersionRead._read": (
+    "repositories/item_version_read.py::ItemVersionRead._read": (
         "shared executor for scoped select statements built by "
         "get/latest_for_item/require_owned, each filtering user_id"
     ),

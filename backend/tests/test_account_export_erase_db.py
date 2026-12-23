@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.storage_codec import pack_json
 from app.services.account_export import OMITTED_SECRET_FIELDS, export_account
 from tests.support import make_user
 
@@ -93,13 +94,13 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     await session.execute(
         text(
             "INSERT INTO edition_page_plans (edition_id, user_id, frame_id, page_plan)"
-            " VALUES (:e, :u, 'a4', '{\"pages\": []}'::jsonb)"
+            " VALUES (:e, :u, 'a4', :plan)"
         ),
-        {"e": edition, "u": owner},
+        {"e": edition, "u": owner, "plan": pack_json({"pages": []})},
     )
     await session.execute(
         text(
-            "INSERT INTO edition_plan_wire (edition_id, user_id, frame_id, page_n, gzip, etag)"
+            "INSERT INTO edition_plan_wire (edition_id, user_id, frame_id, page_n, body, etag)"
             " VALUES (:e, :u, 'a4', 0, 'gz'::bytea, 'tag')"
         ),
         {"e": edition, "u": owner},

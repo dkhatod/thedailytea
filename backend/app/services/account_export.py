@@ -7,6 +7,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.storage_codec import unpack_json
+
 OMITTED_SECRET_FIELDS = (
     "password_hash",
     "token_hash",
@@ -177,14 +179,14 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
     )
     wire = await _rows(
         session,
-        "SELECT edition_id, frame_id, page_n, etag, gzip FROM edition_plan_wire"
+        "SELECT edition_id, frame_id, page_n, etag, body FROM edition_plan_wire"
         " WHERE user_id = :u ORDER BY edition_id, frame_id, page_n",
         {"u": user_id},
     )
     frames: dict[uuid.UUID, dict[str, Any]] = {}
     for row in page_plans:
         frame = frames.setdefault(row["edition_id"], {"page_plans": {}, "wire": []})
-        frame["page_plans"][row["frame_id"]] = row["page_plan"]
+        frame["page_plans"][row["frame_id"]] = unpack_json(bytes(row["page_plan"]))
     for row in wire:
         frame = frames.setdefault(row["edition_id"], {"page_plans": {}, "wire": []})
         frame["wire"].append(
@@ -192,7 +194,7 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
                 "frame_id": row["frame_id"],
                 "page_n": row["page_n"],
                 "etag": row["etag"],
-                "gzip_base64": base64.b64encode(bytes(row["gzip"])).decode("ascii"),
+                "brotli_base64": base64.b64encode(bytes(row["body"])).decode("ascii"),
             }
         )
     artifacts = [

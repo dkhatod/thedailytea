@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import RowMapping, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.storage_codec import unpack_json
+from app.repositories.item_payload import open_at, payload_object
 
 _EDITION = text(
     "SELECT e.id, e.paper_id AS profile_id, e.number, e.local_date, e.composed_at,"
@@ -37,34 +41,42 @@ _EDITION = text(
 
 _ITEMS = text(
     "SELECT ei.rundown_group AS section_key, ei.position, ei.reasons, v.title, v.url,"
-    " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id,"
-    " ei.item_version_id"
+    " v.payload, v.payload_brotli, v.type, v.published_at, v.item_id, ei.item_version_id"
     " FROM edition_items ei"
     " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
     " WHERE ei.edition_id = :id AND ei.user_id = :u"
     " ORDER BY ei.rundown_group, ei.position"
 )
 
-_PICTURES = text(
-    "WITH docs(plan) AS ("
-    " SELECT e.composition_plan FROM editions e"
-    " WHERE e.id = :id AND e.user_id = :u"
-    "   AND e.composition_plan IS NOT NULL"
+_PLAN_DOCS = text(
+    "SELECT 0 AS kind, e.composition_plan AS composer, NULL::bytea AS packed"
+    " FROM editions e WHERE e.id = :id AND e.user_id = :u"
     " UNION ALL"
-    " SELECT p.page_plan FROM edition_page_plans p"
+    " SELECT 1, NULL::jsonb, p.page_plan FROM edition_page_plans p"
     " JOIN editions e ON e.id = p.edition_id AND e.user_id = p.user_id"
     " WHERE p.edition_id = :id AND p.user_id = :u"
-    ")"
-    " SELECT pic->>'url' AS url,"
-    "   (pic->'missing' = 'true'::jsonb) AS missing,"
-    "   pic->>'unmeasured_reason' AS unmeasured_reason"
-    " FROM docs, LATERAL jsonb_path_query(docs.plan,"
-    "   'strict $.**.picture ? (@.url.type() == \"string\")') AS pic"
-    " UNION ALL"
-    " SELECT node->>'src', false, NULL"
-    " FROM docs, LATERAL jsonb_path_query(docs.plan,"
-    '   \'strict $.** ? (@."type" == "picture" && @.src.type() == "string")\') AS node'
 )
+
+
+def _pictures_in(node: object, found: list[dict[str, Any]]) -> None:
+    if isinstance(node, Mapping):
+        picture = node.get("picture")
+        if isinstance(picture, Mapping) and isinstance(picture.get("url"), str):
+            reason = picture.get("unmeasured_reason")
+            found.append(
+                {
+                    "url": picture["url"],
+                    "missing": picture.get("missing") is True,
+                    "unmeasured_reason": reason if isinstance(reason, str) else None,
+                }
+            )
+        if node.get("type") == "picture" and isinstance(node.get("src"), str):
+            found.append({"url": node["src"], "missing": False, "unmeasured_reason": None})
+        for value in node.values():
+            _pictures_in(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _pictures_in(value, found)
 
 
 class EditionDetailReadRepo:
@@ -84,19 +96,25 @@ class EditionDetailReadRepo:
             record["plan_index_rows"] = int(rows)
         return record
 
-    async def read_items(self, *, user_id: uuid.UUID, edition_id: uuid.UUID) -> list[RowMapping]:
+    async def read_items(
+        self, *, user_id: uuid.UUID, edition_id: uuid.UUID
+    ) -> list[dict[str, Any]]:
         result = await self._session.execute(_ITEMS, {"id": edition_id, "u": user_id})
-        return list(result.mappings())
+        rows: list[dict[str, Any]] = []
+        for mapping in result.mappings():
+            row: dict[str, Any] = dict(mapping)
+            payload = payload_object(row.pop("payload"), row.pop("payload_brotli"))
+            row["open_at"] = open_at(payload)
+            rows.append(row)
+        return rows
 
     async def read_printed_pictures(
         self, *, user_id: uuid.UUID, edition_id: uuid.UUID, version: str | None = None
     ) -> list[dict[str, Any]]:
-        result = await self._session.execute(_PICTURES, {"id": edition_id, "u": user_id})
-        return [
-            {
-                "url": row["url"],
-                "missing": row["missing"],
-                "unmeasured_reason": row["unmeasured_reason"],
-            }
-            for row in result.mappings()
-        ]
+        result = await self._session.execute(_PLAN_DOCS, {"id": edition_id, "u": user_id})
+        found: list[dict[str, Any]] = []
+        for kind, composer, packed in result.all():
+            plan = unpack_json(bytes(packed)) if kind == 1 else composer
+            if isinstance(plan, Mapping):
+                _pictures_in(plan, found)
+        return found

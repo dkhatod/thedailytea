@@ -104,16 +104,16 @@ def build_artifact_manifest(
     wire_by_frame: dict[str, list[dict[str, object]]] = {}
     for artifact in wire_artifacts:
         frame_id = str(artifact["frame_id"])
-        gzip = artifact["gzip"]
-        if not isinstance(gzip, (bytes, bytearray)):
-            raise TypeError("wire artifact gzip must be bytes")
+        body = artifact["body"]
+        if not isinstance(body, (bytes, bytearray)):
+            raise TypeError("wire artifact body must be bytes")
         page_n = artifact["page_n"]
         if not isinstance(page_n, int):
             raise TypeError("wire artifact page_n must be an int")
         wire_by_frame.setdefault(frame_id, []).append(
             {
                 "page_n": page_n,
-                "gzip_sha256": sha256_hex(bytes(gzip)),
+                "body_sha256": sha256_hex(bytes(body)),
                 "etag": str(artifact["etag"]),
             }
         )

@@ -14,11 +14,13 @@ import json
 import uuid
 from typing import Any, cast
 
+import brotli
 import httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.storage_codec import unpack_json
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import reader_plan
 from app.services.composer_record import CURRENT_VERSION
@@ -244,13 +246,13 @@ async def test_the_wire_route_serves_precompressed_bytes_and_304(
 
         response = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
         assert response.status_code == 200, response.text
-        assert response.headers["x-plan-encoding"] == "gzip"
-        assert response.headers["content-type"] == "application/gzip"
+        assert response.headers["x-plan-encoding"] == "br"
+        assert response.headers["content-type"] == "application/octet-stream"
         assert response.headers.get("content-encoding") is None, "stored bytes cross untouched"
         assert response.headers["cache-control"] == PLAN_CACHE
         assert "accept-encoding" in response.headers.get("vary", "").lower()
         assert response.headers["etag"] == '"' + hashlib.sha256(response.content).hexdigest() + '"'
-        assert gzip.decompress(response.content) == identity.content
+        assert brotli.decompress(response.content) == identity.content
         assert response.headers["etag"] != identity.headers["etag"], "strong per coding"
         assert len(response.content) < len(identity.content)
 
@@ -268,7 +270,6 @@ async def test_the_wire_route_serves_precompressed_bytes_and_304(
                 assert not_modified.headers["cache-control"] == PLAN_CACHE
                 assert "accept-encoding" in not_modified.headers.get("vary", "").lower()
 
-        # The gzip tag names the gzip bytes alone: an identity conditional is served the JSON.
         other_coding = await client.get(
             f"/v1/editions/{edition_id}/plan/wire",
             params={**params, "encoding": "identity"},
@@ -355,7 +356,7 @@ async def test_publish_stores_the_wire_artifacts_and_leaves_edition_items_alone(
     rows = (
         await session.execute(
             text(
-                "SELECT frame_id, page_n, gzip, etag FROM edition_plan_wire"
+                "SELECT frame_id, page_n, body, etag FROM edition_plan_wire"
                 " WHERE edition_id = :e ORDER BY frame_id, page_n"
             ),
             {"e": edition_id},
@@ -371,10 +372,10 @@ async def test_publish_stores_the_wire_artifacts_and_leaves_edition_items_alone(
             {"e": edition_id},
         )
     ).all()
-    expected = sum(1 + len(plan["pages"]) for _, plan in plans)
+    expected = sum(1 + len(unpack_json(bytes(plan))["pages"]) for _frame_id, plan in plans)
     assert len(rows) == expected
     for _frame_id, page_n, packed, etag in rows:
-        assert packed and gzip.decompress(bytes(packed))
+        assert packed and brotli.decompress(bytes(packed))
         assert etag == '"' + hashlib.sha256(bytes(packed)).hexdigest() + '"'
         assert page_n == 0 or page_n >= 1
 
@@ -423,7 +424,7 @@ async def test_a_wire_row_is_required_without_an_on_demand_fallback(
     ).status_code == 404
 
     await auth(client, session, stranger)
-    for encoding in ("gzip", "identity"):
+    for encoding in ("br", "gzip", "identity"):
         assert (
             await client.get(
                 f"/v1/editions/{edition_id}/plan/wire", params={**params, "encoding": encoding}

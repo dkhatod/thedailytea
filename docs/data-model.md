@@ -109,7 +109,11 @@ no network.
   through `(source_id, user_id)` with `RESTRICT` on source deletion.
 - `item_versions`: append-only content and observation history. The allowlist
   and its hash version live in [plugins](plugins.md). Latest means highest
-  `revision` (never timestamps or uuid order). `source_run_id` uses the
+  `revision` (never timestamps or uuid order). `payload` holds JSONB inline;
+  a payload whose canonical JSON shrinks under brotli quality 11 is stored
+  instead in `payload_brotli` (bytea) with `payload = '{}'`, and readers
+  decode both columns. Compression happens at insert only: no UPDATE, and no
+  lossy body encoding. `source_run_id` uses the
   composite `(source_run_id, user_id) → source_runs(id, user_id) ON DELETE SET
   NULL (source_run_id)` edge, so pruning a run detaches provenance and preserves
   the owner. No UPDATE is allowed except that pointer-null transition.
@@ -134,12 +138,14 @@ no network.
   composite column-list `SET NULL` edges, and the append guard permits only
   that null-pointer transition.
 - `edition_page_plans`: one frozen page plan per edition/frame
-  (`PK(edition_id, frame_id)`), composite edition `CASCADE`, write-once.
-  `schema_version` belongs to the edition's `plan_schema_version`, not a
-  second column.
-- `edition_plan_wire`: stored publish-time gzip/ETag slices per frame/page
-  (`PK(edition_id, frame_id, page_n)`), write-once. There is no on-demand
-  pre-wire fallback; a missing stored slice is absent.
+  (`PK(edition_id, frame_id)`), composite edition `CASCADE`, write-once. The
+  stored plan is canonical JSON packed with brotli quality 11 in
+  `page_plan` (bytea); reads decode the exact document. `schema_version`
+  belongs to the edition's `plan_schema_version`, not a second column.
+- `edition_plan_wire`: stored publish-time brotli-11/ETag slices per
+  frame/page (`PK(edition_id, frame_id, page_n)`), write-once. The gzip
+  representation is built on demand for a legacy client; there is no on-demand
+  pre-wire fallback for a missing stored slice.
 - `publication_requests`: retry identity `PK(user_id, paper_id, request_key)`
   bound to one edition in the same transaction.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final

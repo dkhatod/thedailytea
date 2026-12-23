@@ -489,6 +489,7 @@ def upgrade() -> None:
         sa.Column("canonical_url_version", sa.SmallInteger()),
         sa.Column("published_at", sa.DateTime(timezone=True)),
         sa.Column("payload", pgsql.JSONB(), nullable=False),
+        sa.Column("payload_brotli", sa.LargeBinary()),
         sa.Column("content_hash", sa.LargeBinary(), nullable=False),
         sa.Column("content_hash_version", sa.SmallInteger(), nullable=False),
         sa.Column(
@@ -500,6 +501,11 @@ def upgrade() -> None:
         sa.Column("revision", sa.BigInteger(), nullable=False),
         sa.Column("source_run_id", sa.BigInteger()),
         sa.CheckConstraint("jsonb_typeof(payload) = 'object'", name="item_versions_payload_check"),
+        sa.CheckConstraint(
+            "payload_brotli IS NULL OR (octet_length(payload_brotli) > 0"
+            " AND payload = '{}'::jsonb)",
+            name="item_versions_payload_brotli_check",
+        ),
         sa.CheckConstraint("schema_version >= 1", name="item_versions_schema_version_check"),
         sa.ForeignKeyConstraint(
             ["item_id", "user_id"],

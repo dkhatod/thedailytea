@@ -12,12 +12,13 @@ which reads the fixture pinned here.
 from __future__ import annotations
 
 import ast
-import gzip
 import hashlib
 import json
 import re
 from pathlib import Path
 from typing import Any
+
+import brotli
 
 from app.services import reader_plan
 
@@ -238,9 +239,9 @@ def test_precompression_is_deterministic_and_etagged() -> None:
     assert set(first) == {0} | {page["n"] for page in plan["pages"]}
     for page_n, artifact in first.items():
         body = reader_plan.wire_body(plan, None if page_n == 0 else page_n)
-        assert gzip.decompress(artifact.gzip) == body
-        assert artifact.etag == '"' + hashlib.sha256(artifact.gzip).hexdigest() + '"'
-        assert len(artifact.gzip) < len(body)
+        assert brotli.decompress(artifact.body) == body
+        assert artifact.etag == '"' + hashlib.sha256(artifact.body).hexdigest() + '"'
+        assert len(artifact.body) < len(body)
     assert reader_plan.etag_for(reader_plan.wire_body(plan, 1)) != first[1].etag
 
 

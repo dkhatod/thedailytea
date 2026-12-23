@@ -8,12 +8,13 @@ prefix stays owned in one place:
   canonical JSON otherwise. Each coding carries its own strong ETag over the exact bytes
   sent, `Vary: Accept-Encoding`, a one-year private immutable cache and a bodiless 304 on
   a matching `If-None-Match` (tag, list or `*`, compared weakly).
-- `GET /editions/{id}/plan/wire?frame=[&page=][&encoding=gzip|identity]` answers the
-  `page_plan` document alone for the SvelteKit plan route: the gzip-9 bytes stored at
-  publish (default, `application/gzip` so the app's gzip middleware leaves them untouched)
-  or canonical JSON, named in `X-Plan-Encoding` so the route can set `Content-Encoding`
-  itself (Node fetch decodes a gzip body but keeps the header). The route asks with
-  `Accept-Encoding: identity` so the internal hop never re-compresses the stored artifact.
+- `GET /editions/{id}/plan/wire?frame=[&page=][&encoding=br|gzip|identity]` answers the
+  `page_plan` document alone for the SvelteKit plan route: the brotli-11 bytes stored at
+  publish (default, `application/octet-stream` so the app's gzip middleware leaves them
+  untouched), gzip-9 bytes built for legacy clients, or canonical JSON, named in
+  `X-Plan-Encoding` so the route can set `Content-Encoding` itself (Node fetch decodes a
+  compressed body but keeps the header). The route asks with `Accept-Encoding: identity` so
+  the internal hop never re-compresses the stored artifact.
 
 The stored plan row stays the judge/critic view (`app.services.edition_plans.page_plan`);
 the reader never fetches it. Nothing is composed or compressed per request here.
@@ -32,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session, require_same_origin, require_user
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
+from app.core.storage_codec import unpack_bytes
 from app.http_caching import accepts_gzip, if_none_match_matches
 from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services.edition_plans import reader_page_plan, reader_plan_wire
@@ -139,8 +141,9 @@ async def get_edition_plan(
     response_class=Response,
     responses={
         200: {
-            "description": "The page_plan document as precompressed gzip bytes or canonical JSON.",
+            "description": "The page_plan document as precompressed wire bytes or canonical JSON.",
             "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}},
                 "application/gzip": {"schema": {"type": "string", "format": "binary"}},
                 "application/json": {"schema": {"type": "object"}},
             },
@@ -152,30 +155,34 @@ async def get_edition_plan_wire(
     request: Request,
     frame: str = Query(default="a4"),
     page: int | None = Query(default=None, ge=1),
-    encoding: Literal["gzip", "identity"] = Query(default="gzip"),
+    encoding: Literal["br", "gzip", "identity"] = Query(default="br"),
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> Response:
     """The reader's wire slice, precompressed at publish (ADR-0197).
 
     This is the internal hop the SvelteKit plan route reads. The body is the
-    `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-    stored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)
-    or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-    one-year private immutable cache and a 304 on a matching `If-None-Match`.
+    `page_plan` document alone (the browser never sees the API envelope): brotli-11 bytes
+    stored at publish by `edition_publish.write_edition` (`encoding=br`, the default),
+    gzip-9 bytes for a legacy client, or the canonical JSON bytes (`encoding=identity`),
+    each with its own strong ETag, a one-year private immutable cache and a 304 on a
+    matching `If-None-Match`.
     """
     if not await readable_edition(session, user_id=user.id, edition_id=edition_id):
         raise PlanNotFound()
     extra = {"X-Plan-Encoding": encoding}
-    if encoding == "gzip":
+    if encoding in ("br", "gzip"):
         wire = await reader_plan_wire(
             session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
         )
         if wire is None:
             raise PlanNotFound()
-        # `application/gzip` keeps gzip middleware from re-compressing the stored bytes;
-        # the bytes cross as stored with their own strong ETag and no Content-Encoding.
-        return _plan_slice_response(request, wire.gzip, wire.etag, "application/gzip", extra)
+        if encoding == "br":
+            return _plan_slice_response(
+                request, wire.body, wire.etag, "application/octet-stream", extra
+            )
+        packed = gzip_bytes(unpack_bytes(wire.body))
+        return _plan_slice_response(request, packed, etag_for(packed), "application/gzip", extra)
     answer = await reader_page_plan(
         session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
     )

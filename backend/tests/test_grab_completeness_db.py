@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import uuid
 from typing import Any
 
@@ -23,6 +24,7 @@ from app.db import Database
 from app.fetch import build_client
 from app.plugins import fullstory
 from app.plugins.host import LoadedPlugin
+from app.repositories.item_payload import payload_object
 from app.services.completeness import probe_debt, probe_scorecard
 from app.services.refresh import refresh_profile_sources
 from app.worker import work_tick
@@ -105,14 +107,17 @@ async def _latest_hashes(session: AsyncSession, user_id: uuid.UUID) -> dict[str,
 async def _latest_body(session: AsyncSession, user_id: uuid.UUID, external_id: str) -> str:
     row = await session.execute(
         text(
-            "SELECT v.payload::text FROM items i JOIN item_versions v ON v.item_id = i.id"
+            "SELECT v.payload, v.payload_brotli FROM items i JOIN item_versions v"
+            " ON v.item_id = i.id"
             " WHERE i.user_id = :u AND i.external_id = :e"
             " ORDER BY v.revision DESC LIMIT 1"
         ),
         {"u": user_id, "e": external_id},
     )
-    value = row.scalar_one_or_none()
-    return value if isinstance(value, str) else ""
+    found = row.one_or_none()
+    if found is None:
+        return ""
+    return json.dumps(payload_object(found[0], found[1]))
 
 
 async def _compose(

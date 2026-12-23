@@ -434,13 +434,13 @@ async def test_append_only_guards_deny_update_bulk_and_upsert(session: AsyncSess
     await session.execute(
         text(
             "INSERT INTO edition_page_plans (edition_id, user_id, frame_id, page_plan)"
-            " VALUES (:e, :u, 'a4', '{}'::jsonb)"
+            " VALUES (:e, :u, 'a4', :plan)"
         ),
-        {"e": ids["edition_id"], "u": user},
+        {"e": ids["edition_id"], "u": user, "plan": b"x"},
     )
     await session.execute(
         text(
-            "INSERT INTO edition_plan_wire (edition_id, user_id, frame_id, page_n, gzip, etag)"
+            "INSERT INTO edition_plan_wire (edition_id, user_id, frame_id, page_n, body, etag)"
             " VALUES (:e, :u, 'a4', 0, 'x'::bytea, 't')"
         ),
         {"e": ids["edition_id"], "u": user},

@@ -21,6 +21,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.repositories.item_payload import payload_object
 from app.services.picture_budgets import MatteBudget, SubjectBudget
 from app.services.picture_decode import measure_body
 from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
@@ -135,8 +136,9 @@ async def owed_rows(
     attempt_params = facts_params() if params is None else dict(params)
     rows = await session.execute(
         text(
-            "SELECT item_id, payload FROM ("
-            " SELECT DISTINCT ON (iv.item_id) iv.item_id, iv.payload, i.created_at"
+            "SELECT item_id, payload, payload_brotli FROM ("
+            " SELECT DISTINCT ON (iv.item_id) iv.item_id, iv.payload, iv.payload_brotli,"
+            " i.created_at"
             " FROM item_versions iv"
             " JOIN items i ON i.id = iv.item_id"
             " JOIN sources s ON s.id = i.source_id"
@@ -149,7 +151,7 @@ async def owed_rows(
     owed: list[Owed] = []
     seen: set[str] = set()
     for row in rows.mappings().all():
-        payload = row["payload"]
+        payload = payload_object(row["payload"], row["payload_brotli"])
         for address in owed_addresses(payload):
             if only is not None and address not in only:
                 continue

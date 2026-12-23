@@ -30,6 +30,7 @@ from app.core.paywall import Verdict, classify, verdict
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import PluginManifest
 from app.repositories.editions import EditionReadRepo
+from app.repositories.item_payload import payload_object
 from app.services.ingest import run_ingest
 from app.services.ingest_store import CONTENT_HASH_VERSION
 from tests.compose_fixtures import link_source, seed_profile, seed_source
@@ -114,13 +115,13 @@ async def _latest(session: AsyncSession, user_id: uuid.UUID) -> tuple[dict[str, 
     """The latest version's payload, and the hash version it was written with."""
     row = await session.execute(
         text(
-            "SELECT payload, content_hash_version FROM item_versions"
+            "SELECT payload, payload_brotli, content_hash_version FROM item_versions"
             " WHERE user_id = :u ORDER BY fetched_at DESC, id DESC LIMIT 1"
         ),
         {"u": user_id},
     )
     one = row.mappings().one()
-    payload = one["payload"] if isinstance(one["payload"], dict) else {}
+    payload = payload_object(one["payload"], one["payload_brotli"])
     return payload, int(one["content_hash_version"])
 
 
@@ -150,8 +151,6 @@ async def test_a_lost_proof_appends_a_version_and_stops_the_item_printing(
     latest, hash_version = await _latest(session, user_id)
     stored = latest["paywall"]
     assert isinstance(stored, dict) and stored["state"] == "unverified"
-    # The stored row carries the current hash version (the allowlist has
-    # grown since paywall joined it at v3: topics/coverage, then open_at).
     assert hash_version == CONTENT_HASH_VERSION
 
     # And the paper reads that latest version, so it refuses the item.

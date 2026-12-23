@@ -19,6 +19,7 @@ from app.plugins.sdk import RenderedPage
 from app.services.plugins import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
+from tests.payload_rows import decoded_rows
 from tests.source_plugin_support import _listed, _post_with_worker
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
@@ -154,7 +155,7 @@ async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
             (
                 await session.execute(
                     text(
-                        "SELECT v.type, v.payload FROM item_versions v"
+                        "SELECT v.type, v.payload, v.payload_brotli FROM item_versions v"
                         " JOIN items i ON i.id = v.item_id"
                         " WHERE i.source_id = :s"
                     ),
@@ -164,6 +165,7 @@ async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
             .mappings()
             .all()
         )
+    rows = decoded_rows(rows)
     by_id = {row["payload"]["video"]["id"]: row for row in rows}
     assert {row["type"] for row in rows} == {"video"}
     assert "APIonly0001" in by_id, sorted(by_id)
@@ -185,8 +187,6 @@ async def test_a_youtube_channel_is_kept_while_youtubes_feed_is_down(
     outages, and the message said to add an API key, which only a kept source
     can take. Now the source is kept, retrying, and its Settings take the key."""
     await sign_up(api, users)
-    # No body for the feed: FakeWeb answers 500, which the plugin reads as
-    # `unreachable`, the same as the feed's 404 outages.
     channel = "UCBJycsmduvYEL83R_U4JriQ"
     r = await _post_with_worker(
         api,

@@ -17,7 +17,7 @@ Adding a source writes configuration only: `POST /v1/sources` takes one discrimi
 
 ## Read an edition
 
-The reader route `/papers/{slug}/editions/{number}` loads the edition and its projected plan. `GET /v1/editions/{id}/plan?frame=a4[&page=n]` and `/plan/wire` serve the reader projection of the stored plan; the frontend streams the stored gzip bytes with ETag/304. The stored plan row is the judge's record; the reader never draws judge fields.
+The reader route `/papers/{slug}/editions/{number}` loads the edition and its projected plan. `GET /v1/editions/{id}/plan?frame=a4[&page=n]` and `/plan/wire` serve the reader projection of the stored plan; the frontend streams the stored brotli bytes with ETag/304, and the API builds gzip on demand for a legacy client. The stored plan row is the judge's record; the reader never draws judge fields.
 
 ## Scope and errors
 

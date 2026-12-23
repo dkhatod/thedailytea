@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.edition_entries import item_entry
 from app.curated.contracts.style import Style
+from app.repositories.item_payload import open_at, payload_object
 from app.schemas.editions import EditionItemEntry
 from app.services.composed import Composed
 from app.services.editions import DEFAULT_QUIET
@@ -90,13 +91,17 @@ async def entries(
         return []
     rows = await session.execute(
         text(
-            "SELECT id, item_id, title, url, type, published_at,"
-            " payload->>'open_at' AS open_at"
+            "SELECT id, item_id, title, url, type, published_at, payload, payload_brotli"
             " FROM item_versions WHERE id = ANY(:ids) AND user_id = :u"
         ),
         {"ids": list(versions), "u": user_id},
     )
-    content = {row["id"]: row for row in rows.mappings()}
+    content: dict[Any, dict[str, Any]] = {}
+    for mapping in rows.mappings():
+        row: dict[str, Any] = dict(mapping)
+        payload = payload_object(row.pop("payload"), row.pop("payload_brotli"))
+        row["open_at"] = open_at(payload)
+        content[row["id"]] = row
     out: list[EditionItemEntry] = []
     for row in composed.item_rows:
         source = content.get(row.get("item_version_id"))

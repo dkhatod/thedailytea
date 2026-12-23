@@ -81,7 +81,7 @@ def with_artifacts(composed: Composed) -> Composed:
         {
             "frame_id": frame_id,
             "page_n": page_n,
-            "gzip": artifact.gzip,
+            "body": artifact.body,
             "etag": artifact.etag,
         }
         for frame_id, plan in plans.items()

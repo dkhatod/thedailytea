@@ -10,8 +10,8 @@ the one owner of that projection, the per-page split and the canonical bytes:
 - `reader_plan(stored)` keeps the reader's fields and drops every judge field; the
   field set is pinned to `page-plan.ts` by `backend/tests/test_reader_plan.py`.
 - `slice_plan(projected, n)` returns one page's slice (metadata + that page's
-  reading-order refs), so the first sheet travels alone (~1-2 kB gzip).
-- `wire_artifacts(stored)` builds the canonical JSON, its gzip-9 bytes and a strong
+  reading-order refs), so the first sheet travels alone (~1-2 kB compressed).
+- `wire_artifacts(stored)` builds the canonical JSON, its brotli-11 bytes and a strong
   ETag per slice. `edition_writer` stores them at publish (`edition_plan_wire`);
   the API answers a cached read from the stored bytes and never compresses per
   request.
@@ -154,7 +154,7 @@ _PRIMITIVE_FIELDS = frozenset(READER_PRIMITIVE_FIELDS)
 class PlanWire:
     """One slice's precompressed bytes and their strong ETag."""
 
-    gzip: bytes
+    body: bytes
     etag: str
 
 
@@ -233,6 +233,13 @@ def gzip_bytes(body: bytes) -> bytes:
     return gzip.compress(body, compresslevel=9, mtime=0)
 
 
+def brotli_bytes(body: bytes) -> bytes:
+    """Brotli quality 11: deterministic stored wire bytes for a deterministic ETag."""
+    from app.core.storage_codec import pack_bytes
+
+    return pack_bytes(body)
+
+
 def etag_for(body: bytes) -> str:
     """A strong ETag naming these exact bytes."""
     return '"' + hashlib.sha256(body).hexdigest() + '"'
@@ -249,15 +256,15 @@ def wire_body(plan: Mapping[str, Any], page_n: int | None = None) -> bytes:
 def wire_artifacts(plan: Mapping[str, Any]) -> dict[int, PlanWire]:
     """Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`."""
     projected = reader_plan(plan)
-    full = gzip_bytes(json_bytes(projected))
-    out: dict[int, PlanWire] = {0: PlanWire(gzip=full, etag=etag_for(full))}
+    full = brotli_bytes(json_bytes(projected))
+    out: dict[int, PlanWire] = {0: PlanWire(body=full, etag=etag_for(full))}
     for page in projected["pages"]:
         page_n = page["n"]
         sliced = slice_plan(projected, page_n)
         if sliced is None:
             continue
-        packed = gzip_bytes(json_bytes(sliced))
-        out[page_n] = PlanWire(gzip=packed, etag=etag_for(packed))
+        packed = brotli_bytes(json_bytes(sliced))
+        out[page_n] = PlanWire(body=packed, etag=etag_for(packed))
     return out
 
 

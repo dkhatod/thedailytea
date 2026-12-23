@@ -55,7 +55,7 @@ def upgrade() -> None:
         sa.Column("edition_id", sa.Uuid(), nullable=False, primary_key=True),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("frame_id", sa.Text(), nullable=False, primary_key=True),
-        sa.Column("page_plan", pgsql.JSONB(), nullable=False),
+        sa.Column("page_plan", sa.LargeBinary(), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -63,7 +63,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint(
-            "jsonb_typeof(page_plan) = 'object'", name="edition_page_plans_page_plan_check"
+            "octet_length(page_plan) > 0", name="edition_page_plans_page_plan_check"
         ),
         sa.PrimaryKeyConstraint("edition_id", "frame_id", name="edition_page_plans_pkey"),
         sa.ForeignKeyConstraint(
@@ -80,7 +80,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("frame_id", sa.Text(), nullable=False, primary_key=True),
         sa.Column("page_n", sa.SmallInteger(), nullable=False, primary_key=True),
-        sa.Column("gzip", sa.LargeBinary(), nullable=False),
+        sa.Column("body", sa.LargeBinary(), nullable=False),
         sa.Column("etag", sa.Text(), nullable=False),
         sa.Column(
             "created_at",
@@ -88,7 +88,7 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.CheckConstraint("octet_length(gzip) > 0", name="edition_plan_wire_gzip_check"),
+        sa.CheckConstraint("octet_length(body) > 0", name="edition_plan_wire_body_check"),
         sa.ForeignKeyConstraint(
             ["edition_id", "user_id"],
             ["editions.id", "editions.user_id"],

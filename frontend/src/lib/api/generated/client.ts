@@ -764,10 +764,11 @@ export interface paths {
          * @description The reader's wire slice, precompressed at publish (ADR-0197).
          *
          *     This is the internal hop the SvelteKit plan route reads. The body is the
-         *     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-         *     stored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)
-         *     or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-         *     one-year private immutable cache and a 304 on a matching `If-None-Match`.
+         *     `page_plan` document alone (the browser never sees the API envelope): brotli-11 bytes
+         *     stored at publish by `edition_publish.write_edition` (`encoding=br`, the default),
+         *     gzip-9 bytes for a legacy client, or the canonical JSON bytes (`encoding=identity`),
+         *     each with its own strong ETag, a one-year private immutable cache and a 304 on a
+         *     matching `If-None-Match`.
          */
         get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
         put?: never;
@@ -6200,7 +6201,7 @@ export interface operations {
             query?: {
                 frame?: string;
                 page?: number | null;
-                encoding?: "gzip" | "identity";
+                encoding?: "br" | "gzip" | "identity";
             };
             header?: never;
             path: {
@@ -6212,12 +6213,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The page_plan document as precompressed gzip bytes or canonical JSON. */
+            /** @description The page_plan document as precompressed wire bytes or canonical JSON. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/octet-stream": string;
                     "application/gzip": string;
                     "application/json": Record<string, never>;
                 };

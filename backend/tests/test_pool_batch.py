@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import PluginManifest
+from app.repositories.item_payload import payload_object
 from app.repositories.pool import PoolRepository
 from app.services.ingest import run_ingest
 from tests.compose_fixtures import seed_source
@@ -36,8 +37,6 @@ def _item(external_id: str, title: str, body: str) -> dict[str, object]:
         "title": title,
         "url": f"https://example.com/{external_id}",
         "payload": {"body": [{"kind": "paragraph", "text": body}]},
-        # Fixed: the content hash covers published_at, so a new clock on every
-        # call would make every re-fetch look changed.
         "published_at": datetime(2026, 1, 1, tzinfo=UTC),
     }
 
@@ -77,7 +76,6 @@ async def _run(session: AsyncSession, user_id: uuid.UUID, source_id: uuid.UUID, 
 
 
 async def _titles(session: AsyncSession, user_id: uuid.UUID) -> list[str]:
-    # A batched insert gives no id order, so callers compare as a multiset.
     rows = await session.execute(
         text("SELECT title FROM item_versions WHERE user_id = :u"),
         {"u": user_id},
@@ -103,7 +101,6 @@ async def test_a_run_appends_only_the_changed_versions(
     await _run(session, user_id, source_id, [_item("a", "A", "first"), _item("b", "B", "first")])
     assert await _titles(session, user_id) == ["A", "B"]
 
-    # A re-fetched body writes nothing; a changed body appends one version.
     await _run(
         session,
         user_id,
@@ -131,11 +128,15 @@ async def test_changed_event_time_appends_once(
     await _run(session, user_id, source_id, [moved])
     rows = await session.execute(
         text(
-            "SELECT payload->>'starts_at' FROM item_versions WHERE user_id = :u ORDER BY fetched_at"
+            "SELECT payload, payload_brotli FROM item_versions"
+            " WHERE user_id = :u ORDER BY fetched_at"
         ),
         {"u": user_id},
     )
-    assert list(rows.scalars()) == ["2026-01-02T12:00:00Z", "2026-01-03T12:00:00Z"]
+    assert [payload_object(payload, packed)["starts_at"] for payload, packed in rows] == [
+        "2026-01-02T12:00:00Z",
+        "2026-01-03T12:00:00Z",
+    ]
 
 
 async def test_a_duplicate_external_id_in_one_run_keeps_the_first(
@@ -352,7 +353,6 @@ async def test_stale_job_attempt_stores_nothing(
     await run_with((job_id, "worker-1", 1))  # the current attempt stores
     assert await _titles(session, user_id) == ["A-first", "B-second"]
     assert await _revisions(session, user_id) == [(1, "A-first"), (2, "B-second")]
-    # The storing run is provenance for the version it delivered.
     runs = await session.execute(
         text("SELECT source_run_id FROM item_versions WHERE user_id = :u ORDER BY revision"),
         {"u": user_id},

@@ -33,6 +33,7 @@ from app.services.ingest import run_ingest
 from app.services.ingest_store import CONTENT_HASH_VERSION
 from app.services.ingest_store import version_row as _version_row
 from tests.compose_fixtures import link_source, seed_profile, seed_source
+from tests.payload_rows import decoded_rows
 from tests.support import make_user
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
@@ -81,9 +82,6 @@ def _plugin(item: dict[str, object]) -> LoadedPlugin:
         source="builtin",
         path=Path("linkdemo"),
     )
-
-
-# --- Falsifier 4: the hash decision, on ingestion ----------------------------
 
 
 def test_link_evidence_hashes_deterministically() -> None:
@@ -356,12 +354,12 @@ async def _fetch(
 async def _versions(session: AsyncSession, user_id: uuid.UUID) -> list[dict[str, Any]]:
     rows = await session.execute(
         text(
-            "SELECT id, content_hash, content_hash_version, payload FROM item_versions"
-            " WHERE user_id = :u ORDER BY fetched_at, id"
+            "SELECT id, content_hash, content_hash_version, payload, payload_brotli"
+            " FROM item_versions WHERE user_id = :u ORDER BY fetched_at, id"
         ),
         {"u": user_id},
     )
-    return [dict(row) for row in rows.mappings()]
+    return decoded_rows(rows.mappings())
 
 
 @pytest.mark.slow

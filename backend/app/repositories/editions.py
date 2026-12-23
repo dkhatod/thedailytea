@@ -17,13 +17,11 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.item_ref import ItemRef
-from app.core.itemtime import is_current, parse_event_time
-from app.core.paywall import Tally, Verdict, classify, verdict
 from app.repositories.edition_pool import PoolCandidate as PoolCandidate
 from app.repositories.edition_pool import PoolRead as PoolRead
 from app.repositories.edition_sources import Source
 from app.repositories.edition_writes import EditionWriteRepo
+from app.repositories.pool_load import load_pool
 
 __all__ = [
     "EditionReadRepo",
@@ -97,68 +95,11 @@ class EditionReadRepo:
         source_ids: list[uuid.UUID],
         now: datetime,
     ) -> PoolRead:
-        """The current candidate pool: the latest version of each item.
-
-        An item whose own time axis is well past (an event that happened) is
-        not in the pool: re-fetched listings would otherwise re-surface it
-        forever. The rule is the composition layer's
-        (`app.core.itemtime`, docs/plugins.md), applied here so no SQL string
-        owns a domain constant or a JSON payload's meaning. `now` is the
-        composer's injected clock, never `now()`.
-
-        An item whose body the paper cannot prove is whole is not in the pool
-        either, for the same reason: `app.core.paywall` owns that rule,
-        and this read is the one place it is applied (docs/adr/0070).
-        """
-        if not source_ids:
-            return PoolRead([], [], {})
-        rows = await self._session.execute(
-            text(
-                "SELECT DISTINCT ON (i.id)"
-                " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
-                " i.created_at, v.type, v.title, v.url, v.fetched_at, v.payload,"
-                " ps.source_id, ps.alias"
-                " FROM item_versions v"
-                " JOIN items i ON i.id = v.item_id"
-                " JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p"
-                " WHERE i.user_id = :u AND ps.user_id = :u AND ps.source_id = ANY(:ids)"
-                " ORDER BY i.id, v.revision DESC"
-            ),
-            {"p": profile_id, "u": user_id, "ids": source_ids},
+        """The current candidate pool: the latest version of each item."""
+        return await load_pool(
+            self._session,
+            profile_id=profile_id,
+            user_id=user_id,
+            source_ids=source_ids,
+            now=now,
         )
-        pool: list[PoolCandidate] = []
-        refused: list[PoolCandidate] = []
-        tallies: dict[str, Tally] = {}
-        for r in rows.mappings():
-            payload = r["payload"] if isinstance(r["payload"], dict) else {}
-            event_at = parse_event_time(r["type"], payload)
-            if not is_current(r["type"], event_at, now):
-                continue
-            # Only an item that makes a claim is tallied, so a source with no
-            # paywalled type keeps an unchanged snapshot.
-            facts = classify(payload)
-            if facts is not None:
-                tallies.setdefault(r["alias"], Tally()).add(verdict(facts))
-            candidate = PoolCandidate(
-                ref=ItemRef(
-                    item_id=r["item_id"],
-                    item_version_id=r["id"],
-                    canonical_url=r["canonical_url"],
-                    published_at=r["published_at"],
-                    first_seen_at=r["created_at"],
-                    source_alias=r["alias"],
-                    kind=r["type"],
-                    event_at=event_at,
-                ),
-                source_id=r["source_id"],
-                item_type=r["type"],
-                title=r["title"],
-                url=r["url"],
-                payload=payload,
-            )
-            if verdict(facts) is not Verdict.PRINTABLE:
-                refused.append(candidate)
-                continue
-            pool.append(candidate)
-        counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
-        return PoolRead(pool, refused, counts)

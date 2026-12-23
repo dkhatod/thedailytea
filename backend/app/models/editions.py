@@ -158,7 +158,7 @@ edition_page_plans = Table(
     Column("edition_id", UUID(as_uuid=True), nullable=False),
     Column("user_id", UUID(as_uuid=True), nullable=False),
     Column("frame_id", Text, nullable=False),
-    Column("page_plan", JSONB, nullable=False),
+    Column("page_plan", LargeBinary(), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     PrimaryKeyConstraint("edition_id", "frame_id", name="edition_page_plans_pkey"),
     ForeignKeyConstraint(
@@ -167,9 +167,7 @@ edition_page_plans = Table(
         name="edition_page_plans_edition_id_user_fkey",
         ondelete="CASCADE",
     ),
-    CheckConstraint(
-        "jsonb_typeof(page_plan) = 'object'", name="edition_page_plans_page_plan_check"
-    ),
+    CheckConstraint("octet_length(page_plan) > 0", name="edition_page_plans_page_plan_check"),
 )
 
 edition_plan_wire = Table(
@@ -179,7 +177,7 @@ edition_plan_wire = Table(
     Column("user_id", UUID(as_uuid=True), nullable=False),
     Column("frame_id", Text, nullable=False),
     Column("page_n", SmallInteger, nullable=False),
-    Column("gzip", LargeBinary(), nullable=False),
+    Column("body", LargeBinary(), nullable=False),
     Column("etag", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     PrimaryKeyConstraint("edition_id", "frame_id", "page_n", name="edition_plan_wire_pkey"),
@@ -190,7 +188,7 @@ edition_plan_wire = Table(
         ondelete="CASCADE",
     ),
     CheckConstraint("page_n >= 0", name="edition_plan_wire_page_n_check"),
-    CheckConstraint("octet_length(gzip) > 0", name="edition_plan_wire_gzip_check"),
+    CheckConstraint("octet_length(body) > 0", name="edition_plan_wire_body_check"),
     CheckConstraint("etag <> ''", name="edition_plan_wire_etag_check"),
 )
 

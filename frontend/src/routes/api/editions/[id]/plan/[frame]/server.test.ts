@@ -3,7 +3,8 @@ import { GET } from './+server';
 
 const EDITION = '00000000-0000-4000-8000-0000000000e1';
 const CACHE = 'private, max-age=31536000, immutable';
-const PACKED = new Uint8Array([31, 139, 8, 0]);
+const PACKED_BR = new Uint8Array([0x8b, 0x02, 0x80]);
+const PACKED_GZIP = new Uint8Array([31, 139, 8, 0]);
 const JSON_BODY = '{"frame_id":"a4","pages":[]}';
 
 function event(options: {
@@ -39,8 +40,9 @@ async function answerWire(
 	const parsed = new URL(
 		input instanceof Request ? input.url : input instanceof URL ? input.href : input
 	);
-	const gzip = parsed.searchParams.get('encoding') === 'gzip';
-	const etag = gzip ? '"gzip-strong"' : '"identity-strong"';
+	const encoding = parsed.searchParams.get('encoding') ?? 'identity';
+	const coded = encoding === 'br' || encoding === 'gzip';
+	const etag = coded ? `"${encoding}-strong"` : '"identity-strong"';
 	const incoming = new Headers(init?.headers).get('if-none-match');
 	const matches =
 		incoming !== null &&
@@ -51,36 +53,40 @@ async function answerWire(
 	if (matches) {
 		return new Response(null, {
 			status: 304,
-			headers: { etag, 'x-plan-encoding': gzip ? 'gzip' : 'identity' }
+			headers: { etag, 'x-plan-encoding': encoding }
 		});
 	}
-	return new Response(gzip ? PACKED : JSON_BODY, {
+	return new Response(coded ? (encoding === 'br' ? PACKED_BR : PACKED_GZIP) : JSON_BODY, {
 		status: 200,
 		headers: {
 			etag,
-			'x-plan-encoding': gzip ? 'gzip' : 'identity',
-			'content-type': gzip ? 'application/gzip' : 'application/json'
+			'x-plan-encoding': encoding,
+			'content-type': coded
+				? encoding === 'br'
+					? 'application/octet-stream'
+					: 'application/gzip'
+				: 'application/json'
 		}
 	});
 }
 
 describe('the reader page-plan proxy (ADR-0197)', () => {
-	it('streams the publish-time gzip bytes with Content-Encoding, ETag and the immutable cache', async () => {
+	it('streams the publish-time brotli bytes with Content-Encoding, ETag and the immutable cache', async () => {
 		const request = event({ acceptEncoding: 'br, gzip', page: '1', ifNoneMatch: '"stale"' });
 		vi.mocked(request.fetch).mockImplementation(answerWire);
 
 		const response = await GET(request as never);
 
 		expect(response.status).toBe(200);
-		expect(new Uint8Array(await response.arrayBuffer())).toEqual(PACKED);
-		expect(response.headers.get('content-encoding')).toBe('gzip');
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(PACKED_BR);
+		expect(response.headers.get('content-encoding')).toBe('br');
 		expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
-		expect(response.headers.get('etag')).toBe('"gzip-strong"');
+		expect(response.headers.get('etag')).toBe('"br-strong"');
 		expect(response.headers.get('etag')?.startsWith('W/')).toBe(false);
 		expect(response.headers.get('cache-control')).toBe(CACHE);
 		expect(response.headers.get('vary')).toBe('accept-encoding');
 		expect(request.fetch).toHaveBeenCalledWith(
-			`http://localhost:8000/v1/editions/${EDITION}/plan/wire?frame=a4&page=1&encoding=gzip`,
+			`http://localhost:8000/v1/editions/${EDITION}/plan/wire?frame=a4&page=1&encoding=br`,
 			expect.objectContaining({
 				method: 'GET',
 				headers: expect.objectContaining({
@@ -93,7 +99,7 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 		);
 	});
 
-	it('answers canonical JSON with its own strong ETag when the browser does not accept gzip', async () => {
+	it('answers canonical JSON with its own strong ETag when the browser accepts no coding', async () => {
 		const request = event({ acceptEncoding: 'identity' });
 		vi.mocked(request.fetch).mockImplementation(answerWire);
 
@@ -110,15 +116,21 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 		);
 	});
 
-	it('treats gzip;q=0 as identity', async () => {
-		const request = event({ acceptEncoding: 'gzip;q=0, br' });
-		vi.mocked(request.fetch).mockImplementation(answerWire);
-
-		const response = await GET(request as never);
-
+	it('treats gzip;q=0 as brotli when br is accepted and both q=0 as identity', async () => {
+		const brotli = event({ acceptEncoding: 'gzip;q=0, br' });
+		vi.mocked(brotli.fetch).mockImplementation(answerWire);
+		const response = await GET(brotli as never);
 		expect(response.status).toBe(200);
-		expect(response.headers.get('content-encoding')).toBeNull();
-		expect(request.fetch).toHaveBeenCalledWith(
+		expect(response.headers.get('content-encoding')).toBe('br');
+		expect(brotli.fetch).toHaveBeenCalledWith(
+			`http://localhost:8000/v1/editions/${EDITION}/plan/wire?frame=a4&encoding=br`,
+			expect.anything()
+		);
+		const identity = event({ acceptEncoding: 'gzip;q=0, br;q=0' });
+		vi.mocked(identity.fetch).mockImplementation(answerWire);
+		const plain = await GET(identity as never);
+		expect(plain.headers.get('content-encoding')).toBeNull();
+		expect(identity.fetch).toHaveBeenCalledWith(
 			`http://localhost:8000/v1/editions/${EDITION}/plan/wire?frame=a4&encoding=identity`,
 			expect.anything()
 		);

@@ -99,10 +99,12 @@ def test_photo_policy_takes_q70_only_when_the_independent_gate_passes() -> None:
     result = encode_rendition(photo(), 480, rendition_class="photo")
     assert result.quality == 70
     assert result.choice == "q70"
-    assert result.metrics is not None
-    assert result.metrics.ssim >= POLICIES["photo"].q70_gate.ssim
-    assert result.metrics.psnr >= POLICIES["photo"].q70_gate.psnr
-    assert result.metrics.edge <= POLICIES["photo"].q70_gate.edge
+    metrics = result.metrics
+    gate = POLICIES["photo"].q70_gate
+    assert metrics is not None and gate is not None
+    assert metrics.ssim >= gate.ssim
+    assert metrics.psnr >= gate.psnr
+    assert metrics.edge <= gate.edge
     assert result.body[:4] == b"RIFF" and result.body[8:12] == b"WEBP"
     assert len(result.body) < len(photo())
 
@@ -113,13 +115,10 @@ def test_text_policy_never_uses_q70_and_hard_content_bumps_or_keeps_lossless() -
     assert easy.choice == "q80"
     hard = encode_rendition(photo(HERO), 480, rendition_class="text")
     assert hard.quality != 70
-    if hard.lossless:
-        assert hard.choice == "lossless_fallback"
-    else:
-        assert hard.quality is not None and hard.quality >= 80
-        assert hard.metrics is not None
-        assert hard.metrics.ssim >= POLICIES["text"].floor.ssim
-        assert hard.metrics.edge <= POLICIES["text"].floor.edge
+    assert hard.quality is not None and hard.quality >= 80
+    assert hard.lossless is False
+    assert hard.choice == "q90_gate_miss"
+    assert len(hard.body) < len(encode_rendition(photo(HERO), 480, print_master=True).body)
 
 
 def test_alpha_cutout_keeps_exact_alpha_and_never_takes_q70() -> None:

@@ -27,8 +27,8 @@ async def test_a_wire_slice_is_stored_once_and_scoped_by_the_reader(
     _, edition_id = await edition(session, user_id=owner)
     repo = EditionPlanWireRepo(session, user_id=owner)
     artifacts = [
-        {"frame_id": "a4", "page_n": 0, "gzip": b"\x1f\x8bwhole", "etag": '"whole"'},
-        {"frame_id": "a4", "page_n": 1, "gzip": b"\x1f\x8bpage", "etag": '"page"'},
+        {"frame_id": "a4", "page_n": 0, "body": b"\x1f\x8bwhole", "etag": '"whole"'},
+        {"frame_id": "a4", "page_n": 1, "body": b"\x1f\x8bpage", "etag": '"page"'},
     ]
     await repo.add_wire(edition_id=edition_id, artifacts=artifacts)
     assert await repo.read_wire(edition_id=edition_id, frame_id="a4", page_n=0) == (

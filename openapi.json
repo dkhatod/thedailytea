@@ -5062,7 +5062,7 @@
           "editions"
         ],
         "summary": "Get Edition Plan Wire",
-        "description": "The reader's wire slice, precompressed at publish (ADR-0197).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes\nstored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)\nor the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a\none-year private immutable cache and a 304 on a matching `If-None-Match`.",
+        "description": "The reader's wire slice, precompressed at publish (ADR-0197).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): brotli-11 bytes\nstored at publish by `edition_publish.write_edition` (`encoding=br`, the default),\ngzip-9 bytes for a legacy client, or the canonical JSON bytes (`encoding=identity`),\neach with its own strong ETag, a one-year private immutable cache and a 304 on a\nmatching `If-None-Match`.",
         "operationId": "get_edition_plan_wire_v1_editions__edition_id__plan_wire_get",
         "parameters": [
           {
@@ -5108,11 +5108,12 @@
             "required": false,
             "schema": {
               "enum": [
+                "br",
                 "gzip",
                 "identity"
               ],
               "type": "string",
-              "default": "gzip",
+              "default": "br",
               "title": "Encoding"
             }
           },
@@ -5135,8 +5136,14 @@
         ],
         "responses": {
           "200": {
-            "description": "The page_plan document as precompressed gzip bytes or canonical JSON.",
+            "description": "The page_plan document as precompressed wire bytes or canonical JSON.",
             "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
               "application/gzip": {
                 "schema": {
                   "type": "string",

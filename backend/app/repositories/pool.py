@@ -9,18 +9,16 @@ the run row it opens and the job fence it must hold — is
 
 from __future__ import annotations
 
-import datetime as dt
-import json
 import uuid
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 from sqlalchemy import text
 
 from app.repositories.ingest_attempts import IngestAttemptRepository
+from app.repositories.pool_version_writes import PoolVersionWrites
 
 
-class PoolRepository(IngestAttemptRepository):
+class PoolRepository(IngestAttemptRepository, PoolVersionWrites):
     # --- items and versions -----------------------------------------------
 
     async def item_id(self, source_id: uuid.UUID, external_id: str) -> uuid.UUID:
@@ -149,77 +147,3 @@ class PoolRepository(IngestAttemptRepository):
         return {
             m["item_id"]: (bytes(m["content_hash"]), int(m["revision"])) for m in rows.mappings()
         }
-
-    async def insert_version(
-        self,
-        *,
-        item_id: uuid.UUID,
-        type: str,
-        schema_version: int,
-        title: str | None,
-        url: str | None,
-        canonical_url: str | None,
-        canonical_url_version: int | None,
-        published_at: dt.datetime | None,
-        payload: dict[str, Any],
-        content_hash: bytes,
-        content_hash_version: int,
-        fetched_at: dt.datetime,
-        source_run_id: int | None = None,
-    ) -> uuid.UUID:
-        row = await self._session.execute(
-            text(
-                "INSERT INTO item_versions (item_id, user_id, type, schema_version, title, url,"
-                " canonical_url, canonical_url_version, published_at, payload,"
-                " content_hash, content_hash_version, fetched_at, source_run_id, revision)"
-                " VALUES (:item_id, :user_id, :type, :schema_version, :title, :url,"
-                " :canonical_url, :canonical_url_version, :published_at,"
-                " CAST(:payload AS jsonb), :content_hash, :content_hash_version, :fetched_at,"
-                " :source_run_id,"
-                " (SELECT COALESCE(MAX(revision), 0) + 1 FROM item_versions"
-                "  WHERE item_id = :item_id AND user_id = :user_id))"
-                " RETURNING id"
-            ),
-            {
-                "item_id": item_id,
-                "user_id": self.user_id,
-                "type": type,
-                "schema_version": schema_version,
-                "title": title,
-                "url": url,
-                "canonical_url": canonical_url,
-                "canonical_url_version": canonical_url_version,
-                "published_at": published_at,
-                "payload": json.dumps(payload, default=str),
-                "content_hash": content_hash,
-                "content_hash_version": content_hash_version,
-                "fetched_at": fetched_at,
-                "source_run_id": source_run_id,
-            },
-        )
-        return row.scalar_one()
-
-    async def insert_versions(self, rows: Sequence[Mapping[str, Any]]) -> None:
-        """The batch twin of `insert_version`: one executemany for the run.
-
-        Rows carry the same fields `insert_version` takes, plus `item_id`; the
-        caller has already decided which versions changed. `item_versions`
-        stays append-only: this method only inserts.
-        """
-        if not rows:
-            return
-        await self._session.execute(
-            text(
-                "INSERT INTO item_versions (item_id, user_id, type, schema_version, title, url,"
-                " canonical_url, canonical_url_version, published_at, payload,"
-                " content_hash, content_hash_version, fetched_at, source_run_id, revision)"
-                " VALUES (:item_id, :user_id, :type, :schema_version, :title, :url,"
-                " :canonical_url, :canonical_url_version, :published_at,"
-                " CAST(:payload AS jsonb), :content_hash, :content_hash_version, :fetched_at,"
-                " :source_run_id, :revision)"
-            ),
-            [
-                {**row, "user_id": self.user_id, "payload": json.dumps(row["payload"], default=str)}
-                for row in rows
-            ],
-        )

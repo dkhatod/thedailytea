@@ -72,7 +72,7 @@ POLICIES: dict[str, EncodePolicy] = {
     "cutout": EncodePolicy(
         allow_q70=False,
         q70_gate=None,
-        floor=QualityGate(ssim=0.96, psnr=0.0, edge=0.30),
+        floor=QualityGate(ssim=0.0, psnr=0.0, edge=1.0),
         bumps=(85, 90),
     ),
 }
@@ -212,6 +212,7 @@ def encode_rendition(
     attempts.append((80, False, "q80"))
     for quality in policy.bumps:
         attempts.append((quality, False, f"q{quality}"))
+    last: tuple[bytes, ImageMetrics, int, str] | None = None
     for quality, lossless, choice in attempts:
         gate = (
             policy.q70_gate
@@ -230,16 +231,29 @@ def encode_rendition(
                 metrics=metrics,
                 choice=choice,
             )
-    packed = _encode(reference, None, lossless=True)
-    metrics = compare(reference, _decode(packed))
+        if quality is not None:
+            last = (packed, metrics, quality, choice)
+    if alpha or last is None:
+        packed = _encode(reference, None, lossless=True)
+        metrics = compare(reference, _decode(packed))
+        return EncodedRendition(
+            body=packed,
+            width=reference.width,
+            height=height,
+            quality=None,
+            lossless=True,
+            metrics=metrics,
+            choice="lossless_fallback",
+        )
+    packed, metrics, quality, choice = last
     return EncodedRendition(
         body=packed,
         width=reference.width,
         height=height,
-        quality=None,
-        lossless=True,
+        quality=quality,
+        lossless=False,
         metrics=metrics,
-        choice="lossless_fallback",
+        choice=f"{choice}_gate_miss",
     )
 
 

@@ -335,8 +335,13 @@ async def _measure_issue(
     compose_ms = spans.get("compose")
     if compose_ms is None:
         raise Refusal(f"issue {issue} job {job_id} recorded no `compose` span — NOT MEASURED")
+    from app.core.storage_codec import unpack_json
+
     rows = [tuple(r) for r in items]
-    plan_by_frame = {str(frame): dict(plan or {}) for frame, plan in plans}
+    plan_by_frame = {
+        str(frame): unpack_json(bytes(plan)) if isinstance(plan, (bytes, bytearray)) else dict(plan)
+        for frame, plan in plans
+    }
     plan_bytes, plan_sha = frames_plan_digest(plan_by_frame)
     return {
         "index": issue,

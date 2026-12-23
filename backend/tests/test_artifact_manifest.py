@@ -90,8 +90,8 @@ def test_manifest_records_frames_wire_fonts_and_reference_only_assets() -> None:
         },
     }
     wire: list[dict[str, object]] = [
-        {"frame_id": "a4", "page_n": 1, "gzip": b"page-1", "etag": '"p1"'},
-        {"frame_id": "a4", "page_n": 0, "gzip": b"page-0", "etag": '"p0"'},
+        {"frame_id": "a4", "page_n": 1, "body": b"page-1", "etag": '"p1"'},
+        {"frame_id": "a4", "page_n": 0, "body": b"page-0", "etag": '"p0"'},
     ]
     fonts: list[dict[str, object]] = [
         {
@@ -124,8 +124,8 @@ def test_manifest_records_frames_wire_fonts_and_reference_only_assets() -> None:
             "frame_id": "a4",
             "plan_sha256": sha256_hex(canonical_json(plans["a4"])),
             "wire": [
-                {"page_n": 0, "gzip_sha256": sha256_hex(b"page-0"), "etag": '"p0"'},
-                {"page_n": 1, "gzip_sha256": sha256_hex(b"page-1"), "etag": '"p1"'},
+                {"page_n": 0, "body_sha256": sha256_hex(b"page-0"), "etag": '"p0"'},
+                {"page_n": 1, "body_sha256": sha256_hex(b"page-1"), "etag": '"p1"'},
             ],
         },
         {
@@ -185,9 +185,9 @@ def test_manifest_records_frames_wire_fonts_and_reference_only_assets() -> None:
 def test_manifest_rejects_wire_artifacts_without_bytes_or_integer_page() -> None:
     with pytest.raises(TypeError):
         _manifest(
-            wire_artifacts=[{"frame_id": "a4", "page_n": 0, "gzip": "not-bytes", "etag": '"p0"'}]
+            wire_artifacts=[{"frame_id": "a4", "page_n": 0, "body": "not-bytes", "etag": '"p0"'}]
         )
     with pytest.raises(TypeError):
         _manifest(
-            wire_artifacts=[{"frame_id": "a4", "page_n": "0", "gzip": b"page-0", "etag": '"p0"'}]
+            wire_artifacts=[{"frame_id": "a4", "page_n": "0", "body": b"page-0", "etag": '"p0"'}]
         )

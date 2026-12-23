@@ -12,83 +12,21 @@ from __future__ import annotations
 
 import json
 import re
-import uuid
-from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.storage_codec import unpack_json
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.repositories.reads import ReadRepository
-from app.services.compose import ComposeService
 from app.services.composer_record import ComposerBindingError, check_binding
 from app.services.curated_compose import CuratedFailure
-from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.compose_db_support import NOW, compose, paper, rows
+from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
-
-NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
-
-
-def payload(title: str) -> dict[str, object]:
-    """A feed entry the `rss` facts adapter reads: a body, a summary and a maker."""
-    return {
-        "title": title,
-        "summary": f"{title}: the harbour board met.",
-        "author": "Ana Ruiz",
-        "published_at": "2026-11-13T07:00:00+00:00",
-        "body": [
-            {"kind": "paragraph", "text": f"{title}: the harbour board met on Tuesday."},
-            {"kind": "paragraph", "text": "Tickets stay the same. " * 40},
-        ],
-    }
-
-
-async def paper(
-    session: AsyncSession,
-    *,
-    user_id: uuid.UUID,
-    items: int = 3,
-) -> uuid.UUID:
-    """A paper whose one source holds `items` feed entries.
-
-    `seed_source` names a test plugin, so the one value the curated engine needs that no
-    fixture names is set here: a plugin id the facts builder has an adapter for.
-    """
-    profile_id = await seed_profile(session, user_id=user_id)
-    source_id = await seed_source(session, user_id=user_id, alias="alpha")
-    await session.execute(
-        text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
-    )
-    await link_source(
-        session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
-    )
-    for index in range(items):
-        title = f"Harbour note {index + 1}"
-        await seed_item(
-            session,
-            user_id=user_id,
-            source_id=source_id,
-            external_id=f"entry-{index + 1}",
-            title=title,
-            url=f"https://example.test/entry-{index + 1}",
-            published_at=NOW,
-            payload=payload(title),
-        )
-    await session.flush()
-    return profile_id
-
-
-async def compose(session: AsyncSession, profile_id: uuid.UUID) -> uuid.UUID:
-    """One compose inside the test's transaction: the caller owns the commit, as in the worker."""
-    return await ComposeService(session).compose(profile_id, now=NOW, trigger="manual")
-
-
-async def rows(session: AsyncSession, query: str, **params: object) -> list[dict]:
-    result = await session.execute(text(query), params)
-    return [dict(record) for record in result.mappings().all()]
 
 
 async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
@@ -113,9 +51,10 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
         e=edition_id,
         u=user,
     )
-    assert [plan["frame_id"] for plan in plans] == ["a4", "phone"]
-    assert [plan["page_plan"]["schema_version"] for plan in plans] == [SCHEMA_VERSION] * 2
-    a4 = plans[0]["page_plan"]
+    decoded = [{**plan, "page_plan": unpack_json(bytes(plan["page_plan"]))} for plan in plans]
+    assert [plan["frame_id"] for plan in decoded] == ["a4", "phone"]
+    assert [plan["page_plan"]["schema_version"] for plan in decoded] == [SCHEMA_VERSION] * 2
+    a4 = decoded[0]["page_plan"]
     assert a4["provenance"]["engine"] == "curated"
     assert edition["page_count"] == len(a4["pages"])
 
@@ -165,7 +104,11 @@ async def test_the_same_pool_edits_to_the_same_plan_and_draws_the_same_pages(
     )
     assert {record["edition_id"] for record in stored} == {first, second}
     for frame in ("a4", "phone"):
-        plans = [record["page_plan"] for record in stored if record["frame_id"] == frame]
+        plans = [
+            unpack_json(bytes(record["page_plan"]))
+            for record in stored
+            if record["frame_id"] == frame
+        ]
         assert len(plans) == 2
         assert _without_edition(plans[0]) == _without_edition(plans[1]), frame
 

@@ -68,6 +68,7 @@ item_versions = Table(
     Column("canonical_url_version", SmallInteger),
     Column("published_at", DateTime(timezone=True)),
     Column("payload", JSONB, nullable=False),
+    Column("payload_brotli", LargeBinary()),
     Column("content_hash", LargeBinary(), nullable=False),
     Column("content_hash_version", SmallInteger, nullable=False),
     Column("fetched_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
@@ -96,6 +97,10 @@ item_versions = Table(
         name="item_versions_canonical_version_pairing",
     ),
     CheckConstraint("jsonb_typeof(payload) = 'object'", name="item_versions_payload_check"),
+    CheckConstraint(
+        "payload_brotli IS NULL OR (octet_length(payload_brotli) > 0 AND payload = '{}'::jsonb)",
+        name="item_versions_payload_brotli_check",
+    ),
     CheckConstraint("content_hash_version >= 1", name="item_versions_hash_version_check"),
     CheckConstraint("revision >= 1", name="item_versions_revision_check"),
 )

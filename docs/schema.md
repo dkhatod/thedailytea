@@ -385,6 +385,7 @@ CREATE TABLE item_versions (
     canonical_url_version SMALLINT,
     published_at TIMESTAMPTZ,
     payload JSONB NOT NULL,
+    payload_brotli BYTEA,
     content_hash BYTEA NOT NULL,
     content_hash_version SMALLINT NOT NULL,
     fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
@@ -396,6 +397,7 @@ CREATE TABLE item_versions (
     UNIQUE (id, item_id, user_id),
     UNIQUE (id, user_id),
     UNIQUE (item_id, revision),
+    CHECK (((payload_brotli IS NULL) OR ((octet_length(payload_brotli) > 0) AND (payload = '{}'::jsonb)))),
     CHECK ((jsonb_typeof(payload) = 'object'::text)),
     CHECK ((revision >= 1)),
     CHECK ((schema_version >= 1)),
@@ -513,10 +515,10 @@ CREATE TABLE edition_page_plans (
     edition_id UUID NOT NULL,
     user_id UUID NOT NULL,
     frame_id TEXT NOT NULL,
-    page_plan JSONB NOT NULL,
+    page_plan BYTEA NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (edition_id, frame_id),
-    CHECK ((jsonb_typeof(page_plan) = 'object'::text))
+    CHECK ((octet_length(page_plan) > 0))
 );
 ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
@@ -529,12 +531,12 @@ CREATE TABLE edition_plan_wire (
     user_id UUID NOT NULL,
     frame_id TEXT NOT NULL,
     page_n SMALLINT NOT NULL,
-    gzip BYTEA NOT NULL,
+    body BYTEA NOT NULL,
     etag TEXT NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (edition_id, frame_id, page_n),
+    CHECK ((octet_length(body) > 0)),
     CHECK ((etag <> ''::text)),
-    CHECK ((octet_length(gzip) > 0)),
     CHECK ((page_n >= 0))
 );
 ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_edition_id_user_fkey

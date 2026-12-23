@@ -92,4 +92,4 @@ async def reader_plan_wire(
     if stored_wire is None:
         return None
     packed, etag = stored_wire
-    return PlanWire(gzip=packed, etag=etag)
+    return PlanWire(body=packed, etag=etag)

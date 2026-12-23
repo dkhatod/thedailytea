@@ -31,6 +31,7 @@ from app.services.sources import fetch_source_now
 from app.worker import work_tick
 from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import PUBLIC
+from tests.payload_rows import decoded_rows
 from tests.spotify_fake import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, FakeSpotify
 from tests.support import app_settings
 from tests.test_image_size import jpeg
@@ -130,9 +131,6 @@ async def _status(session: AsyncSession, connection_id: str) -> str:
     return row.scalar_one()
 
 
-# --- adding a Spotify source ------------------------------------------------------
-
-
 @pytest.mark.usefixtures("catalog")
 async def test_a_spotify_source_is_added_with_its_connection(
     stack: Stack, users: list[str]
@@ -203,9 +201,6 @@ async def test_the_catalog_says_spotify_signs_in_with_spotify(
     catalog = {p["id"]: p for p in (await client.get("/v1/plugins")).json()}
     assert catalog["spotify"]["auth_provider"] == "spotify"
     assert catalog["rss"]["auth_provider"] is None
-
-
-# --- fetching ---------------------------------------------------------------------
 
 
 @pytest.mark.usefixtures("catalog")
@@ -291,17 +286,18 @@ async def test_no_token_reaches_the_source_or_its_items(
         await session.execute(text("SELECT config FROM sources WHERE id = :s"), {"s": source_id})
     ).scalar_one()
     stored = json.dumps(config)
-    versions = json.dumps(
-        [
-            tuple(map(str, row))
-            for row in (
-                await session.execute(
-                    text("SELECT title, url, payload FROM item_versions WHERE user_id = :u"),
-                    {"u": user_id},
-                )
-            ).all()
-        ]
+    stored_versions = decoded_rows(
+        (
+            await session.execute(
+                text(
+                    "SELECT title, url, payload, payload_brotli FROM item_versions"
+                    " WHERE user_id = :u"
+                ),
+                {"u": user_id},
+            )
+        ).mappings()
     )
+    versions = json.dumps([(row["title"], row["url"], row["payload"]) for row in stored_versions])
     for secret in (*access_tokens, *refresh_tokens, CLIENT_SECRET):
         assert secret not in stored
         assert secret not in versions

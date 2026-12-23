@@ -28,6 +28,7 @@ from app.repositories.sources import SourceRepository
 from app.services.ingest import run_ingest
 from app.services.plugins import record_loaded_plugins
 from tests.feeds import REPO_ROOT, FakeWeb, feed, sign_up
+from tests.payload_rows import decoded_rows
 from tests.support import app_settings
 
 pytestmark = pytest.mark.slow
@@ -84,9 +85,6 @@ async def _row(session: AsyncSession, source_id: uuid.UUID | str) -> dict:
     return dict(row.mappings().one())
 
 
-# --- RSS: the generated form's data, and the identity it must not disturb --------
-
-
 async def test_get_returns_schema_and_config(
     api: httpx.AsyncClient, users: list[str], catalog: None
 ) -> None:
@@ -99,7 +97,6 @@ async def test_get_returns_schema_and_config(
     assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
     assert body["config_schema"]["properties"]["url"]["readOnly"] is True
-    # The substack plugin's optional login (ADR-0044): declared, not set.
     assert body["secrets"] == {"session_cookie": {"set": False}}
 
 
@@ -159,9 +156,6 @@ async def test_unknown_request_fields_are_rejected(
     assert r.json()["code"] == "validation_error"
 
 
-# --- Scoping: 404, never 403 ------------------------------------------------------
-
-
 async def test_another_users_source_is_404(
     api: httpx.AsyncClient, users: list[str], catalog: None
 ) -> None:
@@ -186,9 +180,6 @@ async def test_settings_require_a_session(
     added = await _paper_with_source(api, users, "demo")
     api.cookies.clear()
     assert (await api.get(f"/v1/sources/{added['source_id']}/settings")).status_code == 401
-
-
-# --- Secrets: write-only ----------------------------------------------------------
 
 
 async def test_a_secret_is_stored_encrypted_and_never_returned(
@@ -283,9 +274,6 @@ async def test_ingest_hands_the_decrypted_secret_to_the_plugin(
     assert len(seen) == 1
 
 
-# --- End to end: a changed setting affects only the next fetch -------------------
-
-
 async def test_changed_setting_affects_only_the_next_fetch(
     api: httpx.AsyncClient,
     session: AsyncSession,
@@ -306,9 +294,10 @@ async def test_changed_setting_affects_only_the_next_fetch(
     await session.commit()
 
     versions = text(
-        "SELECT id, title, payload FROM item_versions WHERE user_id = :u ORDER BY title"
+        "SELECT id, title, payload, payload_brotli FROM item_versions"
+        " WHERE user_id = :u ORDER BY title"
     )
-    before = (await session.execute(versions, {"u": user_id})).mappings().one()
+    before = decoded_rows((await session.execute(versions, {"u": user_id})).mappings())[0]
     assert "body" in before["payload"]
 
     r = await api.put(
@@ -327,15 +316,12 @@ async def test_changed_setting_affects_only_the_next_fetch(
     # new version (docs/adr/0013).
     assert (result.items_seen, result.items_new) == (2, 2)
 
-    rows = (await session.execute(versions, {"u": user_id})).mappings().all()
+    rows = decoded_rows((await session.execute(versions, {"u": user_id})).mappings().all())
     old = next(row for row in rows if row["id"] == before["id"])
     assert old == before  # immutability: the stored version is untouched
     new = [row for row in rows if row["id"] != before["id"]]
     assert [row["title"] for row in new] == ["First post", "Second post"]
     assert all("body" not in row["payload"] for row in new)
-
-
-# --- Substack paid posts (ADR-0043) ---------------------------------------------
 
 
 async def test_paid_substack_posts_are_skipped_until_the_source_includes_them(
@@ -439,13 +425,17 @@ async def test_a_subscriber_login_brings_paid_substack_posts_in_full(
     rows = (
         (
             await session.execute(
-                text("SELECT title, payload FROM item_versions WHERE user_id = :u ORDER BY title"),
+                text(
+                    "SELECT title, payload, payload_brotli FROM item_versions"
+                    " WHERE user_id = :u ORDER BY title"
+                ),
                 {"u": user_id},
             )
         )
         .mappings()
         .all()
     )
+    rows = decoded_rows(rows)
     bodies = {row["title"]: row["payload"]["body"][0]["text"] for row in rows}
     assert bodies == {"Free two": "Body of Free two.", "Paid two": "Everything a subscriber reads."}
     assert all(login not in json.dumps(row["payload"]) for row in rows)
