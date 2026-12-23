@@ -1,5 +1,11 @@
 <script lang="ts">
-	/** The notebook (ADR-0025): the product surface, on the real API. */
+	/**
+	 * The notebook (ADR-0025): the product surface, on the real API.
+	 *
+	 * Notes come from `/api/notes`, and a note's kept material comes from
+	 * `/api/notes/{id}/kept`. Saves are optimistic — the store queues them — so this
+	 * page only debounces typing and asks for a flush.
+	 */
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { readReadingContext, writeReadingContext, type ReadingContext } from '../../lib/notes/readingContext';

@@ -1,5 +1,17 @@
 <script lang="ts">
-	/** The notebook, as the study designed it (ADR-0025). */
+	/**
+	 * The notebook, as the study designed it (ADR-0025).
+	 *
+	 * Layout contract, inherited from `studies/notebook`: library on the left,
+	 * writing in the centre, the kept reading on the right. The visual language is
+	 * the study's own stylesheet — the same tokens, the same three rungs — because
+	 * the study is where this surface was designed, and a second design would drift.
+	 *
+	 * What differs from the study is where the data comes from: notes and their kept
+	 * material arrive from the API, and every edit goes through the optimistic queue
+	 * in `store.svelte.ts`. Appearance belongs to the account (ADR-0026); only
+	 * responsive device geometry is stored here. Note content never is.
+	 */
 	import { tick, untrack } from 'svelte';
 	import BackLink from '../nav/BackLink.svelte';
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';

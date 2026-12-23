@@ -1,5 +1,18 @@
 <script lang="ts">
-	/** The article reader (docs/reader-rebuild-design.md (Stories and annotations)). */
+	/**
+	 * The article reader (docs/reader-rebuild-design.md (Stories and annotations)).
+	 *
+	 * A distraction-free reading surface with its own palette, type and notes.
+	 * It is not paper: the edition's grain and pressed ink stop at the overlay
+	 * edge.
+	 *
+	 * This file is the reader's *session*, not its surfaces: the palette tokens,
+	 * the dialog's keys, focus and exit, and the marks the reader is making —
+	 * what is selected, what is being drafted, what was just removed. The reading
+	 * column, the comment cards, the notes panel, the bar, the appearance popover
+	 * and the selection tools are their own components; each is handed what it
+	 * shows and reports what was pressed.
+	 */
 	import { tick, type Snippet } from 'svelte';
 	import type { EditionItem } from '../layout/types';
 	import { depthBp } from './memory';

@@ -1,5 +1,16 @@
 <script lang="ts">
-	/** The reader (docs/reader-rebuild-design.md). */
+	/**
+	 * The reader (docs/reader-rebuild-design.md).
+	 *
+	 * One camera over the frozen page grid. The server-rendered edition below is
+	 * the base layer: it is what a reader gets with JavaScript off, in print and
+	 * in a screen reader. The camera replaces it only once it can measure, so the
+	 * paper never depends on this script.
+	 *
+	 * This component is the view: it owns the DOM, the lifecycle and the event
+	 * wiring. The state and the commands it calls live in `state.svelte.ts`,
+	 * `commands/` and `input.ts`.
+	 */
 	import { onMount, setContext, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { warmRoute } from '../nav/preload';

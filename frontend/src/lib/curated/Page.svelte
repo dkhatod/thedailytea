@@ -1,5 +1,9 @@
 <script lang="ts">
-	/** One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9). */
+	/**
+	 * One page of a page plan: the frozen frame, its stock or paper, and its
+	 * primitives in document order (plan §2.9). The page is print: nothing in
+	 * here is interactive (page kit §2).
+	 */
 	import { getContext } from 'svelte';
 	import Primitive from './Primitive.svelte';
 	import { PRINTED_PASSAGE_CONTEXT, highlightsForPrimitive, type PrintedPassage } from '../reader/printedPassage';

@@ -8,6 +8,12 @@
 	import type { StudyMark } from './fixtures';
 	import { emptySourceDraft, type SourceDraft, type SourceRange } from './sourceDraft';
 
+	/**
+	 * The split reader. It holds the article inside the margin pane so marking
+	 * and writing never share a route. Geometry is the same as the full reader:
+	 * a mark is an offset range inside one stored block.
+	 */
+
 	let {
 		source,
 		marks,

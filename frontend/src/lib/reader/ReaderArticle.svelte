@@ -1,5 +1,13 @@
 <script lang="ts">
-	/** The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014). */
+	/**
+	 * The reading column: the kicker, the headline, the provenance line, and the
+	 * article's own blocks, each one carrying the stored index a mark anchors to
+	 * (ADR-0014). Blocks are drawn here because the element that holds
+	 * `data-block-index` must be the block the offsets were measured against.
+	 *
+	 * Measurement stays outside: this draws the story and reports the two things
+	 * a reader can do to a commented passage — open its comment, or go to it.
+	 */
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
 	import WhyHere from '../layout/WhyHere.svelte';
