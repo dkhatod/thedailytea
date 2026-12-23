@@ -1,6 +1,6 @@
 # Plugins and ingestion
 
-A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus `app.plugins.feedparse`. Plugins stay behind the SDK boundary, never import each other or app internals.
+A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
 
 ## Manifest
 
@@ -35,7 +35,7 @@ First-party plugins: `rss`, `substack`, `youtube`, `google_news`, `anilist`, `sp
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
 - `ctx.log`, `ctx.now`.
 
-Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`).
+Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`), paged-feed addresses in `app.plugins.feedpages`, full-story fetching in `app.plugins.fullstory`, and declarative recipe parsing in `app.plugins.recipe`.
 
 
 ## Items

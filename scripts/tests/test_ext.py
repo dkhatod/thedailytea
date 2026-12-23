@@ -239,6 +239,15 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
             encoding="utf-8",
         )
 
+    def bad_fetch_signature(folder: Path) -> None:
+        path = folder / "recipe_demo" / "__init__.py"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "async def fetch(ctx, config: dict[str, object])", "async def fetch()"
+            ),
+            encoding="utf-8",
+        )
+
     def internal_import(folder: Path) -> None:
         path = folder / "recipe_demo" / "__init__.py"
         path.write_text(
@@ -262,10 +271,116 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
     case("bad_identity", "bad_identity", bad_identity)
     case("no_module", "missing_module", no_module)
     case("sync_fetch", "missing_fetch", sync_fetch)
+    case("bad_fetch_signature", "bad_fetch_signature", bad_fetch_signature)
     case("internal_import", "forbidden_import", internal_import)
     case("no_readme", "missing_readme", no_readme)
     case("stale_readme", "readme_name_drift", stale_readme)
-    assert len(cases) == 9
+    assert len(cases) == 10
+
+
+def test_fetch_signature_must_be_callable_with_ctx_and_config(tmp_path: Path) -> None:
+    original = "async def fetch(ctx, config: dict[str, object])"
+    bad_signatures = {
+        "no_args": "async def fetch()",
+        "one_arg": "async def fetch(ctx)",
+        "kw_only": "async def fetch(ctx, *, config)",
+        "extra_required": "async def fetch(ctx, config, extra)",
+    }
+    for name, replacement in bad_signatures.items():
+        folder = copy_example(tmp_path / name)
+        path = folder / "recipe_demo" / "__init__.py"
+        text = path.read_text(encoding="utf-8")
+        assert original in text
+        path.write_text(text.replace(original, replacement), encoding="utf-8")
+        findings = ext.check_folder(folder)
+        assert "bad_fetch_signature" in [f.code for f in findings], (
+            name,
+            [f.render() for f in findings],
+        )
+        chosen = next(f for f in findings if f.code == "bad_fetch_signature")
+        assert chosen.fix.strip()
+    folder = copy_example(tmp_path / "no_args_cli")
+    path = folder / "recipe_demo" / "__init__.py"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(original, "async def fetch()"),
+        encoding="utf-8",
+    )
+    result = run_cli("check", str(folder))
+    assert result.code == 1, result.stdout + result.stderr
+    assert "bad_fetch_signature" in result.stdout
+    good = copy_example(tmp_path / "good_signature")
+    assert ext.check_folder(good) == []
+
+
+def test_sibling_modules_are_scanned_and_sdk_package_imports_are_accepted(
+    tmp_path: Path,
+) -> None:
+    folder = copy_example(tmp_path)
+    package = folder / "recipe_demo"
+    (package / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
+    init = package / "__init__.py"
+    original = init.read_text(encoding="utf-8")
+    init.write_text(
+        "from app.plugins import feedparse, fullstory, recipe, sdk\n"
+        "from .helper import VALUE\n" + original,
+        encoding="utf-8",
+    )
+    assert ext.check_folder(folder) == []
+    nested = package / "sub"
+    nested.mkdir()
+    leak = nested / "leak.py"
+    leak.write_text(
+        "from app.services.sources import follow\n"
+        "import psycopg\n"
+        "from app.plugins import story_pending\n"
+        "from app.plugins.host import PluginHost\n"
+        "from app import plugins\n",
+        encoding="utf-8",
+    )
+    findings = ext.check_folder(folder)
+    leak_path = "recipe_demo/recipe_demo/sub/leak.py"
+    forbidden = [f for f in findings if f.code == "forbidden_import"]
+    assert len(forbidden) == 5, [f.render() for f in findings]
+    assert {f.path for f in forbidden} == {leak_path}
+    messages = " ".join(f.message for f in forbidden)
+    for module in (
+        "app.services.sources",
+        "psycopg",
+        "app.plugins.story_pending",
+        "app.plugins.host",
+        "app.plugins",
+    ):
+        assert module in messages, messages
+    result = run_cli("check", str(folder))
+    assert result.code == 1, result.stdout + result.stderr
+    assert "forbidden_import" in result.stdout
+
+
+def test_docs_drift_matches_finding_codes_as_whole_backticked_entries(
+    tmp_path: Path,
+) -> None:
+    markers = "\n".join(ext.DOC_MARKERS)
+    codes = " ".join(f"`{code}`" for code in ext.FIXES)
+    page = f"{markers}\n{codes}\n"
+    doc = tmp_path / "extension-seams.md"
+    doc.write_text(page, encoding="utf-8")
+    assert ext.docs_drift(doc) == []
+    doc.write_text(page.replace("`bad_id`", "`manifest_bad_id`"), encoding="utf-8")
+    findings = ext.docs_drift(doc)
+    assert [f.code for f in findings] == ["docs_drift"]
+    assert "bad_id" in findings[0].message
+
+
+def test_new_strips_display_name_whitespace_before_rendering(tmp_path: Path) -> None:
+    parent = tmp_path / "plugins-dir"
+    result = run_cli(
+        "new", "source", "daily_digest", "--dir", str(parent), "--name", " Daily Digest "
+    )
+    assert result.code == 0, result.stdout + result.stderr
+    folder = parent / "daily_digest"
+    manifest = (folder / "plugin.toml").read_text(encoding="utf-8")
+    assert 'name = "Daily Digest"' in manifest
+    assert ext.check_folder(folder) == []
 
 
 def test_new_refuses_unknown_kind_missing_destination_and_existing_target(tmp_path: Path) -> None:
@@ -307,4 +422,4 @@ def test_example_drift_and_docs_drift_are_named_with_fixes(tmp_path: Path) -> No
 def test_every_finding_code_is_documented_in_the_owner_page() -> None:
     page = (REPO / "docs" / "extension-seams.md").read_text(encoding="utf-8")
     for code in ext.FIXES:
-        assert code in page, f"{code} is a finding code missing from docs/extension-seams.md"
+        assert f"`{code}`" in page, f"{code} is a finding code missing from docs/extension-seams.md"

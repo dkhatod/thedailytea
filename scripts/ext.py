@@ -37,7 +37,13 @@ DOCS_REL = Path("docs/extension-seams.md")
 RECIPE_DIR = ROOT / RECIPE_REL
 EXAMPLE_DIR = ROOT / EXAMPLE_REL
 PLUGIN_ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
-_IDENTITY_ALLOWED = ("app.plugins.",)
+PLUGIN_SDK_MODULES = (
+    "app.plugins.sdk",
+    "app.plugins.feedparse",
+    "app.plugins.feedpages",
+    "app.plugins.fullstory",
+    "app.plugins.recipe",
+)
 DB_MODULES = ("sqlalchemy", "psycopg", "psycopg2", "asyncpg", "alembic")
 
 FIXES: dict[str, str] = {
@@ -59,11 +65,16 @@ FIXES: dict[str, str] = {
         "create <id>/__init__.py exporting async def fetch(ctx, config); "
         "see scripts/ext_recipe/source/fetch.py.tmpl"
     ),
-    "bad_module": "fix the Python syntax in <id>/__init__.py",
+    "bad_module": "fix the Python syntax in the plugin module file",
     "missing_fetch": "export a top-level async def fetch(ctx, config) from <id>/__init__.py",
+    "bad_fetch_signature": (
+        "make fetch callable with two positional arguments, async def fetch(ctx, config), "
+        "with no other required parameters"
+    ),
     "forbidden_import": (
-        "import only app.plugins.* and the standard library; "
-        "edit the module to drop app internals and DB drivers"
+        "import only the plugin SDK (app.plugins.sdk, app.plugins.feedparse, "
+        "app.plugins.feedpages, app.plugins.fullstory, app.plugins.recipe), relative sibling "
+        "modules and the standard library; drop other app modules and DB drivers"
     ),
     "missing_readme": (
         "add README.md whose first # heading is the plugin name; "
@@ -173,9 +184,9 @@ def _display(root: Path, path: Path) -> str:
 def render_source(plugin_id: str, name: str | None = None) -> dict[str, str]:
     if not PLUGIN_ID.match(plugin_id):
         raise ExtError("bad_id", f"id {plugin_id!r} must match {PLUGIN_ID.pattern}")
-    display = name if name is not None else plugin_id.replace("_", " ").title()
+    display = (name if name is not None else plugin_id.replace("_", " ").title()).strip()
     if (
-        not display.strip()
+        not display
         or len(display) > 80
         or any(ch in display for ch in ('"', "\\", "\n", "\r"))
         or not display.isprintable()
@@ -195,23 +206,89 @@ def render_source(plugin_id: str, name: str | None = None) -> dict[str, str]:
     return rendered
 
 
-def _import_roots(tree: ast.AST) -> list[str]:
-    roots: list[str] = []
+def _import_targets(tree: ast.AST) -> list[tuple[str, int]]:
+    targets: list[tuple[str, int]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            roots.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            roots.append(node.module)
-    return roots
+            targets.extend((alias.name, 0) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                targets.append((base, node.level))
+                continue
+            for alias in node.names:
+                targets.append((f"{base}.{alias.name}" if base else alias.name, 0))
+    return targets
 
 
-def _forbidden_import(module: str) -> bool:
+def _forbidden_import(module: str) -> str | None:
     root = module.split(".", 1)[0]
     if root in DB_MODULES:
-        return True
+        return f"imports {module!r}, a database driver"
     if module == "app" or module.startswith("app."):
-        return not module.startswith(_IDENTITY_ALLOWED)
-    return False
+        allowed = any(
+            module == permitted or module.startswith(f"{permitted}.")
+            for permitted in PLUGIN_SDK_MODULES
+        )
+        if not allowed:
+            return f"imports {module!r}, outside the plugin SDK"
+    return None
+
+
+def _import_findings(tree: ast.AST, rel: str) -> list[Finding]:
+    findings: list[Finding] = []
+    seen: set[str] = set()
+    for module, level in _import_targets(tree):
+        if level:
+            if level == 1:
+                continue
+            marker = f"relative:{level}:{module}"
+            if marker in seen:
+                continue
+            seen.add(marker)
+            findings.append(
+                finding(
+                    "forbidden_import",
+                    rel,
+                    f"relative import {'.' * level}{module} escapes the plugin package",
+                )
+            )
+            continue
+        reason = _forbidden_import(module)
+        if reason is None or module in seen:
+            continue
+        seen.add(module)
+        findings.append(finding("forbidden_import", rel, reason))
+    return findings
+
+
+def _fetch_accepts_two_positional(args: ast.arguments) -> bool:
+    positional = [*args.posonlyargs, *args.args]
+    if len(positional) - len(args.defaults) > 2:
+        return False
+    if args.vararg is None and len(positional) < 2:
+        return False
+    return all(default is not None for default in args.kw_defaults)
+
+
+def _fetch_findings(tree: ast.Module, rel: str) -> list[Finding]:
+    fetches = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "fetch"
+    ]
+    if not fetches or not isinstance(fetches[-1], ast.AsyncFunctionDef):
+        return [finding("missing_fetch", rel, "no top-level async def fetch(ctx, config)")]
+    if not _fetch_accepts_two_positional(fetches[-1].args):
+        return [
+            finding(
+                "bad_fetch_signature",
+                rel,
+                "fetch must take two positional arguments (ctx, config) "
+                "and no other required parameters",
+            )
+        ]
+    return []
 
 
 def _check_schema(manifest: object, folder: Path) -> list[Finding]:
@@ -260,29 +337,27 @@ def _check_schema(manifest: object, folder: Path) -> list[Finding]:
 
 
 def _check_module(folder: Path, plugin_id: str) -> list[Finding]:
-    init = folder / plugin_id / "__init__.py"
-    rel = f"{folder.name}/{plugin_id}/__init__.py"
+    package = folder / plugin_id
+    init = package / "__init__.py"
+    init_rel = f"{folder.name}/{plugin_id}/__init__.py"
     if not init.is_file():
-        return [finding("missing_module", rel, "plugin module file is missing")]
-    text = init.read_text(encoding="utf-8")
-    try:
-        tree = ast.parse(text, filename=str(init))
-    except SyntaxError as exc:
-        return [finding("bad_module", rel, f"line {exc.lineno}: {exc.msg}")]
+        return [finding("missing_module", init_rel, "plugin module file is missing")]
     findings: list[Finding] = []
-    has_async_fetch = any(
-        isinstance(node, ast.AsyncFunctionDef) and node.name == "fetch" for node in tree.body
-    )
-    if not has_async_fetch:
-        findings.append(finding("missing_fetch", rel, "no top-level async def fetch(ctx, config)"))
-    seen: set[str] = set()
-    for module in _import_roots(tree):
-        if module in seen or not _forbidden_import(module):
+    init_tree: ast.Module | None = None
+    for path in sorted(package.rglob("*.py")):
+        if "__pycache__" in path.parts:
             continue
-        seen.add(module)
-        findings.append(
-            finding("forbidden_import", rel, f"imports {module!r}, outside app.plugins.*")
-        )
+        rel = f"{folder.name}/{path.relative_to(folder).as_posix()}"
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except SyntaxError as exc:
+            findings.append(finding("bad_module", rel, f"line {exc.lineno}: {exc.msg}"))
+            continue
+        if path == init:
+            init_tree = tree
+        findings.extend(_import_findings(tree, rel))
+    if init_tree is not None:
+        findings.extend(_fetch_findings(init_tree, init_rel))
     return findings
 
 
@@ -388,7 +463,7 @@ def docs_drift(doc: Path) -> list[Finding]:
         return [finding("docs_drift", rel, "owner page is missing")]
     text = doc.read_text(encoding="utf-8")
     missing_markers = [marker for marker in DOC_MARKERS if marker not in text]
-    missing_codes = [code for code in FIXES if code not in text]
+    missing_codes = [code for code in FIXES if f"`{code}`" not in text]
     if not missing_markers and not missing_codes:
         return []
     parts: list[str] = []
