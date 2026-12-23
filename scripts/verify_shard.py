@@ -35,7 +35,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
-TOOL = ROOT / "harness" / "bin"
+TOOL = ROOT / "tools"
 sys.path.insert(0, str(ROOT))
 
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -56,8 +56,8 @@ RUN_DIR_NAME = r"^\d{8}T\d{6}-[0-9a-f]{10}$"
 def run_home() -> Path:
     """The observer's run root: `VISIBILITY_HOME`, else the repo's cache.
 
-    Spelled here rather than imported: the harness package moves (bin/ ->
-    harness/tools.test_visibility/) and a wire script must not break with it.
+    Spelled here rather than imported: the package moves (bin/ -> tools/test_visibility/)
+    and a wire script must not break with it.
     """
     override = os.environ.get("VISIBILITY_HOME")
     return Path(override) if override else ROOT / ".cache" / "tdt-visibility" / "runs"

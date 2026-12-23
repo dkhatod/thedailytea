@@ -1,196 +1,48 @@
 # Architecture: The Daily Tea
 
-> **The legacy composer is deleted** (16 December 2026): its
-> engine, columns, stored editions and design pages are gone. The curated engine is the one
-> composition path; see [the curated engine](composition-engine.md) and
-> [the direction decision](curated-edition-design.md) §13 for why.
+The shape of the system: boundaries, invariants and the path from a source to a printed, immutable edition. [Product](product.md) owns the reader model; [data model](data-model.md) owns stored invariants; [auth and API](auth-and-api.md) owns the API contract; [composition engine](composition-engine.md) owns the printed paper.
 
-| | |
+## Principles
+
+1. **Finite.** An edition has an end and says so. No infinite scroll or live widgets.
+2. **Transparent.** Editorial choices keep structured reasons `{kind, code, params}`; an exclusion with a reason is distinct from material never seen.
+3. **Composed, not streamed.** Pages are laid out before reading and frozen into the edition; the reader never re-paginates, so an old edition renders as it did.
+4. **Reader-directed.** Follow, file and set priorities per paper; typographic/editorial choices belong to style data unless they are reader settings.
+5. **Fail small.** A failing source degrades its own slot; it never fails a run, an edition or another user.
+6. **Self-hostable, no lock-in.** Plain PostgreSQL, own auth, no required third-party service; hosted vendors sit behind interfaces.
+7. **Extensible by data.** New sources, desks and style features are additive through seams, not engine rewrites.
+8. **Lean.** Few dependencies; no speculative framework.
+
+## System shape
+
+| Component | Role |
 |---|---|
-| **Status** | Living design document. Records the shape of the system, not the code. |
-| **Audience** | Developers and AI agents working on the project. |
-| **Role** | Hub. Each subsystem has its own spoke; see the Doc map. |
+| `frontend/` (SvelteKit + Svelte) | Product pages, reader, notebook, proxies browser calls to the internal API; never touches the database. |
+| `backend/app/api/` (FastAPI) | Auth, CRUD, onboarding, compose requests; thin routes calling services. |
+| `backend/app/platform/` | Shared platform services: the RFC 9457 error kernel and request ids; no business logic. |
+| `backend/app/services/` + `repositories/` | Orchestration and the only SQL; repository scoping follows the root contract in [AGENTS.md](../AGENTS.md). |
+| `backend/app/core/` | Pure helpers, auth primitives, plugin host, picture models, retention registry. |
+| `backend/app/curated/` | The curated composition engine: facts, editor, flow, styles, critic, contracts. |
+| `backend/app/worker*.py` + Postgres queue | Scheduled source refresh and compose jobs with typed `jobs.error` and the `job_requests` replay baseline; no HTTP surface; one worker per database. |
+| `backend/migrations/` (single baseline, PostgreSQL 17) | One hand-reviewed `0001_baseline` migration owns DDL and triggers; a Core metadata catalog in `backend/app/models/` declares every live table as plain `Table` definitions and drift tests compare both. Migrations use the direct URL and an advisory lock. |
+| `plugins/` | Operator-installed source plugins importing only the plugin SDK (`app.plugins.sdk`); network via `ctx.http`. |
+| `scripts/`, `harness/`, `tools/` | Gates, generators, probes, harness primitives and the product test-visibility tool (`tools/test_visibility/`, `tools/observe`); [tooling](tooling.md). |
 
-**What this document is not.** This is a living design document, not an API
-reference, a deployment manual, or a specification of the current code: it
-records the shape of the system — boundaries, invariants, extension seams — and
-the reasoning behind them. Read the exported `openapi.json` for the API
-contract, `docs/testing-and-deployment.md` for deployment steps and
-`harness/README.md` for the harness command contract. When this document and
-the code disagree, the code is the truth and this document has a bug; report it.
+Compose containers: bundled Postgres, API, worker and web under the `app` profile; migrations run as an explicit one-shot `migrate` profile step and `/readyz` (database plus migration head) gates API/worker/web start. `python -m app.ops` is a CLI, not a service. Deployment and exposure: [self-host and operators](../README.md#self-host-with-docker).
 
----
+## Boundaries and invariants
 
-## 1. Purpose and principles
+- **Browser → SvelteKit → internal FastAPI.** No CORS; FastAPI is internal-only behind the proxy. Logging and privacy rules are owned by [AGENTS.md](../AGENTS.md).
+- **Backend owns all database access.** View/query scoping and foreign-resource responses follow the root contract in [AGENTS.md](../AGENTS.md).
+- **History is immutable.** Edition and item-version immutability follows the root contract in [AGENTS.md](../AGENTS.md).
+- **Plugins stay behind the SDK boundary** ([plugins](plugins.md)): no app internals, no database, network via `ctx.http`.
+- **Editorial choices are reasoned.** The root reason contract lives in [AGENTS.md](../AGENTS.md) and [the one law](composition-engine.md#the-one-law).
+- **Editions are the sole publication writer.** Compose captures owned inputs and computes plans outside the database; one final locked transaction rechecks the decision, lease and number, writes the edition bundle and enqueues ingest, retrying stale work at most 3 times. The artifact manifest stays reference-only until Stage 2 publication integrity.
+- **One canonical owner per fact.** Module import boundaries are enforced by `pyproject.toml` `[tool.importlinter]`; seams by [extension seams](extension-seams.md); file size budgets by `scripts/check_sizes.py`.
+- **Evidence over intent.** Code, config, tests and generated artifacts are truth; proposals are marked and not built. The legacy composer and `backend/app/composition/` are deleted; the curated engine is the one composition path. Retention is policy; account erase follows `app.services.account_erase.ERASE_ORDER` (no anonymous keepsake).
 
-The Daily Tea publishes a finite newspaper from material the reader chooses. A reader can recognize a writer across interests without giving every newspaper the same subscriptions. See [product direction](product-direction.md) and [implementation boundaries](product-architecture.md#implementation-boundaries) for intent and present limits.
+## Flow
 
-Principles, in priority order when they conflict:
+**Persistence conventions:** one SQLAlchemy Core `MetaData` catalog in `app/models/` declares every live table as plain `Table` definitions (no ORM); the single baseline migration owns DDL and triggers; drift tests compare both to the live catalog. Raw `text()` is reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`); one repository module per aggregate split into Read and Write classes.
 
-1. **Finite.** An edition has an end and says so. No infinite scroll, no
-   live-updating widgets. It is a newspaper, not a dashboard.
-2. **Transparent.** Keep reasons for editorial choices. Distinguish an exclusion with a recorded reason from material the system never saw. Do not invent a reason to fill a gap.
-3. **Composed, not streamed.** An edition is laid out as fixed pages before it
-   is read. Page assignment, continuation, and pointer targets are decided by
-   the composer and frozen into the edition. The reader never re-paginates, so
-   an edition composed last month renders exactly as it did.
-4. **Reader-directed.** Follow, file and set priorities per paper. Keep everyday decisions simple. An editorial or typographic choice can belong to a style without becoming a reader setting.
-5. **Fail small.** A failing source degrades its own slot. It never fails a
-   run, an edition, or another user.
-6. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
-   third-party service. Hosted vendors sit behind interfaces.
-7. **Extensible without rewrites.** New source types, desks and features are
-   additive. See `docs/extension-seams.md`.
-8. **Lean.** Few dependencies. Reserve only what is cheap now and painful to
-   retrofit.
-
-## 2. Glossary (core terms)
-
-| Term | Meaning |
-|---|---|
-| **Paper** | One reader’s newspaper, stored in `papers`. Its source links and section choices belong to this paper. |
-| **Edition** | A dated, immutable publication. Pages are frozen page plans and printed membership is `edition_items`. |
-| **Section** | An editorial grouping. Do not assume it mirrors a folder, a single source or a fixed number of pages. |
-| **Page** | A composed surface. The curated reader paints a `PagePlan`; it does not select the material again. |
-| **Module and placement** | Legacy layout terms. Do not infer the curated page model from them. |
-| **Source** | A user-owned instance of a plugin plus config, e.g. "RSS plugin, this URL". |
-| **Plugin** | Code that fetches and normalizes data into items. Instance-level; installed by the operator. |
-| **Item / item version** | An item is a stable identity, `(source, external_id)`. Each content change is a new immutable *item version*. |
-| **Pool** | All ingested item versions, printed or not. Not the edition shelf, not composition backfill, and not a soft-deleted source (see the next three rows). Nothing is deleted at compose time. |
-| **Edition shelf** | Past editions of one paper, listed by the reader (the `/archive` page shows the default paper). Not the pool. |
-| **Composition backfill** | Retired with the legacy composer; `services/archive.py` was deleted. "Archive" here names no user-facing library. |
-| **Removed source** | A soft-removed source: `sources.removed_at` is set, across all of the owner's papers. Per-paper removal deletes a `paper_sources` row (data-model §3). |
-| **Kept material** | What a notebook keeps: a mark pins one exact version and an attached source cites one exact version (data-model §7). |
-| **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
-| **Ranker** | Retired with the legacy composer; `app.rankers` was deleted. |
-| **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
-| **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention is policy only; account erase is an explicit ordered service (data-model §9). Has no HTTP surface. The only place plugin code runs. |
-
-`capabilities` was retired: the
-browser is a fetch-layer capability, not a manifest field.
-
-## 3. Scope
-
-A reader can own multiple papers. The account supplies identity and shared preferences; the paper selects sources and a schedule. The [reader](reader-rebuild-design.md) offers different presentations of the same publication, not different editions.
-
-For proposed capabilities see [product architecture](product-architecture.md). A [reserved seam](extension-seams.md) is not evidence that a feature ships. For example, an edition shelf, pool backfill and a personal library serve different purposes.
-
-**Non-goals for v1:** running user-submitted code, PyO3/Rust, cross-instance
-federation, free-form layout.
-
-## 4. Tech stack
-
-| Area | Choice |
-|---|---|
-| Backend | Python, FastAPI, Pydantic, SQLAlchemy 2.0, Alembic, `uv` |
-| Quality | `pytest`, `ruff`, `Pyrefly`, `import-linter` |
-| Frontend | SvelteKit, Tailwind CSS v4, shadcn-svelte (settings only) |
-| API contract | OpenAPI from FastAPI; TS client via `openapi-typescript` + `openapi-fetch` |
-| Database | Plain PostgreSQL. Supabase as hosted Postgres in development only. No Supabase-specific features. |
-| Auth | Our own: Argon2id (maintained library), server-side sessions in Postgres |
-| Jobs | Postgres `jobs` table, `FOR UPDATE SKIP LOCKED` |
-| Deployment | Docker images for release; native `uv` and Vite in development |
-
-Dropped or deferred: FluidKit (too much third-party dependency), PyO3/Rust
-(add behind the fetch layer only if a measured bottleneck appears), Supabase
-Auth and row-level security (own auth; per-user scoping enforced in the
-repository layer).
-
-## 5. System overview
-
-``` mermaid
-flowchart TB
-    Browser["Browser<br/>session cookie"]
-    Web["SvelteKit (web)<br/>SSR, print, /api proxy"]
-    API["FastAPI (api)<br/>auth, CRUD, enqueue"]
-    Worker["Worker<br/>scheduler, ingest, compose"]
-    PG[("Postgres<br/>data, jobs, sessions")]
-    Plugins["Plugin host<br/>first-party + PLUGINS_DIR"]
-    Fetch["Shared fetch layer"]
-    Decision["Ranker / DecisionProvider<br/>rules now; Clef/Jev later"]
-
-    Browser -->|session cookie| Web
-    Web -->|internal network, generated TS client| API
-    API --> PG
-    Worker --> PG
-    Worker --> Plugins
-    Plugins --> Fetch
-    Fetch -->|internet| Internet((" "))
-    Worker --> Decision
-```
-
-**Modular monolith.** One repo, deployed as four containers: `web`, `api`,
-`worker`, `postgres`. `api` and `worker` run the same backend image with
-different commands.
-
-- **web (SvelteKit).** All UI, server-rendered pages, the print stylesheet, and
-  a proxy that forwards the session cookie. **The browser never talks to FastAPI
-  directly.** FastAPI is on the internal network only.
-- **api (FastAPI).** Auth, CRUD for papers and sources, reading
-  editions, config import/export. It enqueues jobs and never scrapes.
-- **worker.** Scheduler tick, ingest jobs, and compose jobs. Retention is a
-  documented policy, not a running job; account erase is explicit ordered
-  service logic (data-model §9). **The only place plugin code runs.**
-- **postgres.** Domain data, job queue, sessions.
-
-**Backend layering, enforced by `import-linter` in CI:**
-- `api` and `worker` are thin entry points that call **services**, where all
-  domain logic lives.
-- Services call **repositories**, the only code that touches SQL. Repositories
-  enforce per-user scoping.
-- `app.onboarding` contains versioned, immutable starter-catalog data. Routes
-  read it through onboarding services; creation and persistence stay in services.
-- **Plugins** import only the plugin SDK. The **shared fetch layer** is their
-  only route to the network. See `docs/plugins.md`.
-- The **ranker / `DecisionProvider`** interface was retired with the legacy
-  composer; the curated editor decides the paper from facts and
-  style, and composition stays I/O-free at decision time and writes a frozen
-  edition. See `docs/composition-engine.md`.
-- module import boundaries are enforced by `pyproject.toml` `[tool.importlinter]`; see
-  `docs/extension-seams.md`.
-
-**Persistence conventions**: one SQLAlchemy Core `MetaData` catalog in
-`app/models/` declares every live table as plain `Table` definitions (no ORM).
-The single hand-reviewed baseline migration owns DDL and triggers; the catalog
-is the runtime model and drift tests compare both to the live catalog. Raw
-`text()` is reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`).
-One repository module per aggregate, split into Read and Write classes.
-
-**Data flow.** Scheduled ingestion appends versions to the pool. Composition
-selects material for one paper and freezes the result with its decisions.
-The curated engine stores one page plan per frame, the stored reader wire and
-the edition's manifest and editorial record. Opening an edition reads the frozen
-publication, not a fresh selection; ownership is checked first and the stored
-presentation version dispatches the reader.
-Notebook inspection is separate: a mark opens its exact version;
-an attachment can open the latest saved version of the item.
-
-## 6. Doc map
-
-For reading order, [start by task](README.md#start-by-task).
-
-| File | Covers | Source of truth for |
-|---|---|---|
-| `docs/ARCHITECTURE.md` (this file) | Purpose, principles, system overview, boundaries, open items | The shape of the system |
-| `docs/plugins.md` | Manifest, SDK, fetch layer, trust model, failure handling | How to write and run a plugin |
-| `docs/data-model.md` | Tables, relationships, invariants, retention policy (designed, not yet a job — §8 there) | The schema and its rules |
-| `docs/composition-engine.md` | The curated engine as built: stages, writer contract, style-as-data, `PagePlan`, reader | How editions are built now |
-| `docs/auth-and-api.md` | Auth flow, roles, API conventions, endpoints | How the API behaves |
-| `docs/onboarding.md` | Guided onboarding, catalog, first-edition flow | How a user gets started |
-| `docs/extension-seams.md` | Active seams and historical reservations | What is reserved and why |
-| `docs/testing-and-deployment.md` | CI gates, test strategy, deployment, observability | How to verify and ship |
-| `harness/README.md` | The agent harness command contract | How the harness behaves |
-
-Each spoke owns its content. If a fact appears in two places, one is the source
-of truth and the other links to it.
-
-## 7. MVP map and delivery shape
-
-The original MVP checklist described the retired layout engine. For the current split, start with the [task map](README.md#start-by-task). Follow [paper ownership](product-architecture.md#ownership) from the reader’s choice to the [data model](data-model.md), then verify the route, worker or renderer that consumes it.
-
-## 8. Open items and assumptions
-
-- The composer and reader share the page plan contract. Check a change at both ends; stored renderer retirement and exact frozen-artifact format remain pending owner design (B6).
-- In-process plugins require trust. See [the plugin boundary](plugins.md) before considering new execution models.
-- Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants-and-retention).
-- Revisit [the open product questions](product-architecture.md#paper-settings-decisions-under-pressure) with real paper examples before making a storage choice irreversible.
+A source plugin yields items into `items`/`item_versions`; the worker refreshes sources and calls `services/compose.py` / `curated_compose.py`; facts build from stored versions, the editor plans, the flow settles and pours pages into a per-frame `PagePlan`, and publication inserts an immutable edition with plans, stored reader wire and artifact manifest in one transaction. Opening an edition reads the frozen publication, checks ownership first and dispatches the stored presentation version. Details: [composition engine](composition-engine.md), [request flows](user-flows.md), [data model](data-model.md), [migrations](migrations.md).

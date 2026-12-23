@@ -60,6 +60,7 @@ check_sizes_delta = { role = "view", owner = "sizes" }
 check_sizes_guard = { role = "library", owner = "sizes" }
 check_sizes_paths = { role = "library", owner = "sizes" }
 check_sizes_write = { role = "library", owner = "sizes" }
+check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
 concept_families = { role = "library", owner = "docs" }
@@ -72,6 +73,7 @@ cost = { role = "view", owner = "lake" }
 cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
+derive_manifest = { role = "library", owner = "harness" }
 e2e_observation_class = { role = "library", owner = "product" }
 e2e_observation_rules = { role = "library", owner = "product" }
 evidence = { role = "view", owner = "harness" }

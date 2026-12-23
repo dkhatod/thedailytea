@@ -90,3 +90,19 @@ def edge_row_problems(root: str | Path) -> list[str]:
 
 def seam_checks(root: str | Path) -> tuple[Path, dict[str, Any]]:
     return _table(root, "seam_checks")
+
+
+def obligation_table(root: str | Path) -> tuple[Path, dict[str, Any] | None]:
+    """The optional `[tool.tdt.obligations]` table, or None when the manifest is absent."""
+    path = config_path(root)
+    if not path.is_file():
+        return path, None
+    path, data = _document(root)
+    tool = data.get("tool")
+    tdt = tool.get("tdt") if isinstance(tool, dict) else None
+    table = tdt.get("obligations") if isinstance(tdt, dict) else None
+    if table is None:
+        return path, None
+    if not isinstance(table, dict):
+        raise ConfigError(f"{path}: [tool.tdt.obligations] must be a table")
+    return path, table

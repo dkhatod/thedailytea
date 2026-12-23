@@ -23,10 +23,7 @@ from app.models.editions import (  # noqa: E402
     qualification_matches,
     qualifications,
 )
-from app.models.ingest import (  # noqa: E402
-    item_versions,
-    items,
-)
+from app.models.ingest import item_versions, items  # noqa: E402
 from app.models.papers import (  # noqa: E402
     paper_sections,
     paper_sources,
@@ -35,6 +32,7 @@ from app.models.papers import (  # noqa: E402
 from app.models.platform import (  # noqa: E402
     instance_secrets,
     instance_settings,
+    job_requests,
     jobs,
     worker_heartbeat,
 )
@@ -74,6 +72,7 @@ __all__ = [
     "item_reads",
     "item_versions",
     "items",
+    "job_requests",
     "jobs",
     "note_aside_marks",
     "note_marks",

@@ -6,7 +6,7 @@
 
 ## The two artifacts
 
-**Historical (retired as direction on 13 November 2026, `docs/curated-edition-design.md` §13).** A and B below are the artifacts of the previous composition direction; the record every comparison must carry (§"The record every comparison must carry") is still the contract.
+**Historical (retired as direction on 13 November 2026, `docs/archive/curated-edition-design-2026-11.md` §13).** A and B below are the artifacts of the previous composition direction; the record every comparison must carry (§"The record every comparison must carry") is still the contract.
 
 | | **A · Published-edition render** | **B · Full input replay** |
 |---|---|---|

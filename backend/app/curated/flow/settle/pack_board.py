@@ -303,7 +303,7 @@ def pack_page(
         y = deepest + rules.band_gap_px
         index = run.start + run.cells
 
-    bottom = max((cell.bottom for cell in cells), default=0)
+    bottom = max((band.foot_px for band in bands), default=0)
     air = box.h - bottom
     if cells and air > rules.band_gap_px:
         # A board that ends on air says so, with the height it could not spend: no band of the

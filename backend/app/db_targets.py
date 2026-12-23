@@ -117,8 +117,13 @@ def _environment_name(environment: object) -> str:
     return str(getattr(environment, "value", environment)).strip().lower()
 
 
-def _same_database(left: DatabaseIdentity, right: DatabaseIdentity) -> bool:
-    return left.host == right.host and left.port == right.port and left.database == right.database
+def same_database(left: DatabaseIdentity, right: DatabaseIdentity) -> bool:
+    local_pair = left.host in LOCAL_HOSTS and right.host in LOCAL_HOSTS
+    return (
+        (left.host == right.host or local_pair)
+        and left.port == right.port
+        and left.database == right.database
+    )
 
 
 def classify_target(
@@ -161,7 +166,7 @@ def classify_target(
             configured_test = parse_database_url(test_database_url)
         except TargetRefused:
             configured_test = None
-        if configured_test is not None and _same_database(identity, configured_test):
+        if configured_test is not None and same_database(identity, configured_test):
             return TargetAssessment(TargetKind.TEST, identity, "database is TEST_DATABASE_URL")
     return TargetAssessment(TargetKind.DEV, identity, "local development database")
 
@@ -220,7 +225,7 @@ def require_restore_scratch_target(
         raise TargetRefused("restore drill refused: destination scratch database needs a suffix")
     if "prod" in destination.database.lower():
         raise TargetRefused("restore drill refused: destination name marks production")
-    if _same_database(destination, source):
+    if same_database(destination, source):
         raise TargetRefused("restore drill refused: destination is the backup source database")
     return destination
 
@@ -250,7 +255,7 @@ def validate_reset_target(
             )
     app_identity = parse_database_url(database_url)
     direct_identity = parse_database_url(direct_url)
-    if not _same_database(app_identity, direct_identity):
+    if not same_database(app_identity, direct_identity):
         raise ResetRefused("DATABASE_URL and DATABASE_DIRECT_URL must name the same database")
     name = app_identity.database
     if not confirm_database or confirm_database != name:

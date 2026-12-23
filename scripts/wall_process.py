@@ -171,9 +171,10 @@ class WallRunner:
         if process is not None:
             stop_group(process, self.grace)
 
-    def run(self, command: str) -> tuple[str, str, float]:
+    def run(self, command: str, cap: float | None = None) -> tuple[str, str, float]:
         """Run one command in its own group, stopping the group on every exit path."""
         started = time.monotonic()
+        limit = self.cap if cap is None else cap
         process = subprocess.Popen(  # noqa: S602 - a wall's remedy is a stated shell command
             command,
             shell=True,
@@ -186,7 +187,7 @@ class WallRunner:
         self.active = process
         try:
             try:
-                out, _ = process.communicate(timeout=self.cap)
+                out, _ = process.communicate(timeout=limit)
             except subprocess.TimeoutExpired:
                 self._cancel()
                 with suppress(subprocess.TimeoutExpired):

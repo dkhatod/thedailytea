@@ -269,7 +269,7 @@ class BoardPlan(CuratedModel):
     )
     reasons: tuple[Reason, ...] = ()
     bottom_px: Px = Field(
-        default=0, description="The deepest cell's foot, so a caller can state the page's air."
+        default=0, description="The deepest band foot, block gap included, so air is ink-true."
     )
     cost: float = Field(
         default=0.0, description="What this page's filling paid, summed over its bands."

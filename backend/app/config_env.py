@@ -27,6 +27,11 @@ class EnvNamespaceConfig(BaseModel):
     # these are checked for typos.
     ENV_PREFIXES: ClassVar[tuple[str, ...]] = ("TDT_",)
 
+    # why: shared .env carries frontend/compose/test TDT_ names with no backend field · config-env
+    EXTERNAL_TDT_NAMES: ClassVar[frozenset[str]] = frozenset(
+        {"TDT_VAULT_PATH", "TDT_VAULT_HOST_PATH", "TDT_TEST_VISIBILITY"}
+    )
+
     @classmethod
     def tdt_env_names(cls) -> frozenset[str]:
         """Every `TDT_` name this model accepts: its fields plus declared aliases."""
@@ -71,10 +76,13 @@ class EnvNamespaceConfig(BaseModel):
         # are read separately: a TDT_ typo there must be reported the same way.
         for env_file in self._env_file_paths():
             candidates.update(dotenv_values(env_file))
+        external = self.EXTERNAL_TDT_NAMES
         unknown = sorted(
             key
             for key in candidates
-            if key.upper().startswith(self.ENV_PREFIXES) and key.upper() not in known
+            if key.upper().startswith(self.ENV_PREFIXES)
+            and key.upper() not in known
+            and key.upper() not in external
         )
         if unknown:
             raise ValueError(

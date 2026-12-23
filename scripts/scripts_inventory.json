@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 195,
+  "count": 197,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -14,6 +14,7 @@
         ],
         "tests": [
           "backend/tests/test_migrate.py",
+          "harness/tests/test_tenant_scope.py",
           "scripts/edition_reel/tests/test_page_shots.py",
           "scripts/tests/test_land_floor.py",
           "scripts/tests/test_rederive_docs.py",
@@ -27,8 +28,7 @@
       "reached": {
         "state": "live",
         "via": "package of scripts/tests/test_worktree_prune.py"
-      },
-      "last_change": "2026-12-13"
+      }
     },
     "adoption": {
       "role": "probe",
@@ -55,8 +55,7 @@
       "reached": {
         "state": "live",
         "via": "make adoption"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "base_refusal": {
       "role": "library",
@@ -85,8 +84,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/verdict_base.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "brief_check": {
       "role": "gate",
@@ -108,8 +106,7 @@
       "reached": {
         "state": "manual",
         "via": "`make brief-check`"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "check_comments": {
       "role": null,
@@ -126,7 +123,9 @@
           "scripts/tests/test_check_comments.py",
           "scripts/tests/test_land_check.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/composition-engine-operating.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -136,8 +135,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-changed"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "check_doc_citations": {
       "role": "gate",
@@ -156,9 +154,7 @@
           "scripts/tests/test_reader_floor.py"
         ],
         "docs": [
-          "docs/CONTEXT.md",
           "docs/README.md",
-          "docs/testing-and-deployment.md",
           "scripts/CONTEXT.md"
         ],
         "ci": []
@@ -170,8 +166,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-changed"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -185,7 +180,6 @@
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/CONTEXT.md",
           "docs/README.md",
           "docs/agent-context/README.md"
         ],
@@ -198,13 +192,12 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-changed"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "check_doc_headings": {
       "role": "gate",
       "owner": "docs",
-      "lines": 415,
+      "lines": 422,
       "callers": {
         "make": [
           "verify-docs",
@@ -213,7 +206,6 @@
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/CONTEXT.md",
           "harness/README.md"
         ],
         "ci": []
@@ -225,8 +217,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-changed"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "check_examples": {
       "role": "gate",
@@ -251,8 +242,7 @@
       "reached": {
         "state": "live",
         "via": "argv from scripts/report_facts.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "check_perf": {
       "role": "gate",
@@ -278,8 +268,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "check_perf_rules": {
       "role": "library",
@@ -301,8 +290,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_perf.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "check_search_truth": {
       "role": "gate",
@@ -316,9 +304,7 @@
           "scripts/repo_search.py"
         ],
         "tests": [],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/nightly.yml",
           ".github/workflows/verify.yml"
@@ -331,8 +317,7 @@
       "reached": {
         "state": "live",
         "via": "make search-selftest"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "check_sizes": {
       "role": "gate",
@@ -369,8 +354,8 @@
         ],
         "docs": [
           "AGENTS.md",
+          "docs/ARCHITECTURE.md",
           "docs/agent-context/README.md",
-          "docs/testing-and-deployment.md",
           "harness/report/report.md",
           "scripts/CONTEXT.md"
         ],
@@ -383,8 +368,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-changed"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "check_sizes_base": {
       "role": "library",
@@ -406,8 +390,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_sizes.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "check_sizes_delta": {
       "role": "view",
@@ -432,8 +415,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_check_sizes_delta.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "check_sizes_guard": {
       "role": "library",
@@ -456,8 +438,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/size_pins.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "check_sizes_paths": {
       "role": "library",
@@ -481,8 +462,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/size_pins.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "check_sizes_write": {
       "role": "library",
@@ -504,8 +484,27 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_sizes.py"
+      }
+    },
+    "check_tenant_scope": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 658,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "harness/tests/test_tenant_scope.py"
+        ],
+        "docs": [],
+        "ci": []
       },
-      "last_change": "2026-12-21"
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from harness/tests/test_tenant_scope.py"
+      }
     },
     "claim_kit": {
       "role": "library",
@@ -528,8 +527,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes_claims.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "comment_git": {
       "role": "library",
@@ -549,8 +547,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_comments.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "concept_families": {
       "role": "library",
@@ -570,8 +567,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/concepts.py"
-      },
-      "last_change": "2026-12-19"
+      }
     },
     "concept_scan": {
       "role": "library",
@@ -591,13 +587,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/concepts.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "concepts": {
       "role": "view",
       "owner": "docs",
-      "lines": 640,
+      "lines": 639,
       "callers": {
         "make": [
           "concepts"
@@ -613,8 +608,7 @@
         ],
         "docs": [
           "docs/README.md",
-          "docs/concepts.md",
-          "docs/development-setup.md"
+          "docs/concepts.md"
         ],
         "ci": []
       },
@@ -625,13 +619,12 @@
       "reached": {
         "state": "live",
         "via": "make concepts"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "config_explain": {
       "role": "view",
       "owner": "product",
-      "lines": 216,
+      "lines": 316,
       "callers": {
         "make": [
           "config"
@@ -640,7 +633,10 @@
         "tests": [
           "scripts/tests/test_config_explain.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/development-setup.md",
+          "docs/tooling.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -650,8 +646,7 @@
       "reached": {
         "state": "live",
         "via": "make config"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "corpus_guard": {
       "role": "gate",
@@ -673,8 +668,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/defect_replay.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "corpus_measure": {
       "role": "probe",
@@ -687,7 +681,7 @@
         ],
         "tests": [],
         "docs": [
-          "docs/composition-engine-gaps.md"
+          "docs/archive/composition-engine-gaps-2026-12.md"
         ],
         "ci": []
       },
@@ -696,13 +690,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/measure_printed.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "cost": {
       "role": "view",
       "owner": "lake",
-      "lines": 659,
+      "lines": 671,
       "callers": {
         "make": [
           "cost"
@@ -725,8 +718,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests_cap.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "cover": {
       "role": "view",
@@ -748,8 +740,7 @@
       "reached": {
         "state": "manual",
         "via": "`make cover`"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "curated_store": {
       "role": "library",
@@ -771,8 +762,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_refetch_predating.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "db_backup": {
       "role": "probe",
@@ -785,7 +775,9 @@
           "backend/tests/test_db_backup.py",
           "backend/tests/test_db_backup_pg.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/development-databases.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -793,8 +785,7 @@
       "reached": {
         "state": "live",
         "via": "import from backend/tests/test_db_backup_pg.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "defect_replay": {
       "role": "probe",
@@ -810,6 +801,7 @@
           "scripts/tests/test_defect_replay.py"
         ],
         "docs": [
+          "docs/test-value.md",
           "harness/README.md",
           "harness/report/report.md"
         ],
@@ -822,8 +814,29 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_defect_replay.py"
+      }
+    },
+    "derive_manifest": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 397,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/rederive.py"
+        ],
+        "tests": [
+          "scripts/tests/test_derive_manifest.py"
+        ],
+        "docs": [],
+        "ci": []
       },
-      "last_change": "2026-12-14"
+      "selftest": [],
+      "test": "scripts/tests/test_derive_manifest.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/rederive.py"
+      }
     },
     "e2e_observation_class": {
       "role": "library",
@@ -843,8 +856,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_e2e_observation.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "e2e_observation_rules": {
       "role": "library",
@@ -866,8 +878,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_e2e_observation.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "escape_rate": {
       "role": null,
@@ -892,8 +903,7 @@
       "reached": {
         "state": "live",
         "via": "make escape-rate"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "evidence": {
       "role": "view",
@@ -922,8 +932,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes_ledger.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "explain": {
       "role": "view",
@@ -957,8 +966,7 @@
       "reached": {
         "state": "live",
         "via": "make explain"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "explain_brief": {
       "role": "library",
@@ -979,8 +987,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "explain_discovery_pages": {
       "role": "library",
@@ -1000,8 +1007,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "explain_gate_audit": {
       "role": "library",
@@ -1021,8 +1027,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_gates.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_gate_instruments": {
       "role": "library",
@@ -1042,8 +1047,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_gates.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "explain_gate_lane": {
       "role": "library",
@@ -1063,8 +1067,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_gates.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_gate_selfaudit": {
       "role": "library",
@@ -1084,8 +1087,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_gates.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_gate_shape": {
       "role": "library",
@@ -1109,8 +1111,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_gates.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "explain_gates": {
       "role": "library",
@@ -1146,8 +1147,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_view.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "explain_non_gates": {
       "role": "library",
@@ -1159,9 +1159,7 @@
           "scripts/explain_targets.py"
         ],
         "tests": [],
-        "docs": [
-          "docs/development-setup.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -1169,8 +1167,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_targets.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_non_gates_lane": {
       "role": "library",
@@ -1190,8 +1187,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_non_gates_probes": {
       "role": "library",
@@ -1211,8 +1207,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "explain_provenance": {
       "role": "library",
@@ -1232,8 +1227,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_targets.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_provenance_perf": {
       "role": "library",
@@ -1253,8 +1247,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
-      },
-      "last_change": "2026-12-19"
+      }
     },
     "explain_provenance_rows": {
       "role": "library",
@@ -1275,8 +1268,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_queue": {
       "role": "library",
@@ -1299,8 +1291,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_targets.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "explain_setup_prerequisites": {
       "role": "library",
@@ -1320,8 +1311,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_explain_setup_steps.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "explain_shape_ci": {
       "role": "library",
@@ -1341,8 +1331,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_shape_steps.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "explain_shape_setup": {
       "role": "library",
@@ -1363,8 +1352,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_shape_steps.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "explain_shape_steps": {
       "role": "library",
@@ -1384,8 +1372,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_shapes.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "explain_shapes": {
       "role": "library",
@@ -1405,8 +1392,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "explain_targets": {
       "role": "library",
@@ -1427,9 +1413,7 @@
           "scripts/tests/test_tool_inventory.py",
           "scripts/tests/test_view.py"
         ],
-        "docs": [
-          "docs/development-setup.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -1437,8 +1421,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_view.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "export_faces": {
       "role": "gate",
@@ -1450,9 +1433,7 @@
         ],
         "scripts": [],
         "tests": [],
-        "docs": [
-          "docs/style-authoring.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -1462,8 +1443,7 @@
       "reached": {
         "state": "live",
         "via": "make faces-check"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "export_tokens": {
       "role": "probe",
@@ -1481,8 +1461,7 @@
       "reached": {
         "state": "live",
         "via": "declared: loaded by `spec_from_file_location` on a path assembled from parts, so no import statement and no command line spells the file"
-      },
-      "last_change": "2026-12-02"
+      }
     },
     "fetch_core_models": {
       "role": "probe",
@@ -1509,8 +1488,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_fetch_core_models.py"
-      },
-      "last_change": "2026-12-04"
+      }
     },
     "fetch_models": {
       "role": "probe",
@@ -1522,8 +1500,7 @@
         "tests": [],
         "docs": [
           "backend/app/core/CONTEXT.md",
-          "backend/app/core/models/README.md",
-          "docs/picture-facts.md"
+          "backend/app/core/models/README.md"
         ],
         "ci": []
       },
@@ -1532,8 +1509,7 @@
       "reached": {
         "state": "one-shot",
         "via": "`backend/app/core/models/README.md:55` tells a human to run it"
-      },
-      "last_change": "2026-12-02"
+      }
     },
     "flake_hunt": {
       "role": "gate",
@@ -1557,8 +1533,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_flake_hunt.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "flake_report": {
       "role": "library",
@@ -1580,8 +1555,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_scripts_package.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "found_nothing": {
       "role": "library",
@@ -1603,8 +1577,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/edition_reel/pages.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "gen_page_roles": {
       "role": "probe",
@@ -1624,13 +1597,12 @@
       "reached": {
         "state": "live",
         "via": "argv from backend/tests/test_page_role_contract.py"
-      },
-      "last_change": "2026-11-29"
+      }
     },
     "gen_schema_doc": {
       "role": "probe",
       "owner": "product",
-      "lines": 399,
+      "lines": 401,
       "callers": {
         "make": [
           "schema-doc"
@@ -1638,8 +1610,10 @@
         "scripts": [],
         "tests": [],
         "docs": [
+          "CONTRIBUTING.md",
           "backend/app/repositories/CONTEXT.md",
-          "docs/postgres-implementation-brief.md",
+          "docs/archive/postgres-implementation-brief-2026-12.md",
+          "docs/migrations.md",
           "docs/schema.md"
         ],
         "ci": []
@@ -1651,13 +1625,12 @@
       "reached": {
         "state": "manual",
         "via": "`make schema-doc`"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 694,
+      "lines": 667,
       "callers": {
         "make": [
           "impact",
@@ -1679,7 +1652,9 @@
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -1689,8 +1664,7 @@
       "reached": {
         "state": "live",
         "via": "make impact-base"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "impact_deletion": {
       "role": "library",
@@ -1712,13 +1686,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_impact_base.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "impact_frontend": {
       "role": "library",
       "owner": "lake",
-      "lines": 233,
+      "lines": 266,
       "callers": {
         "make": [],
         "scripts": [
@@ -1727,7 +1700,9 @@
         "tests": [
           "scripts/tests/test_impact_frontend.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -1735,8 +1710,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_impact_frontend.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "import_contracts": {
       "role": "gate",
@@ -1756,8 +1730,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_import_contracts.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "instance_curated_fonts": {
       "role": "gate",
@@ -1769,9 +1742,7 @@
         ],
         "scripts": [],
         "tests": [],
-        "docs": [
-          "docs/style-authoring.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -1781,8 +1752,7 @@
       "reached": {
         "state": "live",
         "via": "make faces-check"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "instruments": {
       "role": "gate",
@@ -1804,8 +1774,7 @@
       "reached": {
         "state": "manual",
         "via": "`make instruments`"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "judge": {
       "role": "view",
@@ -1827,8 +1796,7 @@
       "reached": {
         "state": "manual",
         "via": "`make judge`"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "kill_map": {
       "role": "library",
@@ -1850,8 +1818,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/report_facts.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "known_reds": {
       "role": "library",
@@ -1864,9 +1831,7 @@
           "scripts/tests/test_known_reds.py",
           "scripts/tests/test_land_suite_scope.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/nightly.yml"
         ]
@@ -1876,8 +1841,7 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/nightly.yml"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "land_check": {
       "role": "gate",
@@ -1923,8 +1887,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "land_corpus": {
       "role": "library",
@@ -1947,22 +1910,19 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_check.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "land_floor": {
       "role": "library",
       "owner": "landing",
-      "lines": 79,
+      "lines": 98,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
           "scripts/tests/test_land_floor.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -1972,8 +1932,7 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/verify.yml"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "land_gate": {
       "role": "gate",
@@ -1997,8 +1956,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_land_check_sizes.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "land_obligations": {
       "role": "library",
@@ -2028,8 +1986,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_check.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "land_precheck": {
       "role": "gate",
@@ -2055,13 +2012,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_check.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 655,
+      "lines": 670,
       "callers": {
         "make": [],
         "scripts": [
@@ -2087,8 +2043,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_check.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "land_suite_config": {
       "role": "library",
@@ -2116,8 +2071,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_check.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "land_train": {
       "role": "gate",
@@ -2135,7 +2089,9 @@
           "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_size_pins.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/archive/README.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -2145,8 +2101,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_size_pins.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "lanes": {
       "role": "view",
@@ -2165,6 +2120,7 @@
           "scripts/tests/test_verdict_base.py"
         ],
         "docs": [
+          "docs/archive/README.md",
           "harness/scorecard/scorecard.md"
         ],
         "ci": []
@@ -2176,8 +2132,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verdict_base.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "lanes_claims": {
       "role": "library",
@@ -2199,8 +2154,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "lanes_content": {
       "role": "library",
@@ -2220,8 +2174,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes_claims.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "lanes_ledger": {
       "role": "library",
@@ -2259,8 +2212,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/worktree_prune.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "lanes_stale": {
       "role": "library",
@@ -2285,8 +2237,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "life": {
       "role": "view",
@@ -2311,8 +2262,7 @@
       "reached": {
         "state": "live",
         "via": "make life"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "life_derive": {
       "role": "library",
@@ -2335,8 +2285,7 @@
       "reached": {
         "state": "live",
         "via": "import from harness/tests/test_life.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "life_sources": {
       "role": "library",
@@ -2362,8 +2311,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_gate.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "makefile_census": {
       "role": "library",
@@ -2388,8 +2336,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/explain_targets.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "measure": {
       "role": "view",
@@ -2416,8 +2363,7 @@
       "reached": {
         "state": "live",
         "via": "make measure"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "measure_printed": {
       "role": "probe",
@@ -2429,9 +2375,7 @@
         "tests": [
           "scripts/tests/test_measure_printed.py"
         ],
-        "docs": [
-          "docs/picture-facts.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -2439,8 +2383,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_measure_printed.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "mem_profile": {
       "role": "view",
@@ -2468,8 +2411,7 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/nightly.yml"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "merge_audit": {
       "role": "gate",
@@ -2491,20 +2433,20 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_precheck.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "migrate": {
       "role": "probe",
       "owner": "product",
-      "lines": 73,
+      "lines": 77,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/composition-engine-operating.md",
-          "docs/development-setup.md"
+          "docs/development-databases.md",
+          "docs/development-setup.md",
+          "docs/migrations.md"
         ],
         "ci": [
           ".github/workflows/nightly.yml",
@@ -2516,8 +2458,7 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/verify.yml"
-      },
-      "last_change": "2026-10-07"
+      }
     },
     "mutation_catalogue": {
       "role": "library",
@@ -2540,8 +2481,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/mutation_probe.py"
-      },
-      "last_change": "2026-12-13"
+      }
     },
     "mutation_probe": {
       "role": "probe",
@@ -2559,7 +2499,9 @@
           "scripts/tests/test_mutation_residue.py",
           "scripts/tests/test_test_value.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/test-value.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -2569,8 +2511,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/kill_map.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "mutation_residue": {
       "role": "library",
@@ -2594,8 +2535,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/mutation_probe.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "mutation_select": {
       "role": "library",
@@ -2615,8 +2555,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/mutation_probe.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "obligations_check": {
       "role": null,
@@ -2640,8 +2579,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_obligations_check.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "ops": {
       "role": "probe",
@@ -2668,8 +2606,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/ops_queue.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "ops_page": {
       "role": "library",
@@ -2691,8 +2628,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/ops.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "ops_queue": {
       "role": "library",
@@ -2714,8 +2650,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_land_check_sizes.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "ops_types": {
       "role": "library",
@@ -2738,8 +2673,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/ops.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "owns": {
       "role": "view",
@@ -2761,8 +2695,7 @@
       "reached": {
         "state": "live",
         "via": "make owns"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "owns_index": {
       "role": "library",
@@ -2782,8 +2715,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/owns.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "page_end": {
       "role": "view",
@@ -2805,8 +2737,7 @@
       "reached": {
         "state": "manual",
         "via": "`make page-end`"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "page_hashes": {
       "role": "probe",
@@ -2826,8 +2757,7 @@
       "reached": {
         "state": "live",
         "via": "import from backend/tests/test_page_hashes.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "page_png": {
       "role": "probe",
@@ -2844,10 +2774,9 @@
           "scripts/edition_reel/tests/test_page_shots.py"
         ],
         "docs": [
+          "docs/archive/composition-engine-gaps-2026-12.md",
           "docs/archive/edition-build-2026-11-30-to-12-02.md",
-          "docs/composition-engine-gaps.md",
           "docs/composition-engine-operating.md",
-          "docs/development-setup.md",
           "docs/mockups/curated-edition/edition-1/README.md"
         ],
         "ci": []
@@ -2857,8 +2786,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/probes/engine_ab.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "parameter_inputs": {
       "role": "library",
@@ -2882,8 +2810,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_parameter_proofs.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "parameter_inputs_escape_rate": {
       "role": "library",
@@ -2903,8 +2830,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/parameter_proofs.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "parameter_inputs_pages": {
       "role": "library",
@@ -2927,8 +2853,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_parameter_proofs.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "parameter_proofs": {
       "role": "gate",
@@ -2954,8 +2879,7 @@
       "reached": {
         "state": "live",
         "via": "make parameter-proofs"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "peak": {
       "role": "view",
@@ -2977,8 +2901,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/cost.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "piped": {
       "role": "view",
@@ -2998,8 +2921,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_piped.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "plan_reader": {
       "role": "library",
@@ -3021,8 +2943,7 @@
       "reached": {
         "state": "manual",
         "via": "import from scripts/page_end.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "pr_stack": {
       "role": "probe",
@@ -3036,9 +2957,7 @@
         "tests": [
           "scripts/tests/test_pr_stack.py"
         ],
-        "docs": [
-          "CONTRIBUTING.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -3048,8 +2967,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_pr_stack.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "pytest_counts": {
       "role": "library",
@@ -3071,8 +2989,7 @@
       "reached": {
         "state": "live",
         "via": "argv from scripts/tests/test_verify_changed_selection.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "quarantine": {
       "role": "probe",
@@ -3098,8 +3015,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_quarantine.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "quick": {
       "role": "gate",
@@ -3129,8 +3045,7 @@
       "reached": {
         "state": "live",
         "via": "make quick"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "quick_affected": {
       "role": "library",
@@ -3157,8 +3072,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_quick_row.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "quick_page": {
       "role": "library",
@@ -3178,8 +3092,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/quick.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "reachable": {
       "role": "gate",
@@ -3192,6 +3105,7 @@
         ],
         "scripts": [
           "harness/core/rederive_step.py",
+          "scripts/derive_manifest.py",
           "scripts/rederive.py",
           "scripts/scripts_inventory.py",
           "scripts/tip_audit.py"
@@ -3211,8 +3125,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "reachable_edges": {
       "role": "library",
@@ -3236,8 +3149,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/scripts_inventory.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "reachable_graph": {
       "role": "library",
@@ -3261,8 +3173,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/scripts_inventory.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "reader_floor": {
       "role": "library",
@@ -3288,13 +3199,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage_discovery.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "reap": {
       "role": "probe",
       "owner": "harness",
-      "lines": 449,
+      "lines": 462,
       "callers": {
         "make": [
           "reap"
@@ -3313,25 +3223,28 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_reap.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "rederive": {
       "role": "gate",
       "owner": "harness",
-      "lines": 185,
+      "lines": 170,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/derive_manifest.py",
           "scripts/land_precheck.py",
           "scripts/land_train.py"
         ],
         "tests": [
+          "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_rederive.py",
           "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_size_pins.py"
         ],
         "docs": [
+          "CONTRIBUTING.md",
+          "docs/README.md",
           "docs/agent-context/composition-landing.md",
           "scripts/CONTEXT.md"
         ],
@@ -3342,8 +3255,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_precheck.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "rederive_docs": {
       "role": "library",
@@ -3352,6 +3264,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/derive_manifest.py",
           "scripts/rederive.py"
         ],
         "tests": [
@@ -3367,8 +3280,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/rederive.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "refetch_predating": {
       "role": "probe",
@@ -3388,8 +3300,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_refetch_predating.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "repo_search": {
       "role": "view",
@@ -3411,8 +3322,7 @@
       "reached": {
         "state": "live",
         "via": "make search"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "report": {
       "role": "view",
@@ -3424,6 +3334,7 @@
         ],
         "scripts": [
           "harness/scorecard/__init__.py",
+          "scripts/derive_manifest.py",
           "scripts/land_train.py",
           "scripts/rederive.py"
         ],
@@ -3443,8 +3354,7 @@
       "reached": {
         "state": "live",
         "via": "argv from scripts/rederive.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "report_facts": {
       "role": "library",
@@ -3467,8 +3377,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/report.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "reset_dev_db": {
       "role": "probe",
@@ -3481,8 +3390,9 @@
           "backend/tests/test_reset_dev_db.py"
         ],
         "docs": [
+          "docs/development-databases.md",
           "docs/development-setup.md",
-          "docs/testing-and-deployment.md"
+          "docs/migrations.md"
         ],
         "ci": []
       },
@@ -3491,8 +3401,7 @@
       "reached": {
         "state": "live",
         "via": "import from backend/tests/test_reset_dev_db.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "review_verdict": {
       "role": "library",
@@ -3516,8 +3425,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_check.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "run_drills": {
       "role": "gate",
@@ -3532,7 +3440,9 @@
           "scripts/tests/conftest.py",
           "scripts/tests/test_run_drills_watchdog.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -3544,8 +3454,7 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/verify.yml"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "sabotage": {
       "role": "gate",
@@ -3581,13 +3490,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_tip_audit.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "sabotage_catalogue": {
       "role": "library",
       "owner": "harness",
-      "lines": 259,
+      "lines": 255,
       "callers": {
         "make": [],
         "scripts": [
@@ -3602,13 +3510,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "sabotage_catalogue_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 199,
+      "lines": 203,
       "callers": {
         "make": [],
         "scripts": [
@@ -3623,13 +3530,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage_catalogue_gates.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 689,
+      "lines": 693,
       "callers": {
         "make": [],
         "scripts": [
@@ -3644,8 +3550,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage_catalogue.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "sabotage_catalogue_perf": {
       "role": "library",
@@ -3665,8 +3570,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage_catalogue_gates.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "sabotage_discovery": {
       "role": "library",
@@ -3688,8 +3592,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "sabotage_selftest": {
       "role": "library",
@@ -3709,8 +3612,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "scratch_cleanup": {
       "role": "probe",
@@ -3730,13 +3632,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_scratch_cleanup.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "scripts_inventory": {
       "role": "gate",
       "owner": "harness",
-      "lines": 466,
+      "lines": 445,
       "callers": {
         "make": [],
         "scripts": [
@@ -3744,7 +3645,7 @@
         ],
         "tests": [
           "scripts/tests/test_scripts_inventory.py",
-          "scripts/tests/test_scripts_inventory_last_change.py"
+          "scripts/tests/test_scripts_inventory_content.py"
         ],
         "docs": [
           "scripts/CONTEXT.md"
@@ -3756,8 +3657,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "seam_impact": {
       "role": "library",
@@ -3777,8 +3677,7 @@
       "reached": {
         "state": "live",
         "via": "argv from harness/tests/test_seam_impact.py"
-      },
-      "last_change": "2026-12-13"
+      }
     },
     "setup": {
       "role": "probe",
@@ -3791,6 +3690,7 @@
           "backend/tests/test_setup.py"
         ],
         "docs": [
+          "docs/development-databases.md",
           "docs/development-setup.md"
         ],
         "ci": []
@@ -3800,8 +3700,7 @@
       "reached": {
         "state": "live",
         "via": "argv from backend/tests/test_setup.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "setup_db": {
       "role": "library",
@@ -3821,8 +3720,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/setup.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "showcase_png": {
       "role": "probe",
@@ -3847,8 +3745,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/edition_reel/tests/test_showcase_vocabulary.py"
-      },
-      "last_change": "2026-12-20"
+      }
     },
     "size_pins": {
       "role": "library",
@@ -3860,7 +3757,8 @@
         "tests": [
           "scripts/tests/test_check_sizes_write_tree.py",
           "scripts/tests/test_land_precheck.py",
-          "scripts/tests/test_size_pins.py"
+          "scripts/tests/test_size_pins.py",
+          "scripts/tests/test_size_pins_conflict.py"
         ],
         "docs": [],
         "ci": []
@@ -3869,9 +3767,8 @@
       "test": "scripts/tests/test_size_pins.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_size_pins.py"
-      },
-      "last_change": "2026-12-18"
+        "via": "import from scripts/tests/test_size_pins_conflict.py"
+      }
     },
     "skip_guard": {
       "role": "library",
@@ -3896,8 +3793,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/land_rows.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "static_changed": {
       "role": "gate",
@@ -3927,8 +3823,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-changed"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "static_delta": {
       "role": "gate",
@@ -3959,8 +3854,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-static-delta"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "static_delta_env": {
       "role": "library",
@@ -3983,8 +3877,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_static_delta_base_env.py"
-      },
-      "last_change": "2026-12-15"
+      }
     },
     "static_delta_guard": {
       "role": "library",
@@ -4004,8 +3897,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/static_delta.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "static_delta_page": {
       "role": "library",
@@ -4025,8 +3917,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/static_delta.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "test_health": {
       "role": "view",
@@ -4053,8 +3944,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_taxonomy.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "test_health_signals": {
       "role": "library",
@@ -4076,8 +3966,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/test_health.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "test_redundancy": {
       "role": "library",
@@ -4099,8 +3988,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/test_value.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "test_taxonomy": {
       "role": "view",
@@ -4126,8 +4014,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_taxonomy.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "test_taxonomy_report": {
       "role": "library",
@@ -4149,8 +4036,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/test_taxonomy.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "test_value": {
       "role": "gate",
@@ -4172,7 +4058,9 @@
           "scripts/tests/test_test_value.py",
           "scripts/tests/test_value_report.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/test-value.md"
+        ],
         "ci": [
           ".github/workflows/nightly.yml"
         ]
@@ -4184,8 +4072,7 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/nightly.yml"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "tests_cap": {
       "role": "library",
@@ -4207,8 +4094,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "tests_cmd": {
       "role": "probe",
@@ -4235,8 +4121,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verify_changed_selection.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "tests_record": {
       "role": "library",
@@ -4258,8 +4143,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "tests_reds": {
       "role": "library",
@@ -4283,8 +4167,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "tip_audit": {
       "role": "gate",
@@ -4295,6 +4178,7 @@
           "tip-audit"
         ],
         "scripts": [
+          "scripts/derive_manifest.py",
           "scripts/land_train.py",
           "scripts/rederive.py",
           "scripts/tip_signal.py",
@@ -4302,6 +4186,7 @@
           "scripts/view.py"
         ],
         "tests": [
+          "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_landing_obligations.py",
@@ -4323,8 +4208,7 @@
       "reached": {
         "state": "live",
         "via": "make tip-audit"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "tip_inputs": {
       "role": "library",
@@ -4346,8 +4230,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_tip_inputs.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "tip_signal": {
       "role": "library",
@@ -4367,25 +4250,26 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tip_stamps.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 699,
+      "lines": 693,
       "callers": {
         "make": [
           "verify-changed",
           "walls-refresh"
         ],
         "scripts": [
+          "scripts/derive_manifest.py",
           "scripts/land_train.py",
           "scripts/rederive.py",
           "scripts/tip_audit.py",
           "scripts/tip_signal.py"
         ],
         "tests": [
+          "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_stamps.py",
           "scripts/tests/test_wall_signal.py"
@@ -4400,8 +4284,7 @@
       "reached": {
         "state": "live",
         "via": "make walls-refresh"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "tree_source": {
       "role": "library",
@@ -4423,8 +4306,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_tree_source.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "trial_report": {
       "role": "probe",
@@ -4450,8 +4332,7 @@
       "reached": {
         "state": "live",
         "via": "make trial-report"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "unclaimed": {
       "role": "library",
@@ -4474,8 +4355,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/lanes_claims.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "upkeep": {
       "role": "view",
@@ -4499,8 +4379,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_upkeep.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "value_report": {
       "role": "library",
@@ -4514,7 +4393,9 @@
         "tests": [
           "scripts/tests/test_value_report.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/test-value.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -4522,8 +4403,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_value_report.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "value_signals": {
       "role": "library",
@@ -4547,8 +4427,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/test_taxonomy.py"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "verdict": {
       "role": "gate",
@@ -4569,7 +4448,7 @@
           "scripts/tests/test_verdict_sources.py"
         ],
         "docs": [
-          "docs/development-setup.md"
+          "docs/testing-visibility.md"
         ],
         "ci": []
       },
@@ -4580,8 +4459,7 @@
       "reached": {
         "state": "live",
         "via": "make verdict"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "verdict_answer": {
       "role": "library",
@@ -4607,8 +4485,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/verdict_sources.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "verdict_base": {
       "role": "library",
@@ -4631,7 +4508,9 @@
           "scripts/tests/test_verdict_base.py",
           "scripts/tests/test_verify_changed.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -4639,8 +4518,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verify_changed.py"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "verdict_lake": {
       "role": "library",
@@ -4665,8 +4543,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/review_verdict.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "verdict_sources": {
       "role": "library",
@@ -4701,13 +4578,12 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/verify_commit.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 628,
+      "lines": 643,
       "callers": {
         "make": [
           "verify-changed"
@@ -4726,7 +4602,9 @@
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/tooling.md"
+        ],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -4738,8 +4616,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-changed"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "verify_commit": {
       "role": "gate",
@@ -4765,8 +4642,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verify_commit.py"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "verify_shard": {
       "role": "probe",
@@ -4778,7 +4654,9 @@
         "tests": [
           "scripts/tests/test_verify_shard.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -4788,8 +4666,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verify_shard.py"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "verify_stages": {
       "role": "gate",
@@ -4807,9 +4684,7 @@
           "scripts/tests/test_verify_stages.py",
           "scripts/tests/test_verify_stages_env.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -4819,8 +4694,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-fast"
-      },
-      "last_change": "2026-12-17"
+      }
     },
     "verify_tally": {
       "role": "gate",
@@ -4845,9 +4719,7 @@
           "scripts/tests/test_verify_commit.py",
           "scripts/tests/test_verify_tally.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -4857,8 +4729,7 @@
       "reached": {
         "state": "live",
         "via": "make verify-tally"
-      },
-      "last_change": "2026-12-14"
+      }
     },
     "view": {
       "role": "view",
@@ -4885,13 +4756,12 @@
       "reached": {
         "state": "live",
         "via": "make view"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "vocab": {
       "role": "gate",
       "owner": "docs",
-      "lines": 518,
+      "lines": 520,
       "callers": {
         "make": [
           "verify-docs",
@@ -4915,8 +4785,7 @@
       "reached": {
         "state": "live",
         "via": "make vocabulary"
-      },
-      "last_change": "2026-12-22"
+      }
     },
     "vulture_ratchet": {
       "role": "gate",
@@ -4930,9 +4799,7 @@
         "tests": [
           "scripts/tests/test_vulture_ratchet.py"
         ],
-        "docs": [
-          "docs/testing-and-deployment.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/nightly.yml"
         ]
@@ -4944,13 +4811,12 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/nightly.yml"
-      },
-      "last_change": "2026-12-16"
+      }
     },
     "wall_process": {
       "role": "library",
       "owner": "landing",
-      "lines": 201,
+      "lines": 202,
       "callers": {
         "make": [],
         "scripts": [
@@ -4966,8 +4832,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage.py"
-      },
-      "last_change": "2026-12-18"
+      }
     },
     "worktree_provision": {
       "role": "library",
@@ -4991,8 +4856,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/verify_commit.py"
-      },
-      "last_change": "2026-12-21"
+      }
     },
     "worktree_prune": {
       "role": null,
@@ -5018,8 +4882,7 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_worktree_prune.py"
-      },
-      "last_change": "2026-12-20"
+      }
     }
   }
 }

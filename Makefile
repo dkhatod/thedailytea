@@ -397,7 +397,7 @@ verify-static-changed:
 .PHONY: verify-changed
 verify-changed:
 	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
-	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
@@ -957,7 +957,7 @@ walls-refresh:
 # bare, it resolves the branch's own base through `scripts/static_changed.py --print-base`
 # (claim sha, else upstream merge-base; `BASE=<sha>` overrides), so a stacked PR diffs its own
 # PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
-# pull requests and the last landed floor for pushes. `LANE=<lane>` (or
+# pull requests and the bounded push before sha (or a landed floor at/after it) for pushes. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
 # touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
@@ -1177,7 +1177,7 @@ worktrees:
 # names no field · 2 NOT MEASURED the model could not be imported or read.
 .PHONY: config
 config:
-	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
+	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),) $(if $(PROFILE),--profile $(PROFILE),)
 
 # --- The door: `make help` is six static lines pointing at the four agent verbs and the routers ---
 # A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`
