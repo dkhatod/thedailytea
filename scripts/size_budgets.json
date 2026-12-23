@@ -1374,7 +1374,7 @@
   "scripts/tests_cmd.py": 276,
   "scripts/tests_record.py": 64,
   "scripts/tip_audit.py": 613,
-  "scripts/tip_inputs.py": 295,
+  "scripts/tip_inputs.py": 294,
   "scripts/tree_source.py": 164,
   "scripts/value_signals.py": 371,
   "scripts/verdict.py": 517,

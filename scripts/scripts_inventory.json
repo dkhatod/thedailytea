@@ -1146,7 +1146,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_view.py"
+        "via": "import from scripts/verdict_answer.py"
       }
     },
     "explain_non_gates": {
@@ -3470,6 +3470,7 @@
           "scripts/sabotage_catalogue_perf.py",
           "scripts/sabotage_selftest.py",
           "scripts/tip_audit.py",
+          "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
         "tests": [
@@ -3488,7 +3489,7 @@
       "test": "scripts/tests/test_sabotage.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_tip_audit.py"
+        "via": "import from scripts/tip_digest.py"
       }
     },
     "sabotage_catalogue": {
@@ -4214,13 +4215,16 @@
     "tip_digest": {
       "role": null,
       "owner": null,
-      "lines": 132,
+      "lines": 164,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/tip_inputs.py",
           "scripts/tip_stamps.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_wall_doc_metadata.py"
+        ],
         "docs": [],
         "ci": []
       },
@@ -4228,20 +4232,21 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tip_stamps.py"
+        "via": "import from scripts/tests/test_wall_doc_metadata.py"
       }
     },
     "tip_inputs": {
       "role": "library",
       "owner": "landing",
-      "lines": 295,
+      "lines": 294,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/tip_audit.py"
         ],
         "tests": [
-          "scripts/tests/test_tip_inputs.py"
+          "scripts/tests/test_tip_inputs.py",
+          "scripts/tests/test_wall_doc_metadata.py"
         ],
         "docs": [],
         "ci": []
@@ -4250,7 +4255,7 @@
       "test": "scripts/tests/test_tip_inputs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_tip_inputs.py"
+        "via": "import from scripts/tests/test_wall_doc_metadata.py"
       }
     },
     "tip_signal": {
@@ -4271,7 +4276,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tip_stamps.py"
+        "via": "import from scripts/tip_digest.py"
       }
     },
     "tip_stamps": {
@@ -4600,7 +4605,7 @@
       "test": "scripts/tests/test_verdict_sources.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/verify_commit.py"
+        "via": "import from scripts/sabotage_catalogue.py"
       }
     },
     "verify_changed": {
