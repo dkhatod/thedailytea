@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1250,
-  "inline": 1631,
+  "shared": 1249,
+  "inline": 1632,
   "total": 2881
  },
  "concepts": [
@@ -1494,7 +1494,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 231,
+   "consumers": 232,
    "lines": 310
   },
   {
@@ -1504,7 +1504,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 227,
+   "consumers": 228,
    "lines": 9
   },
   {
@@ -2508,6 +2508,16 @@
    "lines": 105
   },
   {
+   "name": "face_cut",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/faces.py",
+   "symbol": "face_cut",
+   "area": "backend/curated",
+   "purpose": "The cut a role names in this scope, falling back to the house hand.",
+   "consumers": 7,
+   "lines": 10
+  },
+  {
    "name": "fixture_editions",
    "kind": "function",
    "path": "backend/app/curated/probes/fixture_inputs.py",
@@ -2818,16 +2828,6 @@
    "lines": 109
   },
   {
-   "name": "face_cut",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/faces.py",
-   "symbol": "face_cut",
-   "area": "backend/curated",
-   "purpose": "The cut a role names in this scope, falling back to the house hand.",
-   "consumers": 6,
-   "lines": 10
-  },
-  {
    "name": "floor_family",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/covers.py",
@@ -2996,6 +2996,16 @@
    "purpose": "The values one form token states.",
    "consumers": 5,
    "lines": 62
+  },
+  {
+   "name": "NativeFace",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "NativeFace",
+   "area": "backend/curated",
+   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
+   "consumers": 5,
+   "lines": 44
   },
   {
    "name": "PaletteCluster",
@@ -3456,16 +3466,6 @@
    "purpose": "One item the back page names: its desk, its source, its own words and its decision.",
    "consumers": 4,
    "lines": 10
-  },
-  {
-   "name": "NativeFace",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "NativeFace",
-   "area": "backend/curated",
-   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
-   "consumers": 4,
-   "lines": 44
   },
   {
    "name": "Note",
@@ -7376,16 +7376,6 @@
    "purpose": "Whether a masthead-shaped line names a publisher the source itself names.",
    "consumers": 2,
    "lines": 11
-  },
-  {
-   "name": "native_face",
-   "kind": "function",
-   "path": "backend/app/curated/typeset/native_face.py",
-   "symbol": "native_face",
-   "area": "backend/curated",
-   "purpose": "The cut to this edition's native titles, or `None` when every title is kana.",
-   "consumers": 2,
-   "lines": 58
   },
   {
    "name": "need",
