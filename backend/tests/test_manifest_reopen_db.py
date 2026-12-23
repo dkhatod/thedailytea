@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import text
+from scripts.backup.assets import pinned_asset_sources
+from scripts.backup.edition import load_edition_offline
+from scripts.backup.manifest import BackupAsset, EditionReopenFailed, file_sha256
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import to_sync_url
 from app.services import artifact_contract
 from app.services.account_erase import erase_account
+from tests.db_server import db_url
 from tests.edition_manifest_fixtures import (
+    ROOT,
     clone_edition,
     fixture_assets,
     insert_synthetic_edition,
@@ -118,6 +126,214 @@ async def test_unsupported_renderer_is_503_and_never_falls_back(
         await client.get(f"/v1/editions/{unsupported}/plan", params={"frame": "a4"}),
         404,
         "not_found",
+    )
+
+
+async def _refused_manifest_binding(
+    client: httpx.AsyncClient, edition_id: uuid.UUID, code: str
+) -> None:
+    await _problem(await client.get(f"/v1/editions/{edition_id}"), 503, "edition_manifest_invalid")
+    await _problem(
+        await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"}),
+        503,
+        "edition_manifest_invalid",
+    )
+    await _problem(
+        await client.get(f"/v1/editions/{edition_id}/plan/wire", params={"frame": "a4", "page": 1}),
+        503,
+        "edition_manifest_invalid",
+    )
+    await _problem(
+        await client.get(f"/v1/editions/{edition_id}/provenance"),
+        503,
+        "edition_manifest_invalid",
+    )
+    report = await client.get(f"/v1/editions/{edition_id}/verify")
+    assert report.status_code == 200, report.text
+    body = report.json()
+    assert body["status"] == "failed" and body["verified"] is False
+    assert any(
+        failure["kind"] == "manifest" and failure["code"] == code for failure in body["failures"]
+    ), body
+
+
+async def _same_404_for_foreign_and_missing(
+    client: httpx.AsyncClient, owned: uuid.UUID, missing: uuid.UUID
+) -> None:
+    for suffix, params in (
+        ("", {}),
+        ("/plan", {"frame": "a4"}),
+        ("/plan/wire", {"frame": "a4", "page": 1}),
+        ("/verify", {}),
+        ("/provenance", {}),
+    ):
+        responses = [
+            await client.get(f"/v1/editions/{edition_id}{suffix}", params=params)
+            for edition_id in (owned, missing)
+        ]
+        for response in responses:
+            assert response.status_code == 404
+            assert response.headers["content-type"].startswith("application/problem+json")
+            assert response.json()["code"] == "not_found"
+
+
+async def test_manifest_edition_and_paper_binding_refuses_mismatched_v1(
+    session: AsyncSession, client: httpx.AsyncClient
+) -> None:
+    owner = await make_user(session)
+    stranger = await make_user(session)
+    edition_id, paper_id = await publish_edition(session, user_id=owner)
+    other_paper = await seed_paper(session, user_id=owner, entries=1)
+    foreign_edition, foreign_paper = await publish_edition(session, user_id=stranger)
+    await session.commit()
+    sibling_id, _ = await clone_edition(
+        session,
+        source_edition_id=edition_id,
+        user_id=owner,
+        paper_id=paper_id,
+        number=80,
+    )
+    await auth(client, session, owner)
+    assert (await client.get(f"/v1/editions/{sibling_id}/verify")).json()["verified"] is True
+    assert (await client.get(f"/v1/editions/{sibling_id}")).status_code == 200
+    assert (
+        await client.get(f"/v1/editions/{sibling_id}/plan", params={"frame": "a4"})
+    ).status_code == 200
+    assert (await client.get(f"/v1/editions/{sibling_id}/provenance")).status_code == 200
+    assert (await client.get(f"/v1/editions/{edition_id}/verify")).json()["status"] == "verified"
+    mismatched: list[uuid.UUID] = []
+    for number, target_edition in enumerate((sibling_id, foreign_edition, uuid.uuid4()), start=81):
+        bad_id, _ = await clone_edition(
+            session,
+            source_edition_id=edition_id,
+            user_id=owner,
+            paper_id=paper_id,
+            number=number,
+            mutate_manifest=lambda manifest, target=target_edition: manifest["edition"].__setitem__(
+                "id", str(target)
+            ),
+        )
+        mismatched.append(bad_id)
+        await _refused_manifest_binding(client, bad_id, "edition_mismatch")
+    for number, target_paper in enumerate((other_paper, foreign_paper, uuid.uuid4()), start=91):
+        bad_id, _ = await clone_edition(
+            session,
+            source_edition_id=edition_id,
+            user_id=owner,
+            paper_id=paper_id,
+            number=number,
+            mutate_manifest=lambda manifest, target=target_paper: manifest["edition"].__setitem__(
+                "paper_id", str(target)
+            ),
+        )
+        mismatched.append(bad_id)
+        await _refused_manifest_binding(client, bad_id, "paper_mismatch")
+    assets = {
+        relative: BackupAsset(
+            path=relative,
+            sha256=file_sha256(path),
+            bytes=path.stat().st_size,
+        )
+        for relative, path in pinned_asset_sources(ROOT)
+    }
+    engine = create_engine(to_sync_url(db_url()))
+    try:
+        with engine.connect() as connection:
+            reopened = load_edition_offline(connection, assets=assets, edition_id=str(edition_id))
+            assert reopened is not None and reopened.edition_id == str(edition_id)
+            for bad_id in mismatched[:2]:
+                with pytest.raises(EditionReopenFailed):
+                    load_edition_offline(connection, assets=assets, edition_id=str(bad_id))
+    finally:
+        engine.dispose()
+    await auth(client, session, stranger)
+    assert (await client.get(f"/v1/editions/{foreign_edition}/verify")).json()[
+        "status"
+    ] == "verified"
+    for bad_id in mismatched:
+        await _same_404_for_foreign_and_missing(client, bad_id, uuid.uuid4())
+    await auth(client, session, owner)
+
+
+async def test_manifest_inclusion_reasons_and_absent_assets_controls(
+    session: AsyncSession, client: httpx.AsyncClient
+) -> None:
+    owner = await make_user(session)
+    edition_id, paper_id = await publish_edition(session, user_id=owner)
+    stored = await session.scalar(
+        text("SELECT artifact_manifest FROM editions WHERE id = :e AND user_id = :u"),
+        {"e": edition_id, "u": owner},
+    )
+    assert len(stored["inclusions"]) >= 2
+    distinct = hashlib.sha256(b"swapped inclusion reason").hexdigest()
+
+    def swap_reasons(manifest: dict[str, Any]) -> None:
+        rows = manifest["inclusions"]
+        first, second = rows[0]["reasons_digest"], rows[1]["reasons_digest"]
+        if first == second:
+            second = f"sha256:{distinct}"
+        rows[0]["reasons_digest"], rows[1]["reasons_digest"] = second, first
+
+    swapped_id, _ = await clone_edition(
+        session,
+        source_edition_id=edition_id,
+        user_id=owner,
+        paper_id=paper_id,
+        number=110,
+        mutate_manifest=swap_reasons,
+    )
+    reference_id = uuid.uuid4()
+    await insert_synthetic_edition(
+        session,
+        user_id=owner,
+        paper_id=paper_id,
+        plan=simple_plan(reference_id, picture="https://img.test/reference.jpg"),
+        edition_id=reference_id,
+        number=111,
+    )
+    await session.commit()
+
+    def require_missing_asset(manifest: dict[str, Any]) -> None:
+        manifest["retention"]["mode"] = "permanent"
+        body = b"absent-pinned-bytes"
+        for row in manifest["assets"]:
+            row["reference_only"] = False
+            row["required"] = True
+            row["mediaType"] = "image/jpeg"
+            row["digest"] = f"sha256:{hashlib.sha256(body).hexdigest()}"
+            row["size"] = len(body)
+
+    required_id, _ = await clone_edition(
+        session,
+        source_edition_id=reference_id,
+        user_id=owner,
+        paper_id=paper_id,
+        number=112,
+        mutate_manifest=require_missing_asset,
+    )
+    await auth(client, session, owner)
+    assert (await client.get(f"/v1/editions/{edition_id}/verify")).json()["status"] == "verified"
+    swapped = (await client.get(f"/v1/editions/{swapped_id}/verify")).json()
+    assert swapped["status"] == "failed" and swapped["verified"] is False
+    assert any(
+        failure["kind"] == "inclusions" and failure["code"] == "mismatch"
+        for failure in swapped["failures"]
+    ), swapped
+    reference = await client.get(f"/v1/editions/{reference_id}/verify")
+    assert reference.status_code == 200
+    assert reference.json()["verified"] is True
+    ref_plan = await client.get(f"/v1/editions/{reference_id}/plan", params={"frame": "a4"})
+    assert ref_plan.status_code == 200
+    required = (await client.get(f"/v1/editions/{required_id}/verify")).json()
+    assert required["status"] == "failed" and required["verified"] is False
+    assert any(
+        failure["kind"] == "pinned_asset" and failure["code"] == "missing"
+        for failure in required["failures"]
+    ), required
+    await _problem(
+        await client.get(f"/v1/editions/{required_id}/plan", params={"frame": "a4"}),
+        503,
+        "edition_artifact_unavailable",
     )
 
 
