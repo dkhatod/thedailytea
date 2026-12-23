@@ -55,49 +55,65 @@ SQL_KEYWORDS = frozenset(
 )
 
 MANIFEST: dict[str, str] = {
-    "auth_throttle.py::record_attempt": (
+    "repositories/auth_throttle.py::record_attempt": (
         "global login throttle keyed by scope/key, not a reader-owned table, "
         "runs before authentication"
     ),
-    "compose_scope.py::owner_for": (
+    "repositories/compose_scope.py::owner_for": (
         "internal owner lookup for callers handed only a paper id; resolves the owner "
         "before any scoped read, never a reader route"
     ),
-    "edition_writes.py::EditionWriteRepo.add_cuts": (
+    "repositories/edition_writes.py::EditionWriteRepo.add_cuts": (
         "executemany row mappings built with user_id by edition_publish; composite FKs "
         "prove ownership in Postgres"
     ),
-    "edition_writes.py::EditionWriteRepo.add_items": (
+    "repositories/edition_writes.py::EditionWriteRepo.add_items": (
         "executemany row mappings built with user_id by edition_publish; composite FK "
         "(edition_id,user_id) proves ownership in Postgres"
     ),
-    "instance_secrets.py::delete_secret": "instance-wide secret store; the table has no user owner",
-    "instance_secrets.py::get_secret": "instance-wide secret store; the table has no user owner",
-    "instance_secrets.py::list_names": "instance-wide secret store; the table has no user owner",
-    "instance_secrets.py::put_secret": "instance-wide secret store; the table has no user owner",
-    "instance_settings.py::get_setting": "instance-wide settings row; the table has no user owner",
-    "item_versions.py::ItemVersionRead._read": (
+    "repositories/instance_secrets.py::delete_secret": (
+        "instance-wide secret store; the table has no user owner"
+    ),
+    "repositories/instance_secrets.py::get_secret": (
+        "instance-wide secret store; the table has no user owner"
+    ),
+    "repositories/instance_secrets.py::list_names": (
+        "instance-wide secret store; the table has no user owner"
+    ),
+    "repositories/instance_secrets.py::put_secret": (
+        "instance-wide secret store; the table has no user owner"
+    ),
+    "repositories/instance_settings.py::get_setting": (
+        "instance-wide settings row; the table has no user owner"
+    ),
+    "repositories/item_versions.py::ItemVersionRead._read": (
         "shared executor for scoped select statements built by "
         "get/latest_for_item/require_owned, each filtering user_id"
     ),
-    "library.py::LibraryRepository._counts": (
+    "repositories/library.py::LibraryRepository._counts": (
         "shared executor for scoped count statements (_DESKS/_KINDS/_BUNDLES) whose "
         "params always carry user_id"
     ),
-    "notes.py::NoteRepository._keep": (
+    "repositories/notes.py::NoteRepository._keep": (
         "shared executor for scoped note_sources insert statements passed by keep_mark "
         "and keep_source"
     ),
-    "plugins.py::get_manifest": "instance-wide plugin registry; the table has no user owner",
-    "plugins.py::list_loaded": "instance-wide plugin registry; the table has no user owner",
-    "plugins.py::upsert_loaded": "instance-wide plugin registry; the table has no user owner",
-    "users.py::UserRepository.create": (
+    "repositories/plugins.py::get_manifest": (
+        "instance-wide plugin registry; the table has no user owner"
+    ),
+    "repositories/plugins.py::list_loaded": (
+        "instance-wide plugin registry; the table has no user owner"
+    ),
+    "repositories/plugins.py::upsert_loaded": (
+        "instance-wide plugin registry; the table has no user owner"
+    ),
+    "repositories/users.py::UserRepository.create": (
         "global identity table keyed by username, used by signup before a reader session exists"
     ),
-    "users.py::UserRepository.get_account": (
+    "repositories/users.py::UserRepository.get_account": (
         "global identity table keyed by username; login/password flows have no reader scope yet"
     ),
-    "users.py::UserRepository.set_password_hash": (
+    "repositories/users.py::UserRepository.set_password_hash": (
         "global identity table keyed by user id; password flows have no reader scope yet"
     ),
 }
@@ -457,7 +473,7 @@ def _scan_file(
                 fn = methods[name]
                 symbol = f"{node.name}.{name}"
                 delegated = tuple(c for c in _self_calls(fn) if c != name and c in touching)
-                key = f"{rel}::{symbol}"
+                key = f"repositories/{rel}::{symbol}"
                 results.append(
                     CallableResult(
                         path=rel,
@@ -474,7 +490,7 @@ def _scan_file(
             statements = classify_direct(node)
             if not statements and not _is_db_touch(node):
                 continue
-            key = f"{rel}::{node.name}"
+            key = f"repositories/{rel}::{node.name}"
             results.append(
                 CallableResult(
                     path=rel,
@@ -535,7 +551,7 @@ def scan(repos_dir: Path, models_dir: Path | None = None) -> ScanResult:
                         )
                     )
     findings.extend(_delegated_findings(callables, findings))
-    used = {f"{c.path}::{c.symbol}" for c in callables if c.manifest_allowed}
+    used = {f"repositories/{c.path}::{c.symbol}" for c in callables if c.manifest_allowed}
     return ScanResult(findings, callables, used)
 
 
@@ -572,7 +588,7 @@ def manifest_audit(repos_dir: Path, models_dir: Path | None = None) -> list[str]
     except FileNotFoundError as exc:
         return [str(exc)]
     problems: list[str] = []
-    discovered = {f"{c.path}::{c.symbol}": c for c in result.callables}
+    discovered = {f"repositories/{c.path}::{c.symbol}": c for c in result.callables}
     for key, reason in MANIFEST.items():
         if not reason.strip():
             problems.append(f"empty reason for {key}")

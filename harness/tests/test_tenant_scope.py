@@ -210,13 +210,13 @@ def test_real_repository_tree_is_clean_and_manifest_is_live() -> None:
     for key, reason in guard.MANIFEST.items():
         assert reason.strip(), key
     for expected in (
-        "compose_scope.py::owner_for",
-        "edition_writes.py::EditionWriteRepo.add_items",
-        "edition_writes.py::EditionWriteRepo.add_cuts",
-        "library.py::LibraryRepository._counts",
-        "item_versions.py::ItemVersionRead._read",
-        "notes.py::NoteRepository._keep",
-        "users.py::UserRepository.create",
+        "repositories/compose_scope.py::owner_for",
+        "repositories/edition_writes.py::EditionWriteRepo.add_items",
+        "repositories/edition_writes.py::EditionWriteRepo.add_cuts",
+        "repositories/library.py::LibraryRepository._counts",
+        "repositories/item_versions.py::ItemVersionRead._read",
+        "repositories/notes.py::NoteRepository._keep",
+        "repositories/users.py::UserRepository.create",
     ):
         assert expected in guard.MANIFEST, expected
     ran = run(
