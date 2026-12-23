@@ -492,3 +492,50 @@ def test_an_unknown_worker_count_is_not_divided_by_a_guess():
     """
     rows = [(1000, "2026-12-14T02:27:08Z"), (1000, "2026-12-14T02:27:08Z")]
     assert peak.demand_of(rows, ["-n", "auto"], 2) == peak.demand_of(rows, [], 2)
+
+
+def test_committed_baseline_prices_a_file_with_no_local_row(tmp_path, capsys):
+    baseline = tmp_path / "baseline.jsonl"
+    baseline.write_text(row(CHEAP, 241, 3.0) + "\n")
+    code = run(
+        "--memory",
+        str(tmp_path / "absent.jsonl"),
+        "--baseline",
+        str(baseline),
+        "--lake",
+        str(tmp_path / "none.duckdb"),
+        "--cap",
+        "1200",
+        "--",
+        "pytest",
+        CHEAP,
+    )
+    text = capsys.readouterr().out
+    assert code == 0
+    assert "241" in row_line(text, CHEAP)
+    assert "cap: fits at 1200 MB" in text
+
+
+def test_a_newer_local_row_wins_over_the_committed_baseline(tmp_path, capsys):
+    baseline = tmp_path / "baseline.jsonl"
+    baseline.write_text(row(CHEAP, 999, 9.0) + "\n")
+    newer = (
+        f'{{"commit": "x", "exit": 0, "file": "{CHEAP}", "peak_mb": 241, '
+        '"seconds": 3.0, "ts": "2026-12-20T00:00:00Z"}'
+    )
+    mem = memory_lake(tmp_path, newer)
+    code = run(
+        "--memory",
+        str(mem),
+        "--baseline",
+        str(baseline),
+        "--lake",
+        str(tmp_path / "none.duckdb"),
+        "--",
+        "pytest",
+        CHEAP,
+    )
+    text = capsys.readouterr().out
+    assert code == 0
+    line = row_line(text, CHEAP)
+    assert "241" in line and "999" not in line
