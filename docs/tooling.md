@@ -7,7 +7,7 @@ verified: 2026-12-23
 
 Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line. On a push the land-check base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`. CI nightly runs the full proof on `main`; `make verify-full` is its local equivalent, not a PR prerequisite, and a nightly failure is a report rather than a merge gate.
 
-CI runs the `verify` workflow once per lane pull request; lane pushes do not trigger a second run, while pushes to `main` and `land/**` and manual `workflow_dispatch` still run it. Concurrency keys on event and ref, so a new commit supersedes only that pull request's older run. The `static` job owns the whole-tree vulture at 100% confidence and the PII scrub. Doc citations and the other doc sweeps run inside `verify-changed`'s static stage; `make verify-static`'s remaining whole-tree checks (`make reachable`, `make check-perf`) stay local-only.
+CI runs the `verify` workflow once per lane pull request; lane pushes do not trigger a second run, while pushes to `main` and `land/**` and manual `workflow_dispatch` still run it. Concurrency keys on event and ref, so a new commit supersedes only that pull request's older run. The `static` job owns the whole-tree vulture at 100% confidence and the PII scrub. Doc citations and the other doc sweeps run inside `verify-changed`'s static stage; `make verify-static`'s remaining whole-tree checks (`make reachable ARGS=--check`, `make check-perf`) stay local-only.
 
 ## Test memory bands
 
