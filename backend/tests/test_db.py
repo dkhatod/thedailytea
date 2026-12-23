@@ -46,11 +46,6 @@ def test_plain_postgresql_url_selects_psycopg() -> None:
     assert to_async_url(URL) == f"{ASYNC_SCHEME}user:pw@localhost:5432/dailytea"
 
 
-def test_legacy_postgres_scheme_is_accepted() -> None:
-    """Some providers still hand out `postgres://`."""
-    assert to_async_url("postgres://u:p@h:5432/d") == f"{ASYNC_SCHEME}u:p@h:5432/d"
-
-
 def test_explicit_psycopg_url_is_unchanged() -> None:
     """Translation must be idempotent, or double-driver URLs appear."""
     already = f"{ASYNC_SCHEME}u:p@h:5432/d"
@@ -76,6 +71,7 @@ def test_sync_and_async_urls_use_psycopg() -> None:
         "mysql://u:p@h/d",
         "sqlite:///tmp/db.sqlite",
         "postgresql+asyncpg://u:p@h/d",
+        "postgres://u:p@h:5432/d",
         "not-a-url",
     ],
 )

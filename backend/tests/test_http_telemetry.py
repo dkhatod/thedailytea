@@ -2,7 +2,7 @@
 
 `TDT_TELEMETRY_DIR` on the API writes every request into the worker's store, so
 "what is slow in the product?" is `observe report product-latency`. On by
-default; `TDT_TELEMETRY=false` turns it off: no dir, recorder, middleware or listener.
+default; `TDT_LOCAL_TELEMETRY=false` turns it off: no dir, recorder, middleware or listener.
 
 The span is what a reader of `product-latency` feels: which route (the
 *template*, never the raw path or an id), how long it took, how many queries it

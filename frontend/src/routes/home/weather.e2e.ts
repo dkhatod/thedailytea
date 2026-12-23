@@ -56,22 +56,6 @@ test("weather is opt-in, explicitly selected, remembered and cleared on the home
   ).toBeVisible();
 });
 
-test('legacy browser weather is not imported or uploaded', async ({ page }) => {
-  const requests = await mockWeather(page);
-  await page.addInitScript(({ locationKey, unitKey, location }) => {
-    localStorage.setItem(locationKey, JSON.stringify(location));
-    localStorage.setItem(unitKey, 'C');
-  }, { locationKey: LOCATION_KEY, unitKey: UNIT_KEY, location: PARIS });
-  await page.goto('/home');
-  await skipEntrance(page);
-  await openWeather(page);
-  await expect(page.getByRole('button', { name: 'Fahrenheit' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('City name')).toBeEnabled();
-  expect(requests.account.writes).toBe(0);
-  expect(requests.account.preferences).toEqual({ location: null, unit: 'F' });
-  expect(requests.forecasts).toBe(0);
-});
-
 test('account weather survives a new session and is isolated from another account', async ({ browser }) => {
   const token = `weather-${Date.now()}`;
   const first = await browser.newContext();

@@ -1,9 +1,8 @@
 """Opening and verifying a stored edition's frozen artifacts.
 
-Ownership comes first in one scoped query. A legacy pre-cutover manifest still
-draws stored rows but verification reports legacy/unverified. A strict v1
-manifest is checked against stored JSONB, wire bytes and shipped files; owned
-failures are typed 503, never a silent recompose or a 404.
+Ownership comes first in one scoped query. A strict v1 manifest is bound to its
+stored edition row and checked against stored JSONB, wire bytes and shipped
+files; owned failures are typed 503, never a silent recompose or a 404.
 """
 
 from __future__ import annotations
@@ -68,8 +67,7 @@ class OpenedEdition:
     user_id: uuid.UUID
     renderer_version: str
     plan_schema_version: int
-    manifest: Mapping[str, object] | None
-    legacy: bool
+    manifest: Mapping[str, object]
 
 
 def _row_int(value: object) -> int:
@@ -84,15 +82,6 @@ async def _read_row(
     result = await session.execute(_ROW_QUERY, {"id": edition_id, "u": user_id})
     row = result.mappings().one_or_none()
     return dict(row) if row is not None else None
-
-
-def is_legacy_manifest(manifest: object) -> bool:
-    if not isinstance(manifest, Mapping) or not manifest:
-        return True
-    if "manifest_digest" in manifest:
-        return False
-    markers = ("contracts", "retention", "parts", "inclusions", "style_assets")
-    return not any(marker in manifest for marker in markers)
 
 
 def _raise_failure(failure: Failure) -> NoReturn:
@@ -120,27 +109,7 @@ async def open_edition(
         ensure_renderer_supported(renderer, schema)
     except RendererUnsupported as error:
         raise EditionRendererUnavailable() from error
-    manifest = row["artifact_manifest"]
-    if not isinstance(manifest, Mapping):
-        manifest = {}
-    opened = OpenedEdition(
-        edition_id=edition_id,
-        user_id=user_id,
-        renderer_version=renderer,
-        plan_schema_version=schema,
-        manifest=None,
-        legacy=is_legacy_manifest(manifest),
-    )
-    if opened.legacy:
-        return OpenedEdition(
-            edition_id=edition_id,
-            user_id=user_id,
-            renderer_version=renderer,
-            plan_schema_version=schema,
-            manifest=dict(manifest),
-            legacy=True,
-        )
-    validated, failures = check_manifest(manifest)
+    validated, failures = check_manifest(row["artifact_manifest"])
     if validated is None:
         _raise_failure(failures[0])
     failures = check_contracts(validated, renderer_version=renderer, plan_schema_version=schema)
@@ -162,7 +131,6 @@ async def open_edition(
         renderer_version=renderer,
         plan_schema_version=schema,
         manifest=validated,
-        legacy=False,
     )
 
 
@@ -172,8 +140,6 @@ async def verified_plan(
     plan = await EditionPagePlanRepo(session, user_id=opened.user_id).read(
         edition_id=opened.edition_id, frame_id=frame_id
     )
-    if opened.legacy or opened.manifest is None:
-        return plan
     lookup = part_lookup(opened.manifest)
     part = lookup.get(("plan", frame_id, -1))
     if plan is None:
@@ -215,8 +181,6 @@ async def verified_wire(
     stored = await EditionPlanWireRepo(session, user_id=opened.user_id).read_wire(
         edition_id=opened.edition_id, frame_id=frame_id, page_n=page_n
     )
-    if opened.legacy or opened.manifest is None:
-        return stored
     lookup = part_lookup(opened.manifest)
     part = lookup.get(("wire", frame_id, page_n))
     if stored is None:
@@ -244,7 +208,6 @@ async def verify_edition_artifacts(
         return None
     renderer = str(row["renderer_version"])
     schema = _row_int(row["plan_schema_version"])
-    manifest = row["artifact_manifest"]
     report: dict[str, object] = {
         "edition_id": str(edition_id),
         "status": "failed",
@@ -254,11 +217,7 @@ async def verify_edition_artifacts(
         "counts": {},
         "failures": [],
     }
-    if is_legacy_manifest(manifest):
-        report["status"] = "legacy"
-        report["failures"] = [{"kind": "manifest", "code": "legacy_unverified"}]
-        return report
-    validated, failures = check_manifest(manifest)
+    validated, failures = check_manifest(row["artifact_manifest"])
     if validated is None:
         report["failures"] = [failure.as_dict() for failure in failures]
         return report

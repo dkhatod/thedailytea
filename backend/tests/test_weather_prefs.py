@@ -40,7 +40,8 @@ async def test_roundtrip_clear_and_isolation(
     assert (
         await session.execute(select(weather_prefs).where(weather_prefs.c.user_id == user))
     ).first() is None
-    response = await client.put(URL, json={"location": LOCATION, "unit": "C"}, headers=headers)
+    manual = {"location": LOCATION, "unit": "C", "mode": "manual"}
+    response = await client.put(URL, json=manual, headers=headers)
     assert response.status_code == 200
     assert response.headers["cache-control"] == "private, no-store"
     assert response.json() == {
@@ -73,7 +74,7 @@ async def test_roundtrip_clear_and_isolation(
     assert other_read["preferences"] == DEFAULTS
     assert other_read["user_id"] == str(other)
     assert other_read["write_token"] != token
-    rejected = await client.put(URL, json={"location": LOCATION, "unit": "C"}, headers=headers)
+    rejected = await client.put(URL, json=manual, headers=headers)
     assert rejected.status_code == 409
     assert rejected.headers["cache-control"] == "private, no-store"
     assert "Blacksburg" not in rejected.text
@@ -89,10 +90,9 @@ async def test_roundtrip_clear_and_isolation(
         "unit": "C",
         "mode": "device",
     }
-    legacy = await client.put(URL, json={"location": LOCATION, "unit": "C"}, headers=headers)
-    assert legacy.json()["preferences"]["mode"] == "manual"
-    cleared = await client.put(URL, json={"location": None, "unit": "C"}, headers=headers)
-    assert cleared.json()["preferences"] == {"location": None, "unit": "C", "mode": "manual"}
+    cleared_payload = {"location": None, "unit": "C", "mode": "manual"}
+    cleared = await client.put(URL, json=cleared_payload, headers=headers)
+    assert cleared.json()["preferences"] == cleared_payload
 
 
 @pytest.mark.parametrize(
