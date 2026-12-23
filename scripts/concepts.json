@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1251,
-  "inline": 1629,
-  "total": 2880
+  "shared": 1250,
+  "inline": 1631,
+  "total": 2881
  },
  "concepts": [
   {
@@ -1504,7 +1504,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 226,
+   "consumers": 227,
    "lines": 9
   },
   {
@@ -1534,7 +1534,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 113,
+   "consumers": 114,
    "lines": 77
   },
   {
@@ -1544,7 +1544,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 102,
+   "consumers": 103,
    "lines": 346
   },
   {
@@ -1554,7 +1554,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 98,
+   "consumers": 100,
    "lines": 45
   },
   {
@@ -2098,16 +2098,6 @@
    "lines": 30
   },
   {
-   "name": "Box",
-   "kind": "class",
-   "path": "backend/app/curated/critic/geometry.py",
-   "symbol": "Box",
-   "area": "backend/curated",
-   "purpose": "A rectangle in page coordinates, and the primitive it came from, if any.",
-   "consumers": 11,
-   "lines": 23
-  },
-  {
    "name": "CutRule",
    "kind": "class",
    "path": "backend/app/curated/contracts/body_cut.py",
@@ -2438,6 +2428,16 @@
    "lines": 32
   },
   {
+   "name": "BoardBox",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/board.py",
+   "symbol": "BoardBox",
+   "area": "backend/curated",
+   "purpose": "The area one page gives a board: the body box, in the frame's own pixels.",
+   "consumers": 7,
+   "lines": 11
+  },
+  {
    "name": "Counts",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2648,14 +2648,14 @@
    "lines": 18
   },
   {
-   "name": "BoardBox",
+   "name": "BoardRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/board.py",
-   "symbol": "BoardBox",
+   "symbol": "BoardRules",
    "area": "backend/curated",
-   "purpose": "The area one page gives a board: the body box, in the frame's own pixels.",
+   "purpose": "The board's numbers: one row a designer tunes, keyed in `forms.json` as `board`.",
    "consumers": 6,
-   "lines": 11
+   "lines": 101
   },
   {
    "name": "BodyBlock",
@@ -2918,14 +2918,14 @@
    "lines": 37
   },
   {
-   "name": "BoardRules",
+   "name": "BoardEntry",
    "kind": "class",
    "path": "backend/app/curated/contracts/board.py",
-   "symbol": "BoardRules",
+   "symbol": "BoardEntry",
    "area": "backend/curated",
-   "purpose": "The board's numbers: one row a designer tunes, keyed in `forms.json` as `board`.",
+   "purpose": "One item as a board sees it: what its picture holds, and what its words cost.",
    "consumers": 5,
-   "lines": 101
+   "lines": 46
   },
   {
    "name": "BodyEdit",
@@ -3138,16 +3138,6 @@
    "lines": 20
   },
   {
-   "name": "page_content",
-   "kind": "function",
-   "path": "backend/app/curated/critic/geometry.py",
-   "symbol": "page_content",
-   "area": "backend/curated",
-   "purpose": "The area one page prints inside: the frame's margins, or its role's own inset.",
-   "consumers": 5,
-   "lines": 11
-  },
-  {
    "name": "picture_treatment",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_moves.py",
@@ -3296,16 +3286,6 @@
    "purpose": "One rendition's stills.",
    "consumers": 4,
    "lines": 51
-  },
-  {
-   "name": "BoardEntry",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/board.py",
-   "symbol": "BoardEntry",
-   "area": "backend/curated",
-   "purpose": "One item as a board sees it: what its picture holds, and what its words cost.",
-   "consumers": 4,
-   "lines": 46
   },
   {
    "name": "BoardPlan",
@@ -3828,16 +3808,6 @@
    "lines": 3
   },
   {
-   "name": "measured_slack",
-   "kind": "function",
-   "path": "backend/app/curated/critic/geometry.py",
-   "symbol": "measured_slack",
-   "area": "backend/curated",
-   "purpose": "How much empty page is left at the foot, as the plan's own flow shows it.",
-   "consumers": 4,
-   "lines": 18
-  },
-  {
    "name": "minutes",
    "kind": "function",
    "path": "backend/app/curated/editor/modes.py",
@@ -3866,6 +3836,16 @@
    "purpose": "The picture at the largest pixels it is offered at: the box a plate may fill.",
    "consumers": 4,
    "lines": 11
+  },
+  {
+   "name": "pack_page",
+   "kind": "function",
+   "path": "backend/app/curated/flow/settle/pack_board.py",
+   "symbol": "pack_page",
+   "area": "backend/curated",
+   "purpose": "Fill one page with as much of `entries` as fits, in the entries' own order.",
+   "consumers": 4,
+   "lines": 138
   },
   {
    "name": "page_plan",
@@ -4698,6 +4678,16 @@
    "lines": 4
   },
   {
+   "name": "column_bottoms",
+   "kind": "function",
+   "path": "backend/app/curated/critic/geometry.py",
+   "symbol": "column_bottoms",
+   "area": "backend/curated",
+   "purpose": "How deep each column's content reaches, clipped to the page's content box.",
+   "consumers": 3,
+   "lines": 17
+  },
+  {
    "name": "compile_form_marks",
    "kind": "function",
    "path": "backend/app/curated/flow/compile_form_marks.py",
@@ -4756,6 +4746,16 @@
    "purpose": "The desk a primitive's group names, or empty when it names none.",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "drawn_box",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "drawn_box",
+   "area": "backend/curated",
+   "purpose": "The box a primitive draws in: its transform's stated bounds, else its own box.",
+   "consumers": 3,
+   "lines": 10
   },
   {
    "name": "earn_breathing_page",
@@ -5116,16 +5116,6 @@
    "purpose": "The article's own next picture, at its own size: the page's own material, never forced.",
    "consumers": 3,
    "lines": 64
-  },
-  {
-   "name": "pack_page",
-   "kind": "function",
-   "path": "backend/app/curated/flow/settle/pack_board.py",
-   "symbol": "pack_page",
-   "area": "backend/curated",
-   "purpose": "Fill one page with as much of `entries` as fits, in the entries' own order.",
-   "consumers": 3,
-   "lines": 138
   },
   {
    "name": "page_badness",
@@ -6528,16 +6518,6 @@
    "lines": 73
   },
   {
-   "name": "column_bottoms",
-   "kind": "function",
-   "path": "backend/app/curated/critic/geometry.py",
-   "symbol": "column_bottoms",
-   "area": "backend/curated",
-   "purpose": "How deep each column of the page reaches.",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "column_index",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -6778,16 +6758,6 @@
    "lines": 4
   },
   {
-   "name": "drawn_box",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "drawn_box",
-   "area": "backend/curated",
-   "purpose": "The box a primitive draws in: its transform's stated bounds, else its own box.",
-   "consumers": 2,
-   "lines": 10
-  },
-  {
    "name": "dropped_together",
    "kind": "function",
    "path": "backend/app/curated/editor/batches.py",
@@ -6886,6 +6856,16 @@
    "purpose": "Replace `{slot}` in a block's text; an unfilled slot prints nothing and is recorded.",
    "consumers": 2,
    "lines": 38
+  },
+  {
+   "name": "fill_of",
+   "kind": "function",
+   "path": "backend/app/curated/critic/fill.py",
+   "symbol": "fill_of",
+   "area": "backend/curated",
+   "purpose": "The spread's lowest column fill and its tallest empty band, in page pixels.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "finding_cost",
@@ -7336,6 +7316,16 @@
    "purpose": "The first measured rule that refuses this picture, in decision order.",
    "consumers": 2,
    "lines": 25
+  },
+  {
+   "name": "measured_slack",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/page_geometry.py",
+   "symbol": "measured_slack",
+   "area": "backend/curated",
+   "purpose": "How much empty page is left at the flow's foot.",
+   "consumers": 2,
+   "lines": 13
   },
   {
    "name": "menu_items",
