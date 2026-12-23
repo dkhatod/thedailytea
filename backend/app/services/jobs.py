@@ -1,14 +1,12 @@
 """Job queue operations (docs/schema.md §3.5; TASK-DK0003).
 
-Four operations, all scoped by `user_id` (docs/data-model.md invariants):
+Queue operations, all scoped by `user_id` (docs/data-model.md invariants); claims live
+in `app.services.job_claims`.
 
 - `enqueue` (and `enqueue_compose`) — idempotent per dedupe key: the partial unique index
   `jobs_dedupe_active_uq` allows at most one active (pending/running) job per
   key, and the `ON CONFLICT` branch returns the existing job instead of
   failing.
-- `claim_next` — `FOR UPDATE SKIP LOCKED`: a worker locks the oldest pending
-  job for its user and flips it to running in the same statement, so two
-  workers claiming at the same instant get different jobs (or one gets none).
 - `finish_job` — terminal state plus, on failure, an error *code* (never
   prose; §13: no content logging).
 - `reap_stale_running` — a worker that died mid-job leaves its job `running`;
@@ -38,7 +36,6 @@ from app.services.job_lifecycle import JobState, active_state_literals, transiti
 # A compose that holds the profile lock this long is stuck, not slow.
 STALE_RUNNING_TIMEOUT = timedelta(minutes=15)
 # Bound recovery work; other workers can process other unlocked rows.
-EXHAUSTED_REPAIR_BATCH = 100
 STALE_REAP_BATCH = 1000
 
 
@@ -135,60 +132,6 @@ async def read_job_status(
         error=code if isinstance(code, str) else None,
         reason=JobFailureReason.model_validate(reason) if isinstance(reason, dict) else None,
     )
-
-
-@dataclass(frozen=True)
-class JobClaim:
-    id: int
-    attempt: int
-
-
-async def claim_next(
-    session: AsyncSession, *, user_id: uuid.UUID, worker: str, now: datetime
-) -> JobClaim | None:
-    """Claim this user's oldest due pending job, or `None`."""
-    exhausted = transition(JobState.PENDING, JobState.DEAD)
-    # Fixed state predicates let PostgreSQL use partial indexes even with
-    # generic prepared plans. The literal comes from the validated transition.
-    await session.execute(
-        text(
-            "UPDATE jobs SET state = :dead, locked_by = NULL, locked_at = NULL,"  # noqa: S608
-            " error = CAST(:error AS jsonb) WHERE id IN ("
-            f" SELECT id FROM jobs WHERE user_id = :u AND state = {exhausted.source_literal}"
-            " AND attempts >= max_attempts ORDER BY id"
-            " LIMIT :batch FOR UPDATE SKIP LOCKED)"
-        ),
-        {
-            "dead": exhausted.destination.value,
-            "error": error_json("attempts_exhausted"),
-            "u": user_id,
-            "batch": EXHAUSTED_REPAIR_BATCH,
-        },
-    )
-    claim = transition(JobState.PENDING, JobState.RUNNING)
-    row = await session.execute(
-        text(
-            "UPDATE jobs SET state = :running, locked_by = :w, locked_at = :now,"  # noqa: S608
-            " attempts = attempts + 1"
-            " WHERE id = ("
-            "   SELECT id FROM jobs"
-            f"   WHERE user_id = :u AND state = {claim.source_literal} AND run_at <= :now"
-            "   AND attempts < max_attempts"
-            "   ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
-            " ) RETURNING id, attempts"
-        ),
-        {
-            "w": worker,
-            "now": now,
-            "u": user_id,
-            "running": claim.destination.value,
-        },
-    )
-    claimed = row.one_or_none()
-    if claimed is None:
-        return None
-    job_id, attempts = claimed
-    return JobClaim(id=int(job_id), attempt=int(attempts))
 
 
 async def finish_job(
