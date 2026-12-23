@@ -1173,7 +1173,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 267,
+      "lines": 281,
       "callers": {
         "make": [],
         "scripts": [
@@ -1213,7 +1213,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 27,
+      "lines": 35,
       "callers": {
         "make": [],
         "scripts": [
@@ -1297,7 +1297,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 66,
+      "lines": 67,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1317,7 +1317,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 43,
+      "lines": 49,
       "callers": {
         "make": [],
         "scripts": [
@@ -1411,6 +1411,7 @@
           "scripts/tests/test_explain.py",
           "scripts/tests/test_explain_provenance.py",
           "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_prepush.py",
           "scripts/tests/test_tool_inventory.py",
           "scripts/tests/test_view.py"
         ],
@@ -1675,6 +1676,7 @@
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_land_precheck.py",
+          "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
@@ -1874,7 +1876,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 682,
+      "lines": 679,
       "callers": {
         "make": [
           "land-check",
@@ -1888,6 +1890,7 @@
           "scripts/land_precheck.py",
           "scripts/land_rows.py",
           "scripts/land_train.py",
+          "scripts/prepush.py",
           "scripts/tests_cmd.py"
         ],
         "tests": [
@@ -2045,7 +2048,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 670,
+      "lines": 691,
       "callers": {
         "make": [],
         "scripts": [
@@ -2997,6 +3000,30 @@
         "via": "import from scripts/tests/test_pr_stack.py"
       }
     },
+    "prepush": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 230,
+      "callers": {
+        "make": [
+          "prepush"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_prepush.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/prepush.py"
+      ],
+      "test": "scripts/tests/test_prepush.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_prepush.py"
+      }
+    },
     "pytest_counts": {
       "role": "library",
       "owner": "lake",
@@ -3834,7 +3861,8 @@
         ],
         "scripts": [
           "scripts/import_contracts.py",
-          "scripts/land_precheck.py"
+          "scripts/land_precheck.py",
+          "scripts/prepush.py"
         ],
         "tests": [
           "scripts/tests/test_import_contracts.py",
@@ -4176,10 +4204,11 @@
     "tests_reds": {
       "role": "library",
       "owner": "lake",
-      "lines": 45,
+      "lines": 73,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/land_rows.py",
           "scripts/tests_cmd.py"
         ],
         "tests": [
@@ -4611,7 +4640,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 643,
+      "lines": 645,
       "callers": {
         "make": [
           "verify-changed"
@@ -4624,6 +4653,7 @@
           "scripts/tests/test_base_refusal.py",
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",

@@ -173,6 +173,7 @@ reachable_edges = { role = "library", owner = "harness" }
 reachable_graph = { role = "library", owner = "harness" }
 reader_floor = { role = "library", owner = "harness" }
 reap = { role = "probe", owner = "harness" }
+prepush = { role = "gate", owner = "landing" }
 rederive = { role = "gate", owner = "harness" }
 rederive_docs = { role = "library", owner = "harness" }
 refetch_predating = { role = "probe", owner = "corpus" }
