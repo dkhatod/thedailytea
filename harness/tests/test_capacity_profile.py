@@ -84,7 +84,7 @@ def policy(tmp_path: Path) -> Path:
 def test_the_repositorys_own_rungs_are_the_three_numbers_the_brief_promised() -> None:
     """The data in `harness/harness.toml`, read through the same call pytest makes."""
     shared = load_profile("laptop-shared")
-    assert shared.width == 2
+    assert shared.width == 3
     assert load_profile("laptop-solo").width == 4
     # `ci` names no width: a runner has no owner whose machine a wide run can ruin.
     assert load_profile("ci").width is None
