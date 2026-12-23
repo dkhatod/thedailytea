@@ -8728,6 +8728,16 @@
    "lines": 5
   },
   {
+   "name": "TypedFailure",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "TypedFailure",
+   "area": "backend/plugins",
+   "purpose": "A typed error a fetch returns when it cannot produce items.",
+   "consumers": 33,
+   "lines": 13
+  },
+  {
    "name": "LoadedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -8736,16 +8746,6 @@
    "purpose": "A plugin that validated and imported cleanly.",
    "consumers": 32,
    "lines": 7
-  },
-  {
-   "name": "TypedFailure",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "TypedFailure",
-   "area": "backend/plugins",
-   "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 32,
-   "lines": 13
   },
   {
    "name": "PluginHost",
@@ -8778,6 +8778,26 @@
    "lines": 10
   },
   {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 10,
+   "lines": 22
+  },
+  {
+   "name": "parse_feed",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "parse_feed",
+   "area": "backend/plugins",
+   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
+   "consumers": 10,
+   "lines": 65
+  },
+  {
    "name": "PluginManifest",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8796,26 +8816,6 @@
    "purpose": "Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty.",
    "consumers": 9,
    "lines": 9
-  },
-  {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 9,
-   "lines": 22
-  },
-  {
-   "name": "parse_feed",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "parse_feed",
-   "area": "backend/plugins",
-   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 9,
-   "lines": 65
   },
   {
    "name": "ScrapeRecipe",
