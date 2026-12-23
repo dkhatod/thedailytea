@@ -15,7 +15,7 @@ So this reads both sides and compares them:
 
 Two classes, because a page and a prompt are not the same artefact:
 
-* **enforced** -- `docs/harness/*.md`, `AGENTS.md`, `docs/README.md`. These are read *now*, so
+* **enforced** -- general `docs/**/*.md`, `AGENTS.md`, `docs/README.md`. These are read *now*, so
   a dead target is a red, and it names the nearest real target so the fix is one word.
 * **report-only** -- every other brief and page (including the untracked lane briefs): history.
   The count is printed (`§74`: the enforced set is the decision) and never blocks, because a
@@ -115,7 +115,7 @@ _LEAD = 3
 _SENTENCE_END = re.compile(r"[.!?\n]")
 
 #: Read at every pre-flight, so a dead verb here is a red.
-_ENFORCED = ("docs/harness",)
+_ENFORCED = ("docs",)
 #: Enforced files outside those directories. The agent-facing READMEs and the per-tree
 #: `AGENTS.md` are read at the moment an agent decides what to run, which is the same test.
 _ENFORCED_FILES = (
@@ -136,7 +136,7 @@ _PAGE_GLOBS = (
 _PAGE_FILES = ("harness/README.md",)
 #: A record is history, not instruction: a changelog is what was true then, and an ADR records a
 #: design that may since have been rewritten. Its sentences are never rewritten to suit today.
-RECORDS = ("docs/harness/STANDARD-CHANGELOG.md", "docs/adr", "evidence", "harness-local")
+RECORDS = ("docs/adr", "evidence", "harness-local")
 
 
 def is_record(page: str) -> bool:
@@ -393,7 +393,9 @@ def _python_targets(line: str) -> list[str]:
 #: proved on the citation sweep's single sum). Slack one each: one honest de-claim stays green, and
 #: one is below the smallest blindness worth catching (every page in `_PAGE_GLOBS` holds at least
 #: one claim, so a page leaving `markdown` moves it by one or more).
-FLOOR_CLAIMS = {"markdown": 130, "python": 90}
+# why: docs revamp cut markdown claims to 75 (stubs/process pages deleted) · docs/tooling owner
+# why: python claims 95 kept, floor stays 90 · docs revamp integration
+FLOOR_CLAIMS = {"markdown": 73, "python": 90}
 
 
 def surface(claim: Claim) -> str:

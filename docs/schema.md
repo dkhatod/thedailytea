@@ -1,199 +1,14 @@
 # Database schema
 
-**TL;DR:** the concrete PostgreSQL catalog for the clean v1 baseline: §2 is an ER
-diagram sketch, §3 is the DDL by context group, and §5 states the extension rules.
-Section 3 is generated from a database migrated to the single baseline revision;
-invariants, retention and erase order live in [the data model](data-model.md).
-
-| | |
-|---|---|
-| **Status** | Catalog snapshot of the clean 38-table baseline. Migrations define the schema. |
-| **Audience** | Backend devs, reviewers and agents writing migrations. |
-| **Role** | Concrete schema generated from the live database. Section 3 is not edited by hand. |
-
-**Section 3 is generated** from the live database by
-`scripts/gen_schema_doc.py`. The snapshot is not executable DDL: generated expressions
-appear as `...`, and triggers and policies require separate inspection. To change the
-DDL, write the single baseline migration and re-run the generator; never edit between the
-`GENERATED-DDL` markers. Run `uv run python scripts/gen_schema_doc.py --check` against
-a database migrated to head. Require `up to date`, not just exit code zero: an
-unreachable database skips the comparison.
-
----
+The concrete PostgreSQL catalog for the clean 39-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
-We support one database engine: PostgreSQL. We do not support SQLite.
+The schema depends on PostgreSQL: `FOR UPDATE SKIP LOCKED` for the job queue, `RESTRICT` and column-list `SET NULL` for deletion safety, `JSONB` operators, `TEXT[]`, `TIMESTAMPTZ`, partial indexes and advisory locks. SQLite cannot provide these guarantees. Any PostgreSQL 17+ server works; [development setup](development-setup.md) and [development databases](development-databases.md) own local/test/production profiles and the dev-only reset path.
 
-SQLite cannot provide the guarantees this schema depends on. The schema uses
-`FOR UPDATE SKIP LOCKED` for the job queue, `RESTRICT` and column-list
-`SET NULL` for deletion safety, `JSONB` with operators, `TEXT[]`,
-`TIMESTAMPTZ`, partial indexes, and advisory locks for migrations. Supporting both
-engines would require two repository paths or a lowest-common-denominator schema.
+## 2. ER overview
 
-Any PostgreSQL 17+ server works: the `docker compose up postgres` container
-(the development default), a locally installed Postgres, or a hosted instance.
-See [development setup](development-setup.md) and
-[testing and deployment](testing-and-deployment.md) for database profiles and the
-dev-only reset path.
-
----
-
-## 2. ER diagram
-
-``` mermaid
-erDiagram
-    users ||--o{ sessions : "has"
-    users ||--o{ papers : "owns"
-    users ||--o{ sources : "owns"
-    users ||--o{ notes : "writes"
-    users ||--o{ recipes : "saves"
-    users ||--o{ connections : "connects"
-
-    papers ||--o{ paper_sources : "links"
-    sources ||--o{ paper_sources : "linked by"
-    papers ||--o{ paper_sections : "configures"
-    papers ||--o{ editions : "publishes"
-
-    sources ||--|| source_state : "tracks"
-    sources ||--o{ source_runs : "runs"
-    sources ||--o{ items : "yields"
-    items ||--o{ item_versions : "versions"
-
-    editions ||--o{ edition_items : "contains"
-    editions ||--o{ edition_cuts : "cuts"
-    editions ||--o{ edition_page_plans : "plans"
-    editions ||--o{ edition_plan_wire : "wires"
-    editions ||--o{ publication_requests : "records"
-    editions ||--o{ qualifications : "qualifies"
-    qualifications ||--o{ qualification_matches : "matches"
-
-    notes ||--o{ note_marks : "keeps marks"
-    notes ||--o{ note_sources : "keeps sources"
-    notes ||--o{ note_aside_marks : "sets aside"
-
-    users {
-        uuid id PK
-        text username UK
-        text password_hash
-        text timezone
-        text role
-        timestamptz onboarded_at
-        timestamptz disabled_at
-    }
-    papers {
-        uuid id PK
-        uuid user_id FK
-        text name
-        jsonb schedule
-        int schedule_schema
-        timestamptz next_compose_at
-        timestamptz archived_at
-    }
-    sources {
-        uuid id PK
-        uuid user_id FK
-        text plugin_id
-        text name
-        jsonb config
-        bytea secrets_encrypted
-        text[] tags
-        bool enabled
-        timestamptz removed_at
-        text config_hash
-    }
-    source_state {
-        uuid source_id PK
-        uuid user_id FK
-        text health
-        int consecutive_failures
-        timestamptz next_fetch_at
-        jsonb state
-    }
-    items {
-        uuid id PK
-        uuid user_id FK
-        uuid source_id FK
-        text external_id
-    }
-    item_versions {
-        uuid id PK
-        uuid user_id FK
-        uuid item_id FK
-        text type
-        int schema_version
-        text canonical_url
-        smallint canonical_url_version
-        smallint content_hash_version
-        bytea content_hash
-        timestamptz fetched_at
-        bigint revision
-        bigint source_run_id
-    }
-    editions {
-        uuid id PK
-        uuid paper_id FK
-        uuid user_id FK
-        int number
-        date local_date
-        text trigger
-        timestamptz scheduled_slot
-        jsonb style_snapshot
-        jsonb source_snapshot
-        jsonb composition_plan
-        text composition_version
-        smallint plan_schema_version
-        text renderer_version
-        jsonb artifact_manifest
-        int page_count
-    }
-    edition_items {
-        bigint id PK
-        uuid edition_id FK
-        uuid user_id FK
-        text rundown_group
-        int position
-        uuid item_version_id FK
-        jsonb reasons
-    }
-    edition_cuts {
-        bigint id PK
-        uuid edition_id FK
-        uuid user_id FK
-        text rundown_group
-        uuid item_version_id FK
-        uuid source_id FK
-        jsonb reasons
-    }
-    qualifications {
-        uuid id PK
-        uuid user_id FK
-        uuid paper_id FK
-        uuid source_id FK
-        uuid item_id FK
-        uuid item_version_id FK
-        uuid edition_id FK
-        text evidence_key
-    }
-```
-
-Key reading:
-
-- `users` owns reader rows. Every scoped query filters by `user_id`; child rows
-  prove tenancy through composite `(id, user_id)` foreign keys.
-- `items` are stable identities. `item_versions` are append-only content.
-- `editions`, their membership, cuts, plans, wire and qualification evidence are
-  immutable once published. Before-UPDATE guards reject every mutation except the
-  column-list `SET NULL` pointer transitions recorded in
-  `app.models.triggers.POINTER_UPDATE_EXCEPTIONS`.
-- `follow_episodes` and `profile_item_seen` are not part of the baseline:
-  printed search derives membership from `edition_items`. Qualification evidence
-  outlives an edition delete through a nullable `edition_id` set to NULL, while
-  paper or account erase removes it through the paper/source cascades.
-
----
-
-## 3. DDL
+The generated DDL in section 3 is the table catalog; there is no hand-maintained diagram. Core relations: `users` own `papers`, `sources` and `paper_sources`; `sources` yield `items` and `item_versions`; `papers` produce immutable `editions` with `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire` and publication evidence; `jobs`/`job_requests` hold the queue and its 24-hour replay baseline; reading tables keep highlights, reads, notes and kept material. [Data model](data-model.md) owns the entity map and invariants.
 
 <!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->
 
@@ -795,8 +610,9 @@ CREATE INDEX qualification_matches_user_id_idx ON qualification_matches USING bt
 
 ### 3.5 Platform and plugins
 
-Instance-level rows: the job queue, worker heartbeat, instance settings
-and encrypted secrets, and the installed plugin inventory.
+Instance-level rows: the job queue and its idempotent replay baseline,
+worker heartbeat, instance settings and encrypted secrets, and the installed
+plugin inventory.
 
 ``` sql
 CREATE TABLE plugins (
@@ -822,7 +638,7 @@ CREATE TABLE jobs (
     max_attempts INT DEFAULT 5 NOT NULL,
     locked_by TEXT,
     locked_at TIMESTAMPTZ,
-    last_error TEXT,
+    error JSONB,
     dedupe_key TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
@@ -830,6 +646,8 @@ CREATE TABLE jobs (
     result JSONB,
     PRIMARY KEY (id),
     CHECK ((attempts >= 0)),
+    CHECK (((error IS NULL) OR ((jsonb_typeof(error) = 'object'::text) AND (error ? 'code'::text) AND (error ? 'category'::text) AND (error ? 'retryable'::text)))),
+    UNIQUE (id, user_id),
     CHECK ((kind <> ''::text)),
     CHECK ((max_attempts >= 1)),
     CHECK ((jsonb_typeof(payload) = 'object'::text)),
@@ -839,6 +657,31 @@ CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs USING btree (dedupe_key) WHERE
 CREATE INDEX jobs_pending_run_at_idx ON jobs USING btree (run_at, id) WHERE (state = 'pending'::text);
 CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state = 'running'::text);
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
+```
+
+``` sql
+CREATE TABLE job_requests (
+    user_id UUID NOT NULL,
+    verb TEXT NOT NULL,
+    resource_id UUID NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_digest TEXT NOT NULL,
+    response_status SMALLINT NOT NULL,
+    response JSONB NOT NULL,
+    job_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (user_id, verb, resource_id, idempotency_key),
+    CHECK ((expires_at > created_at)),
+    CHECK (((char_length(idempotency_key) >= 1) AND (char_length(idempotency_key) <= 128))),
+    CHECK ((request_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((jsonb_typeof(response) = 'object'::text)),
+    CHECK (((response_status >= 200) AND (response_status <= 299))),
+    CHECK ((verb <> ''::text))
+);
+ALTER TABLE job_requests ADD CONSTRAINT job_requests_user_id_job_id_fkey
+  FOREIGN KEY (user_id, job_id) REFERENCES jobs(user_id, id) ON DELETE CASCADE;
+CREATE INDEX job_requests_user_job_idx ON job_requests USING btree (user_id, job_id);
 ```
 
 ``` sql
@@ -1026,39 +869,21 @@ CREATE INDEX note_aside_marks_highlight_user_idx ON note_aside_marks USING btree
 
 <!-- GENERATED-DDL: end -->
 
----
+## 4. Changing the schema
 
-## 4. How team members use this file
+Change the hand-reviewed single baseline migration (`backend/migrations/versions/0001_baseline.py`) and the Core metadata catalog in `backend/app/models/` together when a slice requires it; then regenerate section 3 against a database migrated to head:
 
-- **Backend devs.** The DDL and the single baseline migration describe one schema.
-  Change the hand-reviewed baseline and the Core metadata catalog together when a
-  slice requires it, then regenerate section 3 from a fresh head database.
-- **Frontend devs.** Read the API contract generated from the backend; the schema
-  tells you what the API can expose.
-- **Schema changes.** Check repository callers, the migration, and the
-  [data model](data-model.md). Summarize contract changes in the owning docs.
-- **Reviewers.** The invariants in `docs/data-model.md` are checkable against this
-  file and the live catalog. Reject a migration that drifts from either.
+```bash
+uv run python scripts/gen_schema_doc.py --check
+```
 
----
+Require `up to date`; an unreachable database is not a match. [Migrations](migrations.md) and [data model](data-model.md) own the steps and invariants.
 
 ## 5. Extension rules
 
-- Prefer the smallest new side table or column; do not add speculative tables.
-  Composition owns no tables and no network.
-- Every user-scoped table carries `user_id` and composite ownership foreign keys.
-  The only instance-scoped allowlist is `auth_throttle`, `plugins`,
-  `worker_heartbeat`, `instance_settings`, `instance_secrets`, and the non-FK
-  `jobs.user_id` actor pointer.
-- Never `UPDATE` a row in `editions`, `item_versions`, `edition_items`,
-  `edition_page_plans`, `edition_plan_wire`, `publication_requests`,
-  `qualifications` or `qualification_matches`; `edition_cuts`, `item_versions`
-  and `qualifications` permit only the documented null-pointer transition.
-- **Every persisted JSON or derived value carries its version.** `schedule` has a
-  generated `schedule_schema`; `canonical_url` and `content_hash` carry a
-  `*_version`; editions carry `plan_schema_version` and `renderer_version`.
-- **Retention is policy plus constraints.** Every table that pins `item_versions`
-  is in `app.core.retention.RETENTION_REGISTRY`, enforced by tests; see
-  [extension seams](extension-seams.md).
-- Account erase follows `app.services.account_erase.ERASE_ORDER`; never delete a
-  root account row ahead of its owned rows.
+- Prefer the smallest new side table or column; do not add speculative tables. Composition owns no tables and no network.
+- Every user-scoped table carries `user_id` and composite ownership foreign keys; ownership allowlists are owned by [data model](data-model.md) §8.
+- Never `UPDATE` a row in `editions`, `item_versions`, `edition_items`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, `qualifications` or `qualification_matches`; `edition_cuts`, `item_versions` and `qualifications` permit only the documented null-pointer transition.
+- **Every persisted JSON or derived value carries its version.** `schedule` has a generated `schedule_schema`; `canonical_url` and `content_hash` carry a `*_version`; editions carry `plan_schema_version` and `renderer_version`.
+- **Retention is policy plus constraints.** Every table that pins `item_versions` is in `app.core.retention.RETENTION_REGISTRY`, enforced by tests; see [extension seams](extension-seams.md).
+- Account erase follows `app.services.account_erase.ERASE_ORDER`; never delete a root account row ahead of its owned rows.
