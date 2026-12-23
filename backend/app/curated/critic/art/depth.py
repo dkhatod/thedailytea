@@ -14,7 +14,8 @@ share is the conservative read (it counts the air between letters as covered).
 
 from __future__ import annotations
 
-from app.curated.contracts.page_plan import Primitive, drawn_box
+from app.curated.contracts.page_boxes import drawn_box
+from app.curated.contracts.page_plan import Primitive
 
 from ..piece import TITLE_ROLES
 from ..rules.rule_finding import Context, RuleRow

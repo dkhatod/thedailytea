@@ -29,7 +29,6 @@ from .common import (
 )
 from .editorial import Ledger, LedgerNumber
 from .form_marks import FormMarks
-from .page_boxes import drawn_box as drawn_box
 from .page_draw import Blend, Clip, Filter, ShapeGeometry, Share, Transform
 from .page_plan_parts import EndMark as EndMark
 from .page_plan_parts import PictureRendition as PictureRendition

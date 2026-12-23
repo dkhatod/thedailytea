@@ -27,8 +27,9 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
 from .block_parts import Part
-from .draw import filter_of, transform_of
+from .draw import transform_of
 from .effect_ink import fallback_ink as _fallback_ink
+from .filter_offer import filter_of
 from .form_material import art_contrast, chord_of, house_night
 from .placement_errors import FlowError
 from .plan_assemble import palette_for_look

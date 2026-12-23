@@ -14,6 +14,6 @@ The moves a page can draw; shapes live in `backend/app/curated/contracts/shots.p
 | The vertical spine | `writing_mode: "vertical"` on a text primitive |
 | A chart of one colour | a `shape` mark's `fill` |
 
-A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}` (kind `layout`; `by` cutout/mask, `cause` missing_picture/missing_offer); an existing mask or cut-out too small for the box states `clip.mask_too_small {holds_px, need_px, clip}`. Generated paper art is ground furniture with no photographic clip or filter. `clip_of` stays in `flow/draw.py`; `filter_of` is split into `flow/filter_offer.py` and re-exported from `flow/draw.py`.
+A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}` (kind `layout`; `by` cutout/mask, `cause` missing_picture/missing_offer); an existing mask or cut-out too small for the box states `clip.mask_too_small {holds_px, need_px, clip}`. Generated paper art is ground furniture with no photographic clip or filter. `clip_of` lives in `flow/draw.py`; `filter_of` lives in `flow/filter_offer.py`.
 
 A picture that did not arrive is the reader's own state: never a lit empty box. Shapes, filters and marks are data; a new move is a new row/field in the contract, not a bespoke component.

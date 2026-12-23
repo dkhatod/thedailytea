@@ -33,7 +33,6 @@ from ..contracts.page_draw import (
 )
 from ..contracts.picture_facts import of
 from ..contracts.style import Style
-from .filter_offer import filter_of as filter_of
 
 #: The tone a shape draws in when its row states none: the page's ink.
 DEFAULT_TONE = "ink"
@@ -246,7 +245,6 @@ __all__ = [
     "Drawn",
     "clip_of",
     "expand_series",
-    "filter_of",
     "series_values",
     "transform_of",
 ]
