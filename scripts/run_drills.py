@@ -626,14 +626,9 @@ def d4(use_memguard: bool) -> None:
         from app.db import to_sync_url
         from tests import db_server as ds
 
-        raw = os.environ.get("TEST_DATABASE_URL")
+        raw = ds.configured_test_url()
         if not raw:
-            for line in (REPO / ".env").read_text().splitlines():
-                if line.startswith("DATABASE_URL="):
-                    raw = line.split("=", 1)[1].strip()
-                    break
-        if not raw:
-            raise AssertionError("no server URL: set TEST_DATABASE_URL or DATABASE_URL in .env")
+            raise AssertionError("no server URL: set TEST_DATABASE_URL (a disposable Postgres)")
         server = make_url(to_sync_url(raw))
         asserts["server is local (scratch creation is safe)"] = ds.is_local(server)
         if not ds.is_local(server):
@@ -684,7 +679,7 @@ def d4(use_memguard: bool) -> None:
                 "-rs",
                 "backend/tests/test_editions_list_index.py::test_editions_list_index_exists",
             ],
-            env_extra={"TEST_DATABASE_URL": url.render_as_string(hide_password=False)},
+            env_extra={"TEST_DATABASE_URL": ds.dsn(url)},
             timeout_s=120,
             use_memguard=use_memguard,
             log_name="D4-pytest",
