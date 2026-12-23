@@ -94,6 +94,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from land_suite_config import OWNER_TESTS_CAP_ENV  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import obligations  # noqa: E402
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
@@ -165,7 +166,13 @@ def route(found: Selection) -> str:
     here as `fallback` *plus* a test file, and `--plan` printed it as the plan. That is the lie
     this lane exists to refuse, one branch over from where it was refused.
     """
-    if not found.fallback and not found.changed and not found.removed and not found.data:
+    if (
+        not found.fallback
+        and not found.changed
+        and not found.removed
+        and not found.data
+        and not found.tests
+    ):
         return DOC_ONLY
     if found.fallback or not found.tests:
         return WHOLE_SUITE
@@ -187,6 +194,7 @@ def plan_lines(found: Selection) -> list[str]:
             # and the floor is the suite. The plan names the command the gate will actually run,
             # because a reader piping `--plan` has nothing else to go on.
             lines.append(f"  the gate runs the whole suite instead: make {_suite_target(found)}")
+        lines += [f"  {line}" for line in obligations.explain_lines(found.obligation_eval)]
         return lines
     scope = f"{len(found.tests)} test file(s) against {found.base}"
     if len(found.tests) > PLAN_FILES:
@@ -205,6 +213,7 @@ def plan_lines(found: Selection) -> list[str]:
             f"  the subject is unclear ({len(areas)} areas: {', '.join(areas)}) —"
             " `make owns TERM=<a domain noun>` names who owns it"
         )
+    lines += [f"  {line}" for line in obligations.explain_lines(found.obligation_eval)]
     return lines
 
 
@@ -268,7 +277,7 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
         if cache is not None:
             plan = cache(ROOT, found.tests)
         else:
-            from tdt_test_visibility import run_cache
+            from tools.test_visibility import run_cache
 
             plan = run_cache.check(ROOT, found.tests)
     except Exception as exc:  # telemetry may never fail the gate
@@ -336,7 +345,7 @@ def _record_selection(found: Selection, kind: str, run_file: Path, pr: str) -> N
     """
     mode = "verify-changed:selected" if kind == SELECTED else "verify-changed:fallback"
     try:
-        from tdt_test_visibility import verify_selection
+        from tools.test_visibility import verify_selection
 
         run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT, pr=pr)
     except Exception as exc:  # telemetry may never fail the gate
@@ -365,7 +374,7 @@ def _record_shadow(base: str, pr: str) -> None:
     lake problem prints why and never reddens a green change.
     """
     try:
-        from tdt_test_visibility import verify_selection
+        from tools.test_visibility import verify_selection
 
         row = verify_selection.record_shadow(base, root=ROOT, pr=pr)
     except Exception as exc:  # telemetry may never fail the gate
@@ -385,7 +394,7 @@ def _run_rows(run_file: Path) -> dict[str, list[dict[str, object]]] | None:
     pytest's counts line. None means no observed run existed (a fake runner in a unit test, or the
     frontend target, which has no observer): the receipt then says `skips not measured`.
     """
-    from tdt_test_visibility import lake, verify_selection
+    from tools.test_visibility import lake, verify_selection
 
     run_id = verify_selection.run_id_from_pointer(run_file)
     if not run_id:
@@ -587,6 +596,12 @@ def main(
 
     found = select(ROOT, base)
     frontend = select_fe(ROOT, base)
+    seen_obligations: set[str] = set()
+    for stage in (found, frontend):
+        for line in obligations.explain_lines(stage.obligation_eval):
+            if line not in seen_obligations:
+                print(line)
+                seen_obligations.add(line)
     stages = [(found, route(found)), (frontend, route(frontend))]
     active = [(found, kind) for found, kind in stages if kind != DOC_ONLY]
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the

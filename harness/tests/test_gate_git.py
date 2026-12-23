@@ -9,7 +9,6 @@ git output is parsed NUL-delimited.
 
 from __future__ import annotations
 
-import re
 import shutil
 import subprocess
 import sys
@@ -47,9 +46,9 @@ def _make_repo(tmp_path: Path) -> tuple[Path, str]:
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     shutil.copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
-    config = tmp_path / "harness" / "harness.toml"
-    text = re.sub(r"\[seam_checks\].*?(?=\n\[|\Z)", "", config.read_text(), flags=re.S)
-    config.write_text(text.rstrip() + '\n\n[seam_checks]\n"backend/app/plugins/" = ["true"]\n')
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.tdt.seam_checks]\n"backend/app/plugins/" = ["true"]\n'
+    )
     seam = tmp_path / SEAM
     seam.parent.mkdir(parents=True)
     seam.write_text("# plugin seam\n")

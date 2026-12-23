@@ -21,11 +21,11 @@ import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    lake,
-)
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    lake,
+)
 
 
 def _git(root: Path, *args: str) -> None:

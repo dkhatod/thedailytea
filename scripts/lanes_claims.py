@@ -375,7 +375,7 @@ def shared_dirs() -> list[str]:
 
     Both frictions this answers were silent: a worktree's runs landed in an empty lake and its
     `RESULT.md` in a copy of `harness-local/`, and nothing printed either path. The resolution
-    itself is one owner (`scripts/evidence.py` -> `tdt_test_visibility.home.shared_checkout`);
+    itself is one owner (`scripts/evidence.py` -> `tools.test_visibility.home.shared_checkout`);
     this is the line that makes the choice visible before it costs anybody ten minutes.
     """
     try:

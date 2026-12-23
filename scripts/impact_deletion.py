@@ -37,7 +37,7 @@ for entry in (str(BIN), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
-from tdt_test_visibility.selector_closure import (  # noqa: E402
+from tools.test_visibility.selector_closure import (  # noqa: E402
     ModuleGraph,
     imports_from_text,
     module_file_candidates,
@@ -112,12 +112,14 @@ def _git_bytes(root: Path, *args: str, input: bytes | None = None) -> bytes:
 
 
 def _base_path_roots(root: Path, base: str) -> tuple[str, ...]:
-    """`[visibility] path_roots` as of `base`, the roots a base import name resolved against."""
-    raw = _git_bytes(root, "show", f"{base}:harness/harness.toml")
+    """`[tool.tdt.visibility] path_roots` as of `base`, the roots a base import name used."""
+    raw = _git_bytes(root, "show", f"{base}:pyproject.toml")
     if not raw:
         return ()
     try:
-        table = tomllib.loads(raw.decode("utf-8")).get("visibility", {})
+        table = (
+            tomllib.loads(raw.decode("utf-8")).get("tool", {}).get("tdt", {}).get("visibility", {})
+        )
     except Exception:
         return ()
     roots = table.get("path_roots") if isinstance(table, dict) else None

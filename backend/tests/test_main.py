@@ -31,7 +31,12 @@ VALID_KEY = "k" * 32
 
 
 def make_settings(**overrides: object) -> Settings:
-    base: dict = {"database_url": DEAD_URL, "secrets_key": VALID_KEY, "telemetry": False}
+    base: dict = {
+        "database_url": DEAD_URL,
+        "secrets_key": VALID_KEY,
+        "telemetry": False,
+        "test_database_url": None,
+    }
     base.update(overrides)
     return Settings(**base)
 

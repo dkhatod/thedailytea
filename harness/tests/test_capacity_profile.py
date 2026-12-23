@@ -84,10 +84,16 @@ def policy(tmp_path: Path) -> Path:
 def test_the_repositorys_own_rungs_are_the_three_numbers_the_brief_promised() -> None:
     """The data in `harness/harness.toml`, read through the same call pytest makes."""
     shared = load_profile("laptop-shared")
-    assert shared.width == 2
+    assert shared.width == 3
     assert load_profile("laptop-solo").width == 4
     # `ci` names no width: a runner has no owner whose machine a wide run can ruin.
     assert load_profile("ci").width is None
+
+
+def test_the_repositorys_real_capacity_policy_pins_the_approved_rung() -> None:
+    policy = load_profile("laptop-shared").policy
+    assert (policy.cpu_budget, policy.max_njobs, policy.ram_mb) == (6, 3, 8000)
+    assert (policy.gate_slots, policy.reserve_mb, policy.nice) == (1, 2000, 10)
 
 
 def test_a_rung_that_names_no_width_does_not_clamp(policy: Path) -> None:

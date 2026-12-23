@@ -50,6 +50,7 @@ def app_settings(
         allowed_origins=allowed_origins,
         database_url=PostgresDsn(db_url()),
         database_direct_url=PostgresDsn(db_url()),
+        test_database_url=None,
         secrets_key=SecretStr("k" * 32),
         **connection_settings(connections),
         telemetry=False,

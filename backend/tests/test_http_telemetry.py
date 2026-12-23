@@ -30,7 +30,7 @@ EDITION_B = "22222222-2222-4222-8222-222222222222"
 
 
 def make_settings(**overrides: object) -> Settings:
-    base: dict = {"database_url": DEAD_URL, "secrets_key": VALID_KEY}
+    base: dict = {"database_url": DEAD_URL, "secrets_key": VALID_KEY, "test_database_url": None}
     base.update(overrides)
     return Settings(**base)
 

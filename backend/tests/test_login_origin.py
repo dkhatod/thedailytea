@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from fastapi import FastAPI, Response
+from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 from pydantic import PostgresDsn, SecretStr
 
 from app.api.deps import require_same_origin
-from app.api.errors import install_error_handlers
-from app.api.v1.auth import SESSION_COOKIE, clear_session_cookie, set_session_cookie
 from app.config import Settings
+from app.platform.errors import install_error_handlers
 
 
 def _settings(**kw: object) -> Settings:
+    if kw.get("environment") == "production" and "allowed_origins" not in kw:
+        kw["allowed_origins"] = "https://tea.example.com"
     return Settings(
         database_url=PostgresDsn("postgresql+psycopg://u:p@localhost/x"),
         database_direct_url=PostgresDsn("postgresql+psycopg://u:p@localhost:5433/x"),
@@ -50,10 +51,14 @@ def _client(settings: Settings) -> httpx.AsyncClient:
         ({}, {"origin": "http://evil.example"}, 403),
         ({}, {"origin": "http://evil.example", "x-forwarded-host": "evil.example"}, 200),
         # Allow list, any environment.
-        ({"allowed_origins": "https://tea.example.com/"}, {}, 403),
-        ({"allowed_origins": "https://tea.example.com/"}, {"origin": "https://x.example"}, 403),
+        ({"environment": "development", "allowed_origins": "https://tea.example.com/"}, {}, 403),
         (
-            {"allowed_origins": "https://tea.example.com/"},
+            {"environment": "development", "allowed_origins": "https://tea.example.com/"},
+            {"origin": "https://x.example"},
+            403,
+        ),
+        (
+            {"environment": "development", "allowed_origins": "https://tea.example.com/"},
             {"origin": "https://tea.example.com"},
             200,
         ),
@@ -74,23 +79,3 @@ async def test_get_is_never_origin_checked() -> None:
     async with _client(_settings(environment="production")) as c:
         r = await c.get("/x", headers={"origin": "http://evil.example"})
     assert r.status_code == 200
-
-
-@pytest.mark.parametrize("secure", [True, False])
-def test_session_cookie_attributes(secure: bool) -> None:
-    settings = _settings(environment="production" if secure else "development")
-    response = Response()
-    set_session_cookie(response, settings, "tok")
-    header = response.headers["set-cookie"]
-    assert header.startswith(f"{SESSION_COOKIE}=tok")
-    assert "HttpOnly" in header and "SameSite=lax" in header and "Path=/" in header
-    assert ("Secure" in header) is secure
-    assert "Max-Age=2592000" in header
-
-
-def test_clear_cookie_matches_set_attributes() -> None:
-    response = Response()
-    clear_session_cookie(response, _settings(environment="production"))
-    header = response.headers["set-cookie"]
-    assert "Max-Age=0" in header
-    assert "HttpOnly" in header and "SameSite=lax" in header and "Secure" in header

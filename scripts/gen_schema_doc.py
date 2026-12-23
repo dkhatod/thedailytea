@@ -108,11 +108,13 @@ evidence are written once and cascaded by explicit erase order.""",
     ),
     (
         "3.5 Platform and plugins",
-        """Instance-level rows: the job queue, worker heartbeat, instance settings
-and encrypted secrets, and the installed plugin inventory.""",
+        """Instance-level rows: the job queue and its idempotent replay baseline,
+worker heartbeat, instance settings and encrypted secrets, and the installed
+plugin inventory.""",
         [
             "plugins",
             "jobs",
+            "job_requests",
             "worker_heartbeat",
             "instance_settings",
             "instance_secrets",

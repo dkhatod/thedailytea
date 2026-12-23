@@ -114,7 +114,7 @@ id = "impact-depth-bounded"
 rule = "The impact selection is bounded at MAX_TEST_DEPTH edges with the boundary inclusive and one edge past it reported as cap_hit."
 applies_to = [
   "scripts/impact.py",
-  "harness/bin/tdt_test_visibility/**/*.py",
+  "tools/test_visibility/**/*.py",
   "harness/core/**/*.py",
   "harness/harness.toml",
   "scripts/tests/test_impact_base.py",

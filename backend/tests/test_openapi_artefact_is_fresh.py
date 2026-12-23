@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import difflib
 
+import pytest
+
 from app.export_openapi import ROOT, build_spec, render
 
 
@@ -37,6 +39,15 @@ def stale_report(committed: str, fresh: str) -> str:
         + "\n\nFix: uv run python backend/app/export_openapi.py,"
         " regenerate the client, commit both."
     )
+
+
+def test_build_spec_ignores_ambient_database_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    ci_url = "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea"
+    monkeypatch.setenv("DATABASE_URL", ci_url)
+    monkeypatch.setenv("DATABASE_DIRECT_URL", ci_url)
+    monkeypatch.setenv("TEST_DATABASE_URL", ci_url.rsplit("/", 1)[0] + "/dailytea_test")
+    spec = build_spec()
+    assert "components" in spec
 
 
 def test_committed_openapi_json_is_fresh() -> None:

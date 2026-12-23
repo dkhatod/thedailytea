@@ -33,7 +33,7 @@ def test_a_manual_press_waits_only_for_an_empty_pool_or_a_first_edition() -> Non
 
 @dataclass
 class Reads:
-    async def next_edition_number(self, profile_id: uuid.UUID) -> int:
+    async def next_edition_number(self, profile_id: uuid.UUID, *, user_id: uuid.UUID) -> int:
         return 7
 
 

@@ -1,0 +1,2 @@
+[tool.tdt.seam_checks]
+"app.py" = ["python3 app.py"]

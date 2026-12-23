@@ -40,8 +40,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 def _tree(root: Path, modules: dict[str, str], recipes: str = "", pins: dict | None = None) -> Path:
     """A scratch checkout: `harness.toml` for the roots, a Makefile, and the modules asked for."""
     (root / "harness").mkdir(parents=True, exist_ok=True)
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
     )
     for rel, text in modules.items():
         path = root / rel
@@ -376,8 +376,8 @@ def test_the_expiries_are_dated_ahead() -> None:
 
 def _cache_tree(root: Path, live_one: str) -> Path:
     (root / "harness").mkdir(parents=True, exist_ok=True)
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
     )
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     (root / "scripts" / "live_one.py").write_text(live_one)
@@ -474,7 +474,8 @@ def test_a_rederive_step_restores_pass_cache_env_for_settings(
     assert (
         Settings(
             telemetry_dir="",
-            database_url="postgresql://dead.invalid/db",
+            database_url="postgresql://user:pass@dead.invalid/db",
+            database_direct_url="postgresql://user:pass@dead.invalid/db",
             secrets_key="k" * 32,
         ).environment
         == "development"

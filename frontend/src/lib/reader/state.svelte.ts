@@ -7,6 +7,7 @@
  * here imports a command or an input handler, so the model can be built and
  * tested on its own (docs/reader-rebuild-design.md).
  */
+import { frameForWidth, planUrlForFrame, PRINT_FRAME_ID } from '../layout/frames';
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 import { planFrame, planPages } from '../curated/reader';
@@ -110,7 +111,7 @@ export class ReaderState {
  frameNotice = $state<string | null>(null);
  printNotice = $state<string | null>(null);
  private frameIntent = 0;
- private requestedFrame: 'a4' | 'phone' | null = null;
+ private requestedFrame: string | null = null;
 	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));
 	readonly pageSize = $derived(
@@ -841,13 +842,19 @@ export class ReaderState {
  async selectFrame(width: number, retry = false): Promise<void> {
   const base = this.edition.planUrl;
   if (!base || width <= 0) return;
-  const frame = width < 700 ? 'phone' : 'a4';
+  const selected = frameForWidth(this.edition.frames ?? null, width);
+  if (!selected) {
+   this.requestedFrame = null;
+   this.frameNotice = 'The edition could not be loaded. Try again.';
+   return;
+  }
+  const frame = selected.frameId;
   if (!retry && this.requestedFrame === frame) return;
   this.requestedFrame = frame;
   const intent = ++this.frameIntent;
   this.pendingFrame = null;
   this.frameNotice = null;
-  const url = (name: string, page?: number) => `${base.replace(/[^/]+$/, name)}${page === undefined ? '' : `?page=${page}`}`;
+  const url = (name: string, page?: number) => `${planUrlForFrame(base, name)}${page === undefined ? '' : `?page=${page}`}`;
   const read = async (name: string, page?: number) => {
    // `include` matches the head preload's `crossorigin="use-credentials"` so the
    // preloaded plan is reused instead of fetched a second time (read-path-1).
@@ -864,12 +871,14 @@ export class ReaderState {
    // A frame switch needs the whole plan to match the reader's place, so it reads it whole.
    const old = this.plan;
    const firstPage = old ? undefined : 1;
+   let served = frame;
    let result = await read(frame, firstPage);
    if (intent !== this.frameIntent) return;
-   if (frame === 'phone' && result.status === 404) {
-    result = await read('a4', firstPage);
+   if (frame !== PRINT_FRAME_ID && result.status === 404) {
+    served = PRINT_FRAME_ID;
+    result = await read(PRINT_FRAME_ID, firstPage);
     if (intent !== this.frameIntent) return;
-    this.frameNotice = 'The phone edition is not available. Showing A4 instead.';
+    this.frameNotice = `The ${frame} edition is not available. Showing ${PRINT_FRAME_ID.toUpperCase()} instead.`;
    }
    if (!result.plan) {
     this.frameNotice = 'The edition could not be loaded. Try again.';
@@ -877,9 +886,9 @@ export class ReaderState {
    }
    const plan = result.plan;
    const pages = plan.page_count ?? plan.pages.length;
-   if (plan.frame_id === 'a4') { this.printPlan = plan; this.printNotice = null; }
-   if (frame === 'phone' && !this.printPlan) {
-    void read('a4').then((print) => {
+   if (plan.frame_id === PRINT_FRAME_ID) { this.printPlan = plan; this.printNotice = null; }
+   if (frame !== PRINT_FRAME_ID && !this.printPlan) {
+    void read(PRINT_FRAME_ID).then((print) => {
      if (intent !== this.frameIntent) return;
      if (print.plan) { this.printPlan = print.plan; this.printNotice = null; }
      else this.printNotice = 'The A4 print edition could not be loaded. Try again.';
@@ -902,7 +911,7 @@ export class ReaderState {
    let loaded = plan;
    for (let n = loaded.pages.length + 1; n <= pages; n++) {
     if (intent !== this.frameIntent) return;
-    const next = await read(frame, n);
+    const next = await read(served, n);
     if (intent !== this.frameIntent) return;
     const page = next.plan?.pages.find((candidate) => candidate.n === n);
     if (!page) {
@@ -919,7 +928,7 @@ export class ReaderState {
      ...(order.length > 0 ? { reading_order: [...(loaded.reading_order ?? []), ...order] } : {})
     };
     this.source.edition.pagePlan = loaded;
-    if (loaded.frame_id === 'a4') this.printPlan = loaded;
+    if (loaded.frame_id === PRINT_FRAME_ID) this.printPlan = loaded;
    }
   } catch {
    if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';

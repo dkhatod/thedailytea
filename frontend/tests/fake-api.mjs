@@ -319,6 +319,10 @@ const reason = (alias) => [
 const layout = {
 	schema: 1,
 	name: 'Front page',
+	frames: [
+		{ frame_id: 'a4', min_width_px: 700 },
+		{ frame_id: 'phone', min_width_px: 0 }
+	],
 	sections: [
 		{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
 		{ key: 'more', title: 'Also today', span: 12, style: 'list' }
@@ -559,6 +563,7 @@ DETAILS[CURATED_ID] = {
 	page_count: CURATED_PLAN.pages.length,
 	plan_index_rows: null
 };
+export const CURATED_DETAIL = DETAILS[CURATED_ID];
 
 /**
  * A session-scoped fixture for the pinned-article browser proof (DK0477).
@@ -684,7 +689,17 @@ export function fixtureDetail(slug, edition) {
 		number: edition.number,
 		composed_at: edition.composedAt ?? `${edition.localDate}T10:00:00Z`,
 		status: edition.status,
-		frozen_layout: edition.layout,
+		frozen_layout: {
+			...edition.layout,
+			...(edition.frames
+				? {
+						frames: edition.frames.map((frame) => ({
+							frame_id: frame.frameId,
+							min_width_px: frame.minWidthPx
+						}))
+					}
+				: {})
+		},
 		frozen_sources: {},
 		cut_window_count: 0,
 		cut_seen_count: 0,

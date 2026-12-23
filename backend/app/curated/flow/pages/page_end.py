@@ -482,6 +482,28 @@ def fill_last_page(
             if state.taken.intersection(choice.stories):
                 # **A story prints once.** Two holes were offered the same stories before
                 # either band was chosen; the later one chooses again from what is left.
+                for item_id in sorted(state.taken.intersection(choice.stories)):
+                    placed_page = next(
+                        (
+                            page_n
+                            for page_n, picked in state.choices.items()
+                            if item_id in picked.stories
+                        ),
+                        0,
+                    )
+                    state.reasons.append(
+                        Reason(
+                            kind="layout",
+                            code="once.already_placed",
+                            params={
+                                "item": item_id,
+                                "owner": "band",
+                                "attempt": "band",
+                                "page": number,
+                                "placed_page": placed_page,
+                            },
+                        )
+                    )
                 choice, again = again_for(number, column, state.taken, state.forms)
                 causes = [*causes, *again]
                 if choice is None:
@@ -536,6 +558,14 @@ def fill_last_page(
     reasons.extend(best.reasons)
     used_forms.update(best.forms)
     moved = {item_id: page for page, choice in choices.items() for item_id in choice.stories}
+    for item_id, page in sorted(moved.items()):
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="once.moved",
+                params={"item": item_id, "from": "more", "to": page, "owner": "band"},
+            )
+        )
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
