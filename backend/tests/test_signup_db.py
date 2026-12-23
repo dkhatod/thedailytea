@@ -1,7 +1,7 @@
 """Signup against a real Postgres (docs/auth-and-api.md §1-2; plan: signup only).
 
 Marked `slow`: unique indexes, savepoints and transaction rollback are Postgres
-behaviour, so SQLite would prove nothing (docs/testing-and-deployment.md §1).
+behaviour, so SQLite would prove nothing (docs/development-databases.md#test-database).
 """
 
 from __future__ import annotations

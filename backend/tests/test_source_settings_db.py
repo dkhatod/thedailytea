@@ -7,7 +7,7 @@ plugin declares one yet.
 
 Marked `slow`: the `(user_id, plugin_id, config_hash)` dedup index, `bytea`
 secrets and the append-only `item_versions` invariant are Postgres behaviour
-(docs/testing-and-deployment.md §1).
+(docs/development-databases.md#test-database).
 """
 
 from __future__ import annotations
