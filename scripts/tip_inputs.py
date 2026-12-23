@@ -42,15 +42,14 @@ ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
-# Appended, not inserted: `harness/bin/harness.py` would shadow the `harness` package.
 _BIN = str(ROOT / "harness" / "bin")
 if _BIN not in sys.path:
     sys.path.append(_BIN)
 
+import tip_digest  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from tools.test_visibility import selector_closure  # noqa: E402  # pyrefly: ignore[missing-import]
 
-# --- what a wall reads, derived from the command it runs --------------------------------
 #: Files named on a command line, a `-m` module, and a data path. Three patterns, because a make
 #: recipe names its inputs in exactly those three ways.
 _SCRIPT = re.compile(r"[\w./-]+\.py\b")
@@ -185,7 +184,7 @@ def _literals_of(rel_file: str, root: Path) -> set[str]:
             joined = _as_path(node.value, root, directory=False)
             if joined:
                 found.add(joined)
-    return found
+    return {one for one in found if tip_digest.keeps_document(one)}
 
 
 @functools.lru_cache(maxsize=8)
