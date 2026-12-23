@@ -302,7 +302,7 @@ jobs:
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe ingest
+        run: uv run python tools/observe ingest
       # Record what the selector would have run for this PR as
       # shadow-only measurement (selection_runs in the lake), beside the
       # observed verify-changed selection from the floor. Never gates,
@@ -319,7 +319,7 @@ jobs:
       - name: Record selector shadow selection
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true
-        run: uv run python harness/bin/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
+        run: uv run python tools/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
       # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
       # but budgets are shadow data until they earn gating trust, so this
       # step must never fail the job. continue-on-error keeps its rc out of
@@ -331,13 +331,13 @@ jobs:
       - name: Error budget (warn-only)
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe report error-budget --strict --runs-window 20
+        run: uv run python tools/observe report error-budget --strict --runs-window 20
       - name: Post visibility PR comment
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run python harness/bin/observe pr-comment --post
+        run: uv run python tools/observe pr-comment --post
       # Federation step 3: the per-run set is digest-complete -- raw_digest
       # binds events + manifest + native/pytest.xml + logs/*.log, and the
       # observer scrubs the native/log files at finalize before publish,
@@ -404,7 +404,7 @@ jobs:
       - name: Vitest (observed)
         run: |
           ci_frontend_rc=0
-          uv run --locked python ../harness/bin/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
+          uv run --locked python ../tools/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
           echo "CI_FRONTEND_RC=$ci_frontend_rc" >> "$GITHUB_ENV"
           if [ "$ci_frontend_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
@@ -415,7 +415,7 @@ jobs:
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
-        run: uv run --locked python ../harness/bin/observe ingest
+        run: uv run --locked python ../tools/observe ingest
       # The run dir is digest-complete (manifest binds events + native reports
       # + logs), but only the scrubbed-safe half is uploaded:
       # `scrub_run_evidence` runs for pytest today, so a vitest run's

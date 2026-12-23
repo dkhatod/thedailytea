@@ -15,7 +15,7 @@ that lives under `scripts/` or `harness/` and is not a test (`test_*.py`, `tests
 the test runner). `make <target>` is resolved through the tree's own `Makefile` — the recipe is the
 command the guard was actually handed — and `uv run`, `env NAME=value`, the fleet's `perl -e`
 wrapper and `sh -c` are unwrapped to the body underneath, using the same launchers adoption counts
-by (`harness/bin/tdt_test_visibility/commands.py`). The entry names it finds are printed under the
+by (`tools/test_visibility/commands.py`). The entry names it finds are printed under the
 table, so a reader can argue with the population instead of only with the fraction.
 
 **`cmd` is a shell string, so it is parsed as one.** `shlex` with `punctuation_chars` is the shell's
@@ -65,7 +65,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import adoption  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
-from harness.bin.tdt_test_visibility.commands import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+from tools.test_visibility.commands import (  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
     _ASSIGNMENT,
     _body,
     _target,
@@ -580,7 +580,7 @@ def caveats(answer: Answer) -> list[str]:
     notes.append(
         "an instrument row is a row whose executed entry is a non-test script or module under "
         "`scripts/` or `harness/` (a `make <target>` resolved through the Makefile): tests, "
-        "linters, `git` and shells are not instruments, and `harness/bin/observe` — the gate "
+        "linters, `git` and shells are not instruments, and `tools/observe` — the gate "
         "runner, no `.py` suffix — is not counted as one"
     )
     notes.append(

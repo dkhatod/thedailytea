@@ -47,6 +47,10 @@ class Composed:
     page_plans: Mapping[str, Mapping[str, object]] | None = None
     # why: qualification evidence input fingerprint · proof3
     evaluation_key: str = ""
+    # why: precompressed wire rows computed outside the publication transaction · S2-D
+    wire_rows: tuple[Mapping[str, object], ...] = ()
+    # why: artifact manifest built with the wire slices before the paper lock · S2-D
+    artifact_manifest: Mapping[str, object] | None = None
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:

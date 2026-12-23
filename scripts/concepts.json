@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1208,
-  "inline": 1575,
-  "total": 2783
+  "shared": 1179,
+  "inline": 1568,
+  "total": 2747
  },
  "concepts": [
   {
@@ -10908,16 +10908,6 @@
    "lines": 9
   },
   {
-   "name": "slow",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 17,
-   "lines": 18
-  },
-  {
    "name": "ReportSpec",
    "kind": "class",
    "path": "harness/bin/tdt_test_visibility/reports_sql/_spec.py",
@@ -10926,26 +10916,6 @@
    "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
    "consumers": 16,
    "lines": 20
-  },
-  {
-   "name": "hermeticity",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
-   "consumers": 12,
-   "lines": 45
-  },
-  {
-   "name": "signatures",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
-   "consumers": 11,
-   "lines": 16
   },
   {
    "name": "canonical",
@@ -10978,26 +10948,6 @@
    "lines": 6
   },
   {
-   "name": "error-budget",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
-   "consumers": 8,
-   "lines": 87
-  },
-  {
-   "name": "flakes",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately.",
-   "consumers": 7,
-   "lines": 41
-  },
-  {
    "name": "connect",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/lake.py",
@@ -11006,16 +10956,6 @@
    "purpose": "Open the lake, creating the schema on a writable connect.",
    "consumers": 6,
    "lines": 19
-  },
-  {
-   "name": "run-health",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/health.py",
-   "symbol": "REPORTS_HEALTH",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Killed runs, plus untrustworthy/unknown verdicts, missing finished_at, or exit/failure disagreement; issues name killer/cap and killed_s is seconds lost.",
-   "consumers": 6,
-   "lines": 86
   },
   {
    "name": "write_json",
@@ -11038,16 +10978,6 @@
    "lines": 297
   },
   {
-   "name": "regressions",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
-   "consumers": 5,
-   "lines": 34
-  },
-  {
    "name": "safe_location",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/summary.py",
@@ -11058,16 +10988,6 @@
    "lines": 17
   },
   {
-   "name": "skip-census",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs.",
-   "consumers": 5,
-   "lines": 32
-  },
-  {
    "name": "RunOptions",
    "kind": "class",
    "path": "harness/bin/tdt_test_visibility/options.py",
@@ -11076,16 +10996,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 7
-  },
-  {
-   "name": "TEST_RUNS",
-   "kind": "sql",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/_shared.py",
-   "symbol": "TEST_RUNS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Which ``runs`` rows are *test* runs.",
-   "consumers": 4,
-   "lines": 1
   },
   {
    "name": "_redact_secrets",
@@ -11108,16 +11018,6 @@
    "lines": 4
   },
   {
-   "name": "compose-stages",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
    "name": "compress_lines",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/coverage_collect.py",
@@ -11126,16 +11026,6 @@
    "purpose": "Sorted line numbers -> flattened ``[start, end, ...]`` range pairs.",
    "consumers": 4,
    "lines": 16
-  },
-  {
-   "name": "file-budget",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Total total_ms by source file in the latest run, with share of that run's total.",
-   "consumers": 4,
-   "lines": 21
   },
   {
    "name": "line",
@@ -11156,26 +11046,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 23
-  },
-  {
-   "name": "route-risk",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/routes.py",
-   "symbol": "REPORTS_ROUTES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures.",
-   "consumers": 4,
-   "lines": 97
-  },
-  {
-   "name": "selection-cost",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/selection.py",
-   "symbol": "REPORTS_SELECTION",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per verify-changed selection row joined to its test-bearing run's results: selected files/timed tests, selected ms vs the run's test ms, share, worst 3 files, pr; newest first.",
-   "consumers": 4,
-   "lines": 79
   },
   {
    "name": "CommandShapeError",
@@ -11218,46 +11088,6 @@
    "lines": 7
   },
   {
-   "name": "blind-spots",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/routes.py",
-   "symbol": "REPORTS_ROUTES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot.",
-   "consumers": 3,
-   "lines": 28
-  },
-  {
-   "name": "cache-hit",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Cache-stage spans by outcome (hit/miss effectiveness).",
-   "consumers": 3,
-   "lines": 13
-  },
-  {
-   "name": "compose-families",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/families.py",
-   "symbol": "REPORTS_FAMILIES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition.",
-   "consumers": 3,
-   "lines": 30
-  },
-  {
-   "name": "defect-density",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/quality.py",
-   "symbol": "REPORTS_QUALITY",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
    "name": "lake_path_text",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/provenance.py",
@@ -11266,26 +11096,6 @@
    "purpose": "The lake file these commands read, resolved at call time.",
    "consumers": 3,
    "lines": 8
-  },
-  {
-   "name": "order-dependent",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Tests failing in suite runs but passing alone or in a single stage; co-failing tests are polluter candidates.",
-   "consumers": 3,
-   "lines": 37
-  },
-  {
-   "name": "parameter-flips",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Tests failing only in runs whose parameters JSON differs from the modal parameters JSON in the window; differing parameter keys are listed (keys added, removed or changed).",
-   "consumers": 3,
-   "lines": 56
   },
   {
    "name": "parse_list",
@@ -11308,16 +11118,6 @@
    "lines": 2
   },
   {
-   "name": "release-ledger",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/quality.py",
-   "symbol": "REPORTS_QUALITY",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One row per sha: runs, passed/failed, flake_rate, p95 ms, delta (biggest move vs the previous sha; 'flat' if none).",
-   "consumers": 3,
-   "lines": 115
-  },
-  {
    "name": "render_for_run",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/render_markdown.py",
@@ -11326,16 +11126,6 @@
    "purpose": "Use the renderer bound to the run's manifest, never a summary claim.",
    "consumers": 3,
    "lines": 11
-  },
-  {
-   "name": "risk-heatmap",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/risk.py",
-   "symbol": "REPORTS_RISK",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Where to add tests next, per backend/app file: churn x thin coverage x failure history.",
-   "consumers": 3,
-   "lines": 70
   },
   {
    "name": "sanitize",
@@ -11376,16 +11166,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "PAIR_LINES",
-   "kind": "sql",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/_shared.py",
-   "symbol": "PAIR_LINES",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One row per covered line of a ``pairs`` row.",
-   "consumers": 2,
-   "lines": 1
   },
   {
    "name": "_as_naive",
@@ -11436,26 +11216,6 @@
    "purpose": "``table -> DELETE`` for tables whose rows belong to a run.",
    "consumers": 2,
    "lines": 11
-  },
-  {
-   "name": "desk-debt",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
-   "symbol": "REPORTS_BUDGET",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last.",
-   "consumers": 2,
-   "lines": 42
-  },
-  {
-   "name": "env-attributed",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift.",
-   "consumers": 2,
-   "lines": 40
   },
   {
    "name": "escape_line",
@@ -11558,36 +11318,6 @@
    "lines": 7
   },
   {
-   "name": "mttr",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix.",
-   "consumers": 2,
-   "lines": 45
-  },
-  {
-   "name": "n-plus-one",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/n_plus_one.py",
-   "symbol": "REPORTS_N_PLUS_ONE",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row.",
-   "consumers": 2,
-   "lines": 40
-  },
-  {
-   "name": "near-timeout",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Slowest attempt per test above threshold_ms (default 240000 ms = 80% of the assumed 300 s cap); margin to the cap is shown.",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
    "name": "observer_dead",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/killer.py",
@@ -11626,16 +11356,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 64
-  },
-  {
-   "name": "product-latency",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/product.py",
-   "symbol": "REPORTS_PRODUCT",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history.",
-   "consumers": 2,
-   "lines": 49
   },
   {
    "name": "receipt_run_id",
@@ -11726,16 +11446,6 @@
    "purpose": "The run columns that persist who ended a run, its cap, and its lost seconds.",
    "consumers": 2,
    "lines": 37
-  },
-  {
-   "name": "suite-wall",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first.",
-   "consumers": 2,
-   "lines": 24
   },
   {
    "name": "versions_digest",
