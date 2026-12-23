@@ -144,8 +144,8 @@ class PageFiller:
 
         The page does not pack to the last line to prove that it is full. It fills to its foot
         within a line or two, and the room between the datum and the foot is composed air, not
-        leftover: the mockup's own reading of a page (`docs/curated-edition-design.md` §12.4, the
-        owner's ruling of 19 November).
+        leftover: the mockup's own reading of a page (`docs/composition-engine-decisions.md`
+        §12.4, the owner's ruling of 19 November).
         """
         return max(room_px - self.breath_px, 0)
 

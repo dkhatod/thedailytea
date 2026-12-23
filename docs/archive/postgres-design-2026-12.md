@@ -1,8 +1,8 @@
 # PostgreSQL design review: twenty years of material, one morning paper
 
-**Proposal, not DDL.** Read [product boundaries](../product-architecture.md) for intent, [data model](../data-model.md) and [generated schema](../schema.md) for today, and [ADR-0187](../adr/0187-a-private-garden-with-reusable-public-work.md) for the ownership alternatives. Names below describe candidate relations, not new APIs or a mandate to create every table. Keep the existing `profile` term for a paper in SQL examples.
+**Proposal, not DDL.** Read [product](../product.md) for intent, and [data model](../data-model.md) and [generated schema](../schema.md) for today. Names below describe candidate relations, not new APIs or a mandate to create every table. Keep the existing `profile` term for a paper in SQL examples.
 
-For physical choices, alternatives and an executable integrity check, see [PostgreSQL architecture](../postgres-architecture.md). For a repository change, [choose one implementation slice](../postgres-implementation-brief.md#choose-the-slice).
+For physical choices, alternatives and an executable integrity check, see [PostgreSQL architecture](../postgres-architecture.md). For a repository change, [choose one implementation slice](postgres-implementation-brief-2026-12.md#choose-the-slice).
 
 ## Start with the return trip
 

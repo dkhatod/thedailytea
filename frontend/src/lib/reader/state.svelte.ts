@@ -5,7 +5,7 @@
  * the geometry that read it. The layers above are a DAG: `commands/*` mutate
  * this, `input.ts` calls the commands, and `Reader.svelte` renders it. Nothing
  * here imports a command or an input handler, so the model can be built and
- * tested on its own (docs/reader-rebuild-design.md).
+ * tested on its own (docs/reader.md).
  */
 import { frameForWidth, planUrlForFrame, PRINT_FRAME_ID } from '../layout/frames';
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';

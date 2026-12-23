@@ -15642,7 +15642,7 @@
           "unverified"
         ],
         "title": "SectionHeldBack",
-        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/adr/0070), so it answers\nthe question the fill line asks beside it."
+        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/composition-engine-decisions.md), so it answers\nthe question the fill line asks beside it."
       },
       "SetTagsRequest": {
         "properties": {

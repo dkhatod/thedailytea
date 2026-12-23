@@ -1,6 +1,6 @@
 """The art judge: the paper's own law, measured on the plan the reader draws.
 
-`docs/art-direction.md` is the law and `curated-edition-design.md` §13 is the bar. The law
+`docs/art-direction.md` is the law and `docs/art-direction.md` §13 is the bar. The law
 names eleven checks; each is one module here, in the law's own order. The page kit's own
 invariant — nothing prints outside the page — is the twelfth, and D40 keeps it report-only
 until the page-shapes fit law lands:

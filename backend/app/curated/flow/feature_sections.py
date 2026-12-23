@@ -399,8 +399,8 @@ def _stream_of(
     prints none: the length over its still already names the time (plan §8.0).
 
     `pairing=False` is a main: the pairing block is another item's words, and a main's page
-    takes none (curated-edition-design §13). Its items return to the rundown instead, where
-    they print as rows, so the block is not lost and never shares the piece's page.
+    takes none (docs/composition-engine-decisions.md). Its items return to the rundown instead,
+    where they print as rows, so the block is not lost and never shares the piece's page.
     """
     style = state.style
     items: list[Item] = []

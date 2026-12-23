@@ -1,4 +1,4 @@
-"""The `[auth]` table of a manifest (docs/adr/0118).
+"""The `[auth]` table of a manifest (docs/plugins.md).
 
 One job: name the outside account a plugin asks the host to sign it in with.
 The parser owns the rest of the manifest; this validator returns one typed
@@ -12,7 +12,7 @@ from typing import Any
 
 from app.plugins.errors import ManifestError
 
-# Outside accounts a plugin may ask the host for a token from (docs/adr/0118).
+# Outside accounts a plugin may ask the host for a token from (docs/plugins.md).
 _VALID_AUTH_PROVIDERS = ("spotify",)
 
 

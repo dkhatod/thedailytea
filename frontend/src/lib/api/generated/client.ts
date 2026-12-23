@@ -3423,7 +3423,7 @@ export interface components {
          *
          *     `source` is the profile's alias (stable across a rename, and unique per
          *     paper); `name` is what the reader sees. The count is scoped to this section:
-         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
+         *     its feed, its window and the paper's seen set (docs/composition-engine-decisions.md), so it answers
          *     the question the fill line asks beside it.
          */
         SectionHeldBack: {

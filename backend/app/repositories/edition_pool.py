@@ -33,10 +33,9 @@ class PoolRead:
     """The pool, and what the paywall gate refused on the way in.
 
     `candidates` is the **printable** supply: an item whose stored body is not
-    the whole post is not in it (docs/adr/0070). The gate lives here rather than
-    in a selection step because four passes read the pool independently
-    (`select`, the archive fill, the hand-back, the sketch), and one of them
-    forgetting the rule would print half a story.
+    the whole post is not in it (docs/composition-engine-decisions.md). The gate lives here,
+    not in a selection step: four passes read the pool independently (`select`, the archive
+    fill, the hand-back, the sketch), and one forgetting the rule would print half a story.
 
     `refused` is what the gate turned away, kept for their **counts** only:
     selection scopes them to a section (its feed, its window, the seen set), so
