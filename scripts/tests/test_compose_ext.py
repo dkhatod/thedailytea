@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,12 @@ import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
+from app.curated.contracts.style import Style  # noqa: E402
+from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
+from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
+from app.curated.styles import load_style  # noqa: E402
+from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
 
 ESSAYS = PACKS / "essays"
 EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
@@ -36,6 +42,22 @@ def _rewrite(path: Path, mutate) -> None:
     document = json.loads(path.read_text())
     mutate(document)
     path.write_text(json.dumps(document, indent=2) + "\n")
+
+
+def _stored_a4(style: Style) -> str:
+    facts = fixture_facts()
+    edition = Edition(
+        edition_id="preview-witness",
+        date=date(2026, 12, 1),
+        pool=list(facts.values()),
+        reader_name="Preview",
+        facts_version="fixture-1",
+        preset=PRESETS["Weekend"],
+        source_desks={},
+    )
+    editorial = edit(edition, cut_rule=style.body_cut, style=style)
+    plans = compose_plans(style=style, editorial=editorial, facts=facts, frames=("a4",))
+    return json.dumps(stored_plans(plans)["a4"], sort_keys=True)
 
 
 def test_list_names_pack_example_docs_owner_version_and_schema() -> None:
@@ -232,3 +254,41 @@ def test_preview_essays_composes_a4_and_phone_with_measured_space_and_reasons() 
         assert row["reasons"]
         assert row["critic"] is not None
     assert result["timings"]["compose"] > 0
+
+
+def test_new_scaffold_checks_and_previews_its_own_desk_pages(tmp_path: Path) -> None:
+    target = compose_ext_core.scaffold(
+        "desk", "witness_desk", directory=tmp_path, name="Witness Desk", owner="Edition/Compiler"
+    )
+    findings, style = compose_ext_core.check_pack(target, root=REPO)
+    assert findings == []
+    assert style is not None
+    result = compose_ext.preview(target)
+    for frame in ("a4", "phone"):
+        row = result["frames"][frame]
+        assert row["pages"] > 0
+        assert len(row["desks"].get("witness_desk", [])) >= 1
+    assert _stored_a4(style) != _stored_a4(load_style())
+    example = compose_ext.preview(EXAMPLE)
+    for frame in ("a4", "phone"):
+        assert len(example["frames"][frame]["desks"].get("recipe_desk", [])) >= 1
+
+
+def test_preview_shows_no_pages_when_a_desk_claim_matches_no_fixture_fact(
+    tmp_path: Path,
+) -> None:
+    target = compose_ext_core.scaffold(
+        "desk", "quiet_desk", directory=tmp_path, name="Quiet Desk", owner="Edition/Compiler"
+    )
+
+    def ghost(document: dict) -> None:
+        row = document["desks"][0]
+        row.pop("length_min_minutes", None)
+        row["claim"] = [{"path": "facts.source_plugin", "op": "eq", "value": "quiet_desk"}]
+
+    _rewrite(target / "desks.json", ghost)
+    findings, _style = compose_ext_core.check_pack(target, root=REPO)
+    assert findings == []
+    result = compose_ext.preview(target)
+    for row in result["frames"].values():
+        assert "quiet_desk" not in row["desks"]

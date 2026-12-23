@@ -23,7 +23,8 @@ from app.curated.editor import PRESETS, Edition, edit
 from app.curated.probes.fixture_inputs import fixture_facts
 from app.curated.style_packs import PACKS, pack_style
 from app.curated.styles import load_style
-from app.services.curated_compose import compose_plans, frozen_style, stored_plans
+from app.services.curated_compose import compose_plans, stored_plans
+from app.services.curated_frozen import frozen_style
 
 ESSAYS = PACKS / "essays"
 

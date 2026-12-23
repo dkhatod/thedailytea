@@ -122,7 +122,7 @@ def render_recipe(
         raise ExtError("bad_owner", f"owner {owner!r} is not printable single-line text", 1)
     if not recipe_dir.is_dir():
         raise ExtError("missing_recipe", f"recipe folder {recipe_dir} is missing", 2)
-    sentence = f"{title} prints the articles this paper gives room to."
+    sentence = f"{title} prints the long articles this paper gives room to."
     rendered: dict[str, str] = {}
     for source in sorted(recipe_dir.glob("*.tmpl")):
         target = source.name.removesuffix(".tmpl")

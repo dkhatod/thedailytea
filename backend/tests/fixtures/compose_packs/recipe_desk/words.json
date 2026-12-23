@@ -1,6 +1,6 @@
 {
   "schema_version": "14",
   "labels": {
-    "desk.how.recipe_desk": "Recipe Desk prints the articles this paper gives room to."
+    "desk.how.recipe_desk": "Recipe Desk prints the long articles this paper gives room to."
   }
 }

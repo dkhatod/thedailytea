@@ -13,9 +13,6 @@ from functools import cache
 from typing import Any
 
 from ..contracts.style import Style
-from ..style_packs import STYLE_PARTS as STYLE_PARTS
-from ..style_packs import STYLES as STYLES
-from ..style_packs import merge_fragment as merge_fragment
 from ..style_packs import resolve_document
 
 

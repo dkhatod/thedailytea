@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
+from app.curated import style_packs, styles
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import ItemFacts
@@ -10,7 +11,6 @@ from app.curated.editor.edition_plan import make_plan
 from app.curated.editor.types import Edition
 from app.curated.flow.book import compose
 from app.curated.flow.lead_section import compose_lead
-from app.curated.styles import load_style, merge_fragment
 from app.services.composer_record import ComposerBindingError, check_binding
 from tests.curated_fixture import load_editions, load_facts
 
@@ -31,7 +31,7 @@ def test_v1_facts_cannot_claim_source_chrome():
 
 def test_style_fragment_version_conflict_is_not_overwritten():
     with pytest.raises(ValueError, match="schema_version"):
-        merge_fragment({"schema_version": "1"}, "blocks", {"schema_version": "3"})
+        style_packs.merge_fragment({"schema_version": "1"}, "blocks", {"schema_version": "3"})
 
 
 def test_editor_rejects_v1_pool_without_interpreting_facts_version():
@@ -42,7 +42,7 @@ def test_editor_rejects_v1_pool_without_interpreting_facts_version():
 
 
 def test_flow_rejects_each_v1_input_before_drawing():
-    style, plan, facts = load_style(), load_editions()[0], load_facts()
+    style, plan, facts = styles.load_style(), load_editions()[0], load_facts()
     item_id = next(iter(facts))
     for s, p, f in [
         (version(style, "1"), plan, facts),
@@ -54,7 +54,7 @@ def test_flow_rejects_each_v1_input_before_drawing():
 
 
 def test_lead_only_composition_rejects_each_v1_input():
-    style, plan, facts = load_style(), load_editions()[0], load_facts()
+    style, plan, facts = styles.load_style(), load_editions()[0], load_facts()
     item_id = next(iter(facts))
     for s, p, f in [
         (version(style, "1"), plan, facts),
