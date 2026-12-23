@@ -25,7 +25,6 @@ from app.curated.contracts.facts import (
 )
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, History
 from app.curated.editor import make_plan as _make_plan
-from tests.curated_picture_fixtures import drawn_picture as drawn_picture
 
 DAY = date(2026, 11, 15)
 WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)

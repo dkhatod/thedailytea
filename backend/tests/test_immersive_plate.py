@@ -105,8 +105,8 @@ def test_book_draws_an_explicit_plate_candidate() -> None:
     from app.curated.contracts.facts import BodyBlock
     from app.curated.flow import book
     from app.curated.flow.choices import Candidate
-    from tests.curated_editor_fixtures import drawn_picture
     from tests.curated_fixture import EDITIONS, load_editions
+    from tests.curated_picture_fixtures import drawn_picture
     from tests.test_curated_scale import facts as fixture_facts
     from tests.test_curated_scale import frame, style
 
