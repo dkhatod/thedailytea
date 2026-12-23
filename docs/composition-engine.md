@@ -40,7 +40,7 @@ The stored `PagePlan` is the judge's record. The reader draws the projected wire
 
 - **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
 - **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
-- **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change: the 38-table `0001_baseline` and `backend/app/models/` catalog are unchanged.
+- **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change in this path; the baseline and catalog follow [data model](data-model.md) and [schema](schema.md).
 
 ## Time and the press clock
 

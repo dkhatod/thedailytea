@@ -1,6 +1,6 @@
 # Database schema
 
-The concrete PostgreSQL catalog for the clean 38-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
+The concrete PostgreSQL catalog for the clean 39-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
@@ -8,7 +8,7 @@ The schema depends on PostgreSQL: `FOR UPDATE SKIP LOCKED` for the job queue, `R
 
 ## 2. ER overview
 
-The generated DDL in section 3 is the table catalog; there is no hand-maintained diagram. Core relations: `users` own `papers`, `sources` and `paper_sources`; `sources` yield `items` and `item_versions`; `papers` produce immutable `editions` with `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire` and publication evidence; reading tables keep highlights, reads, notes and kept material. [Data model](data-model.md) owns the entity map and invariants.
+The generated DDL in section 3 is the table catalog; there is no hand-maintained diagram. Core relations: `users` own `papers`, `sources` and `paper_sources`; `sources` yield `items` and `item_versions`; `papers` produce immutable `editions` with `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire` and publication evidence; `jobs`/`job_requests` hold the queue and its 24-hour replay baseline; reading tables keep highlights, reads, notes and kept material. [Data model](data-model.md) owns the entity map and invariants.
 
 <!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->
 
@@ -610,8 +610,9 @@ CREATE INDEX qualification_matches_user_id_idx ON qualification_matches USING bt
 
 ### 3.5 Platform and plugins
 
-Instance-level rows: the job queue, worker heartbeat, instance settings
-and encrypted secrets, and the installed plugin inventory.
+Instance-level rows: the job queue and its idempotent replay baseline,
+worker heartbeat, instance settings and encrypted secrets, and the installed
+plugin inventory.
 
 ``` sql
 CREATE TABLE plugins (
@@ -637,7 +638,7 @@ CREATE TABLE jobs (
     max_attempts INT DEFAULT 5 NOT NULL,
     locked_by TEXT,
     locked_at TIMESTAMPTZ,
-    last_error TEXT,
+    error JSONB,
     dedupe_key TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
@@ -645,6 +646,8 @@ CREATE TABLE jobs (
     result JSONB,
     PRIMARY KEY (id),
     CHECK ((attempts >= 0)),
+    CHECK (((error IS NULL) OR ((jsonb_typeof(error) = 'object'::text) AND (error ? 'code'::text) AND (error ? 'category'::text) AND (error ? 'retryable'::text)))),
+    UNIQUE (id, user_id),
     CHECK ((kind <> ''::text)),
     CHECK ((max_attempts >= 1)),
     CHECK ((jsonb_typeof(payload) = 'object'::text)),
@@ -654,6 +657,31 @@ CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs USING btree (dedupe_key) WHERE
 CREATE INDEX jobs_pending_run_at_idx ON jobs USING btree (run_at, id) WHERE (state = 'pending'::text);
 CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state = 'running'::text);
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
+```
+
+``` sql
+CREATE TABLE job_requests (
+    user_id UUID NOT NULL,
+    verb TEXT NOT NULL,
+    resource_id UUID NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_digest TEXT NOT NULL,
+    response_status SMALLINT NOT NULL,
+    response JSONB NOT NULL,
+    job_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (user_id, verb, resource_id, idempotency_key),
+    CHECK ((expires_at > created_at)),
+    CHECK (((char_length(idempotency_key) >= 1) AND (char_length(idempotency_key) <= 128))),
+    CHECK ((request_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((jsonb_typeof(response) = 'object'::text)),
+    CHECK (((response_status >= 200) AND (response_status <= 299))),
+    CHECK ((verb <> ''::text))
+);
+ALTER TABLE job_requests ADD CONSTRAINT job_requests_user_id_job_id_fkey
+  FOREIGN KEY (user_id, job_id) REFERENCES jobs(user_id, id) ON DELETE CASCADE;
+CREATE INDEX job_requests_user_job_idx ON job_requests USING btree (user_id, job_id);
 ```
 
 ``` sql
@@ -854,7 +882,7 @@ Require `up to date`; an unreachable database is not a match. [Migrations](migra
 ## 5. Extension rules
 
 - Prefer the smallest new side table or column; do not add speculative tables. Composition owns no tables and no network.
-- Every user-scoped table carries `user_id` and composite ownership foreign keys. The only instance-scoped allowlist is `auth_throttle`, `plugins`, `worker_heartbeat`, `instance_settings`, `instance_secrets`, and the non-FK `jobs.user_id` actor pointer.
+- Every user-scoped table carries `user_id` and composite ownership foreign keys; ownership allowlists are owned by [data model](data-model.md) §8.
 - Never `UPDATE` a row in `editions`, `item_versions`, `edition_items`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, `qualifications` or `qualification_matches`; `edition_cuts`, `item_versions` and `qualifications` permit only the documented null-pointer transition.
 - **Every persisted JSON or derived value carries its version.** `schedule` has a generated `schedule_schema`; `canonical_url` and `content_hash` carry a `*_version`; editions carry `plan_schema_version` and `renderer_version`.
 - **Retention is policy plus constraints.** Every table that pins `item_versions` is in `app.core.retention.RETENTION_REGISTRY`, enforced by tests; see [extension seams](extension-seams.md).
