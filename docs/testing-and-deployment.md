@@ -1,6 +1,6 @@
 ---
 governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
-verified: 2026-12-22
+verified: 2026-12-23
 ---
 
 # Testing, deployment, observability
@@ -21,6 +21,7 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file,
   absent table, or invalid TOML. Other harness settings remain in `harness/harness.toml`.
 
+- **Test memory bands: light vs heavy.** Light review selection is `uv run pytest <selected> -m "not slow and not heavy"` under `scripts/memguard.sh <cap> <timeout>`. Price it first with `make cost CMD='pytest <selected>' ARGS='--cap <MB>'`: committed per-file peaks live in `scripts/memory_baseline.jsonl`, a newer local row in `.cache/tdt-visibility/memory.jsonl` (`make cost ... ARGS=--record`) wins, and an unmeasured file stays unknown. Peaks accumulate across files in one process (a 13-file light selection was killed at 1 016 MB under a 900 MB cap), so split when the bound exceeds the cap and never quote the sum as a peak. Tests marked `heavy` — `backend/tests/test_picture_slice.py` (1 332 MB measured after subject inference was serialized in `core/subject_inference.py`, down from a 1 913 MB kill at a 1 200 MB cap), `backend/tests/test_subject_mask_model.py` (910 MB), `backend/tests/test_picture_poster_facts.py` (988 MB) and `backend/tests/test_picture_poster_facts_model.py` (911 MB), and slow `backend/tests/test_curated_every_item_once.py` (a mixed 5-file run hit 2 830 MB and timed out at 300 s; isolated peak not recorded) — run one file at a time under a cap at or above their recorded peak. Acquire `tools/heavy_lock.py` only when starting a heavy run and release it at exit; light tests do not take it and must not wait behind a heavy queue.
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
   a service container. Locally, use the compose Postgres with a separate test
