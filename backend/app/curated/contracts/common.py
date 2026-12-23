@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-#: The contract version for all four contracts; a shape change raises it and touches the ADR.
+# why: a model shape change raises the contract version · owner, 23 December 2026
 SCHEMA_VERSION = "14"
 type SchemaVersion = Literal[
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"
