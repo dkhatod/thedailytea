@@ -3859,7 +3859,8 @@
         "tests": [
           "scripts/tests/test_check_sizes_write_tree.py",
           "scripts/tests/test_land_precheck.py",
-          "scripts/tests/test_size_pins.py"
+          "scripts/tests/test_size_pins.py",
+          "scripts/tests/test_size_pins_conflict.py"
         ],
         "docs": [],
         "ci": []
@@ -3868,9 +3869,9 @@
       "test": "scripts/tests/test_size_pins.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_size_pins.py"
+        "via": "import from scripts/tests/test_size_pins_conflict.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-22"
     },
     "skip_guard": {
       "role": "library",
