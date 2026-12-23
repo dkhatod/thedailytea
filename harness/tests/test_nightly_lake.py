@@ -28,7 +28,7 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     # previous lake in parallel (job-level concurrency overrides the
     # workflow-level cancel-in-progress for this job only).
     assert "concurrency:" in section
-    assert "group: nightly-lake-${{ github.ref }}" in section
+    assert "group: nightly-lake-${{ github.event.inputs.ref || github.ref }}" in section
     assert "cancel-in-progress: false" in section
     # Job permissions: actions:read to find/download the previous lake.
     # contents:read rides along because listing any scope nils the rest,

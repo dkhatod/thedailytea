@@ -5,7 +5,7 @@ verified: 2026-12-23
 
 # Tooling and checks
 
-Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line. On a push the land-check base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`. CI nightly runs the full proof on `main`; `make verify-full` is its local equivalent, not a PR prerequisite, and a nightly failure is a report rather than a merge gate.
+Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line. On a push the landing floor base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`. CI nightly runs the full proof on the default branch (`main`); scheduled workflows run the default-branch commit, so they do not cover `revamp/backend-revamp` unless dispatched explicitly. Dispatch it on the revamp ref: `gh workflow run nightly.yml --ref revamp/backend-revamp -f ref=revamp/backend-revamp`. `make verify-full` is its local equivalent, not a PR prerequisite, and a nightly failure is a report rather than a merge gate.
 
 CI runs the `verify` workflow once per lane pull request; lane pushes do not trigger a second run, while pushes to `main` and `land/**` and manual `workflow_dispatch` still run it. Concurrency keys on event and ref, so a new commit supersedes only that pull request's older run. The `static` job owns the whole-tree vulture at 100% confidence and the PII scrub. Doc citations and the other doc sweeps run inside `verify-changed`'s static stage; `make verify-static`'s remaining whole-tree checks (`make reachable ARGS=--check`, `make check-perf`) stay local-only.
 
@@ -24,8 +24,7 @@ Day names in `page_png.py`, `reel.py`, `loop.py` and `refetch_predating.py` go t
 | Command | Use |
 |---|---|
 | `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps and diff-owned tests; fast-suite fallback when selection cannot attribute. The run and `ARGS=--plan` print selected/skipped changed-path obligation witnesses; obligation modules stay internal to this gate and the lake. |
-| `make land-check [BASE=<sha>]` | Full CI-parity pre-PR/pre-push floor (owner-tests plus the other floor stages). |
-| `make prepush [BASE=<sha>]` | Local pre-push parity gate: `git diff --check`, documented examples, then the land-check floor without the private-corpus stage; one line per stage, exit 0 green / 1 red / 2 NOT MEASURED with red outranking NOT MEASURED. |
+| `make prepush [BASE=<sha>]` | The one local pre-push route: `git diff --check`, documented examples, then the CI landing floor without the private-corpus stage; pins are checked read-only (`rederive.py --check`) so the tree is never rewritten; one line per stage, exit 0 green / 1 red / 2 NOT MEASURED with red outranking NOT MEASURED. Prints `not reproduced locally` for CI work (static, frontend, e2e, security, docker-boot, env-matrix and backend CI-only steps); `ARGS=--dry-run` audits nightly/verify triggers and prints the CI jobs and aggregator note. |
 | `make tests FILES="<path> [<path>]" WHY="<reason>"` | One pytest selection, recorded in the [test-visibility lake](testing-visibility.md). |
 | `make verdict BASE=<sha>` | Merge gate from the lake: every touched module has an executed owner test at this sha and no new red. |
 | `make verify-static-delta BASE=<sha>` | Fails only on static failures this tree introduces. |

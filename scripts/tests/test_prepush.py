@@ -98,8 +98,10 @@ def test_dry_run_resolves_base_and_lists_stages_without_running_checks(
             assert "corpus-quality · skipped" in out, out
         else:
             assert stage in out, out
-    assert "scripts/rederive.py" in out and "git diff --check" in out, out
+    assert "scripts/rederive.py --check" in out and "git diff --check" in out, out
     assert "scripts/check_examples.py --no-run" in out, out
+    assert "not reproduced locally" in out, out
+    assert "gh workflow run nightly.yml --ref revamp/backend-revamp" in out, out
     assert not called, "dry-run must not call the floor"
     assert not any("check_examples" in " ".join(call) for call in run.calls), run.calls
 
@@ -192,7 +194,17 @@ def test_default_floor_is_land_check_without_the_slow_corpus_stage(
     assert prepush.main(["--base", BASE], run=run) == 0
     assert seen and seen[0][0][0] == BASE, seen
     assert seen[0][1].get("include_corpus") is False, seen
+    assert callable(seen[0][1].get("run")), seen
     assert "prepush: green" in capsys.readouterr().out
+
+
+def test_read_only_run_converts_only_the_rederive_pin_call_to_check() -> None:
+    run = FakeRun()
+    wrapped = prepush.read_only_run(run)
+    wrapped((sys.executable, "scripts/rederive.py"), cwd=REPO, timeout=600)
+    assert run.calls[-1] == (sys.executable, "scripts/rederive.py", "--check"), run.calls
+    wrapped(("git", "diff", "--name-only", BASE), cwd=REPO, timeout=60)
+    assert run.calls[-1] == ("git", "diff", "--name-only", BASE), run.calls
 
 
 @pytest.mark.parametrize("git_code", [1, 2])
@@ -286,6 +298,145 @@ def test_real_git_diff_check_red_fails_prepush_nonzero_non_two(
     assert "whitespace/EOF red" in out and "git exit 2" in out, out
     assert needle in out, out
     assert "prepush: red — 1 stage(s) red (diff-check)" in out, out
+
+
+NIGHTLY_FIXTURE = """name: nightly
+on:
+  schedule:
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: explicit ref
+        default: ""
+        type: string
+concurrency:
+  group: nightly-${{ github.event.inputs.ref || github.ref }}
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+  coverage:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: nightly-lake-${{ github.event.inputs.ref || github.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+  slow-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+  drills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+  schemathesis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+"""
+
+VERIFY_FIXTURE = """name: verify
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, "land/**"]
+concurrency:
+  group: verify-${{ github.event_name }}-${{ github.ref }}
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+  static:
+    runs-on: ubuntu-latest
+    steps: []
+  frontend:
+    runs-on: ubuntu-latest
+    steps: []
+  e2e:
+    runs-on: ubuntu-latest
+    steps: []
+  security:
+    runs-on: ubuntu-latest
+    steps: []
+  docker-boot:
+    runs-on: ubuntu-latest
+    steps: []
+  env-matrix:
+    runs-on: ubuntu-latest
+    steps: []
+  land-suite:
+    runs-on: ubuntu-latest
+    steps: []
+"""
+
+
+def _workflows(tmp_path: Path, nightly: str, verify: str) -> Path:
+    folder = tmp_path / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    (folder / "nightly.yml").write_text(nightly, encoding="utf-8")
+    (folder / "verify.yml").write_text(verify, encoding="utf-8")
+    return tmp_path
+
+
+def test_workflow_audit_accepts_explicit_revamp_dispatch_and_no_duplicate_triggers(
+    tmp_path: Path,
+) -> None:
+    root = _workflows(tmp_path, NIGHTLY_FIXTURE, VERIFY_FIXTURE)
+    code, lines = prepush.audit_workflows(root)
+    assert code == 0, lines
+    text = "\n".join(lines)
+    assert "workflow_dispatch" in text and "ref" in text
+    assert "gh workflow run nightly.yml --ref revamp/backend-revamp" in text
+    assert "lane push absent" in text
+
+
+def test_workflow_audit_flags_duplicate_lane_push_and_missing_dispatch_ref(tmp_path: Path) -> None:
+    nightly = NIGHTLY_FIXTURE.replace('default: ""', "default: main")
+    verify = VERIFY_FIXTURE.replace('branches: [main, "land/**"]', 'branches: [main, "lane/**"]')
+    root = _workflows(tmp_path, nightly, verify)
+    code, lines = prepush.audit_workflows(root)
+    assert code == prepush.RED, lines
+    text = "\n".join(lines)
+    assert "lane/**" in text
+    assert "ref input" in text
+
+
+def test_dry_run_fails_on_workflow_audit_finding(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _workflows(
+        tmp_path,
+        NIGHTLY_FIXTURE.replace(
+            "ref: ${{ github.event.inputs.ref || github.sha }}", "ref: ${{ github.sha }}"
+        ),
+        VERIFY_FIXTURE,
+    )
+    called: list[object] = []
+    code = prepush.main(
+        ["--base", BASE, "--dry-run"],
+        root=root,
+        run=FakeRun(),
+        floor=lambda *a, **k: called.append(a) or 0,
+    )
+    assert code == prepush.RED
+    assert not called
+    assert "FINDING" in capsys.readouterr().out
 
 
 def test_verify_changed_whole_suite_fallback_exports_no_fail_fast(

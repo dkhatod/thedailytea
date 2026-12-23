@@ -37,10 +37,16 @@ on:
   # The useful second half of a schedule: a red nightly can be re-run after the
   # fix instead of waiting a day.
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Ref to check; empty uses the dispatched ref. Use revamp/backend-revamp for an explicit revamp comparison."
+        required: false
+        default: ""
+        type: string
 
 # A re-run supersedes an older one on the same ref.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.inputs.ref || github.ref }}
   cancel-in-progress: true
 
 # Nothing here writes except the Monday lake GC job, whose
@@ -59,6 +65,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
@@ -90,6 +97,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
@@ -131,7 +139,7 @@ jobs:
     # of cancelling means a queued run merges from the chain head its
     # predecessor just uploaded -- never from the same prev in parallel.
     concurrency:
-      group: nightly-lake-${{ github.ref }}
+      group: nightly-lake-${{ github.event.inputs.ref || github.ref }}
       cancel-in-progress: false
     # actions:read finds/downloads the previous lake. contents:read
     # rides along because listing a scope nils every unlisted one and
@@ -176,6 +184,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -281,7 +290,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          REF_NAME: ${{ github.ref_name }}
+          REF_NAME: ${{ github.event.inputs.ref || github.ref_name }}
         run: |
           runs_json=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?status=completed&per_page=10")
           run_ids=$(printf '%s' "$runs_json" | jq -r --argjson current_id "$RUN_ID" --arg branch "$REF_NAME" '.workflow_runs[] | select(.id != $current_id) | select(.head_branch == $branch) | .id')
@@ -597,6 +606,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -668,6 +678,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -752,6 +763,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -804,6 +816,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -848,6 +861,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
           # Full history: `make selftest` runs the git-history instruments (impact-base, life,
           # parameter-proofs, escapes) whose answers read commits a default shallow checkout does not
           # have (nightly 49819398551). verify.yml's backend job asks for the same for its seam.
@@ -928,6 +942,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -981,6 +996,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
