@@ -19,6 +19,9 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
   a service container. Locally, use the compose Postgres with a separate test
   database, or testcontainers.
+- **Tests never spend the machine's matte models.** The autouse isolation clears ambient
+  `MATTE_*` variables, points `MATTE_MODEL_DIR` at an empty directory and restores the product
+  tools file; a test that needs a model states its own fake or path.
 - **A test body has to be able to fail.** `backend/tests/assertions.py` names
   the forms that count — an `assert` statement, `pytest.raises`, `pytest.warns`,
   `pytest.fail`, a call to an `assert_*` helper — and holds the frozen census of

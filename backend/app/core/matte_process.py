@@ -22,9 +22,12 @@ import signal
 import struct
 import subprocess
 import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+import psutil
 
 from app.core.matte import MatteRow
 from app.core.matte_image import Matte
@@ -37,6 +40,12 @@ LENGTH = struct.Struct(">Q")
 
 #: How long a killed child is given to be reaped before the parent gives up on `communicate`.
 REAP_S = 5.0
+
+#: Extra resident headroom over the row's stated peak before the watcher kills the child.
+WORKER_HEADROOM_MB = 3072
+
+#: How often the parent samples the child's resident memory while it runs.
+MEMORY_POLL_S = 0.05
 
 
 def backend_root() -> Path:
@@ -157,6 +166,29 @@ def _timeout(timeout_s: float | None) -> float:
     return float(matte.tools().max_seconds)
 
 
+def _watch_memory(
+    proc: subprocess.Popen[bytes],
+    limit_mb: float,
+    exceeded: threading.Event,
+    stop: threading.Event,
+) -> None:
+    try:
+        child = psutil.Process(proc.pid)
+    except psutil.Error:
+        return
+    cap = limit_mb * 1024 * 1024
+    while not stop.is_set():
+        try:
+            if child.memory_info().rss > cap:
+                exceeded.set()
+                with contextlib.suppress(OSError, ProcessLookupError, PermissionError):
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                return
+        except psutil.Error:
+            return
+        stop.wait(MEMORY_POLL_S)
+
+
 def _kill(proc: subprocess.Popen[bytes]) -> None:
     """Kill the child's whole process group (it is its own session) and reap it: no orphan."""
     try:
@@ -174,10 +206,15 @@ def _kill(proc: subprocess.Popen[bytes]) -> None:
 
 
 def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
-    """One picture cut in a child process, or `None` when the child refuses, fails or times out."""
+    """One picture cut in a child process, or `None` when the child refuses, fails or times out.
+
+    The child's resident memory is watched and its process group killed past the row's stated
+    peak plus `WORKER_HEADROOM_MB`.
+    """
     request = json.dumps({"row": row_payload(row), "body_len": len(body)}).encode()
     payload = LENGTH.pack(len(request)) + request + body
     limit = _timeout(timeout_s)
+    cap = float(max(1, row.peak_mb + WORKER_HEADROOM_MB))
     proc = subprocess.Popen(
         [sys.executable, "-m", "app.core.matte_worker"],
         stdin=subprocess.PIPE,
@@ -186,6 +223,12 @@ def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte 
         env=child_env(),
         start_new_session=True,
     )
+    exceeded = threading.Event()
+    stop = threading.Event()
+    watcher = threading.Thread(
+        target=_watch_memory, args=(proc, cap, exceeded, stop), daemon=True
+    )
+    watcher.start()
     try:
         out, _ = proc.communicate(payload, timeout=limit)
     except subprocess.TimeoutExpired:
@@ -195,6 +238,13 @@ def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte 
     except BaseException:
         _kill(proc)
         raise
+    finally:
+        stop.set()
+        watcher.join(timeout=REAP_S)
+    if exceeded.is_set():
+        _kill(proc)
+        logger.warning("matte child exceeded %.0f MB pid=%s", cap, proc.pid)
+        return None
     if proc.returncode != 0 or len(out) < LENGTH.size:
         logger.warning("matte child failed rc=%s pid=%s", proc.returncode, proc.pid)
         return None

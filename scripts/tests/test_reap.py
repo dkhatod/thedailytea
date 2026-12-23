@@ -159,6 +159,48 @@ def test_a_process_under_a_live_claim_is_kept_even_when_its_parent_is_gone(
     assert [why for _got, why in report.kept] == ["live claim held by beta"]
 
 
+def test_an_orphaned_playwright_headless_browser_is_a_candidate(machine: Machine) -> None:
+    chromium = (
+        "/Users/x/Library/Caches/ms-playwright/chromium_headless_shell-1248/"
+        "chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-gpu --headless"
+        " --user-data-dir=/var/folders/x/T/playwright_chromiumdev_profile-abc"
+        " --remote-debugging-pipe"
+    )
+    helper = (
+        "/Users/x/Library/Caches/ms-playwright/chromium_headless_shell-1248/"
+        "chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process"
+        " --headless --no-sandbox"
+    )
+    machine["wire"]([row(606, ppid=1, command=chromium), row(607, ppid=1, command=helper)])
+    report = reap.candidates(ttl=90.0)
+    assert sorted(got.pid for got in report.candidates) == [606, 607]
+
+
+def test_the_users_own_chrome_is_never_a_browser_candidate(machine: Machine) -> None:
+    chrome = (
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        " --user-data-dir=/Users/x/Library/Application Support/Google/Chrome"
+    )
+    machine["wire"]([row(608, ppid=1, command=chrome)])
+    assert reap.candidates(ttl=90.0).candidates == []
+
+
+def test_a_browser_under_a_live_claim_is_kept(machine: Machine) -> None:
+    chromium = (
+        "/Users/x/Library/Caches/ms-playwright/chromium_headless_shell-1248/"
+        "chrome-headless-shell-mac-arm64/chrome-headless-shell --headless"
+        " --user-data-dir=/var/folders/x/T/playwright_chromiumdev_profile-abc"
+    )
+    machine["wire"](
+        [row(609, ppid=1, command=chromium)],
+        cwds={609: "/private/work/wt-beta2"},
+        live={"/private/work/wt-beta2": "beta"},
+    )
+    report = reap.candidates(ttl=90.0)
+    assert report.candidates == []
+    assert [why for _got, why in report.kept] == ["live claim held by beta"]
+
+
 def test_a_process_this_reaper_runs_inside_is_never_a_candidate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

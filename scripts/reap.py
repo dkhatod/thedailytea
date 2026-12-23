@@ -169,6 +169,15 @@ def is_runner(command: str) -> bool:
     return program.startswith(INTERPRETERS) and not program.endswith(".py")
 
 
+def is_browser(command: str) -> bool:
+    """Whether a command line is a headless browser Playwright launched, never the user's Chrome."""
+    if not command or "--headless" not in command:
+        return False
+    if "/ms-playwright/" in command:
+        return True
+    return "--user-data-dir=" in command and "playwright_" in command
+
+
 def processes() -> list[Row]:
     """Every process on this host, one `ps` table: pid, parent, age, RSS and the command line.
 
@@ -273,7 +282,9 @@ def candidates(*, ttl: float, quiet_min: float = QUIET_COMMIT_MIN) -> Report:
     report = Report()
     quiet: dict[str, float | None] = {}
     for row in table:
-        if row.pid <= 1 or row.pid in own or not is_runner(row.command):
+        if row.pid <= 1 or row.pid in own or not (
+            is_runner(row.command) or is_browser(row.command)
+        ):
             continue
         lane = ""
         row.cwd = cwd_of(row.pid)
