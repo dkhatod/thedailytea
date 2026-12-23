@@ -1524,7 +1524,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 232,
+   "consumers": 233,
    "lines": 9
   },
   {
