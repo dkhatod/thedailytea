@@ -141,8 +141,8 @@ def test_sync_engine_uses_the_direct_url_by_default() -> None:
         database_direct_url=DIRECT_URL,
     )
     engine = create_sync_engine_from_settings(settings)
-    assert "db.example.com" in str(engine.url)
-    assert "6543" not in str(engine.url)
+    assert engine.url.host == "db.example.com"
+    assert engine.url.port == 5432
     engine.dispose()
 
 
@@ -155,7 +155,7 @@ def test_sync_engine_is_not_async() -> None:
 def test_sync_engine_url_override_is_honoured() -> None:
     """Alembic passes its own URL; the override must win."""
     engine = create_sync_engine_from_settings(make_settings(), url=DIRECT_URL)
-    assert "db.example.com" in str(engine.url)
+    assert engine.url.host == "db.example.com"
     engine.dispose()
 
 
@@ -169,8 +169,8 @@ def test_supabase_shaped_urls_are_accepted() -> None:
     )
     pooled = create_async_engine_from_settings(settings)
     direct = create_sync_engine_from_settings(settings)
-    assert "6543" in str(pooled.url)
-    assert "6543" not in str(direct.url)
+    assert pooled.sync_engine.url.port == 6543
+    assert direct.url.port == 5432
     pooled.sync_engine.dispose()
     direct.dispose()
 
