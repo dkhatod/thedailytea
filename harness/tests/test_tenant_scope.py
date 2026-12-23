@@ -3,8 +3,8 @@
 Static cases are data rows: adding a repository fixture extends the witness without new test
 code. The slow Postgres witness runs only when TEST_DATABASE_URL names a disposable database
 at Alembic head; it proves the post-fix pair predicate, the scoped profile/number reads, the
-composite-FK rejection behind the payload-write manifest entry, and records the owner-gated
-same-user wrong-paper receipt gap as a strict xfail.
+composite-FK rejection behind the payload-write manifest entry, and the publication receipt
+paper binding (wrong paper refused, matching paper accepted).
 """
 
 from __future__ import annotations
@@ -431,15 +431,9 @@ async def test_postgres_scope_witness() -> None:
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "G5 owner-gated: publication_requests FKs prove user ownership, "
-        "not that the edition belongs to that paper"
-    ),
-)
 async def test_wrong_paper_publication_receipt_is_refused() -> None:
-    """Same-user wrong-paper receipt must be refused; today Postgres accepts it."""
+    """Postgres refuses a same-user wrong-paper receipt and accepts the matching paper."""
+    from sqlalchemy.exc import IntegrityError
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
     from app.repositories.edition_writes import EditionWriteRepo
@@ -450,18 +444,31 @@ async def test_wrong_paper_publication_receipt_is_refused() -> None:
             trans = await conn.begin()
             session = AsyncSession(bind=conn, expire_on_commit=False)
             seeded = await _seed(session)
-            accepted = True
-            try:
+            writes = EditionWriteRepo(session)
+            with pytest.raises(IntegrityError) as caught:
                 async with session.begin_nested():
-                    await EditionWriteRepo(session).record_publication(
+                    await writes.record_publication(
                         user_id=seeded["bob"],
                         profile_id=seeded["pb1"],
                         request_key="witness:wrong-paper",
                         edition_id=seeded["eb2"],
                     )
-            except Exception:
-                accepted = False
+            assert "publication_requests_edition_id_paper_id_user_fkey" in str(caught.value)
+            async with session.begin_nested():
+                await writes.record_publication(
+                    user_id=seeded["bob"],
+                    profile_id=seeded["pb1"],
+                    request_key="witness:same-paper",
+                    edition_id=seeded["eb1"],
+                )
+            assert (
+                await writes.find_publication(
+                    user_id=seeded["bob"],
+                    profile_id=seeded["pb1"],
+                    request_key="witness:same-paper",
+                )
+                == seeded["eb1"]
+            )
             await trans.rollback()
-            assert not accepted, "same-user wrong-paper receipt was accepted"
     finally:
         await engine.dispose()
