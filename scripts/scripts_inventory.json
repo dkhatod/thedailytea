@@ -180,8 +180,7 @@
         "scripts": [],
         "tests": [],
         "docs": [
-          "docs/README.md",
-          "docs/agent-context/README.md"
+          "docs/README.md"
         ],
         "ci": []
       },
@@ -1508,7 +1507,7 @@
       "test": null,
       "reached": {
         "state": "one-shot",
-        "via": "`backend/app/core/models/README.md:55` tells a human to run it"
+        "via": "`backend/app/core/models/README.md:59` tells a human to run it"
       }
     },
     "flake_hunt": {
@@ -1611,6 +1610,7 @@
         "tests": [],
         "docs": [
           "CONTRIBUTING.md",
+          "backend/app/models/CONTEXT.md",
           "backend/app/repositories/CONTEXT.md",
           "docs/archive/postgres-implementation-brief-2026-12.md",
           "docs/migrations.md",
@@ -4447,7 +4447,8 @@
           "scripts/tests/test_verdict_sources.py"
         ],
         "docs": [
-          "docs/testing-visibility.md"
+          "docs/testing-visibility.md",
+          "tools/CONTEXT.md"
         ],
         "ci": []
       },
@@ -4601,7 +4602,8 @@
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
-          "docs/tooling.md"
+          "docs/tooling.md",
+          "tools/CONTEXT.md"
         ],
         "ci": [
           ".github/workflows/verify.yml"
