@@ -15,10 +15,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-#: The contract version. One string for all four contracts at step 0; a change
-#: to a model's shape raises it and touches the ADR.
+#: The contract version for all four contracts; a shape change raises it and touches the ADR.
 SCHEMA_VERSION = "14"
-
 type SchemaVersion = Literal[
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"
 ]
