@@ -571,6 +571,7 @@ def test_top_level_script_tools_named_test_are_not_pytest_files() -> None:
         "scripts/test_taxonomy.py",
         "scripts/test_taxonomy_report.py",
         "scripts/test_value.py",
+        "tools/observe",
     ):
         assert not selector._is_test_file(tool), tool
     for test in (
