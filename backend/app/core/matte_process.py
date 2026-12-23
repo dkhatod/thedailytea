@@ -41,10 +41,8 @@ LENGTH = struct.Struct(">Q")
 #: How long a killed child is given to be reaped before the parent gives up on `communicate`.
 REAP_S = 5.0
 
-#: Extra resident headroom over the row's stated peak before the watcher kills the child.
 WORKER_HEADROOM_MB = 3072
 
-#: How often the parent samples the child's resident memory while it runs.
 MEMORY_POLL_S = 0.05
 
 
@@ -230,9 +228,7 @@ def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte 
     )
     exceeded = threading.Event()
     stop = threading.Event()
-    watcher = threading.Thread(
-        target=_watch_memory, args=(proc, cap, exceeded, stop), daemon=True
-    )
+    watcher = threading.Thread(target=_watch_memory, args=(proc, cap, exceeded, stop), daemon=True)
     watcher.start()
     try:
         out, _ = proc.communicate(payload, timeout=limit)

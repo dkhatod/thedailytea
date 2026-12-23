@@ -9,9 +9,7 @@ import pytest
 from app.core import matte, matte_process
 
 
-def test_a_test_does_not_see_the_machines_matte_models(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_a_test_does_not_see_the_machines_matte_models(tmp_path: Path, monkeypatch) -> None:
     ambient = tmp_path / "ambient-models"
     ambient.mkdir()
     row = matte.tools().rows[0]

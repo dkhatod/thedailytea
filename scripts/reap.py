@@ -282,8 +282,10 @@ def candidates(*, ttl: float, quiet_min: float = QUIET_COMMIT_MIN) -> Report:
     report = Report()
     quiet: dict[str, float | None] = {}
     for row in table:
-        if row.pid <= 1 or row.pid in own or not (
-            is_runner(row.command) or is_browser(row.command)
+        if (
+            row.pid <= 1
+            or row.pid in own
+            or not (is_runner(row.command) or is_browser(row.command))
         ):
             continue
         lane = ""

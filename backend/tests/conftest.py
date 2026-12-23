@@ -34,7 +34,7 @@ from tests.db_server import (
 from tests.fixtures_app import api, client, users
 from tests.fixtures_clock import pin_press_clock
 from tests.fixtures_db import cleanup, database, session
-from tests.fixtures_doubles import _isolate_matte_env, plugins, web
+from tests.fixtures_doubles import _isolate_matte_env, plugins, web  # noqa: F401
 from tests.fixtures_isolation import _isolate_from_local_env, _no_live_worker
 
 __all__ = [
