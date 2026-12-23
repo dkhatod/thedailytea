@@ -15,6 +15,8 @@ from app.platform.errors import install_error_handlers
 
 
 def _settings(**kw: object) -> Settings:
+    if kw.get("environment") == "production" and "allowed_origins" not in kw:
+        kw["allowed_origins"] = "https://tea.example.com"
     return Settings(
         database_url=PostgresDsn("postgresql+psycopg://u:p@localhost/x"),
         database_direct_url=PostgresDsn("postgresql+psycopg://u:p@localhost:5433/x"),
@@ -50,10 +52,14 @@ def _client(settings: Settings) -> httpx.AsyncClient:
         ({}, {"origin": "http://evil.example"}, 403),
         ({}, {"origin": "http://evil.example", "x-forwarded-host": "evil.example"}, 200),
         # Allow list, any environment.
-        ({"allowed_origins": "https://tea.example.com/"}, {}, 403),
-        ({"allowed_origins": "https://tea.example.com/"}, {"origin": "https://x.example"}, 403),
+        ({"environment": "development", "allowed_origins": "https://tea.example.com/"}, {}, 403),
         (
-            {"allowed_origins": "https://tea.example.com/"},
+            {"environment": "development", "allowed_origins": "https://tea.example.com/"},
+            {"origin": "https://x.example"},
+            403,
+        ),
+        (
+            {"environment": "development", "allowed_origins": "https://tea.example.com/"},
             {"origin": "https://tea.example.com"},
             200,
         ),

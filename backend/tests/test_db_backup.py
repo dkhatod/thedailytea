@@ -50,6 +50,7 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "database_url": DEV_URL,
         "secrets_key": KEY,
         "environment": "development",
+        "allowed_origins": "https://tea.example.com",
         "db_backup_dir": tmp_path / "backups",
         "db_backup_verify_after_dump": False,
     }

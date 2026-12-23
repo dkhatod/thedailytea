@@ -32,6 +32,7 @@ def make_settings(**overrides: Any) -> Settings:
         "database_url": DEV_URL,
         "secrets_key": KEY,
         "environment": "development",
+        "allowed_origins": "https://tea.example.com",
     }
     if overrides.get("environment") == "production":
         base["database_direct_url"] = "postgresql://dailytea:direct-pw@localhost:5433/dailytea"

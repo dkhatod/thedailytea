@@ -31,6 +31,7 @@ def make_settings(**overrides: Any) -> Settings:
 def aliased_values(root: Path) -> dict[str, Any]:
     """A non-default value for every alias-bearing field, under a test's own root."""
     return {
+        "api_host": "0.0.0.0",
         "corpus_dir": root / "corpus",
         "refetched_corpus": root / "refetched",
         "measured_corpus": root / "measured",

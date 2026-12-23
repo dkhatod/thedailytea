@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -29,6 +30,23 @@ from pydantic_core import PydanticUndefined
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 TABLE_HEADING = ("KEY", "DEFAULT", "TYPE", "WHAT IT CHANGES", "SOURCE")
+PROFILES = ("development", "test", "production")
+ENV_EXAMPLE = ROOT / ".env.example"
+ENV_KEY = re.compile(r"^([A-Z][A-Z0-9_]*)=")
+EXTERNAL_ENV_KEYS = frozenset(
+    {
+        "API_PORT",
+        "WEB_PORT",
+        "WEB_HOST",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_DB",
+        "POSTGRES_PORT",
+        "RUN_WORKER",
+        "TDT_VAULT_PATH",
+        "TDT_VAULT_HOST_PATH",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -93,14 +111,26 @@ def _description(field: Any) -> str | None:
     return None
 
 
-def rows_for(model: type) -> list[Row]:
+def _profile_default(key: str, profile: str | None) -> str | None:
+    if profile is None:
+        return None
+    if str(BACKEND) not in sys.path:
+        sys.path.insert(0, str(BACKEND))
+    from app.config_profiles import ConfigProfile, profile_default
+
+    value = profile_default(key, ConfigProfile(profile))
+    return None if value is None else str(value)
+
+
+def rows_for(model: type, profile: str | None = None) -> list[Row]:
     """One Row per `model_fields` entry, in declaration order."""
     rows: list[Row] = []
     for name, field in model.model_fields.items():
+        effective = _profile_default(name, profile)
         rows.append(
             Row(
                 key=name,
-                default=_default_label(field),
+                default=effective if effective is not None else _default_label(field),
                 type=_type_label(field.annotation),
                 description=_description(field),
                 source=_source(model, name),
@@ -163,15 +193,19 @@ def _env_names(key: str, field: Any) -> list[str]:
     return sorted(names)
 
 
-def render_key(row: Row, field: Any) -> str:
-    lines = [
-        f"key: {row.key}",
-        f"env: {', '.join(_env_names(row.key, field))}",
-        f"default: {row.default}",
-        f"type: {row.type}",
-        f"source: {row.source}",
-        f"what it changes: {row.description_cell()}",
-    ]
+def render_key(row: Row, field: Any, profile: str | None = None) -> str:
+    lines = [f"key: {row.key}"]
+    if profile is not None:
+        lines.append(f"profile: {profile}")
+    lines.extend(
+        [
+            f"env: {', '.join(_env_names(row.key, field))}",
+            f"default: {row.default}",
+            f"type: {row.type}",
+            f"source: {row.source}",
+            f"what it changes: {row.description_cell()}",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -184,29 +218,97 @@ def load_model(backend: Path = BACKEND) -> type:
     return Settings
 
 
+def _documented_keys(text: str) -> tuple[set[str], set[str]]:
+    documented: set[str] = set()
+    active: set[str] = set()
+    for raw in text.splitlines():
+        line = raw.strip()
+        commented = line.startswith("#")
+        if commented:
+            line = line.lstrip("#").strip()
+        match = ENV_KEY.match(line)
+        if not match:
+            continue
+        key = match.group(1)
+        documented.add(key)
+        if not commented:
+            active.add(key)
+    return documented, active
+
+
+def check_env_example(model: type, path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    documented, active = _documented_keys(text)
+    settings_names = {
+        env
+        for key, field in model.model_fields.items()
+        for env in _env_names(key, field)
+    }
+    problems = [
+        f"unknown active key in {_rel(path)}: {key}"
+        for key in sorted(active - settings_names - EXTERNAL_ENV_KEYS)
+    ]
+    problems.extend(
+        f"unknown documented key in {_rel(path)}: {key}"
+        for key in sorted(documented - settings_names - EXTERNAL_ENV_KEYS)
+    )
+    for key, field in model.model_fields.items():
+        names = _env_names(key, field)
+        if not documented.intersection(names):
+            problems.append(
+                f"Settings field {key} ({', '.join(names)}) is not documented in {_rel(path)}"
+            )
+    return problems
+
+
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="config_explain.py",
         description="Explain every Settings key from the pydantic model.",
     )
     parser.add_argument("--key", help="explain one key instead of the whole table")
+    parser.add_argument("--profile", help="show profile-resolved effective defaults")
+    parser.add_argument(
+        "--check-env-example",
+        nargs="?",
+        const=ENV_EXAMPLE,
+        default=None,
+        metavar="PATH",
+        help="check .env.example against the Settings env surface",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
+    if args.profile is not None and args.profile not in PROFILES:
+        print(f"NOT MEASURED: unknown profile: {args.profile}", file=sys.stderr)
+        return 2
     try:
         model = load_model()
-        rows = rows_for(model)
+        rows = rows_for(model, args.profile)
     except Exception as exc:
         print(f"NOT MEASURED: cannot read Settings from {_rel(BACKEND)}: {exc!r}", file=sys.stderr)
         return 2
+    if args.check_env_example is not None:
+        path = Path(args.check_env_example)
+        try:
+            problems = check_env_example(model, path)
+        except OSError as exc:
+            print(f"NOT MEASURED: cannot read {_rel(path)}: {exc!r}", file=sys.stderr)
+            return 2
+        if problems:
+            for problem in problems:
+                print(problem)
+            return 1
+        print(f"env example: {len(model.model_fields)} Settings fields documented in {_rel(path)}")
+        return 0
     if args.key:
         row = next((candidate for candidate in rows if candidate.key == args.key), None)
         if row is None:
             print(f"no such key: {args.key}", file=sys.stderr)
             return 1
-        print(render_key(row, model.model_fields[args.key]))
+        print(render_key(row, model.model_fields[args.key], args.profile))
         return 0
     print(render_table(rows))
     return 0
