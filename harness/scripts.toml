@@ -60,6 +60,7 @@ check_sizes_delta = { role = "view", owner = "sizes" }
 check_sizes_guard = { role = "library", owner = "sizes" }
 check_sizes_paths = { role = "library", owner = "sizes" }
 check_sizes_write = { role = "library", owner = "sizes" }
+check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
 concept_families = { role = "library", owner = "docs" }

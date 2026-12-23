@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 196,
+  "count": 197,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -14,6 +14,7 @@
         ],
         "tests": [
           "backend/tests/test_migrate.py",
+          "harness/tests/test_tenant_scope.py",
           "scripts/edition_reel/tests/test_page_shots.py",
           "scripts/tests/test_land_floor.py",
           "scripts/tests/test_rederive_docs.py",
@@ -483,6 +484,26 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_sizes.py"
+      }
+    },
+    "check_tenant_scope": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 658,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "harness/tests/test_tenant_scope.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from harness/tests/test_tenant_scope.py"
       }
     },
     "claim_kit": {
