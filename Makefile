@@ -20,6 +20,9 @@ KIT_TIMEOUT ?= 300
 KIT_GUARD = MEMGUARD_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
 verify-fast: KIT_CAP := 6144
 verify-fast: KIT_TIMEOUT := 2400
+# Local smoke keeps fail-fast; verify-changed's whole-suite fallback exports 0 so every failure
+# is reported in one run (scripts/verify_changed.py::_run_stage).
+VERIFY_FAIL_FAST ?= 1
 
 # --- Setup (README.md, Setup) ---
 # setup.sh bootstraps uv if missing, then runs scripts/setup.py.
@@ -414,7 +417,7 @@ verify-fast:
 	  --advisory "faces-check=$(MK) --no-print-directory faces-check" \
 	  --stage "static=$(MK) --no-print-directory verify-static" \
 	  --stage "imports=uv run lint-imports" \
-	  --stage "suite=$(KIT_GUARD) uv run python tools/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "suite=$(KIT_GUARD) uv run python tools/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) $(if $(filter 0,$(VERIFY_FAIL_FAST)),,-x) -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
 	  --stage "frontend=cd frontend && npm run check"
 
 # The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
@@ -977,6 +980,18 @@ walls-refresh:
 # every corpus-referencing test file
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
+# --- The local prepush gate (scripts/prepush.py) ---
+# `make prepush [BASE=<sha>] [ARGS=--dry-run]` runs `git diff --check`, the static docs-example
+# layer (`scripts/check_examples.py --no-run`) and the CI floor (`scripts/land_check.py`: owner
+# tests via `scripts/verify_changed.py`, static delta, sizes, comments, derived pins via
+# `scripts/rederive.py`, tip-audit) with one line per stage. Exit 0 green, 1 red, 2 NOT
+# MEASURED, and red outranks NOT MEASURED; `scripts/prepush.py` owns the full contract. Bounded:
+# it skips the slow private-corpus run (`make land-corpus` owns that) and never runs
+# `land-suite` or `verify-full`. CI remains the gate; this is its local parity check.
+.PHONY: prepush
+prepush:
+	uv run python scripts/prepush.py $(CALLER_BASE_ARG) $(ARGS)
+
 .PHONY: land-check land-suite land-corpus
 land-check:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
