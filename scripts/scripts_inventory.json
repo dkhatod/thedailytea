@@ -773,7 +773,8 @@
         "scripts": [],
         "tests": [
           "backend/tests/test_db_backup.py",
-          "backend/tests/test_db_backup_pg.py"
+          "backend/tests/test_db_backup_pg.py",
+          "backend/tests/test_manifest_publish_db.py"
         ],
         "docs": [
           "README.md",
@@ -785,7 +786,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from backend/tests/test_db_backup_pg.py"
+        "via": "import from backend/tests/test_manifest_publish_db.py"
       }
     },
     "defect_replay": {
@@ -1676,6 +1677,7 @@
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
@@ -4653,6 +4655,7 @@
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
