@@ -225,3 +225,35 @@ def test_sabotage_anchor_doc_change_stales_but_prose_does_not(tmp_path, monkeypa
     target.write_text("# Page\n\n## The law\n\nnew prose\n", encoding="utf-8")
     _commit(root, "anchor broke")
     assert _state(root) == "STALE"
+
+
+def test_a_doc_nested_under_a_directory_input_stays_non_behavioral(tmp_path, monkeypatch) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n', encoding="utf-8"
+    )
+    (root / "pkg").mkdir()
+    (root / "pkg" / "code.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (root / "pkg" / "README.md").write_text("# pkg\n\nprose\n", encoding="utf-8")
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "a@b.c")
+    _git(root, "config", "user.name", "t")
+    _commit(root, "initial")
+    wall = tip_audit.Wall(
+        "sabotage",
+        "cases per instrument",
+        ("pkg/",),
+        "true",
+        "true",
+        "",
+    )
+    monkeypatch.setattr(tip_audit, "WALLS", (wall,))
+    monkeypatch.setattr(tip_stamps, "STAMPS", root / "tip_stamps.json")
+    _sign(root)
+    (root / "pkg" / "README.md").write_text("# pkg\n\nnew prose\n", encoding="utf-8")
+    _commit(root, "prose in nested doc")
+    assert _state(root) == "ok"
+    (root / "pkg" / "code.py").write_text("VALUE = 2\n", encoding="utf-8")
+    _commit(root, "code changed")
+    assert _state(root) == "STALE"

@@ -94,7 +94,11 @@ def _entries(paths: tuple[str, ...], root: Path, ref: str) -> list[tuple[str, st
 
 def _documents(entries: list[tuple[str, str, str, str]], root: Path) -> dict[str, bytes]:
     wanted = sorted(
-        {sha for _mode, kind, sha, name in entries if kind == "blob" and name.endswith(".md")}
+        {
+            sha
+            for _mode, kind, sha, name in entries
+            if kind == "blob" and name.endswith(DOC_SUFFIXES)
+        }
     )
     if not wanted:
         return {}
@@ -126,8 +130,11 @@ def digest(paths: tuple[str, ...], root: Path, ref: str = "HEAD") -> str:
         return ""
     docs = _documents(entries, root)
     anchors = anchors_by_target()
+    explicit_docs = {path for path in paths if is_document(path) and not path.endswith("/")}
     lines: list[str] = []
     for mode, kind, sha, name in entries:
+        if is_document(name) and name not in anchors and name not in explicit_docs:
+            continue
         token = sha
         content = docs.get(sha)
         if content is not None:
