@@ -16,30 +16,28 @@ from __future__ import annotations
 
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
 
-from pydantic import AliasChoices, Field, PostgresDsn, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, PostgresDsn, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config_backup import BackupConfig
 from app.config_caps import CapsConfig
 from app.config_connections import ConnectedAccountsConfig
 from app.config_env import EnvNamespaceConfig
+from app.config_policy import ConfigPolicy
+from app.config_profiles import ConfigProfile
 from app.config_schedule import SchedulerConfig
+from app.config_secrets import MIN_SECRETS_KEY_BYTES as MIN_SECRETS_KEY_BYTES
+from app.config_secrets import SecretsKeyTooShort as SecretsKeyTooShort
 from app.config_telemetry import TelemetryConfig
 
-# Argon2id output is stored as a string; the key length below guards the
-# separate SECRETS_KEY, which encrypts source secrets at rest (§6).
-MIN_SECRETS_KEY_BYTES = 32
-
-
-class SecretsKeyTooShort(RuntimeError):
-    """Raised when SECRETS_KEY is present but too short to be safe.
-
-    A plain exception rather than a pydantic ValidationError on purpose: pydantic
-    appends `input_value=...` to every ValidationError, which would print the
-    key to logs and break §13. This type never passes through that formatter.
-    """
+__all__ = [
+    "MIN_SECRETS_KEY_BYTES",
+    "SecretsKeyTooShort",
+    "Settings",
+    "SignupMode",
+    "load_settings",
+]
 
 
 class SignupMode(StrEnum):
@@ -53,6 +51,7 @@ class SignupMode(StrEnum):
 class Settings(
     BackupConfig,
     CapsConfig,
+    ConfigPolicy,
     ConnectedAccountsConfig,
     TelemetryConfig,
     EnvNamespaceConfig,
@@ -187,18 +186,13 @@ class Settings(
     max_avatar_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
 
     # --- Environment --------------------------------------------------------
-    environment: Literal["development", "test", "production"] = Field(
-        default="development",
+    environment: ConfigProfile = Field(
+        default=ConfigProfile.DEVELOPMENT,
         description=(
-            "Controls secure-cookie and debug behaviour (§10). Not a security "
-            "boundary on its own: a wrong value must not be treated as safe."
+            "Controls secure-cookie, profile defaults and production refusals. "
+            "Not a security boundary on its own: a wrong value must not be treated as safe."
         ),
     )
-
-    # --- Validators ---------------------------------------------------------
-    # NOTE: SECRETS_KEY length is checked in `_config()` below, NOT here.
-    # A validator would raise ValidationError, and pydantic echoes the offending
-    # input on every ValidationError, leaking the key into logs (§13).
 
     @field_validator("timezone")
     @classmethod
@@ -219,64 +213,18 @@ class Settings(
             raise ValueError(f"directory does not exist: {value}")
         return value
 
-    @model_validator(mode="after")
-    def _validate_secrets_key(self) -> Settings:
-        """Reject a short SECRETS_KEY without letting pydantic echo the value.
-
-        Deliberately not a field validator: pydantic attaches
-        `input_value=<the key>` to every ValidationError, which would write the
-        secret to logs (§13).
-        """
-        raw = self.secrets_key.get_secret_value()
-        length = len(raw.encode())
-        if length < MIN_SECRETS_KEY_BYTES:
-            hint = "python -c 'import secrets; print(secrets.token_urlsafe(48))'"
-            raise SecretsKeyTooShort(
-                f"SECRETS_KEY must be at least {MIN_SECRETS_KEY_BYTES} bytes, got {length}. "
-                f"Generate one with: {hint}"
-            )
-        return self
-
-    @model_validator(mode="after")
-    def _resolve_direct_url(self) -> Settings:
-        if self.database_direct_url is None:
-            # §13: DATABASE_DIRECT_URL defaults to DATABASE_URL.
-            object.__setattr__(self, "database_direct_url", self.database_url)
-        return self
-
-    @model_validator(mode="after")
-    def _warn_if_unpooled_mismatch(self) -> Settings:
-        # §13: migrations and the worker need a non-pooled connection. If the
-        # two URLs share a host and port there is nowhere else to run them, and
-        # an advisory lock is the one thing a transaction pooler cannot do.
-        if (
-            self.database_direct_url is not None
-            and str(self.database_direct_url) == str(self.database_url)
-            and self.environment == "production"
-        ):
-            msg = (
-                "DATABASE_URL and DATABASE_DIRECT_URL are identical in production. "
-                "If DATABASE_URL points at a transaction-mode pooler, migrations "
-                "and the worker cannot run (§13). Set DATABASE_DIRECT_URL explicitly."
-            )
-            raise ValueError(msg)
-        return self
-
-    # --- Derived ------------------------------------------------------------
     @property
     def is_production(self) -> bool:
-        return self.environment == "production"
+        return self.environment is ConfigProfile.PRODUCTION
 
     @property
     def origin_list(self) -> frozenset[str]:
-        """`allowed_origins` as a set, trailing slashes and blanks dropped."""
-        parts = (part.strip().rstrip("/") for part in self.allowed_origins.split(","))
-        return frozenset(part for part in parts if part)
+        return frozenset(part for part in self.allowed_origins.split(",") if part)
 
     @property
     def cookie_secure(self) -> bool:
         """§10: the session cookie is Secure outside local dev."""
-        return self.environment != "development"
+        return self.environment is not ConfigProfile.DEVELOPMENT
 
 
 def load_settings() -> Settings:
