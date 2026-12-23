@@ -188,6 +188,16 @@
    "lines": 45
   },
   {
+   "name": "profile_default",
+   "kind": "function",
+   "path": "backend/app/config_profiles.py",
+   "symbol": "profile_default",
+   "area": "backend",
+   "purpose": "The profile default for a profile-aware key, or None when it has none.",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
    "name": "query_report",
    "kind": "function",
    "path": "backend/app/telemetry_cli.py",
@@ -356,16 +366,6 @@
    "purpose": "An origin only: http(s), a host, no path (the callback path is added).",
    "consumers": 2,
    "lines": 15
-  },
-  {
-   "name": "profile_default",
-   "kind": "function",
-   "path": "backend/app/config_profiles.py",
-   "symbol": "profile_default",
-   "area": "backend",
-   "purpose": "The profile default for a profile-aware key, or None when it has none.",
-   "consumers": 2,
-   "lines": 6
   },
   {
    "name": "prune_inactive",
