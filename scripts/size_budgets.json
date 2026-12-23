@@ -1425,7 +1425,7 @@
   "tools/test_visibility/run_core.py": 554,
   "tools/test_visibility/runner_common.py": 220,
   "tools/test_visibility/schema.py": 262,
-  "tools/test_visibility/selector.py": 440,
+  "tools/test_visibility/selector.py": 422,
   "tools/test_visibility/selector_imports.py": 57,
   "tools/test_visibility/summary.py": 666,
   "tools/test_visibility/tests/seedutil.py": 83,
