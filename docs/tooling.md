@@ -23,7 +23,8 @@ Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; r
 | `make cost CMD='<command>'` | Price a pytest selection before running it. |
 | `make explain ARGS=--map` | Every target: what it proves and its cost. |
 | `make search TERM="<pattern>"` | Find where a string appears across tracked files; exit `2` means the search did not run. |
+| `uv run python scripts/config_explain.py --check-env-example` | Check `.env.example` is bootable and every declared setting is described. |
 
-Test traps: printed-page geometry tests are local-only because Linux and macOS line boxes differ (`frontend/playwright.config.ts`); composer goldens are exact and reviewed, never self-updating. Database and schedule traps: [development databases](development-databases.md).
+Test traps: printed-page geometry tests are local-only because Linux and macOS line boxes differ (`frontend/playwright.config.ts`); composer goldens are exact and reviewed, never self-updating. Tests never spend the machine's matte models: the autouse isolation clears ambient `MATTE_*` variables, points `MATTE_MODEL_DIR` at an empty directory and restores the product tools file; a test that needs a model states its own fake or path. Database and schedule traps: [development databases](development-databases.md).
 
 Setup: [development setup](development-setup.md) · [databases](development-databases.md) · [self-host and operators](../README.md#self-host-with-docker) · [test visibility lake](testing-visibility.md) · [script roles](../scripts/CONTEXT.md).

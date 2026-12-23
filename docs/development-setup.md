@@ -46,6 +46,10 @@ DATABASE_DIRECT_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test 
   uv run python scripts/migrate.py
 ```
 
+## Environment
+
+`ENVIRONMENT` names `development`, `test` or `production` explicitly. Production refuses a placeholder `SECRETS_KEY` and requires `ALLOWED_ORIGINS`. `.env.example` is bootable and checked by `uv run python scripts/config_explain.py --check-env-example`. Telemetry is on by default in development and test and off in production; `TDT_LOCAL_TELEMETRY` opts in locally (legacy `TDT_TELEMETRY` accepted), and frontend and Compose read shared `TDT_*` names from `.env`.
+
 ## Run
 
 Start each in its own terminal:

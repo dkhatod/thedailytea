@@ -33,6 +33,12 @@ The production service supplies the default preset, no favourites, the paper's c
 
 Picture handling is not one required sequence: adapters state pictures/renditions (`facts/picture_sizes.py`, `flow/picture_width.py`); `core/subject_mask.py` measures subjects while `core/matte.py` handles cut-outs; `contracts/windows.py` and `facts/picture_crop.py` choose crop windows (`flow/pick_and_crop.py`); `core/upscale.py` is a budgeted 4× path. Model availability, budgets and source facts decide which passes run; a plan or ADR is not proof a derived picture was produced. Refusals use a structured closed-code reason and the [picture facts](picture-facts.md) owners.
 
+## Accepted coverage, boards and placement conservation
+
+Item-based composition replacement consumes negotiated accepted cells only when every required leaf emits (`ShapeResult.accepted` / `coverage_refused`), never the occurrence of a picture primitive. An unavailable or incomplete required cell abandons the whole desk replacement with `board.unplaced`; malformed, foreign, duplicate or non-progress accepted steps state `shape.unplaced`. This closes the accepted-coverage gap recorded in the archived gaps register; the archive remains history.
+
+One accepted placement authority (the `flow/printed.py` projection) governs body, competing band and More: each item has one logical placement with class, form, page and continuation in emitted reading order; cover, contents, notes, counts and air references are excluded. Band transfers state `once.moved` for accepted More-to-band moves and `once.already_placed` for competing-band refusals, and remove displaced items from More source counts and ids; losing settle permutations spend nothing. `critic/rules/membership.py` checks occurrences and continuation links, and publication membership follows the accepted placement projection.
+
 ## What confirms the result
 
 The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and reasons. Publish also stores the deterministic `artifact_manifest` (style/source snapshot hashes, plan/wire digests and font/native-face digests; reference-only picture assets; physical font-byte pinning remains pending design). The reader draws the projected wire (`services/reader_plan.py`); the critic reads the stored plan and style and reports findings. A plan test, stored-plan API check and authenticated reader check prove different boundaries; [operating](composition-engine-operating.md) names the commands and their limits.

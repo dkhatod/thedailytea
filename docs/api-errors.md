@@ -22,7 +22,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 
 ## Field errors
 
-`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. Pydantic `input` and `msg` are never echoed.
+`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. For a top-level discriminated body the handler strips the `type` discriminator, so field pointers are body-relative (for example `/url`) and root tag errors point to `""`. Pydantic `input` and `msg` are never echoed.
 
 ## Headers
 

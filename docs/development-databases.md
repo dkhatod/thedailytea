@@ -7,7 +7,7 @@
 - **Local container (default):** `--db local` fetches `postgres:17`, starts it and writes matching `POSTGRES_*` values to `.env`; `compose.yaml` reads the same values.
 - **Remote Postgres:** `--db cloud --database-url postgresql://...` provisions nothing. Add `--direct-database-url` when the URL is a transaction-mode pooler: migrations take an advisory lock a pooler cannot hold.
 
-Change `DATABASE_URL` and `DATABASE_DIRECT_URL` together; a mismatch sends migrations to a different database than the app reads.
+Change `DATABASE_URL` and `DATABASE_DIRECT_URL` together; they must name the same database, and a mismatch sends migrations to a different database than the app reads. `TEST_DATABASE_URL` never aliases the app database in development or production; loopback aliases (`127.0.0.1`, `localhost`) name the same target.
 
 ## Test database
 

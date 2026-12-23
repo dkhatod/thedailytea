@@ -24,7 +24,7 @@ make visibility-report REPORT=slow                 # = $OBS report slow
 
 ## Configuration
 
-`pyproject.toml` `[tool.tdt.visibility]` owns `path_roots`, `scan_roots` and `data_edges`; `[tool.tdt.seam_checks]` owns the seam commands. Other harness settings remain in `harness/harness.toml`. Missing or malformed config refuses exit 2: the product reader raises `tools/test_visibility/config.py::ConfigError`, and the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file, absent table or invalid TOML.
+`pyproject.toml` `[tool.tdt.visibility]` owns `path_roots`, `scan_roots` and `data_edges`; `[tool.tdt.seam_checks]` owns the seam commands. Other harness settings remain in `harness/harness.toml`. Missing or malformed config refuses exit 2: the product reader raises `tools/test_visibility/config.py::ConfigError`, and the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file, absent table or invalid TOML. `TDT_LOCAL_TELEMETRY` (legacy `TDT_TELEMETRY` accepted) is the canonical local telemetry switch shared with the frontend web span switch; `TDT_TEST_VISIBILITY` remains a documented tooling obligation.
 
 ## Limits
 

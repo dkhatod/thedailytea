@@ -60,7 +60,7 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 
 ## Sources and configuration
 
-The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: a failed first fetch removes the source unless the failure is `unreachable`, `timeout` or `rate_limited`, which keeps it marked failing for later retry. [openapi.json](../openapi.json) owns the source and plugin routes and fields.
+Source creation is one discriminated `POST /v1/sources` body (`type: feed|substack|plugin|recipe`) with shared `profile_id`/`verify`/`tags` fields; the old per-type add routes and the `PUT /v1/sources/tags` bulk route are retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: a failed first fetch removes the source unless the failure is `unreachable`, `timeout` or `rate_limited`, which keeps it marked failing for later retry. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
 
 ## Fetch layer and failures
 

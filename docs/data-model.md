@@ -94,7 +94,8 @@ no network.
 - `sources`: owner, plugin ID, name, config JSONB, encrypted secrets, tags,
   enabled, `removed_at` (soft removal), total `config_hash`, stated name and
   reader alias. The unique index on `(user_id, plugin_id, config_hash)` is
-  total: refollow clears `removed_at` on the one row. The dead
+  total: refollow clears `removed_at` on the one row. Tags are one column and
+  are replaced per source only; there is no bulk tag assignment surface. The dead
   `schedule_override`, `allow_external_processing` and `catalog_ref` fields
   are gone.
 - `source_state`: worker fetch bookkeeping, 1:1 with `sources`. It carries
