@@ -1,9 +1,9 @@
 """Opening and verifying a stored edition's frozen artifacts.
 
-Ownership comes first in one scoped query. A legacy pre-cutover manifest still
-draws stored rows but verification reports legacy/unverified. A strict v1
-manifest is checked against stored JSONB, wire bytes and shipped files; owned
-failures are typed 503, never a silent recompose or a 404.
+Ownership comes first in one scoped query. A strict v1 manifest is checked
+against stored JSONB, wire bytes and shipped files; owned failures are typed
+503, never a silent recompose or a 404. Verification reports a legacy manifest
+as a strict v1 failure.
 """
 
 from __future__ import annotations
@@ -249,10 +249,6 @@ async def verify_edition_artifacts(
         "counts": {},
         "failures": [],
     }
-    if is_legacy_manifest(manifest):
-        report["status"] = "legacy"
-        report["failures"] = [{"kind": "manifest", "code": "legacy_unverified"}]
-        return report
     validated, failures = check_manifest(manifest)
     if validated is None:
         report["failures"] = [failure.as_dict() for failure in failures]
