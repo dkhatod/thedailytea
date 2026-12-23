@@ -319,6 +319,10 @@ const reason = (alias) => [
 const layout = {
 	schema: 1,
 	name: 'Front page',
+	frames: [
+		{ frame_id: 'a4', min_width_px: 700 },
+		{ frame_id: 'phone', min_width_px: 0 }
+	],
 	sections: [
 		{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
 		{ key: 'more', title: 'Also today', span: 12, style: 'list' }
@@ -559,6 +563,7 @@ DETAILS[CURATED_ID] = {
 	page_count: CURATED_PLAN.pages.length,
 	plan_index_rows: null
 };
+export const CURATED_DETAIL = DETAILS[CURATED_ID];
 
 /**
  * A session-scoped fixture for the pinned-article browser proof (DK0477).

@@ -25,7 +25,7 @@ from pydantic import Field, model_validator
 
 from .common import CuratedModel
 from .form_route import FormIds
-from .grid import Grid
+from .grid_spec import Grid
 from .tokens_error import TokenError
 from .tokens_space import RuleTones, Space
 
