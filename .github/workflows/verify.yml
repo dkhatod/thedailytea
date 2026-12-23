@@ -367,6 +367,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Dead code at 100% confidence (vulture)
+        run: uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+      - name: PII scrub (harness scrub)
+        run: uv run harness/bin/harness.py scrub
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
