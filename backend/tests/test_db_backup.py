@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,15 +14,23 @@ import pytest
 
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
 from app.db_targets import TargetRefused
+from app.services import reader_plan
+from app.services.artifact_manifest import build_artifact_manifest, sha256_hex
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from scripts.backup.edition import verify_edition_payload  # noqa: E402
+from scripts.backup.manifest import BackupAsset  # noqa: E402
 from scripts.db_backup import (  # noqa: E402
     MANIFEST_VERSION,
+    AssetChecksumMismatch,
+    AssetMissing,
     BackupDisabled,
+    BackupRefused,
     ChecksumMismatch,
     CodeShaMismatch,
+    EditionReopenFailed,
     ManifestInvalid,
     RestoreFailed,
     RestoreReadback,
@@ -356,7 +365,7 @@ def test_cli_backup_verify_restore_prints_no_secrets_or_item_content(
     monkeypatch.setattr(
         backup_module,
         "read_restored_database",
-        lambda scratch_url, manifest, settings: RestoreReadback(7, 0),
+        lambda scratch_url, manifest, settings, **kwargs: RestoreReadback(7, 0),
     )
     assert (
         main(
@@ -380,3 +389,208 @@ def test_cli_refuses_with_exit_two_and_a_safe_message(
     assert "refused" in err
     assert PASSWORD not in out and PASSWORD not in err
     assert KEY not in out and KEY not in err
+
+
+def _edition_payload() -> tuple[
+    dict[str, Any], dict[str, Any], dict[tuple[str, int], tuple[bytes, str]], dict[str, BackupAsset]
+]:
+    plan: dict[str, Any] = {
+        "schema_version": "14",
+        "edition_id": "00000000-0000-0000-0000-000000000001",
+        "frame_id": "a4",
+        "pages": [
+            {
+                "n": 1,
+                "role": "lead",
+                "primitives": [
+                    {
+                        "type": "text",
+                        "x_px": 10,
+                        "y_px": 20,
+                        "w_px": 40,
+                        "h_px": 10,
+                        "lines": ["A keepsake line"],
+                    }
+                ],
+            }
+        ],
+        "reading_order": [],
+    }
+    built = reader_plan.wire_artifacts(plan)
+    wire_rows = [
+        {"frame_id": "a4", "page_n": page_n, "gzip": wire.gzip, "etag": wire.etag}
+        for page_n, wire in sorted(built.items())
+    ]
+    font_sha = sha256_hex(b"pinned-font-bytes")
+    font_name = "newsreader-400-opsz16.woff2"
+    manifest = build_artifact_manifest(
+        style_snapshot={},
+        source_snapshot={},
+        composition_version="curated/13",
+        plan_schema_version=14,
+        renderer_version="page-plan/14",
+        page_plans={"a4": plan},
+        wire_artifacts=wire_rows,
+        fonts=[
+            {
+                "cut": "body",
+                "file": font_name,
+                "typeface": "Newsreader",
+                "licence": "OFL-1.1",
+                "sha256": font_sha,
+            }
+        ],
+    )
+    wires = {("a4", page_n): (wire.gzip, wire.etag) for page_n, wire in built.items()}
+    assets = {
+        f"frontend/static/fonts/curated/{font_name}": BackupAsset(
+            path=f"frontend/static/fonts/curated/{font_name}",
+            sha256=font_sha,
+            bytes=len(b"pinned-font-bytes"),
+        )
+    }
+    return manifest, plan, wires, assets
+
+
+def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_font_tamper() -> None:
+    manifest, plan, wires, assets = _edition_payload()
+    reopened = verify_edition_payload(
+        manifest=manifest, plans={"a4": plan}, wires=wires, assets=assets
+    )
+    assert reopened.frames == 1
+    assert reopened.pages == 1
+    assert reopened.primitives == 1
+    assert reopened.fonts_checked == 1
+    assert reopened.assets_checked == 1
+    assert reopened.wire_bytes > 0 and reopened.projection_bytes > 0
+
+    altered_plan = deepcopy(plan)
+    altered_plan["pages"][0]["primitives"][0]["x_px"] = 11
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=manifest, plans={"a4": altered_plan}, wires=wires, assets=assets
+        )
+
+    first_wire = next(iter(wires))
+    gzip_bytes, etag = wires[first_wire]
+    altered_wires = dict(wires)
+    altered_wires[first_wire] = (gzip_bytes + b"x", etag)
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=manifest, plans={"a4": plan}, wires=altered_wires, assets=assets
+        )
+
+    altered_manifest = deepcopy(manifest)
+    altered_manifest["frames"][0]["plan_sha256"] = "0" * 64
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=altered_manifest, plans={"a4": plan}, wires=wires, assets=assets
+        )
+
+    font_path = next(iter(assets))
+    altered_assets = dict(assets)
+    altered_assets[font_path] = BackupAsset(path=font_path, sha256="1" * 64, bytes=1)
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=manifest, plans={"a4": plan}, wires=wires, assets=altered_assets
+        )
+
+    restored = verify_edition_payload(
+        manifest=manifest, plans={"a4": plan}, wires=wires, assets=assets
+    )
+    assert restored == reopened
+
+
+def test_backup_snapshots_pinned_assets_and_verify_rejects_asset_tamper(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    settings = make_settings(tmp_path)
+    result = run_backup(settings, runner)
+    assert result.manifest.asset_dir is not None
+    assert result.manifest.assets
+    paths = {asset.path for asset in result.manifest.assets}
+    assert "frontend/src/lib/curated/curated-fonts.css" in paths
+    assert any(path.endswith("newsreader-400-opsz16.woff2") for path in paths)
+    assert all(".env" not in path for path in paths)
+    raw = result.manifest_path.read_text()
+    for forbidden in (KEY, PASSWORD, ITEM_SENTINEL):
+        assert forbidden not in raw
+
+    asset = result.manifest.assets[0]
+    asset_path = result.manifest_path.parent / result.manifest.asset_dir / asset.path
+    verify_backup(result.manifest_path, settings, expected_code_sha=CODE_SHA, runner=runner)
+    original = asset_path.read_bytes()
+    asset_path.write_bytes(b"tampered")
+    with pytest.raises(AssetChecksumMismatch):
+        verify_backup(result.manifest_path, settings, expected_code_sha=CODE_SHA, runner=runner)
+    asset_path.write_bytes(original)
+    verify_backup(result.manifest_path, settings, expected_code_sha=CODE_SHA, runner=runner)
+    asset_path.unlink()
+    with pytest.raises(AssetMissing):
+        verify_backup(result.manifest_path, settings, expected_code_sha=CODE_SHA, runner=runner)
+    asset_path.write_bytes(original)
+
+    manifest_text = result.manifest_path.read_text()
+    data = json.loads(manifest_text)
+    data["assets"][0]["path"] = "../escape.css"
+    result.manifest_path.write_text(json.dumps(data))
+    with pytest.raises(ManifestInvalid):
+        verify_backup(result.manifest_path, settings, expected_code_sha=CODE_SHA, runner=runner)
+    result.manifest_path.write_text(manifest_text)
+    verify_backup(result.manifest_path, settings, expected_code_sha=CODE_SHA, runner=runner)
+
+
+def test_restore_materializes_assets_into_disposable_target_and_refuses_tamper(
+    tmp_path: Path,
+) -> None:
+    runner = FakeRunner()
+    settings = make_settings(tmp_path)
+    result = run_backup(settings, runner)
+    runner.calls.clear()
+    scratch = "postgresql://dailytea:s3cret-pw@localhost:5432/tdt_restore_drill"
+    asset_target = tmp_path / "restored_assets"
+    assert result.manifest.asset_dir is not None
+
+    asset = result.manifest.assets[0]
+    asset_path = result.manifest_path.parent / result.manifest.asset_dir / asset.path
+    original = asset_path.read_bytes()
+    asset_path.write_bytes(b"tampered")
+    with pytest.raises(AssetChecksumMismatch):
+        restore_drill(
+            result.manifest_path,
+            settings,
+            scratch_url=scratch,
+            expected_code_sha=CODE_SHA,
+            runner=runner,
+            readback=fake_readback(7),
+            asset_target=asset_target,
+        )
+    assert runner.calls == []
+    assert not asset_target.exists()
+    asset_path.write_bytes(original)
+
+    restored = restore_drill(
+        result.manifest_path,
+        settings,
+        scratch_url=scratch,
+        expected_code_sha=CODE_SHA,
+        runner=runner,
+        readback=fake_readback(7),
+        asset_target=asset_target,
+    )
+    assert restored.assets_verified == len(result.manifest.assets)
+    assert restored.restored_assets == asset_target
+    for record in result.manifest.assets:
+        assert (asset_target / record.path).is_file()
+        assert file_sha256(asset_target / record.path) == record.sha256
+    assert restored.elapsed_seconds >= 0
+
+    with pytest.raises(BackupRefused):
+        restore_drill(
+            result.manifest_path,
+            settings,
+            scratch_url=scratch,
+            expected_code_sha=CODE_SHA,
+            runner=runner,
+            readback=fake_readback(7),
+            asset_target=asset_target,
+        )
