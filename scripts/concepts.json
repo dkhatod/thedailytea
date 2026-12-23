@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1250,
+  "shared": 1252,
   "inline": 1631,
-  "total": 2881
+  "total": 2883
  },
  "concepts": [
   {
@@ -12068,6 +12068,16 @@
    "lines": 2
   },
   {
+   "name": "DataEdge",
+   "kind": "class",
+   "path": "tools/test_visibility/selector_closure.py",
+   "symbol": "DataEdge",
+   "area": "tools/test_visibility",
+   "purpose": "A file a test opens or launches by path: declared in `[[visibility.data_edges]]`.",
+   "consumers": 2,
+   "lines": 18
+  },
+  {
    "name": "DiscoveryUnit",
    "kind": "class",
    "path": "tools/test_visibility/vitest.py",
@@ -12146,6 +12156,16 @@
    "purpose": "Score a recorded selection against the truth run at its sha.",
    "consumers": 2,
    "lines": 132
+  },
+  {
+   "name": "data_edges",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_closure.py",
+   "symbol": "data_edges",
+   "area": "tools/test_visibility",
+   "purpose": "The checkout's `[visibility] data_edges` rows, or `()` when it declares none.",
+   "consumers": 2,
+   "lines": 20
   },
   {
    "name": "delete_sql",
