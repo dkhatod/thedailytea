@@ -161,13 +161,13 @@ def test_a_process_under_a_live_claim_is_kept_even_when_its_parent_is_gone(
 
 def test_an_orphaned_playwright_headless_browser_is_a_candidate(machine: Machine) -> None:
     chromium = (
-        "/Users/x/Library/Caches/ms-playwright/chromium_headless_shell-1248/"
+        "/opt/ms-playwright/chromium_headless_shell-1248/"
         "chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-gpu --headless"
         " --user-data-dir=/var/folders/x/T/playwright_chromiumdev_profile-abc"
         " --remote-debugging-pipe"
     )
     helper = (
-        "/Users/x/Library/Caches/ms-playwright/chromium_headless_shell-1248/"
+        "/opt/ms-playwright/chromium_headless_shell-1248/"
         "chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process"
         " --headless --no-sandbox"
     )
@@ -179,7 +179,7 @@ def test_an_orphaned_playwright_headless_browser_is_a_candidate(machine: Machine
 def test_the_users_own_chrome_is_never_a_browser_candidate(machine: Machine) -> None:
     chrome = (
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        " --user-data-dir=/Users/x/Library/Application Support/Google/Chrome"
+        " --user-data-dir=/var/tmp/GoogleChrome"
     )
     machine["wire"]([row(608, ppid=1, command=chrome)])
     assert reap.candidates(ttl=90.0).candidates == []
@@ -187,7 +187,7 @@ def test_the_users_own_chrome_is_never_a_browser_candidate(machine: Machine) -> 
 
 def test_a_browser_under_a_live_claim_is_kept(machine: Machine) -> None:
     chromium = (
-        "/Users/x/Library/Caches/ms-playwright/chromium_headless_shell-1248/"
+        "/opt/ms-playwright/chromium_headless_shell-1248/"
         "chrome-headless-shell-mac-arm64/chrome-headless-shell --headless"
         " --user-data-dir=/var/folders/x/T/playwright_chromiumdev_profile-abc"
     )

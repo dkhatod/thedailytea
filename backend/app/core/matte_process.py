@@ -174,12 +174,17 @@ def _watch_memory(
 ) -> None:
     try:
         child = psutil.Process(proc.pid)
+        created = child.create_time()
     except psutil.Error:
         return
     cap = limit_mb * 1024 * 1024
     while not stop.is_set():
+        if proc.poll() is not None:
+            return
         try:
             if child.memory_info().rss > cap:
+                if psutil.Process(proc.pid).create_time() != created:
+                    return
                 exceeded.set()
                 with contextlib.suppress(OSError, ProcessLookupError, PermissionError):
                     os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
