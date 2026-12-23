@@ -1,5 +1,5 @@
 ---
-governs: openapi.json backend/app/main.py
+governs: backend/app/platform/errors/ openapi.json backend/app/main.py
 verified: 2026-12-22
 ---
 
@@ -11,8 +11,8 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 |---|---|
 | `type` | Always `about:blank`. |
 | `title` | Standard HTTP status phrase. |
-| `status` | HTTP status; the error registry fixes each code's status. |
-| `code` | Stable machine-readable code from the closed catalog in the platform error registry (`app.platform.errors.registry`). An unregistered `AppError` code logs and returns `500 internal_error`. |
+| `status` | HTTP status; the registry fixes each code's status. |
+| `code` | Stable machine-readable code from the closed catalog in `platform/errors/registry.py`. An unregistered `AppError` code logs and returns `500 internal_error`. |
 | `category` | Closed set: `validation`, `auth`, `forbidden`, `not_found`, `conflict`, `precondition`, `gone`, `rate_limit`, `dependency`, `internal`, `cancelled`, `unavailable`. `unavailable` is client-synthetic and never emitted by the server. |
 | `detail` | Static per code; never echoes request input or exception text. |
 | `request_id` | Equals the `X-Request-ID` response header. |

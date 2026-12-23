@@ -16,7 +16,7 @@ than computing it again:
 which seams, and which tests *mention* them" -- a diff receipt over the seam
 table, always advisory, always exit 0. The distinction that keeps them apart is
 the graph, not the input: this one reads the import closure
-(``tdt_test_visibility.selector_closure``), shared with `selector.py` rather than
+(``tools.test_visibility.selector_closure``), shared with `selector.py` rather than
 grown again, and prints no verdict. Nothing here runs a test.
 
 The sentence worth the script: when nothing static imports the module and no rule
@@ -34,7 +34,7 @@ names), a file whose only importers are ``if TYPE_CHECKING:`` imports (a real
 edge at import time, no runtime consumer), a file a declared load site opens by
 path (``selector_closure.LOAD_SITES`` -- the plugin host executes a package no
 import statement names), and a file a declared data edge names
-(``[[visibility.data_edges]]`` -- a test opens a data file or launches a python
+(``[[tool.tdt.visibility.data_edges]]`` -- a test opens a data file or launches a python
 writer by path). The last two are **declared, not inferred**: the graph answers
 static imports only, so an import-shaped edge would be a guess, while a row
 naming the loader/glob/tests can be checked in one look.
@@ -62,16 +62,12 @@ nobody made.
 
 A change the ladder cannot place is a **fallback** -- ``→ cannot attribute this
 change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
-selection. Four limits remain, and they are the tree's and the graph's, not the
-rung's: a tree that declares no ``[visibility] path_roots`` (``no layout:``), a
-file a declared load site opens that no ``[[visibility.data_edges]]`` row names
-(``load site:``), a deleted path no statement or base-tree file names (``deletion:``),
-and a file nothing static reaches, whose only
-consumer may be a subprocess, a fixture or nobody (``no importer:``). The blind
-fallback names the file and the two ways out -- declare the real consumer in
-``[[visibility.data_edges]]``, or pin it with a reason in
-``scripts/blind_pins.json`` -- and ``scripts/tests/test_blind_inventory.py``
-refuses a new blind python file until one of the two happens.
+selection. Four limits remain: no ``[tool.tdt.visibility] path_roots`` (``no layout:``),
+an undeclared load site (``load site:``), a deleted path no namer names (``deletion:``),
+and a file nothing static reaches (``no importer:``). The blind fallback names the file
+and the two ways out -- declare the real consumer in ``[[tool.tdt.visibility.data_edges]]``
+or pin it in ``scripts/blind_pins.json``; ``test_blind_inventory.py`` refuses a new
+blind python file until one of the two happens.
 
 Exit codes: 0 = printed; 2 = usage error (missing path, a directory, an
 unreadable graph).
@@ -95,9 +91,10 @@ for entry in (str(BIN), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
-from tdt_test_visibility import selector, selector_closure  # noqa: E402
-from tdt_test_visibility.selector_closure import DataEdge, data_edges, is_declared  # noqa: E402
-from tdt_test_visibility.selector_imports import _module_of  # noqa: E402
+from tools.test_visibility import selector, selector_closure  # noqa: E402
+from tools.test_visibility.config import ConfigError  # noqa: E402
+from tools.test_visibility.selector_closure import DataEdge, data_edges, is_declared  # noqa: E402
+from tools.test_visibility.selector_imports import _module_of  # noqa: E402
 
 from scripts import impact_deletion  # noqa: E402
 
@@ -223,7 +220,7 @@ def report(root: Path, rel: str) -> int:
         " an `if TYPE_CHECKING:` import is a real edge with no runtime consumer"
         " (counted on the fan-in line). A consumer that is not an import is"
         " never inferred: it is declared in selector_closure.LOAD_SITES or"
-        " harness.toml [[visibility.data_edges]] and printed as declared, and"
+        " harness.toml [[tool.tdt.visibility.data_edges]] and printed as declared, and"
         " the closure below still counts imports only, so the files that import"
         " a declared loader hang off that loader — run this for the loader to"
         " see them. fan-in 0 therefore means no static"
@@ -354,6 +351,8 @@ def declared_edge_problems(root: Path) -> list[str]:
     match at least one tracked file: the ways a declaration can silently select nothing.
     """
     problems: list[str] = list(selector_closure.data_edge_problems(root))
+    if problems:
+        return problems
     listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard")
     files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
     for edge in data_edges(root):
@@ -480,8 +479,6 @@ def select(root: Path, base: str) -> Selection:
     data = tuple(path for path in matched if not path.endswith(".py"))
     graph = selector_closure.ModuleGraph(root)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
-    # The importers of a deleted path are the files the removal breaks: the statements still in
-    # the tree name some, and the base tree names the rest that this commit edited away.
     naming = tuple(sorted({hit for path in removed for hit in graph.importers_naming(path)}))
     base_naming = impact_deletion.base_importers(root, base, removed, graph, naming, touched)
     deletion = ""
@@ -495,9 +492,6 @@ def select(root: Path, base: str) -> Selection:
     # and the reverse closure can never see it (nothing has to import a leaf).
     runnable = tuple(sorted(set(touched) & set(candidates)))
     universe = set(candidates)
-    # A *seed* is never "reached" by the closure -- `reach` asks a file what its imports reach, and
-    # an importer of a deleted path is the end of that walk -- so a seed that is itself a test is
-    # its own selection. That is the deletion that breaks a test module: run that module.
     seeded = {path for path in (*naming, *base_naming) if path in universe}
     tests = tuple(sorted(reached | seeded | set(runnable) | set(declared)))
     selection = Selection(
@@ -521,16 +515,13 @@ def select(root: Path, base: str) -> Selection:
             selection,
             tests=(),
             fallback=(
-                f"no layout: {root}/harness/harness.toml declares no [visibility] path_roots, so"
-                " no import name resolves here and nothing can be attributed -- a fact about this"
-                " tree, not about the change"
+                f"no layout: {root}/pyproject.toml declares no [tool.tdt.visibility] path_roots,"
+                " so no import name resolves here and nothing can be attributed -- a fact about"
+                " this tree, not about the change"
             ),
         )
     if deletion:
         return replace(selection, fallback=deletion)
-    # A load site a declared data edge names is attributed by that row, not handed back: the plugin
-    # packages are path-opened *and* declared (`plugins/<id>/**` -> the tests that load them), and
-    # this rung ran first so declaring the edge selected nothing. An undeclared one still refuses.
     loaded = sorted(
         path for path in touched if path in load_site_files(root) and not is_declared(path, edges)
     )
@@ -597,8 +588,9 @@ def select(root: Path, base: str) -> Selection:
             fallback=(
                 f"no importer: nothing static reaches {', '.join(blind[:MAX_LIST])}, so its only"
                 " consumer is a subprocess, a fixture, or nobody -- and the graph cannot say"
-                " which. Name the real consumer: declare it in harness/harness.toml"
-                " [[visibility.data_edges]] (glob, tests, why) or, when there is none, pin it"
+                " which. Name the real consumer: declare it in pyproject.toml"
+                " [[tool.tdt.visibility.data_edges]] (glob, tests, why) or, when there is none,"
+                " pin it"
                 " with a reason in scripts/blind_pins.json; until then the gate runs the whole"
                 " suite"
             ),
@@ -631,7 +623,7 @@ def report_base(root: Path, base: str) -> int:
     if found.removed:
         print(_list_line("removed", list(found.removed)))
     if found.data:
-        print(_list_line("data", list(found.data), " (declared edges in harness/harness.toml)"))
+        print(_list_line("data", list(found.data), " (declared edges in pyproject.toml)"))
     print(
         f"closure: {found.importers} file(s) import the changed set within"
         f" {selector_closure.MAX_TEST_DEPTH} edge(s)"
@@ -662,7 +654,8 @@ def report_base(root: Path, base: str) -> int:
         f" {selector_closure.MAX_TEST_DEPTH}, so a test that reaches a changed file through a"
         " fixture or a string-bound module is invisible here and this selection is a floor, never"
         " a ceiling. A non-python change adds no import edge, so only importers are selected --"
-        " unless `harness/harness.toml` declares a data edge for it (`[[visibility.data_edges]]`),"
+        " unless `pyproject.toml` declares a data edge for it"
+        " (`[[tool.tdt.visibility.data_edges]]`),"
         " which selects the tests that open or launch it by path."
     )
     return 0
@@ -688,9 +681,13 @@ def main(argv: list[str] | None = None) -> int:
             "impact: name a FILE, or --base REV — one input contract, and not both", file=sys.stderr
         )
         return 2
-    if args.base:
-        return report_base(root, args.base)
-    return report(root, args.path.strip().removeprefix("./"))
+    try:
+        if args.base:
+            return report_base(root, args.base)
+        return report(root, args.path.strip().removeprefix("./"))
+    except ConfigError as exc:
+        print(f"impact: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

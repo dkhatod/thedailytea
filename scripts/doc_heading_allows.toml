@@ -704,11 +704,6 @@ why = "docs revamp: context map/where section removed; contexts point at governi
 
 [[allow]]
 doc = "docs/art-direction.md"
-heading = "13. The quality rubric: eight axes, 0-5"
-why = "docs revamp: quality rubric moved to its owner/archived detail; art direction keeps one direction and checks."
-
-[[allow]]
-doc = "docs/art-direction.md"
 heading = "What is machine-measurable now, and what needs a human or a judge"
 why = "docs revamp: quality rubric moved to its owner/archived detail; art direction keeps one direction and checks."
 

@@ -310,7 +310,7 @@ def gates_with_a_decision(run: Runner) -> tuple[Cell, ...]:
 
 
 # --- fact 7: unscored channels -------------------------------------------------------------
-MTTC = "uv run python harness/bin/observe mttc"
+MTTC = "uv run python tools/observe mttc"
 #: The tool's own legend: 0 measured, 3 UNKNOWN, 2 measured nothing, 1 a broken lake. **3 is a
 #: measurement** — "insufficient history" is the finding, and rendering it as NOT MEASURED would
 #: hide it behind the harness's own wording. **2 is not**: a page that turns "measured nothing"

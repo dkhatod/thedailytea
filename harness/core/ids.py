@@ -11,7 +11,7 @@ obviously right and is wrong twice over:
   tool that assumes otherwise attributes a failure to the wrong test.
 
 Vitest's row identity is *not* here yet. Its facts live in
-`harness/bin/tdt_test_visibility/vitest_identity.py` with the package that ingests them, and a
+`tools/test_visibility/vitest_identity.py` with the package that ingests them, and a
 copy here would be a second implementation with no importer until that package moves.
 """
 
