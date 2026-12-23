@@ -819,10 +819,11 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 397,
+      "lines": 406,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/land_check.py",
           "scripts/rederive.py"
         ],
         "tests": [
@@ -835,7 +836,7 @@
       "test": "scripts/tests/test_derive_manifest.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/rederive.py"
+        "via": "import from scripts/land_check.py"
       }
     },
     "e2e_observation_class": {
@@ -1652,7 +1653,8 @@
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
-          "docs/testing-visibility.md"
+          "docs/testing-visibility.md",
+          "docs/tooling.md"
         ],
         "ci": []
       },
@@ -1700,7 +1702,8 @@
           "scripts/tests/test_impact_frontend.py"
         ],
         "docs": [
-          "docs/testing-visibility.md"
+          "docs/testing-visibility.md",
+          "docs/tooling.md"
         ],
         "ci": []
       },
@@ -1845,7 +1848,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 682,
+      "lines": 679,
       "callers": {
         "make": [
           "land-check",
@@ -3229,7 +3232,9 @@
       "owner": "harness",
       "lines": 170,
       "callers": {
-        "make": [],
+        "make": [
+          "verify-changed"
+        ],
         "scripts": [
           "scripts/derive_manifest.py",
           "scripts/land_precheck.py",
@@ -3253,7 +3258,7 @@
       "test": "scripts/tests/test_rederive.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/land_precheck.py"
+        "via": "make verify-changed"
       }
     },
     "rederive_docs": {
@@ -3278,7 +3283,7 @@
       "test": "scripts/tests/test_rederive_docs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/rederive.py"
+        "via": "import from scripts/derive_manifest.py"
       }
     },
     "refetch_predating": {
@@ -3352,7 +3357,7 @@
       "test": "scripts/tests/test_report.py",
       "reached": {
         "state": "live",
-        "via": "argv from scripts/rederive.py"
+        "via": "argv from scripts/derive_manifest.py"
       }
     },
     "report_facts": {
@@ -3811,7 +3816,10 @@
           "scripts/tests/test_import_contracts.py",
           "scripts/tests/test_static_changed.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md",
+          "docs/tooling.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -4582,7 +4590,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 643,
+      "lines": 649,
       "callers": {
         "make": [
           "verify-changed"
@@ -4653,7 +4661,8 @@
           "scripts/tests/test_verify_shard.py"
         ],
         "docs": [
-          "docs/testing-visibility.md"
+          "docs/testing-visibility.md",
+          "docs/tooling.md"
         ],
         "ci": []
       },
