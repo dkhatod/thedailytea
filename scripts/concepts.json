@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1248,
+  "shared": 1252,
   "inline": 1628,
-  "total": 2876
+  "total": 2880
  },
  "concepts": [
   {
@@ -9815,7 +9815,7 @@
    "area": "backend/services",
    "purpose": "Claim this user's oldest due pending job, or `None`.",
    "consumers": 3,
-   "lines": 45
+   "lines": 46
   },
   {
    "name": "cutout_params",
@@ -9826,6 +9826,16 @@
    "purpose": "The params of a cut-out offer: the model that cuts and the matte fact's version.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "error_json",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "error_json",
+   "area": "backend/services",
+   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
+   "consumers": 3,
+   "lines": 10
   },
   {
    "name": "fetch_source_now",
@@ -10218,6 +10228,16 @@
    "lines": 13
   },
   {
+   "name": "erase_account",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "etag_for",
    "kind": "function",
    "path": "backend/app/services/reader_plan.py",
@@ -10238,6 +10258,16 @@
    "lines": 23
   },
   {
+   "name": "export_account",
+   "kind": "function",
+   "path": "backend/app/services/account_export.py",
+   "symbol": "export_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 203
+  },
+  {
    "name": "facts_params",
    "kind": "function",
    "path": "backend/app/services/picture_owed_state.py",
@@ -10248,6 +10278,16 @@
    "lines": 3
   },
   {
+   "name": "failure_error",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "failure_error",
+   "area": "backend/services",
+   "purpose": "The typed `Job.error` for a raised failure.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "failure_result",
    "kind": "function",
    "path": "backend/app/services/job_failures.py",
@@ -10255,7 +10295,7 @@
    "area": "backend/services",
    "purpose": "The structured reason a failed job keeps, or `None` when the error states none.",
    "consumers": 2,
-   "lines": 6
+   "lines": 4
   },
   {
    "name": "field_picks",
@@ -10545,7 +10585,7 @@
    "area": "backend/services",
    "purpose": "Re-queue (or kill) jobs whose worker died.",
    "consumers": 2,
-   "lines": 24
+   "lines": 25
   },
   {
    "name": "remember_facts",
