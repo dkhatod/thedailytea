@@ -104,9 +104,9 @@ class Settings(
     test_database_url: PostgresDsn | None = Field(
         default=None,
         description=(
-            "Disposable Postgres URL for the `slow` suite (§1: real Postgres, "
-            "separate test database). Unset means those tests skip. Never the "
-            "database you develop against: the tests create and delete users."
+            "Disposable Postgres URL for the `slow` suite (real Postgres, separate "
+            "test database). Unset skips only `slow`-marked tests; unmarked DB tests "
+            "fail honestly; never your dev database — tests create and delete users."
         ),
     )
     signup_mode: SignupMode = Field(
