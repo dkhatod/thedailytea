@@ -76,9 +76,8 @@ class PublicationLeaseLost(RuntimeError):
         return {"kind": "publication", "code": "lease_lost", "params": {}}
 
 
-def with_artifacts(composed: Composed) -> Composed:
-    plans = composed.page_plans or {}
-    rows = tuple(
+def _wire_rows(plans: Mapping[str, Mapping[str, object]]) -> tuple[Mapping[str, object], ...]:
+    return tuple(
         {
             "frame_id": frame_id,
             "page_n": page_n,
@@ -88,6 +87,11 @@ def with_artifacts(composed: Composed) -> Composed:
         for frame_id, plan in plans.items()
         for page_n, artifact in wire_artifacts(plan).items()
     )
+
+
+def with_artifacts(composed: Composed) -> Composed:
+    plans = composed.page_plans or {}
+    rows = _wire_rows(plans)
     manifest = build_artifact_manifest(
         edition={
             "id": composed.edition_id,
@@ -121,11 +125,12 @@ def composed_from_run(
     now: datetime,
     trigger: str,
     slot: datetime | None = None,
+    publish: bool = True,
 ) -> Composed:
     plans = run.plans
     rows = item_rows(edition_id=run.edition_id, user_id=user_id, plans=plans)
     inclusions = inclusion_rows(rows=rows, plans=plans)
-    return with_artifacts(
+    composed = (
         Composed(
             edition_id=run.edition_id,
             profile_id=profile_id,
@@ -153,6 +158,9 @@ def composed_from_run(
             evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )
     )
+    if not publish:
+        return replace(composed, wire_rows=_wire_rows(composed.page_plans or {}))
+    return with_artifacts(composed)
 
 
 async def release_read(session: AsyncSession) -> None:
@@ -245,7 +253,13 @@ async def plan_once(
         on_stage=service._on_stage,
     )
     return composed_from_run(
-        run, profile_id=profile.id, user_id=owned, now=now, trigger=trigger, slot=slot
+        run,
+        profile_id=profile.id,
+        user_id=owned,
+        now=now,
+        trigger=trigger,
+        slot=slot,
+        publish=False,
     )
 
 
