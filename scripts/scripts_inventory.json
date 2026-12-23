@@ -489,7 +489,7 @@
     "check_tenant_scope": {
       "role": "gate",
       "owner": "product",
-      "lines": 642,
+      "lines": 658,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1630,7 +1630,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 694,
+      "lines": 667,
       "callers": {
         "make": [
           "impact",
@@ -1651,7 +1651,9 @@
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -1688,7 +1690,7 @@
     "impact_frontend": {
       "role": "library",
       "owner": "lake",
-      "lines": 233,
+      "lines": 266,
       "callers": {
         "make": [],
         "scripts": [
@@ -1697,7 +1699,9 @@
         "tests": [
           "scripts/tests/test_impact_frontend.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -3510,7 +3514,7 @@
     "sabotage_catalogue_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 199,
+      "lines": 203,
       "callers": {
         "make": [],
         "scripts": [
@@ -3530,7 +3534,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 689,
+      "lines": 693,
       "callers": {
         "make": [],
         "scripts": [
@@ -4578,7 +4582,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 628,
+      "lines": 643,
       "callers": {
         "make": [
           "verify-changed"

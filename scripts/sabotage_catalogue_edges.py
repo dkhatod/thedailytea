@@ -151,9 +151,13 @@ OVERFLOW_ENTRIES: tuple[Entry, ...] = (
         name="impact-rename-true-deletion-masked",
         guard=f"{IMPACT_TESTS}::test_a_rename_does_not_mask_a_true_deletion_with_no_namer",
         target=IMPACT,
-        find="    if deletion:\n        return replace(selection, fallback=deletion)",
+        find="    if deletion:\n        return obligations.apply(\n"
+        '            replace(selection, fallback=deletion), evaluation, "pytest", merge=False\n'
+        "        )",
         replace="    if False:  # sabotaged: the deletion fallback is dropped\n"
-        "        return replace(selection, fallback=deletion)",
+        "        return obligations.apply(\n"
+        '            replace(selection, fallback=deletion), evaluation, "pytest", merge=False\n'
+        "        )",
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_rename_does_not_mask_a_true_deletion_with_no_namer -q",
         expect='found.fallback.startswith("deletion:")',

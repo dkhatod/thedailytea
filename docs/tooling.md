@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/verify_changed.py
-verified: 2026-12-22
+verified: 2026-12-23
 ---
 
 # Tooling and checks
@@ -17,7 +17,7 @@ Tests marked `heavy` — `backend/tests/test_picture_slice.py` (1332 MB; down fr
 
 | Command | Use |
 |---|---|
-| `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps and diff-owned tests; fast-suite fallback when selection cannot attribute. |
+| `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps and diff-owned tests; fast-suite fallback when selection cannot attribute. The run and `ARGS=--plan` print selected/skipped changed-path obligation witnesses; obligation modules stay internal to this gate and the lake. |
 | `make land-check [BASE=<sha>]` | Full CI-parity pre-PR/pre-push floor (owner-tests plus the other floor stages). |
 | `make tests FILES="<path> [<path>]" WHY="<reason>"` | One pytest selection, recorded in the [test-visibility lake](testing-visibility.md). |
 | `make verdict BASE=<sha>` | Merge gate from the lake: every touched module has an executed owner test at this sha and no new red. |
