@@ -12,6 +12,7 @@ import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 import { planFrame, planPages } from '../curated/reader';
 import type { PagePlan } from '../curated/page-plan';
+import type { PassageTarget, PrintedPassage } from './printedPassage';
 import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
 import { deskLayout, type Desk } from './desk';
@@ -110,6 +111,10 @@ export class ReaderState {
  private awaitingInitialPlan = false;
  frameNotice = $state<string | null>(null);
  printNotice = $state<string | null>(null);
+ printedPassage = $state<PrintedPassage | null>(null);
+ returnNotice = $state<string | null>(null);
+ returnPassage = $state<PassageTarget | null>(null);
+ lastPassage: PassageTarget | null = null;
  private frameIntent = 0;
  private requestedFrame: string | null = null;
 	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
@@ -644,8 +649,10 @@ export class ReaderState {
 			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
 			: control && !matches ? null : focused;
 		this.openItem = item;
-		// Marks belong to the article they were read for. Clear them before the
-		// overlay mounts so the previous article's highlights never flash here.
+		this.printedPassage = null;
+		this.returnNotice = null;
+		this.returnPassage = null;
+		this.lastPassage = null;
 		this.marks = [];
 		const markBatch = this.marks;
 		// Every stored edition is current curated (ADR-0088 amendment 38): its detail omits
@@ -770,6 +777,8 @@ export class ReaderState {
 		this.openRequest++;
 		this.finishRead();
 		this.openItem = null;
+		this.returnNotice = null;
+		this.returnPassage = null;
 		this.articleLoad = 'ready';
 		await tick();
 		const address = this.lastArticleControl;
@@ -791,7 +800,7 @@ export class ReaderState {
 		if (!item?.itemVersionId) return null;
 		const stored = await createMarkRequest(item.itemVersionId, mark, this.source.editionId);
 		if (!stored) return null;
-		// 200 means the reader already had this range; keep one copy.
+		this.lastPassage = { versionId: item.itemVersionId, blockIndex: stored.blockIndex, startOffset: stored.startOffset, endOffset: stored.endOffset };
 		this.marks = [...this.marks.filter((entry) => entry.id !== stored.id), stored].sort(
 			(a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset
 		);
@@ -851,6 +860,7 @@ export class ReaderState {
   const frame = selected.frameId;
   if (!retry && this.requestedFrame === frame) return;
   this.requestedFrame = frame;
+  this.printedPassage = null;
   const intent = ++this.frameIntent;
   this.pendingFrame = null;
   this.frameNotice = null;

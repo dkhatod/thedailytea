@@ -13,7 +13,7 @@
 	import { readAsideIds, writeAsideIds } from './aside';
 	import { emptySourceDraft, type SourceDraft } from '../studies/notebook/sourceDraft';
 
-	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, pinnedIds, loading = false, problem = null, onRetry, onClose, onTogglePin, asideIds = [], onToggleAside, pinnedPending = [], onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null }: {
+	let { noteKey, notes, referenceKey = null, onReadNote, onBackReference, onEditReference, kept, pinnedIds, loading = false, problem = null, onRetry, onClose, onTogglePin, asideIds = [], onToggleAside, pinnedPending = [], onReleaseSource, onKeepSource, onChanged, userId = null, onPopOut, onFind, readingContext = null, onPassage }: {
 		noteKey: string | null;
 		notes: NoteDraft[];
 		referenceKey?: string | null;
@@ -21,7 +21,6 @@
 		onBackReference: () => void;
 		onEditReference: (key: string) => void;
 		kept: KeptMaterial | null;
-		/** Pinned ids as the controller folds them: server list + unconfirmed pins. */
 		pinnedIds?: string[];
 		loading?: boolean;
 		problem?: string | null;
@@ -34,13 +33,11 @@
 		onReleaseSource?: (id: string) => void;
 		onKeepSource?: (id: string) => Promise<boolean>;
 		onChanged?: () => void;
-		/** The account this device file belongs to; without it, set aside is local to the session. */
 		userId?: string | null;
-		/** Opens the saved source in the full reader over the writing. */
 		onPopOut?: (identity: SourceIdentity) => void;
-		/** Finds the other notes that pinned a mark. */
 		onFind?: (id: string) => void;
 		readingContext?: ReadingContext | null;
+		onPassage?: (target: { versionId: string; blockIndex: number; startOffset: number; endOffset: number }) => void;
 	} = $props();
 	const sections = ['comments', 'sources', 'links'] as const;
 	let tab = $state<typeof sections[number]>('comments');
@@ -48,7 +45,6 @@
 	const reference = $derived(studyNotes.find(note => note.id === referenceKey));
 	let tabs = $state<HTMLDivElement>();
 	let reading = $state<{ key: string; identity: SourceIdentity; preview?: boolean } | null>(null);
-	// One attached article can be open at a time; it takes over the margin.
 	let expandedItem = $state<string | null>(null);
 	let discoveryKey = $state<string | null>(null);
 	let discovery = $state<SourceDiscovery>();
@@ -56,8 +52,6 @@
 	let sourceNavigation = $state<HTMLDivElement>();
 	let marginRoot = $state<HTMLDivElement>();
 	const discovering = $derived(discoveryKey !== null && discoveryKey === noteKey);
-// An expanded attached article takes over the whole margin at full height:
-// the old 460px card clipped the text and was hard to read.
 const expanded = $derived.by((): SourceIdentity | null => {
 	if (!expandedItem || tab !== 'sources' || discovering) return null;
 	const source = kept?.sources.find((row) => row.itemId === expandedItem);
@@ -67,7 +61,6 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	$effect(() => {
 		const current = noteKey;
 		if (discoveryKey !== null && discoveryKey !== current) { discoveryKey = null; reading = null; }
-		// Untrack: only reset on note change, not when the reader toggles a row.
 		if (untrack(() => expandedItem) !== null) expandedItem = null;
 	});
 
@@ -116,9 +109,6 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	const previewing = $derived(Boolean(opened && reading?.preview && discovering));
 	const versions = $derived([...new Map((kept?.marks ?? []).map((mark) => [mark.itemVersionId, mark])).values()]);
 
-	// Set aside is a per-note judgment. A saved note keeps it beside its pins, so the
-	// page's reading owner owns it (ADR-0031); a device-only note has no server row, so
-	// it stays on this device and needs no reconciliation.
 	const activeId = $derived(notes.find((note) => note.key === noteKey)?.id ?? null);
 	let deviceAside = $state<string[]>([]);
 
@@ -182,7 +172,6 @@ const expanded = $derived.by((): SourceIdentity | null => {
 		{:else}<p class="empty-copy" role="status" tabindex="-1">This note is no longer available.</p>{/if}
 	</div>
 {/if}
-<!-- Keep source-reader drafts mounted while another note is being previewed. -->
 <div class="margin-current" bind:this={marginRoot} hidden={referenceKey !== null} inert={referenceKey !== null}>
 <div class="margin-tabs" role="tablist" aria-label="Margin sections" bind:this={tabs}>
 	{#each sections as name (name)}
@@ -199,7 +188,7 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	{#if opened}
 		<div class="source-navigation-host" bind:this={sourceNavigation}><NotebookSource identity={opened} {sourceDraft} onClose={backFromSource} backLabel={previewing ? 'Back to results' : 'Back to sources'} onDeleted={onChanged} {onChanged} onPopOut={onPopOut ? () => { if (opened && onPopOut) onPopOut(opened); } : undefined} /></div>
 	{:else if discovering}
-		<!-- The discovery stays mounted during kept reload and source preview. -->
+		<!-- why: the discovery host stays mounted while kept material reloads and previews · NotebookMargin -->
 	{:else if expanded}
 		<div class="source-navigation-host"><NotebookSource identity={expanded} {sourceDraft} onClose={() => (expandedItem = null)} backLabel="Back to sources" onDeleted={onChanged} {onChanged} onPopOut={onPopOut ? () => onPopOut(expanded) : undefined} /></div>
 	{:else if tab === 'links'}
@@ -248,12 +237,9 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	{:else if loading}
 		<div class="kept-skeleton" aria-hidden="true"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:45%"></span></div><span class="sr-only" role="status">Loading kept reading…</span>
 	{:else}
-		<!-- A notice is not a reason to hide the reading: a refused pin must leave
-		     the comment it names on screen. Only the absence of a reading empties
-		     this panel. -->
 		{#if problem}<div role="status"><p class="empty-copy">{problem}</p>{#if onRetry}<button class="quiet" onclick={onRetry}>Retry kept reading</button>{/if}</div>{/if}
 		{#if kept && (kept.marks.length > 0 || kept.sources.length > 0)}
-			<NotebookComments {noteKey} {kept} {pinnedIds} {readingContext} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
+			<NotebookComments {noteKey} {kept} {pinnedIds} {readingContext} {onPassage} onRead={read} {onTogglePin} {pinnedPending} asideIds={shownAside} onAside={asideToggle} onAsidePinned={asideClear} {onFind} />
 		{:else if !problem}
 			<p class="empty-copy">Nothing kept yet. Keep a passage from the reading and it waits here.</p>
 		{/if}
@@ -264,16 +250,12 @@ const expanded = $derived.by((): SourceIdentity | null => {
 <style>
 	.margin-current { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 
-	/* First-load placeholder: a few shimmering lines, shown only while the kept
-	   material has no cached value yet. A cache hit renders real content instantly,
-	   so this is rare and never covers a re-visit. */
 	.kept-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 14px; }
 	.sk-line { display: block; height: 11px; border-radius: 4px; background: var(--n-line); }
 	@media (prefers-reduced-motion: no-preference) {
 		.sk-line { background: linear-gradient(90deg, var(--n-line) 20%, var(--n-note) 50%, var(--n-line) 80%); background-size: 200% 100%; animation: sk-shimmer 1.1s ease-in-out infinite; }
 	}
 	@keyframes sk-shimmer { from { background-position: 130% 0; } to { background-position: -30% 0; } }
-	/* The skeleton is decorative, so the loading state is announced from here. */
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.discovery-host { height: 100%; overflow: auto; }
 	.source-navigation-host { height: 100%; min-height: 0; }
@@ -295,8 +277,6 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	.source-link { font: 600 17px/1.4 'Source Serif 4', Georgia, serif; }
 	.source-version { margin: 4px 0; color: var(--n-muted); font: 11px/1.6 system-ui, sans-serif; }
 
-	/* Attached articles are a list; reading one takes over the margin at full
-	   height (the old 460px card clipped the text and was hard to read). */
 	.source-card { border: 1px solid var(--n-line); border-radius: 8px; margin-bottom: 14px; overflow: hidden; background: var(--n-bg); }
 	.source-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
 	.source-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 0; border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }

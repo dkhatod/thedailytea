@@ -232,7 +232,20 @@ const NEW_VERSION = '22222222-2222-4222-8222-222222222222';
 const RIVER_VERSION = '33333333-3333-4333-8333-333333333333';
 const FOREST_VERSION = '44444444-4444-4444-8444-444444444444';
 const WETLAND_VERSION = '55555555-5555-4555-8555-555555555555';
-const latestVersions = new Map([['town-article', NEW_VERSION], ['river-article', RIVER_VERSION], ['forest-article', FOREST_VERSION], ['wetland-article', WETLAND_VERSION]]);
+const PASSAGE_OLD = '66666666-6666-4666-8666-666666666666';
+const PASSAGE_NEW = '77777777-7777-4777-8777-777777777777';
+const OTHER_VERSION = '88888888-8888-4888-8888-888888888888';
+const PASSAGE_PROFILE = '00000000-0000-4000-8000-00000000000c';
+const PASSAGE_ID = '10000000-0000-4000-8000-000000000004';
+const PASSAGE_OLD_BODY = [
+	{ kind: 'paragraph', text: 'The harbour board met on Tuesday. The harbour board met again.' },
+	{ kind: 'list', ordered: false, items: ['First step', 'Second step'] },
+	{ kind: 'paragraph', text: 'A note \u{1f642} follows the tide.' },
+	{ kind: 'heading', level: 2, text: 'Why the ebb' }
+];
+const PASSAGE_NEW_BODY = [{ kind: 'paragraph', text: 'Corrected wording after the meeting.' }];
+const OTHER_BODY = [{ kind: 'paragraph', text: 'The harbour board met on Tuesday.' }];
+const latestVersions = new Map([['town-article', NEW_VERSION], ['river-article', RIVER_VERSION], ['forest-article', FOREST_VERSION], ['wetland-article', WETLAND_VERSION], ['passage-article', PASSAGE_NEW], ['other-article', OTHER_VERSION]]);
 const savedVersion = (id, body) => ({ item_version_id: id, item_id: 'town-article', type: 'article', title: ARTICLE_TITLE, url: null, published_at: null, payload: { body } });
 const savedVersions = new Map([
 	[OLD_VERSION, savedVersion(OLD_VERSION, [
@@ -245,7 +258,10 @@ const savedVersions = new Map([
 	[NEW_VERSION, savedVersion(NEW_VERSION, [{ kind: 'paragraph', text: 'Revised saved wording.' }])],
 	[RIVER_VERSION, { ...savedVersion(RIVER_VERSION, [{ kind: 'paragraph', text: 'The river path is open.' }]), item_id: 'river-article', title: 'The river path' }],
 	[FOREST_VERSION, { ...savedVersion(FOREST_VERSION, [{ kind: 'paragraph', text: 'Forest ecosystem recovery takes time.' }]), item_id: 'forest-article', title: 'Forest recovery' }],
-	[WETLAND_VERSION, { ...savedVersion(WETLAND_VERSION, [{ kind: 'paragraph', text: 'Wetland ecosystem recovery supports wildlife.' }]), item_id: 'wetland-article', title: 'Wetland recovery' }]
+	[WETLAND_VERSION, { ...savedVersion(WETLAND_VERSION, [{ kind: 'paragraph', text: 'Wetland ecosystem recovery supports wildlife.' }]), item_id: 'wetland-article', title: 'Wetland recovery' }],
+	[PASSAGE_OLD, { ...savedVersion(PASSAGE_OLD, PASSAGE_OLD_BODY), item_id: 'passage-article', title: 'Passage return story' }],
+	[PASSAGE_NEW, { ...savedVersion(PASSAGE_NEW, PASSAGE_NEW_BODY), item_id: 'passage-article', title: 'Passage return story' }],
+	[OTHER_VERSION, { ...savedVersion(OTHER_VERSION, OTHER_BODY), item_id: 'other-article', title: 'Other desk story' }]
 ]);
 // The saved pool exists independently of edition placements and note relationships.
 const catalog = [
@@ -564,6 +580,97 @@ DETAILS[CURATED_ID] = {
 	plan_index_rows: null
 };
 export const CURATED_DETAIL = DETAILS[CURATED_ID];
+
+const passagePalette = CURATED_PLAN.palette;
+const passageText = (itemId, groupId, lines, over = {}) => ({
+	type: 'text', role: 'body', item_id: itemId, group_id: groupId,
+	x_px: 40, y_px: 80, w_px: 702, h_px: 24 * lines.length,
+	cut: 'newsreader-400-opsz16', size_px: 17, line_px: 24,
+	lines: lines.map((text) => ({ text, width_px: Math.min(680, text.length * 8) })),
+	...over
+});
+const passageRows = (itemId, groupId, lines) => ({
+	type: 'rows', role: 'row', item_id: itemId, group_id: groupId,
+	x_px: 40, y_px: 180, w_px: 702, h_px: 24 * lines.length,
+	cut: 'newsreader-400-opsz16', size_px: 17, line_px: 24,
+	lines: lines.map((text) => ({ text, width_px: Math.min(680, text.length * 8) }))
+});
+const passageHeading = passageText('passage-article', 'body:2', ['Why the ebb'], { role: 'heading', y_px: 40, h_px: 40, size_px: 28, line_px: 40 });
+const passagePlan = (frameId, pages) => ({
+	schema_version: CURATED_PLAN.schema_version,
+	edition_id: PASSAGE_ID,
+	frame_id: frameId,
+	palette: passagePalette,
+	print_palette: CURATED_PLAN.print_palette,
+	page_count: pages.length,
+	pages: pages.map((primitives, index) => ({
+		n: index + 1,
+		role: 'body',
+		primitives,
+		blocks: []
+	}))
+});
+const PASSAGE_PLANS = {
+	a4: passagePlan('a4', [
+		[
+			passageHeading,
+			passageText('passage-article', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board']),
+			passageRows('passage-article', 'body:1', ['First step', 'Second step'])
+		],
+		[
+			passageText('passage-article', 'body:0', ['met again.']),
+			passageText('passage-article', 'body:2', ['A note ? follows the tide.'])
+		],
+		[
+			passageText('other-article', 'body:0', ['The harbour board met on', 'Tuesday.'])
+		]
+	]),
+	phone: passagePlan('phone', [
+		[
+			passageHeading,
+			passageText('other-article', 'body:0', ['The harbour board met on', 'Tuesday.'])
+		],
+		[
+			passageText('passage-article', 'body:0', ['The harbour board met', 'on Tuesday. The harbour', 'board met again.'])
+		]
+	])
+};
+DETAILS[PASSAGE_ID] = {
+	...DETAILS['10000000-0000-4000-8000-000000000002'],
+	id: PASSAGE_ID,
+	profile_id: PASSAGE_PROFILE,
+	number: 1,
+	composer_version: 'curated/1',
+	frozen_layout: layout,
+	items: [
+		{
+			section_key: 'front',
+			position: 0,
+			type: 'article',
+			item_id: 'passage-article',
+			item_version_id: PASSAGE_OLD,
+			title: 'Passage return story',
+			url: null,
+			published_at: '2026-11-13T07:00:00+00:00',
+			source: 'Town Gazette',
+			reasons: [{ kind: 'limit', code: 'printed', params: { section: 'front' } }]
+		},
+		{
+			section_key: 'culture',
+			position: 0,
+			type: 'article',
+			item_id: 'other-article',
+			item_version_id: OTHER_VERSION,
+			title: 'Other desk story',
+			url: null,
+			published_at: '2026-11-13T07:00:00+00:00',
+			source: 'Field Notes',
+			reasons: [{ kind: 'limit', code: 'printed', params: { section: 'culture' } }]
+		}
+	],
+	page_count: 3,
+	plan_index_rows: null
+};
 
 /**
  * A session-scoped fixture for the pinned-article browser proof (DK0477).
@@ -1802,12 +1909,11 @@ const server = http.createServer(async (req, res) => {
 		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {
 			return send(res, 404, { code: 'not_found' });
 		}
-		if ((url.searchParams.get('frame') ?? 'a4') !== 'a4') {
-			return send(res, 404, { code: 'not_found' });
-		}
-		const full = CURATED_PLAN;
+		const frameId = url.searchParams.get('frame') ?? 'a4';
+		const full = editionId === PASSAGE_ID ? PASSAGE_PLANS[frameId] : frameId === 'a4' ? CURATED_PLAN : null;
+		if (!full) return send(res, 404, { code: 'not_found' });
 		const rawPage = url.searchParams.get('page');
-		let document = { ...full, edition_id: editionId, page_count: full.pages.length };
+		let document = { ...full, edition_id: editionId, frame_id: frameId, page_count: full.pages.length };
 		if (rawPage !== null) {
 			const pageN = Number(rawPage);
 			const chosen = full.pages.filter((candidate) => candidate.n === pageN);
@@ -1838,7 +1944,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 200, {
 			edition_id: editionId,
-			frame_id: 'a4',
+			frame_id: frameId,
 			schema_version: CURATED_PLAN.schema_version,
 			page_plan: document
 		});

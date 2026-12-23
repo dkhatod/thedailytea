@@ -2,17 +2,12 @@
 	import { tick } from 'svelte';
 	import CommentCard from '../../reader/CommentCard.svelte';
 	import Media from '../../renderers/Media.svelte';
-	import { segmentBlock, type Mark } from '../../reader/marks';
+	import { segmentBlock, segmentItems, type Mark } from '../../reader/marks';
 	import { readBlockSelection, selectBlockContents } from '../../reader/selection';
 	import type { EditionItem } from '../../layout/types';
 	import type { StudyMark } from './fixtures';
 	import { emptySourceDraft, type SourceDraft, type SourceRange } from './sourceDraft';
 
-	/**
-	 * The split reader. It holds the article inside the margin pane so marking
-	 * and writing never share a route. Geometry is the same as the full reader:
-	 * a mark is an offset range inside one stored block.
-	 */
 	let {
 		source,
 		marks,
@@ -36,12 +31,10 @@
 		onChangeNote: (id: string, note: string) => Promise<boolean | void>;
 		onDelete: (id: string) => Promise<boolean | void>;
 		deleteLabel?: string;
-		/** A comment needs room: the host widens the margin while one is open. */
 		onFocusMode?: (open: boolean) => void;
 		onPopOut?: () => void;
 		focusBlock?: number;
 		onClose: () => void;
-		/** When set, the header carries a back button with this name. */
 		backLabel?: string;
 	} = $props();
 
@@ -64,7 +57,6 @@
 	const blocks = $derived(source.item.body ?? []);
 	const commented = $derived([...marks].filter((mark) => !!mark.note).sort((a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset));
 
-	/** Shared range reader refuses cross-block and foreign-reader selections. */
 	function readSelection(): SourceRange | null {
 		return article ? readBlockSelection(article, window.innerWidth) : null;
 	}
@@ -77,11 +69,6 @@
 		};
 	}
 
-	/**
-	 * A pointerup anywhere used to redraw the selection state, which cleared an
-	 * open composer when its own Save button was pressed. Chrome that belongs to
-	 * the reader keeps its state; only a release inside the text changes it.
-	 */
 	function capture(event: PointerEvent) {
 		const target = event.target instanceof Element ? event.target : null;
 		if (target && container?.contains(target) && target.closest('.split-head, .split-bar, .split-composer')) return;
@@ -127,8 +114,6 @@
 		if (!composer || state.busy) return;
 		const text = composer.text.trim();
 		if (!text) return;
-		// The writer is done with the composer the moment they press save: the card
-		// shows immediately, so the box must not sit there waiting to be told.
 		state.composer = null;
 		state.busy = true;
 		state.problem = '';
@@ -136,7 +121,6 @@
 		try {
 			const saved = await onCreate({ ...composer.range, colour: 'amber', note: text });
 			if (!saved) {
-				// Nothing was kept, so give the words back instead of losing them.
 				state.problem = 'The comment was not saved. Try again.';
 				state.composer = composer;
 			}
@@ -182,21 +166,17 @@
 		onFocusMode?.(open);
 	});
 
-	/** The passage a run of comment cards belongs to. Two comments can name the same
-	 *  words, so a reveal is keyed by the range, not by one mark's id. */
 	type MarkRange = { blockIndex: number; startOffset: number; endOffset: number };
 	let revealedRange = $state<MarkRange | null>(null);
 
 	const sharesRange = (mark: StudyMark, range: MarkRange | null): boolean =>
 		!!range && mark.blockIndex === range.blockIndex && mark.startOffset === range.startOffset && mark.endOffset === range.endOffset;
 
-	/** The drawn passages that belong to the revealed words. */
 	const revealed = (id: string): boolean => {
 		const mark = marks.find((row) => row.id === id);
 		return mark ? sharesRange(mark, revealedRange) : false;
 	};
 
-	/** Clicking a dotted underline shows every comment written on those words. */
 	function reveal(mark: StudyMark): void {
 		const range = { blockIndex: mark.blockIndex, startOffset: mark.startOffset, endOffset: mark.endOffset };
 		void tick().then(() => {
@@ -213,10 +193,8 @@
 	function open(mark: StudyMark) {
 		draft.editing = { id: mark.id, text: mark.note ?? '' };
 		draft.editText = mark.note ?? '';
-		// The card focuses its own field when it opens for editing.
 	}
 
-	/** Grows with the text, so a long comment never scrolls inside a small box. */
 	function autogrow(node: HTMLTextAreaElement) {
 		const resize = () => {
 			node.style.height = 'auto';
@@ -282,9 +260,17 @@
 			{:else if block.kind === 'image'}
 				<figure><Media image={{ url: block.url, alt: block.alt ?? '' }} ratio="" /></figure>
 			{:else if block.kind === 'list'}
-				<svelte:element this={block.ordered ? 'ol' : 'ul'}>
-					{#each block.items as item, i (i)}<li>{item}</li>{/each}
-				</svelte:element>
+				{@const listMarks = marks.filter((m) => m.blockIndex === index)}
+				{#if listMarks.length}
+					{@const itemSegments = segmentItems(block.items, listMarks)}
+					<svelte:element this={block.ordered ? 'ol' : 'ul'} data-block-index={index} tabindex="0">
+						{#each block.items as item, i (i)}<li>{#each itemSegments[i] as segment, run (run)}{#if segment.markId}<mark data-mark-id={segment.markId} data-colour={segment.colour} tabindex="-1">{segment.text}</mark>{:else}{segment.text}{/if}{/each}</li>{/each}
+					</svelte:element>
+				{:else}
+					<svelte:element this={block.ordered ? 'ol' : 'ul'}>
+						{#each block.items as item, i (i)}<li>{item}</li>{/each}
+					</svelte:element>
+				{/if}
 			{/if}
 		{/each}
 		{#if !blocks.length && source.item.summary}<p>{source.item.summary}</p>{/if}
@@ -344,7 +330,6 @@
 <style>
 	.split-problem { margin: 0; padding: 10px 16px; color: var(--n-fg); font: 12px/1.6 system-ui, sans-serif; border-bottom: 1px solid var(--n-line); }
 	.split-reader {
-		/* The shared CommentCard takes its colours from the host. */
 		--card-line: var(--n-line);
 		--card-bg: var(--n-note);
 		--card-fg: var(--n-fg);
@@ -352,14 +337,9 @@
 		--card-soft: var(--n-soft);
 		--card-accent: #c5a85d;
 		display: flex; flex-direction: column; min-height: 0; height: 100%; container-type: inline-size; }
-	/* One scroll for the whole tab: the article, then its comments beneath it. */
 	.split-columns { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
 	@media (prefers-reduced-motion: reduce) { .split-columns { scroll-behavior: auto; } }
-	/* The article sits beside your writing in a narrow column, so its comments go
-	   below it rather than nowhere: the tab is meant to be the reading itself. */
-	/* A revealed card is the one the article just pointed at. */
 	.card-slot { min-width: 0; }
-	/* The margin column is narrow: three lines of quotation is enough there. */
 	.card-slot :global(.comment-card .quote) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 	.card-slot.revealed > :global(.comment-card) { border-color: #cbb072; box-shadow: 0 0 0 2px #cbb07255; }
 	.split-comments { min-width: 0; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding: 4px 20px 44px; border-top: 1px solid var(--n-line); }
@@ -389,7 +369,6 @@
 	.split-head strong { font: 600 14px/1.3 'Source Serif 4', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.pop-out { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
 	.pop-out svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-	/* Back sits on the title's row, so leaving the source costs no chrome of its own. */
 	.back { flex: none; display: grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--n-muted); cursor: pointer; }
 	.back:hover { background: var(--n-soft); }
 	.back svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -402,18 +381,14 @@
 	.split-body :global(ol) { list-style: decimal; }
 	.split-body figure { margin: 1em 0; }
 	.split-body .quote { border-left: 2px solid var(--n-accent); padding-left: 12px; font-style: italic; }
-	/* Keep the host's ink at every intensity; colour belongs to the mark, not the text. */
 	.split-body mark { --mark-fill: var(--n-mark-amber, #f2e0a4); color: var(--n-fg); cursor: pointer; border-radius: 2px; box-decoration-break: clone; background: color-mix(in srgb, var(--mark-fill) var(--mark-strength, 14%), transparent); }
 	.mark-text { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 	.split-body mark[data-colour='sage'] { --mark-fill: var(--n-mark-sage, #cfe0bd); }
 	.split-body mark[data-colour='sky'] { --mark-fill: var(--n-mark-sky, #b8dcf2); }
 	.split-body mark[data-colour='rose'] { --mark-fill: var(--n-mark-rose, #f3bfc9); }
-	/* Quiet keeps a restrained wash and a definite edge instead of fading the ink. */
 	.split-reader[data-intensity='quiet'] mark:not(.commented) { border-bottom: 2px solid color-mix(in srgb, var(--mark-fill) 30%, var(--n-fg)); }
 	.split-reader[data-intensity='balanced'] { --mark-strength: 52%; }
 	.split-reader[data-intensity='visible'] { --mark-strength: 100%; }
-	/* A comment gains dots and keeps the wash it has at every intensity; it never
-	   adds a second line, and it is never invisible. */
 	.split-body mark.commented {
 		background-image: radial-gradient(circle, #8a6b4f 1.05px, transparent 1.2px);
 		background-size: 5px 5px;

@@ -18,6 +18,10 @@ Fitted paper and overview are distinct stops (Magazine has no shelf and stops at
 
 Magazine needs no all-pages overlay because the cover is its contents; Newspaper and Single offer the all-pages overview. The reader keeps visible chrome minimal over the page, supports keyboard/touch/focus/contrast/reduced-motion, and opens a valid item URL in a new tab only when the item states `open_at: "source"`. Highlights and comments are attached to the reader account, not a tab: a note is identified by its own id and a kept mark pins the exact item version; the article overlay hosts the `Aa` appearance popover (background, serif/sans, text size) and Escape closes the popover before the overlay. A comment cannot be empty.
 
+## Returning to a kept passage
+
+Notebook returns a kept mark to its exact version, block and UTF-16 range in the session reading context (`frontend/src/lib/notes/readingContext.ts`; no quote or note content). On the paper route `frontend/src/lib/reader/printedPassage.ts` resolves the current frame's frozen wire plan against that exact version body: only when the printed lines reconstruct the block text exactly does the reader land on that page, highlight the exact range and move keyboard focus there. An omitted frame, a substituted non-BMP glyph, changed whitespace or any other unverifiable mapping opens the exact article with an explicit unavailable-location notice and focuses the passage there; it never guesses a page or asks for a newer version. Frame and page are presentation, not identity, and the plan, manifest, wire bytes and ETags stay unchanged. The adapter is read-time only with no storage, table, anchor id or runtime; removing it restores the prior article return. Without JavaScript the reading-order fallback remains.
+
 ## Preferences: what is stored where
 
 - **Server** (`GET/PUT /v1/reader/prefs`, `backend/app/schemas/reader.py`): `pace` (`paper|magazine`), `pages` (1|2), `text_size_px`, `turn` (`none|slide`), `motion` (`auto|reduce`). This is the full `ReaderPrefsPayload`.
