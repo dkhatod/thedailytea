@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1211,
-  "inline": 1569,
-  "total": 2780
+  "shared": 1218,
+  "inline": 1577,
+  "total": 2795
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 42,
+   "consumers": 43,
    "lines": 31
   },
   {
@@ -74,8 +74,8 @@
    "symbol": "_run_compose",
    "area": "backend",
    "purpose": "",
-   "consumers": 6,
-   "lines": 151
+   "consumers": 7,
+   "lines": 150
   },
   {
    "name": "to_sync_url",
@@ -334,7 +334,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 5
   },
   {
@@ -344,7 +344,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 27
   },
   {
@@ -364,7 +364,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 12
   },
   {
@@ -434,7 +434,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 5
   },
   {
@@ -588,16 +588,6 @@
    "lines": 19
   },
   {
-   "name": "dedupe_key",
-   "kind": "function",
-   "path": "backend/app/core/job_keys.py",
-   "symbol": "dedupe_key",
-   "area": "backend/core",
-   "purpose": "One reader's job for one paper's slot.",
-   "consumers": 5,
-   "lines": 8
-  },
-  {
    "name": "encrypt_secrets",
    "kind": "function",
    "path": "backend/app/core/source_secrets.py",
@@ -666,6 +656,16 @@
    "purpose": "The item's claim, or `None` when it makes none.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "dedupe_key",
+   "kind": "function",
+   "path": "backend/app/core/job_keys.py",
+   "symbol": "dedupe_key",
+   "area": "backend/core",
+   "purpose": "One reader's job for one paper's slot.",
+   "consumers": 4,
+   "lines": 8
   },
   {
    "name": "default_schedule",
@@ -754,6 +754,16 @@
    "symbol": "InvalidUsernameError",
    "area": "backend/core",
    "purpose": "The username fails the format rule or is reserved (ADR-0001).",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
+   "name": "JobError",
+   "kind": "class",
+   "path": "backend/app/core/errors.py",
+   "symbol": "JobError",
+   "area": "backend/core",
+   "purpose": "",
    "consumers": 3,
    "lines": 5
   },
@@ -926,6 +936,16 @@
    "purpose": "The one view of one item.",
    "consumers": 3,
    "lines": 19
+  },
+  {
+   "name": "job_error",
+   "kind": "function",
+   "path": "backend/app/core/job_error_contract.py",
+   "symbol": "job_error",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 14
   },
   {
    "name": "parse_schedule",
@@ -1168,6 +1188,16 @@
    "lines": 58
   },
   {
+   "name": "compose_digest",
+   "kind": "function",
+   "path": "backend/app/core/job_digest.py",
+   "symbol": "compose_digest",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
    "name": "create_session",
    "kind": "function",
    "path": "backend/app/core/auth/provider.py",
@@ -1196,6 +1226,16 @@
    "purpose": "Raise `NoPluginError` for a link no plugin can use, without fetching it.",
    "consumers": 2,
    "lines": 14
+  },
+  {
+   "name": "error_json",
+   "kind": "function",
+   "path": "backend/app/core/job_error_contract.py",
+   "symbol": "error_json",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "hash_state",
@@ -1246,6 +1286,16 @@
    "purpose": "Normalize a pasted feed link.",
    "consumers": 2,
    "lines": 27
+  },
+  {
+   "name": "normalize_job_error",
+   "kind": "function",
+   "path": "backend/app/core/job_error_contract.py",
+   "symbol": "normalize_job_error",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "now_utc",
@@ -1346,6 +1396,16 @@
    "purpose": "The rows, read once per process.",
    "consumers": 2,
    "lines": 41
+  },
+  {
+   "name": "valid_idempotency_key",
+   "kind": "function",
+   "path": "backend/app/core/job_digest.py",
+   "symbol": "valid_idempotency_key",
+   "area": "backend/core",
+   "purpose": "A 1..128 character visible ASCII token: never echoed, never logged.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "validate_create",
@@ -8714,7 +8774,7 @@
    "symbol": "BaseRepository",
    "area": "backend/repositories",
    "purpose": "Parent of every user-scoped repository.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 41
   },
   {
@@ -8758,6 +8818,16 @@
    "lines": 32
   },
   {
+   "name": "PoolRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/pool.py",
+   "symbol": "PoolRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 203
+  },
+  {
    "name": "EditionReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -8766,16 +8836,6 @@
    "purpose": "",
    "consumers": 10,
    "lines": 132
-  },
-  {
-   "name": "PoolRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/pool.py",
-   "symbol": "PoolRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 203
   },
   {
    "name": "ProfileRepository",
@@ -8986,6 +9046,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 218
+  },
+  {
+   "name": "IngestAttemptRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/ingest_attempts.py",
+   "symbol": "IngestAttemptRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 62
   },
   {
    "name": "LibraryRepository",
@@ -9214,7 +9284,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 19,
+   "consumers": 20,
    "lines": 151
   },
   {
@@ -9265,7 +9335,7 @@
    "area": "backend/services",
    "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
    "consumers": 9,
-   "lines": 30
+   "lines": 21
   },
   {
    "name": "enqueue_compose",
@@ -9275,7 +9345,7 @@
    "area": "backend/services",
    "purpose": "Enqueue a manual compose job, or return the active one for this key.",
    "consumers": 9,
-   "lines": 18
+   "lines": 13
   },
   {
    "name": "record_loaded_plugins",
@@ -9338,6 +9408,16 @@
    "lines": 72
   },
   {
+   "name": "version_row",
+   "kind": "function",
+   "path": "backend/app/services/ingest_store.py",
+   "symbol": "version_row",
+   "area": "backend/services",
+   "purpose": "One version row from a fetched item.",
+   "consumers": 6,
+   "lines": 28
+  },
+  {
    "name": "provenance",
    "kind": "function",
    "path": "backend/app/services/cutout_store.py",
@@ -9348,14 +9428,14 @@
    "lines": 30
   },
   {
-   "name": "version_row",
+   "name": "transition",
    "kind": "function",
-   "path": "backend/app/services/ingest_store.py",
-   "symbol": "version_row",
+   "path": "backend/app/services/job_lifecycle.py",
+   "symbol": "transition",
    "area": "backend/services",
-   "purpose": "One version row from a fetched item.",
+   "purpose": "",
    "consumers": 5,
-   "lines": 28
+   "lines": 3
   },
   {
    "name": "Clock",
@@ -9376,6 +9456,36 @@
    "purpose": "A directory of one JSON record per address+params key.",
    "consumers": 4,
    "lines": 124
+  },
+  {
+   "name": "claim_next",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "claim_next",
+   "area": "backend/services",
+   "purpose": "Claim this user's oldest due pending job, or `None`.",
+   "consumers": 4,
+   "lines": 46
+  },
+  {
+   "name": "failure_error",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "failure_error",
+   "area": "backend/services",
+   "purpose": "The typed `Job.error` for a raised failure; never exception prose.",
+   "consumers": 4,
+   "lines": 5
+  },
+  {
+   "name": "finish_job",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "finish_job",
+   "area": "backend/services",
+   "purpose": "Finish only the specific, still-running claim.",
+   "consumers": 4,
+   "lines": 34
   },
   {
    "name": "followed_style",
@@ -9428,6 +9538,16 @@
    "lines": 78
   },
   {
+   "name": "reap_stale_running",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "reap_stale_running",
+   "area": "backend/services",
+   "purpose": "Re-queue (or kill) jobs whose worker died.",
+   "consumers": 4,
+   "lines": 25
+  },
+  {
    "name": "root_from_env",
    "kind": "function",
    "path": "backend/app/services/derived_pictures.py",
@@ -9446,16 +9566,6 @@
    "purpose": "Enqueue the jobs for every due paper; returns how many were scheduled.",
    "consumers": 4,
    "lines": 52
-  },
-  {
-   "name": "transition",
-   "kind": "function",
-   "path": "backend/app/services/job_lifecycle.py",
-   "symbol": "transition",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "utcnow",
@@ -9588,16 +9698,6 @@
    "lines": 5
   },
   {
-   "name": "error_json",
-   "kind": "function",
-   "path": "backend/app/services/job_failures.py",
-   "symbol": "error_json",
-   "area": "backend/services",
-   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
-   "consumers": 3,
-   "lines": 10
-  },
-  {
    "name": "fetch_source_now",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -9616,16 +9716,6 @@
    "purpose": "Record picture sizes on the rows a run is about to insert, and only those.",
    "consumers": 3,
    "lines": 36
-  },
-  {
-   "name": "finish_job",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "finish_job",
-   "area": "backend/services",
-   "purpose": "Finish only the specific, still-running claim.",
-   "consumers": 3,
-   "lines": 34
   },
   {
    "name": "owed_addresses",
@@ -9678,6 +9768,16 @@
    "lines": 34
   },
   {
+   "name": "read_job_status",
+   "kind": "function",
+   "path": "backend/app/services/job_status.py",
+   "symbol": "read_job_status",
+   "area": "backend/services",
+   "purpose": "This user's job state and typed error, or `None` for a foreign/absent job.",
+   "consumers": 3,
+   "lines": 12
+  },
+  {
    "name": "squeeze",
    "kind": "function",
    "path": "backend/app/services/text.py",
@@ -9686,6 +9786,16 @@
    "purpose": "One line of text, with every run of whitespace collapsed to one space.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "store_batch",
+   "kind": "function",
+   "path": "backend/app/services/ingest_store.py",
+   "symbol": "store_batch",
+   "area": "backend/services",
+   "purpose": "Write the run's changed versions; returns how many were appended.",
+   "consumers": 3,
+   "lines": 70
   },
   {
    "name": "ComposerBindingError",
@@ -9726,6 +9836,16 @@
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "JobStatus",
+   "kind": "class",
+   "path": "backend/app/services/job_status.py",
+   "symbol": "JobStatus",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "MatteBudget",
@@ -9878,16 +9998,6 @@
    "lines": 3
   },
   {
-   "name": "claim_next",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "claim_next",
-   "area": "backend/services",
-   "purpose": "Claim this user's oldest due pending job, or `None`.",
-   "consumers": 2,
-   "lines": 46
-  },
-  {
    "name": "clean_recipe_name",
    "kind": "function",
    "path": "backend/app/services/recipe_document.py",
@@ -9966,26 +10076,6 @@
    "purpose": "The facts attempt's params: the fact family's own version (the MEASURED_KEYS gate).",
    "consumers": 2,
    "lines": 3
-  },
-  {
-   "name": "failure_error",
-   "kind": "function",
-   "path": "backend/app/services/job_failures.py",
-   "symbol": "failure_error",
-   "area": "backend/services",
-   "purpose": "The typed `Job.error` for a raised failure.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
-   "name": "failure_result",
-   "kind": "function",
-   "path": "backend/app/services/job_failures.py",
-   "symbol": "failure_result",
-   "area": "backend/services",
-   "purpose": "The structured reason a failed job keeps, or `None` when the error states none.",
-   "consumers": 2,
-   "lines": 4
   },
   {
    "name": "field_picks",
@@ -10258,16 +10348,6 @@
    "lines": 8
   },
   {
-   "name": "reap_stale_running",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "reap_stale_running",
-   "area": "backend/services",
-   "purpose": "Re-queue (or kill) jobs whose worker died.",
-   "consumers": 2,
-   "lines": 25
-  },
-  {
    "name": "remember_facts",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -10316,16 +10396,6 @@
    "purpose": "Return the immutable catalog entries used for the onboarding preview.",
    "consumers": 2,
    "lines": 3
-  },
-  {
-   "name": "store_batch",
-   "kind": "function",
-   "path": "backend/app/services/ingest_store.py",
-   "symbol": "store_batch",
-   "area": "backend/services",
-   "purpose": "Write the run's changed versions; returns how many were appended.",
-   "consumers": 2,
-   "lines": 70
   },
   {
    "name": "stored_origin",
