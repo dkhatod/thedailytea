@@ -118,7 +118,6 @@ def furniture_area(frame: Frame) -> Box:
 #: cover print none (page kit §7.6), so their own art may use the top of the page.
 HEAD_ROLES = ("body", "contents")
 
-#: The role the running head's words carry.
 HEAD_ROLE = "label"
 
 

@@ -12,11 +12,8 @@ from dataclasses import dataclass
 from .page_plan import Page, Primitive, drawn_box
 from .style import Frame
 
-#: The name the style states each page role's content box under (page kit §2).
 INSET_KEY = "insets"
-#: The page the style calls the back cover while the plan still calls it a body page.
 BACK_ROLE = "back-cover"
-#: The role the plan gives the page foot's words.
 FOLIO_ROLE = "folio"
 
 
