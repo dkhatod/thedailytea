@@ -493,7 +493,6 @@ tests = [
   "scripts/tests/test_explain.py",
   "scripts/tests/test_explain_targets.py",
   "scripts/tests/test_explain_provenance.py",
-  "scripts/tests/test_explain_setup_steps.py",
   "scripts/tests/test_static_argv_parity.py",
   "scripts/tests/test_land_check_sizes.py",
   "scripts/tests/test_wall_signal.py",
@@ -548,7 +547,7 @@ tests = [
 ]
 why = "harness/harness.toml is the config these tests copy/read for seam doc triggers, capacity policy, product facts and seam domain rows"
 [[tool.tdt.visibility.data_edges]]
-glob = "docs/testing-and-deployment.md"
+glob = "docs/tooling.md"
 tests = [
   "harness/tests/test_nightly_jobs.py",
 ]

@@ -178,7 +178,7 @@ def test_this_checkout_declares_the_global_config_and_docs_joins() -> None:
             "tools/test_visibility/tests/test_visibility_impact.py",
         },
         "harness/harness.toml": {"harness/tests/test_gate.py"},
-        "docs/testing-and-deployment.md": {"harness/tests/test_nightly_jobs.py"},
+        "docs/tooling.md": {"harness/tests/test_nightly_jobs.py"},
         "AGENTS.md": {"harness/tests/test_nightly_jobs.py"},
         "docs/agent-context/**": {
             "scripts/tests/test_agent_context_layers.py",
@@ -191,6 +191,8 @@ def test_this_checkout_declares_the_global_config_and_docs_joins() -> None:
         assert glob in rows, f"missing declared row {glob}"
         missing = sorted(required - rows[glob])
         assert not missing, f"{glob} omits readers {missing}"
+    assert "scripts/tests/test_explain_setup_steps.py" not in rows["Makefile"]
+    assert "scripts/tests/test_explain_setup_steps.py" in rows[".github/workflows/*.yml"]
     assert not impact.declared_edge_problems(impact.ROOT)
 
 
