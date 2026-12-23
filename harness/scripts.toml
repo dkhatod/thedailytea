@@ -74,6 +74,7 @@ cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
 derive_manifest = { role = "library", owner = "harness" }
+doc_citation_paths = { role = "library", owner = "docs" }
 e2e_observation_class = { role = "library", owner = "product" }
 e2e_observation_rules = { role = "library", owner = "product" }
 evidence = { role = "view", owner = "harness" }

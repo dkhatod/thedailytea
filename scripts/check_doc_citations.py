@@ -9,8 +9,9 @@ The sweep reads every citation in `docs/` and in the scripts and checks three ch
 Python parse:
 
 * **the file** — `path.py` resolves to exactly one file, trying the source roots a doc writes from
-  (`flow/pour/pour.py` means `backend/app/curated/flow/pour/pour.py`), then a bare-name lookup, so
-  `reads.py` naming four files is a finding rather than a coin toss;
+  (`flow/pour/pour.py` means `backend/app/curated/flow/pour/pour.py`), then a bare-name lookup,
+  settled by the symbol where only one of the same-named files defines it, so `reads.py` naming
+  four files is a finding rather than a coin toss while `notes.py::NoteRepository` is not;
 * **the range** — a cited line range exists in that file;
 * **the symbol** — in the durable form `path.py::symbol`, the symbol appears in the file. This is
   the one check a split cannot quietly rot: `reads.py` survives the split, `forget` does not;
@@ -45,8 +46,12 @@ SCRIPTS = Path(__file__).resolve().parent
 if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, from any cwd
     sys.path.insert(0, str(SCRIPTS))
 
+import doc_citation_paths  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+
+_defines = doc_citation_paths.defines
+_resolve = doc_citation_paths.resolve
 
 #: The floor, per population: how many citations this tree holds in `root/` pages, in `docs/` and
 #: in `scripts/`, under exactly the `CITATION` and `MAKEFILE` rules below. Constants, not recounts,
@@ -67,17 +72,6 @@ TREE = {"root": 0, "docs/": 90, "scripts/": 58}
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
 #: population that is structurally empty; it stays listed so a reader sees it was measured.
 FLOOR_CITATIONS = TREE
-
-#: Where a doc may write a path from. A doc names the module, not the repository's folders:
-#: `flow/pour/pour.py` is `backend/app/curated/flow/pour/pour.py`.
-SOURCES = (
-    "backend/app/curated/",
-    "backend/app/",
-    "backend/",
-    "scripts/",
-    "harness/",
-    "frontend/src/",
-)
 
 IGNORED = {
     ".git",
@@ -242,36 +236,6 @@ def _documents(root: Path) -> list[Path]:
     ]
 
 
-def _resolve(root: Path, index: dict[str, list[Path]], cited: str) -> tuple[Path | None, str]:
-    direct = root / cited
-    if direct.is_file():
-        return direct, ""
-    for source in SOURCES:
-        written = root / source / cited
-        if written.is_file():
-            return written, ""
-    named = index.get(Path(cited).name, [])
-    if not named:
-        return None, "missing file"
-    if len(named) > 1:
-        return None, "ambiguous file"
-    return root / named[0], ""
-
-
-def _defines(text: str, symbol: str) -> bool:
-    """Is the symbol *there*, or only talked about?
-
-    A file that mentions `forget` in prose while the method lives next door is exactly the split
-    this sweep is for, so the name has to sit where code puts a name: after `def`/`class`/`type`,
-    or at the start of a line as a constant, a re-export (`MAX as MAX`) or an alias.
-    """
-    name = re.escape(symbol.split(".")[-1])
-    return bool(
-        re.search(rf"(?m)^\s*(?:async\s+)?(?:def|class|type)\s+{name}\b", text)
-        or re.search(rf"(?m)^\s*{name}\b", text)
-    )
-
-
 def _walk(root: Path) -> Iterator[tuple[Path, int, re.Match[str]]]:
     """Every citation the sweep reads: the doc, its line number, and the match."""
     for doc in _documents(root):
@@ -303,7 +267,10 @@ def _check(
     # `groupdict`, not `group`: a whole-path match (`FULL_PATH`) carries only the path, and the
     # line and symbol it never has are what the two checks below are written against.
     groups = match.groupdict()
-    path, problem = _resolve(root, index, match.group("path"))
+    symbol = groups.get("symbol")
+    path, problem = _resolve(
+        root, index, match.group("path"), symbol if isinstance(symbol, str) else None
+    )
     where = (str(doc.relative_to(root)), number, cited)
     if path is None:
         return Finding(*where, problem)
@@ -314,7 +281,6 @@ def _check(
         end = end if isinstance(end, str) else start
         if int(end) > len(text.splitlines()) or int(end) < int(start):
             return Finding(*where, "range past the file")
-    symbol = groups.get("symbol")
     if symbol and not _defines(text, symbol):
         return Finding(*where, "no such symbol")
     return None
