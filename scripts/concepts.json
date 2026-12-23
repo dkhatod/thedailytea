@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1281,
-  "inline": 1643,
-  "total": 2924
+  "shared": 1280,
+  "inline": 1648,
+  "total": 2928
  },
  "concepts": [
   {
@@ -8488,24 +8488,14 @@
    "lines": 6
   },
   {
-   "name": "build_client",
-   "kind": "function",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "build_client",
-   "area": "backend/fetch",
-   "purpose": "The client handed to plugins as `ctx.http`.",
-   "consumers": 15,
-   "lines": 20
-  },
-  {
    "name": "RenderService",
    "kind": "class",
    "path": "backend/app/fetch/render.py",
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 10,
-   "lines": 33
+   "consumers": 11,
+   "lines": 35
   },
   {
    "name": "RenderError",
@@ -8514,18 +8504,8 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "ResponseTooLargeError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "ResponseTooLargeError",
-   "area": "backend/fetch",
-   "purpose": "The response body exceeded the size cap.",
-   "consumers": 4,
-   "lines": 2
   },
   {
    "name": "ScrapeError",
@@ -8568,16 +8548,6 @@
    "lines": 40
   },
   {
-   "name": "BlockedDestinationError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "BlockedDestinationError",
-   "area": "backend/fetch",
-   "purpose": "The destination resolves to an address the fetch layer refuses to reach.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
    "name": "BudgetTransport",
    "kind": "class",
    "path": "backend/app/fetch/budget.py",
@@ -8608,6 +8578,16 @@
    "lines": 79
   },
   {
+   "name": "is_public_address",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "is_public_address",
+   "area": "backend/fetch",
+   "purpose": "True only for globally routable unicast addresses.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "next_check_after",
    "kind": "function",
    "path": "backend/app/fetch/budget.py",
@@ -8616,6 +8596,16 @@
    "purpose": "The longer of the response's own next-check signals, or `None`.",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "system_resolver",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "system_resolver",
+   "area": "backend/fetch",
+   "purpose": "Every address `host` resolves to, through the OS resolver.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "append_guard_trigger_name",
