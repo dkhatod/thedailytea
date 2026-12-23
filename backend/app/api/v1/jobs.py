@@ -21,9 +21,7 @@ from app.services import job_cancel
 from app.services.job_failures import recent_failed_paper_jobs
 from app.services.job_status import JobStatus, owns_paper, read_job_status
 
-jobs_router = APIRouter(
-    tags=["jobs"], dependencies=[Depends(require_same_origin)]
-)
+jobs_router = APIRouter(tags=["jobs"], dependencies=[Depends(require_same_origin)])
 
 
 class NotFoundError(AppError):

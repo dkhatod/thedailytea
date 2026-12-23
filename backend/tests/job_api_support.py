@@ -16,9 +16,7 @@ from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_so
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
 
 
-async def auth_cookie(
-    client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID
-) -> None:
+async def auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
     raw, digest = tokens.new_session_token()
     await session.execute(
         text(

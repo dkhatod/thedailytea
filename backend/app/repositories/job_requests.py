@@ -94,9 +94,7 @@ class JobRequestRepository(BaseRepository):
         )
         return row.scalar_one_or_none() is not None
 
-    async def delete(
-        self, *, verb: str, resource_id: uuid.UUID, idempotency_key: str
-    ) -> None:
+    async def delete(self, *, verb: str, resource_id: uuid.UUID, idempotency_key: str) -> None:
         await self._session.execute(
             text(
                 "DELETE FROM job_requests WHERE user_id = :user_id AND verb = :verb"

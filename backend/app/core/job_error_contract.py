@@ -33,9 +33,7 @@ def sanitize_reason(raw: object) -> dict[str, object] | None:
     if not isinstance(params, Mapping):
         return None
     try:
-        dumped = json.dumps(
-            dict(params), sort_keys=True, separators=(",", ":"), allow_nan=False
-        )
+        dumped = json.dumps(dict(params), sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError):
         return None
     if len(dumped.encode("utf-8")) > _MAX_REASON_BYTES:
