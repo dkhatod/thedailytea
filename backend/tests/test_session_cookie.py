@@ -8,22 +8,24 @@ from pydantic import PostgresDsn, SecretStr
 
 from app.api.v1.auth import SESSION_COOKIE, clear_session_cookie, set_session_cookie
 from app.config import Settings
+from app.config_profiles import ConfigProfile
 
 
-def _settings(**kw: object) -> Settings:
-    if kw.get("environment") == "production" and "allowed_origins" not in kw:
-        kw["allowed_origins"] = "https://tea.example.com"
+def _settings(environment: ConfigProfile) -> Settings:
     return Settings(
+        environment=environment,
+        allowed_origins=(
+            "https://tea.example.com" if environment is ConfigProfile.PRODUCTION else ""
+        ),
         database_url=PostgresDsn("postgresql+psycopg://u:p@localhost/x"),
         database_direct_url=PostgresDsn("postgresql+psycopg://u:p@localhost:5433/x"),
         secrets_key=SecretStr("k" * 32),
-        **kw,  # type: ignore[arg-type]
     )
 
 
 @pytest.mark.parametrize("secure", [True, False])
 def test_session_cookie_attributes(secure: bool) -> None:
-    settings = _settings(environment="production" if secure else "development")
+    settings = _settings(ConfigProfile.PRODUCTION if secure else ConfigProfile.DEVELOPMENT)
     response = Response()
     set_session_cookie(response, settings, "tok")
     header = response.headers["set-cookie"]
@@ -35,7 +37,7 @@ def test_session_cookie_attributes(secure: bool) -> None:
 
 def test_clear_cookie_matches_set_attributes() -> None:
     response = Response()
-    clear_session_cookie(response, _settings(environment="production"))
+    clear_session_cookie(response, _settings(ConfigProfile.PRODUCTION))
     header = response.headers["set-cookie"]
     assert "Max-Age=0" in header
     assert "HttpOnly" in header and "SameSite=lax" in header and "Secure" in header
