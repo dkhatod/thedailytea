@@ -16,37 +16,29 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth.tokens import new_session_token
-from app.db import Database
 from app.platform.errors import REGISTRY
 from app.plugins.host import LoadedPlugin
 from app.services.plugins import record_loaded_plugins
-from tests.fixtures_app import app_client
-from tests.support import make_user, sweep_users
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
 COOKIE = "tdt_session"
-_CREATED: list[uuid.UUID] = []
 
 
 @pytest.fixture()
-async def client(
-    database: Database, session: AsyncSession, plugins: dict[str, LoadedPlugin]
-) -> AsyncIterator[httpx.AsyncClient]:
+async def seeded_plugins(
+    session: AsyncSession, plugins: dict[str, LoadedPlugin]
+) -> AsyncIterator[None]:
     await record_loaded_plugins(session, (p.manifest for p in plugins.values()))
     await session.commit()
-    async with app_client(database) as c:
-        yield c
+    yield
     await session.execute(text("DELETE FROM plugins"))
-    await session.rollback()
-    await sweep_users(session, _CREATED)
-    _CREATED.clear()
     await session.commit()
 
 
 async def _auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
     raw, digest = new_session_token()
-    _CREATED.append(user_id)
     await session.execute(
         text(
             "INSERT INTO sessions (user_id, token_hash, expires_at)"
@@ -59,10 +51,10 @@ async def _auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.
 
 
 async def test_the_extensions_catalog_lists_source_and_style_packages(
-    client: httpx.AsyncClient, session: AsyncSession
+    api: httpx.AsyncClient, session: AsyncSession, seeded_plugins: None
 ) -> None:
-    await _auth(client, session, await make_user(session))
-    body = await client.get("/v1/extensions")
+    await _auth(api, session, await make_user(session))
+    body = await api.get("/v1/extensions")
     assert body.status_code == 200, body.text
     rows = {row["id"]: row for row in body.json()}
     assert {"rss", "magazine"} <= set(rows)
@@ -81,9 +73,9 @@ async def test_the_extensions_catalog_lists_source_and_style_packages(
 
 
 async def test_a_corrupt_plugin_row_fails_closed_typed(
-    client: httpx.AsyncClient, session: AsyncSession
+    api: httpx.AsyncClient, session: AsyncSession, seeded_plugins: None
 ) -> None:
-    await _auth(client, session, await make_user(session))
+    await _auth(api, session, await make_user(session))
     await session.execute(
         text(
             "INSERT INTO plugins (id, version, manifest, loaded)"
@@ -93,7 +85,7 @@ async def test_a_corrupt_plugin_row_fails_closed_typed(
     )
     await session.commit()
     try:
-        response = await client.get("/v1/extensions")
+        response = await api.get("/v1/extensions")
         assert response.status_code == 422, response.text
         assert response.headers["content-type"].startswith("application/problem+json")
         body = response.json()
@@ -108,12 +100,12 @@ async def test_a_corrupt_plugin_row_fails_closed_typed(
 
 
 async def test_the_extensions_catalog_marks_the_users_paper_usage(
-    client: httpx.AsyncClient, session: AsyncSession
+    api: httpx.AsyncClient, session: AsyncSession, seeded_plugins: None
 ) -> None:
-    await _auth(client, session, await make_user(session))
-    paper = await client.get("/v1/profiles/default")
+    await _auth(api, session, await make_user(session))
+    paper = await api.get("/v1/profiles/default")
     assert paper.status_code == 200, paper.text
-    body = await client.get("/v1/extensions")
+    body = await api.get("/v1/extensions")
     assert body.status_code == 200, body.text
     rows = {row["id"]: row for row in body.json()}
     style = rows["magazine"]["capabilities"][0]
