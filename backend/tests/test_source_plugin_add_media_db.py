@@ -138,17 +138,16 @@ async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
 
     # The worker decrypts the key with the instance's SECRETS_KEY (ADR-0014).
     secrets_key = app_settings().secrets_key.get_secret_value()
-    r = await api.post(f"/v1/sources/{source_id}/fetch")
+    r = await _post_with_worker(
+        api,
+        database,
+        web,
+        plugins,
+        None,
+        route=f"/v1/sources/{source_id}/fetch",
+        secrets_key=secrets_key,
+    )
     assert r.status_code in (200, 202), r.text
-    async with web.client() as http:
-        for _ in range(20):
-            await work_tick(
-                database.session_factory,
-                "test-worker",
-                plugins=plugins,
-                http=http,
-                secrets_key=secrets_key,
-            )
     async with database.session_factory() as session:
         rows = (
             (
