@@ -5,7 +5,7 @@ verified: 2026-12-22
 
 # Tooling and checks
 
-Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line.
+Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line. On a push the land-check base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`.
 
 ## Check a change
 
