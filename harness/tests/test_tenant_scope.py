@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 from scripts import check_tenant_scope as guard  # noqa: E402
 
-from harness.core.proc import run  # noqa: E402
+from harness.core.proc import run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 UNSCOPED_EDITION_SOURCE = """
 from sqlalchemy import text
