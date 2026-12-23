@@ -202,10 +202,11 @@ def _seed_owned_edition(url: URL) -> str:
     built = reader_plan.wire_artifacts(plan)
     font_name = "newsreader-400-opsz16.woff2"
     font_path = ROOT / "frontend" / "static" / "fonts" / "curated" / font_name
+    paper_id = uuid.uuid4()
     manifest = build_artifact_manifest(
         edition={
             "id": str(edition_id),
-            "paper_id": str(uuid.uuid4()),
+            "paper_id": str(paper_id),
             "number": 1,
             "local_date": "2026-12-22",
             "composed_at": "2026-12-22T12:00:00Z",
@@ -239,8 +240,9 @@ def _seed_owned_edition(url: URL) -> str:
             connection.execute(
                 text(
                     "CREATE TABLE editions ("
-                    " id uuid PRIMARY KEY, user_id uuid NOT NULL, number integer NOT NULL,"
-                    " composed_at timestamptz NOT NULL, artifact_manifest jsonb NOT NULL)"
+                    " id uuid PRIMARY KEY, user_id uuid NOT NULL, paper_id uuid NOT NULL,"
+                    " number integer NOT NULL, composed_at timestamptz NOT NULL,"
+                    " artifact_manifest jsonb NOT NULL)"
                 )
             )
             connection.execute(
@@ -273,12 +275,13 @@ def _seed_owned_edition(url: URL) -> str:
             connection.execute(
                 text(
                     "INSERT INTO editions"
-                    " (id, user_id, number, composed_at, artifact_manifest)"
-                    " VALUES (:id, :owner, 1, now(), CAST(:manifest AS jsonb))"
+                    " (id, user_id, paper_id, number, composed_at, artifact_manifest)"
+                    " VALUES (:id, :owner, :paper, 1, now(), CAST(:manifest AS jsonb))"
                 ),
                 {
                     "id": edition_id,
                     "owner": owner_id,
+                    "paper": paper_id,
                     "manifest": json.dumps(manifest),
                 },
             )

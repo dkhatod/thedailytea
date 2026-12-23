@@ -819,7 +819,8 @@
         "scripts": [],
         "tests": [
           "backend/tests/test_db_backup.py",
-          "backend/tests/test_db_backup_pg.py"
+          "backend/tests/test_db_backup_pg.py",
+          "backend/tests/test_manifest_publish_db.py"
         ],
         "docs": [
           "README.md",
@@ -831,7 +832,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from backend/tests/test_db_backup_pg.py"
+        "via": "import from backend/tests/test_manifest_publish_db.py"
       }
     },
     "defect_replay": {
