@@ -541,7 +541,28 @@ def test_a_newer_local_row_wins_over_the_committed_baseline(tmp_path, capsys):
     assert "241" in line and "999" not in line
 
 
-def test_the_committed_baseline_parses_recorded_heavy_files():
+def test_the_committed_baseline_matches_the_heavy_markers():
+    """A moved/missing test or a dropped marker fails here until the baseline or marker moves."""
     rows = cost.memory_history(Path("/nonexistent-memory.jsonl"))
-    assert rows["backend/tests/test_picture_slice.py"].peak_mb > 0
-    assert rows["backend/tests/test_subject_mask_model.py"].peak_mb > 0
+    assert rows
+    heavy = re.compile(
+        r"pytestmark\s*=\s*(?:\[[^\]]*pytest\.mark\.heavy|pytest\.mark\.heavy)"
+    )
+    slow = re.compile(r"pytestmark\s*=\s*(?:\[[^\]]*pytest\.mark\.slow|pytest\.mark\.slow)")
+    for name in rows:
+        path = REPO / name
+        assert path.is_file(), f"baseline row for a missing test: {name}"
+        assert heavy.search(path.read_text()), f"baseline row without a heavy marker: {name}"
+    marked = {
+        str(path.relative_to(REPO))
+        for path in (REPO / "backend/tests").glob("test_*.py")
+        if heavy.search(path.read_text())
+    }
+    slow_heavy = {
+        str(path.relative_to(REPO))
+        for path in (REPO / "backend/tests").glob("test_*.py")
+        if slow.search(path.read_text())
+    }
+    assert marked - slow_heavy <= set(rows), (
+        f"heavy tests with no recorded peak: {sorted(marked - slow_heavy - set(rows))}"
+    )
