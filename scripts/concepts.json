@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1285,
-  "inline": 1651,
-  "total": 2936
+  "shared": 1288,
+  "inline": 1658,
+  "total": 2946
  },
  "concepts": [
   {
@@ -554,7 +554,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 34,
+   "consumers": 35,
    "lines": 5
   },
   {
@@ -1348,6 +1348,16 @@
    "lines": 6
   },
   {
+   "name": "new_session_token",
+   "kind": "function",
+   "path": "backend/app/core/auth/tokens.py",
+   "symbol": "new_session_token",
+   "area": "backend/core",
+   "purpose": "Return `(raw_token, digest)`.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "new_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1498,6 +1508,16 @@
    "lines": 207
   },
   {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 234,
+   "lines": 9
+  },
+  {
    "name": "Style",
    "kind": "class",
    "path": "backend/app/curated/contracts/style.py",
@@ -1506,16 +1526,6 @@
    "purpose": "The top-level model of the style contract.",
    "consumers": 233,
    "lines": 310
-  },
-  {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 233,
-   "lines": 9
   },
   {
    "name": "Reason",
@@ -8744,7 +8754,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 7
   },
   {
@@ -8954,7 +8964,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 467
   },
   {
@@ -8988,6 +8998,16 @@
    "lines": 117
   },
   {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 105
+  },
+  {
    "name": "PoolRepository",
    "kind": "class",
    "path": "backend/app/repositories/pool.py",
@@ -8996,16 +9016,6 @@
    "purpose": "",
    "consumers": 10,
    "lines": 203
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 105
   },
   {
    "name": "Profile",
@@ -9514,7 +9524,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 9
   },
   {
@@ -10208,6 +10218,16 @@
    "lines": 9
   },
   {
+   "name": "InvalidCapabilityError",
+   "kind": "class",
+   "path": "backend/app/services/extension_catalog.py",
+   "symbol": "InvalidCapabilityError",
+   "area": "backend/services",
+   "purpose": "A capability declares a shape or permission its kind does not allow.",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "JobState",
    "kind": "class",
    "path": "backend/app/services/job_states.py",
@@ -10316,6 +10336,16 @@
    "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
    "consumers": 2,
    "lines": 29
+  },
+  {
+   "name": "UnsupportedCapabilityError",
+   "kind": "class",
+   "path": "backend/app/services/extension_catalog.py",
+   "symbol": "UnsupportedCapabilityError",
+   "area": "backend/services",
+   "purpose": "A package names a capability kind or contract this app does not implement.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "_left_out",
