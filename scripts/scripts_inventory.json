@@ -1297,7 +1297,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 66,
+      "lines": 67,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1317,7 +1317,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 43,
+      "lines": 49,
       "callers": {
         "make": [],
         "scripts": [
