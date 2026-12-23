@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1244,
-  "inline": 1622,
-  "total": 2866
+  "inline": 1625,
+  "total": 2869
  },
  "concepts": [
   {
@@ -1454,7 +1454,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 229,
+   "consumers": 231,
    "lines": 310
   },
   {
@@ -1464,7 +1464,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 225,
+   "consumers": 226,
    "lines": 9
   },
   {
@@ -1528,6 +1528,16 @@
    "lines": 102
   },
   {
+   "name": "CuratedModel",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "CuratedModel",
+   "area": "backend/curated",
+   "purpose": "The base of every contract model: frozen, no extras, no coercion.",
+   "consumers": 60,
+   "lines": 4
+  },
+  {
    "name": "of",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -1536,16 +1546,6 @@
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
    "consumers": 60,
    "lines": 3
-  },
-  {
-   "name": "CuratedModel",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "CuratedModel",
-   "area": "backend/curated",
-   "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 58,
-   "lines": 4
   },
   {
    "name": "BlockContext",
@@ -1668,6 +1668,16 @@
    "lines": 3
   },
   {
+   "name": "style_document",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "style_document",
+   "area": "backend/curated",
+   "purpose": "The named style as plain data, for a caller that breaks one field.",
+   "consumers": 27,
+   "lines": 8
+  },
+  {
    "name": "Picture",
    "kind": "class",
    "path": "backend/app/curated/contracts/blocks.py",
@@ -1686,16 +1696,6 @@
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 26,
    "lines": 276
-  },
-  {
-   "name": "style_document",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "style_document",
-   "area": "backend/curated",
-   "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 26,
-   "lines": 8
   },
   {
    "name": "FormDirection",
@@ -1748,6 +1748,16 @@
    "lines": 90
   },
   {
+   "name": "Primitive",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/block_language.py",
+   "symbol": "Primitive",
+   "area": "backend/curated",
+   "purpose": "One part of a block.",
+   "consumers": 22,
+   "lines": 345
+  },
+  {
    "name": "Keyed",
    "kind": "class",
    "path": "backend/app/curated/flow/keyed.py",
@@ -1756,16 +1766,6 @@
    "purpose": "Words the paper prints, and the ledger numbers those words state.",
    "consumers": 21,
    "lines": 11
-  },
-  {
-   "name": "Primitive",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/block_language.py",
-   "symbol": "Primitive",
-   "area": "backend/curated",
-   "purpose": "One part of a block.",
-   "consumers": 21,
-   "lines": 345
   },
   {
    "name": "score",
@@ -3508,6 +3508,16 @@
    "lines": 43
   },
   {
+   "name": "TokenSheet",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/tokens.py",
+   "symbol": "TokenSheet",
+   "area": "backend/curated",
+   "purpose": "The whole sheet: one measurement a role, one owner a value.",
+   "consumers": 4,
+   "lines": 173
+  },
+  {
    "name": "Variant",
    "kind": "class",
    "path": "backend/app/curated/flow/choices.py",
@@ -4388,14 +4398,14 @@
    "lines": 9
   },
   {
-   "name": "TokenSheet",
+   "name": "TokenError",
    "kind": "class",
-   "path": "backend/app/curated/contracts/tokens.py",
-   "symbol": "TokenSheet",
+   "path": "backend/app/curated/contracts/tokens_error.py",
+   "symbol": "TokenError",
    "area": "backend/curated",
-   "purpose": "The whole sheet: one measurement a role, one owner a value.",
+   "purpose": "A sheet or a fragment that cannot be read as one source of truth.",
    "consumers": 3,
-   "lines": 173
+   "lines": 2
   },
   {
    "name": "Transform",
@@ -5575,7 +5585,7 @@
    "area": "backend/curated",
    "purpose": "One page shape the style composes for: A4 desktop, or the phone (plan §2.7).",
    "consumers": 2,
-   "lines": 56
+   "lines": 57
   },
   {
    "name": "GateContext",
@@ -5826,16 +5836,6 @@
    "purpose": "One story: its members, the principal among them, and why the others joined.",
    "consumers": 2,
    "lines": 11
-  },
-  {
-   "name": "TokenError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/tokens_error.py",
-   "symbol": "TokenError",
-   "area": "backend/curated",
-   "purpose": "A sheet or a fragment that cannot be read as one source of truth.",
-   "consumers": 2,
-   "lines": 2
   },
   {
    "name": "TransformRow",
@@ -9828,6 +9828,16 @@
    "lines": 13
   },
   {
+   "name": "frozen_style",
+   "kind": "function",
+   "path": "backend/app/services/curated_record.py",
+   "symbol": "frozen_style",
+   "area": "backend/services",
+   "purpose": "What `editions.frozen_layout` holds for a curated edition: the style it was cut on.",
+   "consumers": 3,
+   "lines": 14
+  },
+  {
    "name": "owed_addresses",
    "kind": "function",
    "path": "backend/app/services/picture_owed_walk.py",
@@ -10216,16 +10226,6 @@
    "purpose": "Where each field lives inside the block the reader picked.",
    "consumers": 2,
    "lines": 74
-  },
-  {
-   "name": "frozen_style",
-   "kind": "function",
-   "path": "backend/app/services/curated_record.py",
-   "symbol": "frozen_style",
-   "area": "backend/services",
-   "purpose": "What `editions.frozen_layout` holds for a curated edition: the style it was cut on.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "get_paper",

@@ -35,6 +35,8 @@ _ = unstated_air  # unused function (backend/app/curated/flow/page_air.py:112)
 # Framework callbacks: pydantic's `@model_validator(mode="after")` and `@field_validator`
 # register these methods and call them on model construction/validation; nothing in the module
 # body names them. Same mechanism as `_every_quote_stands_once`.
+_columns_fill_the_content_width = None
+_ = _columns_fill_the_content_width  # why: pydantic model validator · vulture
 _reject_typoed_env_vars = None
 _ = _reject_typoed_env_vars  # unused method (backend/app/config_env.py:55)
 _kinds_are_known = None
