@@ -1624,7 +1624,7 @@
     "gen_schema_doc": {
       "role": "probe",
       "owner": "product",
-      "lines": 399,
+      "lines": 401,
       "callers": {
         "make": [
           "schema-doc"
@@ -1648,7 +1648,7 @@
         "state": "manual",
         "via": "`make schema-doc`"
       },
-      "last_change": "2026-12-22"
+      "last_change": "2026-12-23"
     },
     "impact": {
       "role": "view",
