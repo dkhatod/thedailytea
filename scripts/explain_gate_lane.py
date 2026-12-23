@@ -143,10 +143,10 @@ LANE_GATES: tuple[Gate, ...] = (
             "refused to measure"
         ),
         proves=(
+            "the wall-stamp signal and read-only derived-pin check (`rederive --check`) are green, "
             "the static stage on the changed files is green and so are the tests those files "
-            "reach through the reverse import closure; where the graph cannot attribute a change "
-            "it names the reason and runs the whole suite instead, so a green never means fewer "
-            "tests than the risk"
+            "reach through the reverse import closure; the run and `--plan` print selected/skipped "
+            "obligation witnesses; an unattributable change names why and runs the whole suite"
         ),
         cost=(
             "seconds scoped — measured 16 Dec at `7d95332c6` on `scripts/impact.py`: 4 of 817 "
@@ -154,8 +154,8 @@ LANE_GATES: tuple[Gate, ...] = (
             "earlier"
         ),
         when=(
-            "before a commit on a branch; nothing runs it automatically, and `make verdict` is "
-            "the merge gate"
+            "the first front-door question, before a commit or push; the pre-push floor uses the "
+            "same selection, `verdict` is the merge gate and `verify-full` the soak"
         ),
         sha="f55104748",
         prevents=(
@@ -198,10 +198,10 @@ LANE_GATES: tuple[Gate, ...] = (
         decision="merge on the floor's nine stages, or read the one that reds against your base",
         proves=(
             "nine stages at one base, one line each with its exit code: the HEAD-stamp signal "
-            "(tip_stamps --signal), the owner tests by the diff (verify-changed), the parity "
-            "trio, check_sizes --changed <base> --base <base>, the static delta, the whole-tree "
-            "unmarked-comment pins (check_comments.py, 2 s), the pins re-derived from this tree, "
-            "tip-audit --require-tip and corpus-quality; exit 0 only when all nine are green"
+            "(tip_stamps --signal), the owner tests by the diff (verify-changed, same selection), "
+            "the parity trio, check_sizes --changed <base> --base <base>, the static delta, the "
+            "whole-tree unmarked-comment pins, the pins checked read-only (`rederive --check`) "
+            "then re-derived if stale, tip-audit --require-tip and corpus-quality; all nine green"
         ),
         cost=(
             "310 s locally at this lane's final tip (38 test file(s) selected: 275 s of tests; "

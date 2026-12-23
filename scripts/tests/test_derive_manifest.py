@@ -25,6 +25,30 @@ def _boom(*_args: object, **_kwargs: object) -> object:
     raise AssertionError("read-only mode must not call a refresh writer")
 
 
+def test_check_then_refresh_checks_first_and_refreshes_only_on_drift() -> None:
+    from types import SimpleNamespace
+
+    fresh: list[tuple[str, ...]] = []
+
+    def ok(argv, **_kwargs):
+        fresh.append(tuple(argv))
+        return SimpleNamespace(code=0, stdout="ok\n", stderr="")
+
+    assert derive_manifest.check_then_refresh(Path("."), ok)[0] == 0
+    assert len(fresh) == 1 and "--check" in fresh[0], fresh
+
+    stale: list[tuple[str, ...]] = []
+    codes = [1, 0]
+
+    def drift(argv, **_kwargs):
+        stale.append(tuple(argv))
+        return SimpleNamespace(code=codes.pop(0), stdout="last line\n", stderr="")
+
+    code, said = derive_manifest.check_then_refresh(Path("."), drift)
+    assert code == 0 and said == "last line", (code, said)
+    assert len(stale) == 2 and "--check" in stale[0] and "--check" not in stale[1], stale
+
+
 def test_manifest_is_canonical_and_covers_every_writer() -> None:
     rows = derive_manifest.manifest()
     assert [row.name for row in rows] == [

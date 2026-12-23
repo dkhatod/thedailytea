@@ -645,6 +645,26 @@ def test_pins_refuses_a_dirty_tree_and_reds_naming_a_rewritten_stale_pin(tmp_pat
     assert "scripts/reachable_pins.json" in why and "commit the re-derivation" in why
 
 
+def test_pins_checks_read_only_first_and_skips_a_rewrite_when_green(
+    tmp_path: Path,
+) -> None:
+    root = _repo(tmp_path)
+    calls: list[tuple[str, ...]] = []
+
+    def fake(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            if argv[1:3] == ("diff", "--name-only"):
+                return Ran(0, "", "", argv)
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        calls.append(argv)
+        return Ran(0, "rederive: done\n", "", argv)
+
+    code, why = land_check.pins(root, run=fake)
+    assert code == 0 and "rederive --check byte-identical" in why, (code, why)
+    assert len(calls) == 1 and "--check" in calls[0], calls
+
+
 def test_the_owner_tests_summary_names_the_skip_refusal_not_a_green_line(
     tmp_path: Path,
 ) -> None:

@@ -93,10 +93,10 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "one line per step with its exit code; bare, it resolves the branch base"
         ),
         because=(
-            "an alias of the existing verbs whose answer is their own exit codes printed one line "
-            "per step; it adds no measurement of its own and no suite receipt is required. CI and "
-            "bare local pre-push runs invoke the same nine checks; verify-changed is owner-tests "
-            "gate for the pre-push floor"
+            "the pre-push/CI floor front door: an alias of existing verbs whose answer is their "
+            "own exit codes printed one line per step; it adds no measurement of its own and no "
+            "suite receipt is required. CI and bare local pre-push runs invoke the same nine "
+            "checks; verify-changed is the owner-tests gate using the same selection"
         ),
     ),
     NonGate(

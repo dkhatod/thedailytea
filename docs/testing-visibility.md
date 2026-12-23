@@ -9,6 +9,8 @@ Query the recorded test lake before rerunning a suite. The lake lives under the 
 
 ## Query tasks
 
+Start with the four front-door commands in [tooling](tooling.md): `make verify-changed BASE=<ref>` is the changed-diff gate (its report and `ARGS=--plan` print selected/skipped obligations), `make land-check` is the pre-push/CI floor using the same selection, `make verdict BASE=<ref>` is the lake merge question, and `make verify-full` is the soak. The commands below are operator internals behind that lake, not additional user choices:
+
 ```sh
 OBS="uv run python tools/observe"
 make test-visible                                  # observed verify-fast lane
@@ -24,7 +26,7 @@ make visibility-report REPORT=slow                 # = $OBS report slow
 
 ## Configuration
 
-`pyproject.toml` `[tool.tdt.visibility]` owns `path_roots`, `scan_roots` and `data_edges`; `[tool.tdt.obligations]` is internal data for changed-path obligations, read through the one front door `make verify-changed BASE=<ref>` (its report and `--plan` print selected/skipped obligations with matched paths and reasons; `make land-check` is the pre-push floor, `make verdict` the lake merge question, `make verify-full` the soak). `tools/test_visibility/obligations.py`, `selection.py`, `scripts/impact.py` and `scripts/impact_frontend.py` are internal implementation behind `verify_changed` and the visibility lake, not separate entry points; optional `checks` rows name existing owner commands and are not re-run. `[tool.tdt.seam_checks]` owns the seam commands. Other harness settings remain in `harness/harness.toml`. Missing or malformed config refuses exit 2: the product reader raises `tools/test_visibility/config.py::ConfigError`, and the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file, absent table or invalid TOML. `TDT_LOCAL_TELEMETRY` (legacy `TDT_TELEMETRY` accepted) is the canonical local telemetry switch shared with the frontend web span switch; `TDT_TEST_VISIBILITY` remains a documented tooling obligation.
+`pyproject.toml` `[tool.tdt.visibility]` owns `path_roots`, `scan_roots` and `data_edges`; `[tool.tdt.obligations]` is internal data for changed-path obligations, read through the one front door `make verify-changed BASE=<ref>` (its report and `--plan` print selected/skipped obligations with matched paths and reasons; `make land-check` is the pre-push floor, `make verdict` the lake merge question, `make verify-full` the soak). `tools/test_visibility/obligations.py`, `tools/test_visibility/selection.py`, `scripts/impact.py`, `scripts/impact_frontend.py`, `scripts/verify_shard.py` and `scripts/static_changed.py` are internal implementation behind the front door and the visibility lake, not separate entry points; optional `checks` rows name existing owner commands and are not re-run. `[tool.tdt.seam_checks]` owns the seam commands. Other harness settings remain in `harness/harness.toml`. Missing or malformed config refuses exit 2: the product reader raises `tools/test_visibility/config.py::ConfigError`, and the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file, absent table or invalid TOML. `TDT_LOCAL_TELEMETRY` (legacy `TDT_TELEMETRY` accepted) is the canonical local telemetry switch shared with the frontend web span switch; `TDT_TEST_VISIBILITY` remains a documented tooling obligation.
 
 ## Limits
 

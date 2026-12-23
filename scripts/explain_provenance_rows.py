@@ -164,9 +164,9 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         0,
         "manual",
-        declared="it prints a static six-line echo of the four agent verbs, the `make explain "
-        "ARGS=--map` inventory pointer and `docs/harness/README.md`; no script reads it and no "
-        "gate or workflow invokes `make help` - the row shows in the deletion queue",
+        declared="it prints a static six-line decision tree of the four front-door verbs "
+        "(`verify-changed`, `land-check`, `verdict`, `verify-full`), the `make explain "
+        "ARGS=--map` pointer and `docs/README.md`; no script reads `make help`",
     ),
     Provenance(
         "impact",

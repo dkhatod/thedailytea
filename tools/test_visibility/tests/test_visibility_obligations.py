@@ -300,6 +300,42 @@ def test_real_manifest_covers_every_lane_and_each_glob_matches_the_tree() -> Non
             assert any(Path(path).full_match(glob) for path in files), (entry.id, glob)
 
 
+def test_plan_prints_one_obligation_block_for_a_shared_evaluation(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    entry = obligations.Entry(
+        id="one",
+        lane="fast",
+        claim="The unit obligation holds.",
+        applies_to=("scripts/unit.py",),
+        tests=("scripts/tests/test_unit.py",),
+        checks=(),
+        owner="scripts/tests/test_unit.py",
+        why="The unit witness answers the change.",
+    )
+    evaluation = obligations.evaluate(obligations.Manifest((entry,)), ["scripts/unit.py"])
+    found = Selection(
+        base="HEAD",
+        changed=("scripts/unit.py",),
+        tests=("scripts/tests/test_unit.py",),
+        universe=2,
+        importers=1,
+        obligation_eval=evaluation,
+    )
+    frontend = Selection(
+        base="HEAD",
+        changed=(),
+        tests=(),
+        universe=2,
+        importers=0,
+        runner="frontend",
+        obligation_eval=evaluation,
+    )
+    assert verify_changed.print_plan(found, frontend) == 0
+    out = capsys.readouterr().out
+    assert out.count("obligations: 1 selected / 0 skipped of 1 declared") == 1, out
+
+
 def test_print_edition_change_selects_both_python_and_frontend_witnesses(
     tmp_path: Path,
 ) -> None:

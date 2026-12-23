@@ -79,6 +79,7 @@ for _path in (str(ROOT),):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
@@ -326,11 +327,7 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
 
         code, said = land_precheck.tree_pins(root)
     else:
-        ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
-        code = ran.code
-        if code != 0:
-            tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
-            said = tail[-1][:160] if tail else f"rederive exited {code}"
+        code, said = derive_manifest.check_then_refresh(root, run)
     # The diff is read before the exit code: a pin the run rewrote is the answer a lander can act
     # on (the file, named), and a hand-decision refusal is the same run's second half.
     diff = git(root, "diff", "--name-only", run=run)
@@ -340,7 +337,7 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
     if code != 0:
         return code, said or f"rederive's tree-derived pins exited {code}"
     mode = " --pins-only" if pins_only else ""
-    return 0, f"pins match this tree (rederive{mode} byte-identical)"
+    return 0, f"pins match this tree (rederive{mode} --check byte-identical)"
 
 
 def is_code(path: str) -> bool:

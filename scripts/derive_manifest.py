@@ -388,6 +388,15 @@ def commit(root: Path = ROOT) -> int:
     return 0
 
 
+def check_then_refresh(root: Path = ROOT, run: Any = proc.run) -> tuple[int, str]:
+    checked = run((sys.executable, "scripts/rederive.py", "--check"), cwd=root, timeout=600)
+    if checked.code == 0:
+        return 0, "rederive --check green (nothing to refresh)"
+    ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
+    tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
+    return ran.code, tail[-1][:160] if tail else f"rederive exited {ran.code}"
+
+
 def dispatch(mode: str, root: Path = ROOT) -> int:
     if mode == "--manifest":
         print(json.dumps(as_dict(), indent=2, sort_keys=True))

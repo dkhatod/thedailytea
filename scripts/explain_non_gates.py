@@ -94,8 +94,8 @@ NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="help",
         does=(
-            "prints six static lines: the four agent verbs, the `make explain ARGS=--map` pointer "
-            "and `docs/harness/README.md`"
+            "prints six static decision-tree lines: check (verify-changed), floor (land-check), "
+            "merge (verdict), soak (verify-full), the `make explain ARGS=--map` pointer and task map"
         ),
         because=(
             "the answer is the page it prints and nothing else: it takes no argument and its exit "

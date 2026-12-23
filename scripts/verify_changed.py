@@ -229,9 +229,12 @@ def print_plan(found: Selection, frontend: Selection | None = None) -> int:
     stages = [found]
     if frontend is not None and route(frontend) != DOC_ONLY:
         stages.append(frontend)
+    seen: set[str] = set()
     for stage in stages:
         for line in plan_lines(stage):
-            print(line)
+            if line not in seen:
+                seen.add(line)
+                print(line)
     kinds = [route(stage) for stage in stages]
     if any(kind == WHOLE_SUITE for kind in kinds):
         return 1
@@ -633,9 +636,12 @@ def main(
     # would promise files, and printing one beside a whole-suite fallback would name files that
     # were not the ones run. Same `found`, so the list is the `FILES=` the child was handed.
     if code == 0 and all(kind == SELECTED for _, kind in active):
+        seen_plan: set[str] = set()
         for found, _ in active:
             for line in plan_lines(found):
-                print(line)
+                if line not in seen_plan:
+                    seen_plan.add(line)
+                    print(line)
     return code
 
 

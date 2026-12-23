@@ -252,6 +252,16 @@ def test_make_verify_changed_runs_the_signal_before_the_gate() -> None:
     assert "CALLER_BASE_ARG" in body, "the gate still hands the base only when a caller named one"
 
 
+def test_make_verify_changed_runs_the_derived_check_before_the_gate() -> None:
+    """The front door catches stale derived pins locally, once, and never in the static stage."""
+    recipe = _recipe("verify-changed")
+    body = " ".join(recipe)
+    assert body.count("scripts/rederive.py --check") == 1, body
+    assert body.index("scripts/rederive.py --check") < body.index("verify_changed.py"), body
+    assert "scripts/rederive.py " not in body.replace("scripts/rederive.py --check", ""), body
+    assert '*" --plan "*' in body, "plan mode stays a cheap question about the diff"
+
+
 def test_the_static_stage_does_not_carry_the_head_stale_signal() -> None:
     """The measured regression: sabotage's own `make verify-static-changed BASE=HEAD` gates.
 

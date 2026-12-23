@@ -397,6 +397,7 @@ verify-static-changed:
 .PHONY: verify-changed
 verify-changed:
 	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
+	case " $(ARGS) " in *" --plan "*) ;; *) uv run python scripts/rederive.py --check || exit $$?;; esac; \
 	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
@@ -1190,10 +1191,10 @@ config:
 # in the output that `make -n` resolves, and no more lines than this static ceiling.
 .PHONY: help
 help:
-	@echo "recon   \`make search TERM=<pattern>\` -- where does this string appear?"
-	@echo "claim   \`make lanes CLAIM=\"<file>\" LANE=<lane>\` -- who is editing this file?"
-	@echo "check   \`make verify-changed BASE=<sha>\` -- tests and linters my change touches"
-	@echo "gate    \`make land-gate\` -- the final gate before integration"
+	@echo "check   \`make verify-changed BASE=<sha>\` -- did my change break something? (ARGS=--plan lists selected/skipped obligations)"
+	@echo "floor   \`make land-check BASE=<sha>\` -- is this ready to push? (pre-PR/pre-push CI floor)"
+	@echo "merge   \`make verdict BASE=<sha>\` -- is this safe to merge? (lake evidence)"
+	@echo "soak    \`make verify-full\` -- is the whole tree still sound? (local nightly soak)"
 	@echo "Every target, and the decision it changes: \`make explain ARGS=--map\`"
 	@echo "The task map: docs/README.md"
 
