@@ -257,3 +257,43 @@ def test_a_doc_nested_under_a_directory_input_stays_non_behavioral(tmp_path, mon
     (root / "pkg" / "code.py").write_text("VALUE = 2\n", encoding="utf-8")
     _commit(root, "code changed")
     assert _state(root) == "STALE"
+
+
+def test_an_untracked_narrower_file_cannot_hide_a_tracked_directory(tmp_path: Path) -> None:
+    """A wall's input set must not depend on ignored local dirs like frontend/node_modules."""
+    import tip_inputs  # pyrefly: ignore[missing-import]
+
+    root = tmp_path / "repo"
+    (root / "frontend" / "src").mkdir(parents=True)
+    (root / "frontend" / "src" / "app.ts").write_text("export const x = 1;\n", encoding="utf-8")
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n',
+        encoding="utf-8",
+    )
+    (root / "Makefile").write_text("wall:\n\tuv run python impact.py\n", encoding="utf-8")
+    (root / "impact.py").write_text(
+        "from pathlib import Path\n\n"
+        "ROOT = Path(__file__).resolve().parent\n"
+        'FRONTEND = ROOT / "frontend"\n'
+        'VITEST = ROOT / "frontend" / "node_modules" / ".bin" / "vitest"\n\n'
+        "def read() -> tuple[bool, bool]:\n"
+        "    return FRONTEND.is_dir(), VITEST.is_file()\n",
+        encoding="utf-8",
+    )
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "a@b.c")
+    _git(root, "config", "user.name", "t")
+    _commit(root, "initial")
+    absent = tip_inputs.wall_inputs("make wall", ("impact.py",), root)
+    assert "frontend/" in absent, absent
+    digest = tip_audit.inputs_digest(absent, root)
+    vitest = root / "frontend" / "node_modules" / ".bin" / "vitest"
+    vitest.parent.mkdir(parents=True)
+    vitest.write_text("#!/bin/sh\n", encoding="utf-8")
+    tip_inputs._tracked.cache_clear()
+    tip_inputs.inputs_for.cache_clear()
+    present = tip_inputs.wall_inputs("make wall", ("impact.py",), root)
+    assert present == absent, present
+    assert "frontend/" in present, present
+    assert "frontend/node_modules/.bin/vitest" not in present, present
+    assert tip_audit.inputs_digest(present, root) == digest
