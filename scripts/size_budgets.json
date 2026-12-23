@@ -1255,7 +1255,7 @@
   "scripts/edition_reel/compose_days.py": 393,
   "scripts/edition_reel/grab_watching.py": 434,
   "scripts/edition_reel/index.py": 277,
-  "scripts/edition_reel/loop.py": 1072,
+  "scripts/edition_reel/loop.py": 1065,
   "scripts/edition_reel/pages.py": 170,
   "scripts/edition_reel/plan_diff.py": 309,
   "scripts/edition_reel/reel.py": 445,

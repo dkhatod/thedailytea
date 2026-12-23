@@ -2761,7 +2761,7 @@
     "page_png": {
       "role": "probe",
       "owner": "composition",
-      "lines": 425,
+      "lines": 394,
       "callers": {
         "make": [],
         "scripts": [
