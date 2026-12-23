@@ -29,7 +29,8 @@ from day_input import (  # noqa: E402  # pyrefly: ignore[missing-import]
 def _day(directory: Path, name: str, document: dict | None = None) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}.json"
-    path.write_text(json.dumps(document if document is not None else {}), encoding="utf-8")
+    day_shape = document if document is not None else {"name": name, "items": []}
+    path.write_text(json.dumps(day_shape), encoding="utf-8")
     return path
 
 
@@ -152,6 +153,7 @@ def test_unrelated_json_is_not_a_day_or_an_enumeration(tmp_path: Path) -> None:
     _day(measured, "export-status")
     _day(measured, "corpus-numbers")
     _day(measured, "day-notes")
+    _day(measured, "export-status-2026-12-01", {})
     assert day_stems(measured) == ("day-2026-12-01", "day-2026-12-01@9d0c627befb1")
     assert reel.corpus_days(measured, None) == [
         "day-2026-12-01@9d0c627befb1",
@@ -159,6 +161,8 @@ def test_unrelated_json_is_not_a_day_or_an_enumeration(tmp_path: Path) -> None:
     ]
     with pytest.raises(DayNotFound):
         select_day("export-status", roots=(measured,))
+    with pytest.raises(DayNotFound):
+        select_day("export-status-2026-12-01", roots=(measured,))
     with pytest.raises(SystemExit) as exited:
         page_png.resolve_day("export-status", roots=(measured,))
     assert "no day named" in str(exited.value)
@@ -299,3 +303,58 @@ def test_cached_day_and_recovery_command_name_the_same_material(
     assert f"--days {stem}" in expected
     assert reel.corpus_days(measured, [stem]) == [stem]
     assert _snapshot(corpus) == before
+
+
+def test_exact_real_stem_is_accepted_for_reel_warm_and_names_the_recovery_command(
+    tmp_path: Path,
+) -> None:
+    corpus = tmp_path / "corpus"
+    real = corpus / "real"
+    _day(real, "live-2026-11-16")
+    found = select_day("live-2026-11-16", roots=(real,), day_prefix_only=True)
+    assert (found.stem, found.corpus_root, found.matched) == (
+        "live-2026-11-16",
+        real,
+        "exact",
+    )
+    assert reel.corpus_days(real, ["live-2026-11-16"]) == ["live-2026-11-16"]
+    day = page_png.resolve_day("live-2026-11-16", roots=(real,))
+    command = page_png.warm_command(day)
+    assert f"--corpus {real}" in command
+    assert f"--measured {day.measured_dir}" in command
+    assert "--days live-2026-11-16" in command
+
+
+def test_loop_fallback_reads_the_cached_bundle_by_resolved_stem(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import loop
+
+    corpus = tmp_path / "corpus" / "real"
+    _day(corpus, "day-2026-12-02")
+    out = tmp_path / "out"
+    out.mkdir()
+    cached = {"frames": [{"frame": {"frame_id": "a4"}, "plan": None}], "editorial": {}}
+    (out / "day-2026-12-02.json").write_text(json.dumps(cached), encoding="utf-8")
+    monkeypatch.setattr(loop, "style_sha256", lambda: (_ for _ in ()).throw(ValueError("bad")))
+    monkeypatch.setattr(loop, "load_style", lambda: (_ for _ in ()).throw(ValueError("bad")))
+    seen: dict[str, dict] = {}
+    monkeypatch.setattr(
+        loop, "render_page", lambda _out, bundles, *a, **k: seen.update(bundles) or "<html>"
+    )
+    args = type(
+        "Args",
+        (),
+        {
+            "days": ["2026-12-02"],
+            "out": str(out),
+            "corpus": [str(corpus)],
+            "cache": str(tmp_path / "cache"),
+            "frames": ("a4",),
+            "workers": 1,
+            "port": "4399",
+            "no_shoot": True,
+        },
+    )()
+    loop.build(args)
+    assert list(seen) == ["day-2026-12-02"]

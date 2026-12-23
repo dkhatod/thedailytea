@@ -66,6 +66,12 @@ def measured_partner_for(corpus_root: Path) -> Path:
     return beside if beside.is_dir() else corpus_root / "measured"
 
 
+def _day_document(path: Path) -> bool:
+    from app.curated.probes.day_source import _day_document as day_shape
+
+    return day_shape(path)
+
+
 def day_stems(corpus: Path, *, day_prefix_only: bool = True) -> tuple[str, ...]:
     """The eligible day stems in one corpus root, in deterministic sorted order."""
     if not corpus.is_dir():
@@ -77,6 +83,7 @@ def day_stems(corpus: Path, *, day_prefix_only: bool = True) -> tuple[str, ...]:
         and path.name.endswith(".json")
         and _DAY_DATE.search(path.name)
         and (not day_prefix_only or path.name.startswith("day-"))
+        and _day_document(path)
     ]
     return tuple(sorted(found))
 
@@ -113,10 +120,12 @@ def select_day(
     bases = tuple(roots)
     if not bases:
         raise ValueError("select_day needs at least one corpus root")
-    candidates = _day_candidates(bases, day_prefix_only=day_prefix_only)
+    candidates = _day_candidates(bases, day_prefix_only=False)
     for stem, root in candidates:
         if stem == asked:
             return _selection(stem, root, "exact")
+    if day_prefix_only:
+        candidates = [(stem, root) for stem, root in candidates if stem.startswith("day-")]
     if _BARE_DATE.fullmatch(asked):
         hits = [
             (stem, root)
@@ -136,6 +145,15 @@ def select_day(
     if hits:
         raise DayAmbiguous(asked, [DayChoice(stem, root) for stem, root in hits])
     raise DayNotFound(asked, bases, [stem for stem, _ in candidates])
+
+
+def resolve_days(days: Sequence[str], corpora: Sequence[Path]) -> dict[Path, list[str]]:
+    """Group requested day names by the corpus root each resolves to."""
+    groups: dict[Path, list[str]] = {}
+    for day in days:
+        found = select_day(day, roots=corpora)
+        groups.setdefault(found.corpus_root, []).append(found.stem)
+    return groups
 
 
 def file_sha256(path: Path) -> str:

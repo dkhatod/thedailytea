@@ -26,7 +26,7 @@ import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
 def _day(directory: Path, name: str) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}.json"
-    path.write_text("{}\n", encoding="utf-8")
+    path.write_text('{"name": "d", "items": []}\n', encoding="utf-8")
     return path
 
 
