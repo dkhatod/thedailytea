@@ -13,8 +13,10 @@ Change `DATABASE_URL` and `DATABASE_DIRECT_URL` together; they must name the sam
 
 The `slow` suite covers repositories, auth, sessions, migrations and the last-admin guardrail. It runs only against a disposable Postgres at Alembic head. SQLite cannot prove the queue, row locks, `RESTRICT` rules, retention, advisory locks or schedules.
 
+`backend/tests/db_urls.py` is the single owner of the test URL: it reads `TEST_DATABASE_URL` from the environment or `.env` only, never `DATABASE_URL` or an implicit localhost fallback, and renders it password-intact with `dsn(url)` (`render_as_string(hide_password=False)`). Never stringify a SQLAlchemy URL with `str(url)`: it masks the password as `***`, which trust-auth local Postgres accepts and SCRAM rejects; a static guard refuses that masked form in tests, scripts and harness tests.
+
 - `--test-db docker` (default with a local app database): creates, resets and migrates `<db>_test`.
-- `--test-db skip`: leaves `TEST_DATABASE_URL` unset; the slow suite skips.
+- `--test-db skip`: leaves `TEST_DATABASE_URL` unset; only `slow`-marked tests skip, and unmarked tests that reach the database fail honestly.
 - `--test-db url --test-db-url postgresql://...`: migrates that database and never drops it.
 
 The last-admin tests assert a **global** count of enabled admins and skip when one exists. Point the suite at a database with an admin and that check silently disappears.

@@ -27,6 +27,11 @@ TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parents[1]
 SCAN_ROOTS = (TESTS, ROOT / "scripts", ROOT / "harness" / "tests")
 SELF = Path(__file__).resolve()
+INTENTIONAL_MASKED_LINES = frozenset(
+    {
+        'assert str(url) == "postgresql+psycopg://u:***@db.example:5432/dailytea_test"',
+    }
+)
 
 URL_PRODUCERS = frozenset(
     {
@@ -202,16 +207,32 @@ def _scope_violations(
     return found
 
 
+def _allowed_self_lines(path: Path, text: str) -> set[int]:
+    if path.resolve() != SELF:
+        return set()
+    return {
+        number
+        for number, line in enumerate(text.splitlines(), 1)
+        if line.strip() in INTENTIONAL_MASKED_LINES
+    }
+
+
+def _kept(violations: list[str], allowed_lines: set[int]) -> list[str]:
+    return [item for item in violations if int(item.split(":", 2)[1]) not in allowed_lines]
+
+
 def masked_database_urls(roots: tuple[Path, ...] | list[Path] = SCAN_ROOTS) -> list[str]:
     """Every str()/f-string/format of a SQLAlchemy URL in tests and scripts."""
     found: list[str] = []
     for root in roots:
         paths = sorted(root.rglob("*.py")) if root.is_dir() else [root]
         for path in paths:
-            if "__pycache__" in path.parts or path.resolve() == SELF:
+            if "__pycache__" in path.parts:
                 continue
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
+            tree = ast.parse(text)
             relative = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name
+            allowed = _allowed_self_lines(path, text)
             producers = URL_PRODUCERS | frozenset(
                 node.name
                 for node in ast.walk(tree)
@@ -220,7 +241,10 @@ def masked_database_urls(roots: tuple[Path, ...] | list[Path] = SCAN_ROOTS) -> l
             )
             module_urls, module_engines = _scope_vars(tree.body, [], producers)
             found.extend(
-                _scope_violations(tree.body, module_urls, module_engines, producers, relative)
+                _kept(
+                    _scope_violations(tree.body, module_urls, module_engines, producers, relative),
+                    allowed,
+                )
             )
             for node in ast.walk(tree):
                 if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -238,7 +262,10 @@ def masked_database_urls(roots: tuple[Path, ...] | list[Path] = SCAN_ROOTS) -> l
                     seed_engines=module_engines,
                 )
                 found.extend(
-                    _scope_violations(node.body, url_vars, engine_vars, producers, relative)
+                    _kept(
+                        _scope_violations(node.body, url_vars, engine_vars, producers, relative),
+                        allowed,
+                    )
                 )
     return sorted(dict.fromkeys(found))
 
@@ -328,6 +355,26 @@ def test_the_masked_url_guard_allows_safe_render_and_pydantic_settings(tmp_path:
     )
 
     assert masked_database_urls([tmp_path]) == []
+
+
+def test_the_masked_url_guard_only_exempts_the_intentional_self_assertion(
+    tmp_path: Path,
+) -> None:
+    _plant(
+        tmp_path,
+        "probe_copy.py",
+        """
+        from sqlalchemy.engine import make_url
+
+        url = make_url("postgresql+psycopg://u:s3cret@db.example:5432/dailytea_test")
+        assert str(url) == "postgresql+psycopg://u:***@db.example:5432/dailytea_test"
+    """,
+    )
+
+    assert _unnumbered(masked_database_urls([tmp_path])) == [
+        "probe_copy.py: `str(<SQLAlchemy URL>)` masks the password as `***`;"
+        " render with `db_urls.dsn(url)`"
+    ]
 
 
 def test_dsn_keeps_a_password_that_str_url_masks() -> None:

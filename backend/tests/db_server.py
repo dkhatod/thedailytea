@@ -58,9 +58,9 @@ __all__ = [
 def db_url() -> str:
     """The disposable test database (`.env`: `TEST_DATABASE_URL`), password intact.
 
-    Skips when unset: a contributor without a database should see skips, not
-    failures (§1). A configured database must prove it is at head first; the
-    verdict is cached per database by `require_database_at_head`.
+    `slow`-marked tests skip when unset; other callers fail honestly. A
+    configured database must prove it is at head first; the verdict is cached
+    per database by `require_database_at_head`.
     """
     url = sync_test_url()
     require_database_at_head(url)
