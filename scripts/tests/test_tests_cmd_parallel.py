@@ -3,7 +3,7 @@
 `make tests` ran pytest serially while `make land-suite` was already parallel: a 28-file
 selection cost 249.5 s and a 254-file selection hit the guard's 600 s timebox. More than one
 selected file now carries the shared `land_check.worker_flags` at `land_check.clamped_workers()`
-(`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`); one file stays serial and pays no
+(`-n 3` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`); one file stays serial and pays no
 xdist startup. Counts come from the same `scripts/pytest_counts.py` runner and must not move;
 `observe run` must still record one test-bearing run with per-test rows.
 """
@@ -40,7 +40,7 @@ def test_a_multi_file_selection_carries_the_shared_worker_flags(
 ) -> None:
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
     argv = tests_cmd.child(["a.py", "b.py"], [])
-    assert argv[argv.index("-n") + 1] == "2"
+    assert argv[argv.index("-n") + 1] == "3"
     assert argv[argv.index("--dist") + 1] == "loadfile"
     assert argv[argv.index("-p") + 1] == "no:randomly"
 
@@ -91,7 +91,7 @@ def test_xdist_counts_match_serial_counts_on_a_three_file_selection(
     serial = _counts_for(files, tmp_path, [], "counts-serial")
     argv = tests_cmd.child([str(one) for one in files], [])
     flags = argv[argv.index("-n") :]
-    assert flags == ["-n", "2", "--dist", "loadfile", "-p", "no:randomly"], argv
+    assert flags == ["-n", "3", "--dist", "loadfile", "-p", "no:randomly"], argv
     parallel = _counts_for(files, tmp_path, flags, "counts-parallel")
 
     assert parallel == serial
