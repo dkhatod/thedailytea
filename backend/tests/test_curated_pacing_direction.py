@@ -9,7 +9,8 @@ from app.curated.contracts.facts import BodyBlock
 from app.curated.editor import PRESETS
 from app.curated.editor.direction import earn_breathing_page, text_run
 from app.curated.editor.longread import body_words
-from tests.curated_editor_fixtures import drawn_picture, edit, edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
+from tests.curated_picture_fixtures import drawn_picture
 
 FULL = PRESETS["Print"]
 
