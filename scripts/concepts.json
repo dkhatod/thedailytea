@@ -94,7 +94,7 @@
    "symbol": "ConfigProfile",
    "area": "backend",
    "purpose": "",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 4
   },
   {
