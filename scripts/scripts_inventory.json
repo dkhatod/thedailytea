@@ -4277,7 +4277,7 @@
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 689,
+      "lines": 690,
       "callers": {
         "make": [
           "verify-changed",
