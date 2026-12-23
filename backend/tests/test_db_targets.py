@@ -19,6 +19,7 @@ from app.db_targets import (
     preflight_reset_target,
     require_backup_target,
     require_restore_scratch_target,
+    same_database,
     validate_reset_target,
 )
 
@@ -54,6 +55,14 @@ def test_parse_database_url_keeps_identity_without_the_password() -> None:
     )
     assert "s3cret-pw" not in identity.label()
     assert identity.label() == "dailytea@localhost:5432/dailytea"
+
+
+def test_loopback_aliases_name_the_same_database() -> None:
+    localhost = parse_database_url("postgresql://u:p@localhost:5432/dailytea")
+    loopback = parse_database_url("postgresql://u:p@127.0.0.1:5432/dailytea")
+    other_port = parse_database_url("postgresql://u:p@localhost:5433/dailytea")
+    assert same_database(localhost, loopback)
+    assert not same_database(localhost, other_port)
 
 
 def test_development_local_target_is_dev() -> None:

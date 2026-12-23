@@ -12,11 +12,13 @@ beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), 'tdt-web-span-'));
 	process.env.TDT_TELEMETRY_DIR = dir;
 	delete process.env.TDT_TELEMETRY;
+	delete process.env.TDT_LOCAL_TELEMETRY;
 });
 
 afterEach(async () => {
 	delete process.env.TDT_TELEMETRY_DIR;
 	delete process.env.TDT_TELEMETRY;
+	delete process.env.TDT_LOCAL_TELEMETRY;
 	if (dir) await rm(dir, { recursive: true, force: true });
 });
 
@@ -194,14 +196,18 @@ describe('SvelteKit web span (open-edition eval row)', () => {
 		expect(row.outcome).toBe('ok');
 	});
 
-	it('writes nothing when telemetry is off', async () => {
-		process.env.TDT_TELEMETRY = 'false';
-		const resolve = async () => new Response('ok', { status: 200 });
-		await handle({
-			event: event() as unknown as Parameters<typeof handle>[0]['event'],
-			resolve: resolve as unknown as Parameters<typeof handle>[0]['resolve']
-		});
-		await expect(readFile(join(dir, 'web_spans.jsonl'), 'utf8')).rejects.toThrow();
-	});
+	it.each(['TDT_LOCAL_TELEMETRY', 'TDT_TELEMETRY'])(
+		'writes nothing when %s turns telemetry off',
+		async (name) => {
+			process.env[name] = 'false';
+			const resolve = async () => new Response('ok', { status: 200 });
+			await handle({
+				event: event() as unknown as Parameters<typeof handle>[0]['event'],
+				resolve: resolve as unknown as Parameters<typeof handle>[0]['resolve']
+			});
+			await expect(readFile(join(dir, 'web_spans.jsonl'), 'utf8')).rejects.toThrow();
+			delete process.env[name];
+		}
+	);
 });
 

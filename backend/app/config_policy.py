@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
@@ -13,7 +14,7 @@ from app.db_targets import TargetRefused, parse_database_url, same_database
 
 def _normalized_origins(raw: str) -> tuple[str, ...]:
     origins: list[str] = []
-    for index, part in enumerate((piece.strip() for piece in raw.split(","))):
+    for index, part in enumerate(piece.strip() for piece in raw.split(",")):
         if not part:
             continue
         if any(char.isspace() for char in part):
@@ -53,14 +54,14 @@ class ConfigPolicy(BaseModel):
         return cleaned
 
     @model_validator(mode="after")
-    def _validate_policy(self) -> ConfigPolicy:
+    def _validate_policy(self: Any) -> Any:
         self._resolve_and_validate_database_targets()
         self._apply_profile_defaults()
         self._validate_origins()
         self._validate_secrets()
         return self
 
-    def _apply_profile_defaults(self) -> None:
+    def _apply_profile_defaults(self: Any) -> None:
         if "telemetry" not in self.model_fields_set:
             default = profile_default("telemetry", self.environment)
             if default is not None:
@@ -75,7 +76,7 @@ class ConfigPolicy(BaseModel):
                 "TDT_TELEMETRY_DIR must be non-empty when local telemetry is enabled in production",
             )
 
-    def _validate_origins(self) -> None:
+    def _validate_origins(self: Any) -> None:
         origins = _normalized_origins(self.allowed_origins)
         if origins and "environment" not in self.model_fields_set:
             raise ConfigRefused(
@@ -89,13 +90,13 @@ class ConfigPolicy(BaseModel):
             )
         object.__setattr__(self, "allowed_origins", ",".join(origins))
 
-    def _validate_secrets(self) -> None:
+    def _validate_secrets(self: Any) -> None:
         validate_secrets_key(
             self.secrets_key.get_secret_value(),
             production=self.environment == ConfigProfile.PRODUCTION,
         )
 
-    def _resolve_and_validate_database_targets(self) -> None:
+    def _resolve_and_validate_database_targets(self: Any) -> None:
         if self.database_direct_url is None:
             object.__setattr__(self, "database_direct_url", self.database_url)
         try:

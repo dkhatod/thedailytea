@@ -240,9 +240,7 @@ def check_env_example(model: type, path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     documented, active = _documented_keys(text)
     settings_names = {
-        env
-        for key, field in model.model_fields.items()
-        for env in _env_names(key, field)
+        env for key, field in model.model_fields.items() for env in _env_names(key, field)
     }
     problems = [
         f"unknown active key in {_rel(path)}: {key}"

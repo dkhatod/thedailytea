@@ -47,9 +47,13 @@ def test_profile_names_cover_the_three_environments() -> None:
 
 
 def test_telemetry_profile_default_is_on_in_development_and_test_and_off_in_production() -> None:
-    assert make_settings(environment="development").telemetry is True
+    development = make_settings(environment="development")
+    assert development.telemetry is True
+    assert development.telemetry_on is True
     assert make_settings(environment="test").telemetry is True
-    assert production_settings().telemetry is False
+    production = production_settings()
+    assert production.telemetry is False
+    assert production.telemetry_on is False
 
 
 def test_explicit_telemetry_override_wins_over_the_profile() -> None:
@@ -142,9 +146,7 @@ def test_short_secrets_key_refusal_remains_typed_and_secret_safe() -> None:
 
 def test_database_direct_url_must_name_the_same_database() -> None:
     with pytest.raises(ConfigRefused) as caught:
-        make_settings(
-            database_direct_url="postgresql://user:pw@localhost:5432/other_database"
-        )
+        make_settings(database_direct_url="postgresql://user:pw@localhost:5432/other_database")
     assert refusal_code(caught) == "database_url_mismatch"
 
 
@@ -173,9 +175,9 @@ def test_disposable_test_database_with_its_own_name_is_accepted() -> None:
 def test_api_host_is_declared_and_read_from_its_tdt_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("TDT_API_HOST", "0.0.0.0")
+    monkeypatch.setenv("TDT_API_HOST", "0.0.0.2")
     settings = make_settings()
-    assert settings.api_host == "0.0.0.0"
+    assert settings.api_host == "0.0.0.2"
     monkeypatch.delenv("TDT_API_HOST")
     assert make_settings().api_host == "127.0.0.1"
 
@@ -189,7 +191,7 @@ def test_api_host_rejects_empty_or_url_values(bad_host: str) -> None:
 def test_main_binds_the_declared_api_host(monkeypatch: pytest.MonkeyPatch) -> None:
     from app import main as main_module
 
-    settings = make_settings(api_host="0.0.0.0")
+    settings = make_settings(api_host="0.0.0.2")
     fake_app = SimpleNamespace(state=SimpleNamespace(settings=settings))
     called: dict[str, Any] = {}
 
@@ -200,8 +202,17 @@ def test_main_binds_the_declared_api_host(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(main_module, "create_app", lambda: fake_app)
     monkeypatch.setattr(main_module, "uvicorn", SimpleNamespace(run=fake_run))
     main_module.main()
-    assert called["host"] == "0.0.0.0"
+    assert called["host"] == "0.0.0.2"
     assert called["app"] is fake_app
+
+
+def test_hard_finite_bounds_stay_enforced_when_optional_telemetry_is_off() -> None:
+    with pytest.raises(ValidationError):
+        production_settings(telemetry=False, max_avatar_bytes=0)
+    with pytest.raises(ValidationError):
+        production_settings(telemetry=False, max_avatar_bytes=10 * 1024 * 1024 + 1)
+    with pytest.raises(ValidationError):
+        production_settings(telemetry=False, edition_pages_max=0)
 
 
 def test_dead_cap_and_retention_settings_are_gone() -> None:

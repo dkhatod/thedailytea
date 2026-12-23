@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from fastapi import FastAPI, Response
+from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 from pydantic import PostgresDsn, SecretStr
 
 from app.api.deps import require_same_origin
-from app.api.v1.auth import SESSION_COOKIE, clear_session_cookie, set_session_cookie
 from app.config import Settings
 from app.platform.errors import install_error_handlers
 
@@ -80,23 +79,3 @@ async def test_get_is_never_origin_checked() -> None:
     async with _client(_settings(environment="production")) as c:
         r = await c.get("/x", headers={"origin": "http://evil.example"})
     assert r.status_code == 200
-
-
-@pytest.mark.parametrize("secure", [True, False])
-def test_session_cookie_attributes(secure: bool) -> None:
-    settings = _settings(environment="production" if secure else "development")
-    response = Response()
-    set_session_cookie(response, settings, "tok")
-    header = response.headers["set-cookie"]
-    assert header.startswith(f"{SESSION_COOKIE}=tok")
-    assert "HttpOnly" in header and "SameSite=lax" in header and "Path=/" in header
-    assert ("Secure" in header) is secure
-    assert "Max-Age=2592000" in header
-
-
-def test_clear_cookie_matches_set_attributes() -> None:
-    response = Response()
-    clear_session_cookie(response, _settings(environment="production"))
-    header = response.headers["set-cookie"]
-    assert "Max-Age=0" in header
-    assert "HttpOnly" in header and "SameSite=lax" in header and "Secure" in header

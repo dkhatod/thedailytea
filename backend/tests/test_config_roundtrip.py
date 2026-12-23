@@ -23,7 +23,6 @@ ALIASED_FIELDS = tuple(k for k, f in Settings.model_fields.items() if f.validati
 
 
 def make_settings(**overrides: Any) -> Settings:
-    """Valid required fields plus per-test overrides (deliberately loose, as in `test_config`)."""
     base: dict[str, Any] = {"database_url": VALID_URL, "secrets_key": VALID_KEY}
     return Settings(**{**base, **overrides})
 
@@ -31,7 +30,7 @@ def make_settings(**overrides: Any) -> Settings:
 def aliased_values(root: Path) -> dict[str, Any]:
     """A non-default value for every alias-bearing field, under a test's own root."""
     return {
-        "api_host": "0.0.0.0",
+        "api_host": "0.0.0.2",
         "corpus_dir": root / "corpus",
         "refetched_corpus": root / "refetched",
         "measured_corpus": root / "measured",

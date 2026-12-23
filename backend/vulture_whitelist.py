@@ -37,6 +37,12 @@ _ = unstated_air  # unused function (backend/app/curated/flow/page_air.py:112)
 # body names them. Same mechanism as `_every_quote_stands_once`.
 _reject_typoed_env_vars = None
 _ = _reject_typoed_env_vars  # unused method (backend/app/config_env.py:55)
+_api_host_is_a_bind_address = None
+_ = _api_host_is_a_bind_address  # why: pydantic field validator decorator · vulture
+_validate_policy = None
+_ = _validate_policy  # why: pydantic model validator decorator · vulture
+msg = None
+_ = msg  # why: logging.LogRecord.msg is read by logging, not by a Python attribute load · vulture
 _kinds_are_known = None
 _ = _kinds_are_known  # unused method (backend/app/config_telemetry.py:58)
 _local_filesystem_path = None

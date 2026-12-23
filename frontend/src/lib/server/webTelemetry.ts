@@ -19,7 +19,8 @@ const UNMATCHED_ROUTE = '/{unmatched}';
 
 /** The telemetry directory, or empty when the master switch is off. */
 function telemetryDir(): string {
-	if (process.env.TDT_TELEMETRY === 'false') return '';
+	const local = process.env.TDT_LOCAL_TELEMETRY ?? process.env.TDT_TELEMETRY;
+	if (local === 'false') return '';
 	const configured = process.env.TDT_TELEMETRY_DIR;
 	if (configured !== undefined) return configured.trim();
 	// dev and adapter-node both run with cwd=frontend; the repo root is one level up.
