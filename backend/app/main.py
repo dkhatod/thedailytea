@@ -16,6 +16,7 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -187,15 +188,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
 
 
 def main() -> None:
-    import os
-
-    import uvicorn
-
     app = create_app()
-    # 127.0.0.1 by default: the API is on the internal network (§5) and SvelteKit
-    # proxies to it. Containers set TDT_API_HOST=0.0.0.0 deliberately.
-    host = os.environ.get("TDT_API_HOST", "127.0.0.1")
-    uvicorn.run(app, host=host, port=8000)
+    uvicorn.run(app, host=app.state.settings.api_host, port=8000)
 
 
 if __name__ == "__main__":

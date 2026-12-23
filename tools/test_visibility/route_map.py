@@ -131,7 +131,12 @@ def _app_settings() -> Any:
         # ``telemetry_dir`` empty on purpose: this app only ever contributes
         # routes, and the operator's telemetry directory must not be touched by
         # a report helper.
-        return Settings(database_url=DEAD_URL, secrets_key="k" * 32, telemetry_dir="")
+        return Settings(
+            database_url=DEAD_URL,
+            database_direct_url=DEAD_URL,
+            secrets_key="k" * 32,
+            telemetry_dir="",
+        )
 
 
 def load_app(

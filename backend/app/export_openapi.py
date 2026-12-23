@@ -32,7 +32,11 @@ def build_spec() -> dict:
     from app.config import Settings
     from app.main import create_app
 
-    base: dict = {"database_url": DEAD_URL, "secrets_key": "k" * 32}
+    base: dict = {
+        "database_url": DEAD_URL,
+        "database_direct_url": DEAD_URL,
+        "secrets_key": "k" * 32,
+    }
     settings = Settings(**base)
     app = create_app(settings)
     return app.openapi()
