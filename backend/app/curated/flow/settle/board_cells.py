@@ -19,7 +19,7 @@ Three things make the seam thin, and each is why a second desk needs a style row
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -175,6 +175,26 @@ def shelf_of(
     return tuple(entries)
 
 
+def _required_leaves(node: StylePrimitive) -> list[StylePrimitive]:
+    if node.children:
+        return [leaf for child in node.children for leaf in _required_leaves(child)]
+    if node.type == "picture":
+        return [node]
+    if node.type == "text" and "{item.title}" in (node.text or ""):
+        return [node]
+    return []
+
+
+def _missing_required(primitive: StylePrimitive, drawn: Sequence[Part]) -> str | None:
+    for leaf in _required_leaves(primitive):
+        kind = "picture" if leaf.type == "picture" else "text"
+        if not any(
+            part.type == kind and (part.source is leaf or part.source is None) for part in drawn
+        ):
+            return "no_picture" if kind == "picture" else "no_title"
+    return None
+
+
 def shelf_parts(
     style: Style,
     primitive: StylePrimitive,
@@ -195,11 +215,22 @@ def shelf_parts(
     """
     entries = shelf_of(style, primitive, ctx, box.w, cuts, findings, rules=rules)
     plan = pack_page(entries, box, rules)
+    coverage = ctx.coverage
+    if coverage is not None:
+        coverage.reported = True
     by_id = {entry.item_id: entry for entry in entries}
     parts: list[Part] = []
     for cell in plan.cells:
         entry = by_id.get(cell.item_id)
         if entry is None:
+            reason = Reason(
+                kind="layout",
+                code="board.unplaced",
+                params={"item": cell.item_id, "why": "foreign"},
+            )
+            findings.append(reason)
+            if coverage is not None:
+                coverage.refused.append(reason)
             continue
         index = entry.order - 1
         values, picture, focal = _cell_values(
@@ -228,8 +259,23 @@ def shelf_parts(
             y_px + cell.y,
             findings,
         )
-        parts.extend(drawn)
+        missing = _missing_required(primitive, drawn)
+        if missing is not None:
+            reason = Reason(
+                kind="layout",
+                code="board.unplaced",
+                params={"item": cell.item_id, "why": missing},
+            )
+            findings.append(reason)
+            if coverage is not None:
+                coverage.refused.append(reason)
+            continue
+        parts.extend(replace(part, item_id=cell.item_id) for part in drawn)
+        if coverage is not None:
+            coverage.accepted.append(cell.item_id)
     findings.extend(plan.reasons)
+    if coverage is not None:
+        coverage.refused.extend(r for r in plan.reasons if r.code == "board.unplaced")
     height = max((cell.bottom for cell in plan.cells), default=0)
     return parts, height, plan
 
