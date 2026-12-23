@@ -75,7 +75,7 @@ def test_unknown_field_is_rejected_so_role_cannot_be_chosen(client: TestClient) 
     assert r.headers["content-type"].startswith("application/problem+json")
     body = r.json()
     assert body["code"] == "validation_error"
-    assert {"field": "role", "code": "extra_forbidden"} in body["errors"]
+    assert {"field": "role", "code": "extra_forbidden", "pointer": "/role"} in body["errors"]
 
 
 def test_validation_error_does_not_echo_the_password(client: TestClient) -> None:
@@ -88,4 +88,4 @@ def test_validation_error_does_not_echo_the_password(client: TestClient) -> None
 def test_missing_password_is_a_validation_error(client: TestClient) -> None:
     r = client.post("/v1/signup", json={"username": "alice"})
     assert r.status_code == 422
-    assert r.json()["errors"] == [{"field": "password", "code": "missing"}]
+    assert r.json()["errors"] == [{"field": "password", "code": "missing", "pointer": "/password"}]

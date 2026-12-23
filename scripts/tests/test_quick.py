@@ -226,7 +226,7 @@ def test_a_node_whose_test_file_is_gone_is_dropped_and_named(
     node is dropped **by name** -- the same rule as an unmeasured file, which is `unknown`.
     """
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     assert not (REPO / "scripts/tests/test_who.py").exists()
     conn = lake.connect()

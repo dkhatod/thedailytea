@@ -14,7 +14,7 @@ wherever the lanes work -- so the first checkout that HAS a lake records itself 
 versioned state, `rm` to undo. Pure filesystem: no subprocess, no git binary.
 
 The owner of `HOME_ENV` and `run_root`: a primitive in `harness/core/`, so the adapter's copy
-boundary is literally core + bin top level. `harness/bin/tdt_test_visibility/home.py` re-exports
+boundary is literally core + bin top level. `tools/test_visibility/home.py` re-exports
 these names for the tea's callers.
 """
 
