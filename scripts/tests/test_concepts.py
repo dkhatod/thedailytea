@@ -270,8 +270,8 @@ def test_a_sql_fragment_is_indexed_with_the_constant_as_its_symbol(tmp_path, mon
         tmp_path,
         monkeypatch,
         {
-            "harness/bin/tdt_test_visibility/reports_sql/core.py": SQL_MODULE,
-            "harness/bin/tdt_test_visibility/reports_sql/usage.py": (
+            "tools/test_visibility/reports_sql/core.py": SQL_MODULE,
+            "tools/test_visibility/reports_sql/usage.py": (
                 "from .core import PAIR_LINES\n\nprint(PAIR_LINES)\n"
             ),
         },
@@ -311,8 +311,8 @@ def test_a_named_report_spec_is_indexed_by_its_name_and_its_own_description(tmp_
         tmp_path,
         monkeypatch,
         {
-            "harness/bin/tdt_test_visibility/reports_sql/core.py": SPEC_MODULE,
-            "harness/bin/tdt_test_visibility/reports_sql/routes.py": 'print("slow")\n',
+            "tools/test_visibility/reports_sql/core.py": SPEC_MODULE,
+            "tools/test_visibility/reports_sql/routes.py": 'print("slow")\n',
         },
     )
     found = by_name(concepts.spec_concepts(concepts.survey()))

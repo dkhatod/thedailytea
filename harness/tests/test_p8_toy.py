@@ -3,7 +3,7 @@
 `docs/harness/FRAMEWORK.md` §11 names the adapter — `harness/harness.toml`,
 `harness/bin/env.py::configure(root)` and `harness/selftest.toml` — and this file runs it against
 `harness/tests/fixtures/p8-toy/` (a project that shares nothing with the daily tea). The copy is
-the boundary: `harness/core/` and `harness/bin/` top level, never `harness/bin/tdt_test_visibility/`
+the boundary: `harness/core/` and `harness/bin/` top level, never `tools/test_visibility/`
 (the tea's test-visibility product) and never `harness/corpus/` (the tea's scenarios).
 
 Every probe below was green on the toy with **zero edits to harness code**; a red here means the
@@ -49,6 +49,7 @@ def _toy(tmp_path: Path, *, adapter: bool = True) -> Path:
     shutil.copy(FIXTURE / "selftest.toml", toy / "harness" / "selftest.toml")
     if adapter:
         shutil.copy(FIXTURE / "harness.toml", toy / "harness" / "harness.toml")
+        shutil.copy(FIXTURE / "pyproject.toml", toy / "pyproject.toml")
     _git(toy, "init", "-q", "-b", "main")
     _git(toy, "add", "-A")
     _git(toy, "commit", "-q", "-m", "toy")
@@ -61,6 +62,9 @@ def _harness(toy: Path, *args: str) -> proc.Ran:
 
 def test_the_copy_boundary_leaves_the_teas_product_behind(tmp_path: Path) -> None:
     toy = _toy(tmp_path)
+    assert (ROOT / "tools" / "test_visibility" / "__init__.py").is_file()
+    assert not (toy / "tools").exists()
+    assert not (toy / "tools" / "test_visibility").exists()
     assert not (toy / "harness" / "bin" / "tdt_test_visibility").exists()
     assert not (toy / "harness" / "corpus").exists()
     assert (toy / "harness" / "core" / "proc.py").is_file()

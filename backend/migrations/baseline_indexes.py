@@ -164,6 +164,7 @@ $$;
     op.create_index(
         "jobs_user_id_idx", "jobs", ["user_id"], postgresql_where=sa.text("user_id IS NOT NULL")
     )
+    op.create_index("job_requests_user_job_idx", "job_requests", ["user_id", "job_id"])
     op.create_index("paper_sources_paper_user_idx", "paper_sources", ["paper_id", "user_id"])
     op.create_index("paper_sources_source_user_idx", "paper_sources", ["source_id", "user_id"])
     op.create_index("paper_sections_paper_user_idx", "paper_sections", ["paper_id", "user_id"])

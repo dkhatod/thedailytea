@@ -1,47 +1,14 @@
 """The certificate ceremony: where a wall's reading is recorded, and the one verb that takes it.
 
-`tip_audit.py` asks whether each wall's certificate is true at this tree; its `STALE` red used
-to end with a four-step recipe and `--record`. One of those steps no lane may run, and `--record`
-alone signs a certificate for a wall nobody re-read here -- this module is the other half.
-
-**What it owns, one fact each.**
-
-- `STAMPS` -- `scripts/tip_stamps.json`, `{wall: {sha, inputs, seconds}}`: where a certificate
-  lives. This module writes it, and `stamps()` below is how anything reads it, so an unreadable
-  file has one answer instead of two.
-- `record` -- write the input set of every wall whose inputs moved, with the sha it was read at and
-  the seconds the read cost. It may not *upgrade* a certificate nobody re-read: a wall whose inputs
-  did not move keeps its older sha -- unless that reading was red at another tree, which a run
-  re-reading the wall here replaces -- and `only` narrows the write further, to the walls a caller
-  actually ran.
-- `refresh` -- the remedy as one verb. It says which walls are stale and what each cost, runs
-  exactly their own commands, and signs the ones that *reported*: `state: red` or `green`; a
-  crash, timeout or usage error signs nothing and keeps its old certificate byte for byte.
-  Signing happens after the loop, never inside it, so a partial refresh cannot sign for a wall it
-  did not read. Single-flight and cancel-safe: the owner file in the git dir refuses a second live
-  refresh, each wall command runs in its own process group stopped (SIGTERM, short grace, SIGKILL)
-  on signal, timeout, KeyboardInterrupt or exception, and nothing is signed when HEAD or the
-  tracked worktree moved while the walls ran. `--refresh --detach` starts the same run in a new
-  session and prints the log path under the git dir.
-- `current` / `clause` -- whether one certificate is true at this tree and the sentence that
-  says why not: its inputs match `HEAD` *and* its `sha` is an ancestor of `HEAD` whose tree has
-  the recorded digest. `tip_audit.walls` and `tip_audit.certs` read these, so a dangling or
-  hand-edited `sha` is a red.
-- `signal` -- the cheap pre-push signal (`--signal`): it reads the certificate **at `HEAD`** and
-  reds when `HEAD`'s stamp is stale (an input moved, or a refresh was left uncommitted), naming the
-  wall, the moved input and `scripts/tip_stamps.json` to commit; it only reads.
-- `main` -- `--record`, `--refresh` (with `--detach`) and `--signal`. The audit's own page stays in
-  `tip_audit.py`, which delegates the writing modes here so that a documented
-  `make tip-audit ARGS=--record` keeps working.
-
-**The import runs one way, and `tip_audit` is upstream.** A wall's command, inputs, digest and
-staleness are the audit's vocabulary (`WALLS`, `wall_paths`, `inputs_digest`, `walls`), so this
-module never re-derives what a wall is. `tip_audit` is imported inside the functions that need the
-table, not at module load: the audit imports *this* module to read the certificate it grades, so a
-module-level import would be a cycle.
-
-Why a file at all, and why a reading is signed by `--record` rather than by a run: see
-`tip_audit.py`'s docstring; a printed warning is what a manager scrolls past.
+`STAMPS` is `scripts/tip_stamps.json`, `{wall: {sha, inputs, seconds}}`. `record` signs only
+walls whose inputs moved or whose old red reading was at another tree; `refresh` runs exactly the
+stale walls' own commands with per-wall timeouts and signs only what reported a verdict. A crash,
+timeout or usage error signs nothing. `--refresh --wall NAME` refreshes one wall at a time under
+its own timeout; `--refresh --detach` starts the same run in a new session. Single-flight,
+cancel-safe and clean-tree only: nothing is signed when HEAD or the tracked worktree moved while
+the walls ran. `current`/`clause` grade a stamp (`sha` ancestor of `HEAD`, digest at both);
+`signal` reads HEAD's certificate for the cheap pre-push red. `tip_audit` owns `WALLS` and
+imports this module, so this module imports `tip_audit` only inside functions.
 """
 
 from __future__ import annotations
@@ -69,24 +36,23 @@ from tip_signal import reachable, signal  # noqa: E402  # pyrefly: ignore[missin
 if TYPE_CHECKING:  # the audit is imported at call time, so its name is needed only here
     import tip_audit
 
-#: Where each wall's certificate lives: `{wall: {sha, inputs, seconds}}`. Data, beside the
-#: catalogues it names, because a certificate a reviewer cannot read in a diff is not a claim
-#: anyone can audit.
 STAMPS = ROOT / "scripts" / "tip_stamps.json"
 
-#: What one wall's command may spend before it is a hang rather than a read. The harness's own caps
-#: are 500/900 s (`docs/harness/CAPACITY.md`), and a wall that outlives this is a finding, never a
-#: refresh: the cap exists so a wedged command cannot freeze the lane that typed the remedy.
 RUN_CAP = 900.0
+WALL_CAPS: dict[str, float] = {
+    "sabotage": 600.0,
+    "parameter-proofs": 600.0,
+    "scenarios": 240.0,
+    "parity": 240.0,
+}
 
-#: How long a cancelled or timed-out wall gets to put its mutation back before its process group
-#: is killed. `make sabotage` restores from its in-memory copy on SIGTERM, so this grace is the
-#: difference between a stranded mutant and a tree restored byte for byte.
+
+def wall_cap(name: str) -> float:
+    return min(RUN_CAP, WALL_CAPS.get(name, RUN_CAP))
+
+
 TERM_GRACE = wall_process.TERM_GRACE
 
-#: The one-refresh owner file, inside the worktree's git dir so it is never tracked and never
-#: makes the tree dirty: `{pid, start, lane}`. A second refresh refuses while `pid` is alive; a
-#: dead pid is a stale lock and is cleared.
 LOCK_NAME = "walls-refresh.lock"
 
 
@@ -344,12 +310,6 @@ def record(
             continue
         said = (states or {}).get(name)
         old = kept.get(name, {})
-        # Keep a certificate on the same tree -- unless a caller brought the verdict it never had.
-        # A hand signature is only ever replaced by a run's, and `refresh` is the caller that has
-        # one; without this, `--record`'s refusal names a verb that cannot clear what it wrote.
-        # A *red* reading is the other exception: it is evidence about the tree it was read at,
-        # never a clearance for this one, so a run that re-read the wall here replaces it even
-        # when the digest matches -- a fix outside the declared table cannot move the digest.
         signed = bool(old.get("state"))
         red_elsewhere = old.get("state") == "red" and old.get("sha") != head
         keep = old.get("inputs") == digest and reachable(str(old.get("sha") or ""), root)
@@ -407,11 +367,10 @@ def _secs(seconds: float) -> str:
     return f"{float(seconds):.1f} s"
 
 
-def _cost(seconds: object) -> str:
-    """What this wall's last read cost, or the cap when nobody has measured it on this tree."""
+def _cost(name: str, seconds: object) -> str:
     if isinstance(seconds, (int, float)):
         return f"{_secs(seconds)}, last read"
-    return f"unmeasured, {RUN_CAP:g} s cap"
+    return f"unmeasured, {wall_cap(name):g} s cap"
 
 
 def _reported(wall: tip_audit.Wall, kind: str, out: str) -> bool:
@@ -484,23 +443,23 @@ def _popen(argv: list[str], **kwargs: Any) -> subprocess.Popen[str]:
     return subprocess.Popen(argv, **kwargs)  # noqa: S603 - our own interpreter and module path
 
 
-def _detached_refresh(root: Path = ROOT) -> int:
+def _detached_refresh(root: Path = ROOT, walls: list[str] | None = None) -> int:
     """Start `--refresh` in a new session with its output in the git dir's log; print the log."""
     try:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         log = _git_dir(root) / f"walls-refresh-{stamp}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
-        # A make command-line variable is exported to this process; `ARGS=--detach` reaching the
-        # walls' own recipes expands `$(ARGS)` into a usage error. The child runs the walls, not
-        # the make invocation, so make's variable environment stops here.
         env = {
             key: value
             for key, value in os.environ.items()
             if key not in ("ARGS", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")
         }
         with log.open("ab") as handle:
+            argv = _detached_argv(root)
+            for name in sorted(set(walls or ())):
+                argv += ["--wall", name]
             child = _popen(
-                _detached_argv(root),
+                argv,
                 cwd=root,
                 env=env,
                 stdin=subprocess.DEVNULL,
@@ -534,7 +493,7 @@ def _read_stale(
                 red.append((name, "no command says how to re-read it"))
                 continue
             print(f"  reading {name}: {command}", flush=True)
-            kind, out, seconds = runner.run(command)
+            kind, out, seconds = runner.run(command, cap=wall_cap(name))
             wall = by_name[name]
             if not _reported(wall, kind, out):
                 said = sabotage._last_line(out) or "it printed nothing"
@@ -550,7 +509,7 @@ def _read_stale(
     return read, states, red
 
 
-def refresh(root: Path = ROOT) -> int:
+def refresh(root: Path = ROOT, walls: frozenset[str] | None = None) -> int:
     """Re-read every wall whose certificate is not current, then record -- nothing that did not run.
 
     The refusal in `tip_audit.certs` names this verb rather than one of four recipes, and this is
@@ -582,7 +541,7 @@ def refresh(root: Path = ROOT) -> int:
         print(f"walls-refresh: {busy}", file=sys.stderr)
         return 2
     try:
-        return _refresh_locked(root)
+        return _refresh_locked(root, walls)
     except wall_process.Stopped as stop:
         print(
             f"walls-refresh: interrupted by signal {stop.signum} - stopped the wall's process "
@@ -594,7 +553,7 @@ def refresh(root: Path = ROOT) -> int:
         _release_lock(lock)
 
 
-def _refresh_locked(root: Path) -> int:
+def _refresh_locked(root: Path, walls: frozenset[str] | None = None) -> int:
     """The refresh body under the lock: read what is stale, and sign only a tree that held still."""
     import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
 
@@ -606,10 +565,28 @@ def _refresh_locked(root: Path) -> int:
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root) or "?"
     table = {wall.name: wall.remedy for wall in tip_audit.WALLS}
     current = tip_audit.walls(root)
+    known = {wall.name for wall in tip_audit.WALLS}
+    unknown = sorted(set(walls or ()) - known)
+    if unknown:
+        print(
+            f"walls-refresh: unknown wall(s) {', '.join(unknown)} — choose from "
+            f"{', '.join(sorted(known))}",
+            file=sys.stderr,
+        )
+        return 2
     stale = [
         one[0] for one in current if one[3] != tip_audit.OK or (one[4] == "red" and one[2] != head)
     ]
+    remaining = [name for name in stale if walls is not None and name not in walls]
+    if walls is not None:
+        stale = [name for name in stale if name in walls]
     if not stale:
+        if remaining:
+            print(
+                f"walls-refresh: selected wall(s) current at {head}; {len(remaining)} other "
+                f"wall(s) still stale: {', '.join(remaining)}"
+            )
+            return 0
         print(
             f"walls-refresh: 0 of {len(current)} wall(s) to re-read at {head} - nothing to "
             "re-read, nothing spent"
@@ -619,7 +596,9 @@ def _refresh_locked(root: Path) -> int:
     cost = {name: kept.get(name, {}).get("seconds") for name in stale}
     print(f"walls-refresh: {len(stale)} of {len(current)} wall(s) to re-read at {head}:")
     for name in stale:
-        print(f"  {name:<12} {_cost(cost[name]):<26} {table.get(name, 'no command declared')}")
+        print(
+            f"  {name:<12} {_cost(name, cost[name]):<26} {table.get(name, 'no command declared')}"
+        )
     measured = [one for one in cost.values() if isinstance(one, (int, float))]
     unmeasured = len(stale) - len(measured)
     print(
@@ -645,7 +624,13 @@ def _refresh_locked(root: Path) -> int:
         if read:
             record(root, only=frozenset(read), seconds=read, states=states)
         return 2
-    return record(root, only=frozenset(read), seconds=read, states=states)
+    code = record(root, only=frozenset(read), seconds=read, states=states)
+    if remaining:
+        print(
+            f"walls-refresh: {len(remaining)} other wall(s) still stale at {head}: "
+            f"{', '.join(remaining)} — refresh them with --wall or a full --refresh"
+        )
+    return code
 
 
 USAGE = (
@@ -654,7 +639,7 @@ USAGE = (
     "them; clean tree only)\n"
     "       tip_stamps.py --refresh  (re-read every stale wall with its own command, sign the "
     "walls that printed their verdict -- red or green -- and record nothing else; clean tree "
-    "only)\n"
+    "only; --wall NAME narrows it to named walls, each under its own timeout)\n"
     "       tip_stamps.py --signal   (the cheap pre-push signal: red when HEAD's stamp is stale "
     "or a wall input moved in the working tree, naming the wall, the moved input and the "
     "scripts/tip_stamps.json to commit; reads, never writes)\n"
@@ -672,27 +657,36 @@ def main(argv: list[str], root: Path = ROOT) -> int:
     if not argv:
         print(f"tip-stamps: no mode given - nothing recorded\n{USAGE}", file=sys.stderr)
         return 2
-    unknown = [one for one in argv if one not in MODES and one not in FLAGS]
-    modes = [one for one in argv if one in MODES]
-    flags = [one for one in argv if one in FLAGS]
-    if unknown or len(set(argv)) != len(argv) or len(modes) != 1:
+    args = list(argv)
+    walls: list[str] = []
+    while "--wall" in args:
+        at = args.index("--wall")
+        if at + 1 >= len(args):
+            print("tip-stamps: --wall needs a wall name - nothing recorded", file=sys.stderr)
+            return 2
+        walls.append(args.pop(at + 1))
+        del args[at]
+    unknown = [one for one in args if one not in MODES and one not in FLAGS]
+    modes = [one for one in args if one in MODES]
+    flags = [one for one in args if one in FLAGS]
+    if unknown or len(set(args)) != len(args) or len(modes) != 1:
         print(
-            f"tip-stamps: {unknown or argv} is not one mode of this verb - nothing recorded\n"
+            f"tip-stamps: {unknown or args} is not one mode of this verb - nothing recorded\n"
             f"{USAGE}",
             file=sys.stderr,
         )
         return 2
-    if flags and modes != ["--refresh"]:
+    if (flags or walls) and modes != ["--refresh"]:
         print(
-            f"tip-stamps: --detach is only for --refresh - nothing recorded\n{USAGE}",
+            f"tip-stamps: --detach/--wall are only for --refresh - nothing recorded\n{USAGE}",
             file=sys.stderr,
         )
         return 2
     if modes == ["--signal"]:
         return signal(root)
     if flags:
-        return _detached_refresh(root)
-    return refresh(root) if modes[0] == "--refresh" else record(root)
+        return _detached_refresh(root, walls)
+    return refresh(root, frozenset(walls) or None) if modes[0] == "--refresh" else record(root)
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point

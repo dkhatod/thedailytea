@@ -11,9 +11,33 @@ type and read two attributes, whatever layer raised.
 
 from __future__ import annotations
 
+from typing import NotRequired, TypedDict
+
+JOB_ERROR_CATEGORIES: tuple[str, ...] = (
+    "validation",
+    "auth",
+    "forbidden",
+    "not_found",
+    "conflict",
+    "precondition",
+    "gone",
+    "rate_limit",
+    "dependency",
+    "internal",
+    "cancelled",
+    "unavailable",
+)
+
+
+class JobError(TypedDict):
+    code: str
+    category: str
+    retryable: bool
+    reason: NotRequired[dict[str, object]]
+
 
 class AppError(Exception):
     """Base for every error the API turns into a problem+json response."""
 
-    code = "error"
+    code = "internal_error"
     http_status = 500

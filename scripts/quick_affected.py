@@ -176,7 +176,7 @@ def select(root: Path, *, base: str, changed: list[str] | None = None, cap: int 
 
     try:
         sys.path.insert(0, str(root / "harness" / "bin"))
-        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
     except Exception as exc:  # no importable lake package: unknown, with the reason
         read.lines.append(
             f"affected: unknown (the lake module did not import: {type(exc).__name__})"
@@ -361,7 +361,7 @@ def red_history(conn) -> tuple[dict[str, str], dict[str, str]]:
     mtime. A test that has never failed is **absent** from both maps: the ordering reads absence as
     "sort last", which is not the same as inventing a zero for it.
     """
-    # The three words are `tdt_test_visibility.selector`'s `_FAIL_OUTCOMES`, written out here
+    # The three words are `tools.test_visibility.selector`'s `_FAIL_OUTCOMES`, written out here
     # rather than interpolated: a private name in another package moves, and a built `IN (...)` is
     # the one shape a lint is right to refuse.
     rows = conn.execute(

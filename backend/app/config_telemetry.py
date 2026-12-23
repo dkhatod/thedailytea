@@ -29,10 +29,10 @@ class TelemetryConfig(BaseModel):
 
     telemetry: bool = Field(
         default=True,
-        validation_alias=AliasChoices("TDT_TELEMETRY"),
+        validation_alias=AliasChoices("TDT_LOCAL_TELEMETRY", "TDT_TELEMETRY"),
         description=(
-            "Master switch for the local telemetry recorder. On by default; false records "
-            "nothing: no directory, thread, middleware or query listener."
+            "Local telemetry recorder. Unset means on in development/test and off in "
+            "production; explicit true/false overrides the profile."
         ),
     )
     telemetry_dir: str = Field(

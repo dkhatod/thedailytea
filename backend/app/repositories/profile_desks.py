@@ -46,7 +46,7 @@ class ProfileDeskRepository(BaseRepository):
     async def replace(self, profile_id: uuid.UUID, choices: DeskChoices) -> None:
         """Make these the paper's only choices: one write, so the set is never half-saved."""
         owned = await self._session.execute(
-            text("SELECT 1 FROM papers WHERE id = :p AND user_id = :u AND archived_at IS NULL"),
+            text("SELECT* FROM papers WHERE id=:p AND user_id=:u AND archived_at ISNULL FOR SHARE"),
             {"p": profile_id, "u": self.user_id},
         )
         if owned.first() is None:

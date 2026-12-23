@@ -85,7 +85,7 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -130,7 +130,7 @@ def skip_refusal(run_id: str | None) -> str:
         return ""
     try:
         import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -215,7 +215,7 @@ def skipped_rows(run_id: str | None, *, strict: bool = True) -> list[dict[str, s
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -486,7 +486,7 @@ def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
     if not run_id:
         return []
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -512,19 +512,25 @@ def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
 
 # why: a red child prints at most this many nodeids beside its one-line summary · land_rows
 RED_TAIL = 12
+OBSERVER_SUMMARY = re.compile(r"^summary=(\S+)/summary\.json$", re.M)
 
 
 def red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
-    """The failing nodeids pytest printed in its short summary, ordered, deduped, capped.
-
-    A red child only printed its one line and exit code before: the child's `FAILED ...` lines
-    were captured and discarded, so a CI log named the gate and none of the tests.
-    """
+    """The failing nodeids pytest printed in its short summary or the observer's local junit."""
     ids: list[str] = []
     for line in output.splitlines():
         match = re.match(r"^\s*(?:FAILED|ERROR)\s+(\S+)", line)
         if match and match.group(1) not in ids:
             ids.append(match.group(1))
+    if len(ids) < limit:
+        for run_dir in OBSERVER_SUMMARY.findall(output):
+            if len(ids) >= limit:
+                break
+            with suppress(Exception):
+                junit = Path(run_dir) / "native" / "pytest.xml"
+                for said in junit_failed(junit, limit=limit):
+                    if said not in ids:
+                        ids.append(said)
     return ids[:limit]
 
 
@@ -557,7 +563,7 @@ def _summary(kind: str, ran: Ran) -> str:
     patterns = {
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
-            r"|no python changed|whole suite|verify-changed: base"
+            r"|no python changed|whole suite|^verify-changed: red\b|verify-changed: base"
             r"|^verify-changed: exit 2 — NOT MEASURED"
         ),
         "wall-signal": r"^wall-signal: ",
@@ -569,8 +575,17 @@ def _summary(kind: str, ran: Ran) -> str:
     }
     found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
     refusal = [line for line in found if line.startswith("verify-changed: exit 2 — NOT MEASURED")]
+    negative = [
+        line for line in found if re.search(r"\bred\b|\b[1-9]\d* failed\b|NOT MEASURED", line)
+    ]
     picked = (
-        refusal[-1] if refusal else (found[-1] if found else (lines[-1] if lines else "no output"))
+        refusal[-1]
+        if refusal
+        else (
+            negative[-1]
+            if negative
+            else (found[-1] if found else (lines[-1] if lines else "no output"))
+        )
     )
     return picked[:160]
 

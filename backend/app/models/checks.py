@@ -12,3 +12,8 @@ REASON_SHAPE_CHECK = (
     "AND reason ? 'params' AND jsonb_typeof(reason->'kind') = 'string' "
     "AND jsonb_typeof(reason->'code') = 'string'"
 )
+
+JOB_ERROR_SHAPE_CHECK = (
+    "error IS NULL OR (jsonb_typeof(error) = 'object' AND error ? 'code' "
+    "AND error ? 'category' AND error ? 'retryable')"
+)

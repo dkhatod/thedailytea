@@ -82,7 +82,7 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
     ), (
         "the floor's base is derived by its one owner, scripts/land_floor.py (the PR base on "
-        f"pull requests, the last landed floor on pushes): {_executed(step)}"
+        f"pull requests, the bounded push before sha on pushes): {_executed(step)}"
     )
     assert not step.get("continue-on-error"), "a red floor must fail the job"
     compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
