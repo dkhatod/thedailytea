@@ -3293,7 +3293,7 @@
     "reap": {
       "role": "probe",
       "owner": "harness",
-      "lines": 449,
+      "lines": 462,
       "callers": {
         "make": [
           "reap"
@@ -3313,7 +3313,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_reap.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-22"
     },
     "rederive": {
       "role": "gate",

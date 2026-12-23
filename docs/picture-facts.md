@@ -276,8 +276,9 @@ Rules, each one a test (measured on the 16-source dev pool, `records/studies/vis
   attempt ledger with `retry_after`, no `MatteBudget` admission is spent and the model never runs.
 - **The matte runs in a child process.** `matte_of` spawns `python -m app.core.matte_worker`
   (`core/matte_process.py`, `core/matte_worker.py`): the forward's 13.6 GB leaves with the child,
-  a hung child is killed by process group and reaped (no orphan), and the parent's RSS never holds
-  the model. The plate arithmetic lives in `core/matte_image.py` (pure functions of arrays/bytes).
+  a hung child or one over the row's stated peak plus 3 072 MB headroom is killed by process group
+  and reaped (no orphan), and the parent's RSS never holds the model. The plate arithmetic lives in
+  `core/matte_image.py` (pure functions of arrays/bytes).
 - **Owed states: pending / failure / success with reason, and a retry clock.** `picture_owed_state`
   is a derived ledger keyed by **address + params** (`facts_params()` or `cutout_params(model)`
   carry the fact-family version — the same gate `MEASURED_KEYS` is). A deferral records its reason
