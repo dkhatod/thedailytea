@@ -13,12 +13,12 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
+from . import wall_spec
 from .common import CODE, CuratedModel, Reason
 from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
 from .page_parts import PagePart as PagePart
 from .page_parts import PlatePart as PlatePart
 from .page_parts import PlateSpec as PlateSpec
-from .wall_spec import WallSpec as WallSpec
 
 DESK_FILE = "styles/magazine/desks.json"
 FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
@@ -278,11 +278,11 @@ class DeskComposition(CuratedModel):
     #: Among the candidates whose needs hold, the highest prints (ADR-0114 §2).
     preference: int = 0
     feature: FeatureSpec | None = None
-    wall: WallSpec | None = None
+    wall: wall_spec.WallSpec | None = None
     plate: PlateSpec | None = None
     room: RoomSpec | None = None
 
-    def spec(self) -> FeatureSpec | WallSpec | PlateSpec | RoomSpec | None:
+    def spec(self) -> FeatureSpec | wall_spec.WallSpec | PlateSpec | RoomSpec | None:
         """The drawing row this composition states: the one its `form` names."""
         return {
             "feature": self.feature,
@@ -379,7 +379,7 @@ class DeskRecord(CuratedModel):
     #: `RungSpec.form`): a style that states `compositions` reads those instead.
     feature: FeatureSpec | None = None
     #: A desk whose pages are a wall of screens sized by one fact. The shorthand's second row.
-    wall: WallSpec | None = None
+    wall: wall_spec.WallSpec | None = None
     #: Every candidate page composition the desk may print, in the row's own order. The night's
     #: measured offers choose one (`flow/desk_compositions.py`), and the paper states the choice
     #: and every refusal. A row that states none falls back to `feature`/`wall` above.

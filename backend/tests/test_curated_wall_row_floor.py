@@ -14,8 +14,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.desk_records import WallSpec
 from app.curated.contracts.page_plan import Page
+from app.curated.contracts.wall_spec import WallSpec
 from app.curated.editor.edition_plan import make_plan
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
