@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth.tokens import new_session_token
 from app.db import Database
+from app.platform.errors import REGISTRY
 from app.plugins.host import LoadedPlugin
 from app.services.plugins import record_loaded_plugins
 from tests.fixtures_app import app_client
@@ -77,6 +78,33 @@ async def test_the_extensions_catalog_lists_source_and_style_packages(
     assert style["permissions"] == ["layout"]
     assert style["trust_tier"] == "data_only"
     assert style["install_policy"] == "user_safe"
+
+
+async def test_a_corrupt_plugin_row_fails_closed_typed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    await _auth(client, session, await make_user(session))
+    await session.execute(
+        text(
+            "INSERT INTO plugins (id, version, manifest, loaded)"
+            " VALUES (:id, :version, CAST(:manifest AS jsonb), true)"
+        ),
+        {"id": "", "version": "0", "manifest": "{}"},
+    )
+    await session.commit()
+    try:
+        response = await client.get("/v1/extensions")
+        assert response.status_code == 422, response.text
+        assert response.headers["content-type"].startswith("application/problem+json")
+        body = response.json()
+        assert body["code"] == "invalid_capability"
+        assert body["category"] == "validation"
+        assert body["retryable"] is False
+        assert body["detail"] == REGISTRY.spec_for("invalid_capability").detail
+        assert "not a non-empty string" not in response.text
+    finally:
+        await session.execute(text("DELETE FROM plugins WHERE id = ''"))
+        await session.commit()
 
 
 async def test_the_extensions_catalog_marks_the_users_paper_usage(

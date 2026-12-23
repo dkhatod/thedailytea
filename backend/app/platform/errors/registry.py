@@ -169,6 +169,17 @@ SPECS = (
     ErrorSpec("page_expired", _C.GONE, 410, False, "plugins", "page is no longer available"),
     ErrorSpec("plugin_unknown", _C.NOT_FOUND, 404, False, "plugins", "plugin is not known"),
     ErrorSpec(
+        "unsupported_capability",
+        _C.VALIDATION,
+        422,
+        False,
+        "plugins",
+        "capability is not supported",
+    ),
+    ErrorSpec(
+        "invalid_capability", _C.VALIDATION, 422, False, "plugins", "capability is not valid"
+    ),
+    ErrorSpec(
         "preview_layout_unsupported",
         _C.VALIDATION,
         422,
