@@ -34,7 +34,7 @@ forward.
 
 The critic still reports, on this same A4 set: 8 `once` findings (an item printed on more than one
 page — the print-once placement seam is not landed), 12 `slack`, 7 `number_unkeyed`, 5 `frame`.
-The phone frame is heavier: 109 `type` and 42 `slack` findings. The old `app/composition`
-pipeline also still exists with live callers and is not part of this showcase.
+The phone frame is heavier: 109 `type` and 42 `slack` findings. The legacy composer was deleted
+(ADR-0088 amendment 38); its pipeline is not part of this showcase.
 
-Those are named in `docs/composition-engine-gaps.md`, with their code locations.
+Those are named in `docs/archive/composition-engine-gaps-2026-12.md`, with their code locations.

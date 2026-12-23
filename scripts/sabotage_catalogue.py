@@ -60,7 +60,7 @@ JWT_LINE = '    text = _JWT_RE.sub("<redacted>", text)'
 #: The mutant is assembled from it rather than written out: the doc-citation
 #: sweep reads `scripts/` too, so a literal broken pointer here would be a real
 #: finding about this file instead of a mutation for the sweep to catch.
-FORGET = "`repositories/read_state.py::forget`"
+FORGET = "`flow/pour/pour.py::pour`"
 
 ENTRIES: tuple[Entry, ...] = (
     # --- the five architecture guards (backend/tests/test_architecture.py) -----
@@ -143,13 +143,12 @@ ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="doc-citation-symbol",
         guard="scripts/check_doc_citations.py",
-        target="docs/README.md",
+        target="docs/composition-engine.md",
         find=FORGET,
-        replace=FORGET.replace("::forget`", "::gone`"),
+        replace=FORGET.replace("::pour`", "::gone`"),
         gate="uv run python scripts/check_doc_citations.py",
         expect="no such symbol",
-        note="the paragraph that teaches the rule cites code; rot the symbol and the "
-        "sweep must say so.",
+        note="a live doc cites code; rot the symbol and the sweep must say so.",
     ),
     # --- verify-static-changed's five checks (the Makefile owns the list) ---------
     Entry(
@@ -207,17 +206,14 @@ ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="doc-headings",
         guard="Makefile::SCOPED_STATIC::uv run python scripts/check_doc_headings.py",
-        target="docs/extension-seams.md",
-        find="## 2. Reserved now (all cheap)\n",
+        target="docs/composition-engine.md",
+        find="## The one law\n",
         replace="",
         gate="make verify-static-changed BASE=HEAD",
         expect="heading removed with no replacement",
-        note="tonight's incident, in one line: a stale whole-file copy took two sections "
-        "out of harness/README.md (46 lines) and no check noticed. Deleting one heading "
-        "line from a doc that survives must be red. The gate is the whole target, because the "
-        "only change here is a doc: that is the branch where the python linters exit early, and "
-        "`exit 0` there once masked this red (14 Dec). The target is a 103-line doc no lane "
-        "edits, unchanged against origin/main, so the mutation touches nobody's tree.",
+        note="a stale whole-file copy took two sections out of a doc and no check noticed; "
+        "deleting one heading line from a doc that survives must be red. The gate is the "
+        "whole target: only a doc changed, the branch where the python linters exit early.",
     ),
     # --- visibility selectors (tools/test_visibility/selector.py) ---
     Entry(
