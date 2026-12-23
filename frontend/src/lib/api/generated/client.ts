@@ -2402,8 +2402,18 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * JobErrorResponse
+         * @description The typed `Job.error`: code, kernel category, retryable flag and optional reason.
+         */
         JobErrorResponse: {
-            [key: string]: unknown;
+            /** Code */
+            code: string;
+            /** Category */
+            category: string;
+            /** Retryable */
+            retryable: boolean;
+            reason?: components["schemas"]["JobFailureReason"] | null;
         };
         /**
          * JobFailureReason

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 
 class JobFailureReason(BaseModel):
@@ -25,8 +25,8 @@ class JobErrorResponse(BaseModel):
     reason: JobFailureReason | None = None
 
     @model_serializer(mode="wrap")
-    def _omit_absent_reason(self, handler: object) -> dict[str, object]:
-        data = handler(self)  # type: ignore[operator]
+    def _omit_absent_reason(self, handler: SerializerFunctionWrapHandler):
+        data = handler(self)
         if data.get("reason") is None:
             data.pop("reason", None)
         return data

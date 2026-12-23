@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import JobError
 from app.core.job_error_contract import normalize_job_error
+from app.repositories.ingest_attempts import IngestAttemptRepository
 
 
 @dataclass(frozen=True)
@@ -29,14 +30,21 @@ async def read_job_status(
     record = row.mappings().first()
     if record is None:
         return None
-    return JobStatus(
-        state=str(record["state"]), error=normalize_job_error(record["error"])
-    )
+    return JobStatus(state=str(record["state"]), error=normalize_job_error(record["error"]))
 
 
-async def owns_paper(
-    session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID
+async def commit_if_claim_current(
+    session: AsyncSession, fence: tuple[int, str, int], user_id: uuid.UUID
 ) -> bool:
+    """Commit the edition only while this claim owns the job row (serialized with cancel)."""
+    if not await IngestAttemptRepository(session, user_id=user_id).attempt_is_current(fence):
+        await session.rollback()
+        return False
+    await session.commit()
+    return True
+
+
+async def owns_paper(session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID) -> bool:
     found = await session.scalar(
         text("SELECT 1 FROM papers WHERE id = :p AND user_id = :u"),
         {"p": profile_id, "u": user_id},

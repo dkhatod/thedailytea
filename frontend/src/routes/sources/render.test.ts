@@ -38,7 +38,7 @@ function html(
 	latest: { id: string; number: number; item_count: number } | null,
 	sources: Source[] = [],
 	form: object | null = null,
-	job: { status: string; error: string | null } | null = null,
+	job: { status: string; error: { code: string; category: string; retryable: boolean } | null } | null = null,
 	pageLimitFailure = false
 ): string {
 	return render(Home, {

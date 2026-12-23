@@ -8979,8 +8979,38 @@
         "title": "ItemVersionOut"
       },
       "JobErrorResponse": {
-        "additionalProperties": true,
-        "type": "object"
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "category",
+          "retryable"
+        ],
+        "title": "JobErrorResponse",
+        "description": "The typed `Job.error`: code, kernel category, retryable flag and optional reason."
       },
       "JobFailureReason": {
         "properties": {

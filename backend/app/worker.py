@@ -28,6 +28,7 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.clock import resolve_now
+from app.services.job_status import commit_if_claim_current
 from app.services.jobs import INGEST
 from app.services.picture_owed import pay_background, pay_first_edition
 from app.services.picture_page_need import page_need_hook
@@ -374,6 +375,7 @@ async def _run_compose(
         rec.totals("ok")
         stage = "persist"
         stage_started = time.monotonic()
+        await commit_if_claim_current(session, (job.id, wid, attempt), user_id)
         finished = await finish_job(
             session,
             job.id,
@@ -385,12 +387,10 @@ async def _run_compose(
             result={"edition_id": str(edition_id)},
         )
         if not finished:
-            await session.rollback()
             rec.stage("persist", stage_started, "failed")
             rec.stage("job", started, "failed")
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
             return
-        await session.commit()
         rec.stage("persist", stage_started, "ok")
         rec.stage("job", started, "ok")
         logger.info(

@@ -227,6 +227,60 @@ async def test_cancelling_while_compose_holds_uncommitted_edition_writes_nothing
         assert row["result"] is None
 
 
+async def test_cancel_refuses_a_job_whose_publication_committed(
+    client: httpx.AsyncClient,
+    session: AsyncSession,
+    database: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import jobs as jobs_module
+
+    user = await make_user(session)
+    profile = await paper_with_item(session, user)
+    await auth_cookie(client, session, user)
+    now = datetime.now(UTC)
+    job_id = await enqueue_compose(
+        session, user_id=user, profile_id=profile, slot="manual", now=now
+    )
+    await session.commit()
+    claimed = await claim_next(session, user_id=user, worker="worker-p", now=now)
+    assert claimed is not None and claimed.id == job_id
+    await session.commit()
+
+    async def lose_finish(*_args: object, **_kwargs: object) -> bool:
+        return False
+
+    original = jobs_module.finish_job
+    monkeypatch.setattr("app.services.jobs.finish_job", lose_finish)
+    job = _Job(job_id, "compose", profile, "manual", None)
+    async with database.session_factory() as worker_session:
+        await _run_compose(
+            database.session_factory,
+            worker_session,
+            job,
+            user,
+            "worker-p",
+            now,
+            None,
+            None,
+            timedelta(),
+            None,
+            1,
+        )
+    monkeypatch.setattr("app.services.jobs.finish_job", original)
+
+    response = await client.post(f"/v1/jobs/{job_id}/cancel")
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "job_not_cancellable"
+    async with database.session_factory() as check:
+        assert (
+            await check.scalar(
+                text("SELECT count(*) FROM editions WHERE user_id = :u"), {"u": user}
+            )
+        ) == 1
+        assert (await _job_row(check, job_id))["state"] == "running"
+
+
 async def test_ingest_store_fence_requires_a_current_claim_and_rejects_a_cancelled_one(
     session: AsyncSession,
 ) -> None:

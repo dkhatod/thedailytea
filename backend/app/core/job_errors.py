@@ -38,4 +38,4 @@ class JobNotCancellableError(AppError):
     http_status = 409
 
     def __init__(self) -> None:
-        super().__init__("job has already finished")
+        super().__init__("job cannot be cancelled")
