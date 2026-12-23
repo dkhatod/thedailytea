@@ -126,17 +126,17 @@ def edition_renditions(
 
 
 def rendition_class_for(url: str | None) -> RenditionClass:
-    """The measured class for one address: lettered pictures take the text gate."""
+    """The measured class for one address; unmeasured addresses take the conservative text gate."""
     if not isinstance(url, str) or not url.strip():
-        return "photo"
+        return "text"
     from app.services.picture_facts_store import PictureFactsStore
 
     try:
         stored = PictureFactsStore.at().read(url)
     except OSError:
-        return "photo"
+        return "text"
     if stored is None:
-        return "photo"
+        return "text"
     capacity = stored.facts.get("capacity")
     if isinstance(capacity, Mapping):
         baked = capacity.get("baked_text")

@@ -143,10 +143,19 @@ def test_print_master_is_explicitly_lossless_and_pixel_exact() -> None:
 
 
 def test_the_screen_route_picks_the_class_from_measured_facts(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("DERIVED_PICTURE_DIR", "/nonexistent-picture-root")
-    assert rendition_class_for(None) == "photo"
-    assert rendition_class_for("https://a.test/x.jpg") == "photo"
+    from app.services.picture_facts_store import PictureFactsStore
+
+    monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path))
+    photo_url = "https://a.test/x.jpg"
+    text_url = "https://a.test/screenshot.png"
+    assert rendition_class_for(None) == "text"
+    assert rendition_class_for(photo_url) == "text"
+    store = PictureFactsStore.at()
+    store.write(photo_url, {"capacity": {"baked_text": []}})
+    store.write(text_url, {"capacity": {"baked_text": [[0.1, 0.1, 0.2, 0.2]]}})
+    assert rendition_class_for(photo_url) == "photo"
+    assert rendition_class_for(text_url) == "text"
     body = photo()
-    assert screen_rendition(body, 480, "https://a.test/x.jpg")[:4] == b"RIFF"
+    assert screen_rendition(body, 480, photo_url)[:4] == b"RIFF"
