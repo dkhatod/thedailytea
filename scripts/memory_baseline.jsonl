@@ -1,2 +1,4 @@
 {"file":"backend/tests/test_picture_slice.py","peak_mb":1332,"seconds":5,"exit":0,"commit":"b092ea3c3","ts":"2026-12-23T02:58:58Z"}
 {"file":"backend/tests/test_subject_mask_model.py","peak_mb":910,"seconds":2,"exit":0,"commit":"b092ea3c3","ts":"2026-12-23T02:58:58Z"}
+{"file":"backend/tests/test_picture_poster_facts.py","peak_mb":988,"seconds":3,"exit":0,"commit":"11b706328","ts":"2026-12-23T03:02:58Z"}
+{"file":"backend/tests/test_picture_poster_facts_model.py","peak_mb":911,"seconds":3,"exit":0,"commit":"11b706328","ts":"2026-12-23T03:02:58Z"}

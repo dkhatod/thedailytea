@@ -973,7 +973,7 @@
   "backend/tests/test_picture_maintenance_worker.py": 128,
   "backend/tests/test_picture_move_on_paper.py": 164,
   "backend/tests/test_picture_owed.py": 159,
-  "backend/tests/test_picture_poster_facts.py": 139,
+  "backend/tests/test_picture_poster_facts.py": 92,
   "backend/tests/test_picture_quality.py": 347,
   "backend/tests/test_picture_quality_palette_tones.py": 91,
   "backend/tests/test_picture_scope_published_forms.py": 148,

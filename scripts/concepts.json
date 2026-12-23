@@ -880,16 +880,6 @@
   {
    "name": "available",
    "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "available",
-   "area": "backend/core",
-   "purpose": "Whether the model and its runtime are both here; a deployment may carry neither.",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
-   "name": "available",
-   "kind": "function",
    "path": "backend/app/core/text_detect.py",
    "symbol": "available",
    "area": "backend/core",
@@ -1146,6 +1136,16 @@
    "purpose": "The new `(config, secrets)` after an edit, or `InvalidSettingsError`.",
    "consumers": 2,
    "lines": 43
+  },
+  {
+   "name": "available",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "available",
+   "area": "backend/core",
+   "purpose": "Whether the model and its runtime are both here; a deployment may carry neither.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "boxes_in",
@@ -9538,16 +9538,6 @@
    "lines": 110
   },
   {
-   "name": "_state_subject",
-   "kind": "function",
-   "path": "backend/app/services/picture_passes.py",
-   "symbol": "_state_subject",
-   "area": "backend/services",
-   "purpose": "State the picture's subject, when the run may spend one pass and the model is here.",
-   "consumers": 3,
-   "lines": 14
-  },
-  {
    "name": "cap_source_pool",
    "kind": "function",
    "path": "backend/app/services/source_cap.py",
@@ -9816,6 +9806,16 @@
    "purpose": "One item the engine could not read, in the shape every reason takes.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "_state_subject",
+   "kind": "function",
+   "path": "backend/app/services/picture_passes.py",
+   "symbol": "_state_subject",
+   "area": "backend/services",
+   "purpose": "State the picture's subject, when the run may spend one pass and the model is here.",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "access_token",
