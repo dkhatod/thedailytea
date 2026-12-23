@@ -121,9 +121,9 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("request_key <> ''", name="publication_requests_request_key_check"),
         sa.ForeignKeyConstraint(
-            ["edition_id", "user_id"],
-            ["editions.id", "editions.user_id"],
-            name="publication_requests_edition_id_user_fkey",
+            ["edition_id", "paper_id", "user_id"],
+            ["editions.id", "editions.paper_id", "editions.user_id"],
+            name="publication_requests_edition_id_paper_id_user_fkey",
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint(

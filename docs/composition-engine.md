@@ -14,6 +14,7 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 - **Choices are data.** Designer values live in `backend/app/curated/styles/magazine/*.json` (15 style parts including `beat`); procedures are code. A structured reason `{kind, code, params}` is never prose.
 - **Extensible with data alone.** A new desk, source or style capability is a row in style data or an adapter `Capabilities` flag, not a source name in an engine file ([extension seams](extension-seams.md)).
 - **No unreasoned choice.** Every ranking, choice or refusal statement carries its reason.
+- **Measured feet are the ink.** `Page.slack_px` is settled at the end of composition from the flow foot and the deepest non-folio drawn box (`contracts/page_geometry.py`); column fill excludes the folio and clips to the content box; a board's `bottom_px` and `board.air` include `block_gap_px`. The critic reads the same geometry, never a writer's earlier record.
 
 ## Pipeline
 
