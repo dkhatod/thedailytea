@@ -61,8 +61,8 @@ def test_a_pinned_reachable_count_moves_and_a_missing_row_is_named_not_invented(
     root = tmp_path
     (root / "scripts").mkdir()
     (root / "harness").mkdir()
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
         encoding="utf-8",
     )
     (root / "Makefile").write_text("all:\n\t@true\n", encoding="utf-8")

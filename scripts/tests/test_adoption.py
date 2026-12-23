@@ -155,7 +155,7 @@ def test_the_whole_gate_is_read_from_its_own_stage_receipt(tmp_path: Path) -> No
         tmp_path,
         [
             _receipt(
-                "uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests",
+                "uv run python tools/observe run verify-fast -- uv run pytest backend/tests",
                 lane="gate",
             )
         ],
@@ -201,7 +201,7 @@ def test_the_lake_is_read_through_its_owner_and_never_a_hardcoded_home() -> None
     """The one rule a future edit breaks by accident: the path is `receipts_path()`, not `~/.cache`.
 
     Read off the source, because the defect is a literal nobody can trigger on a machine that has
-    the lake -- the owner is `harness/bin/tdt_test_visibility/lake_receipts.py::receipts_path`,
+    the lake -- the owner is `tools/test_visibility/lake_receipts.py::receipts_path`,
     which is `home.run_root()`, and a worktree's lake is wherever that resolves.
     """
     source = (SCRIPTS / "adoption.py").read_text(encoding="utf-8")

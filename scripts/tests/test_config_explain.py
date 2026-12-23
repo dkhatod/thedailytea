@@ -58,7 +58,7 @@ def test_a_known_key_row_carries_the_fields_own_default_type_and_description() -
     assert row.default == "100"
     assert row.type == "int"
     assert row.description == field.description
-    assert row.source == "backend/app/config.py:edition_pages_max"
+    assert row.source == "backend/app/config_caps.py:edition_pages_max"
     assert row.description and "page ceiling" in row.description
 
 
@@ -110,7 +110,7 @@ def test_table_prints_every_column_for_every_key() -> None:
         assert key in out
     assert "MISSING" in out
     assert "edition_pages_max" in out
-    assert "backend/app/config.py:edition_pages_max" in out
+    assert "backend/app/config_caps.py:edition_pages_max" in out
 
 
 def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
@@ -120,7 +120,7 @@ def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
     assert "TDT_EDITION_PAGES_MAX" not in out, "only the name pydantic really reads is printed"
     assert "default: 100" in out
     assert "type: int" in out
-    assert "source: backend/app/config.py:edition_pages_max" in out
+    assert "source: backend/app/config_caps.py:edition_pages_max" in out
     assert "page ceiling" in out
 
 

@@ -33,7 +33,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] -
 # `harness/bin` is appended, never inserted: `harness/` is a namespace package and
 # `harness/bin/harness.py` would shadow it for `verdict`'s own `harness.core` import.
 sys.path.append(str(SCRIPTS.parent / "harness" / "bin"))
-from tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # --- end to end: SAFE on a fed lake, for every shape that ran vacuous (ADR-0194) ----------
 #

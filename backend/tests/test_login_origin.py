@@ -9,9 +9,9 @@ from fastapi.responses import PlainTextResponse
 from pydantic import PostgresDsn, SecretStr
 
 from app.api.deps import require_same_origin
-from app.api.errors import install_error_handlers
 from app.api.v1.auth import SESSION_COOKIE, clear_session_cookie, set_session_cookie
 from app.config import Settings
+from app.platform.errors import install_error_handlers
 
 
 def _settings(**kw: object) -> Settings:
