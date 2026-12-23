@@ -1696,6 +1696,7 @@
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
@@ -4673,6 +4674,7 @@
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"

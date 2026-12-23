@@ -26,7 +26,6 @@ list, then to no changes at all.
 
 from __future__ import annotations
 
-import ast
 import re
 import shlex
 import uuid
@@ -49,6 +48,7 @@ from .selector_common import (
     _rows,
     is_flaky,
 )
+from .selector_data import _discover_test_nodeids, add_declared_edges
 from .selector_diff import changed as diff_changed
 from .selector_imports import _import_candidates, _module_of
 
@@ -125,29 +125,6 @@ def _test_file_desk(file: str) -> str:
     tokens = [t for t in re.split(r"[^a-z0-9]+", stem.lower()) if t]
     tokens = [t for t in tokens if t not in ("test", "tests", "spec")]
     return tokens[0] if tokens else ""
-
-
-def _discover_test_nodeids(root: Path, rel_file: str) -> list[str]:
-    """AST-discover test nodeids in a changed python test file (no pytest run)."""
-    if not rel_file.endswith(".py"):
-        return []
-    path = root / rel_file
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError, ValueError):
-        return []
-    nodeids: list[str] = []
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.name.startswith("test_"):
-                nodeids.append(f"{rel_file}::{node.name}")
-        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-            for sub in node.body:
-                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-                    sub.name.startswith("test_")
-                ):
-                    nodeids.append(f"{rel_file}::{node.name}::{sub.name}")
-    return nodeids
 
 
 def _seam_checks_table(root: Path) -> dict[str, Any]:
@@ -374,6 +351,8 @@ def select_tests(
                 sel.add(nid, f"new-test:{f}")
                 universe.add(nid)
 
+    edge_stats = add_declared_edges(sel, root_path, changed_files, universe_by_file, universe)
+
     # Always-core last; it never expands neighbours (spike rule).
     for nid, why in sorted(_core_nodeids(root_path, universe_by_file).items()):
         sel.add(nid, why)
@@ -383,7 +362,7 @@ def select_tests(
         "selected": len(sel.selected),
         # The universe the valve and the printed breadth are measured
         # against: the lake's tests, not that set plus the closure's answer.
-        "universe": len(universe) - len(closure_discovered),
+        "universe": len(universe) - len(closure_discovered) - edge_stats["discovered_nodeids"],
         "changed_files": len(changed_files),
         "coverage_run_id": coverage_run,
         "coverage_note": pick.note,
@@ -402,6 +381,9 @@ def select_tests(
         "import_closure_discovered": len(closure_discovered),
         "import_closure_cap_hit": closure_cap_hit,
         "import_closure_max_depth_cap": MAX_TEST_DEPTH,
+        "data_edge_files": edge_stats["matched_files"],
+        "data_edge_nodeids": edge_stats["selected_nodeids"],
+        "data_edge_discovered": edge_stats["discovered_nodeids"],
     }
     if sel.stats["universe"] and len(sel.selected) > MAX_FRACTION * sel.stats["universe"]:
         for nid in sorted(universe):
