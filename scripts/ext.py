@@ -135,8 +135,8 @@ FIXES: dict[str, str] = {
         "choose a new id or remove the existing target folder first; scaffolding never overwrites"
     ),
     "bad_destination": (
-        "pass --dir <plugins-dir> outside the repository: "
-        "builtin plugins/ and the repo root are never scaffolded into"
+        "pass a plugins folder (plugins/ for a first-party plugin, or the folder PLUGINS_DIR "
+        "points at outside the repository); the repository root itself is never scaffolded into"
     ),
     "not_measured": (
         "pass a plugin folder that exists, or omit the path to check the whole repository"
@@ -572,10 +572,10 @@ def scaffold(
         raise ExtError("missing_destination", "no destination directory was passed", exit_code=2)
     files = render_source(plugin_id, name)
     parent = destination.resolve()
-    if str(parent) == str(ROOT.resolve()) or str(parent) == str((ROOT / "plugins").resolve()):
+    if str(parent) == str(ROOT.resolve()):
         raise ExtError(
             "bad_destination",
-            "refusing to scaffold into the repository root or builtin plugins/ folder",
+            "refusing to scaffold into the repository root",
             exit_code=1,
         )
     target = parent / plugin_id

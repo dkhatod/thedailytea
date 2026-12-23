@@ -16,6 +16,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(REPO / "scripts"))
@@ -396,6 +398,32 @@ def test_new_refuses_unknown_kind_missing_destination_and_existing_target(tmp_pa
     assert second.code == 1
     assert "target_exists" in second.stdout and "fix:" in second.stdout
     assert (tmp_path / "foo" / "plugin.toml").is_file()
+
+
+def test_new_allows_the_repository_plugins_folder_but_refuses_the_repo_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "plugins").mkdir(parents=True)
+    monkeypatch.setattr(ext, "ROOT", repo)
+    target, created = ext.scaffold("source", "first_party", repo / "plugins", "First Party")
+    assert target == repo / "plugins" / "first_party"
+    assert sorted(created) == [
+        "README.md",
+        "config.schema.json",
+        "first_party/__init__.py",
+        "plugin.toml",
+    ]
+    with pytest.raises(ext.ExtError) as refused:
+        ext.scaffold("source", "repo_root_plugin", repo)
+    assert refused.value.code == "bad_destination"
+    assert "plugins/" in ext.FIXES["bad_destination"]
+
+
+def test_plugins_page_names_the_front_door_and_repo_plugins_route() -> None:
+    page = (REPO / "docs" / "plugins.md").read_text(encoding="utf-8")
+    assert "make ext" in page
+    assert "extension-seams.md" in page
 
 
 def test_check_refuses_a_missing_folder_as_not_measured(tmp_path: Path) -> None:
