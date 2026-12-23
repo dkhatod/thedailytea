@@ -1214,7 +1214,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 35,
+      "lines": 45,
       "callers": {
         "make": [],
         "scripts": [
@@ -4368,7 +4368,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 693,
+      "lines": 695,
       "callers": {
         "make": [
           "trial-report"
