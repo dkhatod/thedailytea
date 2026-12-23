@@ -6,7 +6,8 @@ Two facts about the top level of `scripts/`, each with one owner:
   `role` (from `docs/harness/MAP.md`: gate · view · probe · library · registry · generated) and
   `owner` (the subsystem that answers when it reds), plus `ceiling` and dated `[[raise]]` rows.
 * **`scripts/scripts_inventory.json`** is the derived census this script writes: role, owner, make
-  verb/targets, selftest rows, callers (Makefile/scripts/tests/docs/CI), test, reachability, date.
+  verb/targets, selftest rows, callers (Makefile/scripts/tests/docs/CI), test, reachability.
+  Every field is read from file content, never a commit date.
 
 **Registration (the gate is `scripts/tests/test_scripts_inventory.py`).** A top-level script is
 registered when a real root `Makefile` recipe line runs it (`harness.core.registry.script_commands`
@@ -49,7 +50,6 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.registry import script_commands  # noqa: E402  # pyrefly: ignore[missing-import]
 
 REGISTRY = "harness/scripts.toml"
@@ -286,25 +286,6 @@ def _reached(root: Path) -> dict[str, dict[str, str]]:
     return out
 
 
-def _last_change(root: Path) -> dict[str, str]:
-    """Last commit date touching each top-level `scripts/*.py` script, in one `git log` pass."""
-    done = proc.run(
-        ("git", "log", "--format=@%cs", "--name-only", "--", "scripts/"),
-        cwd=root,
-        timeout=120,
-    )
-    if done.code != 0:
-        return {}
-    found: dict[str, str] = {}
-    date = ""
-    for line in str(done.stdout).splitlines():
-        if line.startswith("@"):
-            date = line[1:].strip()
-        elif re.fullmatch(r"scripts/[^/]+\.py", line.strip()):
-            found.setdefault(Path(line.strip()).stem, date)
-    return found
-
-
 def build(root: Path = ROOT) -> dict[str, Any]:
     """The derived inventory of every top-level `scripts/*.py`, sorted by name."""
     table = rows(root)
@@ -312,7 +293,6 @@ def build(root: Path = ROOT) -> dict[str, Any]:
     selftest = _selftest_rows(root)
     callers = _callers(root, targets)
     reached = _reached(root)
-    dates = _last_change(root)
     scripts: dict[str, Any] = {}
     for name in top_level(root):
         row = table.get(name)
@@ -330,7 +310,6 @@ def build(root: Path = ROOT) -> dict[str, Any]:
             "selftest": sorted(set(selftest.get(name, []))),
             "test": test_path if (root / test_path).is_file() else None,
             "reached": reached.get(name, {"state": "not in reachable's universe", "via": ""}),
-            "last_change": dates.get(name),
         }
     return {"note": NOTE, "count": len(scripts), "scripts": scripts}
 
