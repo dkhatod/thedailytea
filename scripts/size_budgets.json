@@ -485,7 +485,6 @@
   "backend/app/services/cutouts.py": 124,
   "backend/app/services/derived_pictures.py": 97,
   "backend/app/services/desk_contributors.py": 39,
-  "backend/app/services/edition_plans.py": 95,
   "backend/app/services/editions.py": 68,
   "backend/app/services/highlights.py": 71,
   "backend/app/services/ingest.py": 338,
