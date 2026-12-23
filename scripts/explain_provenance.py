@@ -22,6 +22,14 @@ LANE_FINISH = Provenance(
     "harness/devx/lane_finish.py is the gate itself and no other code consumes the "
     "printed receipt, so manual with 0 readers is the honest row",
 )
-PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, LANE_FINISH)
+PREPUSH = Provenance(
+    "prepush",
+    "none",
+    1,
+    "manual",
+    declared="a lane runs it before pushing and reads its one-line-per-stage verdict; it "
+    "composes land-check plus the local diff/docs checks and is never a CI invoker",
+)
+PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, LANE_FINISH, PREPUSH)
 
 __all__ = ["PROVENANCE", "Provenance"]
