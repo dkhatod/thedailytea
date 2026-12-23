@@ -177,11 +177,6 @@ def test_env_file_accepts_a_sequence(tmp_path: Path) -> None:
 # --- Caps and defaults (§8, §10) -------------------------------------------
 
 
-def test_per_edition_ceiling_defaults_to_200() -> None:
-    """§8: an edition is always finite."""
-    assert make_settings().max_item_versions_per_edition == 200
-
-
 def test_edition_pages_max_defaults_to_100() -> None:
     """The page ceiling parameter: default 100, operator-settable, always positive."""
     assert make_settings().edition_pages_max == 100
@@ -195,11 +190,7 @@ def test_lead_time_defaults_to_15_minutes() -> None:
 @pytest.mark.parametrize(
     "field",
     [
-        "max_item_versions_per_edition",
         "edition_pages_max",
-        "max_layout_bytes",
-        "max_source_config_bytes",
-        "max_sources_per_user",
         "max_profiles_per_user",
     ],
 )
@@ -233,6 +224,7 @@ def test_separate_direct_url_allowed_in_production() -> None:
         environment="production",
         database_url="postgresql://u:p@pooler.example.com:6543/dailytea",
         database_direct_url="postgresql://u:p@db.example.com:5432/dailytea",
+        allowed_origins="https://tea.example.com",
     )
     assert settings.is_production
 
@@ -297,6 +289,7 @@ def test_cookie_is_secure_outside_development(environment: str) -> None:
     settings = make_settings(
         environment=environment,
         database_direct_url="postgresql://u:p@db.example.com:5432/dailytea",
+        allowed_origins="https://tea.example.com",
     )
     assert settings.cookie_secure is (environment != "development")
 

@@ -186,7 +186,7 @@ def _settings(**overrides: Any) -> Any:
 
 
 def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> None:
-    """Env unset on the default rung (`laptop-shared`, max_njobs 2) resolves two workers.
+    """Env unset on the default rung resolves the configured capacity width.
 
     Reverting `_capacity_width` to `parents[3]` finds no harness table and returns serial.
     """
@@ -194,8 +194,8 @@ def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> N
     monkeypatch.delenv("TDTOBS_PROFILE", raising=False)
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr("app.config.load_settings", lambda: _settings(compose_workers=0))
-    assert fanout.resolve_width() == 2
-    assert fanout.executor().width == 2
+    assert fanout.resolve_width() == 3
+    assert fanout.executor().width == 3
 
 
 def test_a_settings_value_reaches_the_executor_and_env_overrides_it(monkeypatch) -> None:

@@ -99,16 +99,10 @@ def test_files(root: Path | None = None) -> dict[str, Path]:
 
 
 def path_roots(root: Path | None = None) -> tuple[str, ...]:
-    """The `sys.path` roots, from `harness/harness.toml` -- the owner of that fact, not a copy.
-
-    A second hand-written list here would answer "what does `import x` mean" differently from
-    `make impact` and the visibility lake, and the disagreement would show up as a module this tool
-    calls orphan and that gate calls live.
-    """
     base = root if root is not None else ROOT
-    text = (base / "harness" / "harness.toml").read_text()
-    roots: list[str] = list(tomllib.loads(text)["visibility"]["path_roots"])
-    return tuple(r.rstrip("/") for r in roots)
+    text = (base / "pyproject.toml").read_text()
+    table = tomllib.loads(text)["tool"]["tdt"]["visibility"]
+    return tuple(str(r).rstrip("/") for r in table["path_roots"])
 
 
 class Name:

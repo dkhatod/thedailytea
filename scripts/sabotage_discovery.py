@@ -265,8 +265,8 @@ def coverage_parameter_proofs(root: Path) -> int:
 #: a forty-second run each, so the pin names the debt and a lane pays it down.
 UNPROVED_IN_FILE: dict[str, int] = {
     "harness/tests/test_selftest.py": 43,
-    "harness/tests/test_visibility_secrecy.py": 30,
-    "harness/tests/test_visibility_selector.py": 17,
+    "tools/test_visibility/tests/test_visibility_secrecy.py": 30,
+    "tools/test_visibility/tests/test_visibility_selector.py": 17,
     "scripts/tests/test_verify_changed.py": 8,
     "scripts/tests/test_impact_base.py": 6,
     "harness/tests/test_primitive_duplication.py": 5,

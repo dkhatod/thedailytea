@@ -294,27 +294,50 @@ def test_warning_mentions_the_consequence(caplog: pytest.LogCaptureFixture) -> N
 # --- CLI --------------------------------------------------------------------
 
 
-def test_cli_help_exits_zero() -> None:
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, str(ROOT / "scripts" / "migrate.py"), "--help"],
+def _run_cli(
+    *args: str, cwd: Path | None = None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "scripts" / "migrate.py"), *args],
         capture_output=True,
         text=True,
+        cwd=str(cwd) if cwd is not None else None,
+        env=env,
         check=False,
     )
+
+
+def test_cli_help_exits_zero() -> None:
+    result = _run_cli("--help")
     assert result.returncode == 0
     assert "--check" in result.stdout
 
 
 def test_cli_requires_credentials(tmp_path: Path) -> None:
     """Fail-fast (§10): no DATABASE_URL, no migration run."""
-    # Both arguments are hardcoded paths, not external input.
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, str(ROOT / "scripts" / "migrate.py"), "--check"],
-        capture_output=True,
-        text=True,
-        # cwd outside the repo, so no .env can supply credentials.
-        cwd=str(tmp_path),
+    result = _run_cli(
+        "--check",
+        cwd=tmp_path,
         env={"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path)},
-        check=False,
     )
+    assert result.returncode != 0
+
+
+def test_cli_does_not_refuse_when_test_database_aliases_the_migration_target(
+    tmp_path: Path,
+) -> None:
+    url = "postgresql+psycopg://user:pass@localhost:1/nodb"
+    result = _run_cli(
+        "--check",
+        cwd=tmp_path,
+        env={
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(tmp_path),
+            "DATABASE_URL": url,
+            "DATABASE_DIRECT_URL": url,
+            "TEST_DATABASE_URL": url,
+            "SECRETS_KEY": "k" * 32,
+        },
+    )
+    assert "must name a disposable database" not in result.stderr
     assert result.returncode != 0

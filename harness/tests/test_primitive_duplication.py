@@ -125,7 +125,8 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: fix for a model whose memory the worker must not hold, so the site stays and the pin moves to 15
 #: in the same commit; the test that exercises it asks the child for its peak through an env file
 #: rather than spawning a second time.
-OUTSIDE_PINS: dict[str, int] = {"harness": 112, "backend": 15, "root": 0}
+# why: S2-G routes the three migrate CLI spawns through one helper, lowering backend 15 -> 14 · S2-G
+OUTSIDE_PINS: dict[str, int] = {"harness": 54, "tools": 58, "backend": 14, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 

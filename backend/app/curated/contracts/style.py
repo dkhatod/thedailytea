@@ -22,14 +22,13 @@ resolves unchanged.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from typing import (  # noqa: F401 - Annotated re-exported for existing callers
+from typing import (
     Annotated,
     Literal,
     Self,
 )
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from .art import ArtRules
 from .beat import BeatStyle
@@ -75,6 +74,7 @@ from .frame import (  # noqa: F401 - Inset, TypeScale, PAGE_ROLES re-exported
     Inset,
     Tokens,
     TypeScale,
+    check_frame_selection,
 )
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .looks import Look, TopicLook
@@ -96,6 +96,7 @@ from .picture import (
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
 from .picture_treatment import PictureTreatmentRow
+from .primitive_walk import walk_primitives
 from .reason_text import ReasonText
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
@@ -107,20 +108,13 @@ from .table_rules import TableRules
 from .type_spec import TypeSpec
 
 
-def _primitives(primitives: Sequence[Primitive]) -> Iterator[Primitive]:
-    """Every primitive in a block tree, depth first, so one rule reads a whole composition."""
-    for primitive in primitives:
-        yield primitive
-        yield from _primitives(primitive.children)
-
-
 class Style(CuratedModel):
     """The top-level model of the style contract."""
 
     schema_version: SchemaVersion
     name: str = Field(min_length=1)
     version: str = Field(min_length=1)
-    frames: list[Frame] = Field(min_length=1)
+    frames: Annotated[list[Frame], AfterValidator(check_frame_selection)] = Field(min_length=1)
     fonts: dict[str, Font] = Field(min_length=1)
     #: How a face role becomes a cut, in the house hand and in a movement's own scope
     #: (`contracts/faces.py`). A style that states no row keeps a house hand of nothing,
@@ -288,7 +282,7 @@ class Style(CuratedModel):
                     f"allowed: {', '.join(sorted(known)) or 'none'}"
                 )
         for name, block in self.blocks.items():
-            for primitive in _primitives(block.primitives):
+            for primitive in walk_primitives(block.primitives):
                 if primitive.type == "board" and primitive.preset not in (None, *known):
                     raise ValueError(
                         f"blocks.json: `{name}` names a board preset `{primitive.preset}` that "

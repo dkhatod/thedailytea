@@ -18,15 +18,14 @@ from typing import Any
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-TOOL_DIR = REPO / "harness" / "bin"
-for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
+for entry in (str(REPO / "scripts"), str(REPO)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
-from tdt_test_visibility import (  # noqa: E402
+from tools.test_visibility import (  # noqa: E402
     impact_numbers,
     lake,
     verify_selection,
@@ -125,7 +124,7 @@ import sys, time
 from pathlib import Path
 sys.path.insert(0, {tool!r})
 sys.path.insert(0, {repo!r})
-from tdt_test_visibility import verify_selection
+from tools.test_visibility import verify_selection
 from scripts.impact import Selection
 ready, go, pointer, pr = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 Path(ready).write_text("1")
@@ -146,7 +145,7 @@ def test_two_concurrent_selection_writers_both_land_a_row(
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     conn = lake.connect()  # the lake exists; both children then collide on its write lock
     conn.close()
-    code = _CONCURRENT_CHILD.format(tool=str(TOOL_DIR), repo=str(REPO))
+    code = _CONCURRENT_CHILD.format(tool=str(REPO), repo=str(REPO))
     go = tmp_path / "go"
     ready = {pr: tmp_path / f"ready-{pr}" for pr in ("one", "two")}
     done: dict[str, Any] = {}
@@ -237,6 +236,40 @@ def test_lock_retries_stop_sleeping_after_the_final_attempt(
         ]
     )
     assert sum(sleeps) == pytest.approx(4.2), sum(sleeps)
+
+
+def test_obligation_witness_reasons_and_matched_paths_land_in_selection_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools.test_visibility import obligations
+
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    entry = obligations.Entry(
+        id="docs-static",
+        lane="docs-static",
+        claim="Docs keep their guard witnesses.",
+        applies_to=("docs/**",),
+        tests=("scripts/tests/test_mod.py",),
+        checks=(),
+        owner="scripts/check_doc_citations.py",
+        why="Docs need their citation guards.",
+    )
+    evaluation = obligations.evaluate(obligations.Manifest((entry,)), ["docs/a.md"])
+    selection = obligations.apply(_selection(), evaluation, "pytest")
+    run_id = verify_selection.record(
+        selection, tmp_path / "missing.json", mode="verify-changed:selected", root=REPO
+    )
+    rows = _rows(
+        "SELECT selected_nodeids, reasons, changed_files FROM selection_runs WHERE run_id = ?",
+        [run_id],
+    )
+    assert rows == [
+        (
+            ["scripts/tests/test_mod.py"],
+            ["imports; obligation:docs-static"],
+            ["docs/a.md", "scripts/mod.py"],
+        )
+    ]
 
 
 def test_escape_scoring_joins_the_truth_run_at_the_selections_sha_not_a_later_commit(

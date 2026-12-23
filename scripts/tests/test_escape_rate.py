@@ -35,7 +35,7 @@ def _lake_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An empty writable lake under a temp home; returns the duckdb path."""
     home = tmp_path / "vis"
     monkeypatch.setenv("VISIBILITY_HOME", str(home / "runs"))
-    from tdt_test_visibility import lake
+    from tools.test_visibility import lake
 
     lake.connect().close()
     return home / "visibility.duckdb"

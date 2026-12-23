@@ -55,6 +55,7 @@ editions = Table(
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     PrimaryKeyConstraint("id", name="editions_pkey"),
     UniqueConstraint("id", "user_id", name="editions_id_user_id_key"),
+    UniqueConstraint("id", "paper_id", "user_id", name="editions_id_paper_id_user_id_key"),
     UniqueConstraint("paper_id", "number", name="editions_paper_id_number_key"),
     ForeignKeyConstraint(
         ["paper_id", "user_id"],
@@ -211,9 +212,9 @@ publication_requests = Table(
         ondelete="CASCADE",
     ),
     ForeignKeyConstraint(
-        ["edition_id", "user_id"],
-        ["editions.id", "editions.user_id"],
-        name="publication_requests_edition_id_user_fkey",
+        ["edition_id", "paper_id", "user_id"],
+        ["editions.id", "editions.paper_id", "editions.user_id"],
+        name="publication_requests_edition_id_paper_id_user_fkey",
         ondelete="CASCADE",
     ),
     CheckConstraint("request_key <> ''", name="publication_requests_request_key_check"),

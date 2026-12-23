@@ -1,8 +1,8 @@
 """A comment is dead weight unless it carries a pragma or proves a constraint we cannot change.
 
-The repository carries 21 036 unmarked comments at the pins this file ships with - 16 371 across
-the five non-frontend rows (backend 9 124 · scripts 4 344 · harness 2 426 · evidence 0 ·
-other 477) and 4 665 in the frontend row - and nothing mechanical said a word about a new one.
+The repository carries 20 853 unmarked comments at the pins this file ships with - 16 188 across
+the six non-frontend rows (backend 9 124 · scripts 4 344 · harness 930 · tools 1 313 · evidence 0
+· other 477) and 4 665 in the frontend row - and nothing mechanical said a word about a new one.
 This is the gate: a ratchet per area, and a changed-files form that reds the moment a lane adds
 an unmarked comment.
 
@@ -53,10 +53,10 @@ The marker body (`WHY_BODY`, after the comment delimiters are stripped):
 Example: `# why: psycopg truncates at 64k · ADR-0031`.
 
 **The pin.** `scripts/comment_pins.json` holds one row per area - `backend`, `scripts`,
-`harness`, `evidence`, `frontend`, `other` - each the number of *unmarked* comments this gate may
-still see. A sweep deletes comments and lowers its own row; `--write` accepts a lower count and
-**refuses a raise** with a named reason, so a new unmarked comment reds `make verify-static`
-immediately (count > pin) and `make verify-static-changed` on the very line it was added to. One
+`harness`, `tools`, `evidence`, `frontend`, `other` - each the number of *unmarked*
+comments this gate may still see. A sweep deletes comments and lowers its own row; `--write`
+accepts a lower count and **refuses a raise** with a named reason, so a new unmarked comment
+reds `make verify-static` immediately (count > pin) and `make verify-static-changed` on the
 file with six rows rather than six files: a row per area is the unit of change, and two sweeps in
 different areas never touch the same bytes of JSON. The rows were rebaselined **once**, to the
 counts measured at `746ebe584` (owner ruling, 18 Dec 2026, `docs/decisions.md`); the no-raise rule
@@ -118,7 +118,7 @@ import comment_git  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PINS = ROOT / "scripts" / "comment_pins.json"
 
-AREAS = ("backend", "scripts", "harness", "evidence", "frontend", "other")
+AREAS = ("backend", "scripts", "harness", "tools", "evidence", "frontend", "other")
 PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".ts", ".js", ".mjs", ".svelte")
 

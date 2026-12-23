@@ -10,6 +10,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 
+from .accepted_coverage import accepted_step
 from .composition import shape_named
 from .composition_facts import items_for
 from .composition_types import item_scene_for
@@ -59,16 +60,14 @@ def render_item_compositions(
         while remaining:
             scene = item_scene_for(style, direction, route, frame, remaining)
             shape = shape_named(name, scene, findings=attempts)
-            printed = {
-                part.item_id for part in shape.primitives if part.type == "picture" and part.item_id
-            }
-            if shape.refused is not None:
-                attempts.append(shape.refused)
+            accepted, refusal = accepted_step(shape, remaining)
+            if refusal is not None:
+                if refusal not in attempts:
+                    attempts.append(refusal)
                 break
-            if not printed:
-                break
+            printed = set(accepted)
             feature_ids = {feature.item_id for feature in editorial.features}
-            page_ids = [item.item_id for item in remaining if item.item_id in printed]
+            page_ids = list(accepted)
             template = owned[min(len(drawn), len(owned) - 1)]
             drawn.append(
                 template.model_copy(

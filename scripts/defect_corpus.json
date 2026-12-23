@@ -411,7 +411,7 @@
           ],
           "receipt": "MEMGUARD: child failed: peak 246 MB of cap 3072 MB, 7s, exit 1; command: uv run pytest -q -rA -p no:randomly backend/tests/test_curated_section_rule.py"
         },
-        "reviewed": "4938451f \u2014 reviewed 2026-12-20: naming import/field-name consistency sweep only; it changes imports in pour_section.py and tests, adds no section-rule behaviour or new guard, so the blind spot remains"
+        "reviewed": "4938451f \u2014 reviewed 2026-12-20: naming import/field-name consistency sweep only; it changes imports in pour_section.py and tests, adds no section-rule behaviour or new guard, so the blind spot remains; 69489cf1 \u2014 reviewed 2026-12-22: restore crown state across reserve trials and hold reserve last-page-only; changes pour_section reserve limit only (own_end on the finishing page) and adds crown/reserve tests plus a manifest/isolated-cache picture test; none meets _begin drawing a rule on a page spent to its foot \u2014 mutation restoring the pre-a464a8f9 draw left its 12 tests green while the witness redded (1 failed, 12 passed), so the blind spot remains"
       }
     },
     {
@@ -585,10 +585,10 @@
         "harness/tests/test_visibility_reports.py::test_desk_debt_splits_curated_topics"
       ],
       "fixed": [
-        "harness/bin/tdt_test_visibility/agentloop.py",
-        "harness/bin/tdt_test_visibility/agentloop_sections.py",
-        "harness/bin/tdt_test_visibility/reports.py",
-        "harness/bin/tdt_test_visibility/reports_sql/budget.py"
+        "tools/test_visibility/agentloop.py",
+        "tools/test_visibility/agentloop_sections.py",
+        "tools/test_visibility/reports.py",
+        "tools/test_visibility/reports_sql/budget.py"
       ],
       "evidence": {
         "exit": 1,
