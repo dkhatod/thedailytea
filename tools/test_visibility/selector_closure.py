@@ -133,11 +133,15 @@ class DataEdge:
     in `pyproject.toml`, the checkout's data like `path_roots`, never inferred: `glob`
     matches the whole repo-relative path (`Path.full_match`, as `LoadSite.glob` does), `tests`
     are the test files that consume the file, and `why` says why the edge is a declaration.
+    `places` defaults true; a broad global-scanner row (``backend/app/**``, ``scripts/*.py``)
+    sets it false so it selects census/guard tests without hiding an unimported file from the
+    pinned blind inventory, which still needs a behavioral consumer.
     """
 
     glob: str
     tests: tuple[str, ...]
     why: str
+    places: bool = True
 
 
 def data_edges(root: str | Path) -> tuple[DataEdge, ...]:
@@ -156,6 +160,7 @@ def data_edges(root: str | Path) -> tuple[DataEdge, ...]:
             glob=str(row.get("glob", "")),
             tests=tuple(str(item) for item in row.get("tests", [])),
             why=str(row.get("why", "")),
+            places=bool(row.get("places", True)),
         )
         for row in rows
     )
@@ -173,8 +178,11 @@ def data_edge_problems(root: str | Path) -> list[str]:
 
 
 def is_declared(rel_file: str, edges: tuple[DataEdge, ...]) -> bool:
-    """A path is placed by declaration only when its row names at least one test."""
-    return any(edge.tests and edge.glob and Path(rel_file).full_match(edge.glob) for edge in edges)
+    """A path is placed by declaration only when its row names a test and places the file."""
+    return any(
+        edge.tests and edge.glob and edge.places and Path(rel_file).full_match(edge.glob)
+        for edge in edges
+    )
 
 
 class LoadSite(NamedTuple):

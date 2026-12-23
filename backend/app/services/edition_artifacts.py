@@ -9,9 +9,9 @@ as a strict v1 failure.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import NoReturn
+from typing import NoReturn, cast
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +28,7 @@ from app.services.artifact_contract import (
 from app.services.artifact_verify import (
     Failure,
     check_contracts,
+    check_edition_binding,
     check_manifest,
     part_lookup,
     verify_inclusions,
@@ -36,11 +37,12 @@ from app.services.artifact_verify import (
     verify_plan_bytes,
     verify_shipped_assets,
     verify_wire_bytes,
+    verify_wire_plan_correspondence,
 )
 from app.services.reader_plan import etag_for, json_bytes, reader_plan, slice_plan
 
 _ROW_QUERY = text(
-    "SELECT id, renderer_version, plan_schema_version, artifact_manifest, page_count"
+    "SELECT id, paper_id, renderer_version, plan_schema_version, artifact_manifest, page_count"
     " FROM editions WHERE id = :id AND user_id = :u"
 )
 
@@ -142,6 +144,9 @@ async def open_edition(
     if validated is None:
         _raise_failure(failures[0])
     failures = check_contracts(validated, renderer_version=renderer, plan_schema_version=schema)
+    if failures:
+        _raise_failure(failures[0])
+    failures = check_edition_binding(validated, edition_id=row["id"], paper_id=row["paper_id"])
     if failures:
         _raise_failure(failures[0])
     assets = assets_root or shipped_assets()
@@ -261,6 +266,9 @@ async def verify_edition_artifacts(
     all_failures.extend(
         check_contracts(validated, renderer_version=renderer, plan_schema_version=schema)
     )
+    all_failures.extend(
+        check_edition_binding(validated, edition_id=row["id"], paper_id=row["paper_id"])
+    )
     parts = validated.get("parts")
     part_list = (
         [part for part in parts if isinstance(part, Mapping)] if isinstance(parts, list) else []
@@ -285,9 +293,10 @@ async def verify_edition_artifacts(
         ),
         {"e": edition_id, "u": user_id},
     )
+    stored_wires = [dict(r) for r in wire_rows.mappings()]
     wires = {
         (str(r["frame_id"]), int(r["page_n"])): (bytes(r["gzip"]), str(r["etag"]))
-        for r in wire_rows.mappings()
+        for r in stored_wires
     }
     for part in part_list:
         role = part.get("role")
@@ -314,6 +323,9 @@ async def verify_edition_artifacts(
     for frame, page_n in wires:
         if ("wire", frame, page_n) not in lookup:
             all_failures.append(Failure("part", "extra_wire", frame=frame, page_n=page_n))
+    all_failures.extend(
+        verify_wire_plan_correspondence(plans, cast("Sequence[Mapping[str, object]]", stored_wires))
+    )
     assets = assets_root or shipped_assets()
     all_failures.extend(verify_shipped_assets(validated, assets.root))
     all_failures.extend(verify_native_fonts(validated, plans))
@@ -368,6 +380,9 @@ async def provenance_view(
         validated,
         renderer_version=row["renderer_version"],
         plan_schema_version=row["plan_schema_version"],
+    )
+    failures.extend(
+        check_edition_binding(validated, edition_id=row["id"], paper_id=row["paper_id"])
     )
     if failures:
         _raise_failure(failures[0])
