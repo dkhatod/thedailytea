@@ -56,6 +56,7 @@ UNRUNNABLE = re.compile(r"(\d+) unrunnable")
 LINE_CAP = 6
 DEFAULT_BRANCH = "main"
 REVAMP_REF = "revamp/backend-revamp"
+NIGHTLY_REF_KEY = "github.event.inputs.ref || github.ref_name"
 VERIFY_JOB_PARITY: tuple[tuple[str, str], ...] = (
     (
         "backend",
@@ -146,27 +147,63 @@ def audit_workflows(root: Path = ROOT) -> tuple[int, list[str]]:
     ]
     if not checkouts or len(wired) != len(checkouts):
         findings.append(f"nightly checkout ref input wired in {len(wired)}/{len(checkouts)} steps")
+    schedule = triggers.get("schedule")
+    schedule_ok = isinstance(schedule, list) and any(
+        isinstance(row, dict) and isinstance(row.get("cron"), str) and row.get("cron")
+        for row in schedule
+    )
+    if not schedule_ok:
+        findings.append("nightly has no schedule cron trigger")
+    key_expr = "${{ " + NIGHTLY_REF_KEY + " }}"
+    if key_expr not in str(nightly.get("run-name", "")):
+        findings.append("nightly run-name does not record the canonical ref key")
     concurrency = nightly.get("concurrency") or {}
     group = str(concurrency.get("group", "")) if isinstance(concurrency, dict) else ""
-    if "github.event.inputs.ref" not in group:
-        findings.append("nightly concurrency ignores the explicit ref input")
+    if key_expr not in group:
+        findings.append("nightly concurrency does not use the canonical ref key")
     coverage = jobs.get("coverage") or {}
     lake = coverage.get("concurrency") if isinstance(coverage, dict) else None
     lake_group = str(lake.get("group", "")) if isinstance(lake, dict) else ""
-    if "github.event.inputs.ref" not in lake_group:
-        findings.append("nightly coverage lake concurrency ignores the explicit ref input")
+    if key_expr not in lake_group:
+        findings.append("nightly coverage lake concurrency does not use the canonical ref key")
+    find_step = None
+    if isinstance(coverage, dict):
+        for step in coverage.get("steps") or []:
+            if isinstance(step, dict) and step.get("name") == "Find previous nightly lake":
+                find_step = step
+                break
+    if find_step is None:
+        findings.append("nightly coverage has no Find previous nightly lake step")
+    else:
+        find_env = find_step.get("env") or {}
+        if str(find_env.get("REF_NAME", "")) != key_expr:
+            findings.append("nightly previous-lake REF_NAME does not use the canonical ref key")
+        find_run = str(find_step.get("run", ""))
+        if "select(.display_title == $branch)" not in find_run or "head_branch" in find_run:
+            findings.append(
+                "nightly previous-lake lookup does not match the canonical ref key on run-name"
+            )
     missing = [job for job in NIGHTLY_BROAD_JOBS if job not in jobs]
     if missing:
         findings.append(f"nightly broad jobs missing: {', '.join(missing)}")
+    schedule_note = (
+        f"targets default branch {DEFAULT_BRANCH}" if schedule_ok else "MISSING cron trigger"
+    )
     lines.append(
-        f"prepush: audit nightly · schedule targets default branch {DEFAULT_BRANCH}; dispatch ref"
+        f"prepush: audit nightly · schedule {schedule_note}; dispatch ref"
         f" input {'wired' if ref_ok else 'MISSING'}; checkouts {len(wired)}/{len(checkouts)};"
         f" explicit revamp: gh workflow run nightly.yml --ref {REVAMP_REF} -f ref={REVAMP_REF}"
     )
     lines.append(f"prepush: audit nightly jobs · {', '.join(jobs)}")
     vtriggers = _triggers(verify)
-    push = vtriggers.get("push") or {}
-    branches = [str(one) for one in (push.get("branches") or [])] if isinstance(push, dict) else []
+    push = vtriggers.get("push")
+    raw_branches = push.get("branches") if isinstance(push, dict) else None
+    push_guarded = isinstance(raw_branches, list) and bool(raw_branches)
+    branches = [str(one) for one in raw_branches] if isinstance(raw_branches, list) else []
+    if not push_guarded:
+        findings.append(
+            "verify push must declare branch filters (bare all-branch push duplicates lane work)"
+        )
     lane_push = [one for one in branches if "lane" in one or one in ("*", "**")]
     if lane_push:
         findings.append(f"verify push duplicates lane work: {', '.join(lane_push)}")
@@ -179,7 +216,9 @@ def audit_workflows(root: Path = ROOT) -> tuple[int, list[str]]:
     if "${{ github.event_name }}" not in vgroup or "${{ github.ref }}" not in vgroup:
         findings.append("verify concurrency does not key event and ref")
     lane_note = (
-        "lane push absent" if not lane_push else f"lane push present: {', '.join(lane_push)}"
+        "push missing/unguarded"
+        if not push_guarded
+        else ("lane push absent" if not lane_push else f"lane push present: {', '.join(lane_push)}")
     )
     lines.append(
         f"prepush: audit verify · triggers {', '.join(sorted(vtriggers))} +"

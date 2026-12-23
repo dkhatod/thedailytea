@@ -28,7 +28,7 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     # previous lake in parallel (job-level concurrency overrides the
     # workflow-level cancel-in-progress for this job only).
     assert "concurrency:" in section
-    assert "group: nightly-lake-${{ github.event.inputs.ref || github.ref }}" in section
+    assert "group: nightly-lake-${{ github.event.inputs.ref || github.ref_name }}" in section
     assert "cancel-in-progress: false" in section
     # Job permissions: actions:read to find/download the previous lake.
     # contents:read rides along because listing any scope nils the rest,
@@ -60,7 +60,7 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     discover = _step_block(section, "Find previous nightly lake")
     assert "actions/workflows/nightly.yml/runs?status=completed&per_page=10" in discover
     assert "select(.id != $current_id)" in discover
-    assert "select(.head_branch == $branch)" in discover
+    assert "select(.display_title == $branch)" in discover
     assert 'startswith("nightly-lake-")' in discover
     assert "expired == false" in discover
     assert "PREV_RUN_ID=" in discover and '>> "$GITHUB_ENV"' in discover

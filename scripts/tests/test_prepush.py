@@ -301,6 +301,7 @@ def test_real_git_diff_check_red_fails_prepush_nonzero_non_two(
 
 
 NIGHTLY_FIXTURE = """name: nightly
+run-name: ${{ github.event.inputs.ref || github.ref_name }}
 on:
   schedule:
     - cron: "17 8 * * *"
@@ -311,7 +312,7 @@ on:
         default: ""
         type: string
 concurrency:
-  group: nightly-${{ github.event.inputs.ref || github.ref }}
+  group: nightly-${{ github.event.inputs.ref || github.ref_name }}
 jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -322,11 +323,17 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     concurrency:
-      group: nightly-lake-${{ github.event.inputs.ref || github.ref }}
+      group: nightly-lake-${{ github.event.inputs.ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.ref || github.sha }}
+      - name: Find previous nightly lake
+        env:
+          REF_NAME: ${{ github.event.inputs.ref || github.ref_name }}
+        run: |
+          jq -r --arg branch "$REF_NAME" \
+            '.workflow_runs[] | select(.display_title == $branch) | .id'
   slow-tests:
     runs-on: ubuntu-latest
     steps:
@@ -415,6 +422,55 @@ def test_workflow_audit_flags_duplicate_lane_push_and_missing_dispatch_ref(tmp_p
     text = "\n".join(lines)
     assert "lane/**" in text
     assert "ref input" in text
+
+
+def test_workflow_audit_rejects_old_split_ref_fallback(tmp_path: Path) -> None:
+    nightly = NIGHTLY_FIXTURE.replace(
+        "group: nightly-${{ github.event.inputs.ref || github.ref_name }}",
+        "group: nightly-${{ github.event.inputs.ref || github.ref }}",
+    ).replace(
+        "group: nightly-lake-${{ github.event.inputs.ref || github.ref_name }}",
+        "group: nightly-lake-${{ github.event.inputs.ref || github.ref }}",
+    )
+    root = _workflows(tmp_path, nightly, VERIFY_FIXTURE)
+    code, lines = prepush.audit_workflows(root)
+    assert code == prepush.RED, lines
+    text = "\n".join(lines)
+    assert "canonical ref key" in text
+
+
+def test_workflow_audit_rejects_head_branch_lake_lineage(tmp_path: Path) -> None:
+    nightly = NIGHTLY_FIXTURE.replace(
+        "select(.display_title == $branch)", "select(.head_branch == $branch)"
+    )
+    root = _workflows(tmp_path, nightly, VERIFY_FIXTURE)
+    code, lines = prepush.audit_workflows(root)
+    assert code == prepush.RED, lines
+    assert "canonical ref key" in "\n".join(lines)
+
+
+def test_workflow_audit_rejects_missing_run_name_ref_key(tmp_path: Path) -> None:
+    nightly = NIGHTLY_FIXTURE.replace(
+        "run-name: ${{ github.event.inputs.ref || github.ref_name }}", "run-name: nightly"
+    )
+    root = _workflows(tmp_path, nightly, VERIFY_FIXTURE)
+    code, lines = prepush.audit_workflows(root)
+    assert code == prepush.RED, lines
+    assert "run-name" in "\n".join(lines)
+
+
+def test_workflow_audit_rejects_missing_schedule_and_unguarded_push(tmp_path: Path) -> None:
+    no_schedule = NIGHTLY_FIXTURE.replace('  schedule:\n    - cron: "17 8 * * *"\n', "")
+    root = _workflows(tmp_path, no_schedule, VERIFY_FIXTURE)
+    code, lines = prepush.audit_workflows(root)
+    assert code == prepush.RED, lines
+    text = "\n".join(lines)
+    assert "no schedule cron trigger" in text and "MISSING cron trigger" in text
+    bare_push = VERIFY_FIXTURE.replace('  push:\n    branches: [main, "land/**"]\n', "  push:\n")
+    root = _workflows(tmp_path / "bare", NIGHTLY_FIXTURE, bare_push)
+    code, lines = prepush.audit_workflows(root)
+    assert code == prepush.RED, lines
+    assert "branch filters" in "\n".join(lines)
 
 
 def test_dry_run_fails_on_workflow_audit_finding(
