@@ -250,6 +250,20 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="prepush",
+        does=(
+            "runs the local pre-push gate: `git diff --check`, `scripts/check_examples.py "
+            "--no-run`, then `scripts/land_check.py`'s floor with its owner-tests selection, "
+            "static delta, sizes, comments, derived pins and tip-audit, plus the docs sweeps "
+            "inside the static stage; one line per stage and the worst exit"
+        ),
+        because=(
+            "it is a composition of existing gates and adds no measurement of its own: its exit "
+            "is the worst stage's code, it skips the slow private-corpus truth run, and CI still "
+            "runs the authoritative floor"
+        ),
+    ),
+    NonGate(
         target="worktrees",
         does=(
             "prints the worktree table (branch, HEAD, merged into origin/land/final5, "

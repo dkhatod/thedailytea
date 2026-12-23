@@ -4931,13 +4931,207 @@
         ]
       }
     },
+    "/v1/editions/{edition_id}/verify": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get Edition Verify",
+        "operationId": "get_edition_verify_v1_editions__edition_id__verify_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionVerifyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/editions/{edition_id}/provenance": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get Edition Provenance",
+        "operationId": "get_edition_provenance_v1_editions__edition_id__provenance_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionProvenanceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/editions/{edition_id}/plan": {
       "get": {
         "tags": [
           "editions"
         ],
         "summary": "Get Edition Plan",
-        "description": "One slice of a curated edition's reader page plan (ADR-0089 \u00a76, ADR-0197).\n\nThe wire is the reader's projection (`app.services.reader_plan`): only the fields\n`frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score\nor fit records \u2014 those stay on the stored row for the judge/critic view. `page`\nanswers one page of the plan (`1..page_count`); without it the whole projected plan\nis answered. The plan row is the artifact, so the read is the scope: another reader's\nedition has no plan and answers 404, exactly as an unknown frame or page does.\nNothing is composed here; the plan was frozen with its edition.",
+        "description": "One slice of a curated edition's reader page plan (ADR-0089 \u00a76, ADR-0197).",
         "operationId": "get_edition_plan_v1_editions__edition_id__plan_get",
         "parameters": [
           {
@@ -5062,7 +5256,7 @@
           "editions"
         ],
         "summary": "Get Edition Plan Wire",
-        "description": "The reader's wire slice, precompressed at publish (ADR-0197).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes\nstored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)\nor the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a\none-year private immutable cache and a 304 on a matching `If-None-Match`.",
+        "description": "The reader's wire slice, precompressed at publish (ADR-0197).",
         "operationId": "get_edition_plan_wire_v1_editions__edition_id__plan_wire_get",
         "parameters": [
           {
@@ -12026,6 +12220,39 @@
         "title": "EditionPreviewResponse",
         "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
       },
+      "EditionProvenanceResponse": {
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "title": "Edition Id"
+          },
+          "manifest_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest Digest"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProvenanceItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition_id",
+          "manifest_digest",
+          "items"
+        ],
+        "title": "EditionProvenanceResponse"
+      },
       "EditionSummary": {
         "properties": {
           "id": {
@@ -12080,6 +12307,74 @@
           "cut_count"
         ],
         "title": "EditionSummary"
+      },
+      "EditionVerifyResponse": {
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "title": "Edition Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "failed",
+              "legacy"
+            ],
+            "title": "Status"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "manifest_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest Digest"
+          },
+          "retention_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Mode"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/VerifyFailureOut"
+            },
+            "type": "array",
+            "title": "Failures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition_id",
+          "status",
+          "verified",
+          "manifest_digest",
+          "retention_mode",
+          "counts",
+          "failures"
+        ],
+        "title": "EditionVerifyResponse"
       },
       "FacetArt": {
         "properties": {
@@ -14162,6 +14457,94 @@
         "title": "PrimitiveRef",
         "description": "A primitive's address in the plan, used to state the document order."
       },
+      "ProvenanceItemOut": {
+        "properties": {
+          "item_version_id": {
+            "type": "string",
+            "title": "Item Version Id"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "reasons_digest": {
+            "type": "string",
+            "title": "Reasons Digest"
+          },
+          "links": {
+            "$ref": "#/components/schemas/ProvenanceLinksOut"
+          },
+          "wasAttributedTo": {
+            "type": "string",
+            "title": "Wasattributedto"
+          },
+          "wasGeneratedBy": {
+            "type": "string",
+            "title": "Wasgeneratedby"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_version_id",
+          "item_id",
+          "source_id",
+          "group",
+          "position",
+          "reasons_digest",
+          "links",
+          "wasAttributedTo",
+          "wasGeneratedBy",
+          "unknown"
+        ],
+        "title": "ProvenanceItemOut"
+      },
+      "ProvenanceLinksOut": {
+        "properties": {
+          "item_version": {
+            "type": "boolean",
+            "title": "Item Version"
+          },
+          "item": {
+            "type": "boolean",
+            "title": "Item"
+          },
+          "source": {
+            "type": "boolean",
+            "title": "Source"
+          },
+          "source_run": {
+            "type": "boolean",
+            "title": "Source Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_version",
+          "item",
+          "source",
+          "source_run"
+        ],
+        "title": "ProvenanceLinksOut"
+      },
       "ProviderOut": {
         "properties": {
           "provider": {
@@ -15852,6 +16235,57 @@
         ],
         "title": "UpdateSettingsRequest",
         "description": "`config` replaces the whole non-secret config. In `secrets`, a string\nsets a value, `null` clears it, and a name left out keeps what is stored."
+      },
+      "VerifyFailureOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
+          },
+          "page_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page N"
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "code"
+        ],
+        "title": "VerifyFailureOut"
       },
       "WeatherLocationPayload": {
         "properties": {

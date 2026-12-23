@@ -31,10 +31,10 @@ from shot_ink import ink_inside, page_ground  # pyrefly: ignore[missing-import]
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "scripts"
 #: A real night and a page that prints words and no pictures: its ink can only be type.
-DAY = "2026-11-28"
+DAY = "day-2026-11-28"
 PAGE = 2
 #: The night whose colophon page is the largest record (the section-selected falsifier's day).
-SECTION_DAY = "2026-12-01"
+SECTION_DAY = "day-2026-12-01"
 #: A page of this size prints thousands of ink pixels; a lost-text shot prints none.
 FLOOR = 200
 
