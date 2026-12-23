@@ -1241,7 +1241,7 @@
   "plugins/substack/substack/__init__.py": 385,
   "plugins/web_recipe/web_recipe/__init__.py": 105,
   "plugins/youtube/youtube/__init__.py": 793,
-  "scripts/check_doc_citations.py": 409,
+  "scripts/check_doc_citations.py": 375,
   "scripts/check_doc_freshness.py": 457,
   "scripts/check_examples.py": 678,
   "scripts/check_sizes.py": 423,

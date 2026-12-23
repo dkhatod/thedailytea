@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 197,
+  "count": 198,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -140,7 +140,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 409,
+      "lines": 375,
       "callers": {
         "make": [
           "verify-docs",
@@ -836,6 +836,26 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/rederive.py"
+      }
+    },
+    "doc_citation_paths": {
+      "role": "library",
+      "owner": "docs",
+      "lines": 56,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_doc_citations.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_doc_citations.py"
       }
     },
     "e2e_observation_class": {
