@@ -201,7 +201,7 @@ async def test_with_no_live_worker_the_source_is_kept_unchecked_without_waiting(
 async def test_a_slow_worker_leaves_the_source_kept_and_unchecked(
     api: httpx.AsyncClient, users: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.services.sources.VERIFY_WAIT_S", 0.4)
+    monkeypatch.setattr("app.services.sources.VERIFY_WAIT_MAX_S", 0.4)
     await sign_up(api, users)
     r = await api.post("/v1/sources/feed", json={"url": "https://feeds.example/rss"})
     assert r.status_code == 201, r.text

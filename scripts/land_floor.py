@@ -6,7 +6,10 @@ receipt from its ancestry. A push uses its `before` sha as the same bounded base
 that receipt is at or after the before sha (a green floor inside the pushed range). A receipt
 behind the before sha is stale and ignored, so a push never selects history its base did not
 change. A before sha that is absent from the checkout, not an ancestor of head, or paired with a
-bad head refuses exit 2 with the reason on stderr, never a guessed base.
+bad head refuses exit 2 with the reason on stderr, never a guessed base. PR_BASE is
+returned first, so a stale receipt in a PR's ancestry can never override it. Lane pushes no
+longer run verify (a lane's PR is its single run), so the receipt path is reached only by
+pushes to main and land/**.
 """
 
 from __future__ import annotations
