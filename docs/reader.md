@@ -1,3 +1,8 @@
+---
+governs: frontend/src/lib/reader/ backend/app/schemas/reader.py
+verified: 2026-12-23
+---
+
 # The reader
 
 How a reader draws and moves through a composed edition. The composer supplies immutable pages and page assignments; the reader never re-paginates. Tests under `frontend/src/lib/reader/` and `backend/tests/test_reader_prefs.py` prove the contract.

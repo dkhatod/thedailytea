@@ -1,12 +1,12 @@
 # Subsystem: curated contracts — the shapes every stage shares
 
-Last verified against: 5456e9172 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `backend/app/curated/contracts/`
 
 ## Key contract/invariants
 - This stage owns the shared shapes; the enforceable boundary is `pyproject.toml` `[tool.importlinter]` (`The curated contracts stand alone`), read there.
 - A choice's reason type is `backend/app/curated/contracts/common.py::Reason`; a failure is `backend/app/curated/errors.py::Refusal`.
-- The live stage contract is `docs/composition-engine.md`; `docs/curated-edition-design.md` is a November proposal, not a contract.
+- The live stage contract is `docs/composition-engine.md`; earlier design records live in the archive.
 - Style rows are designer data under `backend/app/curated/styles/`, not code (`AGENTS.md`).
 
 ## Call/data flow
@@ -18,5 +18,5 @@ Relevant code: `backend/app/curated/contracts/`
 - `make verify-changed BASE=<integration-ref>` — the tests the diff owns.
 
 ## Known risks or uncertainty
-- Renames and splits wait for the land queue; see `docs/agent-context/README.md` ("Deferred until the land queue drains").
+- Renames and splits follow the import-linter contracts; a directory move updates `docs/agent-context/README.md`.
 - A contract change updates `docs/composition-engine.md` and raises the schema version named in `backend/app/curated/contracts/common.py::SCHEMA_VERSION`.

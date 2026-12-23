@@ -1,3 +1,8 @@
+---
+governs: backend/app/api/deps.py backend/app/core/auth/
+verified: 2026-12-23
+---
+
 # Auth, roles and API
 
 The exported [`openapi.json`](../openapi.json) owns endpoints, request fields and response shapes. This page owns the cross-cutting contracts those schemas do not state.

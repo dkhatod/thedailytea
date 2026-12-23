@@ -1,6 +1,6 @@
 # Subsystem: core — pure helpers and ONNX picture models
 
-Last verified against: 9b69d8f89 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `backend/app/core/` · `backend/app/core/models/README.md` · `scripts/fetch_core_models.py`
 
 ## Key contract/invariants
@@ -17,4 +17,4 @@ Relevant code: `backend/app/core/` · `backend/app/core/models/README.md` · `sc
 - `uv run lint-imports`
 
 ## Known risks or uncertainty
-- A weight change moves `scripts/fetch_core_models.py::MODELS`, `backend/app/core/models/README.md` and ADR-0094 together. `backend/app/core/highlights.py`, `backend/app/core/notes.py`, `backend/app/core/item_versions.py` sit near persistence.
+- A weight change moves `scripts/fetch_core_models.py::MODELS` and `backend/app/core/models/README.md` together; licence status is owned by `docs/third-party-assets.md`. `backend/app/core/highlights.py`, `backend/app/core/notes.py`, `backend/app/core/item_versions.py` sit near persistence.

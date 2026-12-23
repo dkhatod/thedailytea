@@ -1,3 +1,8 @@
+---
+governs: backend/app/main.py backend/app/worker.py
+verified: 2026-12-23
+---
+
 # Architecture: The Daily Tea
 
 The shape of the system: boundaries, invariants and the path from a source to a printed, immutable edition. [Product](product.md) owns the reader model; [data model](data-model.md) owns stored invariants; [auth and API](auth-and-api.md) owns the API contract; [composition engine](composition-engine.md) owns the printed paper.

@@ -1,6 +1,6 @@
 # Edition build notes, 30 November to 2 December 2026
 
-> **Expired as guidance.** These snapshots record the build on the dates shown. See [product direction](../product-direction.md) for active guidance.
+> **Expired as guidance.** These snapshots record the build on the dates shown. See [product](../product.md) for active guidance.
 
 **Where the build stands (30 November 2026, night).** Landed: the house palette, the More
 catalogue, release facts, the cover with one lead, a shared compose cache keyed per stage, sections

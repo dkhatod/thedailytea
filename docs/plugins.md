@@ -1,3 +1,8 @@
+---
+governs: backend/app/plugins/
+verified: 2026-12-23
+---
+
 # Plugins and ingestion
 
 A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus `app.plugins.feedparse`. Plugins stay behind the SDK boundary, never import each other or app internals.

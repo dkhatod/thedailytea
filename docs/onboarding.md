@@ -1,3 +1,8 @@
+---
+governs: backend/app/onboarding/
+verified: 2026-12-23
+---
+
 # Onboarding
 
 Guided first-paper setup is one welcome screen over the real source manager; the same component is used by paper controls, and sources stay editable in the chosen paper (`/sources` forwards there). The reader can leave to full settings at any point.

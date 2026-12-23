@@ -1,3 +1,8 @@
+---
+governs: scripts/fetch_core_models.py backend/app/core/models/tools.json
+verified: 2026-12-23
+---
+
 # Third-party assets
 
 This inventory records the sources and open questions for assets distributed

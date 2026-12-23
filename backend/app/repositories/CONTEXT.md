@@ -1,6 +1,6 @@
 # Subsystem: repositories — the only code that touches SQL, scoped per user
 
-Last verified against: 9b69d8f89 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `backend/app/repositories/` · `backend/app/repositories/base.py` · `backend/app/models/`
 
 ## Key contract/invariants

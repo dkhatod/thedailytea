@@ -1,6 +1,6 @@
 # Subsystem: harness — imported primitives plus the registries facts are stored in
 
-Last verified against: 9b69d8f89 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `harness/core/proc.py` · `harness/core/selftest.py` · `harness/bin/harness.py` · `harness/harness.toml` · `harness/README.md`
 
 ## Key contract/invariants

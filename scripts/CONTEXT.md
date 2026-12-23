@@ -1,6 +1,6 @@
 # Subsystem: scripts — one program per verb/role
 
-Last verified against: 9b69d8f89 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `scripts/check_sizes.py` · `scripts/view.py` · `scripts/rederive.py` · `scripts/tests/`
 
 ## Key contract/invariants
@@ -18,5 +18,5 @@ Relevant code: `scripts/check_sizes.py` · `scripts/view.py` · `scripts/rederiv
 - `make selftest`; `uv run python scripts/reachable.py --check`.
 
 ## Known risks or uncertainty
-- Paths stay flat until `repo-scaffolding-2-renames`; roles and owners are rows of `harness/scripts.toml`, not the path.
+- Paths stay flat; roles and owners are rows of `harness/scripts.toml`, not the path.
 - A script that only prints stored data is a `scripts/view.py` row, not a file.

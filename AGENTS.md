@@ -16,7 +16,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before a PR. Build the newspaper you wan
 
 ## Where to read
 
-Read the directory `AGENTS.md` first; the [task map](docs/README.md#start-by-task) routes the rest.
+Read the directory `AGENTS.md` or `CONTEXT.md` first ([context layers](docs/agent-context/README.md)); the [task map](docs/README.md#start-by-task) routes the rest.
 
 | Area | Start here |
 |---|---|

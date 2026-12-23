@@ -1,6 +1,6 @@
 # Subsystem: services — orchestration and the persistence boundary
 
-Last verified against: 9b69d8f89 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `backend/app/services/` · `backend/app/worker.py` · `backend/app/services/curated_compose.py`
 
 ## Key contract/invariants
@@ -18,5 +18,5 @@ Relevant code: `backend/app/services/` · `backend/app/worker.py` · `backend/ap
 - `uv run pytest backend/tests/test_curated_compose_db.py -q`
 
 ## Known risks or uncertainty
-- Splitting by domain waits for the land queue.
+- Flat service modules group by domain prefix; `pyproject.toml` `[tool.importlinter]` owns the import boundaries.
 - Foreign-resource scoping and immutability are proved by tests, not reading code (`AGENTS.md`, `backend/AGENTS.md`).

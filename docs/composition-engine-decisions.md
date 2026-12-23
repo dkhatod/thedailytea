@@ -5,7 +5,7 @@ verified: 2026-12-22
 
 # Composition decisions: inputs, stories, cuts and pictures
 
-Boundaries of the live engine; start with [composition-engine.md](composition-engine.md). An accepted ADR records a decision; a caller in code proves current behaviour. Paths are relative to `backend/app/`.
+Boundaries of the live engine; start with [composition-engine.md](composition-engine.md). A caller in code proves current behaviour; earlier design records live in the [archive](archive/README.md). Paths are relative to `backend/app/`.
 
 ## What reaches the editor
 

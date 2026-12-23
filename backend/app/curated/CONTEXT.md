@@ -1,6 +1,6 @@
 # Subsystem: curated — the editorial engine, staged by newsroom role
 
-Last verified against: 9b69d8f89 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `backend/app/curated/flow/` · `backend/app/curated/critic/`
 
 ## Key contract/invariants
@@ -17,4 +17,4 @@ Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `ba
 - `uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q`
 
 ## Known risks or uncertainty
-- A Python constant where a style row belongs is a gap (`docs/composition-engine-gaps.md`); the live stage contract is `docs/composition-engine.md`.
+- A Python constant where a style row belongs is a gap; the live stage contract is `docs/composition-engine.md` and accepted boundaries are `docs/composition-engine-decisions.md`.

@@ -1,6 +1,6 @@
 # Subsystem: curated flow — pour pages from an editorial plan
 
-Last verified against: 5456e9172 (2026-12-17)
+Last verified against: 1d0bc215d (2026-12-23)
 Relevant code: `backend/app/curated/flow/`
 
 ## Key contract/invariants
@@ -19,4 +19,4 @@ Relevant code: `backend/app/curated/flow/`
 - `make verify-changed BASE=<integration-ref>` — the tests the diff owns.
 
 ## Known risks or uncertainty
-- A measured Python constant is a gap, not a precedent; check `docs/composition-engine-gaps.md` first.
+- A measured Python constant is a gap, not a precedent; check `docs/composition-engine-decisions.md` first.
