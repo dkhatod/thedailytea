@@ -19,10 +19,11 @@ The shape of the system: boundaries, invariants and the path from a source to a 
 |---|---|
 | `frontend/` (SvelteKit + Svelte) | Product pages, reader, notebook, proxies browser calls to the internal API; never touches the database. |
 | `backend/app/api/` (FastAPI) | Auth, CRUD, onboarding, compose requests; thin routes calling services. |
+| `backend/app/platform/` | Shared platform services: the RFC 9457 error kernel and request ids; no business logic. |
 | `backend/app/services/` + `repositories/` | Orchestration and the only SQL; repository scoping follows the root contract in [AGENTS.md](../AGENTS.md). |
 | `backend/app/core/` | Pure helpers, auth primitives, plugin host, picture models, retention registry. |
 | `backend/app/curated/` | The curated composition engine: facts, editor, flow, styles, critic, contracts. |
-| `backend/app/worker*.py` + Postgres queue | Scheduled source refresh and compose jobs; no HTTP surface; one worker per database. |
+| `backend/app/worker*.py` + Postgres queue | Scheduled source refresh and compose jobs with typed `jobs.error` and the `job_requests` replay baseline; no HTTP surface; one worker per database. |
 | `backend/migrations/` (single baseline, PostgreSQL 17) | One hand-reviewed `0001_baseline` migration owns DDL and triggers; a Core metadata catalog in `backend/app/models/` declares every live table as plain `Table` definitions and drift tests compare both. Migrations use the direct URL and an advisory lock. |
 | `plugins/` | Operator-installed source plugins importing only the plugin SDK (`app.plugins.sdk`); network via `ctx.http`. |
 | `scripts/`, `harness/`, `tools/` | Gates, generators, probes, harness primitives and the product test-visibility tool (`tools/test_visibility/`, `tools/observe`); [tooling](tooling.md). |

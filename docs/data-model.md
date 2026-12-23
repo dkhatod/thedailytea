@@ -5,7 +5,7 @@ verified: 2026-12-22
 
 # Data model
 
-What the clean 38-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
+What the clean 39-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
 
 UUID primary keys, `timestamptz` in UTC. Every press decision reads one injected UTC instant from `app.services.clock`; `editions.local_date` is the paper-local calendar date of the intended schedule slot (schedule/catch-up) or of the compose instant (manual), never a browser or UTC date. A malformed stored paper zone is typed unavailable, never silently UTC.
 
@@ -48,7 +48,7 @@ jobs, plugins, worker_heartbeat, instance_settings, instance_secrets, auth_throt
 ```
 
 Context ownership: accounts 7, papers 3, sources 6, ingest 2, editions 8,
-reading 7, plugins 1, platform 4 = **38 tables**. Composition owns no table and
+reading 7, plugins 1, platform 5 = **39 tables**. Composition owns no table and
 no network.
 
 ## 2. Accounts and instance
@@ -147,8 +147,8 @@ no network.
   inserts the edition bundle and enqueues ingest atomically. Stale input or a lost
   worker lease on the `jobs` row writes no partial edition and retries at most 3
   times; `editions` and `item_versions` remain append-only, and
-  `paper_sections`/link updates serialize on the paper row. No schema change: the
-  38-table `0001_baseline` is unchanged.
+  `paper_sections`/link updates serialize on the paper row. No publication schema change: the single
+  `0001_baseline` remains the one baseline.
 - `qualifications` / `qualification_matches`: insert-once qualification
   evidence. Composite FKs prove paper, source, item, version and edition
   ownership. Owner decision B2 keeps evidence on edition delete through nullable
@@ -243,7 +243,17 @@ no network.
 - **Reasons:** every stored reason array is non-empty and every item has string
   `kind`/`code` and a `params` key; match reasons are single checked objects.
 - **Scheduled jobs:** `jobs.state` includes `cancelled` (no cancellation writer
-  yet); active dedupe is partial on `pending`/`running`.
+  yet); active dedupe is partial on `pending`/`running`. `jobs.error` is typed
+  JSONB `{code, category, retryable, reason?}` with a minimal object check;
+  `jobs.last_error` is gone and `jobs` has `UNIQUE(id, user_id)`.
+- **Job replay:** `job_requests` is the idempotent replay baseline:
+  `PK(user_id, verb, resource_id, idempotency_key)`, `resource_id` uuid, key
+  length 1–128, lowercase 64-hex `request_digest`, `response_status` 200–299,
+  object `response`, `expires_at > created_at`, composite `(user_id, job_id)`
+  FK to `jobs` `ON DELETE CASCADE`, index `(user_id, job_id)`. Rows expire
+  after 24 hours; no pruner or replay/cancel writer runs yet.
+- **Erase and export:** `job_requests` rows are deleted explicitly before
+  `jobs`; the account export packet omits replay keys, responses and digests.
 - **Retention:** policy only; no pruner job runs today. A version is never
   pruned while it is latest for its item or pinned by a `RESTRICT` edge
   (`edition_items`, `edition_cuts` is `SET NULL` not a pin,

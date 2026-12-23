@@ -42,4 +42,4 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Unexpected exception | 500 `internal_error` with no exception detail |
 | `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 
-No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.
+Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; job-conflict 409 codes and `Retry-After` for in-flight job requests belong to the future replay slice and are not implemented yet. No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.
