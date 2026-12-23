@@ -130,33 +130,31 @@ def composed_from_run(
     plans = run.plans
     rows = item_rows(edition_id=run.edition_id, user_id=user_id, plans=plans)
     inclusions = inclusion_rows(rows=rows, plans=plans)
-    composed = (
-        Composed(
-            edition_id=run.edition_id,
-            profile_id=profile_id,
-            user_id=user_id,
-            number=run.number,
-            local_date=run.local_date,
-            composed_at=now,
-            trigger=trigger,
-            frozen_layout=run.frozen_layout,
-            frozen_sources=run.frozen_sources,
-            composer_version=run.version,
-            item_rows=rows,
-            inclusions=tuple(inclusions),
-            scheduled_slot=slot,
-            cut_rows=[],
-            window_cuts=0,
-            seen_cuts=0,
-            page_count=run.page_count,
-            ceiling_cuts=0,
-            geometry={},
-            type_spec={},
-            composer_plan=composer_plan(plans, run.left_out),
-            font_records=run.font_records,
-            page_plans=stored_plans(plans),
-            evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
-        )
+    composed = Composed(
+        edition_id=run.edition_id,
+        profile_id=profile_id,
+        user_id=user_id,
+        number=run.number,
+        local_date=run.local_date,
+        composed_at=now,
+        trigger=trigger,
+        frozen_layout=run.frozen_layout,
+        frozen_sources=run.frozen_sources,
+        composer_version=run.version,
+        item_rows=rows,
+        inclusions=tuple(inclusions),
+        scheduled_slot=slot,
+        cut_rows=[],
+        window_cuts=0,
+        seen_cuts=0,
+        page_count=run.page_count,
+        ceiling_cuts=0,
+        geometry={},
+        type_spec={},
+        composer_plan=composer_plan(plans, run.left_out),
+        font_records=run.font_records,
+        page_plans=stored_plans(plans),
+        evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
     )
     if not publish:
         return replace(composed, wire_rows=_wire_rows(composed.page_plans or {}))
