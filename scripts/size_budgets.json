@@ -359,7 +359,7 @@
   "backend/app/curated/flow/placement_errors.py": 41,
   "backend/app/curated/flow/plate.py": 91,
   "backend/app/curated/flow/plate_page.py": 202,
-  "backend/app/curated/flow/printed.py": 70,
+  "backend/app/curated/flow/printed.py": 67,
   "backend/app/curated/flow/printed_body.py": 65,
   "backend/app/curated/flow/proof_sheet.py": 646,
   "backend/app/curated/flow/reading_front.py": 123,
