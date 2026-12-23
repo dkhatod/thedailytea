@@ -121,7 +121,7 @@ class EditionReadRepo:
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
                 " JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p"
-                " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
+                " WHERE i.user_id = :u AND ps.user_id = :u AND ps.source_id = ANY(:ids)"
                 " ORDER BY i.id, v.revision DESC"
             ),
             {"p": profile_id, "u": user_id, "ids": source_ids},
