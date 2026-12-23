@@ -31,7 +31,7 @@ async def test_an_owned_edition_with_an_old_composition_version_stays_readable(
             " trigger, style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count)"
             " VALUES (:e, :p, :u, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, :v, 13, 'page-plan/13', '{}'::jsonb, 1)"
+            " '{}'::jsonb, :v, 14, 'page-plan/14', '{}'::jsonb, 1)"
         ),
         {"e": edition_id, "p": paper, "u": user, "d": NOW.date(), "now": NOW, "v": version},
     )
@@ -39,7 +39,7 @@ async def test_an_owned_edition_with_an_old_composition_version_stays_readable(
         edition_id=edition_id,
         plans={
             "a4": {
-                "schema_version": "13",
+                "schema_version": "14",
                 "edition_id": str(edition_id),
                 "frame_id": "a4",
                 "pages": [],
