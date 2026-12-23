@@ -2,7 +2,7 @@
 
 These pages are the owner-approved targets for the curated edition. They are the floor, not the
 ceiling: an engine render on a real morning must reach them. A study is never a result
-(`docs/curated-edition-design.md` §13, "A showcase starts as a study"). The house frame for every
+(`docs/archive/curated-edition-design-2026-11.md` §13, "A showcase starts as a study"). The house frame for every
 section is `../mixed.html`.
 
 | File | Section | What it shows | Keep | Do not carry over |

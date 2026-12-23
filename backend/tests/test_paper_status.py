@@ -28,13 +28,13 @@ ON_TRACK = PaperFacts(
     now=NOW,
     worker_alive=True,
     next_compose_at=NEXT,
-    job=ComposeJob(id=7, state="succeeded", last_error=None, run_at=SLOT),
+    job=ComposeJob(id=7, state="succeeded", error_code=None, run_at=SLOT),
     edition=LatestEdition(number=5, composed_at=SLOT + timedelta(seconds=3), trigger="schedule"),
 )
 
 
 def _job(state: str, error: str | None = None) -> ComposeJob:
-    return ComposeJob(id=7, state=state, last_error=error, run_at=SLOT)
+    return ComposeJob(id=7, state=state, error_code=error, run_at=SLOT)
 
 
 def _code(facts: PaperFacts) -> str | None:

@@ -22,7 +22,6 @@ from app.curated.contracts.style import (
     Fit,
     FitMove,
     Font,
-    Frame,
     Notices,
     Pages,
     PictureStretch,
@@ -35,6 +34,7 @@ from app.curated.contracts.style import (
 from app.curated.contracts.style import (
     Primitive as StylePrimitive,
 )
+from tests.frame_fixture import minimal_frame
 
 
 def magazine_style() -> Style:
@@ -43,20 +43,7 @@ def magazine_style() -> Style:
         schema_version="1",
         name="magazine",
         version="1",
-        frames=[
-            Frame(
-                frame_id="a4",
-                width_px=794,
-                height_px=1123,
-                margin_left_px=74,
-                margin_right_px=74,
-                margin_top_px=136,
-                margin_bottom_px=75,
-                columns_px=[306, 306],
-                gutter_px=34,
-                line_px=24,
-            )
-        ],
+        frames=[minimal_frame()],
         # C3/amendment 31: a style states a house cut for every face role, and a cut may
         # fill only the roles its row declares. One cut fills them all in the smallest style.
         fonts={

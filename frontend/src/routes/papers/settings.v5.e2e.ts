@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { FAKE_API, PREVIEW_URL } from '../../../tests/ports';
 
 /**
@@ -10,6 +10,7 @@ const PROFILE = '00000000-0000-4000-8000-00000000000b';
 /** A paper the fake API knows for other routes, but not for v5 settings. */
 const OTHER_PROFILE = '00000000-0000-4000-8000-000000000003';
 const headers = { cookie: 'tdt_session=e2e' };
+const hydrated = (page: Page) => expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
 
 test.beforeAll(async ({ request }) => {
 	const reset = await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, { headers });
@@ -43,6 +44,7 @@ test('shows the stored arrival and the sections generated for this paper', async
 
 test('@smoke saves a treatment and reads it back on this paper', async ({ page, request }) => {
 	await page.goto(`/papers/${PROFILE}/settings?view=library`);
+	await hydrated(page);
 	await expect(page.getByTestId('settings-form')).toBeVisible();
 	const row = page.getByTestId('library-rows').getByRole('listitem')
 		.filter({ hasText: 'The Long Margin' });
@@ -119,6 +121,7 @@ test('labels the Look drawings not saved and keeps them inert', async ({ page })
 
 test('shows Memory counts, and Undo cancels the delayed clear', async ({ page, request }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
+	await hydrated(page);
 	const more = page.getByTestId('more-panel');
 	await more.locator('summary').click();
 	const memory = more.getByRole('region', { name: 'Memory' });

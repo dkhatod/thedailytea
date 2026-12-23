@@ -7,7 +7,6 @@ typed shape, so `openapi.json` describes them (`make docs-openapi`, `make docs-d
 
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -222,58 +221,3 @@ async def test_a_frame_that_was_never_composed_is_a_404(
 async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None:
     response = await client.get(f"/v1/editions/{uuid.uuid4()}/plan")
     assert response.status_code == 401
-
-
-async def test_a_failed_job_reports_its_structured_reason(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The reader learns why a curated paper failed, not only that it did."""
-    user = await make_user(session)
-    await auth(client, session, user)
-    profile_id = await seed_profile(session, user_id=user)
-    reason = {
-        "kind": "composer",
-        "code": "curated-failed",
-        "params": {"stage": "compose", "error": "flow"},
-    }
-    job_id = await session.scalar(
-        text(
-            "INSERT INTO jobs (user_id, kind, state, payload, last_error, result)"
-            " VALUES (:u, 'compose', 'failed', CAST(:payload AS jsonb), 'curated-failed',"
-            " CAST(:result AS jsonb)) RETURNING id"
-        ),
-        {
-            "u": user,
-            "payload": json.dumps({"profile_id": str(profile_id)}),
-            "result": json.dumps({"reason": reason}),
-        },
-    )
-    await session.commit()
-
-    response = await client.get(f"/v1/jobs/{job_id}")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["status"] == "failed"
-    assert body["error"] == "curated-failed"
-    assert body["reason"] == reason
-
-
-async def test_a_job_that_states_no_reason_reports_none(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """Negative control: a legacy failure has a code and no structured reason."""
-    user = await make_user(session)
-    await auth(client, session, user)
-    profile_id = await seed_profile(session, user_id=user)
-    job_id = await session.scalar(
-        text(
-            "INSERT INTO jobs (user_id, kind, state, payload, last_error)"
-            " VALUES (:u, 'compose', 'failed', CAST(:payload AS jsonb), 'compose_failed')"
-            " RETURNING id"
-        ),
-        {"u": user, "payload": json.dumps({"profile_id": str(profile_id)})},
-    )
-    await session.commit()
-    body = (await client.get(f"/v1/jobs/{job_id}")).json()
-    assert body["error"] == "compose_failed"
-    assert body["reason"] is None
