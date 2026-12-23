@@ -29,10 +29,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-#: The share of a row's own height below which the page does not squeeze a row: its frames go to
-#: the band at the foot instead of printing as postage stamps.
-ROW_FLOOR_SHARE = 0.62
-
 
 def _sheet(
     order: Sequence[int],
@@ -43,14 +39,15 @@ def _sheet(
     hold: int,
     least_px: int,
     caption_px: int,
+    row_floor_share: float,
     lead: int = 0,
 ) -> tuple[list[tuple[int, int, int, int] | None], int, int]:
     """One candidate sheet: `lead` frames in its first row, then `hold` a row, full rows only.
 
     A row justifies to the measure: its frames' heights are the measure divided by the sum of
     their own aspects, capped by the smallest copy in the row. A row the box cannot hold, or one
-    whose frames would print narrower than `least_px` or shorter than `ROW_FLOOR_SHARE` of what the
-    row asked for, is not laid: its frames print in the band at the foot.
+    whose frames would print narrower than `least_px` or shorter than `row_floor_share` of what
+    the row asked for, is not laid: its frames print in the band at the foot.
     """
     x, y, width, height = box
     frames: list[tuple[int, int, int, int] | None] = [None for _one in aspects]
@@ -73,7 +70,7 @@ def _sheet(
             picture_h = max(1, min(round(room) - caption_px, round(cap)))
             if room < caption_px + 24 or picture_h * max(aspects[one] for one in row) < least_px:
                 break
-            if picture_h < min(wanted, cap) * ROW_FLOOR_SHARE:
+            if picture_h < min(wanted, cap) * row_floor_share:
                 break
         if picture_h * min(aspects[one] for one in row) < least_px:
             # A row the floor refuses is not a row: its screens print in the band, where a small
@@ -116,6 +113,7 @@ def _board(
     *,
     least_px: int,
     caption_px: int,
+    row_floor_share: float,
     size_floor: float = 0.0,
     gap_px: int = 0,
     band_floor_px: int = 1,
@@ -157,6 +155,7 @@ def _board(
                 hold=hold,
                 least_px=least_px,
                 caption_px=caption_px,
+                row_floor_share=row_floor_share,
                 lead=lead,
             )
             seated = [one for one in frames if one is not None]

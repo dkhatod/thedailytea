@@ -413,6 +413,170 @@ tests = [
   "backend/tests/test_subset_font_licences.py",
 ]
 why = "the hand-run font subsetting tool writes the subset fonts and fonts.css; backend/tests/test_subset_font_licences.py reads those outputs and pins the renamed families and metrics"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/app/**"
+tests = [
+  "backend/tests/test_reason_coverage.py",
+  "backend/tests/test_error_contract.py",
+  "backend/tests/test_proof3_clock_contract.py",
+  "backend/tests/test_curated_naming.py",
+  "backend/tests/test_curated_engine_names_no_desk.py",
+  "backend/tests/test_architecture.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "these global scanners read backend/app source by path/AST instead of importing a module: reason-code census, error registry, clock contract, curated naming/desk rules, layer dirs, raw-spawn pin and argv-path sweep; an edit anywhere under app changes their answer"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/**/test_*.py"
+tests = [
+  "backend/tests/test_reason_coverage.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "harness/tests/test_parameter_guards.py",
+  "harness/tests/test_primitive_duplication.py",
+  "scripts/tests/test_skip_guard.py",
+]
+why = "the suite census/guards read every backend test module (assertion literals, fixture ownership and sweeps, unasserted bodies, EDITION_PAGES_MAX allowlist, raw-spawn pins, skip guards); no import edge names every sibling test"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/*.py"
+tests = [
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+  "scripts/tests/test_skip_guard.py",
+  "scripts/tests/test_land_check_sizes.py",
+]
+why = "top-level scripts are read by whole-tree scanners: raw-subprocess pins, argv script-path sweep, stripped-PYTHONPATH child import probe, skip-guard/test-named inventory, and the size-gate caller sweep; scripts/test_*.py are tool modules, not pytest files"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "harness/**/*.py"
+tests = [
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "harness python is scanned repo-wide for raw subprocess spawns and dangling argv script paths; a new or changed harness module can move either pin without an import edge"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/vulture_baseline.txt"
+tests = [
+  "harness/tests/test_verification_workflow.py",
+]
+why = "test_vulture_baseline_is_sorted_unique_and_normalized and the nightly workflow pins read this committed baseline file directly; changing it cannot import a test"
+[[tool.tdt.visibility.data_edges]]
+glob = "tools/observe"
+tests = [
+  "tools/test_visibility/tests/test_adversarial.py",
+  "tools/test_visibility/tests/test_cli_split.py",
+  "tools/test_visibility/tests/test_observer.py",
+  "tools/test_visibility/tests/test_observer_pythonpath.py",
+  "tools/test_visibility/tests/test_observer_refusals.py",
+  "tools/test_visibility/tests/test_visibility_cli.py",
+  "tools/test_visibility/tests/test_visibility_honesty.py",
+  "tools/test_visibility/tests/test_visibility_progress.py",
+  "tools/test_visibility/tests/test_visibility_resume.py",
+  "tools/test_visibility/tests/test_visibility_run_kill.py",
+  "tools/test_visibility/tests/test_visibility_secrecy.py",
+  "tools/test_visibility/tests/test_visibility_selector.py",
+  "tools/test_visibility/tests/test_visibility_skip_reason.py",
+  "tools/test_visibility/tests/test_visibility_vitest_e2e.py",
+  "scripts/tests/test_verify_changed_selection.py",
+]
+why = "tools/observe is the extensionless observer entry script every test above spawns as a child; no import statement names it, and the extensionless script is not a pytest test file"
+[[tool.tdt.visibility.data_edges]]
+glob = "Makefile"
+tests = [
+  "scripts/tests/test_trial_report.py",
+  "harness/tests/test_verification_workflow.py",
+  "harness/tests/test_ci_names_the_size_gate.py",
+  "scripts/tests/test_explain.py",
+  "scripts/tests/test_explain_targets.py",
+  "scripts/tests/test_explain_provenance.py",
+  "scripts/tests/test_static_argv_parity.py",
+  "scripts/tests/test_land_check_sizes.py",
+  "scripts/tests/test_wall_signal.py",
+  "scripts/tests/test_static_changed.py",
+  "scripts/tests/test_quick_makefile.py",
+  "scripts/tests/test_tool_inventory.py",
+]
+why = "these tests join or parse the root Makefile (tool/verb tables, floor and CI recipes, argv parity, size-gate callers, wall inputs); Makefile is data no python import names, and test_trial_report is the #149 tools/observe target join"
+[[tool.tdt.visibility.data_edges]]
+glob = ".github/workflows/*.yml"
+tests = [
+  "harness/tests/test_verification_workflow.py",
+  "harness/tests/test_nightly_jobs.py",
+  "harness/tests/test_nightly_lake.py",
+  "harness/tests/test_verify_gate_trim.py",
+  "harness/tests/test_verify_jobs.py",
+  "harness/tests/test_verify_jobs_floor.py",
+  "harness/tests/test_verify_jobs_browser.py",
+  "harness/tests/test_workflow_contexts_are_valid.py",
+  "harness/tests/test_ci_names_the_size_gate.py",
+  "harness/tests/test_gate.py",
+  "harness/tests/test_land_suite_timeout.py",
+  "scripts/tests/test_explain.py",
+  "scripts/tests/test_explain_provenance.py",
+  "scripts/tests/test_explain_setup_steps.py",
+  "scripts/tests/test_static_argv_parity.py",
+  "tools/test_visibility/tests/test_visibility_agentloop.py",
+]
+why = "workflow YAML is configuration read/run by its guard tests (CI jobs, floor/owner-tests commands, seam gate args, nightly jobs, tool/verb joins); no import edge reaches YAML"
+[[tool.tdt.visibility.data_edges]]
+glob = "pyproject.toml"
+tests = [
+  "backend/tests/test_architecture.py",
+  "backend/tests/test_curated_naming.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "scripts/tests/test_blind_inventory.py",
+  "scripts/tests/test_scratch_cleanup.py",
+  "scripts/tests/test_static_argv_parity.py",
+  "tools/test_visibility/tests/test_visibility_impact.py",
+]
+why = "the project config is data these tests pin directly (import-linter contracts, curated contracts, xfail_strict, visibility layout/data_edges validity, pytest tmp-path policy, pyrefly missing-import freeze)"
+[[tool.tdt.visibility.data_edges]]
+glob = "harness/harness.toml"
+tests = [
+  "harness/tests/test_gate.py",
+  "harness/tests/test_gate_git.py",
+  "harness/tests/test_public_cli.py",
+  "harness/tests/test_capacity.py",
+  "harness/tests/test_capacity_profile.py",
+  "harness/tests/test_product_facts.py",
+  "harness/tests/test_seam_impact.py",
+]
+why = "harness/harness.toml is the config these tests copy/read for seam doc triggers, capacity policy, product facts and seam domain rows"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/tooling.md"
+tests = [
+  "harness/tests/test_nightly_jobs.py",
+]
+why = "test_the_docs_place_the_full_verification_in_nightly reads this page's prose directly; a docs edit must run the guard that pins it"
+[[tool.tdt.visibility.data_edges]]
+glob = "AGENTS.md"
+tests = [
+  "harness/tests/test_nightly_jobs.py",
+]
+why = "test_the_docs_place_the_full_verification_in_nightly reads AGENTS.md prose directly alongside the workflow headers"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/agent-context/**"
+tests = [
+  "scripts/tests/test_agent_context_layers.py",
+  "backend/tests/test_curated_naming.py",
+]
+why = "the layer table and CONTEXT.md convention are read by test_agent_context_layers, and the curated stage layers row by test_curated_naming"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/schema.md"
+tests = [
+  "scripts/tests/test_gen_schema_doc.py",
+]
+why = "the committed schema doc is opened by path in test_gen_schema_doc and compared with the generator's groups"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/mockups/curated-edition/**"
+tests = [
+  "backend/tests/test_curated_tokens.py",
+]
+why = "test_curated_tokens reads every mockup html in this folder as its style-token corpus"
 
 [tool.tdt.obligations]
 version = 1

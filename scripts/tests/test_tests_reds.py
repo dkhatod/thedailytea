@@ -26,6 +26,21 @@ def test_the_red_lines_are_pytests_own_indented_once_each_and_capped() -> None:
     assert tests_reds.red_lines("2 passed in 0.1s\n") == [], "a green run has no red line"
 
 
+def test_a_red_selected_run_also_prints_bounded_assertion_excerpts() -> None:
+    text = (
+        TAIL
+        + "E   AssertionError: 41 != 15\n"
+        + "\n".join(f"E   assert {index} == {index}" for index in range(10))
+        + "\n"
+    )
+    lines = tests_reds.red_lines(text)
+    assert BAD in lines and ERR in lines
+    caught = [line for line in lines if line.startswith("   AssertionError") or "assert " in line]
+    assert any("41 != 15" in line for line in caught), lines
+    assert len(caught) == tests_reds.ASSERTION_SHOWN, lines
+    assert all(len(line) <= tests_reds.ASSERTION_WIDTH + 3 for line in caught), lines
+
+
 def test_the_observers_hidden_logs_are_read_and_plain_output_is_left_alone(tmp_path: Path) -> None:
     logs = tmp_path / "run1" / "logs"
     logs.mkdir(parents=True)
