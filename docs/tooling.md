@@ -7,6 +7,12 @@ verified: 2026-12-22
 
 Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line. On a push the land-check base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`.
 
+## Test memory bands
+
+Light selection runs `uv run pytest <selected> -m "not slow and not heavy"` under `scripts/memguard.sh <cap> <timeout>`. Price it first with `make cost CMD='pytest <selected>' ARGS='--cap <MB>'`: committed per-file peaks live in `scripts/memory_baseline.jsonl`, a newer local row in `.cache/tdt-visibility/memory.jsonl` (`make cost ... ARGS=--record`) wins, and an unmeasured file stays unknown. Peaks accumulate across files in one process (a 13-file light selection was killed at 1016 MB under a 900 MB cap), so split when the bound exceeds the cap and never quote the sum as a peak.
+
+Tests marked `heavy` — `backend/tests/test_picture_slice.py` (1332 MB; down from a 1913 MB kill at 1200 MB after `backend/app/core/subject_inference.py` serialized the ONNX session), `backend/tests/test_subject_mask_model.py` (910 MB), `backend/tests/test_picture_poster_facts.py` (988 MB) and `backend/tests/test_picture_poster_facts_model.py` (911 MB) — and slow `backend/tests/test_curated_every_item_once.py` (a mixed 5-file run hit 2830 MB and timed out at 300 s; isolated peak not recorded) run one file at a time under a cap at or above their recorded peak. Take the single heavy-test lock only for a heavy run and release it at exit; light tests do not take it and must not wait behind a heavy queue.
+
 ## Check a change
 
 | Command | Use |
