@@ -448,6 +448,7 @@ async def test_a_weather_label_with_a_nul_is_refused_and_not_stored(
             json={
                 "location": {"version": 1, "label": label, "latitude": 1.0, "longitude": 2.0},
                 "unit": "F",
+                "mode": "manual",
             },
             headers={"X-Weather-Token": token},
         )
