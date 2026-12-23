@@ -41,9 +41,11 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   stages (HEAD-stamp signal, owner tests, parity trio, `check_sizes --changed`, static delta,
   comment pins, pins re-derived, `tip-audit --require-tip`, corpus-quality), one line each.
   On a pull request the base is the PR's own base commit (`github.event.pull_request.base.sha`);
-  a stacked PR therefore diffs its own work, not a receipt from its ancestry. On a push it is the
-  last landed land-suite receipt, falling back to the push `before` sha
-  (`scripts/land_floor.py`). The same floor is the single local pre-PR/pre-push gate: bare
+  a stacked PR therefore diffs its own work, not a receipt from its ancestry. On a push it is
+  the push `before` sha as the same bounded base: a landed land-suite receipt at or after that
+  before sha replaces it, and a stale receipt behind it is ignored (`scripts/land_floor.py`).
+  An unknown or non-ancestor before sha refuses exit 2 NOT MEASURED, never a guessed base.
+  The same floor is the single local pre-PR/pre-push gate: bare
   `make land-check` resolves the branch base through the claim / upstream merge-base, and
   `BASE=<sha>` overrides it; owner-tests still runs `verify-changed`, so the visibility lake
   records the same selection locally and in CI. `COMPARE_BASE` is the seam
