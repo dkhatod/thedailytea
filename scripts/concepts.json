@@ -2778,6 +2778,16 @@
    "lines": 19
   },
   {
+   "name": "WallSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/wall_spec.py",
+   "symbol": "WallSpec",
+   "area": "backend/curated",
+   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
+   "consumers": 6,
+   "lines": 38
+  },
+  {
    "name": "blocks_of",
    "kind": "function",
    "path": "backend/app/curated/critic/piece.py",
@@ -3016,16 +3026,6 @@
    "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
    "consumers": 5,
    "lines": 28
-  },
-  {
-   "name": "WallSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/wall_spec.py",
-   "symbol": "WallSpec",
-   "area": "backend/curated",
-   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
-   "consumers": 5,
-   "lines": 38
   },
   {
    "name": "aspect_of",
