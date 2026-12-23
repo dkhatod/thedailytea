@@ -72,6 +72,7 @@ cost = { role = "view", owner = "lake" }
 cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
+derive_manifest = { role = "library", owner = "harness" }
 e2e_observation_class = { role = "library", owner = "product" }
 e2e_observation_rules = { role = "library", owner = "product" }
 evidence = { role = "view", owner = "harness" }
