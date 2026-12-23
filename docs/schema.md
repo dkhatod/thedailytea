@@ -443,6 +443,7 @@ CREATE TABLE editions (
     CHECK ((jsonb_typeof(composition_plan) = 'object'::text)),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
+    UNIQUE (id, paper_id, user_id),
     UNIQUE (id, user_id),
     CHECK ((number >= 1)),
     CHECK ((page_count >= 1)),
@@ -553,8 +554,8 @@ CREATE TABLE publication_requests (
     UNIQUE (edition_id),
     CHECK ((request_key <> ''::text))
 );
-ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_edition_id_user_fkey
-  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_edition_id_paper_id_user_fkey
+  FOREIGN KEY (edition_id, paper_id, user_id) REFERENCES editions(id, paper_id, user_id) ON DELETE CASCADE;
 ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_paper_id_user_fkey
   FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
 CREATE INDEX publication_requests_paper_user_idx ON publication_requests USING btree (paper_id, user_id);

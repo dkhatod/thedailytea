@@ -573,6 +573,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("paper_id", "number", name="editions_paper_id_number_key"),
         sa.CheckConstraint("page_count >= 1", name="editions_page_count_positive"),
         sa.UniqueConstraint("id", "user_id", name="editions_id_user_id_key"),
+        sa.UniqueConstraint("id", "paper_id", "user_id", name="editions_id_paper_id_user_id_key"),
         sa.CheckConstraint(
             "jsonb_typeof(composition_plan) = 'object'", name="editions_composition_plan_check"
         ),

@@ -141,13 +141,15 @@ no network.
   (`PK(edition_id, frame_id, page_n)`), write-once. There is no on-demand
   pre-wire fallback; a missing stored slice is absent.
 - `publication_requests`: retry identity `PK(user_id, paper_id, request_key)`
-  bound to one edition in the same transaction.
+  bound in the same transaction to one edition of that paper. A composite
+  `(edition_id, paper_id, user_id)` FK to `editions` refuses a receipt whose
+  edition belongs to another paper.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final
   locked transaction rechecks the decision fingerprint under the owned paper lock,
   inserts the edition bundle and enqueues ingest atomically. Stale input or a lost
   worker lease on the `jobs` row writes no partial edition and retries at most 3
   times; `editions` and `item_versions` remain append-only, and
-  `paper_sections`/link updates serialize on the paper row. No publication schema change: the single
+  `paper_sections`/link updates serialize on the paper row. The single
   `0001_baseline` remains the one baseline.
 - `qualifications` / `qualification_matches`: insert-once qualification
   evidence. Composite FKs prove paper, source, item, version and edition
