@@ -78,12 +78,11 @@ async def erase_account(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
+    tombstone_path: Path,
     avatars_dir: Path | None = None,
-    tombstone_path: Path | None = None,
     now: datetime | None = None,
 ) -> dict[str, int]:
-    if tombstone_path is not None:
-        record_tombstone(tombstone_path, user_id=user_id, now=now)
+    record_tombstone(tombstone_path, user_id=user_id, now=now)
     counts = await erase_owned_rows(session, user_ids=[user_id])
     if avatars_dir is not None:
         (avatars_dir / f"{user_id}.png").unlink(missing_ok=True)

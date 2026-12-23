@@ -10275,7 +10275,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 14
+   "lines": 13
   },
   {
    "name": "erase_disclosure",
