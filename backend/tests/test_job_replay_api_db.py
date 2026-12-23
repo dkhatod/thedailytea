@@ -6,6 +6,7 @@ import asyncio
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -30,13 +31,13 @@ async def _post(
     client: httpx.AsyncClient,
     profile: uuid.UUID,
     key: str | None = None,
-    **kwargs: object,
+    **kwargs: Any,
 ) -> httpx.Response:
     headers = {"Idempotency-Key": key} if key is not None else None
     return await client.post(f"/v1/profiles/{profile}/editions", headers=headers, **kwargs)
 
 
-async def _rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict[str, object]]:
+async def _rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict[str, Any]]:
     result = await session.execute(
         text(
             "SELECT idempotency_key, request_digest, response_status, response, job_id,"
@@ -108,9 +109,7 @@ async def test_same_key_with_a_different_digest_is_409_mismatch(
 ) -> None:
     user = await make_user(session)
     profile = await paper_with_item(session, user)
-    job_id = await insert_job(
-        session, user_id=user, profile_id=profile, state="succeeded"
-    )
+    job_id = await insert_job(session, user_id=user, profile_id=profile, state="succeeded")
     await insert_request(
         session,
         user_id=user,
@@ -267,9 +266,7 @@ async def test_replay_stores_no_raw_body_or_secret_marker(
     (row,) = await _rows(session, user)
     assert row["response"] == {"job_id": job_id}
     assert set(row["response"]) == {"job_id"}
-    stored = json.dumps(
-        [{k: str(v) for k, v in row.items()}], default=str
-    )
+    stored = json.dumps([{k: str(v) for k, v in row.items()}], default=str)
     payload = await session.scalar(
         text("SELECT payload::text FROM jobs WHERE id = :id AND user_id = :u"),
         {"id": job_id, "u": user},

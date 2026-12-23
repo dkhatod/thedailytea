@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -35,8 +36,7 @@ CANCELLED = {"code": "cancelled", "category": "cancelled", "retryable": False}
 async def _job_row(session: AsyncSession, job_id: int) -> dict[str, object]:
     row = await session.execute(
         text(
-            "SELECT state, error, result, locked_by, locked_at, attempts"
-            " FROM jobs WHERE id = :id"
+            "SELECT state, error, result, locked_by, locked_at, attempts FROM jobs WHERE id = :id"
         ),
         {"id": job_id},
     )
@@ -85,9 +85,7 @@ async def test_cancel_running_job_fences_the_old_worker_finish(
     user = await make_user(session)
     profile = await paper_with_item(session, user)
     job_id = await _enqueue_pending(session, client, user, profile)
-    claimed = await claim_next(
-        session, user_id=user, worker="w1", now=datetime.now(UTC)
-    )
+    claimed = await claim_next(session, user_id=user, worker="w1", now=datetime.now(UTC))
     assert claimed is not None and claimed.id == job_id and claimed.attempt == 1
     await session.commit()
 
@@ -184,7 +182,7 @@ async def test_cancelling_while_compose_holds_uncommitted_edition_writes_nothing
     cancel_statuses: list[int] = []
     real = ComposeService.compose
 
-    async def compose_then_cancel(self: ComposeService, profile_id: uuid.UUID, **kwargs: object):
+    async def compose_then_cancel(self: ComposeService, profile_id: uuid.UUID, **kwargs: Any):
         edition = await real(self, profile_id, **kwargs)
         response = await client.post(f"/v1/jobs/{job_id}/cancel")
         cancel_statuses.append(response.status_code)
@@ -250,9 +248,7 @@ async def test_ingest_store_fence_requires_a_current_claim_and_rejects_a_cancell
         session, user_id=user, profile_id=user, state="running", worker="w1", attempts=1
     )
     pool = PoolRepository(session, user_id=user)
-    written = await store_batch(
-        pool, source, rows, fetched_at, fence=(running, "w1", 1)
-    )
+    written = await store_batch(pool, source, rows, fetched_at, fence=(running, "w1", 1))
     await session.commit()
     assert written == 1
 
@@ -303,7 +299,7 @@ async def test_ingest_store_holds_the_job_row_lock_so_cancellation_serializes(
                 {"id": job_id},
             )
             await other.commit()
-            return result.rowcount or 0
+            return int(getattr(result, "rowcount", 0) or 0)
 
     async with database.session_factory() as store:
         written = await store_batch(

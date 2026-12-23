@@ -22,7 +22,7 @@ class Weird(Exception):
     code = "not_a_safe code!"
 
 
-class Unknown:
+class Unknown(Exception):
     code = "some_unknown_worker_code"
 
 
@@ -41,32 +41,38 @@ def test_canonical_digest_is_a_golden_sha256_over_the_scope() -> None:
         '{"body":{"a":"caf\u00e9","b":2},"method":"POST",'
         f'"path":"/v1/profiles/{resource}/editions","resource_id":"{resource}","verb":"compose"}}'
     )
-    assert json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False) == dumped
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assert encoded == dumped
     expected = hashlib.sha256(dumped.encode("utf-8")).hexdigest()
-    assert request_digest(
-        method="POST",
-        path=f"/v1/profiles/{resource}/editions",
-        resource_id=resource,
-        verb="compose",
-        body={"a": "caf\u00e9", "b": 2},
-    ) == expected
+    assert (
+        request_digest(
+            method="POST",
+            path=f"/v1/profiles/{resource}/editions",
+            resource_id=resource,
+            verb="compose",
+            body={"a": "caf\u00e9", "b": 2},
+        )
+        == expected
+    )
 
 
 def test_digest_changes_with_any_scope_field() -> None:
     from app.core.job_digest import request_digest
 
     resource = uuid.uuid4()
-    base = dict(method="POST", path=f"/v1/profiles/{resource}/editions", resource_id=resource, verb="compose")
-    digest = request_digest(**base)
+    path = f"/v1/profiles/{resource}/editions"
+    digest = request_digest(method="POST", path=path, resource_id=resource, verb="compose")
     assert len(digest) == 64 and digest == digest.lower()
-    for change in (
-        {"method": "PUT"},
-        {"path": "/v1/other"},
-        {"resource_id": uuid.uuid4()},
-        {"verb": "ingest"},
-        {"body": {"x": 1}},
-    ):
-        assert request_digest(**{**base, **change}) != digest
+    others = (
+        request_digest(method="PUT", path=path, resource_id=resource, verb="compose"),
+        request_digest(method="POST", path="/v1/other", resource_id=resource, verb="compose"),
+        request_digest(method="POST", path=path, resource_id=uuid.uuid4(), verb="compose"),
+        request_digest(method="POST", path=path, resource_id=resource, verb="ingest"),
+        request_digest(
+            method="POST", path=path, resource_id=resource, verb="compose", body={"x": 1}
+        ),
+    )
+    assert all(other != digest for other in others)
 
 
 def test_compose_digest_is_the_canonical_compose_command() -> None:
@@ -103,8 +109,8 @@ def test_idempotency_key_validation(key: str, valid: bool) -> None:
 
 
 def test_job_error_codes_map_to_kernel_categories_and_retryable() -> None:
-    from app.core.job_error_contract import RETRYABLE_CATEGORIES, job_error
     from app.core.errors import JOB_ERROR_CATEGORIES
+    from app.core.job_error_contract import RETRYABLE_CATEGORIES, job_error
     from app.services.job_failures import error_payload, failure_error
 
     expected = {
@@ -117,7 +123,7 @@ def test_job_error_codes_map_to_kernel_categories_and_retryable() -> None:
         "attempts_exhausted": ("dependency", True),
         "cancelled": ("cancelled", False),
     }
-    assert RETRYABLE_CATEGORIES == frozenset({"rate_limit", "dependency", "unavailable"})
+    assert frozenset({"rate_limit", "dependency", "unavailable"}) == RETRYABLE_CATEGORIES
     for code, (category, retryable) in expected.items():
         assert category in JOB_ERROR_CATEGORIES
         payload = job_error(code)
@@ -169,10 +175,16 @@ def test_reason_sanitizer_keeps_only_structured_safe_reasons() -> None:
 def test_reason_params_allow_nested_lists_and_mappings_but_not_nan() -> None:
     from app.services.job_failures import error_payload
 
-    reason = {"kind": "composer", "code": "curated-failed", "params": {"stage": "compose", "n": [1, 2]}}
+    reason = {
+        "kind": "composer",
+        "code": "curated-failed",
+        "params": {"stage": "compose", "n": [1, 2]},
+    }
     payload = error_payload({"code": "curated-failed", "reason": reason})
+    assert payload is not None
     assert payload["reason"] == reason
     bad = error_payload(
         {"code": "curated-failed", "reason": {"kind": "k", "code": "c", "params": {"x": math.nan}}}
     )
+    assert bad is not None
     assert "reason" not in bad

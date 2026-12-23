@@ -21,7 +21,6 @@ interface Reader {
 	cookies: { get(name: string): string | undefined };
 }
 
-/** The typed `Job.error` the API returns: code, category, retryable, optional reason. */
 interface JobError {
 	code: string;
 	category: string;

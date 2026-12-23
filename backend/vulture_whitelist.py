@@ -255,3 +255,15 @@ OMITTED_SECRET_FIELDS = None
 _ = OMITTED_SECRET_FIELDS
 CURRENT_VERSION = None
 _ = CURRENT_VERSION
+
+# why: FastAPI route handlers registered by decorator · vulture
+get_job = None
+_ = get_job  # why: FastAPI route handler · vulture
+list_failed_paper_jobs = None
+_ = list_failed_paper_jobs  # why: FastAPI route handler · vulture
+
+# why: pydantic model serializer and typed Job.error wire fields · vulture
+_omit_absent_reason = None
+_ = _omit_absent_reason  # why: pydantic model serializer · vulture
+retryable = None
+_ = retryable  # why: JobError typed/model field serialized by API · vulture

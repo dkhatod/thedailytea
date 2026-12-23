@@ -9,8 +9,8 @@ service that turns an exception into it and reads a user's recent failed jobs.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from collections.abc import Mapping
+from datetime import datetime
 from typing import TypedDict
 
 from sqlalchemy import text
@@ -42,9 +42,7 @@ def failure_error(error: Exception) -> JobError:
     """The typed `Job.error` for a raised failure; never exception prose."""
     code = getattr(error, "code", None)
     reason = getattr(error, "reason", None)
-    return job_error(
-        code if isinstance(code, str) and code else COMPOSE_FAILED, reason=reason
-    )
+    return job_error(code if isinstance(code, str) and code else COMPOSE_FAILED, reason=reason)
 
 
 async def recent_failed_paper_jobs(

@@ -158,6 +158,7 @@ def test_exhibit_refusal_has_a_specific_safe_reason() -> None:
 def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
     """A 500-word lead title is words no page can print: the job records the refusal."""
     from app.services.job_failures import failure_error
+    from tests.compose_failures import CURATED_EXHIBIT_REASON
     from tests.test_curated_exhibit import STYLE, _plan, _story_facts
 
     plan = _plan("reading")
@@ -171,9 +172,5 @@ def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
         "code": "curated-failed",
         "category": "validation",
         "retryable": False,
-        "reason": {
-            "kind": "composer",
-            "code": "curated-failed",
-            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
-        },
+        "reason": CURATED_EXHIBIT_REASON,
     }

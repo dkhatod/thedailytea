@@ -71,14 +71,12 @@ async def submit_compose(
     if record is not None and record.expires_at > now:
         return await _replay(session, user_id=user_id, record=record, digest=digest)
     if record is not None:
-        await requests.delete(
-            verb=COMPOSE, resource_id=profile_id, idempotency_key=idempotency_key
-        )
+        await requests.delete(verb=COMPOSE, resource_id=profile_id, idempotency_key=idempotency_key)
     job_id, created = await enqueue_compose_row(
         session, user_id=user_id, profile_id=profile_id, slot="manual", now=now
     )
     status_code = 202 if created else 200
-    response = {"job_id": job_id}
+    response: dict[str, object] = {"job_id": job_id}
     inserted = await requests.insert_or_ignore(
         verb=COMPOSE,
         resource_id=profile_id,

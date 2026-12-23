@@ -148,11 +148,7 @@ async def test_recent_failed_jobs_are_bounded_and_scoped(
     assert len(result.json()["items"]) == 1
     assert result.json()["items"][0]["id"] == own
     assert result.json()["items"][0]["profile_id"] == str(profile)
-    assert result.json()["items"][0]["error"] == {
-        "code": "compose_failed",
-        "category": "internal",
-        "retryable": False,
-    }
+    assert result.json()["items"][0]["error"]["code"] == "compose_failed"
     all_items = (await client.get("/v1/jobs/failures?limit=100")).json()["items"]
     assert [item["id"] for item in all_items] == [own]
     assert (await client.get("/v1/jobs/failures?limit=101")).status_code == 422

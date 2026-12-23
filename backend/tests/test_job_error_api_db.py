@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, datetime
 
 import httpx
@@ -37,27 +36,35 @@ async def test_job_status_returns_the_typed_error_object_for_every_terminal_stat
     profile = await paper_with_item(session, user)
     await auth_cookie(client, session, user)
     cases = {
-        "failed": (error_json("curated-failed", reason=REASON), {
-            "code": "curated-failed",
-            "category": "validation",
-            "retryable": False,
-            "reason": REASON,
-        }),
-        "dead": (error_json("stale_running"), {
-            "code": "stale_running",
-            "category": "dependency",
-            "retryable": True,
-        }),
-        "cancelled": (error_json("cancelled"), {
-            "code": "cancelled",
-            "category": "cancelled",
-            "retryable": False,
-        }),
+        "failed": (
+            error_json("curated-failed", reason=REASON),
+            {
+                "code": "curated-failed",
+                "category": "validation",
+                "retryable": False,
+                "reason": REASON,
+            },
+        ),
+        "dead": (
+            error_json("stale_running"),
+            {
+                "code": "stale_running",
+                "category": "dependency",
+                "retryable": True,
+            },
+        ),
+        "cancelled": (
+            error_json("cancelled"),
+            {
+                "code": "cancelled",
+                "category": "cancelled",
+                "retryable": False,
+            },
+        ),
     }
+    job_id = 0
     for state, (stored, expected) in cases.items():
-        job_id = await insert_job(
-            session, user_id=user, profile_id=profile, state=state
-        )
+        job_id = await insert_job(session, user_id=user, profile_id=profile, state=state)
         await session.execute(
             text("UPDATE jobs SET error = CAST(:e AS jsonb) WHERE id = :id"),
             {"id": job_id, "e": stored},
@@ -82,9 +89,7 @@ async def test_failed_jobs_list_carries_the_typed_error_and_hides_unknown_codes(
     user = await make_user(session)
     profile = await paper_with_item(session, user)
     await auth_cookie(client, session, user)
-    page_limit = await insert_job(
-        session, user_id=user, profile_id=profile, state="failed"
-    )
+    page_limit = await insert_job(session, user_id=user, profile_id=profile, state="failed")
     await session.execute(
         text("UPDATE jobs SET error = CAST(:e AS jsonb) WHERE id = :id"),
         {"id": page_limit, "e": error_json("edition_page_limit")},
@@ -112,8 +117,7 @@ async def test_failed_jobs_list_carries_the_typed_error_and_hides_unknown_codes(
     assert "internal_secret" not in response.text
 
     filtered = await client.get(
-        f"/v1/jobs/failures?profile_id={profile}&unresolved=true"
-        "&error_code=edition_page_limit"
+        f"/v1/jobs/failures?profile_id={profile}&unresolved=true&error_code=edition_page_limit"
     )
     assert [item["id"] for item in filtered.json()["items"]] == [page_limit]
 
