@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import Database
-from app.services.jobs import COMPOSE, enqueue, enqueue_compose
+from app.services.jobs import COMPOSE, enqueue, enqueue_compose, error_json
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
 
@@ -61,8 +61,8 @@ async def _scheduled_job(
             payload={"trigger": "schedule", "slot": slot.isoformat()},
         )
         await s.execute(
-            text("UPDATE jobs SET state = :st, last_error = :e WHERE id = :id"),
-            {"st": state, "e": error, "id": job_id},
+            text("UPDATE jobs SET state = :st, error = CAST(:e AS jsonb) WHERE id = :id"),
+            {"st": state, "e": error_json(error), "id": job_id},
         )
         await s.commit()
     return job_id
@@ -234,8 +234,8 @@ async def test_a_manual_failure_is_not_a_scheduled_status(
             now=datetime.now(UTC) - timedelta(minutes=1),
         )
         await s.execute(
-            text("UPDATE jobs SET state = 'failed', last_error = 'compose_failed' WHERE id = :id"),
-            {"id": job_id},
+            text("UPDATE jobs SET state = 'failed', error = CAST(:e AS jsonb) WHERE id = :id"),
+            {"id": job_id, "e": error_json("compose_failed")},
         )
         await s.commit()
     assert (await _status(api, paper))["status"] is None
