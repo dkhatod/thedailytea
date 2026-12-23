@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1240,
-  "inline": 1615,
-  "total": 2855
+  "shared": 1241,
+  "inline": 1621,
+  "total": 2862
  },
  "concepts": [
   {
@@ -1444,7 +1444,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 241,
+   "consumers": 242,
    "lines": 207
   },
   {
@@ -1454,7 +1454,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 228,
+   "consumers": 229,
    "lines": 310
   },
   {
@@ -1474,7 +1474,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 217,
+   "consumers": 218,
    "lines": 32
   },
   {
@@ -1484,7 +1484,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 131,
+   "consumers": 132,
    "lines": 235
   },
   {
@@ -1494,7 +1494,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 111,
+   "consumers": 113,
    "lines": 77
   },
   {
@@ -1574,7 +1574,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 39,
+   "consumers": 40,
    "lines": 49
   },
   {
@@ -1678,6 +1678,16 @@
    "lines": 174
   },
   {
+   "name": "compose",
+   "kind": "function",
+   "path": "backend/app/curated/flow/book.py",
+   "symbol": "compose",
+   "area": "backend/curated",
+   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
+   "consumers": 26,
+   "lines": 276
+  },
+  {
    "name": "style_document",
    "kind": "function",
    "path": "backend/app/curated/styles/__init__.py",
@@ -1686,16 +1696,6 @@
    "purpose": "The named style as plain data, for a caller that breaks one field.",
    "consumers": 26,
    "lines": 8
-  },
-  {
-   "name": "compose",
-   "kind": "function",
-   "path": "backend/app/curated/flow/book.py",
-   "symbol": "compose",
-   "area": "backend/curated",
-   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 25,
-   "lines": 276
   },
   {
    "name": "FormDirection",
@@ -2708,6 +2708,16 @@
    "lines": 24
   },
   {
+   "name": "PrintedIds",
+   "kind": "class",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
+   "area": "backend/curated",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
+   "consumers": 6,
+   "lines": 42
+  },
+  {
    "name": "RoomSpec",
    "kind": "class",
    "path": "backend/app/curated/contracts/desk_records.py",
@@ -2966,16 +2976,6 @@
    "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
    "consumers": 5,
    "lines": 28
-  },
-  {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 5,
-   "lines": 53
   },
   {
    "name": "aspect_of",
@@ -10246,6 +10246,16 @@
    "purpose": "The blocks on this page that repeat, best first.",
    "consumers": 2,
    "lines": 87
+  },
+  {
+   "name": "item_rows",
+   "kind": "function",
+   "path": "backend/app/services/curated_record.py",
+   "symbol": "item_rows",
+   "area": "backend/services",
+   "purpose": "One placement-less row per printed item, so reads and the article reader work.",
+   "consumers": 2,
+   "lines": 37
   },
   {
    "name": "json_bytes",
