@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1287,
-  "inline": 1653,
-  "total": 2940
+  "shared": 1285,
+  "inline": 1651,
+  "total": 2936
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 177
   },
   {
@@ -68,6 +68,16 @@
    "lines": 288
   },
   {
+   "name": "to_sync_url",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "to_sync_url",
+   "area": "backend",
+   "purpose": "Return `url` with the sync psycopg driver explicit.",
+   "consumers": 8,
+   "lines": 6
+  },
+  {
    "name": "_run_compose",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -76,16 +86,6 @@
    "purpose": "",
    "consumers": 7,
    "lines": 149
-  },
-  {
-   "name": "to_sync_url",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "to_sync_url",
-   "area": "backend",
-   "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 7,
-   "lines": 6
   },
   {
    "name": "ConfigProfile",
@@ -554,7 +554,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 35,
+   "consumers": 34,
    "lines": 5
   },
   {
@@ -1348,16 +1348,6 @@
    "lines": 6
   },
   {
-   "name": "new_session_token",
-   "kind": "function",
-   "path": "backend/app/core/auth/tokens.py",
-   "symbol": "new_session_token",
-   "area": "backend/core",
-   "purpose": "Return `(raw_token, digest)`.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "new_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1508,16 +1498,6 @@
    "lines": 207
   },
   {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 234,
-   "lines": 9
-  },
-  {
    "name": "Style",
    "kind": "class",
    "path": "backend/app/curated/contracts/style.py",
@@ -1526,6 +1506,16 @@
    "purpose": "The top-level model of the style contract.",
    "consumers": 233,
    "lines": 310
+  },
+  {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 233,
+   "lines": 9
   },
   {
    "name": "Reason",
@@ -8754,7 +8744,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 33,
+   "consumers": 32,
    "lines": 7
   },
   {
@@ -8964,8 +8954,18 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 15,
+   "consumers": 14,
    "lines": 467
+  },
+  {
+   "name": "EditionPagePlanRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/page_plans.py",
+   "symbol": "EditionPagePlanRepo",
+   "area": "backend/repositories",
+   "purpose": "The page plans of one reader's curated editions.",
+   "consumers": 13,
+   "lines": 32
   },
   {
    "name": "rowcount",
@@ -8978,16 +8978,6 @@
    "lines": 10
   },
   {
-   "name": "EditionPagePlanRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/page_plans.py",
-   "symbol": "EditionPagePlanRepo",
-   "area": "backend/repositories",
-   "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 12,
-   "lines": 32
-  },
-  {
    "name": "EditionReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -8996,16 +8986,6 @@
    "purpose": "",
    "consumers": 11,
    "lines": 117
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 105
   },
   {
    "name": "PoolRepository",
@@ -9018,6 +8998,16 @@
    "lines": 203
   },
   {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 105
+  },
+  {
    "name": "Profile",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -9028,6 +9018,16 @@
    "lines": 7
   },
   {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 218
+  },
+  {
    "name": "DeskChoice",
    "kind": "class",
    "path": "backend/app/repositories/profile_desks.py",
@@ -9036,16 +9036,6 @@
    "purpose": "",
    "consumers": 5,
    "lines": 5
-  },
-  {
-   "name": "EditionWriteRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_writes.py",
-   "symbol": "EditionWriteRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 218
   },
   {
    "name": "Source",
@@ -9524,7 +9514,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 9,
+   "consumers": 8,
    "lines": 9
   },
   {
@@ -9568,6 +9558,16 @@
    "lines": 54
   },
   {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ManifestInvalid",
+   "area": "backend/services",
+   "purpose": "The manifest fails its v1 shape or digest contract.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "build_artifact_manifest",
    "kind": "function",
    "path": "backend/app/services/artifact_manifest.py",
@@ -9606,16 +9606,6 @@
    "purpose": "A value outside the I-JSON subset this contract can serialize.",
    "consumers": 5,
    "lines": 2
-  },
-  {
-   "name": "ManifestInvalid",
-   "kind": "class",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "ManifestInvalid",
-   "area": "backend/services",
-   "purpose": "The manifest fails its v1 shape or digest contract.",
-   "consumers": 5,
-   "lines": 19
   },
   {
    "name": "jcs_bytes",
@@ -10138,6 +10128,26 @@
    "lines": 43
   },
   {
+   "name": "wire_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "wire_artifacts",
+   "area": "backend/services",
+   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
+   "consumers": 3,
+   "lines": 13
+  },
+  {
+   "name": "write_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_publish.py",
+   "symbol": "write_edition",
+   "area": "backend/services",
+   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "consumers": 3,
+   "lines": 88
+  },
+  {
    "name": "ComposerBindingError",
    "kind": "class",
    "path": "backend/app/services/composer_record.py",
@@ -10196,16 +10206,6 @@
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 2,
    "lines": 9
-  },
-  {
-   "name": "InvalidCapabilityError",
-   "kind": "class",
-   "path": "backend/app/services/extension_catalog.py",
-   "symbol": "InvalidCapabilityError",
-   "area": "backend/services",
-   "purpose": "A capability declares a shape or permission its kind does not allow.",
-   "consumers": 2,
-   "lines": 10
   },
   {
    "name": "JobState",
@@ -10318,16 +10318,6 @@
    "lines": 29
   },
   {
-   "name": "UnsupportedCapabilityError",
-   "kind": "class",
-   "path": "backend/app/services/extension_catalog.py",
-   "symbol": "UnsupportedCapabilityError",
-   "area": "backend/services",
-   "purpose": "A package names a capability kind or contract this app does not implement.",
-   "consumers": 2,
-   "lines": 10
-  },
-  {
    "name": "_left_out",
    "kind": "function",
    "path": "backend/app/services/curated_facts.py",
@@ -10396,6 +10386,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 44
+  },
+  {
+   "name": "check_edition_binding",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "check_edition_binding",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "check_manifest",
@@ -10635,7 +10635,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 58
+   "lines": 61
   },
   {
    "name": "owed_lead",
@@ -10905,7 +10905,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 41
+   "lines": 42
   },
   {
    "name": "verify_wire_bytes",
@@ -10928,16 +10928,6 @@
    "lines": 39
   },
   {
-   "name": "wire_artifacts",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "wire_artifacts",
-   "area": "backend/services",
-   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "with_stored_facts",
    "kind": "function",
    "path": "backend/app/services/picture_facts_resolve.py",
@@ -10956,16 +10946,6 @@
    "purpose": "Whether a worker has beaten recently at the captured instant.",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "write_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_publish.py",
-   "symbol": "write_edition",
-   "area": "backend/services",
-   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
-   "consumers": 2,
-   "lines": 88
   },
   {
    "name": "AtlasChart",
@@ -11598,6 +11578,26 @@
    "lines": 10
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 84
+  },
+  {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 68
+  },
+  {
    "name": "Escalated",
    "kind": "class",
    "path": "scripts/verdict_answer.py",
@@ -11656,16 +11656,6 @@
    "purpose": "A timestamp as UTC, from an ISO string, an epoch number or a datetime.",
    "consumers": 2,
    "lines": 22
-  },
-  {
-   "name": "backup_database",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "backup_database",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 84
   },
   {
    "name": "corpus_present",
@@ -11818,16 +11808,6 @@
    "lines": 33
   },
   {
-   "name": "restore_drill",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "restore_drill",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 68
-  },
-  {
    "name": "suite_workers",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -11884,8 +11864,28 @@
    "symbol": "BackupAsset",
    "area": "scripts/backup",
    "purpose": "",
-   "consumers": 3,
+   "consumers": 4,
    "lines": 7
+  },
+  {
+   "name": "EditionReopenFailed",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "EditionReopenFailed",
+   "area": "scripts/backup",
+   "purpose": "A restored owned edition could not be reopened from its stored artifacts.",
+   "consumers": 4,
+   "lines": 2
+  },
+  {
+   "name": "file_sha256",
+   "kind": "function",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "file_sha256",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 6
   },
   {
    "name": "AssetChecksumMismatch",
@@ -11928,16 +11928,6 @@
    "lines": 2
   },
   {
-   "name": "EditionReopenFailed",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "EditionReopenFailed",
-   "area": "scripts/backup",
-   "purpose": "A restored owned edition could not be reopened from its stored artifacts.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
    "name": "ManifestInvalid",
    "kind": "class",
    "path": "scripts/backup/manifest.py",
@@ -11946,16 +11936,6 @@
    "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
    "consumers": 2,
    "lines": 2
-  },
-  {
-   "name": "file_sha256",
-   "kind": "function",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "file_sha256",
-   "area": "scripts/backup",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 6
   },
   {
    "name": "slow",
