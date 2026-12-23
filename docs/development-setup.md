@@ -69,7 +69,7 @@ docker compose --profile migrate run --rm migrate
 docker compose --profile app up -d
 ```
 
-The app profile never starts `migrate`; its API health check is `/readyz` (database plus migration head), and web and worker wait for it, so starting without migrations fails closed. Cloud/remote databases are probed but never migrated implicitly; run `scripts/migrate.py` with the intended URL explicitly. A local development database can be wiped and rebuilt through `scripts/reset_dev_db.py`; it refuses non-development, test, production, non-local or unconfirmed targets and requires a non-empty backup file before `--apply`.
+The app profile never starts `migrate`; its API health check is `/readyz` (database plus migration head), and web and worker wait for it, so starting without migrations fails closed. Cloud/remote databases are probed but never migrated implicitly; run `scripts/migrate.py` with the intended URL explicitly. A local development database can be wiped and rebuilt through `scripts/reset_dev_db.py`; it refuses non-development, test, production, non-local or unconfirmed targets and requires a verified backup manifest before `--apply`.
 
 For local E2E tests, install Playwright browsers:
 

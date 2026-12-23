@@ -770,10 +770,13 @@
       "lines": 650,
       "callers": {
         "make": [],
-        "scripts": [],
+        "scripts": [
+          "scripts/reset_dev_db.py"
+        ],
         "tests": [
           "backend/tests/test_db_backup.py",
-          "backend/tests/test_db_backup_pg.py"
+          "backend/tests/test_db_backup_pg.py",
+          "backend/tests/test_reset_dev_db.py"
         ],
         "docs": [
           "docs/development-databases.md"
@@ -784,7 +787,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from backend/tests/test_db_backup_pg.py"
+        "via": "import from backend/tests/test_reset_dev_db.py"
       }
     },
     "defect_replay": {
@@ -3381,7 +3384,7 @@
     "reset_dev_db": {
       "role": "probe",
       "owner": "product",
-      "lines": 152,
+      "lines": 143,
       "callers": {
         "make": [],
         "scripts": [],

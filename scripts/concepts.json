@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1251,
-  "inline": 1629,
-  "total": 2880
+  "shared": 1255,
+  "inline": 1627,
+  "total": 2882
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 177
   },
   {
@@ -68,6 +68,16 @@
    "lines": 288
   },
   {
+   "name": "to_sync_url",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "to_sync_url",
+   "area": "backend",
+   "purpose": "Return `url` with the sync psycopg driver explicit.",
+   "consumers": 8,
+   "lines": 6
+  },
+  {
    "name": "_run_compose",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -76,16 +86,6 @@
    "purpose": "",
    "consumers": 7,
    "lines": 149
-  },
-  {
-   "name": "to_sync_url",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "to_sync_url",
-   "area": "backend",
-   "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 7,
-   "lines": 6
   },
   {
    "name": "ConfigProfile",
@@ -128,6 +128,26 @@
    "lines": 24
   },
   {
+   "name": "parse_database_url",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "parse_database_url",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 16
+  },
+  {
+   "name": "preflight_reset_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "preflight_reset_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 45
+  },
+  {
    "name": "ConfigRefused",
    "kind": "class",
    "path": "backend/app/config_profiles.py",
@@ -136,6 +156,16 @@
    "purpose": "A boot-time configuration refusal that never echoes a secret value.",
    "consumers": 3,
    "lines": 6
+  },
+  {
+   "name": "ResetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "ResetRefused",
+   "area": "backend",
+   "purpose": "A destructive development reset was refused before touching anything.",
+   "consumers": 3,
+   "lines": 2
   },
   {
    "name": "_JsonFormatter",
@@ -158,16 +188,6 @@
    "lines": 12
   },
   {
-   "name": "parse_database_url",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "parse_database_url",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 16
-  },
-  {
    "name": "parse_kinds",
    "kind": "function",
    "path": "backend/app/telemetry_kinds.py",
@@ -176,16 +196,6 @@
    "purpose": "The kinds a comma-separated setting names; empty means every known kind.",
    "consumers": 3,
    "lines": 18
-  },
-  {
-   "name": "preflight_reset_target",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "preflight_reset_target",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 45
   },
   {
    "name": "profile_default",
@@ -218,6 +228,26 @@
    "lines": 13
   },
   {
+   "name": "same_database",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "same_database",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
+   "name": "validate_reset_target",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "validate_reset_target",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 45
+  },
+  {
    "name": "JobTelemetry",
    "kind": "class",
    "path": "backend/app/worker_telemetry.py",
@@ -228,14 +258,14 @@
    "lines": 27
   },
   {
-   "name": "ResetRefused",
+   "name": "ResetPreflight",
    "kind": "class",
    "path": "backend/app/db_targets.py",
-   "symbol": "ResetRefused",
+   "symbol": "ResetPreflight",
    "area": "backend",
-   "purpose": "A destructive development reset was refused before touching anything.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 2
+   "lines": 3
   },
   {
    "name": "SignupMode",
@@ -418,16 +448,6 @@
    "lines": 26
   },
   {
-   "name": "same_database",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "same_database",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "setup_logging",
    "kind": "function",
    "path": "backend/app/main.py",
@@ -446,16 +466,6 @@
    "purpose": "The recorder for this worker process, or None when off/unavailable.",
    "consumers": 2,
    "lines": 17
-  },
-  {
-   "name": "validate_reset_target",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "validate_reset_target",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 41
   },
   {
    "name": "get_session",
@@ -11338,6 +11348,16 @@
    "lines": 10
   },
   {
+   "name": "BackupManifest",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "BackupManifest",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 87
+  },
+  {
    "name": "Escalated",
    "kind": "class",
    "path": "scripts/verdict_answer.py",
@@ -11386,6 +11406,16 @@
    "purpose": "A fact, its cells, and the one place its rules live.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "ToolResult",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "ToolResult",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "as_utc",
@@ -11566,6 +11596,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 50
+  },
+  {
+   "name": "secrets_key_fingerprint",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "secrets_key_fingerprint",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "suite_workers",

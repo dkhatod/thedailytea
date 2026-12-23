@@ -8,6 +8,7 @@ runner can share the same refusals without printing a URL password.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -72,6 +73,9 @@ class DatabaseIdentity:
         if not isinstance(port, int) or isinstance(port, bool):
             raise ValueError("manifest database port must be an integer")
         return cls(host=str(host), port=port, database=str(database), role=str(role))
+
+
+BackupVerifier = Callable[[Path, DatabaseIdentity], None]
 
 
 @dataclass(frozen=True)
@@ -238,6 +242,7 @@ def validate_reset_target(
     confirm_database: str,
     backup_file: Path | None = None,
     apply: bool = False,
+    backup_verifier: BackupVerifier | None = None,
     test_database_url: str | None = None,
 ) -> ResetTarget:
     env = _environment_name(environment)
@@ -262,9 +267,12 @@ def validate_reset_target(
         raise ResetRefused("pass --confirm-database with the exact development database name")
     if apply:
         if backup_file is None:
-            raise ResetRefused("--backup-file is required before an applied reset")
+            raise ResetRefused("a backup manifest is required before an applied reset")
         if not backup_file.is_file() or backup_file.stat().st_size == 0:
-            raise ResetRefused("backup file must exist and be non-empty")
+            raise ResetRefused("backup manifest must exist and be non-empty")
+        if backup_verifier is None:
+            raise ResetRefused("applied reset requires a verified backup manifest")
+        backup_verifier(backup_file, app_identity)
     return ResetTarget(
         identity=app_identity,
         database_url=database_url,

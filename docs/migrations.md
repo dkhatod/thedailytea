@@ -18,7 +18,7 @@ docker compose --profile migrate run --rm migrate
 docker compose --profile app up -d
 ```
 
-Migrations use `DATABASE_DIRECT_URL` (default `DATABASE_URL`) and take a session advisory lock, so use a direct or session-mode connection, never a transaction-mode pooler (see [deployment](../README.md#self-host-with-docker), [development databases](development-databases.md)). The app profile never starts `migrate`; `/readyz` checks database plus migration head and web/worker wait for it. Cloud/remote databases are probed, never migrated implicitly. A local development database can be wiped and rebuilt through `scripts/reset_dev_db.py`; it refuses non-development, test, production, non-local or unconfirmed targets and requires a non-empty backup file before `--apply`.
+Migrations use `DATABASE_DIRECT_URL` (default `DATABASE_URL`) and take a session advisory lock, so use a direct or session-mode connection, never a transaction-mode pooler (see [deployment](../README.md#self-host-with-docker), [development databases](development-databases.md)). The app profile never starts `migrate`; `/readyz` checks database plus migration head and web/worker wait for it. Cloud/remote databases are probed, never migrated implicitly. A local development database can be wiped and rebuilt through `scripts/reset_dev_db.py`; it refuses non-development, test, production, non-local or unconfirmed targets and requires a verified backup manifest before `--apply`.
 3. Regenerate the catalog against a database migrated to head:
 
 ```bash

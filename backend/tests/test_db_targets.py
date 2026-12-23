@@ -159,6 +159,11 @@ def test_reset_target_accepts_exact_confirmed_local_dev_target(tmp_path: Path) -
         confirm_database="dailytea",
     )
     assert target.identity.database == "dailytea"
+    seen: list[tuple[Path, DatabaseIdentity]] = []
+
+    def verify(path: Path, identity: DatabaseIdentity) -> None:
+        seen.append((path, identity))
+
     applied = validate_reset_target(
         environment="development",
         database_url=DEV_URL,
@@ -166,8 +171,10 @@ def test_reset_target_accepts_exact_confirmed_local_dev_target(tmp_path: Path) -
         confirm_database="dailytea",
         backup_file=backup,
         apply=True,
+        backup_verifier=verify,
     )
     assert applied.backup_file == backup
+    assert seen == [(backup, target.identity)]
 
 
 @pytest.mark.parametrize(
@@ -223,7 +230,7 @@ def test_reset_refuses_empty_ambiguous_test_prod_shared_or_wrong_confirmation(
     assert "s3cret-pw" not in str(caught.value)
 
 
-def test_applied_reset_requires_existing_non_empty_backup(tmp_path: Path) -> None:
+def test_applied_reset_requires_existing_non_empty_verified_backup(tmp_path: Path) -> None:
     base: dict[str, Any] = {
         "environment": "development",
         "database_url": DEV_URL,
@@ -231,15 +238,31 @@ def test_applied_reset_requires_existing_non_empty_backup(tmp_path: Path) -> Non
         "confirm_database": "dailytea",
         "apply": True,
     }
+    calls: list[tuple[Path, DatabaseIdentity]] = []
+
+    def verify(path: Path, identity: DatabaseIdentity) -> None:
+        calls.append((path, identity))
+
     with pytest.raises(ResetRefused):
-        validate_reset_target(**base)
+        validate_reset_target(**base, backup_verifier=verify)
     missing = tmp_path / "missing.dump"
     with pytest.raises(ResetRefused):
-        validate_reset_target(**base, backup_file=missing)
+        validate_reset_target(**base, backup_file=missing, backup_verifier=verify)
     empty = tmp_path / "empty.dump"
     empty.write_bytes(b"")
     with pytest.raises(ResetRefused):
-        validate_reset_target(**base, backup_file=empty)
+        validate_reset_target(**base, backup_file=empty, backup_verifier=verify)
+    assert calls == []
+    backup = tmp_path / "backup.dump"
+    backup.write_bytes(b"PGDMP")
+    with pytest.raises(ResetRefused):
+        validate_reset_target(**base, backup_file=backup)
+
+    def refuse(path: Path, identity: DatabaseIdentity) -> None:
+        raise ResetRefused("backup verification refused")
+
+    with pytest.raises(ResetRefused):
+        validate_reset_target(**base, backup_file=backup, backup_verifier=refuse)
 
 
 class FakeResult:
