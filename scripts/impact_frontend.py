@@ -42,8 +42,10 @@ for entry in (str(ROOT / "harness" / "bin"), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after the root
+from tools.test_visibility import obligations  # noqa: E402
+from tools.test_visibility.selection import Selection  # noqa: E402
 
-from scripts.impact import MAX_LIST, Selection, _git  # noqa: E402
+from scripts.impact import MAX_LIST, _git  # noqa: E402
 
 #: Suffixes that are frontend code the selection can reason about.
 _SOURCE_SUFFIXES = (".ts", ".js", ".mjs", ".svelte")
@@ -158,24 +160,36 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
         removed=tuple(removed),
         runner="frontend",
     )
+    manifest = obligations.load(root)
+    evaluation = obligations.evaluate_changed(manifest, root, base)
     if not touched and not removed:
-        return selection
+        return obligations.apply(selection, evaluation, "frontend")
     if removed:
-        return replace(
-            selection,
-            fallback=(
-                f"frontend deletion: {', '.join(removed[:MAX_LIST])} is gone and the relation"
-                " cannot say what still runs it"
+        return obligations.apply(
+            replace(
+                selection,
+                fallback=(
+                    f"frontend deletion: {', '.join(removed[:MAX_LIST])} is gone and the relation"
+                    " cannot say what still runs it"
+                ),
             ),
+            evaluation,
+            "frontend",
+            merge=False,
         )
     config = [path for path in touched if _is_config(path)]
     if config:
-        return replace(
-            selection,
-            fallback=(
-                f"frontend config: {', '.join(config[:MAX_LIST])} changes how every frontend"
-                " test runs"
+        return obligations.apply(
+            replace(
+                selection,
+                fallback=(
+                    f"frontend config: {', '.join(config[:MAX_LIST])} changes how every frontend"
+                    " test runs"
+                ),
             ),
+            evaluation,
+            "frontend",
+            merge=False,
         )
     seeds = tuple(sorted(path for path in touched if _is_test(path)))
     source = [path for path in touched if not _is_test(path)]
@@ -189,12 +203,17 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     if source:
         vitest_tests, error = vitest(root, base)
         if error:
-            return replace(
-                selection,
-                fallback=(
-                    f"vitest relation unavailable ({error}), so nothing can say which frontend"
-                    " tests reach the change"
+            return obligations.apply(
+                replace(
+                    selection,
+                    fallback=(
+                        f"vitest relation unavailable ({error}), so nothing can say which frontend"
+                        " tests reach the change"
+                    ),
                 ),
+                evaluation,
+                "frontend",
+                merge=False,
             )
     # The blind set is checked before anything is returned, exactly as the python ladder does: one
     # attributed file and one file nothing reaches is not attributable, and returning the half that
@@ -207,12 +226,17 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
         and not (path.startswith("frontend/src/routes/") and _route_dir(path) in covered_dirs)
     ]
     if unplaced:
-        return replace(
-            selection,
-            fallback=(
-                f"no frontend test reaches {', '.join(unplaced[:MAX_LIST])} through vitest or a"
-                " colocated route e2e"
+        return obligations.apply(
+            replace(
+                selection,
+                fallback=(
+                    f"no frontend test reaches {', '.join(unplaced[:MAX_LIST])} through vitest or a"
+                    " colocated route e2e"
+                ),
             ),
+            evaluation,
+            "frontend",
+            merge=False,
         )
     tests = tuple(sorted(set(seeds) | set(colocated) | set(vitest_tests)))
     clauses: list[str] = []
@@ -223,11 +247,20 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     if seeds:
         clauses.append(f"changed test file(s) run themselves ({len(seeds)})")
     if not tests:
-        return replace(
-            selection,
-            fallback=(
-                f"no frontend test reaches {', '.join(source[:MAX_LIST])} — an empty frontend"
-                " selection is not a pass"
+        return obligations.apply(
+            replace(
+                selection,
+                fallback=(
+                    f"no frontend test reaches {', '.join(source[:MAX_LIST])} — an empty frontend"
+                    " selection is not a pass"
+                ),
             ),
+            evaluation,
+            "frontend",
+            merge=False,
         )
-    return replace(selection, tests=tests, rule=" + ".join(clauses) or "frontend")
+    return obligations.apply(
+        replace(selection, tests=tests, rule=" + ".join(clauses) or "frontend"),
+        evaluation,
+        "frontend",
+    )

@@ -238,6 +238,40 @@ def test_lock_retries_stop_sleeping_after_the_final_attempt(
     assert sum(sleeps) == pytest.approx(4.2), sum(sleeps)
 
 
+def test_obligation_witness_reasons_and_matched_paths_land_in_selection_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools.test_visibility import obligations
+
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    entry = obligations.Entry(
+        id="docs-static",
+        lane="docs-static",
+        claim="Docs keep their guard witnesses.",
+        applies_to=("docs/**",),
+        tests=("scripts/tests/test_mod.py",),
+        checks=(),
+        owner="scripts/check_doc_citations.py",
+        why="Docs need their citation guards.",
+    )
+    evaluation = obligations.evaluate(obligations.Manifest((entry,)), ["docs/a.md"])
+    selection = obligations.apply(_selection(), evaluation, "pytest")
+    run_id = verify_selection.record(
+        selection, tmp_path / "missing.json", mode="verify-changed:selected", root=REPO
+    )
+    rows = _rows(
+        "SELECT selected_nodeids, reasons, changed_files FROM selection_runs WHERE run_id = ?",
+        [run_id],
+    )
+    assert rows == [
+        (
+            ["scripts/tests/test_mod.py"],
+            ["imports; obligation:docs-static"],
+            ["docs/a.md", "scripts/mod.py"],
+        )
+    ]
+
+
 def test_escape_scoring_joins_the_truth_run_at_the_selections_sha_not_a_later_commit(
     tmp_path: Path,
 ) -> None:
