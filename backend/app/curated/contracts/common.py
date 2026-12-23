@@ -19,7 +19,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 #: to a model's shape raises it and touches the ADR.
 SCHEMA_VERSION = "14"
 
-type SchemaVersion = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
+type SchemaVersion = Literal[
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"
+]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]
