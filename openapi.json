@@ -6521,6 +6521,98 @@
         }
       }
     },
+    "/v1/extensions": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Get Extensions",
+        "description": "One catalog of extension packages and their capabilities, scoped to this user.",
+        "operationId": "get_extensions_v1_extensions_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionPackage"
+                  },
+                  "title": "Response Get Extensions V1 Extensions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recipes": {
       "get": {
         "tags": [
@@ -12375,6 +12467,162 @@
           "failures"
         ],
         "title": "EditionVerifyResponse"
+      },
+      "ExtensionCapability": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "style"
+            ],
+            "title": "Kind"
+          },
+          "contract": {
+            "type": "string",
+            "title": "Contract"
+          },
+          "entry": {
+            "type": "string",
+            "title": "Entry"
+          },
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "permissions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "network",
+                "secrets",
+                "layout"
+              ]
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "trust_tier": {
+            "type": "string",
+            "enum": [
+              "operator_code",
+              "data_only"
+            ],
+            "title": "Trust Tier"
+          },
+          "install_policy": {
+            "type": "string",
+            "enum": [
+              "operator_only",
+              "user_safe"
+            ],
+            "title": "Install Policy"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ],
+            "title": "Status",
+            "default": "enabled"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Used By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "contract",
+          "entry",
+          "trust_tier",
+          "install_policy"
+        ],
+        "title": "ExtensionCapability"
+      },
+      "ExtensionPackage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "compatibility": {
+            "type": "string",
+            "title": "Compatibility"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/ExtensionCapability"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Capabilities"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "owner",
+          "license",
+          "compatibility",
+          "capabilities"
+        ],
+        "title": "ExtensionPackage"
       },
       "FacetArt": {
         "properties": {

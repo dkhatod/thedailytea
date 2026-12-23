@@ -15,6 +15,7 @@ Derived values carry their version: `item_versions` has `canonical_url_version` 
 |---|---|---|
 | Retention registry | `backend/app/core/retention.py` `RETENTION_REGISTRY` (enforced against the baseline migration and live catalog by tests) | A new kept table registers its pin or is refused; retention is policy only, no job runs. |
 | Module import boundaries | `pyproject.toml` `[tool.importlinter]` contracts | A new module brings its own routes, services, repositories and job kinds registered at startup, and talks to the rest through IDs and jobs. |
+| Extension packages | `backend/app/services/extension_catalog.py` and `GET /v1/extensions`; one package/capability read model for sources and looks ([extensions](extensions.md)) | A new capability kind needs its contract owner, permissions, trust tier and a second-consumer proof before it enters the catalog; install/disable persistence is an owner-gated schema/API change. |
 | Source behaviour | `backend/app/curated/facts/adapters/` declares `Capabilities` | A channel/grouping/row behaviour is a flag in the adapter, never a source name in an engine file. |
 | New item kinds | Open item envelope (`type`, `schema_version`, `payload`); types in `plugins/*/plugin.toml` | Add a type/schema version; unknown types render through the generic fallback. An event carries `payload.starts_at` (`app.core.itemtime`). |
 | Source settings | JSON Schema in `config.schema.json`; `data_class` and `timeout_s` manifest fields | New settings and write-only secrets are schema rows, not code. |
