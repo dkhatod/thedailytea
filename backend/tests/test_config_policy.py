@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from app.config import MIN_SECRETS_KEY_BYTES, SecretsKeyTooShort, Settings
-from app.config_profiles import ConfigProfile, ConfigRefused
+from app.config_profiles import ConfigProfile, ConfigRefused, profile_default
 
 VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
 LOCAL_URL = "postgresql://user:pw@localhost:5432/dailytea"
@@ -68,6 +69,70 @@ def test_local_telemetry_env_name_sets_the_master_switch(
     monkeypatch.setenv("SECRETS_KEY", VALID_KEY)
     monkeypatch.setenv("TDT_LOCAL_TELEMETRY", "false")
     assert Settings(_env_file=None).telemetry is False
+
+
+@pytest.mark.parametrize(
+    ("name", "token", "expected"),
+    [
+        (name, token, expected)
+        for name in ("TDT_LOCAL_TELEMETRY", "TDT_TELEMETRY")
+        for expected, tokens in (
+            (True, ("true", "True", "TRUE", "1", "on", "ON", "yes", "t", "y")),
+            (False, ("false", "False", "FALSE", "0", "off", "OFF", "no", "f", "n")),
+        )
+        for token in tokens
+    ],
+)
+def test_local_telemetry_switch_accepts_the_shared_truth_table(
+    monkeypatch: pytest.MonkeyPatch, name: str, token: str, expected: bool
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", LOCAL_URL)
+    monkeypatch.setenv("SECRETS_KEY", VALID_KEY)
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("TDT_LOCAL_TELEMETRY", raising=False)
+    monkeypatch.delenv("TDT_TELEMETRY", raising=False)
+    monkeypatch.setenv(name, token)
+    assert Settings(_env_file=None).telemetry is expected
+
+
+def _web_telemetry_source() -> str:
+    repo_root = Path(__file__).resolve().parents[2]
+    return (repo_root / "frontend/src/lib/server/webTelemetry.ts").read_text(encoding="utf-8")
+
+
+def _ts_tokens(source: str, name: str) -> set[str]:
+    match = re.search(rf"{name}\s*=\s*\[([^\]]*)\]", source)
+    assert match is not None, f"{name} table missing from webTelemetry.ts"
+    return set(re.findall(r"['\"]([^'\"]+)['\"]", match.group(1)))
+
+
+def test_web_telemetry_truth_table_matches_pydantic_and_backend_profiles() -> None:
+    source = _web_telemetry_source()
+    adapter = TypeAdapter(bool)
+
+    def parsed(token: str) -> bool | None:
+        try:
+            return adapter.validate_python(token)
+        except ValidationError:
+            return None
+
+    candidates = ("true", "false", "1", "0", "yes", "no", "on", "off", "t", "f", "y", "n", "")
+    assert _ts_tokens(source, "TELEMETRY_TRUE_TOKENS") == {
+        token for token in candidates if parsed(token) is True
+    }
+    assert _ts_tokens(source, "TELEMETRY_FALSE_TOKENS") == {
+        token for token in candidates if parsed(token) is False
+    }
+
+    block = re.search(r"TELEMETRY_PROFILE_DEFAULTS[^=]*=\s*\{([^}]*)\}", source)
+    assert block is not None, "TELEMETRY_PROFILE_DEFAULTS table missing from webTelemetry.ts"
+    web_defaults = {
+        profile: value == "true"
+        for profile, value in re.findall(r"(\w+):\s*(true|false)", block.group(1))
+    }
+    assert web_defaults == {
+        profile.value: profile_default("telemetry", profile) for profile in ConfigProfile
+    }
 
 
 def test_telemetry_true_with_blank_directory_is_refused_in_production() -> None:

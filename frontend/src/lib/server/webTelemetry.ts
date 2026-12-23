@@ -17,10 +17,28 @@ export type WebSpan = {
 
 const UNMATCHED_ROUTE = '/{unmatched}';
 
+export const TELEMETRY_TRUE_TOKENS = ['1', 'true', 't', 'yes', 'y', 'on'];
+export const TELEMETRY_FALSE_TOKENS = ['0', 'false', 'f', 'no', 'n', 'off'];
+export const TELEMETRY_PROFILE_DEFAULTS: Record<string, boolean> = {
+	development: true,
+	test: true,
+	production: false
+};
+
+function telemetryEnabled(): boolean {
+	const raw = process.env.TDT_LOCAL_TELEMETRY ?? process.env.TDT_TELEMETRY;
+	if (raw !== undefined) {
+		const token = raw.toLowerCase();
+		if (TELEMETRY_TRUE_TOKENS.includes(token)) return true;
+		if (TELEMETRY_FALSE_TOKENS.includes(token)) return false;
+	}
+	const profile = process.env.ENVIRONMENT ?? 'development';
+	return TELEMETRY_PROFILE_DEFAULTS[profile] === true;
+}
+
 /** The telemetry directory, or empty when the master switch is off. */
 function telemetryDir(): string {
-	const local = process.env.TDT_LOCAL_TELEMETRY ?? process.env.TDT_TELEMETRY;
-	if (local === 'false') return '';
+	if (!telemetryEnabled()) return '';
 	const configured = process.env.TDT_TELEMETRY_DIR;
 	if (configured !== undefined) return configured.trim();
 	// dev and adapter-node both run with cwd=frontend; the repo root is one level up.
