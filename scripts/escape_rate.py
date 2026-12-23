@@ -42,10 +42,10 @@ ROOT = SCRIPTS.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     lake as lake_mod,
 )
-from harness.bin.tdt_test_visibility.impact_numbers import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.impact_numbers import (  # noqa: E402  # pyrefly: ignore[missing-import]
     ESCAPE_SCAN_LIMIT,
     escape_line,
     escape_scores,

@@ -48,7 +48,7 @@ def test_opening_operation_declares_its_real_error_and_conditional_contract() ->
     spec = _spec()
     operation = _operation()
     responses = operation["responses"]
-    assert set(responses) == {"200", "304", "401", "404", "422"}
+    assert set(responses) == {"200", "304", "401", "404", "422", "default"}
     assert "content" not in responses["304"]
     assert set(responses["304"]["headers"]) >= {"ETag", "Cache-Control", "Vary"}
     for status in ("401", "404", "422"):
@@ -57,10 +57,24 @@ def test_opening_operation_declares_its_real_error_and_conditional_contract() ->
         assert content["application/problem+json"]["schema"] == {
             "$ref": "#/components/schemas/Problem"
         }
+    default = responses["default"]
+    assert set(default["content"]) == {"application/problem+json"}
+    assert default["content"]["application/problem+json"]["schema"] == {
+        "$ref": "#/components/schemas/Problem"
+    }
     problem = spec["components"]["schemas"]["Problem"]
-    assert set(problem["required"]) == {"type", "title", "status", "code", "detail"}
+    assert set(problem["required"]) == {
+        "type",
+        "title",
+        "status",
+        "code",
+        "category",
+        "detail",
+        "request_id",
+        "retryable",
+    }
     field_error = spec["components"]["schemas"]["ProblemFieldError"]
-    assert set(field_error["required"]) == {"field", "code"}
+    assert set(field_error["required"]) == {"field", "code", "pointer"}
     assert "errors" in problem["properties"]
 
 

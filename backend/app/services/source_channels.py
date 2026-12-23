@@ -65,16 +65,16 @@ def normalize_channels(names: list[str]) -> list[str]:
         if "\x00" in clean:
             raise ChannelError("invalid_channel", "a channel name cannot contain a NUL byte")
         if len(clean) > CHANNEL_MAX:
-            raise ChannelError("invalid_channel", f"a channel name is at most {CHANNEL_MAX}")
+            raise ChannelError("invalid_channel", "a channel name is too long")
         key = clean.casefold()
         if key in RESERVED_TAGS:
-            raise ChannelError("reserved_channel", f"`{clean}` is set by the paper")
+            raise ChannelError("reserved_channel", "a channel name is reserved by the paper")
         if key in seen:
             continue
         seen.add(key)
         out.append(clean)
     if len(out) > CHANNELS_MAX:
-        raise ChannelError("too_many_channels", f"a source has at most {CHANNELS_MAX} channels")
+        raise ChannelError("too_many_channels", "too many channels")
     return out
 
 

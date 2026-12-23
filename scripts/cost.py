@@ -362,7 +362,7 @@ def lake_history(path: Path) -> tuple[dict[str, Lake], str]:
 
     Opened read-only and directly. Not `observe sql`: that renders prose and appends a
     `report_usage` row per call, so a tool lanes run repeatedly would pollute the prune
-    queue it reports on. Not `tdt_test_visibility.lake` either: another lane is moving that
+    queue it reports on. Not `tools.test_visibility.lake` either: another lane is moving that
     package tonight, and an import is a landmine for the evening.
     """
     if not path.is_file():
