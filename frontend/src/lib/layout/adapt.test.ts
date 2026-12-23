@@ -68,6 +68,37 @@ describe('toEdition', () => {
 		expect(edition.items).toHaveLength(2);
 	});
 
+	it('reads the frozen frame selection declaration from frozen_layout', () => {
+		const detail = {
+			...DETAIL,
+			frozen_layout: {
+				...DETAIL.frozen_layout,
+				frames: [
+					{ frame_id: 'a4', width_px: 794, height_px: 1123, min_width_px: 700 },
+					{ frame_id: 'phone', width_px: 390, height_px: 844, min_width_px: 0 }
+				]
+			}
+		};
+		expect(toEdition(detail).frames).toEqual([
+			{ frameId: 'a4', minWidthPx: 700 },
+			{ frameId: 'phone', minWidthPx: 0 }
+		]);
+	});
+
+	it('leaves an invalid frame declaration unavailable', () => {
+		const detail = {
+			...DETAIL,
+			frozen_layout: {
+				...DETAIL.frozen_layout,
+				frames: [
+					{ frame_id: 'a4', min_width_px: 700 },
+					{ frame_id: 'phone', min_width_px: 700 }
+				]
+			}
+		};
+		expect(toEdition(detail).frames).toBeUndefined();
+	});
+
 	it('names the source from the matched_feed alias', () => {
 		const edition = toEdition(DETAIL);
 		expect(edition.items[0].source).toBe('The Long Margin');

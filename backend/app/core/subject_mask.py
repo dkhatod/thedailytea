@@ -31,6 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from .image_decode import decode_rgb
+from .subject_inference import infer
 
 MODEL = Path(__file__).resolve().parent / "models" / "u2netp.onnx"
 
@@ -126,12 +127,8 @@ def subject_of(body: bytes) -> Subject | None:
     array = np.asarray(small, dtype=np.float32) / 255.0
     array = (array - _MEAN) / _STD
     tensor = array.transpose(2, 0, 1)[None]
-    session = _session()
     try:
-        output = session.run(  # type: ignore[attr-defined]
-            None,
-            {session.get_inputs()[0].name: tensor},  # type: ignore[attr-defined]
-        )[0]
+        output = infer(_session(), tensor)
     except (ValueError, RuntimeError):  # pragma: no cover - a broken model file, not a picture
         return None
     prediction = np.asarray(output[0, 0], dtype=np.float32)

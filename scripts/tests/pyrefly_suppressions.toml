@@ -62,14 +62,7 @@ reason = "the hook is called with None on purpose: three sites prove it reads no
 
 
 [[suppression]]
-file = "harness/bin/tdt_test_visibility/agentloop_sections.py"
-tool = "type"
-kind = "no-redef"
-count = 2
-reason = "both imports are the package-relative-first, bare-second fallback for running this tool by path, so the second binding of the same sibling module name is what `no-redef` flags"
-
-[[suppression]]
-file = "harness/bin/tdt_test_visibility/reports.py"
+file = "tools/test_visibility/reports.py"
 tool = "type"
 kind = "arg-type"
 count = 1
@@ -90,56 +83,56 @@ count = 1
 reason = "`row()` returns its fixture from a raw JSON-shaped dict typed `dict[str, object]`, so `row()[\"source\"]` is `object`; `dict(...)` copies the mapping the fixture stored there"
 
 [[suppression]]
-file = "harness/tests/test_visibility_receipt_adoption.py"
+file = "tools/test_visibility/tests/test_visibility_receipt_adoption.py"
 tool = "type"
 kind = "attr-defined"
 count = 8
 reason = "`a_lake()` is annotated `-> object`, so its duckdb connection's `.execute` is an unknown attribute to pyrefly at each site that runs SQL over that in-memory lake"
 
 [[suppression]]
-file = "harness/tests/test_visibility_receipts.py"
+file = "tools/test_visibility/tests/test_visibility_receipts.py"
 tool = "type"
 kind = "attr-defined"
 count = 10
 reason = "`a_lake()` is annotated `-> object`, so its duckdb connection's `.execute` is an unknown attribute to pyrefly at each site that runs SQL over that in-memory lake"
 
 [[suppression]]
-file = "harness/tests/test_visibility_reports.py"
+file = "tools/test_visibility/tests/test_visibility_reports.py"
 tool = "type"
 kind = "assignment"
 count = 1
 reason = "`every(nodeid, total, **overrides: object)` receives its run tuples as `object` values, so unpacking `overrides.get(...)` into four names is the caller's tuple at run time only"
 
 [[suppression]]
-file = "harness/tests/test_visibility_reports.py"
+file = "tools/test_visibility/tests/test_visibility_reports.py"
 tool = "type"
 kind = "arg-type"
 count = 1
 reason = "`outcome` and `sig` come out of the same `object`-typed `**overrides` tuple, and `add(...)` is handed the tuple the caller wrote at the call site"
 
 [[suppression]]
-file = "harness/tests/test_visibility_reports.py"
+file = "tools/test_visibility/tests/test_visibility_reports.py"
 tool = "type"
 kind = "attr-defined"
 count = 4
 reason = "the fixture replaces the real `lake` module with a `types.ModuleType` and assigns `lake_path`/`connect` onto it, so those attributes exist at run time only"
 
 [[suppression]]
-file = "harness/tests/test_visibility_secrecy.py"
+file = "tools/test_visibility/tests/test_visibility_secrecy.py"
 tool = "type"
 kind = "arg-type"
 count = 1
 reason = "`config=None` is the documented no-config default `VisibilityPlugin` accepts, and this fixture passes it on purpose to test with no config file"
 
 [[suppression]]
-file = "harness/tests/test_visibility_skip_reason.py"
+file = "tools/test_visibility/tests/test_visibility_skip_reason.py"
 tool = "type"
 kind = "arg-type"
 count = 1
 reason = "`config=None` is the documented no-config default the plugin reads; this test pins the open-phase skip reason with no config present"
 
 [[suppression]]
-file = "harness/tests/test_visibility_terminal.py"
+file = "tools/test_visibility/tests/test_visibility_terminal.py"
 tool = "type"
 kind = "attr-defined"
 count = 2

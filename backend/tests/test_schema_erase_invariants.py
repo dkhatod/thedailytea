@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +35,19 @@ async def test_ordered_account_erase_removes_owned_rows_and_keeps_other_account(
             " VALUES (:u, :p, 'k', :e)"
         ),
         {"u": alice, "p": a["paper_id"], "e": a["edition_id"]},
+    )
+    alice_job = await session.scalar(
+        text("INSERT INTO jobs (kind, user_id) VALUES ('compose', :u) RETURNING id"),
+        {"u": alice},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO job_requests (user_id, verb, resource_id, idempotency_key,"
+            " request_digest, response_status, response, job_id, expires_at)"
+            " VALUES (:u, 'compose', :res, 'k', :d, 200, '{}'::jsonb, :j,"
+            " now() + interval '24 hours')"
+        ),
+        {"u": alice, "res": uuid.uuid4(), "d": "a" * 64, "j": alice_job},
     )
     qid = await session.scalar(
         text(
@@ -100,6 +115,8 @@ async def test_ordered_account_erase_removes_owned_rows_and_keeps_other_account(
     assert counts["users"] == 1
     assert counts["editions"] == 1
     assert counts["papers"] == 1
+    assert counts["job_requests"] == 1
+    assert counts["jobs"] == 1
     assert (
         await session.scalar(
             text("SELECT count(*) FROM papers WHERE id = :p"), {"p": a["paper_id"]}

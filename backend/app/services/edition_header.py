@@ -37,7 +37,7 @@ async def edition_header(
     (`app.core.paywall`); `pending` counts queued stories and `owed_pictures`
     the unmeasured ones, so an omission is named (ADR-0091 am. 03/04).
     """
-    number = await reads.next_edition_number(profile.id)
+    number = await reads.next_edition_number(profile.id, user_id=profile.user_id)
     frozen = frozen_sources(sources, pool, refused, now)
     day = local_date(
         now=now,

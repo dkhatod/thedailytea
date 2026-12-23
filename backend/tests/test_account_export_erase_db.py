@@ -70,6 +70,13 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     )
     await session.execute(
         text(
+            "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden, position)"
+            " VALUES (:p, 'arts', :u, 'less', false, 1)"
+        ),
+        {"p": paper, "u": owner},
+    )
+    await session.execute(
+        text(
             "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden)"
             " VALUES (:p, 'other', :u, 'less', false)"
         ),
@@ -139,6 +146,19 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
             " VALUES ('node-key', 'instance-secret'::bytea)"
         )
     )
+    job_id = await session.scalar(
+        text("INSERT INTO jobs (kind, user_id) VALUES ('compose', :u) RETURNING id"),
+        {"u": owner},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO job_requests (user_id, verb, resource_id, idempotency_key,"
+            " request_digest, response_status, response, job_id, expires_at)"
+            " VALUES (:u, 'compose', :res, 'replay-key', :d, 200, '{}'::jsonb, :j,"
+            " now() + interval '24 hours')"
+        ),
+        {"u": owner, "res": paper, "d": "a" * 64, "j": job_id},
+    )
     exported = await export_account(session, user_id=owner)
     packet = exported["packet"]
     assert packet["identity"]["username"]
@@ -147,10 +167,14 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     assert [
         (row["paper_id"], row["section_key"], row["room"], row["hidden"], row["position"])
         for row in packet["paper_sections"]
-    ] == [(paper, "news", "more", True, 2)]
+    ] == [
+        (paper, "arts", "less", False, 1),
+        (paper, "news", "more", True, 2),
+    ]
     assert packet["notes"][0]["title"] == "N"
     assert packet["recipes"][0]["name"] == "R"
     assert packet["editions"][0]["id"] == edition
+    assert "job_requests" not in packet
     assert exported["artifacts"][0]["edition_id"] == edition
     assert exported["artifacts"][0]["page_plans"]["a4"] == {"pages": []}
     assert exported["artifacts"][0]["wire"][0]["etag"] == "tag"
@@ -161,6 +185,7 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
         "refresh-secret",
         "access-secret",
         "instance-secret",
+        "replay-key",
         "password_hash",
     ):
         assert secret not in raw

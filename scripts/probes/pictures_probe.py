@@ -404,7 +404,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         async with sf() as session:
             job = (
                 await session.execute(
-                    sql("select state, last_error, result from jobs where id=:i"), {"i": job_id}
+                    sql("select state, error->>'code' as last_error, result from jobs where id=:i"),
+                    {"i": job_id},
                 )
             ).one()
             pool_items = (

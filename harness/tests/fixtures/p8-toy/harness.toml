@@ -12,5 +12,3 @@ app = ["app.py"]
 enabled = true
 warn_paths = ["app.py"]
 
-[seam_checks]
-"app.py" = ["python3 app.py"]

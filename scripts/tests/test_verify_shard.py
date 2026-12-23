@@ -24,7 +24,7 @@ sys.path.insert(0, str(SCRIPTS))
 import verify_shard  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PY = Path(sys.executable)
-OBSERVE = ROOT / "harness" / "bin" / "observe"
+OBSERVE = ROOT / "tools" / "observe"
 
 SLOW = {
     "test_a.py": "import time\n\n\ndef test_a():\n    time.sleep(0.8)\n",

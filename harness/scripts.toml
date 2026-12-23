@@ -28,7 +28,7 @@
 #   docs         docs/README.md                    tracked documentation, its lints and generated pins
 #   sizes        scripts/check_sizes.py            line ceilings (budgets in scripts/size_budgets.json)
 #   landing      docs/harness/LANDING.md           verify/static/land floor and the land train
-#   lake         harness/bin/tdt_test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
+#   lake         tools/test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
 #   composition  docs/composition-engine.md        the curated/composition engine and its page tools
 #   corpus       harness/corpus/                   harvested material, picture and model fetches
 #   product      backend/, frontend/               schema, settings, tokens, fonts, browser tests
@@ -60,6 +60,7 @@ check_sizes_delta = { role = "view", owner = "sizes" }
 check_sizes_guard = { role = "library", owner = "sizes" }
 check_sizes_paths = { role = "library", owner = "sizes" }
 check_sizes_write = { role = "library", owner = "sizes" }
+check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
 concept_families = { role = "library", owner = "docs" }
@@ -72,6 +73,7 @@ cost = { role = "view", owner = "lake" }
 cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
+derive_manifest = { role = "library", owner = "harness" }
 e2e_observation_class = { role = "library", owner = "product" }
 e2e_observation_rules = { role = "library", owner = "product" }
 evidence = { role = "view", owner = "harness" }
@@ -138,6 +140,7 @@ measure_printed = { role = "probe", owner = "corpus" }
 mem_profile = { role = "view", owner = "lake" }
 merge_audit = { role = "gate", owner = "landing" }
 migrate = { role = "probe", owner = "product" }
+db_backup = { role = "probe", owner = "product" }
 mutation_catalogue = { role = "library", owner = "lake" }
 mutation_probe = { role = "probe", owner = "lake" }
 mutation_residue = { role = "library", owner = "lake" }

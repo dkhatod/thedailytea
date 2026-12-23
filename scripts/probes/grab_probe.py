@@ -514,7 +514,8 @@ async def main(args: argparse.Namespace) -> None:
     async with sf() as session:
         job_row = (
             await session.execute(
-                sql("select state, last_error from jobs where id=:i"), {"i": job_id}
+                sql("select state, error->>'code' as last_error from jobs where id=:i"),
+                {"i": job_id},
             )
         ).one()
         runs = (

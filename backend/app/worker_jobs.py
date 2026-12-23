@@ -54,7 +54,8 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
         raise TypeError("job payload is not an object")
     if kind not in (COMPOSE, INGEST):
         raise ValueError(f"unknown job kind: {kind}")
-    trigger = str(data.get("trigger", "schedule" if kind == INGEST else "manual"))
+    default = "schedule" if kind == INGEST and "source_id" not in data else "manual"
+    trigger = str(data.get("trigger", default))
     if trigger not in ("manual", "schedule", "catchup"):
         raise ValueError(f"unknown trigger: {trigger}")
     slot = data.get("slot")
