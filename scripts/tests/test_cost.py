@@ -545,9 +545,7 @@ def test_the_committed_baseline_matches_the_heavy_markers():
     """A moved/missing test or a dropped marker fails here until the baseline or marker moves."""
     rows = cost.memory_history(Path("/nonexistent-memory.jsonl"))
     assert rows
-    heavy = re.compile(
-        r"pytestmark\s*=\s*(?:\[[^\]]*pytest\.mark\.heavy|pytest\.mark\.heavy)"
-    )
+    heavy = re.compile(r"pytestmark\s*=\s*(?:\[[^\]]*pytest\.mark\.heavy|pytest\.mark\.heavy)")
     slow = re.compile(r"pytestmark\s*=\s*(?:\[[^\]]*pytest\.mark\.slow|pytest\.mark\.slow)")
     for name in rows:
         path = REPO / name
