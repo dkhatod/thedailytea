@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1251,
-  "inline": 1629,
-  "total": 2880
+  "shared": 1262,
+  "inline": 1631,
+  "total": 2893
  },
  "concepts": [
   {
@@ -216,6 +216,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 13
+  },
+  {
+   "name": "DatabaseIdentity",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "DatabaseIdentity",
+   "area": "backend",
+   "purpose": "Connection identity without credentials: safe to print and store.",
+   "consumers": 2,
+   "lines": 32
   },
   {
    "name": "JobTelemetry",
@@ -9618,6 +9628,16 @@
    "lines": 124
   },
   {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 74
+  },
+  {
    "name": "cap_source_pool",
    "kind": "function",
    "path": "backend/app/services/source_cap.py",
@@ -9938,6 +9958,16 @@
    "lines": 34
   },
   {
+   "name": "sha256_hex",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "sha256_hex",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "squeeze",
    "kind": "function",
    "path": "backend/app/services/text.py",
@@ -10158,14 +10188,14 @@
    "lines": 3
   },
   {
-   "name": "build_artifact_manifest",
+   "name": "canonical_json",
    "kind": "function",
    "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
+   "symbol": "canonical_json",
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 74
+   "lines": 4
   },
   {
    "name": "capture_inputs",
@@ -11405,7 +11435,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 66
+   "lines": 84
   },
   {
    "name": "corpus_present",
@@ -11485,7 +11515,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 62
+   "lines": 80
   },
   {
    "name": "modules",
@@ -11565,7 +11595,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 50
+   "lines": 68
   },
   {
    "name": "suite_workers",
@@ -11605,7 +11635,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 31
+   "lines": 34
   },
   {
    "name": "wall_paths",
@@ -11616,6 +11646,86 @@
    "purpose": "The files whose change invalidates this wall's certificate: declared, united with derived.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "BackupAsset",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupAsset",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
+   "name": "AssetChecksumMismatch",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "AssetChecksumMismatch",
+   "area": "scripts/backup",
+   "purpose": "A pinned asset does not match its manifest digest or size.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "AssetMissing",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "AssetMissing",
+   "area": "scripts/backup",
+   "purpose": "A pinned asset named by the backup manifest is absent.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "BackupManifest",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupManifest",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 102
+  },
+  {
+   "name": "BackupRefused",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupRefused",
+   "area": "scripts/backup",
+   "purpose": "A backup, verification or restore drill was refused safely.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "EditionReopenFailed",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "EditionReopenFailed",
+   "area": "scripts/backup",
+   "purpose": "A restored owned edition could not be reopened from its stored artifacts.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ManifestInvalid",
+   "area": "scripts/backup",
+   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "file_sha256",
+   "kind": "function",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "file_sha256",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "slow",
