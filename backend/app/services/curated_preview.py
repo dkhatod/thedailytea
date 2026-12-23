@@ -67,7 +67,7 @@ async def preview(
     if mode == "fullest":
         _desk_unknown(style, section)
     started = perf_counter()
-    composed = await ComposeService(session).plan(
+    composed = await ComposeService(session, user_id=user.id).plan(
         profile_id,
         now=resolve_now(now),
         trigger="preview",

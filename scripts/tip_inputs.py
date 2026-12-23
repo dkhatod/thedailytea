@@ -17,7 +17,7 @@ not a preference. Against the four walls of this repository the derivation alone
 fifteen declared inputs, on the two walls it was not written against:
 
 wall declared derived declared input MISSING from derived sabotage 6 33 none parameter-proofs 4 44
-none scenarios 2 117 harness/scenarios/, harness/bin/tdt_test_visibility/ parity 7 35
+none scenarios 2 117 harness/scenarios/, tools/test_visibility/ parity 7 35
 scripts/explain_gates.py, explain_provenance.py, explain_non_gates.py
 
 Two independent mechanisms. `parity`'s three `explain_*` modules are reached through
@@ -48,7 +48,7 @@ if _BIN not in sys.path:
     sys.path.append(_BIN)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from tdt_test_visibility import selector_closure  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import selector_closure  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # --- what a wall reads, derived from the command it runs --------------------------------
 #: Files named on a command line, a `-m` module, and a data path. Three patterns, because a make

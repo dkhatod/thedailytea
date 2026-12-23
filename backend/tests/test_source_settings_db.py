@@ -34,6 +34,8 @@ pytestmark = pytest.mark.slow
 
 FIXTURE_PLUGINS = Path(__file__).parent / "fixtures" / "plugins"
 TOKEN = "tok-3f9c-not-for-display"
+REQUIRED_ERROR = {"field": "token", "code": "required", "pointer": "/config/token"}
+SECRET_IN_CONFIG_ERROR = {"field": "token", "code": "secret_in_config", "pointer": "/config/token"}
 
 
 @pytest.fixture(scope="module")
@@ -93,7 +95,6 @@ async def test_get_returns_schema_and_config(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["plugin_id"] == "substack"
-    # Where it came from, then the kind the plugin emits (ADR-0046 §3).
     assert body["tags"] == ["substack", "article"]
     assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
@@ -131,7 +132,7 @@ async def test_url_is_read_only(api: httpx.AsyncClient, users: list[str], catalo
     )
     assert r.status_code == 422
     assert r.json()["code"] == "invalid_settings"
-    assert r.json()["errors"] == [{"field": "url", "code": "read_only"}]
+    assert r.json()["errors"] == [{"field": "url", "code": "read_only", "pointer": "/config/url"}]
 
 
 async def test_invalid_config_names_each_field(
@@ -144,8 +145,8 @@ async def test_invalid_config_names_each_field(
     )
     assert r.status_code == 422
     assert r.json()["errors"] == [
-        {"field": "full_text", "code": "type"},
-        {"field": "full_txt", "code": "additionalProperties"},
+        {"field": "full_text", "code": "type", "pointer": "/config/full_text"},
+        {"field": "full_txt", "code": "additionalProperties", "pointer": "/config/full_txt"},
     ]
 
 
@@ -228,10 +229,9 @@ async def test_a_secret_is_kept_when_left_out_and_cleared_with_null(
     assert r.status_code == 200, r.text
     assert r.json()["secrets"] == {"token": {"set": True}}
 
-    # Clearing a required secret is refused; the stored one stays.
     r = await api.put(url, json={"config": {}, "secrets": {"token": None}})
     assert r.status_code == 422
-    assert r.json()["errors"] == [{"field": "token", "code": "required"}]
+    assert r.json()["errors"] == [REQUIRED_ERROR]
 
 
 async def test_a_secret_cannot_be_smuggled_through_config(
@@ -241,7 +241,7 @@ async def test_a_secret_cannot_be_smuggled_through_config(
     source_id = await _secret_source(session, user_id)
     r = await api.put(f"/v1/sources/{source_id}/settings", json={"config": {"token": TOKEN}})
     assert r.status_code == 422
-    assert r.json()["errors"] == [{"field": "token", "code": "secret_in_config"}]
+    assert r.json()["errors"] == [SECRET_IN_CONFIG_ERROR]
     assert TOKEN not in r.text
 
 

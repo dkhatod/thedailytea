@@ -35,12 +35,12 @@ from typing import Any
 # The classifier lives in `commands.py` -- the DuckDB lake's ingest imports it too, and
 # `lake_receipts` may not import this module (it would be a cycle). Re-exported here so the one
 # documented import site for a reader of receipts stays this module.
-from harness.bin.tdt_test_visibility import commands as _commands  # pyrefly: ignore[missing-import]
-from harness.bin.tdt_test_visibility.commands import (  # pyrefly: ignore[missing-import]
+from tools.test_visibility import commands as _commands  # pyrefly: ignore[missing-import]
+from tools.test_visibility.commands import (  # pyrefly: ignore[missing-import]
     KILL_EXITS,
     kit_corroborated,
 )
-from harness.bin.tdt_test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
+from tools.test_visibility.lake_receipts import (  # pyrefly: ignore[missing-import]
     receipts_path,
 )
 

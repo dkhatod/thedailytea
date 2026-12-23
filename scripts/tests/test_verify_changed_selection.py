@@ -38,7 +38,7 @@ for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
 
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
-from tdt_test_visibility import (  # noqa: E402
+from tools.test_visibility import (  # noqa: E402
     lake,
     reports,
     selector,
@@ -148,7 +148,7 @@ class RealFallbackRun:
                 "uv",
                 "run",
                 "python",
-                "harness/bin/observe",
+                "tools/observe",
                 "run",
                 "verify-fast",
                 "--",

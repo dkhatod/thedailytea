@@ -28,10 +28,10 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.clock import resolve_now
+from app.services.compose_job import publish_composed
 from app.services.jobs import INGEST
 from app.services.picture_owed import pay_background, pay_first_edition
-from app.services.picture_page_need import page_need_hook
-from app.services.worker_helpers import pool_is_empty, queue_ingest
+from app.services.worker_helpers import pool_is_empty
 from app.services.worker_refresh import (
     _fetch_one,
     _refresh,
@@ -300,7 +300,6 @@ async def _run_compose(
     telemetry: PerformanceRecorder | None = None,
     policy: SchedulerPolicy | None = None,
 ) -> None:
-    from app.services.compose import ComposeService
     from app.services.job_failures import failure_code, failure_result
     from app.services.jobs import finish_job
 
@@ -322,6 +321,7 @@ async def _run_compose(
     )
     try:
         if refreshing:
+            await session.commit()
             await _refresh(
                 session_factory,
                 user_id,
@@ -338,8 +338,6 @@ async def _run_compose(
                 fence=(job.id, wid, attempt),
             )
             rec.stage("refresh", stage_started, "ok")
-        elif job.trigger == "manual":
-            await queue_ingest(session, now=now, user_id=user_id, profile_id=job.profile_id)
         if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()
@@ -357,18 +355,18 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
-        hook = (
-            page_need_hook(session, user_id=user_id, http=http, record=rec.stage)
-            if job.first_edition
-            else None
-        )
-        edition_id = await ComposeService(session, on_stage=rec.sink).compose(
-            job.profile_id,
+        edition_id = await publish_composed(
+            session,
+            job=job,
+            user_id=user_id,
+            wid=wid,
+            attempt=attempt,
             now=now,
             trigger=trigger,
-            **_dating(job, trigger),
-            request_key=f"job:{job.id}",
-            after_plan=hook,
+            http=http,
+            rec=rec,
+            refreshing=refreshing,
+            session_factory=session_factory,
         )
         rec.stage("compose", stage_started, "ok")
         rec.totals("ok")

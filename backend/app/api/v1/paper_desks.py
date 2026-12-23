@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from app.curated.contracts.style import Style
 from app.curated.styles import load_style
 from app.services.desk_contributors import latest_contributors
 from app.services.paper_desks import ROOMS, DeskChoice, followed_style, get_choices, set_choices
+from app.services.paper_errors import InvalidDeskChoiceError
 from app.services.papers import get_paper
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
@@ -46,7 +47,6 @@ class DeskOut(BaseModel):
     room: str
     hidden: bool
     position: int | None
-    #: The section this one sits under (a topic under News), from the style's `parent`.
     parent: str | None
     #: What the style does with no choice: an opt-in desk starts hidden.
     default_hidden: bool
@@ -112,6 +112,6 @@ async def put_paper_desks(
             style=await followed_style(session, user_id=user.id, profile_id=profile_id),
         )
     except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise InvalidDeskChoiceError() from error
     await session.commit()
     return _out(kept, await followed_style(session, user_id=user.id, profile_id=profile_id))

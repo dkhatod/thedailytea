@@ -18,7 +18,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import scripts_inventory as inv  # noqa: E402  # pyrefly: ignore[missing-import]
 
-HARNESS_TOML = '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+HARNESS_TOML = '[tool.tdt.visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
 
 
 def _tree(
@@ -34,7 +34,7 @@ def _tree(
     """A scratch checkout: `scripts/*.py`, a `harness/scripts.toml` register and a Makefile."""
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     (root / "harness").mkdir(parents=True, exist_ok=True)
-    (root / "harness" / "harness.toml").write_text(HARNESS_TOML, encoding="utf-8")
+    (root / "pyproject.toml").write_text(HARNESS_TOML, encoding="utf-8")
     for name in scripts:
         (root / "scripts" / f"{name}.py").write_text(f'"""{name}."""\n', encoding="utf-8")
     default = '{ role = "library", owner = "harness" }'

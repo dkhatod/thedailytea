@@ -138,7 +138,7 @@ publicly, because every user can make the server fetch URLs.
 - REST/JSON under `/v1`. Pydantic models define the OpenAPI schema, exported to
   a committed `openapi.json`. **CI regenerates the TypeScript client and fails
   on any diff.**
-- Errors are RFC 9457 `application/problem+json` with `{type, title, status, code, detail}` and optional `{errors: [{field, code}]}`; input is never echoed.
+- Errors follow the RFC 9457 Problem contract in [API errors](api-errors.md).
 - Ownership: every resource is scoped to the current user in the repository
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.

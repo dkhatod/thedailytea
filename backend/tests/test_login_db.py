@@ -136,7 +136,7 @@ async def test_every_login_failure_looks_the_same(
     ]
     bodies = []
     for payload in attempts:
-        r = await client.post("/v1/login", json=payload)
+        r = await client.post("/v1/login", json=payload, headers={"X-Request-ID": "login-failure"})
         assert r.status_code == 401, payload
         assert "set-cookie" not in r.headers
         bodies.append(r.json())
