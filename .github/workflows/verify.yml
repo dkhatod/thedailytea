@@ -1,6 +1,6 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Seven jobs:
+# Eight jobs:
 #   backend      the landing floor (`make land-check BASE=<base>`: one verb instead of a
 #                re-spelled check list — owner tests by the diff, parity trio, `check_sizes
 #                --changed`, static delta, whole-tree `check_comments.py`, pins re-derived,
@@ -22,6 +22,8 @@
 #                test database (backend DB tests), frontend node_modules (harness vitest tests
 #                and the edition_reel page shots), Chromium (`scripts/edition_reel/tests`
 #                launch Playwright) and ripgrep (`test_check_search_truth`).
+#   static       the two whole-tree checks the landing floor does not own: vulture at 100%
+#                confidence and the PII scrub (no services, 5-minute ceiling).
 #   frontend     svelte-check, then Vitest through `observe run` so the run
 #                lands in the visibility lake (deferred verdict: tests failing
 #                or observation untrustworthy both fail the job). Unit tests only:
