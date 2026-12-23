@@ -12,9 +12,8 @@ Two views, one stored artifact:
   station read it server-side; the reader never fetches it.
 - `reader_page_plan` and `reader_plan_wire` are the **reader wire**: the projection in
   `app.services.reader_plan`, optionally sliced to one page, served as canonical JSON or
-  as the gzip bytes + ETag stored at publish. Editions composed before the wire table
-  existed are projected and compressed on demand and cached in this process (plans
-  are write-once, so a cached artifact can never go stale).
+  as the gzip bytes + ETag stored at publish. There is no on-demand fallback: a missing
+  stored wire row is absent, and the route answers a typed unavailable error.
 """
 
 from __future__ import annotations
@@ -80,11 +79,10 @@ async def reader_plan_wire(
     frame_id: str,
     page: int | None = None,
 ) -> PlanWire | None:
-    """One slice's gzip-9 bytes and strong ETag, read from publish or built once.
+    """One slice's gzip-9 bytes and strong ETag, read from the publish-time row.
 
-    The stored row (`edition_plan_wire`) is the publish-time artifact; an edition
-    composed before that table existed is projected, compressed and cached here.
-    `None` when this reader has no plan or the plan has no such page.
+    The stored row (`edition_plan_wire`) is the only wire artifact; `None` when this
+    reader has no plan or the plan has no such page.
     """
     page_n = 0 if page is None else page
     wire_repo = EditionPlanWireRepo(session, user_id=user_id)

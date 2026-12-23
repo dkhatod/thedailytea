@@ -40,6 +40,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Framework 404 / 405 | 404 `not_found` / 405 `method_not_allowed` |
 | Framework 413 / 415 | 413 `payload_too_large` / 415 `unsupported_media_type`; synthetic handler-test coverage only, no route emits 415 today |
 | Unexpected exception | 500 `internal_error` with no exception detail |
+| Owned frozen edition manifest, artifact or renderer failure | 503 `edition_manifest_invalid`, `edition_artifact_unavailable` or `edition_renderer_unavailable`; foreign or absent edition stays 404 `not_found` |
 | `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 
 Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; job-conflict 409 codes and `Retry-After` for in-flight job requests belong to the future replay slice and are not implemented yet. No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.

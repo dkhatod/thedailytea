@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.edition_entries import item_entry
 from app.repositories.edition_detail import EditionDetailReadRepo
 from app.schemas.editions import EditionDetailResponse, EditionNote
+from app.services.edition_artifacts import open_edition
 from app.services.editions import quiet_sections
 from app.services.picture_page_need import owed_from_pictures, printed_pictures
 
@@ -21,6 +22,9 @@ async def read_edition_detail(
     repo = EditionDetailReadRepo(session)
     edition = await repo.read_edition(user_id=user_id, edition_id=edition_id)
     if edition is None:
+        return None
+    opened = await open_edition(session, user_id=user_id, edition_id=edition_id)
+    if opened is None:
         return None
     rows = await repo.read_items(user_id=user_id, edition_id=edition_id)
     entries = [

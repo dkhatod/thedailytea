@@ -46,6 +46,7 @@ from app.services.curated_inputs import (
 )
 from app.services.edition_publish import write_edition
 from app.services.job_states import JobState
+from app.services.manifest_inclusions import inclusion_rows
 from app.services.reader_plan import wire_artifacts
 
 MAX_PUBLISH_ATTEMPTS = 3
@@ -88,6 +89,15 @@ def with_artifacts(composed: Composed) -> Composed:
         for page_n, artifact in wire_artifacts(plan).items()
     )
     manifest = build_artifact_manifest(
+        edition={
+            "id": composed.edition_id,
+            "paper_id": composed.profile_id,
+            "number": composed.number,
+            "local_date": composed.local_date,
+            "composed_at": composed.composed_at,
+            "trigger": composed.trigger,
+            "scheduled_slot": composed.scheduled_slot,
+        },
         style_snapshot=composed.frozen_layout,
         source_snapshot=composed.frozen_sources,
         composition_version=composed.composer_version,
@@ -96,6 +106,9 @@ def with_artifacts(composed: Composed) -> Composed:
         page_plans=plans,
         wire_artifacts=rows,
         fonts=composed.font_records,
+        item_rows=composed.item_rows,
+        inclusions=composed.inclusions,
+        retention=composed.retention,
     )
     return replace(composed, wire_rows=rows, artifact_manifest=manifest)
 
@@ -107,8 +120,11 @@ def composed_from_run(
     user_id: uuid.UUID,
     now: datetime,
     trigger: str,
+    slot: datetime | None = None,
 ) -> Composed:
     plans = run.plans
+    rows = item_rows(edition_id=run.edition_id, user_id=user_id, plans=plans)
+    inclusions = inclusion_rows(rows=rows, plans=plans)
     return with_artifacts(
         Composed(
             edition_id=run.edition_id,
@@ -121,7 +137,9 @@ def composed_from_run(
             frozen_layout=run.frozen_layout,
             frozen_sources=run.frozen_sources,
             composer_version=run.version,
-            item_rows=item_rows(edition_id=run.edition_id, user_id=user_id, plans=plans),
+            item_rows=rows,
+            inclusions=tuple(inclusions),
+            scheduled_slot=slot,
             cut_rows=[],
             window_cuts=0,
             seen_cuts=0,
@@ -226,7 +244,9 @@ async def plan_once(
         followed=followed,
         on_stage=service._on_stage,
     )
-    return composed_from_run(run, profile_id=profile.id, user_id=owned, now=now, trigger=trigger)
+    return composed_from_run(
+        run, profile_id=profile.id, user_id=owned, now=now, trigger=trigger, slot=slot
+    )
 
 
 async def _compose_attempt(
@@ -326,7 +346,7 @@ async def compose_once(
         await release_read(session)
         run = await compose_run(curated, inputs, now=now, on_stage=service._on_stage)
         composed = composed_from_run(
-            run, profile_id=profile.id, user_id=owned, now=now, trigger=trigger
+            run, profile_id=profile.id, user_id=owned, now=now, trigger=trigger, slot=slot
         )
         if after_plan is not None:
             await after_plan(composed)
