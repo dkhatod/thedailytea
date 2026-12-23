@@ -568,7 +568,7 @@
   "backend/tests/test_account_db.py": 130,
   "backend/tests/test_anilist_art_fields.py": 202,
   "backend/tests/test_api_cutouts_db.py": 354,
-  "backend/tests/test_appearance_contract.py": 106,
+  "backend/tests/test_appearance_contract.py": 104,
   "backend/tests/test_appearance_prefs.py": 204,
   "backend/tests/test_architecture.py": 153,
   "backend/tests/test_auth.py": 208,
