@@ -21,15 +21,21 @@ PictureClass = Literal["generated", "source", "other"]
 GENERATED_ART_PREFIX = "data:image/svg+xml;charset=utf-8,"
 
 
+def _scheme(src: str) -> str:
+    scheme, sep, _ = src.strip().partition(":")
+    return scheme.casefold() if sep else ""
+
+
 def picture_class(primitive: object) -> PictureClass:
     """Which kind of picture primitive this is: generated art, source photograph or other."""
     if getattr(primitive, "type", None) != "picture":
         return "other"
     src = getattr(primitive, "src", None)
-    if isinstance(src, str) and src.startswith(GENERATED_ART_PREFIX):
-        return "generated"
-    if isinstance(src, str) and src.startswith(("http://", "https://")):
-        return "source"
+    if isinstance(src, str):
+        if src.startswith(GENERATED_ART_PREFIX):
+            return "generated"
+        if _scheme(src) in ("http", "https"):
+            return "source"
     return "other"
 
 
@@ -38,7 +44,7 @@ def generated_art_problem(primitive: object) -> str | None:
     if getattr(primitive, "type", None) != "picture":
         return None
     src = getattr(primitive, "src", None)
-    if not isinstance(src, str) or not src.startswith("data:"):
+    if not isinstance(src, str) or _scheme(src) != "data":
         return None
     if not src.startswith(GENERATED_ART_PREFIX):
         return "a data picture draws trusted generated SVG art, never another data address"

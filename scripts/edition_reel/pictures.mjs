@@ -85,10 +85,15 @@ const walkPage = (plan, pageNumber, visit) => {
   walk(page.primitives ?? []);
 };
 
+const schemeOf = (src) => {
+  const match = /^\s*([A-Za-z][A-Za-z0-9+.-]*):/.exec(src);
+  return match ? match[1].toLowerCase() : '';
+};
+
 export const pagePictures = (plan, pageNumber) => {
   const found = [];
   walkPage(plan, pageNumber, (value) => {
-    if (value.type === 'picture' && typeof value.src === 'string' && /^https?:\/\//.test(value.src)) {
+    if (value.type === 'picture' && typeof value.src === 'string' && ['http', 'https'].includes(schemeOf(value.src))) {
       found.push({
         src: value.src,
         name: (value.alt || value.picture_item_id || value.item_id || '').trim(),
@@ -135,7 +140,7 @@ const pageMasks = (plan, pageNumber) => {
 const pageGenerated = (plan, pageNumber) => {
   const found = [];
   walkPage(plan, pageNumber, (value) => {
-    if (value.type !== 'picture' || typeof value.src !== 'string' || !value.src.startsWith('data:')) return;
+    if (value.type !== 'picture' || typeof value.src !== 'string' || schemeOf(value.src) !== 'data') return;
     const trusted = value.src.startsWith(GENERATED_ART_PREFIX)
       && value.role === 'ground'
       && !value.item_id && !value.picture_item_id && !value.open_item_id

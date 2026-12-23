@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from pydantic import ValidationError
 
@@ -55,6 +57,9 @@ def test_a_data_picture_never_pretends_to_be_a_source_photograph() -> None:
         "data:image/png;base64,AAAA",
         "data:image/svg+xml;base64,PHN2Zy8+",
         "data:image/svg+xml;utf8,%3Csvg%2F%3E",
+        "DATA:image/svg+xml;base64,PHN2Zy8+",
+        " data:image/png;base64,AAAA",
+        "DATA:image/svg+xml;charset=utf-8,%3Csvg%2F%3E",
     ):
         with pytest.raises(ValidationError):
             Primitive(
@@ -67,6 +72,7 @@ def test_a_data_picture_never_pretends_to_be_a_source_photograph() -> None:
                 src=src,
                 alt="A generated chart",
             )
+        assert picture_class(SimpleNamespace(type="picture", src=src)) == "other"
 
 
 def test_generated_art_carries_no_photographic_clip_or_treatment() -> None:

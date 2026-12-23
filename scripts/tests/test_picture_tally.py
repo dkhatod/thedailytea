@@ -227,6 +227,32 @@ class PictureTally(unittest.TestCase):
             self.assertEqual(present["served"], [CUTOUT])
             self.assertEqual(present["external"], [])
 
+    def test_case_variant_or_whitespace_data_art_is_broken_not_invisible(self) -> None:
+        plan = {
+            "pages": [
+                {
+                    "n": 3,
+                    "primitives": [
+                        {
+                            "type": "picture",
+                            "role": "ground",
+                            "src": "DATA:image/png;base64,AAAA",
+                            "alt": "Upper",
+                        },
+                        {
+                            "type": "picture",
+                            "role": "ground",
+                            "src": " data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E",
+                            "alt": "Padded",
+                        },
+                    ],
+                }
+            ]
+        }
+        one = self.run_node(TALLY, json.dumps(plan), "[]", "[]", "[]", "3")
+        self.assertEqual(one["pictures"], 0)
+        self.assertEqual(one["generated"], {"required": 2, "printed": 0, "broken": 2})
+
     def test_a_failed_mask_load_counts_as_broken(self) -> None:
         served = {served_id(SOURCE_A), served_id(SOURCE_B), served_id(SOURCE_C), CUTOUT}
         one = self.tally(served, set(), {CUTOUT})
