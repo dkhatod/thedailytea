@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1250,
-  "inline": 1634,
-  "total": 2884
+  "shared": 1251,
+  "inline": 1631,
+  "total": 2882
  },
  "concepts": [
   {
@@ -1544,7 +1544,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 105,
+   "consumers": 104,
    "lines": 349
   },
   {
@@ -6756,6 +6756,16 @@
    "purpose": "How far apart two editions are: the mean of the five parts, in `0..1`.",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "drawn_box",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/page_boxes.py",
+   "symbol": "drawn_box",
+   "area": "backend/curated",
+   "purpose": "The box a primitive draws in: its transform's stated bounds, else its own box.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "dropped_together",
