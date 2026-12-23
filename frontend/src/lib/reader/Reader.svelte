@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** The reader (docs/reader-rebuild-design.md). */
 	import { onMount, setContext, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { warmRoute } from '../nav/preload';
@@ -36,7 +37,6 @@
 		zoom
 	} from './commands/navigate';
 	import { onArticleClick, onKey, onPointerDown, onPointerMove, onPointerUp, onWheel } from './input';
-
 	interface Props {
 		data: EditionPageData;
 		prefs?: ReaderPrefsPayload | null;

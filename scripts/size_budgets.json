@@ -1070,7 +1070,7 @@
   "frontend/src/lib/curated/primitives/Filters.svelte": 144,
   "frontend/src/lib/curated/primitives/Marks.svelte": 36,
   "frontend/src/lib/curated/primitives/Picture.svelte": 201,
-  "frontend/src/lib/curated/primitives/Rows.svelte": 45,
+  "frontend/src/lib/curated/primitives/Rows.svelte": 51,
   "frontend/src/lib/curated/primitives/Rule.svelte": 25,
   "frontend/src/lib/curated/primitives/Shape.svelte": 93,
   "frontend/src/lib/curated/primitives/Text.svelte": 229,

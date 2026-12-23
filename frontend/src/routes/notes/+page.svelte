@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** The notebook (ADR-0025): the product surface, on the real API. */
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { readReadingContext, writeReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
@@ -15,7 +16,6 @@
 	import { NotebookPreferences } from '../../lib/notes/preferencesStore.svelte';
 	import { retargetLinks } from '../../lib/studies/notebook/noteLinks';
 	import { sameTitle } from '../../lib/studies/notebook/model';
-
 	let { data }: PageProps = $props();
 	let readingContext = $state<ReadingContext | null>(null);
 	onMount(() => { try { readingContext = readReadingContext(sessionStorage); } catch { /* Storage is optional. */ } });

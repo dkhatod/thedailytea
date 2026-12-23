@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** The article reader (docs/reader-rebuild-design.md (Stories and annotations)). */
 	import { tick, type Snippet } from 'svelte';
 	import type { EditionItem } from '../layout/types';
 	import { depthBp } from './memory';
@@ -14,7 +15,6 @@
 	import type { ArticleFont, ArticleTheme } from './settings';
 	import { useMarginNotes } from './useMarginNotes.svelte';
 	import { useReaderExit } from './useReaderExit.svelte';
-
 	interface Props {
 		item: EditionItem;
 		marks: Mark[];

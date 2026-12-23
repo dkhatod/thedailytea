@@ -1,11 +1,11 @@
 <script lang="ts">
+	/** The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014). */
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
 	import WhyHere from '../layout/WhyHere.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { isMarkable, segmentBlock, segmentItems, type Mark } from './marks';
 	import type { ArticleFont, ArticleTheme } from './settings';
-
 	interface Props {
 		item: EditionItem;
 		marks: Mark[];

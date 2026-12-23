@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9). */
 	import { getContext } from 'svelte';
 	import Primitive from './Primitive.svelte';
 	import { PRINTED_PASSAGE_CONTEXT, highlightsForPrimitive, type PrintedPassage } from '../reader/printedPassage';
@@ -16,7 +17,6 @@
 		type PagePlan,
 		type Primitive as Planned
 	} from './page-plan';
-
 	interface Props {
 		page: Page;
 		plan: PagePlan;

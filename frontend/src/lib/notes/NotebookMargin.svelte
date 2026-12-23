@@ -188,7 +188,7 @@ const expanded = $derived.by((): SourceIdentity | null => {
 	{#if opened}
 		<div class="source-navigation-host" bind:this={sourceNavigation}><NotebookSource identity={opened} {sourceDraft} onClose={backFromSource} backLabel={previewing ? 'Back to results' : 'Back to sources'} onDeleted={onChanged} {onChanged} onPopOut={onPopOut ? () => { if (opened && onPopOut) onPopOut(opened); } : undefined} /></div>
 	{:else if discovering}
-		<!-- why: the discovery host stays mounted while kept material reloads and previews · NotebookMargin -->
+		<!-- Keep source-reader drafts mounted while another note is being previewed. -->
 	{:else if expanded}
 		<div class="source-navigation-host"><NotebookSource identity={expanded} {sourceDraft} onClose={() => (expandedItem = null)} backLabel="Back to sources" onDeleted={onChanged} {onChanged} onPopOut={onPopOut ? () => onPopOut(expanded) : undefined} /></div>
 	{:else if tab === 'links'}

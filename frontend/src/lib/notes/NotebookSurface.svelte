@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** The notebook, as the study designed it (ADR-0025). */
 	import { tick, untrack } from 'svelte';
 	import BackLink from '../nav/BackLink.svelte';
 	import NoteEditor from '../studies/notebook/NoteEditor.svelte';
@@ -26,7 +27,6 @@
 	import type { SourceIdentity } from '../api/itemVersions';
 	import { accentColor, defaultView, deviceLayout, deviceStorageKey, legacyAppearance, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
-
 	interface Props {
 		preferences: NotebookPreferences;
 		notes: NoteDraft[];

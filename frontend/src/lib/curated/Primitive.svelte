@@ -1,4 +1,13 @@
 <script lang="ts">
+	/**
+	 * One primitive of the page plan, drawn as its own type (ADR-0122 item 8): the dispatcher.
+	 *
+	 * One component per primitive type — text, picture, shape, rule, marks, rows — so an art move
+	 * is a field a type draws, never a new branch here. The drawing vocabulary (order, transform,
+	 * alpha, blend, clip, treatment) is applied by each type to its own root, from the plan's
+	 * values: `drawing.ts` turns them into CSS, and a primitive that states none is the page it
+	 * always was.
+	 */
 	import PrimitiveArt from './primitives/Art.svelte';
 	import Marks from './primitives/Marks.svelte';
 	import Picture from './primitives/Picture.svelte';
@@ -9,7 +18,6 @@
 	import './primitives/primitive.css';
 	import type { Palette, Primitive as One } from './page-plan';
 	import type { PrintedLineRange } from '../reader/printedPassage';
-
 	interface Props {
 		primitive: One;
 		palette: Palette;
