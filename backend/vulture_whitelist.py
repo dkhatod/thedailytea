@@ -105,6 +105,8 @@ put_source_tags = None
 _ = put_source_tags  # why: FastAPI route handler · vulture
 post_source = None
 _ = post_source  # why: FastAPI route handler · vulture
+adding = None
+_ = adding  # why: PrintedIds.adding is exercised by test_curated_printed_ids · curated
 # why: pydantic validators and serialized fields are scan-set invisible · vulture
 reject_null = None
 _ = reject_null  # why: pydantic model validator · vulture

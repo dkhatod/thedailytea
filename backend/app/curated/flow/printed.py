@@ -23,6 +23,9 @@ class PrintedIds:
     def includes(self, item_id: str) -> bool:
         return item_id in self.ids
 
+    def adding(self, item_ids: Sequence[str]) -> PrintedIds:
+        return PrintedIds(self.ids | frozenset(item_ids))
+
     @classmethod
     def of_sections(
         cls, sections: Sequence[object], plan: EditorialPlan | None = None
