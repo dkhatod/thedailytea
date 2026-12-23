@@ -16,8 +16,8 @@ OLD_ADD_PATHS = (
 
 
 def _api() -> dict[str, Any]:
-    from app.export_openapi import DEAD_URL
     from app.config import Settings
+    from app.export_openapi import DEAD_URL
     from app.main import create_app
 
     return create_app(Settings(database_url=DEAD_URL, secrets_key="k" * 32)).openapi()
