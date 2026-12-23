@@ -399,7 +399,7 @@ verify-static-changed:
 # before `verify_changed.py` resolves a base or runs any child.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
+	@case "$(ARGS)" in *--scope*) ;; *) uv run python scripts/tip_stamps.py --signal || exit $$?;; esac; \
 	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the

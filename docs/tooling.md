@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/verify_changed.py
-verified: 2026-12-23
+verified: 2026-12-24
 ---
 
 # Tooling and checks
@@ -19,7 +19,7 @@ Tests marked `heavy` — `backend/tests/test_picture_slice.py` (1332 MB; down fr
 
 | Command | Use |
 |---|---|
-| `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps and diff-owned tests; fast-suite fallback when selection cannot attribute. The run and `ARGS=--plan` print selected/skipped changed-path obligation witnesses; obligation modules stay internal to this gate and the lake. |
+| `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps and diff-owned tests; fast-suite fallback when selection cannot attribute. The run and `ARGS=--plan` print selected/skipped changed-path obligation witnesses; obligation modules stay internal to this gate and the lake. Read-only shadow reconciliation uses the same route: `ARGS='--scope edit|domain|prepush|candidate|audit' [--explain <claim>] [--json] [--plan]` runs no child, prints dispositions/unknown holds with one fix-bearing next action and never computes approval; no `--scope` keeps today's strict gate. |
 | `make land-check [BASE=<sha>]` | Full CI-parity pre-PR/pre-push floor (owner-tests plus the other floor stages). |
 | `make prepush [BASE=<sha>]` | Local pre-push parity gate: `git diff --check`, documented examples, then the land-check floor without the private-corpus stage; one line per stage, exit 0 green / 1 red / 2 NOT MEASURED with red outranking NOT MEASURED. |
 | `make tests FILES="<path> [<path>]" WHY="<reason>"` | One pytest selection, recorded in the [test-visibility lake](testing-visibility.md). |
