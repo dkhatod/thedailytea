@@ -23,14 +23,24 @@ async def _post_with_worker(
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     render: Any,
-    body: dict,
+    body: dict | None = None,
+    *,
+    route: str = "/v1/sources/plugin",
+    secrets_key: str | None = None,
 ) -> httpx.Response:
-    """Send the add request and run the worker until it is answered."""
-    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
+    """Send a request and run the worker until it is answered."""
+    request = asyncio.create_task(
+        api.post(route, json=body) if body is not None else api.post(route)
+    )
     async with web.client() as http:
         for _ in range(80):
             await work_tick(
-                database.session_factory, "test-worker", plugins=plugins, http=http, render=render
+                database.session_factory,
+                "test-worker",
+                plugins=plugins,
+                http=http,
+                render=render,
+                secrets_key=secrets_key,
             )
             if request.done():
                 break
