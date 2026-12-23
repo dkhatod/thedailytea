@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 197,
+  "count": 198,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -4180,6 +4180,7 @@
           "scripts/derive_manifest.py",
           "scripts/land_train.py",
           "scripts/rederive.py",
+          "scripts/tip_digest.py",
           "scripts/tip_signal.py",
           "scripts/tip_stamps.py",
           "scripts/view.py"
@@ -4195,6 +4196,7 @@
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",
           "scripts/tests/test_view.py",
+          "scripts/tests/test_wall_doc_metadata.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
@@ -4207,6 +4209,26 @@
       "reached": {
         "state": "live",
         "via": "make tip-audit"
+      }
+    },
+    "tip_digest": {
+      "role": null,
+      "owner": null,
+      "lines": 132,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tip_stamps.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tip_stamps.py"
       }
     },
     "tip_inputs": {
@@ -4238,6 +4260,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
         "tests": [],
@@ -4254,7 +4277,7 @@
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 693,
+      "lines": 689,
       "callers": {
         "make": [
           "verify-changed",
@@ -4271,6 +4294,7 @@
           "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_stamps.py",
+          "scripts/tests/test_wall_doc_metadata.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],

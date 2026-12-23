@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1250,
+  "shared": 1251,
   "inline": 1631,
-  "total": 2881
+  "total": 2882
  },
  "concepts": [
   {
@@ -11328,6 +11328,16 @@
    "lines": 10
   },
   {
+   "name": "inputs_digest",
+   "kind": "function",
+   "path": "scripts/tip_audit.py",
+   "symbol": "inputs_digest",
+   "area": "scripts",
+   "purpose": "The wall's input set as one number: `git ls-tree` of exactly those paths at `ref`.",
+   "consumers": 3,
+   "lines": 10
+  },
+  {
    "name": "Escalated",
    "kind": "class",
    "path": "scripts/verdict_answer.py",
@@ -11448,16 +11458,6 @@
    "lines": 4
   },
   {
-   "name": "inputs_digest",
-   "kind": "function",
-   "path": "scripts/tip_audit.py",
-   "symbol": "inputs_digest",
-   "area": "scripts",
-   "purpose": "The wall's input set as one number: `git ls-tree` of exactly those paths at `ref`.",
-   "consumers": 2,
-   "lines": 10
-  },
-  {
    "name": "junit_failed",
    "kind": "function",
    "path": "scripts/land_rows.py",
@@ -11506,6 +11506,16 @@
    "purpose": "One git call per sha: reachable, unreachable, or absent from this repository.",
    "consumers": 2,
    "lines": 21
+  },
+  {
+   "name": "reachable",
+   "kind": "function",
+   "path": "scripts/tip_signal.py",
+   "symbol": "reachable",
+   "area": "scripts",
+   "purpose": "Whether `sha` is a commit reachable from `HEAD` -- an ancestor, not a dangling object.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "read_claims",
