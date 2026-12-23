@@ -330,6 +330,10 @@ to write."""
 
 
 
+[[registered]]
+entry = "scripts/rederive.py"
+why = """`make verify-changed` now runs `scripts/rederive.py --check` before the gate and `land-check.pins` runs it before refreshing stale pins. It is a writer orchestrator, not an instrument: its valid and invalid probes are the pinned artifacts and refused writes owned by `scripts/tests/test_rederive.py` and `scripts/tests/test_derive_manifest.py`, and `make selftest` cannot provision its clean/dirty tree fixtures through shlex args."""
+
 [[unlanded]]
 name = "who"
 where = """**retired, not unlanded** — the row here used to be an `[[instrument]]` naming `scripts/who.py`
