@@ -1177,7 +1177,7 @@ worktrees:
 # names no field · 2 NOT MEASURED the model could not be imported or read.
 .PHONY: config
 config:
-	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
+	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),) $(if $(PROFILE),--profile $(PROFILE),)
 
 # --- The door: `make help` is six static lines pointing at the four agent verbs and the routers ---
 # A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`

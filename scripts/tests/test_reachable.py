@@ -474,7 +474,8 @@ def test_a_rederive_step_restores_pass_cache_env_for_settings(
     assert (
         Settings(
             telemetry_dir="",
-            database_url="postgresql://dead.invalid/db",
+            database_url="postgresql://user:pass@dead.invalid/db",
+            database_direct_url="postgresql://user:pass@dead.invalid/db",
             secrets_key="k" * 32,
         ).environment
         == "development"

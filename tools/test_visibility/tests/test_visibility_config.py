@@ -76,6 +76,14 @@ def test_config_only_second_consumer_builds_a_layout_and_edges(tmp_path: Path) -
     assert layout == selector_closure.Layout(("lib/", ""), ("lib",))
 
 
+def test_route_map_settings_ignore_ambient_database_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    ci_url = "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea"
+    monkeypatch.setenv("DATABASE_URL", ci_url)
+    monkeypatch.setenv("DATABASE_DIRECT_URL", ci_url)
+    settings = route_map._app_settings()
+    assert str(settings.database_url) == route_map.DEAD_URL
+
+
 def test_route_map_accepts_an_injected_app_factory() -> None:
     sentinel = object()
     seen: list[Path] = []

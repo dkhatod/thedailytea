@@ -27,13 +27,13 @@ warn_paths = [
 # owner's own work, while the 2.3 GB peaks never hurt anyone -- so `ram_mb` stays a per-run guard
 # and these numbers govern admission. Every one is a rung the owner turns; none is a constant in
 # the code, and `make capacity-report` prices the command classes these rungs are set against.
-cpu_budget    = 5      # owner rung 18 Dec: "we can up cpu to 5"; cores the fleet may hold at once
+cpu_budget    = 6      # owner rung 18 Dec 5 -> 6 on 23 Dec ("take CPU/RAM up a little"); cores the fleet may hold at once
 wait_s        = 900    # queue rather than refuse, then name the holders and exit unknown (75)
-max_njobs     = 2      # `pytest -n` above this is capped, printed, and recorded as what ran
+max_njobs     = 3      # `pytest -n` above this is capped, printed, and recorded as what ran
 nice          = 10     # a suite never outranks the owner's editor or build
 gate_slots    = 1      # a merge gate's own rung, so it never queues behind a lane's suite
 gate_priority = ["verdict", "static_delta", "verify-docs"]
-ram_mb        = 6000   # one run's hard cap (memguard kills at it)
+ram_mb        = 8000   # one run's hard cap (memguard kills at it); 6GB -> 8GB on 23 Dec
 reserve_mb    = 2000   # never allocated: the owner's own work and the OS
 # load_ceiling = 6.3   # 0.35 x nproc. SHIPPED OFF, and that is a measurement: on 14 Dec this
 #                      machine ran load1 31.13 at 18 cores, so an absolute ceiling would have
@@ -49,9 +49,9 @@ reserve_mb    = 2000   # never allocated: the owner's own work and the OS
 profile       = "laptop-shared"
 
 [profile.laptop-shared]
-# A human is using this machine. One lane, two workers, and the clamp is the *source* rather than
-# `memguard.sh` alone: a lane that types `uv run pytest -n auto` gets 2, not one per core.
-max_njobs = 2
+# A human is using this machine. One lane, three workers (raised 2 -> 3 on 23 Dec), and the clamp is the *source* rather than
+# `memguard.sh` alone: a lane that types `uv run pytest -n auto` gets 3, not one per core.
+max_njobs = 3
 
 [profile.laptop-solo]
 # The owner is away and the machine is a workshop. Reached by naming it (`TDTOBS_PROFILE=laptop-solo`).

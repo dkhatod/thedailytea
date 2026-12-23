@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1244,
-  "inline": 1626,
-  "total": 2870
+  "shared": 1252,
+  "inline": 1628,
+  "total": 2880
  },
  "concepts": [
   {
@@ -14,8 +14,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 47,
-   "lines": 227
+   "consumers": 49,
+   "lines": 177
   },
   {
    "name": "Database",
@@ -88,6 +88,26 @@
    "lines": 6
   },
   {
+   "name": "ConfigProfile",
+   "kind": "class",
+   "path": "backend/app/config_profiles.py",
+   "symbol": "ConfigProfile",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 4
+  },
+  {
+   "name": "TargetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "TargetRefused",
+   "area": "backend",
+   "purpose": "A database target is not positively identified for the asked action.",
+   "consumers": 4,
+   "lines": 2
+  },
+  {
    "name": "_run_ingest",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -108,14 +128,14 @@
    "lines": 24
   },
   {
-   "name": "TargetRefused",
+   "name": "ConfigRefused",
    "kind": "class",
-   "path": "backend/app/db_targets.py",
-   "symbol": "TargetRefused",
+   "path": "backend/app/config_profiles.py",
+   "symbol": "ConfigRefused",
    "area": "backend",
-   "purpose": "A database target is not positively identified for the asked action.",
+   "purpose": "A boot-time configuration refusal that never echoes a secret value.",
    "consumers": 3,
-   "lines": 2
+   "lines": 6
   },
   {
    "name": "_JsonFormatter",
@@ -138,6 +158,16 @@
    "lines": 12
   },
   {
+   "name": "parse_database_url",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "parse_database_url",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 16
+  },
+  {
    "name": "parse_kinds",
    "kind": "function",
    "path": "backend/app/telemetry_kinds.py",
@@ -156,6 +186,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 45
+  },
+  {
+   "name": "profile_default",
+   "kind": "function",
+   "path": "backend/app/config_profiles.py",
+   "symbol": "profile_default",
+   "area": "backend",
+   "purpose": "The profile default for a profile-aware key, or None when it has none.",
+   "consumers": 3,
+   "lines": 6
   },
   {
    "name": "query_report",
@@ -328,16 +368,6 @@
    "lines": 15
   },
   {
-   "name": "parse_database_url",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "parse_database_url",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 16
-  },
-  {
    "name": "prune_inactive",
    "kind": "function",
    "path": "backend/app/telemetry_retention.py",
@@ -386,6 +416,16 @@
    "purpose": "Apply migrations to `revision` under the advisory lock.",
    "consumers": 2,
    "lines": 26
+  },
+  {
+   "name": "same_database",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "same_database",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "setup_logging",
@@ -9775,7 +9815,7 @@
    "area": "backend/services",
    "purpose": "Claim this user's oldest due pending job, or `None`.",
    "consumers": 3,
-   "lines": 45
+   "lines": 46
   },
   {
    "name": "cutout_params",
@@ -9786,6 +9826,16 @@
    "purpose": "The params of a cut-out offer: the model that cuts and the matte fact's version.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "error_json",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "error_json",
+   "area": "backend/services",
+   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
+   "consumers": 3,
+   "lines": 10
   },
   {
    "name": "fetch_source_now",
@@ -10178,6 +10228,16 @@
    "lines": 13
   },
   {
+   "name": "erase_account",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "etag_for",
    "kind": "function",
    "path": "backend/app/services/reader_plan.py",
@@ -10198,6 +10258,16 @@
    "lines": 23
   },
   {
+   "name": "export_account",
+   "kind": "function",
+   "path": "backend/app/services/account_export.py",
+   "symbol": "export_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 203
+  },
+  {
    "name": "facts_params",
    "kind": "function",
    "path": "backend/app/services/picture_owed_state.py",
@@ -10208,6 +10278,16 @@
    "lines": 3
   },
   {
+   "name": "failure_error",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "failure_error",
+   "area": "backend/services",
+   "purpose": "The typed `Job.error` for a raised failure.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "failure_result",
    "kind": "function",
    "path": "backend/app/services/job_failures.py",
@@ -10215,7 +10295,7 @@
    "area": "backend/services",
    "purpose": "The structured reason a failed job keeps, or `None` when the error states none.",
    "consumers": 2,
-   "lines": 6
+   "lines": 4
   },
   {
    "name": "field_picks",
@@ -10505,7 +10585,7 @@
    "area": "backend/services",
    "purpose": "Re-queue (or kill) jobs whose worker died.",
    "consumers": 2,
-   "lines": 24
+   "lines": 25
   },
   {
    "name": "remember_facts",

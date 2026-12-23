@@ -626,7 +626,7 @@
     "config_explain": {
       "role": "view",
       "owner": "product",
-      "lines": 216,
+      "lines": 316,
       "callers": {
         "make": [
           "config"
@@ -649,7 +649,7 @@
         "state": "live",
         "via": "make config"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-22"
     },
     "corpus_guard": {
       "role": "gate",
@@ -2050,7 +2050,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 655,
+      "lines": 670,
       "callers": {
         "make": [],
         "scripts": [
@@ -2487,7 +2487,7 @@
     "migrate": {
       "role": "probe",
       "owner": "product",
-      "lines": 73,
+      "lines": 77,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2508,7 +2508,7 @@
         "state": "live",
         "via": ".github/workflows/verify.yml"
       },
-      "last_change": "2026-10-07"
+      "last_change": "2026-12-22"
     },
     "mutation_catalogue": {
       "role": "library",

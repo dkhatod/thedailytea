@@ -95,7 +95,11 @@ def test_the_runs_home_is_a_name_the_app_accepts(
         if name.startswith("TDT_") and name not in known and name != "TDT_VISIBILITY_HOME":
             monkeypatch.delenv(name)
 
-    app_settings = {"database_url": "postgresql://dead.invalid/db", "secrets_key": "k" * 32}
+    app_settings = {
+        "database_url": "postgresql://user:pass@dead.invalid/db",
+        "database_direct_url": "postgresql://user:pass@dead.invalid/db",
+        "secrets_key": "k" * 32,
+    }
     monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path))
     with pytest.raises(ValueError, match=r"unknown environment variable\(s\): TDT_VISIBILITY_HOME"):
         Settings(telemetry_dir="", **app_settings)
