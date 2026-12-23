@@ -22,6 +22,7 @@ sys.path.insert(0, str(SCRIPTS))
 import explain  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_queue  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_targets as et  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def tree_targets() -> set[str]:
@@ -159,6 +160,15 @@ def test_a_row_the_tree_runs_is_never_in_the_queue() -> None:
         "the disagreement is reported, never silently dropped: a row whose declaration queues it "
         "and whose tree runs it is the finding, not a footnote"
     )
+
+
+def test_help_is_the_four_question_decision_tree() -> None:
+    done = proc.run(["make", "--no-print-directory", "help"], cwd=REPO, timeout=60)
+    assert done.code == 0, done.stderr
+    for target in ("verify-changed", "land-check", "verdict", "verify-full"):
+        assert target in done.stdout, done.stdout
+    assert "land-gate" not in done.stdout, done.stdout
+    assert len(done.stdout.splitlines()) <= 6, done.stdout
 
 
 def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
