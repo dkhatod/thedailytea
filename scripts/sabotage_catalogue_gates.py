@@ -662,10 +662,14 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         guard=f"{VERIFY_CHANGED_TESTS}"
         "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only",
         target=VERIFY_CHANGED,
-        find="    if not found.fallback and not found.changed and not found.removed and "
-        "not found.data:\n",
-        replace="    if not found.fallback and not found.changed and not found.removed:  "
-        "# sabotaged: a data change is doc-only\n",
+        find="        not found.fallback\n"
+        "        and not found.changed\n"
+        "        and not found.removed\n"
+        "        and not found.data\n"
+        "        and not found.tests\n",
+        replace="        not found.fallback\n"
+        "        and not found.changed\n"
+        "        and not found.removed  # sabotaged: a data change is doc-only\n",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only -q",
         expect="no python changed against the base",
