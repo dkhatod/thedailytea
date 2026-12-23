@@ -25,9 +25,10 @@ async def cancel_job(session: AsyncSession, *, job_id: int, user_id: uuid.UUID) 
     """Cancel `pending|running` for its owner; idempotent once cancelled.
 
     A foreign or absent job is `None` (404 at the route). A terminal
-    `succeeded|failed|dead` job is refused so a published execution is never
-    relabelled. The lock is held until the caller's transaction ends, so the
-    cancellation and any in-flight publication or ingest store serialize.
+    `succeeded|failed|dead` job or one with a committed publication is refused
+    so a published execution is never relabelled. The lock is held until the
+    caller's transaction ends, so the cancellation and any in-flight
+    publication or ingest store serialize.
     """
     row = await session.execute(
         text("SELECT state FROM jobs WHERE id = :id AND user_id = :u FOR UPDATE"),
@@ -41,9 +42,7 @@ async def cancel_job(session: AsyncSession, *, job_id: int, user_id: uuid.UUID) 
         return await read_job_status(session, job_id=job_id, user_id=user_id)
     if current not in (JobState.PENDING, JobState.RUNNING):
         raise JobNotCancellableError()
-    if current is JobState.RUNNING and await _publication_exists(
-        session, job_id=job_id, user_id=user_id
-    ):
+    if await _publication_exists(session, job_id=job_id, user_id=user_id):
         raise JobNotCancellableError()
     edge = transition(current, JobState.CANCELLED)
     await session.execute(

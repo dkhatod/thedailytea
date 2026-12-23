@@ -281,6 +281,82 @@ async def test_cancel_refuses_a_job_whose_publication_committed(
         assert (await _job_row(check, job_id))["state"] == "running"
 
 
+async def test_cancel_refuses_a_reaped_pending_job_whose_publication_committed(
+    client: httpx.AsyncClient,
+    session: AsyncSession,
+    database: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import jobs as jobs_module
+    from app.services.jobs import reap_stale_running
+
+    user = await make_user(session)
+    profile = await paper_with_item(session, user)
+    await auth_cookie(client, session, user)
+    now = datetime.now(UTC)
+    job_id = await enqueue_compose(
+        session, user_id=user, profile_id=profile, slot="manual", now=now
+    )
+    await session.commit()
+    claimed = await claim_next(session, user_id=user, worker="worker-r", now=now)
+    assert claimed is not None and claimed.id == job_id
+    await session.commit()
+
+    async def lose_finish(*_args: object, **_kwargs: object) -> bool:
+        return False
+
+    original = jobs_module.finish_job
+    monkeypatch.setattr("app.services.jobs.finish_job", lose_finish)
+    job = _Job(job_id, "compose", profile, "manual", None)
+    async with database.session_factory() as worker_session:
+        await _run_compose(
+            database.session_factory,
+            worker_session,
+            job,
+            user,
+            "worker-r",
+            now,
+            None,
+            None,
+            timedelta(),
+            None,
+            1,
+        )
+    monkeypatch.setattr("app.services.jobs.finish_job", original)
+
+    async with database.session_factory() as reaper:
+        reaped = await reap_stale_running(reaper, now=now + timedelta(minutes=20))
+        await reaper.commit()
+    assert reaped == [job_id]
+    async with database.session_factory() as check:
+        row = await _job_row(check, job_id)
+        assert row["state"] == "pending"
+        assert row["attempts"] == 1
+        assert (
+            await check.scalar(
+                text("SELECT count(*) FROM editions WHERE user_id = :u"), {"u": user}
+            )
+        ) == 1
+        assert (
+            await check.scalar(
+                text(
+                    "SELECT count(*) FROM publication_requests WHERE user_id = :u"
+                    " AND request_key = :k"
+                ),
+                {"u": user, "k": f"job:{job_id}"},
+            )
+        ) == 1
+
+    response = await client.post(f"/v1/jobs/{job_id}/cancel")
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "job_not_cancellable"
+    async with database.session_factory() as check:
+        row = await _job_row(check, job_id)
+        assert row["state"] == "pending"
+        assert row["error"] != CANCELLED
+        assert row["result"] is None
+
+
 async def test_ingest_store_fence_requires_a_current_claim_and_rejects_a_cancelled_one(
     session: AsyncSession,
 ) -> None:
