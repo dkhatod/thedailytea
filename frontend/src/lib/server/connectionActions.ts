@@ -118,10 +118,11 @@ export const connectionActions = {
     }
     const result = await apiFetch<AddSourceResponse>(
       event,
-      "/v1/sources/plugin",
+      "/v1/sources",
       {
         method: "POST",
         body: {
+          type: "plugin",
           plugin_id: pluginId,
           config: { connection_id: id },
           name: connectedSourceName(providerName(provider), display),

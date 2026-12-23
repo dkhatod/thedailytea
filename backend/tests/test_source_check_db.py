@@ -20,6 +20,7 @@ from app.plugins.host import LoadedPlugin
 from app.services.sources import check_failure
 from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
+from tests.source_add import add_source
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
@@ -37,11 +38,11 @@ async def _post_with_worker(
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
-    route: str,
+    kind: str,
     body: dict,
 ) -> httpx.Response:
     """Send an add request and run the worker until it is answered."""
-    request = asyncio.create_task(api.post(route, json=body))
+    request = asyncio.create_task(api.post("/v1/sources", json={"type": kind, **body}))
     async with web.client() as http:
         for _ in range(80):
             await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
@@ -68,7 +69,7 @@ async def test_a_link_that_reads_as_a_feed_is_kept_and_already_fetched(
     web.bodies["feeds.example"] = feed(("one", "First post"))
 
     r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://feeds.example/rss"}
+        api, database, web, plugins, "feed", {"url": "https://feeds.example/rss"}
     )
     assert r.status_code == 201, r.text
     assert r.json()["checked"] is True
@@ -94,7 +95,7 @@ async def test_a_web_page_that_is_not_a_feed_is_refused_and_not_kept(
     web.bodies["pages.example"] = b"<html><body><h1>My league</h1></body></html>"
 
     r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://pages.example/teams"}
+        api, database, web, plugins, "feed", {"url": "https://pages.example/teams"}
     )
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "unsupported_source"
@@ -136,7 +137,7 @@ async def test_a_feed_of_headlines_and_links_is_refused_because_it_would_add_not
     web.bodies["headlines.example"] = HEADLINES_ONLY
 
     r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://headlines.example/rss"}
+        api, database, web, plugins, "feed", {"url": "https://headlines.example/rss"}
     )
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "source_empty"
@@ -155,7 +156,7 @@ async def test_an_address_that_cannot_be_reached_is_refused_with_that_reason(
     web.bodies["down.example"] = None  # the site answers 500
 
     r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://down.example/rss"}
+        api, database, web, plugins, "feed", {"url": "https://down.example/rss"}
     )
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "source_unreachable"
@@ -167,13 +168,12 @@ async def test_a_catalog_entry_skips_the_check_and_does_not_wait(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    r = await api.post(
-        "/v1/sources/substack",
-        json={
-            "handle_or_url": "https://platformer.news/feed",
-            "name": "Platformer",
-            "verify": False,
-        },
+    r = await add_source(
+        api,
+        "substack",
+        handle_or_url="https://platformer.news/feed",
+        name="Platformer",
+        verify=False,
     )
     assert r.status_code == 201, r.text
     assert r.json()["checked"] is False
@@ -187,7 +187,7 @@ async def test_with_no_live_worker_the_source_is_kept_unchecked_without_waiting(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    r = await api.post("/v1/sources/feed", json={"url": "https://feeds.example/rss"})
+    r = await add_source(api, "feed", url="https://feeds.example/rss")
     assert r.status_code == 201, r.text
     assert r.json()["checked"] is False
     assert await _names(api) == ["feeds"]
@@ -203,7 +203,7 @@ async def test_a_slow_worker_leaves_the_source_kept_and_unchecked(
 ) -> None:
     monkeypatch.setattr("app.services.sources.VERIFY_WAIT_S", 0.4)
     await sign_up(api, users)
-    r = await api.post("/v1/sources/feed", json={"url": "https://feeds.example/rss"})
+    r = await add_source(api, "feed", url="https://feeds.example/rss")
     assert r.status_code == 201, r.text
     assert r.json()["checked"] is False
     assert await _names(api) == ["feeds"]
@@ -214,10 +214,10 @@ async def test_following_something_already_followed_is_not_checked_again(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    body = {"handle_or_url": "demo", "verify": False}
-    assert (await api.post("/v1/sources/substack", json=body)).status_code == 201
+    body = {"type": "substack", "handle_or_url": "demo", "verify": False}
+    assert (await api.post("/v1/sources", json=body)).status_code == 201
 
-    again = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    again = await add_source(api, "substack", handle_or_url="demo")
     assert again.status_code == 201, again.text
     assert again.json()["already_following"] is True
     assert again.json()["checked"] is False

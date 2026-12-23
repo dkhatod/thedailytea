@@ -145,7 +145,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sources/substack": {
+    "/v1/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -154,75 +154,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Substack */
-        post: operations["post_substack_v1_sources_substack_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sources/feed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Post Feed */
-        post: operations["post_feed_v1_sources_feed_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sources/plugin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Plugin
-         * @description Follow a source whose identity is a config document (all_events: a city).
-         *
-         *         The config is validated against the plugin's schema, with the same guards
-         *         an edit has (`validate_create`): no secret in the plain config column, and
-         *         schema defaults filled in. `verify` then checks it with one worker fetch;
-         *         a configured plugin's first fetch may legitimately hold nothing (a quiet
-         *     day in a city), so an empty result is not a refusal.
-         */
-        post: operations["post_plugin_v1_sources_plugin_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sources/recipe": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Post Recipe Source
-         * @description Follow a source from one of the reader's saved recipes.
-         *
-         *     The recipe row is user-scoped: another user's recipe is a 404. The install
-         *     goes through `add_configured`, so schema validation, tags and aliases are
-         *     the same as any other configured plugin source.
-         */
-        post: operations["post_recipe_source_v1_sources_recipe_post"];
+        /** Post Source */
+        post: operations["post_source_v1_sources_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -246,30 +179,6 @@ export interface paths {
          *     404, never 403.
          */
         put: operations["put_source_tags_v1_sources__source_id__tags_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sources/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Put Tags Bulk
-         * @description Add or remove one channel across many sources, in one request.
-         *
-         *     At 10,000 sources a per-source decision is unusable, so naming a channel
-         *     once and assigning it in bulk is the scale path. All-or-nothing: one
-         *     source the user cannot see makes the whole request 404.
-         */
-        put: operations["put_tags_bulk_v1_sources_tags_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1528,6 +1437,11 @@ export interface components {
         };
         /** AddFeedRequest */
         AddFeedRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "feed";
             /** Url */
             url: string;
             /** Profile Id */
@@ -1545,6 +1459,11 @@ export interface components {
          * @description A plugin source whose identity is a config document (all_events: its city).
          */
         AddPluginRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "plugin";
             /** Plugin Id */
             plugin_id: string;
             /** Config */
@@ -1571,6 +1490,11 @@ export interface components {
          */
         AddRecipeRequest: {
             /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "recipe";
+            /**
              * Recipe Id
              * Format: uuid
              */
@@ -1589,11 +1513,12 @@ export interface components {
         };
         /**
          * AddSourceResponse
-         * @description A source that was just followed, by any of the three add routes.
+         * @description A source that was just followed through the one add route.
          *
-         *     One response shape for a feed, a Substack and a configured plugin source:
-         *     they differ in what they need (`feed_url` is None for a plugin source) and
-         *     in how they are checked, not in what the caller gets back.
+         *     One response shape for a feed, a Substack, a configured plugin source and
+         *     a saved recipe: they differ in what they need (`feed_url` is None for a
+         *     configured server source) and in how they are checked, not in what the
+         *     caller gets back.
          */
         AddSourceResponse: {
             /**
@@ -1624,6 +1549,11 @@ export interface components {
         };
         /** AddSubstackRequest */
         AddSubstackRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "substack";
             /** Handle Or Url */
             handle_or_url: string;
             /** Profile Id */
@@ -1658,23 +1588,6 @@ export interface components {
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["AppearancePrefsPayload"];
-        };
-        /**
-         * AssignTagsRequest
-         * @description One channel added and/or removed across many sources, in one request.
-         */
-        AssignTagsRequest: {
-            /** Source Ids */
-            source_ids: string[];
-            /** Add */
-            add?: string[];
-            /** Remove */
-            remove?: string[];
-        };
-        /** AssignTagsResponse */
-        AssignTagsResponse: {
-            /** Updated */
-            updated: number;
         };
         /**
          * BlockRef
@@ -4366,7 +4279,7 @@ export interface operations {
             };
         };
     };
-    post_substack_v1_sources_substack_post: {
+    post_source_v1_sources_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4377,163 +4290,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AddSubstackRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddSourceResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    post_feed_v1_sources_feed_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddFeedRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddSourceResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    post_plugin_v1_sources_plugin_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddPluginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddSourceResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    post_recipe_source_v1_sources_recipe_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddRecipeRequest"];
+                "application/json": components["schemas"]["AddFeedRequest"] | components["schemas"]["AddSubstackRequest"] | components["schemas"]["AddPluginRequest"] | components["schemas"]["AddRecipeRequest"];
             };
         };
         responses: {
@@ -4598,58 +4355,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceTagsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    put_tags_bulk_v1_sources_tags_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignTagsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssignTagsResponse"];
                 };
             };
             /** @description Validation Error */

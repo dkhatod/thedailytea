@@ -14,6 +14,7 @@ from app.plugins.host import LoadedPlugin
 from app.services.plugins import record_loaded_plugins
 from tests.feeds import sign_up
 from tests.fixtures_app import app_client
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -186,9 +187,8 @@ async def test_first_edition_needs_a_linked_source_and_uses_only_selected_ones(
         )
     ).status_code == 201
     assert (
-        await api.post(
-            "/v1/sources/feed",
-            json={"url": "https://hnrss.org/frontpage", "profile_id": paper, "verify": False},
+        await add_source(
+            api, "feed", url="https://hnrss.org/frontpage", profile_id=paper, verify=False
         )
     ).status_code == 201
 

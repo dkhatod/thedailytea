@@ -21,6 +21,7 @@ from app.plugins.host import LoadedPlugin
 from app.services.sources import fetch_source_now
 from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
+from tests.source_add import add_source
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
@@ -28,7 +29,7 @@ pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 async def _follow(api: httpx.AsyncClient, users: list[str]) -> tuple[str, str]:
     """A signed-in user who follows `demo`; returns (paper id, source id)."""
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await add_source(api, "substack", handle_or_url="demo")
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     return paper, r.json()["source_id"]
@@ -131,7 +132,7 @@ async def test_fetch_now_answers_unfinished_when_the_worker_is_slow(
     users: list[str],
 ) -> None:
     user_id = await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await add_source(api, "substack", handle_or_url="demo")
     source_id = r.json()["source_id"]
     result = await fetch_source_now(
         session, user_id=user_id, source_id=uuid.UUID(source_id), now=datetime.now(UTC), wait_s=0.5
@@ -184,11 +185,11 @@ async def test_following_a_removed_source_again_brings_it_back(
     paper, source_id = await _follow(api, users)
     assert (await api.delete(f"/v1/sources/{source_id}")).status_code == 204
 
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await add_source(api, "substack", handle_or_url="demo")
     assert r.status_code == 201, r.text
     assert r.json()["source_id"] == source_id
     assert r.json()["already_following"] is False  # it was removed: a fresh follow
-    again = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    again = await add_source(api, "substack", handle_or_url="demo")
     assert again.json()["already_following"] is True
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     assert [s["id"] for s in listed] == [source_id]
@@ -216,15 +217,15 @@ async def test_a_feed_link_is_followed_and_shown_with_its_site_name(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    r = await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
+    r = await add_source(api, "feed", url="https://hnrss.org/frontpage")
     assert r.status_code == 201, r.text
     assert r.json()["feed_url"] == "https://hnrss.org/frontpage"
     assert r.json()["created"] is True
 
-    again = await api.post("/v1/sources/feed", json={"url": "hnrss.org/frontpage"})
+    again = await add_source(api, "feed", url="hnrss.org/frontpage")
     assert (again.json()["source_id"], again.json()["created"]) == (r.json()["source_id"], False)
 
-    bad = await api.post("/v1/sources/feed", json={"url": "ftp://example.com/feed"})
+    bad = await add_source(api, "feed", url="ftp://example.com/feed")
     assert bad.status_code == 422
 
 
@@ -232,9 +233,8 @@ async def test_a_substack_can_be_followed_under_a_chosen_name(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    r = await api.post(
-        "/v1/sources/substack",
-        json={"handle_or_url": "https://platformer.news/feed", "name": "Platformer"},
+    r = await add_source(
+        api, "substack", handle_or_url="https://platformer.news/feed", name="Platformer"
     )
     assert r.status_code == 201, r.text
     assert r.json()["name"] == "Platformer"
@@ -250,8 +250,8 @@ async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     a channel. The default is where it came from and what it carries, and the
     reader can drop either."""
     await sign_up(api, users)
-    await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
-    await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
+    await add_source(api, "substack", handle_or_url="demo")
+    await add_source(api, "feed", url="https://hnrss.org/frontpage")
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     by_name = {s["name"]: s for s in listed}
@@ -279,22 +279,16 @@ async def test_tags_given_while_adding_replace_the_default(
     routes a section to articles or events (ADR-0046 §3).
     """
     await sign_up(api, users)
-    r = await api.post(
-        "/v1/sources/feed",
-        json={
-            "url": "https://example.com/feed",
-            "tags": [" Tech ", "tech", "  "],
-            "verify": False,
-        },
+    r = await add_source(
+        api, "feed", url="https://example.com/feed", tags=[" Tech ", "tech", "  "], verify=False
     )
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     assert [s["tags"] for s in listed] == [["Tech", "article"]]
 
-    too_long = await api.post(
-        "/v1/sources/feed",
-        json={"url": "https://x.example/feed", "tags": ["a" * 41], "verify": False},
+    too_long = await add_source(
+        api, "feed", url="https://x.example/feed", tags=["a" * 41], verify=False
     )
     assert too_long.status_code == 422
     assert too_long.json()["code"] == "invalid_channel"
@@ -304,11 +298,11 @@ async def test_a_link_to_a_platform_with_no_plugin_is_refused_by_the_api(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    for route, body in (
-        ("/v1/sources/feed", {"url": "https://www.youtube.com/@someone"}),
-        ("/v1/sources/substack", {"handle_or_url": "https://vimeo.com/123"}),
+    for kind, body in (
+        ("feed", {"url": "https://www.youtube.com/@someone"}),
+        ("substack", {"handle_or_url": "https://vimeo.com/123"}),
     ):
-        r = await api.post(route, json=body)
+        r = await api.post("/v1/sources", json={"type": kind, **body})
         assert r.status_code == 422, r.text
         assert r.json()["code"] == "no_plugin"
     paper = (await api.get("/v1/profiles/default")).json()["id"]

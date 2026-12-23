@@ -57,7 +57,7 @@ async def catalog(
 
 async def _paper_with_source(api: httpx.AsyncClient, users: list[str], handle: str) -> dict:
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
+    r = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": handle})
     assert r.status_code == 201, r.text
     return r.json()
 

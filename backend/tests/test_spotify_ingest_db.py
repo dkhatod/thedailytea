@@ -31,6 +31,7 @@ from app.services.sources import fetch_source_now
 from app.worker import work_tick
 from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import PUBLIC
+from tests.source_add import add_source
 from tests.spotify_fake import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, FakeSpotify
 from tests.support import app_settings
 from tests.test_image_size import jpeg
@@ -86,13 +87,12 @@ async def connected_source(
     connected = await connect(stack, client)
     assert connected.status_code == 200, connected.text
     connection_id = connected.json()["connection"]["id"]
-    added = await client.post(
-        "/v1/sources/plugin",
-        json={
-            "plugin_id": "spotify",
-            "config": {"connection_id": connection_id},
-            "name": "Spotify · Ada",
-        },
+    added = await add_source(
+        client,
+        "plugin",
+        plugin_id="spotify",
+        config={"connection_id": connection_id},
+        name="Spotify · Ada",
     )
     assert added.status_code == 201, added.text
     return client, user_id, connection_id, uuid.UUID(added.json()["source_id"])
@@ -150,9 +150,8 @@ async def test_adding_the_same_account_twice_reuses_the_source(
     stack: Stack, users: list[str]
 ) -> None:
     client, _, connection_id, source_id = await connected_source(stack, users)
-    again = await client.post(
-        "/v1/sources/plugin",
-        json={"plugin_id": "spotify", "config": {"connection_id": connection_id}, "name": "x"},
+    again = await add_source(
+        client, "plugin", plugin_id="spotify", config={"connection_id": connection_id}, name="x"
     )
     assert again.json()["source_id"] == str(source_id)
     assert again.json()["created"] is False
@@ -164,9 +163,8 @@ async def test_another_users_connection_cannot_be_used_for_a_source(
 ) -> None:
     _, _, ada_connection, _ = await connected_source(stack, users)
     bob, _ = await signed_in(stack, users)
-    r = await bob.post(
-        "/v1/sources/plugin",
-        json={"plugin_id": "spotify", "config": {"connection_id": ada_connection}, "name": "x"},
+    r = await add_source(
+        bob, "plugin", plugin_id="spotify", config={"connection_id": ada_connection}, name="x"
     )
     assert r.status_code == 404
     listed = (await bob.get("/v1/profiles/default")).json()["id"]
@@ -179,9 +177,8 @@ async def test_a_connection_that_does_not_exist_is_refused(
     stack: Stack, users: list[str], connection_id: str
 ) -> None:
     client, _ = await signed_in(stack, users)
-    r = await client.post(
-        "/v1/sources/plugin",
-        json={"plugin_id": "spotify", "config": {"connection_id": connection_id}, "name": "x"},
+    r = await add_source(
+        client, "plugin", plugin_id="spotify", config={"connection_id": connection_id}, name="x"
     )
     assert r.status_code in (404, 422), r.text
 
@@ -189,9 +186,7 @@ async def test_a_connection_that_does_not_exist_is_refused(
 @pytest.mark.usefixtures("catalog")
 async def test_a_source_needs_its_connection_id(stack: Stack, users: list[str]) -> None:
     client, _ = await signed_in(stack, users)
-    r = await client.post(
-        "/v1/sources/plugin", json={"plugin_id": "spotify", "config": {}, "name": "x"}
-    )
+    r = await add_source(client, "plugin", plugin_id="spotify", config={}, name="x")
     assert r.status_code == 422
 
 

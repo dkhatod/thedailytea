@@ -93,9 +93,10 @@ export const sourceActions = {
 			});
 		}
 		const { config } = configFromForm(plugin.config_schema, form);
-		const result = await apiFetch<AddSourceResponse>(event, '/v1/sources/plugin', {
+		const result = await apiFetch<AddSourceResponse>(event, '/v1/sources', {
 			method: 'POST',
 			body: {
+				type: 'plugin',
 				plugin_id: plugin.id,
 				...paperContext(event),
 				config: { ...config, [input.field]: identity.value },
@@ -197,16 +198,11 @@ export const sourceActions = {
 		if (detected.kind === 'google_news') {
 			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=google_news&link=${encodeURIComponent(typed)}`);
 		}
-		const result =
+		const body =
 			detected.kind === 'feed'
-				? await apiFetch<AddSourceResponse>(event, '/v1/sources/feed', {
-						method: 'POST',
-						body: { url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
-					})
-				: await apiFetch<AddSourceResponse>(event, '/v1/sources/substack', {
-						method: 'POST',
-						body: { handle_or_url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
-					});
+				? { type: 'feed', url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
+				: { type: 'substack', handle_or_url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) };
+		const result = await apiFetch<AddSourceResponse>(event, '/v1/sources', { method: 'POST', body });
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {

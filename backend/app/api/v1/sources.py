@@ -29,7 +29,7 @@ from app.api.v1.papers import router as paper_router
 from app.api.v1.source_shapes import (
     AddFeedRequest,
     AddPluginRequest,
-    AddRecipeRequest,
+    AddSourceRequest,
     AddSourceResponse,
     AddSubstackRequest,
     DraftCoverageIn,
@@ -165,87 +165,55 @@ async def _followed(
     )
 
 
-@router.post("/sources/substack", status_code=201, response_model=AddSourceResponse)
-async def post_substack(
-    body: AddSubstackRequest,
+@router.post("/sources", status_code=201, response_model=AddSourceResponse)
+async def post_source(
+    body: AddSourceRequest,
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AddSourceResponse:
-    result = await add_substack(
-        session,
-        user_id=user.id,
-        now=now,
-        handle_or_url=body.handle_or_url,
-        profile_id=body.profile_id,
-        name=body.name,
-        tags=body.tags,
-    )
-    return await _followed(session, user, result, now=now, verify=body.verify)
-
-
-@router.post("/sources/feed", status_code=201, response_model=AddSourceResponse)
-async def post_feed(
-    body: AddFeedRequest,
-    now: NowDep,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> AddSourceResponse:
-    result = await add_feed(
-        session,
-        user_id=user.id,
-        now=now,
-        url=body.url,
-        profile_id=body.profile_id,
-        tags=body.tags,
-    )
-    return await _followed(session, user, result, now=now, verify=body.verify)
-
-
-@router.post("/sources/plugin", status_code=201, response_model=AddSourceResponse)
-async def post_plugin(
-    body: AddPluginRequest,
-    now: NowDep,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> AddSourceResponse:
-    """Follow a source whose identity is a config document (all_events: a city).
-
-        The config is validated against the plugin's schema, with the same guards
-        an edit has (`validate_create`): no secret in the plain config column, and
-        schema defaults filled in. `verify` then checks it with one worker fetch;
-        a configured plugin's first fetch may legitimately hold nothing (a quiet
-    day in a city), so an empty result is not a refusal.
-    """
-    result = await add_configured(
-        session,
-        user_id=user.id,
-        now=now,
-        plugin_id=body.plugin_id,
-        config=body.config,
-        profile_id=body.profile_id,
-        alias=body.alias,
-        name=body.name,
-        tags=body.tags,
-    )
-    return await _followed(
-        session, user, result, now=now, verify=body.verify, allow_empty=True, keep_when_down=True
-    )
-
-
-@router.post("/sources/recipe", status_code=201, response_model=AddSourceResponse)
-async def post_recipe_source(
-    body: AddRecipeRequest,
-    now: NowDep,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> AddSourceResponse:
-    """Follow a source from one of the reader's saved recipes.
-
-    The recipe row is user-scoped: another user's recipe is a 404. The install
-    goes through `add_configured`, so schema validation, tags and aliases are
-    the same as any other configured plugin source.
-    """
+    if isinstance(body, AddFeedRequest):
+        result = await add_feed(
+            session,
+            user_id=user.id,
+            now=now,
+            url=body.url,
+            profile_id=body.profile_id,
+            tags=body.tags,
+        )
+        return await _followed(session, user, result, now=now, verify=body.verify)
+    if isinstance(body, AddSubstackRequest):
+        result = await add_substack(
+            session,
+            user_id=user.id,
+            now=now,
+            handle_or_url=body.handle_or_url,
+            profile_id=body.profile_id,
+            name=body.name,
+            tags=body.tags,
+        )
+        return await _followed(session, user, result, now=now, verify=body.verify)
+    if isinstance(body, AddPluginRequest):
+        result = await add_configured(
+            session,
+            user_id=user.id,
+            now=now,
+            plugin_id=body.plugin_id,
+            config=body.config,
+            profile_id=body.profile_id,
+            alias=body.alias,
+            name=body.name,
+            tags=body.tags,
+        )
+        return await _followed(
+            session,
+            user,
+            result,
+            now=now,
+            verify=body.verify,
+            allow_empty=True,
+            keep_when_down=True,
+        )
     result = await install_recipe(
         session,
         user_id=user.id,

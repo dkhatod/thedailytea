@@ -21,6 +21,7 @@ from app.repositories.sources import SourceRepository
 from tests.compose_fixtures import seed_profile, seed_source
 from tests.paper_library_fixtures import client as client
 from tests.paper_library_fixtures import make_paper, read_link, reader
+from tests.source_add import add_source
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -35,13 +36,12 @@ async def test_adding_and_removing_a_source_affects_only_the_selected_paper(
     second = await make_paper(session, user_id)
     await session.commit()
 
-    added = await client.post(
-        "/v1/sources/feed",
-        json={
-            "url": "https://example.org/isolated-feed.xml",
-            "profile_id": str(second),
-            "verify": False,
-        },
+    added = await add_source(
+        client,
+        "feed",
+        url="https://example.org/isolated-feed.xml",
+        profile_id=str(second),
+        verify=False,
     )
     assert added.status_code == 201, added.text
     source_id = uuid.UUID(added.json()["source_id"])
@@ -69,13 +69,12 @@ async def test_links_are_per_paper_and_refollow_restores_one_link(
     await session.commit()
 
     async def follow(paper: uuid.UUID) -> httpx.Response:
-        return await client.post(
-            "/v1/sources/feed",
-            json={
-                "url": "https://example.org/episode-feed.xml",
-                "profile_id": str(paper),
-                "verify": False,
-            },
+        return await add_source(
+            client,
+            "feed",
+            url="https://example.org/episode-feed.xml",
+            profile_id=str(paper),
+            verify=False,
         )
 
     added_first = await follow(first)
@@ -112,10 +111,7 @@ async def test_existing_feed_is_a_new_follow_only_once_per_paper(
     feed = {"url": "https://example.org/shared.xml", "verify": True}
 
     async def follow(paper: uuid.UUID) -> httpx.Response:
-        return await client.post(
-            "/v1/sources/feed",
-            json={**feed, "profile_id": str(paper)},
-        )
+        return await add_source(client, "feed", {**feed, "profile_id": str(paper)})
 
     # A failed first-fetch check can archive the source for every paper.
     check = AsyncMock(return_value=True)
@@ -152,13 +148,12 @@ async def test_adding_existing_feed_to_second_paper_preserves_shared_health(
     await session.commit()
 
     async def follow(paper: uuid.UUID) -> httpx.Response:
-        return await client.post(
-            "/v1/sources/feed",
-            json={
-                "url": "https://example.org/shared-health.xml",
-                "verify": True,
-                "profile_id": str(paper),
-            },
+        return await add_source(
+            client,
+            "feed",
+            url="https://example.org/shared-health.xml",
+            verify=True,
+            profile_id=str(paper),
         )
 
     check = AsyncMock(return_value=True)

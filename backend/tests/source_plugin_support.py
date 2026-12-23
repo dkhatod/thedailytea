@@ -26,7 +26,7 @@ async def _post_with_worker(
     body: dict,
 ) -> httpx.Response:
     """Send the add request and run the worker until it is answered."""
-    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
+    request = asyncio.create_task(api.post("/v1/sources", json={"type": "plugin", **body}))
     async with web.client() as http:
         for _ in range(80):
             await work_tick(

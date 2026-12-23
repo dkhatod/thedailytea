@@ -27,6 +27,7 @@ from app.services.completeness import probe_debt, probe_scorecard
 from app.services.refresh import refresh_profile_sources
 from app.worker import work_tick
 from tests.feeds import PUBLIC, sign_up
+from tests.source_add import add_source
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
@@ -84,7 +85,7 @@ class StubWeb:
 
 async def _paper(api: httpx.AsyncClient, users: list[str]) -> tuple[uuid.UUID, str]:
     user_id = await sign_up(api, users)
-    r = await api.post("/v1/sources/feed", json={"url": "https://stub.test/feed", "verify": False})
+    r = await add_source(api, "feed", url="https://stub.test/feed", verify=False)
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     return user_id, paper

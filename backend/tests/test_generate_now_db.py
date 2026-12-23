@@ -29,7 +29,7 @@ pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 async def _setup(api: httpx.AsyncClient, users: list[str]) -> str:
     """A signed-in user who follows `demo`; returns their paper id."""
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": "demo"})
     assert r.status_code == 201, r.text
     return (await api.get("/v1/profiles/default")).json()["id"]
 

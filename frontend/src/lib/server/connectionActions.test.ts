@@ -111,9 +111,10 @@ describe('add the source a connected account makes', () => {
 			event({ provider: 'spotify', connection_id: ID, display_name: 'Ada' })
 		);
 		expect(result).toEqual({ action: 'addSource', added: 'Spotify · Ada', already: false });
-		expect(fetchMock).toHaveBeenCalledWith(expect.anything(), '/v1/sources/plugin', {
+		expect(fetchMock).toHaveBeenCalledWith(expect.anything(), '/v1/sources', {
 			method: 'POST',
 			body: {
+				type: 'plugin',
 				plugin_id: 'spotify',
 				config: { connection_id: ID },
 				name: 'Spotify · Ada',

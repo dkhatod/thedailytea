@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.feeds import sign_up
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -29,7 +30,7 @@ async def test_add_substack_links_a_substack_source_to_the_default_paper(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "@demo"})
+    r = await add_source(api, "substack", handle_or_url="@demo")
     assert r.status_code == 201, r.text
     added = r.json()
     assert added["feed_url"] == "https://demo.substack.com/feed"
@@ -72,11 +73,9 @@ async def test_following_the_same_substack_twice_reuses_the_source(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    first = (await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})).json()
+    first = (await add_source(api, "substack", handle_or_url="demo")).json()
     second = (
-        await api.post(
-            "/v1/sources/substack", json={"handle_or_url": "https://demo.substack.com/p/x"}
-        )
+        await add_source(api, "substack", handle_or_url="https://demo.substack.com/p/x")
     ).json()
     assert second["source_id"] == first["source_id"]
     assert second["alias"] == "demo"
@@ -89,24 +88,22 @@ async def test_two_publications_with_one_alias_get_distinct_aliases(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    a = (await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})).json()
-    b = (
-        await api.post("/v1/sources/substack", json={"handle_or_url": "https://www.demo.com"})
-    ).json()
+    a = (await add_source(api, "substack", handle_or_url="demo")).json()
+    b = (await add_source(api, "substack", handle_or_url="https://www.demo.com")).json()
     assert a["alias"] == "demo"
     assert b["alias"] == "demo-2"
 
 
 async def test_invalid_substack_is_a_422_problem(api: httpx.AsyncClient, users: list[str]) -> None:
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "not a handle!"})
+    r = await add_source(api, "substack", handle_or_url="not a handle!")
     assert r.status_code == 422
     assert r.headers["content-type"].startswith("application/problem+json")
     assert r.json()["code"] == "invalid_source"
 
 
 async def test_routes_need_a_session(api: httpx.AsyncClient) -> None:
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await add_source(api, "substack", handle_or_url="demo")
     assert r.status_code == 401
     assert (await api.get("/v1/profiles/default")).status_code == 401
 
@@ -117,15 +114,15 @@ async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[st
     api.cookies.clear()
     await sign_up(api, users)
     assert (await api.get(f"/v1/profiles/{theirs}/sources")).status_code == 404
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo", "profile_id": theirs})
+    r = await add_source(api, "substack", handle_or_url="demo", profile_id=theirs)
     assert r.status_code == 404
 
 
 async def test_cross_origin_post_is_refused(api: httpx.AsyncClient, users: list[str]) -> None:
     await sign_up(api, users)
     r = await api.post(
-        "/v1/sources/substack",
-        json={"handle_or_url": "demo"},
+        "/v1/sources",
+        json={"type": "substack", "handle_or_url": "demo"},
         headers={"Origin": "https://evil.example"},
     )
     assert r.status_code == 403

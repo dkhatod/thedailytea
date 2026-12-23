@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.plugins.host import PluginHost
 from app.services.plugins import record_loaded_plugins
 from tests.feeds import REPO_ROOT, sign_up
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -186,10 +187,7 @@ async def test_a_recipe_installs_as_a_web_source(
 ) -> None:
     await sign_up(api, users)
     created = await _create(api)
-    r = await api.post(
-        "/v1/sources/recipe",
-        json={"recipe_id": created["id"], "name": "Example list", "verify": False},
-    )
+    r = await add_source(api, "recipe", recipe_id=created["id"], name="Example list", verify=False)
     assert r.status_code == 201, r.text
     source_id = r.json()["source_id"]
     settings = await api.get(f"/v1/sources/{source_id}/settings")

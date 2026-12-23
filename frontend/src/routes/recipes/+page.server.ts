@@ -174,9 +174,9 @@ export const actions: Actions = {
 		if (!id) {
 			return fail(400, { action: 'install' as const, id, message: 'Choose a saved recipe first.' });
 		}
-		const result = await apiFetch<{ source_id: string }>(event, '/v1/sources/recipe', {
+		const result = await apiFetch<{ source_id: string }>(event, '/v1/sources', {
 			method: 'POST',
-			body: { recipe_id: id }
+			body: { type: 'recipe', recipe_id: id }
 		});
 		if (!result.ok) {
 			return fail(result.status >= 500 ? 502 : result.status, {

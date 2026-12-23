@@ -20,6 +20,7 @@ from app.services.plugins import record_loaded_plugins
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.feeds import REPO_ROOT
 from tests.fixtures_app import app_client
+from tests.source_add import add_source
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -119,21 +120,18 @@ async def test_a_feed_url_with_a_nul_in_its_path_or_query_is_refused_and_not_sto
     config (jsonb) verbatim."""
     _user, paper, _source = await _paper_and_source(client, session)
     for url in _at_edges("https://example.com/{}feed.atom"):
-        refused = await client.post("/v1/sources/feed", json={"url": url, "verify": False})
+        refused = await add_source(client, "feed", url=url, verify=False)
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
         assert "\x00" not in refused.text
-    refused = await client.post(
-        "/v1/sources/feed",
-        json={"url": "https://example.com/feed.atom?q=a\x00b", "verify": False},
+    refused = await add_source(
+        client, "feed", url="https://example.com/feed.atom?q=a\x00b", verify=False
     )
     assert refused.status_code == 422, refused.text
     rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
     assert [row["alias"] for row in rows] == ["alpha"]
 
-    created = await client.post(
-        "/v1/sources/feed", json={"url": "https://example.com/feed.atom", "verify": False}
-    )
+    created = await add_source(client, "feed", url="https://example.com/feed.atom", verify=False)
     assert created.status_code == 201, created.text
 
 
@@ -142,21 +140,19 @@ async def test_a_source_name_with_a_nul_is_refused_on_every_follow_path(
 ) -> None:
     user, paper, _source = await _paper_and_source(client, session)
     for name in _at_edges("{}Name"):
-        refused = await client.post(
-            "/v1/sources/substack",
-            json={"handle_or_url": "slowboring", "name": name, "verify": False},
+        refused = await add_source(
+            client, "substack", handle_or_url="slowboring", name=name, verify=False
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
     for index, name in enumerate(_at_edges("{}Name")):
-        refused = await client.post(
-            "/v1/sources/plugin",
-            json={
-                "plugin_id": "all_events",
-                "config": {"city": f"nameprobe{index}"},
-                "name": name,
-                "verify": False,
-            },
+        refused = await add_source(
+            client,
+            "plugin",
+            plugin_id="all_events",
+            config={"city": f"nameprobe{index}"},
+            name=name,
+            verify=False,
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
@@ -170,15 +166,14 @@ async def test_a_plugin_alias_with_a_nul_is_refused_and_not_stored(
 ) -> None:
     _user, paper, _source = await _paper_and_source(client, session)
     for index, alias in enumerate(_at_edges("{}alias")):
-        refused = await client.post(
-            "/v1/sources/plugin",
-            json={
-                "plugin_id": "all_events",
-                "config": {"city": f"aliasprobe{index}"},
-                "name": "Fine",
-                "alias": alias,
-                "verify": False,
-            },
+        refused = await add_source(
+            client,
+            "plugin",
+            plugin_id="all_events",
+            config={"city": f"aliasprobe{index}"},
+            name="Fine",
+            alias=alias,
+            verify=False,
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
@@ -189,21 +184,15 @@ async def test_a_plugin_alias_with_a_nul_is_refused_and_not_stored(
 async def test_a_channel_with_a_nul_is_refused_at_every_door_and_changes_nothing(
     client: httpx.AsyncClient, session: AsyncSession, catalog: None
 ) -> None:
-    """One guard in `normalize_channels` covers adding, setting and bulk
+    """One guard in `normalize_channels` covers adding and setting
     channels — the whitespace squeeze alone lets a NUL through."""
     _user, paper, source = await _paper_and_source(client, session)
     for tag in _at_edges("{}tech"):
         refused = await client.put(f"/v1/sources/{source}/tags", json={"tags": [tag]})
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
-        refused = await client.put(
-            "/v1/sources/tags", json={"source_ids": [str(source)], "add": [tag]}
-        )
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_channel"
-        refused = await client.post(
-            "/v1/sources/feed",
-            json={"url": "https://example.org/rss", "verify": False, "tags": [tag]},
+        refused = await add_source(
+            client, "feed", url="https://example.org/rss", verify=False, tags=[tag]
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
@@ -222,14 +211,13 @@ async def test_a_plugin_config_with_a_nul_is_refused_at_create_and_at_edit(
     JSON-Schema validation into the jsonb column."""
     _user, _paper, _source = await _paper_and_source(client, session)
     for index, timezone in enumerate(_at_edges("{}UTC")):
-        refused = await client.post(
-            "/v1/sources/plugin",
-            json={
-                "plugin_id": "all_events",
-                "config": {"city": f"tzprobe{index}", "timezone": timezone},
-                "name": "Fine",
-                "verify": False,
-            },
+        refused = await add_source(
+            client,
+            "plugin",
+            plugin_id="all_events",
+            config={"city": f"tzprobe{index}", "timezone": timezone},
+            name="Fine",
+            verify=False,
         )
         assert refused.status_code == 422, refused.text
         body = refused.json()
@@ -237,14 +225,13 @@ async def test_a_plugin_config_with_a_nul_is_refused_at_create_and_at_edit(
         assert TIMEZONE_ERROR in body["errors"]
         assert "\x00" not in refused.text
 
-    added = await client.post(
-        "/v1/sources/plugin",
-        json={
-            "plugin_id": "all_events",
-            "config": {"city": "tzeditprobe"},
-            "name": "Fine",
-            "verify": False,
-        },
+    added = await add_source(
+        client,
+        "plugin",
+        plugin_id="all_events",
+        config={"city": "tzeditprobe"},
+        name="Fine",
+        verify=False,
     )
     assert added.status_code == 201, added.text
     source_id = added.json()["source_id"]
@@ -266,14 +253,13 @@ async def test_a_secret_value_with_a_nul_is_stored_encrypted_never_as_text(
     """Secrets never reach a text/jsonb column: they are Fernet-encrypted
     bytes, so a NUL in one is stored safely and the value is never returned."""
     _user, _paper, _source = await _paper_and_source(client, session)
-    added = await client.post(
-        "/v1/sources/plugin",
-        json={
-            "plugin_id": "youtube",
-            "config": {"url": "https://www.youtube.com/@probechannel"},
-            "name": "Probe channel",
-            "verify": False,
-        },
+    added = await add_source(
+        client,
+        "plugin",
+        plugin_id="youtube",
+        config={"url": "https://www.youtube.com/@probechannel"},
+        name="Probe channel",
+        verify=False,
     )
     assert added.status_code == 201, added.text
     source_id = added.json()["source_id"]

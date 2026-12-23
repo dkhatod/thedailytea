@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import DEFAULT_PAPER_NAME
 from tests.feeds import sign_up
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -22,9 +23,8 @@ async def test_first_edition_uses_only_the_linked_sources(
     )
     await session.commit()
     paper = (await api.put("/v1/onboarding/paper")).json()["profile_id"]
-    added = await api.post(
-        "/v1/sources/feed",
-        json={"url": "https://hnrss.org/frontpage", "profile_id": paper, "verify": False},
+    added = await add_source(
+        api, "feed", url="https://hnrss.org/frontpage", profile_id=paper, verify=False
     )
     assert added.status_code == 201, added.text
 

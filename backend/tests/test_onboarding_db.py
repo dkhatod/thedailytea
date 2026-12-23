@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.feeds import sign_up
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -28,9 +29,8 @@ async def test_first_edition_retries_reuse_first_paper_and_active_job(
     await sign_up(api, users)
     paper = await _paper(api)
     assert (
-        await api.post(
-            "/v1/sources/feed",
-            json={"url": "https://hnrss.org/frontpage", "profile_id": paper, "verify": False},
+        await add_source(
+            api, "feed", url="https://hnrss.org/frontpage", profile_id=paper, verify=False
         )
     ).status_code == 201
     first = await api.post("/v1/onboarding", json={})
@@ -63,9 +63,8 @@ async def test_each_user_gets_separate_paper_and_sources(
     first_user = await sign_up(api, users)
     first_paper = await _paper(api)
     assert (
-        await api.post(
-            "/v1/sources/feed",
-            json={"url": "https://hnrss.org/frontpage", "profile_id": first_paper, "verify": False},
+        await add_source(
+            api, "feed", url="https://hnrss.org/frontpage", profile_id=first_paper, verify=False
         )
     ).status_code == 201
     first_sources = await session.execute(
@@ -77,13 +76,8 @@ async def test_each_user_gets_separate_paper_and_sources(
     second_user = await sign_up(api, users)
     second_paper = await _paper(api)
     assert (
-        await api.post(
-            "/v1/sources/feed",
-            json={
-                "url": "https://hnrss.org/frontpage",
-                "profile_id": second_paper,
-                "verify": False,
-            },
+        await add_source(
+            api, "feed", url="https://hnrss.org/frontpage", profile_id=second_paper, verify=False
         )
     ).status_code == 201
     second_sources = await session.execute(
@@ -99,9 +93,8 @@ async def test_added_source_is_in_the_paper_that_gets_built(
 ) -> None:
     await sign_up(api, users)
     paper = await _paper(api)
-    added = await api.post(
-        "/v1/sources/feed",
-        json={"url": "https://hnrss.org/frontpage", "profile_id": paper, "verify": False},
+    added = await add_source(
+        api, "feed", url="https://hnrss.org/frontpage", profile_id=paper, verify=False
     )
     assert added.status_code == 201, added.text
     assert (await api.post("/v1/onboarding", json={})).status_code == 202
@@ -115,10 +108,7 @@ async def test_a_removed_source_stays_removed_and_no_defaults_reappear(
     paper = await _paper(api)
     for url in ("https://hnrss.org/frontpage", "https://example.org/other.xml"):
         assert (
-            await api.post(
-                "/v1/sources/feed",
-                json={"url": url, "profile_id": paper, "verify": False},
-            )
+            await add_source(api, "feed", url=url, profile_id=paper, verify=False)
         ).status_code == 201
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
     doomed = next(source for source in listed if source["name"] == "hnrss")
@@ -135,10 +125,7 @@ async def test_existing_paper_keeps_its_sources_without_starter_defaults(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    added = await api.post(
-        "/v1/sources/feed",
-        json={"url": "https://hnrss.org/frontpage", "verify": False},
-    )
+    added = await add_source(api, "feed", url="https://hnrss.org/frontpage", verify=False)
     assert added.status_code == 201, added.text
     paper = await _paper(api)
     assert await _source_names(api, paper) == ["hnrss"]

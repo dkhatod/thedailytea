@@ -16,13 +16,14 @@ from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
+from tests.source_add import add_source
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 
 async def _setup(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await add_source(api, "substack", handle_or_url="demo")
     assert r.status_code == 201, r.text
     return (await api.get("/v1/profiles/default")).json()["id"]
 

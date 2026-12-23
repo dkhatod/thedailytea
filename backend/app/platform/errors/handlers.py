@@ -85,6 +85,24 @@ def install_error_handlers(app: FastAPI, registry: ErrorRegistry = REGISTRY) -> 
         raw = exc.errors()
         if any(error.get("type") == "json_invalid" for error in raw):
             return problem(request, 400, "invalid_json", registry=registry)
+        body = exc.body if isinstance(exc.body, dict) else {}
+        tag = body.get("type")
+        if isinstance(tag, str):
+            raw = [
+                {
+                    **error,
+                    "loc": tuple(
+                        part
+                        for index, part in enumerate(error.get("loc", ()))
+                        if not (index == 1 and part == tag)
+                    ),
+                }
+                if len(error.get("loc", ())) >= 3
+                and error["loc"][0] == "body"
+                and error["loc"][1] == tag
+                else error
+                for error in raw
+            ]
         errors, truncated = normalize_validation_errors(raw)
         return problem(
             request,

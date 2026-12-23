@@ -3,8 +3,8 @@
 A channel is not a taxonomy path and not a plugin concern: it is a tag on the
 source that a section matches case-folded. This module owns the bounds, the
 refusals and the one writer (`normalize_channels`) every channel path passes
-through — adding, setting and bulk-assigning alike. `app.services.sources`
-re-exports these names, so the routes keep one address for the source.
+through. `app.services.sources` re-exports these names, so the routes keep one
+address for the source.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.repositories.errors import NotFoundError
 from app.repositories.sources import SourceRepository
 
 #: The tag the paper writes for the Substack preset (`services.sources`).
@@ -88,35 +87,3 @@ async def set_source_channels(
     kept = [tag for tag in current.get(source_id, []) if tag.casefold() in RESERVED_TAGS]
     await repo.set_tags(source_id, [*kept, *channels])
     return channels
-
-
-async def assign_channels(
-    session: AsyncSession,
-    *,
-    user_id: uuid.UUID,
-    source_ids: list[uuid.UUID],
-    add: list[str],
-    remove: list[str],
-) -> int:
-    """Add and remove channels on many sources; returns sources changed.
-
-    One missing, archived or foreign source refuses the whole request with
-    `NotFoundError`, so a bulk write is all-or-nothing. The caller commits.
-    """
-    repo = SourceRepository(session, user_id=user_id)
-    wanted = list(dict.fromkeys(source_ids))
-    current = await repo.tags_of(wanted)
-    if len(current) != len(wanted):
-        raise NotFoundError("source")
-    adding = normalize_channels(add)
-    dropping = {name.casefold() for name in normalize_channels(remove)}
-    updates: dict[uuid.UUID, list[str]] = {}
-    for source_id in wanted:
-        reserved = [tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS]
-        channels = [tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS]
-        kept = [tag for tag in channels if tag.casefold() not in dropping]
-        merged = [*reserved, *normalize_channels([*kept, *adding])]
-        if merged != current[source_id]:
-            updates[source_id] = merged
-    await repo.set_tags_many(updates)
-    return len(updates)

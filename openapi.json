@@ -1247,13 +1247,13 @@
         }
       }
     },
-    "/v1/sources/substack": {
+    "/v1/sources": {
       "post": {
         "tags": [
           "sources"
         ],
-        "summary": "Post Substack",
-        "operationId": "post_substack_v1_sources_substack_post",
+        "summary": "Post Source",
+        "operationId": "post_source_v1_sources_post",
         "parameters": [
           {
             "name": "tdt_session",
@@ -1277,300 +1277,30 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddSubstackRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddSourceResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sources/feed": {
-      "post": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Post Feed",
-        "operationId": "post_feed_v1_sources_feed_post",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AddFeedRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AddSubstackRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AddPluginRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AddRecipeRequest"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "feed": "#/components/schemas/AddFeedRequest",
+                    "substack": "#/components/schemas/AddSubstackRequest",
+                    "plugin": "#/components/schemas/AddPluginRequest",
+                    "recipe": "#/components/schemas/AddRecipeRequest"
+                  }
                 },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddFeedRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddSourceResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sources/plugin": {
-      "post": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Post Plugin",
-        "description": "Follow a source whose identity is a config document (all_events: a city).\n\n    The config is validated against the plugin's schema, with the same guards\n    an edit has (`validate_create`): no secret in the plain config column, and\n    schema defaults filled in. `verify` then checks it with one worker fetch;\n    a configured plugin's first fetch may legitimately hold nothing (a quiet\nday in a city), so an empty result is not a refusal.",
-        "operationId": "post_plugin_v1_sources_plugin_post",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddPluginRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddSourceResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sources/recipe": {
-      "post": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Post Recipe Source",
-        "description": "Follow a source from one of the reader's saved recipes.\n\nThe recipe row is user-scoped: another user's recipe is a 404. The install\ngoes through `add_configured`, so schema validation, tags and aliases are\nthe same as any other configured plugin source.",
-        "operationId": "post_recipe_source_v1_sources_recipe_post",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddRecipeRequest"
+                "title": "Body"
               }
             }
           }
@@ -1690,104 +1420,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SourceTagsOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sources/tags": {
-      "put": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Put Tags Bulk",
-        "description": "Add or remove one channel across many sources, in one request.\n\nAt 10,000 sources a per-source decision is unusable, so naming a channel\nonce and assigning it in bulk is the scale path. All-or-nothing: one\nsource the user cannot see makes the whole request 404.",
-        "operationId": "put_tags_bulk_v1_sources_tags_put",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssignTagsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssignTagsResponse"
                 }
               }
             }
@@ -10544,6 +10176,11 @@
       },
       "AddFeedRequest": {
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "feed",
+            "title": "Type"
+          },
           "url": {
             "type": "string",
             "maxLength": 2048,
@@ -10586,12 +10223,18 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "type",
           "url"
         ],
         "title": "AddFeedRequest"
       },
       "AddPluginRequest": {
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "plugin",
+            "title": "Type"
+          },
           "plugin_id": {
             "type": "string",
             "maxLength": 100,
@@ -10658,6 +10301,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "type",
           "plugin_id",
           "config",
           "name"
@@ -10667,6 +10311,11 @@
       },
       "AddRecipeRequest": {
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "recipe",
+            "title": "Type"
+          },
           "recipe_id": {
             "type": "string",
             "format": "uuid",
@@ -10721,6 +10370,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "type",
           "recipe_id"
         ],
         "title": "AddRecipeRequest",
@@ -10782,10 +10432,15 @@
           "already_following"
         ],
         "title": "AddSourceResponse",
-        "description": "A source that was just followed, by any of the three add routes.\n\nOne response shape for a feed, a Substack and a configured plugin source:\nthey differ in what they need (`feed_url` is None for a plugin source) and\nin how they are checked, not in what the caller gets back."
+        "description": "A source that was just followed through the one add route.\n\nOne response shape for a feed, a Substack, a configured plugin source and\na saved recipe: they differ in what they need (`feed_url` is None for a\nconfigured server source) and in how they are checked, not in what the\ncaller gets back."
       },
       "AddSubstackRequest": {
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "substack",
+            "title": "Type"
+          },
           "handle_or_url": {
             "type": "string",
             "maxLength": 512,
@@ -10841,6 +10496,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "type",
           "handle_or_url"
         ],
         "title": "AddSubstackRequest"
@@ -10891,56 +10547,6 @@
           "preferences"
         ],
         "title": "AppearancePrefsResponse"
-      },
-      "AssignTagsRequest": {
-        "properties": {
-          "source_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Source Ids"
-          },
-          "add": {
-            "items": {
-              "type": "string",
-              "maxLength": 200
-            },
-            "type": "array",
-            "title": "Add"
-          },
-          "remove": {
-            "items": {
-              "type": "string",
-              "maxLength": 200
-            },
-            "type": "array",
-            "title": "Remove"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "source_ids"
-        ],
-        "title": "AssignTagsRequest",
-        "description": "One channel added and/or removed across many sources, in one request."
-      },
-      "AssignTagsResponse": {
-        "properties": {
-          "updated": {
-            "type": "integer",
-            "title": "Updated"
-          }
-        },
-        "type": "object",
-        "required": [
-          "updated"
-        ],
-        "title": "AssignTagsResponse"
       },
       "BlockRef": {
         "properties": {

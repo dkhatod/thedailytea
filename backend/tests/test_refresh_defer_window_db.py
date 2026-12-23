@@ -22,6 +22,7 @@ from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
 from app.services.refresh import refresh_profile_sources
 from tests.feeds import PUBLIC, sign_up
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -75,10 +76,7 @@ class _Stub:
 
 async def _paper_with_feed(api: httpx.AsyncClient, users: list[str]) -> tuple[uuid.UUID, uuid.UUID]:
     user_id = await sign_up(api, users)
-    r = await api.post(
-        "/v1/sources/feed",
-        json={"url": "https://stub.test/feed", "verify": False},
-    )
+    r = await add_source(api, "feed", url="https://stub.test/feed", verify=False)
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()
     return user_id, uuid.UUID(paper["id"])

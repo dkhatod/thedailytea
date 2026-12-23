@@ -451,7 +451,7 @@ class SourceRepository(BaseRepository):
         """Replace a source's channels. Another user's source is `NotFoundError`.
 
         `channels` and `tags` are the same column: a channel is a tag, named
-        by the reader. A set replaces; assign-across-many is `set_tags_many`.
+        by the reader. A set replaces.
         """
         result = await self._session.execute(
             text(
@@ -481,30 +481,6 @@ class SourceRepository(BaseRepository):
             {"ids": ",".join(str(i) for i in source_ids), "user_id": self.user_id},
         )
         return {record["id"]: list(record["tags"]) for record in rows.mappings()}
-
-    async def set_tags_many(self, updates: dict[uuid.UUID, list[str]]) -> int:
-        """Write several sources' channels in one statement; returns rows changed.
-
-        A bulk assign over hundreds of sources would otherwise be one
-        round-trip each.
-        """
-        if not updates:
-            return 0
-        result = await self._session.execute(
-            text(
-                "UPDATE sources AS s SET tags = u.tags, updated_at = now()"
-                " FROM jsonb_to_recordset(CAST(:updates AS jsonb)) AS u(id uuid, tags text[])"
-                " WHERE s.id = u.id AND s.user_id = :user_id"
-                " AND s.removed_at IS NULL"
-            ),
-            {
-                "updates": json.dumps(
-                    [{"id": str(i), "tags": tags} for i, tags in updates.items()]
-                ),
-                "user_id": self.user_id,
-            },
-        )
-        return rowcount(result)
 
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
         """Update fetch health after an ingest (docs/plugins.md §6).

@@ -238,7 +238,7 @@ async def foreign_paper(database: Database, cleanup: list[uuid.UUID]) -> AsyncIt
 async def _setup(api: httpx.AsyncClient, database: Database, users: list[str], web: FakeWeb) -> str:
     """A signed-in user who follows `demo`, with a weekday 07:00 NY schedule."""
     await sign_up(api, users)
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    r = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": "demo"})
     assert r.status_code == 201, r.text
     web.bodies["demo.substack.com"] = feed(("one", "First post"))
     paper = (await api.get("/v1/profiles/default")).json()["id"]

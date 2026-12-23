@@ -142,3 +142,31 @@ it('keeps a starter Google News topic automatic when added from News', async () 
 	await expect(sourceActions.addSource(request)).resolves.toMatchObject({ added: 'Space' });
 	expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it('adds a pasted feed through the discriminated source route', async () => {
+	const body = new FormData();
+	body.set('source', 'https://example.com/feed.xml');
+	body.set('tags', 'tech, local');
+	const request = {
+		...event(''),
+		params: { slug: 'paper-b' },
+		request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body })
+	};
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { name: 'Example', already_following: false } });
+	await expect(sourceActions.addSource(request as never)).resolves.toMatchObject({ added: 'Example' });
+	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources', {
+		method: 'POST',
+		body: { type: 'feed', url: 'https://example.com/feed.xml', profile_id: 'paper-b', tags: ['tech', 'local'] }
+	});
+});
+
+it('adds a pasted Substack handle through the discriminated source route', async () => {
+	const body = new FormData();
+	body.set('source', 'demo');
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { name: 'Demo', already_following: false } });
+	await expect(sourceActions.addSource(event('demo') as never)).resolves.toMatchObject({ added: 'Demo' });
+	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources', {
+		method: 'POST',
+		body: { type: 'substack', handle_or_url: 'demo' }
+	});
+});

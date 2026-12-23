@@ -20,7 +20,7 @@ async def test_search_is_paged_and_keeps_queries_separate(
 ) -> None:
     await sign_up(api, users)
     for handle in ("demo", "demo2", "demo3"):
-        response = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
+        response = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": handle})
         assert response.status_code == 201, response.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     path = f"/v1/profiles/{paper}/settings/sources"
@@ -47,7 +47,7 @@ async def test_tag_search_deduplicates_case_and_is_scoped(
 ) -> None:
     await sign_up(api, users)
     for handle, tag in (("demo", "Tech"), ("demo2", "tech")):
-        response = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
+        response = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": handle})
         assert response.status_code == 201, response.text
         source_id = response.json()["source_id"]
         assert (
@@ -70,13 +70,13 @@ async def test_unicode_tag_matching_follows_composer_casefold(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    response = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    response = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": "demo"})
     assert response.status_code == 201
     source_id = response.json()["source_id"]
     assert (
         await api.put(f"/v1/sources/{source_id}/tags", json={"tags": ["Straße", "Tech"]})
     ).status_code == 200
-    second = await api.post("/v1/sources/substack", json={"handle_or_url": "demo2"})
+    second = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": "demo2"})
     assert (
         await api.put(f"/v1/sources/{second.json()['source_id']}/tags", json={"tags": ["STRASSE"]})
     ).status_code == 200
@@ -105,7 +105,7 @@ async def test_lookup_resolves_only_paper_aliases_and_leaves_missing_out(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    response = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
+    response = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": "demo"})
     assert response.status_code == 201
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     source = (await api.get(f"/v1/profiles/{paper}/settings/sources")).json()["items"][0]
@@ -124,7 +124,7 @@ async def test_coverage_counts_the_whole_paper_for_the_unsaved_draft(
 ) -> None:
     await sign_up(api, users)
     for handle, tag in (("demo", "Tech"), ("demo2", "Local"), ("demo3", "Other")):
-        response = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
+        response = await api.post("/v1/sources", json={"type": "substack", "handle_or_url": handle})
         assert response.status_code == 201
         await api.put(f"/v1/sources/{response.json()['source_id']}/tags", json={"tags": [tag]})
     paper = (await api.get("/v1/profiles/default")).json()["id"]

@@ -130,9 +130,9 @@ describe('apiFetch', () => {
 
 	it('forwards the session cookie and the CSRF headers', async () => {
 		const { event, init } = apiEvent({ status: 201, body: { alias: 'demo' } });
-		const result = await apiFetch(event, '/v1/sources/substack', {
+		const result = await apiFetch(event, '/v1/sources', {
 			method: 'POST',
-			body: { handle_or_url: 'demo' }
+			body: { type: 'substack', handle_or_url: 'demo' }
 		});
 		expect(result).toEqual({ ok: true, status: 201, data: { alias: 'demo' } });
 		const headers = init[0].headers as Record<string, string>;
@@ -145,7 +145,7 @@ describe('apiFetch', () => {
 
 	it('returns the problem code on failure', async () => {
 		const { event } = apiEvent({ status: 422, body: { code: 'invalid_source' } });
-		expect(await apiFetch(event, '/v1/sources/substack')).toEqual({
+		expect(await apiFetch(event, '/v1/sources')).toEqual({
 			ok: false,
 			status: 422,
 			code: 'invalid_source'

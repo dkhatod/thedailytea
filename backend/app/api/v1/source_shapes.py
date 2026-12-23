@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -107,6 +107,7 @@ class FetchNowResponse(BaseModel):
 class AddSubstackRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    type: Literal["substack"]
     handle_or_url: str = Field(min_length=1, max_length=512)
     # Omitted: the user's default paper (created if they have none).
     profile_id: uuid.UUID | None = None
@@ -123,6 +124,7 @@ class AddSubstackRequest(BaseModel):
 class AddFeedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    type: Literal["feed"]
     url: str = Field(min_length=1, max_length=2048)
     profile_id: uuid.UUID | None = None
     # Fetch it once before keeping it, so a link nothing can read is refused.
@@ -137,6 +139,7 @@ class AddPluginRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    type: Literal["plugin"]
     plugin_id: str = Field(min_length=1, max_length=100)
     config: dict[str, Any]
     profile_id: uuid.UUID | None = None
@@ -156,6 +159,7 @@ class AddRecipeRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    type: Literal["recipe"]
     recipe_id: uuid.UUID
     profile_id: uuid.UUID | None = None
     # Omitted: the source takes the recipe's name.
@@ -164,12 +168,19 @@ class AddRecipeRequest(BaseModel):
     tags: list[str] | None = Field(default=None, max_length=CHANNELS_MAX)
 
 
-class AddSourceResponse(BaseModel):
-    """A source that was just followed, by any of the three add routes.
+AddSourceRequest = Annotated[
+    AddFeedRequest | AddSubstackRequest | AddPluginRequest | AddRecipeRequest,
+    Field(discriminator="type"),
+]
 
-    One response shape for a feed, a Substack and a configured plugin source:
-    they differ in what they need (`feed_url` is None for a plugin source) and
-    in how they are checked, not in what the caller gets back.
+
+class AddSourceResponse(BaseModel):
+    """A source that was just followed through the one add route.
+
+    One response shape for a feed, a Substack, a configured plugin source and
+    a saved recipe: they differ in what they need (`feed_url` is None for a
+    configured server source) and in how they are checked, not in what the
+    caller gets back.
     """
 
     source_id: uuid.UUID
@@ -233,22 +244,6 @@ class SetTagsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tags: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-
-
-class AssignTagsRequest(BaseModel):
-    """One channel added and/or removed across many sources, in one request."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    source_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
-    add: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-    remove: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-
-
-class AssignTagsResponse(BaseModel):
-    # Sources whose channel list changed. A source that already had the channel
-    # is unchanged and not counted.
-    updated: int
 
 
 class LibrarySourceOut(BaseModel):

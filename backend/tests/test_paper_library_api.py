@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.paper_library_fixtures import client as client
 from tests.paper_library_fixtures import compose_once, make_paper, make_source, read_link, reader
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -166,13 +167,12 @@ async def test_another_readers_paper_and_source_are_404(
     count_before = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": other}
     )
-    refused_add = await client.post(
-        "/v1/sources/feed",
-        json={
-            "url": "https://example.org/foreign.xml",
-            "profile_id": str(first_paper),
-            "verify": False,
-        },
+    refused_add = await add_source(
+        client,
+        "feed",
+        url="https://example.org/foreign.xml",
+        profile_id=str(first_paper),
+        verify=False,
     )
     assert refused_add.status_code == 404, refused_add.text
     assert (

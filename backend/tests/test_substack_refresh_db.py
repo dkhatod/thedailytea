@@ -20,6 +20,7 @@ from app.repositories.sources import SOURCE_FAILURE_THRESHOLD, SourceRepository
 from app.services.ingest import run_ingest
 from app.services.refresh import refresh_profile_sources
 from tests.feeds import FakeWeb, feed, sign_up
+from tests.source_add import add_source
 
 pytestmark = pytest.mark.slow
 
@@ -32,7 +33,7 @@ async def _paper_with(
 ) -> tuple[uuid.UUID, uuid.UUID]:
     user_id = await sign_up(api, users)
     for handle in handles:
-        r = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
+        r = await add_source(api, "substack", handle_or_url=handle)
         assert r.status_code == 201
     paper = (await api.get("/v1/profiles/default")).json()
     return user_id, uuid.UUID(paper["id"])
@@ -176,7 +177,7 @@ async def test_source_health_failure_threshold_and_recovery(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    source = (await api.post("/v1/sources/substack", json={"handle_or_url": "health-test"})).json()
+    source = (await add_source(api, "substack", handle_or_url="health-test")).json()
     source_id = uuid.UUID(source["source_id"])
     repository = SourceRepository(session, user_id=user_id)
     assert SOURCE_FAILURE_THRESHOLD == 3
@@ -203,7 +204,7 @@ async def test_refollow_resets_stale_failure_state(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    first = (await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})).json()
+    first = (await add_source(api, "substack", handle_or_url="demo")).json()
     assert first["created"] is True
 
     # Simulate a source that failed and was then archived.
@@ -221,7 +222,7 @@ async def test_refollow_resets_stale_failure_state(
     # Commit: the API's ON CONFLICT update would block on these rows otherwise.
     await session.commit()
 
-    second = (await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})).json()
+    second = (await add_source(api, "substack", handle_or_url="demo")).json()
     assert second["created"] is False
 
     state = (
@@ -269,9 +270,8 @@ async def test_a_writers_profile_link_follows_the_publication_it_writes(
     the profile itself, and the refresh reads the publication the profile names
     (`writersdesk`), which is not the handle."""
     await sign_up(api, users)
-    r = await api.post(
-        "/v1/sources/substack",
-        json={"handle_or_url": "https://substack.com/@Writer", "verify": False},
+    r = await add_source(
+        api, "substack", handle_or_url="https://substack.com/@Writer", verify=False
     )
     assert r.status_code == 201, r.text
     added = r.json()
