@@ -157,7 +157,7 @@ def test_exhibit_refusal_has_a_specific_safe_reason() -> None:
 
 def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
     """A 500-word lead title is words no page can print: the job records the refusal."""
-    from app.services.job_failures import failure_result
+    from app.services.job_failures import failure_error
     from tests.test_curated_exhibit import STYLE, _plan, _story_facts
 
     plan = _plan("reading")
@@ -167,10 +167,13 @@ def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
     facts[plan.lead] = lead.model_copy(update={"title": " ".join(["Democracy"] * 500)})
     with pytest.raises(CuratedFailure) as raised:
         compose_plans(style=STYLE, editorial=plan, facts=facts, frames=("phone",))
-    assert failure_result(raised.value) == {
+    assert failure_error(raised.value) == {
+        "code": "curated-failed",
+        "category": "validation",
+        "retryable": False,
         "reason": {
             "kind": "composer",
             "code": "curated-failed",
             "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
-        }
+        },
     }

@@ -47,13 +47,11 @@ async def test_job_status_returns_the_typed_error_object_for_every_terminal_stat
             "code": "stale_running",
             "category": "dependency",
             "retryable": True,
-            "reason": None,
         }),
         "cancelled": (error_json("cancelled"), {
             "code": "cancelled",
             "category": "cancelled",
             "retryable": False,
-            "reason": None,
         }),
     }
     for state, (stored, expected) in cases.items():
@@ -109,7 +107,6 @@ async def test_failed_jobs_list_carries_the_typed_error_and_hides_unknown_codes(
         "code": "edition_page_limit",
         "category": "validation",
         "retryable": False,
-        "reason": None,
     }
     assert by_id[hidden]["error"] is None
     assert "internal_secret" not in response.text

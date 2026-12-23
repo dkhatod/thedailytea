@@ -134,8 +134,10 @@ async def test_a_failing_substack_fails_the_job_and_writes_no_edition(
 
     status = await _generate(api, database, web, paper, plugins=plugins)
     assert status["status"] == "failed"
-    assert status["error"] == "curated-failed"
-    reason = status["reason"]
+    assert status["error"]["code"] == "curated-failed"
+    assert status["error"]["category"] == "validation"
+    assert status["error"]["retryable"] is False
+    reason = status["error"]["reason"]
     assert (reason["kind"], reason["code"]) == ("composer", "curated-failed"), reason
     assert set(reason["params"]) == {"stage", "error"}, "a reason is structured, never prose"
 

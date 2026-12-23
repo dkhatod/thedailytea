@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from collections.abc import Mapping
 from typing import TypedDict
 
 from sqlalchemy import text
@@ -85,9 +86,9 @@ async def recent_failed_paper_jobs(
     )
     items: list[FailedPaperJob] = []
     for row in rows.mappings():
-        error = normalize_job_error(row["error"])
-        if error is not None and error["code"] not in _READER_ERRORS:
-            error = None
+        raw = row["error"]
+        raw_code = raw.get("code") if isinstance(raw, Mapping) else raw
+        error = normalize_job_error(raw) if raw_code in _READER_ERRORS else None
         items.append(
             FailedPaperJob(
                 id=row["id"],
