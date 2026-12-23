@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1281,
-  "inline": 1646,
-  "total": 2927
+  "shared": 1282,
+  "inline": 1655,
+  "total": 2937
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 43,
+   "consumers": 44,
    "lines": 31
   },
   {
@@ -554,7 +554,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 34,
+   "consumers": 35,
    "lines": 5
   },
   {
@@ -1348,6 +1348,16 @@
    "lines": 6
   },
   {
+   "name": "new_session_token",
+   "kind": "function",
+   "path": "backend/app/core/auth/tokens.py",
+   "symbol": "new_session_token",
+   "area": "backend/core",
+   "purpose": "Return `(raw_token, digest)`.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "new_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1514,7 +1524,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 231,
+   "consumers": 232,
    "lines": 9
   },
   {
@@ -8734,7 +8744,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 7
   },
   {
@@ -8944,7 +8954,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 467
   },
   {
@@ -8978,6 +8988,16 @@
    "lines": 117
   },
   {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 105
+  },
+  {
    "name": "PoolRepository",
    "kind": "class",
    "path": "backend/app/repositories/pool.py",
@@ -8986,16 +9006,6 @@
    "purpose": "",
    "consumers": 10,
    "lines": 203
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 105
   },
   {
    "name": "Profile",
@@ -9504,7 +9514,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 9
   },
   {
