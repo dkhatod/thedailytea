@@ -25,7 +25,7 @@ The shape of the system: boundaries, invariants and the path from a source to a 
 | `backend/app/worker*.py` + Postgres queue | Scheduled source refresh and compose jobs; no HTTP surface; one worker per database. |
 | `backend/migrations/` (single baseline, PostgreSQL 17) | One hand-reviewed `0001_baseline` migration owns DDL and triggers; a Core metadata catalog in `backend/app/models/` declares every live table as plain `Table` definitions and drift tests compare both. Migrations use the direct URL and an advisory lock. |
 | `plugins/` | Operator-installed source plugins importing only the plugin SDK (`app.plugins.sdk`); network via `ctx.http`. |
-| `scripts/`, `harness/` | Gates, generators, probes and the test-visibility observer; [tooling](tooling.md). |
+| `scripts/`, `harness/`, `tools/` | Gates, generators, probes, harness primitives and the product test-visibility tool (`tools/test_visibility/`, `tools/observe`); [tooling](tooling.md). |
 
 Compose containers: bundled Postgres, API, worker and web under the `app` profile; migrations run as an explicit one-shot `migrate` profile step and `/readyz` (database plus migration head) gates API/worker/web start. `python -m app.ops` is a CLI, not a service. Deployment and exposure: [self-host and operators](../README.md#self-host-with-docker).
 
@@ -36,6 +36,7 @@ Compose containers: bundled Postgres, API, worker and web under the `app` profil
 - **History is immutable.** Edition and item-version immutability follows the root contract in [AGENTS.md](../AGENTS.md).
 - **Plugins stay behind the SDK boundary** ([plugins](plugins.md)): no app internals, no database, network via `ctx.http`.
 - **Editorial choices are reasoned.** The root reason contract lives in [AGENTS.md](../AGENTS.md) and [the one law](composition-engine.md#the-one-law).
+- **Editions are the sole publication writer.** Compose captures owned inputs and computes plans outside the database; one final locked transaction rechecks the decision, lease and number, writes the edition bundle and enqueues ingest, retrying stale work at most 3 times. The artifact manifest stays reference-only until Stage 2 publication integrity.
 - **One canonical owner per fact.** Module import boundaries are enforced by `pyproject.toml` `[tool.importlinter]`; seams by [extension seams](extension-seams.md); file size budgets by `scripts/check_sizes.py`.
 - **Evidence over intent.** Code, config, tests and generated artifacts are truth; proposals are marked and not built. The legacy composer and `backend/app/composition/` are deleted; the curated engine is the one composition path. Retention is policy; account erase follows `app.services.account_erase.ERASE_ORDER` (no anonymous keepsake).
 

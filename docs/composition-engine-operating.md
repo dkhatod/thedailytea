@@ -17,6 +17,10 @@ How to see, probe and extend a composed paper. Commands listed here are the engi
 
 `scripts/page_png.py`, `reel.py` and `engine_ab.py` resolve `--day` against the corpus cache (a real day, fixture or `live-*`). A missing bundle or absent picture is named rather than silently empty; `reel warm` is the network step and `run` is the offline proof. Freeze the pool for comparisons before claiming a speed difference.
 
+## Workers, retry and stale publication
+
+The compose job passes the owned user and holds a worker lease fenced on `(job_id, worker, attempt)`; the final transaction holds the paper and job rows `FOR UPDATE` and enqueues ingest with the domain write in one transaction. A stale publication is the internal job error `stale_publish` carried through `backend/app/services/job_failures.py::failure_code` / `failure_result` with structured reason `{"kind": "publication", "code": "stale_inputs", "params": {"attempts": n}}` or `{"kind": "publication", "code": "lease_lost", "params": {}}`; the job retries stale work at most 3 times. The after-plan picture pass reads in a short session and then decodes and fetches outside any transaction, so no stale work is published after a changed section, zone, lease or intervening issue.
+
 ## Extending and checking
 
 - Add style data (section, cover family, bid term, face, mood, page part) through `backend/app/curated/styles/magazine/*.json` — examples in [style authoring](style-authoring.md). Engine additions use [extension seams](extension-seams.md).

@@ -8,8 +8,8 @@ it plays there (an engine stage, a gate, a probe, a registry row). A directory t
 
 A `CONTEXT.md` **points at** the doc that governs its directory — where that doc's frontmatter carries
 `governs:` and `verified:` the pointer relies on it, and where it does not, `scripts/check_doc_freshness.py`
-reports the doc unverified (some rows below name a governing doc with no such frontmatter) — and at the enforceable config — `pyproject.toml` import-linter contracts, `harness/harness.toml`
-seams and doc triggers, `scripts/check_sizes.py` scopes — and never restates a rule those files own. One
+reports the doc unverified (some rows below name a governing doc with no such frontmatter) — and at the enforceable config — `pyproject.toml` import-linter contracts, `[tool.tdt.visibility]` and
+`[tool.tdt.seam_checks]` visibility and seam config, `harness/harness.toml` doc triggers, `scripts/check_sizes.py` scopes — and never restates a rule those files own. One
 owner per fact: the config is the rule, the doc is the contract, `CONTEXT.md` is the route between a path
 and them. What a `CONTEXT.md` may state is the context rule: a claim a mechanical
 gate pins (paths, headings, the deny list, targets) or a pointer to the owner of the fact (a module

@@ -1,3 +1,8 @@
+---
+governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
+verified: 2026-12-23
+---
+
 # The composition engine
 
 One engine composes a paper: `backend/app/curated/` builds one page plan per frame, drawn by the reader. The legacy engine and `backend/app/composition/` are deleted; there is no second engine and no stored edition the reader cannot render.
@@ -28,6 +33,14 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 ## What the reader receives
 
 The stored `PagePlan` is the judge's record. The reader draws the projected wire, not the stored row: `services/reader_plan.py` projects it and drops judge fields (provenance, ledger, findings, score, badness, scale_step, printed bodies), splits output per frame/page and serves it precompressed. `GET /v1/editions/{id}/plan?frame=<id>[&page=n]` and `/plan/wire` serve the wire; `frontend` streams the stored gzip bytes with ETag/304. Another reader's edition or an uncomposed frame is 404. Primitives draw through the reader's `Art`, `Filters` and `Primitive` components.
+
+## Publication
+
+`backend/app/services/compose_publication.py` owns the publish path; `curated_inputs.py` captures inputs, `compose_job.py` runs the job and `edition_publish.py` writes the edition.
+
+- **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
+- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
+- **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change: the 38-table `0001_baseline` and `backend/app/models/` catalog are unchanged.
 
 ## Time and the press clock
 

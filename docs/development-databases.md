@@ -27,6 +27,19 @@ Back up Postgres, the `avatar-data` volume, the notebook directory and `.env` se
 
 Destructive reset runs only against a positively identified local development database, never an implicit remote, shared, test or production target; `scripts/reset_dev_db.py` refuses ambiguous/non-local/non-development targets and requires a non-empty backup file before `--apply`. Migrations run explicitly as a one-shot `compose --profile migrate` step or `scripts/migrate.py`, never on API/worker start; `/readyz` checks the migration head and gates the app profile. Production requires matching `DATABASE_URL` and direct/session-mode `DATABASE_DIRECT_URL`.
 
+Local Postgres backup and restore are explicit operator commands in `scripts/db_backup.py`:
+
+```sh
+uv run python scripts/db_backup.py backup
+uv run python scripts/db_backup.py verify --manifest <path>
+uv run python scripts/db_backup.py restore --manifest <path> --scratch-database <tdt_restore_name>
+uv run python scripts/db_backup.py check-reset --confirm-database <name>
+```
+
+`backup_database` writes a private local `pg_dump -Fc` dump and JSON manifest (code SHA, dump SHA-256, table count, expiry, password-free identity, one-way `SECRETS_KEY` fingerprint). `verify_backup` checks manifest shape, size, checksum, key, code SHA and archive listing; `restore_drill` accepts only a local `tdt_restore_*` scratch database, verifies the key before `pg_restore`, and checks table count and restored source-secret decryption. Tool output is suppressed: no secrets or item content are logged. Settings are `DB_BACKUP_ENABLED` (default true), `DB_BACKUP_DIR` (default `data/backups`; a local path, never a URL), `DB_BACKUP_RETENTION_DAYS` (default 14), `DB_BACKUP_PG_DUMP`, `DB_BACKUP_PG_RESTORE` and `DB_BACKUP_VERIFY_AFTER_DUMP`. Nothing uploads; there is no scheduled or automatic backup or pruning, and the dump covers Postgres only. Retention is recorded as manifest `expires_at`; verify and restore do not refuse an expired manifest.
+
+`backend/app/db_targets.py::classify_target` separates development, test, production, shared, empty and ambiguous targets; `validate_reset_target` and `preflight_reset_target` guard destructive dev reset (exact confirmation, backup file required, owner/non-empty/no other sessions). Production is never implicitly migrated or reset. `scripts/reset_dev_db.py` keeps its own #150 reset path; wiring it to the shared target/preflight guard is a followup.
+
 ## Workers and shared databases
 
 One worker per database. `FOR UPDATE SKIP LOCKED` stops two workers claiming the same job, not worker A claiming worker B's job on a shared database.

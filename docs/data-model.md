@@ -141,6 +141,13 @@ no network.
   pre-wire fallback; a missing stored slice is absent.
 - `publication_requests`: retry identity `PK(user_id, paper_id, request_key)`
   bound to one edition in the same transaction.
+- **Publication fence:** `editions(paper_id, number)` stays unique and the final
+  locked transaction rechecks the decision fingerprint under the owned paper lock,
+  inserts the edition bundle and enqueues ingest atomically. Stale input or a lost
+  worker lease on the `jobs` row writes no partial edition and retries at most 3
+  times; `editions` and `item_versions` remain append-only, and
+  `paper_sections`/link updates serialize on the paper row. No schema change: the
+  38-table `0001_baseline` is unchanged.
 - `qualifications` / `qualification_matches`: insert-once qualification
   evidence. Composite FKs prove paper, source, item, version and edition
   ownership. Owner decision B2 keeps evidence on edition delete through nullable

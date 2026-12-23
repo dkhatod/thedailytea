@@ -1,6 +1,6 @@
 ---
-governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-22
+governs: tools/test_visibility/ tools/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
+verified: 2026-12-23
 ---
 
 # Test visibility Lake
@@ -10,7 +10,7 @@ Query the recorded test lake before rerunning a suite. The lake lives under the 
 ## Query tasks
 
 ```sh
-OBS="uv run python harness/bin/observe"
+OBS="uv run python tools/observe"
 make test-visible                                  # observed verify-fast lane
 make visibility-ingest                             # = $OBS ingest
 make visibility-report REPORT=slow                 # = $OBS report slow
@@ -20,7 +20,11 @@ make visibility-report REPORT=slow                 # = $OBS report slow
 - `make verdict BASE=<sha>` answers the merge question from the lake: every touched module has an executed owner test at this sha and no new red. No run in the lake is `UNKNOWN`, never a pass.
 - A killed run is resumable: the marker and `--restore` continue it rather than starting a second full run; a killed run records cause and cost.
 - Failure triage asks "is this red mine?" with `make verify-static-delta BASE=<sha>` (tooling). Slow/flaky/order-dependent tests: `make flake-test` names varying nodes; quarantine with an expiry ([tooling](tooling.md)).
-- `make drills` and env-gated tests follow the CLI's own `--list`; the lake stores schema, reports, refusal codes and retention owners under `harness/bin/tdt_test_visibility/`. Values are owned by the live report output, not copied here.
+- `make drills` and env-gated tests follow the CLI's own `--list`; the lake stores schema, reports, refusal codes and retention owners under `tools/test_visibility/`. Values are owned by the live report output, not copied here.
+
+## Configuration
+
+`pyproject.toml` `[tool.tdt.visibility]` owns `path_roots`, `scan_roots` and `data_edges`; `[tool.tdt.seam_checks]` owns the seam commands. Other harness settings remain in `harness/harness.toml`. Missing or malformed config refuses exit 2: the product reader raises `tools/test_visibility/config.py::ConfigError`, and the harness seam loader raises `harness/bin/seam_config.py::ConfigError` for an absent file, absent table or invalid TOML.
 
 ## Limits
 
