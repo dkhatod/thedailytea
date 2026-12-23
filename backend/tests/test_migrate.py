@@ -318,3 +318,26 @@ def test_cli_requires_credentials(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode != 0
+
+
+def test_cli_does_not_refuse_when_test_database_aliases_the_migration_target(
+    tmp_path: Path,
+) -> None:
+    url = "postgresql+psycopg://user:pass@localhost:1/nodb"
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "scripts" / "migrate.py"), "--check"],
+        capture_output=True,
+        text=True,
+        cwd=str(tmp_path),
+        env={
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(tmp_path),
+            "DATABASE_URL": url,
+            "DATABASE_DIRECT_URL": url,
+            "TEST_DATABASE_URL": url,
+            "SECRETS_KEY": "k" * 32,
+        },
+        check=False,
+    )
+    assert "must name a disposable database" not in result.stderr
+    assert result.returncode != 0
