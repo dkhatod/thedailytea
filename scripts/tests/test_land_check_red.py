@@ -281,3 +281,77 @@ def test_a_green_observed_suite_still_writes_its_receipt_without_red_lines(
     assert "red:" not in said, said
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     assert (receipt["passed"], receipt["failed"]) == (3, 0)
+
+
+def test_a_pr_run_owner_tests_step_surfaces_its_local_junit_nodeids_bounded(
+    tmp_path: Path,
+) -> None:
+    run_dir = tmp_path / "runs" / "20261223T000000-abcdefabcd"
+    junit = run_dir / "native" / "pytest.xml"
+    junit.parent.mkdir(parents=True)
+    junit.write_text(
+        '<testsuites><testsuite tests="2" failures="1">'
+        '<testcase classname="scripts.tests.test_tip_audit"'
+        ' name="test_the_flag_and_the_default_are_one_gate" time="0.1">'
+        '<failure message="secret-body">trace secret</failure></testcase>'
+        '<testcase classname="scripts.tests.test_other" name="test_pass" time="0.1"/>'
+        "</testsuite></testsuites>\n",
+        encoding="utf-8",
+    )
+    output = (
+        "verify-changed: base 7e6fecb9d - resolved\n"
+        "verdict=red stage=verify-fast run=20261223T000000-abcdefabcd"
+        ' counts={"failed":1}\n'
+        'failure={"file":"scripts/tests/test_tip_audit.py","line":350,'
+        '"reason":{"code":"assertion","kind":"test"},"fingerprint":"abc"}\n'
+        f"summary={run_dir}/summary.json\n"
+        "verify-changed: whole suite red, exit 2 · 21 passed, 1 failed, 0 skipped"
+        " · static 1.0 s + suite 20.0 s = 21.0 s · floor make verify-fast\n"
+        "verify-changed: selected 8 of 236 test file(s); 228 not selected, none of them"
+        " reached from the change by colocated e2e (7 in 1 route dir(s)) + vitest related"
+        " (4 file(s) from vitest list --changed)\n"
+    )
+
+    def red(argv, *, cwd=None, env=None, timeout=None):
+        return Ran(2, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 2
+    first = detail.splitlines()[0]
+    assert first.startswith("verify-changed: whole suite red"), detail
+    assert len(first) <= 180, detail
+    assert "red: scripts.tests.test_tip_audit::test_the_flag_and_the_default_are_one_gate" in (
+        detail
+    ), detail
+    assert "secret-body" not in detail and "trace secret" not in detail, detail
+    assert "selected 8 of 236" not in detail, detail
+
+
+def test_red_nodeids_reads_referenced_junit_and_is_fail_soft_on_empty_or_malformed(
+    tmp_path: Path,
+) -> None:
+    run_dir = tmp_path / "good"
+    junit = run_dir / "native" / "pytest.xml"
+    junit.parent.mkdir(parents=True)
+    junit.write_text(
+        '<testsuites><testsuite tests="2" failures="1" errors="1">'
+        '<testcase classname="a.test_one" name="test_one">'
+        '<failure message="boom">trace</failure></testcase>'
+        '<testcase classname="b.test_two" name="test_two"><error/></testcase>'
+        '<testcase classname="c.test_three" name="test_three"/>'
+        "</testsuite></testsuites>\n",
+        encoding="utf-8",
+    )
+    assert land_rows.red_nodeids(f"summary={run_dir}/summary.json\n") == [
+        "a.test_one::test_one",
+        "b.test_two::test_two",
+    ]
+    assert land_rows.red_nodeids(
+        f"FAILED direct.test::test_direct\nsummary={run_dir}/summary.json\n", limit=2
+    ) == ["direct.test::test_direct", "a.test_one::test_one"]
+    bad_dir = tmp_path / "bad"
+    (bad_dir / "native").mkdir(parents=True)
+    (bad_dir / "native" / "pytest.xml").write_text("<broken", encoding="utf-8")
+    assert land_rows.red_nodeids(f"summary={bad_dir}/summary.json\n") == []
+    assert land_rows.red_nodeids(f"summary={tmp_path / 'missing'}/summary.json\n") == []
+    assert land_rows.red_nodeids("green: 2 passed in 0.1s\n") == []

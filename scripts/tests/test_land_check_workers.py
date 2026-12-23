@@ -128,3 +128,23 @@ def test_owner_tests_step_runs_under_the_1500_s_cap(tmp_path: Path) -> None:
     env: dict[str, str] = seen["owner-env"]
     assert env.get(land_check.OWNER_TESTS_CAP_ENV) == "1500", seen
     assert seen["wall-signal"] == 900, "the other stages keep the 900 s default"
+
+
+def test_the_owner_tests_summary_prefers_a_red_line_over_a_later_selected_line(
+    tmp_path: Path,
+) -> None:
+    output = (
+        "verify-changed: whole suite red, exit 2 · 21 passed, 1 failed, 0 skipped"
+        " · static 1.0 s + suite 20.0 s = 21.0 s · floor make verify-fast\n"
+        "verify-changed: selected 8 of 236 test file(s); 228 not selected, none of them"
+        " reached from the change by colocated e2e (7 in 1 route dir(s)) + vitest related"
+        " (4 file(s) from vitest list --changed)\n"
+    )
+
+    def red(argv, *, cwd=None, env=None, timeout=None):
+        return Ran(2, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 2
+    assert detail.startswith("verify-changed: whole suite red"), detail
+    assert len(detail.splitlines()[0]) <= 180, detail
