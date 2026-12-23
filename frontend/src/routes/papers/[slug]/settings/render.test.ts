@@ -35,6 +35,8 @@ describe('the v5 paper settings page', () => {
 		expect(html).toContain('Generate now');
 		expect(html).toContain('>Look<');
 		expect(html).toContain('The Daily Tea');
+		expect(html).toContain('Articles from your sources');
+		expect(html).toContain('>Showroom<');
 	});
 
 	it('labels controls with no store instead of pretending to save them', () => {

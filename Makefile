@@ -47,13 +47,14 @@ dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
-# A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
+# A build step, not a hand run: the cuts and their width tables, the reader's sheet, then the settings rows.
 # `faces-check` proves the committed files are the ones the style's rows state, offline;
 # `FACES_WRITE=1 make faces-check` rebuilds them first, then checks them.
 .PHONY: faces-check
 faces-check:
 	$(if $(FACES_WRITE),uv run python scripts/instance_curated_fonts.py && )uv run python scripts/instance_curated_fonts.py --check
 	$(if $(FACES_WRITE),uv run python scripts/export_faces.py && )uv run python scripts/export_faces.py --check
+	$(if $(FACES_WRITE),uv run python scripts/export_style_rows.py && )uv run python scripts/export_style_rows.py --check
 
 # --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
