@@ -11,7 +11,7 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 
 > The material offers; the layout asks; one negotiation chooses by measured fit. When nothing fits, the layout changes, never the material by force. Every choice states `{kind, code, params}` and names its parameter.
 
-- **Choices are data.** Designer values live in `backend/app/curated/styles/magazine/*.json` (15 style parts including `beat`); procedures are code. A structured reason `{kind, code, params}` is never prose.
+- **Choices are data.** Designer values live in `backend/app/curated/styles/magazine/*.json` (15 style parts including `beat`), including each desk's typed `wall` row (`contracts/wall_spec.py::WallSpec`, whose `row_floor_share` sets the contact sheet's row floor, not a Python constant); procedures are code. A structured reason `{kind, code, params}` is never prose.
 - **Extensible with data alone.** A new desk, source or style capability is a row in style data or an adapter `Capabilities` flag, not a source name in an engine file ([extension seams](extension-seams.md)).
 - **No unreasoned choice.** Every ranking, choice or refusal statement carries its reason.
 - **Measured feet are the ink.** `Page.slack_px` is settled at the end of composition from the flow foot and the deepest non-folio drawn box (`contracts/page_geometry.py`); column fill excludes the folio and clips to the content box; a board's `bottom_px` and `board.air` include `block_gap_px`. The critic reads the same geometry, never a writer's earlier record.

@@ -290,7 +290,7 @@ def _photo_paper(picture, breadths=(8, 5, 3, 2, 1), *, style=None):
 
 
 def _good_photo(**over):
-    from tests.curated_editor_fixtures import drawn_picture
+    from tests.curated_picture_fixtures import drawn_picture
 
     picture = drawn_picture(size=(2400, 1600), url="https://img.example/lead.jpg", **over)
     facts = picture.facts.model_copy(

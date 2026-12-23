@@ -21,19 +21,16 @@ from dataclasses import dataclass
 
 from app.core.subject_mask import MASK_COLUMNS
 
-from ..contracts.block_language import Primitive as StylePrimitive
 from ..contracts.common import Reason
 from ..contracts.facts import ItemFacts, Picture
 from ..contracts.page_draw import (
     Clip,
     ClipRow,
-    Filter,
     ShapeGeometry,
     ShapeSeries,
     Transform,
     TransformRow,
 )
-from ..contracts.page_plan import Palette
 from ..contracts.picture_facts import of
 from ..contracts.style import Style
 
@@ -200,14 +197,14 @@ def clip_of(
     if row.by == "cutout":
         cutout = facts.cutout if facts is not None else None
         if cutout is None:
-            return None, _too_small(0, need_px, "cutout")
+            return None, _unavailable(need_px, "cutout", _missing_offer(picture))
         holds = cutout.holds_px or cutout.px_w
         if need_px > holds:
             return None, _too_small(holds, need_px, "cutout")
         return Clip(cutout_src=cutout.url, cutout_model=cutout.model, holds_px=holds), None
     subject = facts.capacity.subject if facts is not None else None
     if subject is None or subject.mask is None:
-        return None, _too_small(0, need_px, "mask")
+        return None, _unavailable(need_px, "mask", _missing_offer(picture))
     holds = int(MASK_COLUMNS * style.mask.print_px_per_cell)
     if need_px > holds:
         return None, _too_small(holds, need_px, "mask")
@@ -222,6 +219,19 @@ def clip_of(
     )
 
 
+def _missing_offer(picture: Picture | None) -> str:
+    """Why the requested clip has no material: no picture, or no offer on this picture."""
+    return "missing_picture" if picture is None else "missing_offer"
+
+
+def _unavailable(need: int, kind: str, cause: str) -> Reason:
+    return Reason(
+        kind="layout",
+        code="clip.unavailable",
+        params={"by": kind, "cause": cause, "need_px": need},
+    )
+
+
 def _too_small(holds: int, need: int, kind: str) -> Reason:
     return Reason(
         kind="limit",
@@ -230,36 +240,11 @@ def _too_small(holds: int, need: int, kind: str) -> Reason:
     )
 
 
-def filter_of(row: StylePrimitive, palette: Palette | None) -> Filter | None:
-    """The row's treatment, with its palette slots resolved to the page's own colours."""
-    treatment = row.filter
-    if treatment is None:
-        return None
-
-    def colour(name: str | None) -> str | None:
-        if name is None or palette is None:
-            return None
-        return getattr(palette, name, None)
-
-    # The plan states the resolved inks, never the slot: the filter maps luminance through two
-    # concrete inks, and the lineage check reads those hexes (ADR-0113, ADR-0122 item 5).
-    return Filter(
-        kind=treatment.kind,
-        dark_hex=colour(treatment.dark),
-        light_hex=colour(treatment.light),
-        ink_hex=colour(treatment.ink),
-        pitch_px=treatment.pitch_px,
-        angle_deg=treatment.angle_deg,
-        alpha=treatment.alpha,
-    )
-
-
 __all__ = [
     "DEFAULT_TONE",
     "Drawn",
     "clip_of",
     "expand_series",
-    "filter_of",
     "series_values",
     "transform_of",
 ]

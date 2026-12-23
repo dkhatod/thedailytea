@@ -146,7 +146,14 @@ try {
         const data = readFileSync(target);
         manifest.push({
           day, frame, pages: expected, shot: state.pages,
-          pictures: { printed: tally.printed, broken: tally.broken },
+          pictures: {
+            printed: tally.printed,
+            broken: tally.broken,
+            pictures: tally.pictures,
+            sources: tally.sources,
+            masks: tally.masks,
+            generated: tally.generated,
+          },
           png_sha256: createHash('sha256').update(data).digest('hex'),
           png_bytes: statSync(target).size,
           grid: { columns, width, gap },

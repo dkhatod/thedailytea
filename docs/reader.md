@@ -18,6 +18,10 @@ Fitted paper and overview are distinct stops (Magazine has no shelf and stops at
 
 Magazine needs no all-pages overlay because the cover is its contents; Newspaper and Single offer the all-pages overview. The reader keeps visible chrome minimal over the page, supports keyboard/touch/focus/contrast/reduced-motion, and opens a valid item URL in a new tab only when the item states `open_at: "source"`. Highlights and comments are attached to the reader account, not a tab: a note is identified by its own id and a kept mark pins the exact item version; the article overlay hosts the `Aa` appearance popover (background, serif/sans, text size) and Escape closes the popover before the overlay. A comment cannot be empty.
 
+## Pictures and masks
+
+A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask image load does not yet emit a browser drawing diagnostic; that reader diagnostic and the required-asset fallback policy remain an explicit follow-up.
+
 ## Preferences: what is stored where
 
 - **Server** (`GET/PUT /v1/reader/prefs`, `backend/app/schemas/reader.py`): `pace` (`paper|magazine`), `pages` (1|2), `text_size_px`, `turn` (`none|slide`), `motion` (`auto|reduce`). This is the full `ReaderPrefsPayload`.
