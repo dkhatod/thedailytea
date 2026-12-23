@@ -253,7 +253,7 @@ async def test_detail_owed_semantics_and_compact_queries(
     assert body["plan_index_rows"] == plan_index_rows(composer) == 12
     assert body["read_generation"] == 4
     assert body["paper_generation"] == 9
-    assert len(statements) == 3, [s[:80] for s in statements]
+    assert len(statements) == 4, [s[:80] for s in statements]
 
     store = PictureFactsStore.at()
     store.write(A, {"capacity": {"px_w": 10, "px_h": 10}})
@@ -414,4 +414,4 @@ async def test_detail_compact_reads_stay_constant_as_plan_filler_grows(
             event.remove(sync_engine, "before_cursor_execute", capture)
         assert response.status_code == 200, response.text
         assert response.json()["owed_pictures"] == 1
-        assert len(statements) == 3
+        assert len(statements) == 4

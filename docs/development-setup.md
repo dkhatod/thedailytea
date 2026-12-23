@@ -36,7 +36,7 @@ Set `SECRETS_KEY` in `.env` to a generated secret:
 python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 ```
 
-For the slow suite, create a disposable test database and migrate it:
+For the slow suite, create a disposable test database, migrate it, and point `TEST_DATABASE_URL` at it (the environment or `.env`; tests never read `DATABASE_URL`):
 
 ```bash
 docker compose exec postgres psql -U dailytea -d postgres \
@@ -44,6 +44,8 @@ docker compose exec postgres psql -U dailytea -d postgres \
 DATABASE_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test \
 DATABASE_DIRECT_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test \
   uv run python scripts/migrate.py
+TEST_DATABASE_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test \
+  uv run pytest -m slow
 ```
 
 ## Environment
