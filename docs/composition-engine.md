@@ -28,11 +28,11 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 | Ledger, reasons, critic | `curated/critic/`, `flow/cut_trace.py` | Plan + style → findings with reasons (a finding is not a repair) |
 | PagePlan and reader wire | `curated/contracts/page_plan.py::PagePlan` | Stored per-frame plan → projected reader wire |
 
-`schema_version` is `13` (`curated/contracts/common.py`); `STYLE_PARTS` has 15 parts including `beat` (`curated/styles/__init__.py`). A shape change raises the schema version and updates the contract docs.
+`schema_version` is `14` (`curated/contracts/common.py`), and the curated style fragments declare `"14"`; `STYLE_PARTS` has 15 parts including `beat` (`curated/styles/__init__.py`). A shape change raises the schema version and updates the contract docs.
 
 ## What the reader receives
 
-The stored `PagePlan` is the judge's record. The reader draws the projected wire, not the stored row: `services/reader_plan.py` projects it and drops judge fields (provenance, ledger, findings, score, badness, scale_step, printed bodies), splits output per frame/page and serves it precompressed. `GET /v1/editions/{id}/plan?frame=<id>[&page=n]` and `/plan/wire` serve the wire; `frontend` streams the stored gzip bytes with ETag/304. Another reader's edition or an uncomposed frame is 404. Primitives draw through the reader's `Art`, `Filters` and `Primitive` components.
+The stored `PagePlan` is the judge's record. The reader draws the projected wire, not the stored row: `services/reader_plan.py` projects it and drops judge fields (provenance, ledger, findings, score, badness, scale_step, printed bodies), splits output per frame/page and serves it precompressed. `GET /v1/editions/{id}/plan?frame=<id>[&page=n]` and `/plan/wire` serve the wire; `frontend` streams the stored gzip bytes with ETag/304. Another reader's edition or an uncomposed frame is 404. Primitives draw through the reader's `Art`, `Filters` and `Primitive` components. Frame split is style data: each sheet's grid rows set `frames[].min_width_px` (a4 700, phone 0), frozen into `frozen_layout.frames` and validated by the reader, never a literal width check.
 
 ## Publication
 
