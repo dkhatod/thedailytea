@@ -489,7 +489,7 @@
     "check_tenant_scope": {
       "role": "gate",
       "owner": "product",
-      "lines": 642,
+      "lines": 658,
       "callers": {
         "make": [],
         "scripts": [],
