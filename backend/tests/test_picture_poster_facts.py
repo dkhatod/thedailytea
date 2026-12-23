@@ -16,11 +16,12 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.core.picture_text import text_boxes
-from app.core.subject_mask import available as subject_available
 from app.core.text_detect import available as text_available
 from app.curated.contracts.picture_facts import PictureCapacity, facts_for
 from app.curated.facts.pictures import lead_picture
-from app.services.picture_passes import SubjectBudget, _state_subject, state_poster_facts
+from app.services.picture_passes import state_poster_facts
+
+pytestmark = pytest.mark.heavy
 
 
 def _record() -> dict[str, Any]:
@@ -45,31 +46,6 @@ def _bare_payload() -> dict[str, Any]:
     return {"url": "https://example.test/lead.jpg", "width": 460, "height": 652, "sharpness": 0.4}
 
 
-@pytest.mark.skipif(not subject_available(), reason="the subject model is not here")
-def test_a_subject_pass_reaches_the_reader_of_a_decoded_picture() -> None:
-    """The subject the pass states is the subject the page reads.
-
-    A payload with a facts record carries its measurements there; `sized` reads that record and
-    ignores a flat key beside it, so a fact written flat is a fact no page can see.
-    """
-    payload = _measured_payload()
-    _state_subject(payload, _disc(), _AlwaysAdmits())
-    picture = lead_picture({"image": payload})
-    assert picture is not None
-    subject = picture.facts.capacity.subject
-    assert subject is not None
-    assert subject.source == "subject.mask.u2netp"
-
-
-@pytest.mark.skipif(not subject_available(), reason="the subject model is not here")
-def test_a_subject_pass_still_reaches_an_older_payload() -> None:
-    payload = _bare_payload()
-    _state_subject(payload, _disc(), _AlwaysAdmits())
-    picture = lead_picture({"image": payload})
-    assert picture is not None
-    assert picture.facts.capacity.subject is not None
-
-
 @pytest.mark.skipif(not text_available(), reason="the text model or its runtime is not here")
 def test_a_stated_title_reaches_the_reader_of_a_decoded_picture() -> None:
     """A drawn title over a still ground is stated where the page reads it."""
@@ -92,19 +68,6 @@ def test_lettering_found_nowhere_is_stated_as_measured_and_not_as_absent() -> No
     assert capacity["baked_text"] == []
 
 
-def _disc(width: int = 460, height: int = 652, radius: int = 120) -> bytes:
-    """A figure on a ground: a light disc, centred, on a dark field."""
-    image = Image.new("RGB", (width, height), (18, 22, 30))
-    draw = ImageDraw.Draw(image)
-    draw.ellipse(
-        (width // 2 - radius, height // 2 - radius, width // 2 + radius, height // 2 + radius),
-        fill=(235, 228, 216),
-    )
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-    return buffer.getvalue()
-
-
 def _title_card() -> bytes:
     """A card: real words drawn across a still ground, the shape a feed prints for a still."""
     image = Image.new("RGB", (640, 360), (20, 22, 30))
@@ -121,16 +84,6 @@ def _blank() -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
-
-
-class _AlwaysAdmits(SubjectBudget):
-    """The budget, spent: this test measures placement, not an allowance."""
-
-    def __init__(self) -> None:
-        super().__init__(max_reads=0)
-
-    def admit(self) -> bool:
-        return True
 
 
 def test_the_text_measure_on_a_card_states_boxes() -> None:

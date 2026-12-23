@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1248,
-  "inline": 1627,
-  "total": 2875
+  "inline": 1628,
+  "total": 2876
  },
  "concepts": [
   {
@@ -808,6 +808,16 @@
    "lines": 6
   },
   {
+   "name": "subject_of",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "subject_of",
+   "area": "backend/core",
+   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
+   "consumers": 4,
+   "lines": 42
+  },
+  {
    "name": "verdict",
    "kind": "function",
    "path": "backend/app/core/paywall.py",
@@ -1076,16 +1086,6 @@
    "purpose": "The picture's `(width, height)` in pixels, or `None` when the header states none.",
    "consumers": 3,
    "lines": 7
-  },
-  {
-   "name": "subject_of",
-   "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "subject_of",
-   "area": "backend/core",
-   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
-   "consumers": 3,
-   "lines": 46
   },
   {
    "name": "validate_password",
@@ -1768,6 +1768,16 @@
    "lines": 170
   },
   {
+   "name": "PictureCapacity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureCapacity",
+   "area": "backend/curated",
+   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
+   "consumers": 23,
+   "lines": 90
+  },
+  {
    "name": "Palette",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_plan.py",
@@ -1776,16 +1786,6 @@
    "purpose": "The resolved colours of the edition.",
    "consumers": 22,
    "lines": 52
-  },
-  {
-   "name": "PictureCapacity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureCapacity",
-   "area": "backend/curated",
-   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
-   "consumers": 22,
-   "lines": 90
   },
   {
    "name": "Primitive",
@@ -1818,6 +1818,16 @@
    "lines": 39
   },
   {
+   "name": "facts_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "facts_for",
+   "area": "backend/curated",
+   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
+   "consumers": 20,
+   "lines": 49
+  },
+  {
    "name": "StoredVersion",
    "kind": "class",
    "path": "backend/app/curated/facts/adapter_types.py",
@@ -1826,16 +1836,6 @@
    "purpose": "One stored item version, and the source facts that sit beside it.",
    "consumers": 19,
    "lines": 20
-  },
-  {
-   "name": "facts_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "facts_for",
-   "area": "backend/curated",
-   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
-   "consumers": 19,
-   "lines": 49
   },
   {
    "name": "one_day_edition",
@@ -1908,6 +1908,16 @@
    "lines": 15
   },
   {
+   "name": "lead_picture",
+   "kind": "function",
+   "path": "backend/app/curated/facts/pictures.py",
+   "symbol": "lead_picture",
+   "area": "backend/curated",
+   "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
+   "consumers": 16,
+   "lines": 38
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1916,16 +1926,6 @@
    "purpose": "A rectangle in the paper's pixels: the one convention every geometry caller uses.",
    "consumers": 15,
    "lines": 31
-  },
-  {
-   "name": "lead_picture",
-   "kind": "function",
-   "path": "backend/app/curated/facts/pictures.py",
-   "symbol": "lead_picture",
-   "area": "backend/curated",
-   "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
-   "consumers": 15,
-   "lines": 38
   },
   {
    "name": "passes_predicate",
