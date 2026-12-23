@@ -631,7 +631,7 @@
     "config_explain": {
       "role": "view",
       "owner": "product",
-      "lines": 216,
+      "lines": 316,
       "callers": {
         "make": [
           "config"
@@ -651,7 +651,7 @@
         "state": "live",
         "via": "make config"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-22"
     },
     "corpus_guard": {
       "role": "gate",
