@@ -29,6 +29,7 @@ from app.services.artifact_contract import (
     ManifestInvalid,
     ShippedAssets,
     compute_manifest_digest,
+    json_digest,
     part_descriptor,
     sha256_digest,
     shipped_assets,
@@ -227,9 +228,13 @@ def _native_font_rows(
 
 def _locator_origin(locator: str) -> tuple[str, str | None]:
     parsed = urlsplit(locator)
+    try:
+        port = parsed.port
+    except ValueError:
+        return "", None
     authority = ""
     if parsed.hostname:
-        authority = parsed.hostname if parsed.port is None else f"{parsed.hostname}:{parsed.port}"
+        authority = parsed.hostname if port is None else f"{parsed.hostname}:{port}"
     origin = f"{parsed.scheme}://{authority}" if parsed.scheme and authority else ""
     if parsed.username is not None or parsed.password is not None:
         return origin, None
@@ -352,14 +357,14 @@ def _wire_descriptor(artifact: Mapping[str, object]) -> dict[str, object]:
 
 def _plan_descriptor(frame_id: str, plan: Mapping[str, object]) -> dict[str, object]:
     try:
-        encoded = jcs_bytes(plan)
+        digest, size = json_digest(plan)
     except CanonicalizationError as error:
         raise ManifestInvalid("plan_unserializable", {"frame": frame_id}) from error
     return part_descriptor(
         role="plan",
         frame=frame_id,
-        digest=sha256_digest(encoded),
-        size=len(encoded),
+        digest=digest,
+        size=size,
     )
 
 

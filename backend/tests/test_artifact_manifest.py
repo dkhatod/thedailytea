@@ -250,9 +250,20 @@ def test_manifest_rejects_float_unsafe_int_and_bad_digest(tmp_path: Path) -> Non
     duplicate = copy.deepcopy(manifest)
     duplicate["parts"].append(copy.deepcopy(duplicate["parts"][0]))
     cases.append(duplicate)
-    missing = copy.deepcopy(manifest)
-    del missing["retention"]
-    cases.append(missing)
+    for root_key in (
+        "edition",
+        "contracts",
+        "retention",
+        "snapshots",
+        "parts",
+        "style_assets",
+        "fonts",
+        "assets",
+        "inclusions",
+    ):
+        missing = copy.deepcopy(manifest)
+        del missing[root_key]
+        cases.append(missing)
     unsorted = copy.deepcopy(manifest)
     unsorted["parts"] = list(reversed(unsorted["parts"]))
     cases.append(unsorted)

@@ -315,20 +315,3 @@ def verify_inclusions(
     if manifest.get("inclusions") != derived:
         return [Failure("inclusions", "mismatch")]
     return []
-
-
-def verify_stored_manifest(
-    manifest: object,
-    *,
-    renderer_version: object,
-    plan_schema_version: object,
-) -> tuple[Mapping[str, object] | None, list[Failure]]:
-    validated, failures = check_manifest(manifest)
-    if validated is None:
-        return None, failures
-    failures = check_contracts(
-        validated,
-        renderer_version=renderer_version,
-        plan_schema_version=plan_schema_version,
-    )
-    return validated, failures
