@@ -37,6 +37,7 @@ SUITE_PATHS: tuple[str, ...] = (
     "scripts/tests",
     "backend/tests",
     "harness/tests",
+    "tools/test_visibility/tests",
     "scripts/edition_reel/tests",
     "harness/devx/tests",
 )

@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 
 from app.api.deps import current_user, get_session, get_settings
-from app.api.errors import install_error_handlers
 from app.api.v1.account import router
 from app.core.auth.service import AuthenticatedUser
+from app.platform.errors import install_error_handlers
 from app.services import account, avatars
 from tests.support import app_settings
 

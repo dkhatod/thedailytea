@@ -1,7 +1,5 @@
 """`make tip-audit` bites: each check reds on the defect the review found by hand.
 
-The wall this file guards is the one that audits the other four, so its own failure mode is the
-worst in the tree: an audit that prints `ok` while a certificate is stale is how four walls read
 green in one report and reject in the next. Every test here replays one of the night's findings on
 a temporary tree and asserts the check names it -- red first, on the same input the green run uses.
 """
@@ -212,8 +210,8 @@ def _reachable_tree(tmp_path: Path, *, pin: int) -> Path:
     """
     (tmp_path / "harness" / "core").mkdir(parents=True)
     (tmp_path / "scripts" / "tests").mkdir(parents=True)
-    (tmp_path / "harness" / "harness.toml").write_text(
-        (REGISTRY.parent / "harness.toml").read_text(encoding="utf-8"), encoding="utf-8"
+    (tmp_path / "pyproject.toml").write_text(
+        (REGISTRY.parent.parent / "pyproject.toml").read_text(encoding="utf-8"), encoding="utf-8"
     )
     (tmp_path / "Makefile").write_text("", encoding="utf-8")
     (tmp_path / "harness" / "core" / "newbit.py").write_text("X = 1\n", encoding="utf-8")
@@ -394,6 +392,10 @@ def _repo(tmp_path: Path, monkeypatch) -> Path:
     """
     root = tmp_path / "repo"
     root.mkdir()
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n',
+        encoding="utf-8",
+    )
     for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
         tip_audit.git(*args, root=root)
     (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
@@ -651,6 +653,10 @@ def test_a_hand_table_that_forgets_an_input_cannot_keep_a_green_stamp(
     """
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "scripts/"]\nscan_roots = ["scripts"]\n',
+        encoding="utf-8",
+    )
     (root / "Makefile").write_text("wall:\n\tuv run python scripts/wall.py\n", encoding="utf-8")
     (root / "scripts" / "wall.py").write_text(
         "from pathlib import Path\n"

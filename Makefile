@@ -414,7 +414,7 @@ verify-fast:
 	  --advisory "faces-check=$(MK) --no-print-directory faces-check" \
 	  --stage "static=$(MK) --no-print-directory verify-static" \
 	  --stage "imports=uv run lint-imports" \
-	  --stage "suite=$(KIT_GUARD) uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "suite=$(KIT_GUARD) uv run python tools/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
 	  --stage "frontend=cd frontend && npm run check"
 
 # The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
@@ -603,7 +603,7 @@ verify-commit:
 # `$(CURDIR)` wrote a worktree's runs into a lake nobody reads.
 .PHONY: test-visible
 test-visible:
-	uv run python harness/bin/observe run test-visible -- \
+	uv run python tools/observe run test-visible -- \
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
@@ -809,10 +809,10 @@ impact-base:
 REPORT ?= slow
 .PHONY: visibility-ingest visibility-report
 visibility-ingest:
-	uv run python harness/bin/observe ingest
+	uv run python tools/observe ingest
 
 visibility-report:
-	uv run python harness/bin/observe report $(REPORT)
+	uv run python tools/observe report $(REPORT)
 
 # MTTC: the harness's own number — a test file's first red to the run that attributed it
 # (docs/testing-visibility.md §1). The tool has four states and four codes; make returns 2 for
@@ -820,7 +820,7 @@ visibility-report:
 MTTC_LEGEND ?= 0 = measured report; 3 = UNKNOWN, insufficient history; 2 = measured nothing; 1 = broken lake
 .PHONY: mttc
 mttc:
-	@uv run python harness/bin/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
+	@uv run python tools/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
 
 # Fault-injection drills: prove stated fallbacks under injected faults
 # (absent corpus, absent models, shrunk ceiling parameter, drifted DB) — env-level

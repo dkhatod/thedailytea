@@ -705,7 +705,7 @@ GATES: tuple[Gate, ...] = (
             "a killed or timed-out child: that run is unknown, not green",
         ),
         fix=(
-            "read the run, not the log: `uv run python harness/bin/observe show current` "
+            "read the run, not the log: `uv run python tools/observe show current` "
             "names the verdict and the counts; fix the red it names, then re-run"
         ),
         reproduce="make test-visible",
@@ -736,7 +736,7 @@ GATES: tuple[Gate, ...] = (
             "trust the pair, not the number: `observe show <run>` prints verdict and counts; "
             "rc 2 means no evidence, so re-run before you report green or red"
         ),
-        reproduce="make test-visible, then: uv run python harness/bin/observe show current",
+        reproduce="make test-visible, then: uv run python tools/observe show current",
         exits=(
             *OBSERVED_EXITS,
             (
@@ -804,7 +804,7 @@ GATES: tuple[Gate, ...] = (
         fix=(
             "feed the lake: `make test-visible`, then `make visibility-ingest`; the floors are "
             "MIN_RUNS and MIN_EPISODES in "
-            "harness/bin/tdt_test_visibility/reports_sql/attribution.py"
+            "tools/test_visibility/reports_sql/attribution.py"
         ),
         reproduce="make mttc",
         exits=(

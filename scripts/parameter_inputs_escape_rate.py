@@ -51,7 +51,7 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
     failed reads 1 escaped of 1 not-selected pair, and flipping it back gives 0 escaped again.
     """
     import duckdb  # a project dependency, imported here like the other page fixtures
-    from harness.bin.tdt_test_visibility import schema  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import schema  # pyrefly: ignore[missing-import]
 
     # Nodeids, not citations: the `.py` + double-colon shape is assembled rather than written out
     # so the doc-citation sweep (which reads every `.py` outside `tests/` for a file-then-symbol

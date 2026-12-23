@@ -53,6 +53,10 @@ describe('the v5 paper settings page', () => {
 	it('states memory counts behind More', () => {
 		expect(page()).toContain('This paper remembers 41 stories from its last 14 editions. You opened 6.');
 	});
+
+	it('does not claim hydration before the browser mounts it', () => {
+		expect(page()).not.toContain('data-hydrated');
+	});
 });
 
 it('does not imply automatically filed stories require an assigned source', () => {

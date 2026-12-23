@@ -70,6 +70,13 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     )
     await session.execute(
         text(
+            "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden, position)"
+            " VALUES (:p, 'arts', :u, 'less', false, 1)"
+        ),
+        {"p": paper, "u": owner},
+    )
+    await session.execute(
+        text(
             "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden)"
             " VALUES (:p, 'other', :u, 'less', false)"
         ),
@@ -160,7 +167,10 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     assert [
         (row["paper_id"], row["section_key"], row["room"], row["hidden"], row["position"])
         for row in packet["paper_sections"]
-    ] == [(paper, "news", "more", True, 2)]
+    ] == [
+        (paper, "arts", "less", False, 1),
+        (paper, "news", "more", True, 2),
+    ]
     assert packet["notes"][0]["title"] == "N"
     assert packet["recipes"][0]["name"] == "R"
     assert packet["editions"][0]["id"] == edition

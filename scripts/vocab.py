@@ -84,7 +84,7 @@ _PY_REST = re.compile(r"^[ \t]*(?:$|#|[A-Z][A-Z0-9_]*=|--?[A-Za-z]|[\w./@-]+$)")
 #: The python surface: a docstring reaches the agent that opens the file, and the harness is where
 #: most of the commands are written down. `scripts/tests` is included on purpose -- the one planted
 #: phantom there is the vocabulary gate's own subject, and it says so in the same line.
-_PY_SURFACE = ("scripts/**/*.py", "harness/**/*.py")
+_PY_SURFACE = ("scripts/**/*.py", "harness/**/*.py", "tools/**/*.py")
 #: `~~…~~` is struck text: a record of a verb that once existed (`~~`make who`~~ was retired`).
 #: It asserts a *removal*, so it must not be read as an instruction. The law page carries these by
 #: design and its struck names outnumber its dead ones, so reading them as claims is a false red.
