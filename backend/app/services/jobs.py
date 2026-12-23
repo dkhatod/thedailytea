@@ -1,22 +1,10 @@
 """Job queue operations (docs/schema.md §3.5; TASK-DK0003).
 
-Four operations, all scoped by `user_id` (docs/data-model.md invariants):
-
-- `enqueue` (and `enqueue_compose`) — idempotent per dedupe key: the partial unique index
-  `jobs_dedupe_active_uq` allows at most one active (pending/running) job per
-  key, and the `ON CONFLICT` branch returns the existing job instead of
-  failing.
-- `claim_next` — `FOR UPDATE SKIP LOCKED`: a worker locks the oldest pending
-  job for its user and flips it to running in the same statement, so two
-  workers claiming at the same instant get different jobs (or one gets none).
-- `finish_job` — terminal state plus, on failure, an error *code* (never
-  prose; §13: no content logging).
-- `reap_stale_running` — a worker that died mid-job leaves its job `running`;
-  past the timeout the job goes back to `pending` (counting the attempt) or
-  `dead` at `max_attempts`.
-
-None of these commit: the caller owns the transaction (the worker commits the
-claim before running the job, so a crash leaves a recoverable `running` row).
+All operations are scoped by `user_id`. `enqueue` coalesces active jobs through
+the partial unique index `jobs_dedupe_active_uq`; `claim_next` locks the oldest
+due pending job with `FOR UPDATE SKIP LOCKED`; `finish_job` finishes only the
+specific still-running claim; `reap_stale_running` re-queues or kills jobs whose
+worker died. None of these commit: the caller owns the transaction.
 """
 
 from __future__ import annotations
@@ -31,7 +19,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.job_keys import dedupe_key
-from app.schemas.jobs import JobFailureReason
 from app.services.job_failures import error_json
 from app.services.job_lifecycle import JobState, active_state_literals, transition
 
@@ -47,6 +34,39 @@ COMPOSE = "compose"
 INGEST = "ingest"
 
 
+async def enqueue_row(
+    session: AsyncSession,
+    *,
+    kind: str,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    slot: str,
+    run_at: datetime,
+    payload: dict[str, object] | None = None,
+) -> tuple[int, bool]:
+    """Enqueue `kind` for a paper's slot; return (id, whether a new row was created)."""
+    row = await session.execute(
+        text(
+            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"  # noqa: S608
+            " VALUES (:kind, :payload, :pending, :run_at, :u, :key)"
+            " ON CONFLICT (dedupe_key)"
+            f" WHERE (state IN ({active_state_literals()}) AND dedupe_key IS NOT NULL)"
+            " DO UPDATE SET updated_at = EXCLUDED.updated_at"
+            " RETURNING id, (xmax = 0) AS inserted"
+        ),
+        {
+            "kind": kind,
+            "pending": JobState.PENDING.value,
+            "payload": json.dumps({"profile_id": str(profile_id), **(payload or {})}),
+            "run_at": run_at,
+            "u": user_id,
+            "key": dedupe_key(kind, user_id, profile_id, slot),
+        },
+    )
+    job_id, inserted = row.one()
+    return int(job_id), bool(inserted)
+
+
 async def enqueue(
     session: AsyncSession,
     *,
@@ -58,25 +78,36 @@ async def enqueue(
     payload: dict[str, object] | None = None,
 ) -> int:
     """Enqueue a `kind` job for a paper's slot, or return the active one for its key."""
-    row = await session.execute(
-        text(
-            "INSERT INTO jobs (kind, payload, state, run_at, user_id, dedupe_key)"  # noqa: S608
-            " VALUES (:kind, :payload, :pending, :run_at, :u, :key)"
-            " ON CONFLICT (dedupe_key)"
-            f" WHERE (state IN ({active_state_literals()}) AND dedupe_key IS NOT NULL)"
-            " DO UPDATE SET updated_at = EXCLUDED.updated_at"
-            " RETURNING id"
-        ),
-        {
-            "kind": kind,
-            "pending": JobState.PENDING.value,
-            "payload": json.dumps({"profile_id": str(profile_id), **(payload or {})}),
-            "run_at": run_at,
-            "u": user_id,
-            "key": dedupe_key(kind, user_id, profile_id, slot),
-        },
+    job_id, _ = await enqueue_row(
+        session,
+        kind=kind,
+        user_id=user_id,
+        profile_id=profile_id,
+        slot=slot,
+        run_at=run_at,
+        payload=payload,
     )
-    return int(row.scalar_one())
+    return job_id
+
+
+async def enqueue_compose_row(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    slot: str,
+    now: datetime,
+) -> tuple[int, bool]:
+    """Enqueue a manual compose, returning (id, created) for replay status."""
+    return await enqueue_row(
+        session,
+        kind=COMPOSE,
+        user_id=user_id,
+        profile_id=profile_id,
+        slot=slot,
+        run_at=now,
+        payload={"trigger": "manual", **({"first_edition": True} if slot == "onboarding" else {})},
+    )
 
 
 async def enqueue_compose(
@@ -88,15 +119,10 @@ async def enqueue_compose(
     now: datetime,
 ) -> int:
     """Enqueue a manual compose job, or return the active one for this key."""
-    return await enqueue(
-        session,
-        kind=COMPOSE,
-        user_id=user_id,
-        profile_id=profile_id,
-        slot=slot,
-        run_at=now,
-        payload={"trigger": "manual", **({"first_edition": True} if slot == "onboarding" else {})},
+    job_id, _ = await enqueue_compose_row(
+        session, user_id=user_id, profile_id=profile_id, slot=slot, now=now
     )
+    return job_id
 
 
 async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -> str | None:
@@ -106,35 +132,6 @@ async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -
         {"id": job_id, "u": user_id},
     )
     return row.scalar_one_or_none()
-
-
-@dataclass(frozen=True)
-class JobStatus:
-    state: str
-    error: str | None
-    reason: JobFailureReason | None
-
-
-async def read_job_status(
-    session: AsyncSession, *, job_id: int, user_id: uuid.UUID
-) -> JobStatus | None:
-    """This user's job status, typed error code and structured reason, or `None`."""
-    row = await session.execute(
-        text("SELECT state, error, result FROM jobs WHERE id = :id AND user_id = :u"),
-        {"id": job_id, "u": user_id},
-    )
-    record = row.mappings().first()
-    if record is None:
-        return None
-    job_error = record["error"] if isinstance(record["error"], dict) else {}
-    result = record["result"] if isinstance(record["result"], dict) else {}
-    reason = job_error.get("reason") if job_error else result.get("reason")
-    code = job_error.get("code")
-    return JobStatus(
-        state=str(record["state"]),
-        error=code if isinstance(code, str) else None,
-        reason=JobFailureReason.model_validate(reason) if isinstance(reason, dict) else None,
-    )
 
 
 @dataclass(frozen=True)

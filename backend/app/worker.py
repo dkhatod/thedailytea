@@ -301,7 +301,7 @@ async def _run_compose(
     policy: SchedulerPolicy | None = None,
 ) -> None:
     from app.services.compose import ComposeService
-    from app.services.job_failures import failure_error, failure_result
+    from app.services.job_failures import failure_error
     from app.services.jobs import finish_job
 
     started = time.monotonic()
@@ -374,7 +374,6 @@ async def _run_compose(
         rec.totals("ok")
         stage = "persist"
         stage_started = time.monotonic()
-        await session.commit()
         finished = await finish_job(
             session,
             job.id,
@@ -386,10 +385,12 @@ async def _run_compose(
             result={"edition_id": str(edition_id)},
         )
         if not finished:
+            await session.rollback()
             rec.stage("persist", stage_started, "failed")
             rec.stage("job", started, "failed")
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
             return
+        await session.commit()
         rec.stage("persist", stage_started, "ok")
         rec.stage("job", started, "ok")
         logger.info(
@@ -429,7 +430,6 @@ async def _run_compose(
             attempt=attempt,
             now=now,
             error=failure_error(exc),
-            result=failure_result(exc),
         )
         if not finished:
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
