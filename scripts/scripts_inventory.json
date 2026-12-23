@@ -3254,7 +3254,9 @@
         ],
         "ci": []
       },
-      "selftest": [],
+      "selftest": [
+        "registered"
+      ],
       "test": "scripts/tests/test_rederive.py",
       "reached": {
         "state": "live",
