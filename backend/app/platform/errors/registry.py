@@ -203,6 +203,30 @@ SPECS = (
         "editions",
         "edition date is unavailable",
     ),
+    ErrorSpec(
+        "edition_manifest_invalid",
+        _C.DEPENDENCY,
+        503,
+        True,
+        "editions",
+        "edition manifest is not valid",
+    ),
+    ErrorSpec(
+        "edition_artifact_unavailable",
+        _C.DEPENDENCY,
+        503,
+        True,
+        "editions",
+        "edition artifact is unavailable",
+    ),
+    ErrorSpec(
+        "edition_renderer_unavailable",
+        _C.DEPENDENCY,
+        503,
+        True,
+        "editions",
+        "edition renderer is unavailable",
+    ),
 )
 
 REGISTRY = ErrorRegistry(SPECS)

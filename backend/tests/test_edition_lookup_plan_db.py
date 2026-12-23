@@ -168,7 +168,7 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
     indexes = {node.get("Index Name") for node in nodes if node.get("Index Name")}
     assert "editions_paper_id_number_key" in indexes
     assert "editions_list_idx" in indexes
-    assert "editions_id_user_id_key" in indexes
+    assert "editions_id_paper_id_user_id_key" in indexes
     assert "edition_items_edition_id_rundown_group_position_key" in indexes
     assert "edition_cuts_edition_user_idx" in indexes
     scanned = {node.get("Relation Name") for node in nodes if node.get("Node Type") == "Seq Scan"}

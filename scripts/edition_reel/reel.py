@@ -37,6 +37,7 @@ from compose_days import (  # noqa: E402
     style_sha256,
     write_bundle,
 )
+from day_input import DaySelectionError, day_stems, select_day  # noqa: E402
 from index import build_index, write_index  # noqa: E402
 from reel_diff import FRAMES, diff_reels, read_json, signatures_of  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
@@ -60,23 +61,20 @@ def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
         raise FileNotFoundError(
             f"no real corpus at {corpus}; link harness-local/corpus into the tree"
         )
-    days = [path.stem for path in corpus.glob("day-*.json")]
+    days = day_stems(corpus)
     if chosen is not None:
-        by_name = {name.removeprefix("day-"): name for name in days} | {name: name for name in days}
-        wanted = [by_name[name] for name in chosen if name in by_name]
-        missing = sorted(set(chosen) - set(by_name))
-        if missing:
-            near = ", ".join(sorted(by_name)[:6])
-            raise FileNotFoundError(
-                f"no corpus day(s): {', '.join(missing)} -- {len(days)} day(s) here, e.g. {near}"
+        try:
+            days = tuple(
+                select_day(one, roots=(corpus,), day_prefix_only=True).stem for one in chosen
             )
-        days = [day for day in days if day in wanted]
+        except DaySelectionError as error:
+            raise FileNotFoundError(str(error)) from None
     if not days:
         raise FileNotFoundError(
             f"no day-*.json in {corpus}: the real nights live in {DEFAULT_MEASURED} (pass"
             " --corpus, or leave it out and `warm` reads them there)"
         )
-    return sorted(days, reverse=True)
+    return sorted(set(days), reverse=True)
 
 
 def reuse_or_compose(

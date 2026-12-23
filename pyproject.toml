@@ -745,7 +745,7 @@ testpaths = ["backend/tests"]
 # `-m "not slow"` in verify-fast; live-network smoke tests are marked slow and
 # must never block a merge (§13).
 markers = [
-  "slow: needs live network or a Docker boot; excluded from verify-fast",
+  "slow: needs live network, a Docker boot, or the disposable TEST_DATABASE_URL; excluded from verify-fast and the only marker allowed to skip when TEST_DATABASE_URL is unset",
   "heavy: measured high-memory test; run alone under a recorded cap, not in a light selection",
 ]
 asyncio_mode = "auto"
