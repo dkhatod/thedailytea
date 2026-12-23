@@ -1,8 +1,14 @@
-"""The local prepush gate: the CI floor plus the cheap docs checks, composed not re-spelled.
+"""The local prepush gate: CI floor, cheap docs and derived gates, composed not re-spelled.
 
-`make prepush [BASE=<sha>] [ARGS=--dry-run]` is what a lane runs before pushing. It is a thin
-composition of owners that already exist:
+`make prepush [BASE=<sha>] [ARGS=--dry-run|--derived]` is what a lane runs before pushing. It is
+a thin composition of owners that already exist:
 
+- `derived` runs the light CI-parity derived gates through their owners: `size-pins`
+  (`scripts/size_pins.py --check`, the worktree budget/name pins) always runs ahead of the floor,
+  so a dirty tree meets it too; the `--derived` selection also runs `wall-signal`
+  (`scripts/tip_stamps.py --signal`, the HEAD certificate). `ARGS=--derived` runs only those
+  two owners (seconds, no base, no tests, no heavy lock); the full run leaves wall-signal to the
+  floor's own stage, which runs the same owner once;
 - `diff-check` runs `git diff --check <base>` so whitespace and blank-line-at-EOF reds (the #156
   class) fail locally instead of in CI;
 - `docs-examples` runs `scripts/check_examples.py --no-run` and refuses any documented command
@@ -16,11 +22,13 @@ composition of owners that already exist:
 
 The slow private-corpus truth run (`corpus-quality`) is skipped here and said out loud: CI has no
 corpus so its floor reports it NOT MEASURED, and `make land-corpus` remains the repo-context
-command. Every stage runs, so one red never hides the next: any red stage returns 1, and only a
-whole run with no red is NOT MEASURED (2). The gate is bounded to the selected owner tests and
-the floor's own caps. Exit: 0 green, 1 red, 2 NOT MEASURED (no base, a base not in this repo, or
-a required tool missing/timed out); each row names the tool's own exit. CI remains the gate;
-this is its local parity check.
+command. Every selected stage runs, so one red never hides the next: any red stage returns 1,
+and only a whole run with no red is NOT MEASURED (2). The gate is bounded to the selected owner
+tests and the floor's own caps. The full floor is heavy (owner-tests and wall refresh): follow
+the workflow's single-heavy-slot + memguard convention; the `--derived` selection is light and
+needs neither. Exit: 0 green, 1 red, 2 NOT MEASURED (no base, a base not in this repo, a shallow
+wall signal, or a required tool missing/timed out); each row names the tool's own exit. CI
+remains the gate; this is its local parity check.
 """
 
 from __future__ import annotations
@@ -49,6 +57,10 @@ CHECK_TIMEOUT = 120.0
 EXAMPLES_TIMEOUT = 120.0
 UNRUNNABLE = re.compile(r"(\d+) unrunnable")
 LINE_CAP = 6
+DERIVED_TIMEOUT = 60.0
+SIZE_PINS = ("size-pins", ("scripts/size_pins.py", "--check"), RED)
+WALL_SIGNAL = ("wall-signal", ("scripts/tip_stamps.py", "--signal"), NOT_MEASURED)
+DERIVED = (SIZE_PINS, WALL_SIGNAL)
 
 
 def _output(ran: Ran) -> str:
@@ -135,6 +147,8 @@ def plan_lines(base: str, why: str) -> list[str]:
         f"prepush: dry-run — base {base} ({why})",
         f"prepush: plan diff-check · git diff --check {base}",
         "prepush: plan docs-examples · scripts/check_examples.py --no-run (static layer)",
+        "prepush: plan derived · scripts/size_pins.py --check ahead of the floor (light;"
+        " floor owns wall-signal + pins)",
         f"prepush: plan floor · scripts/land_check.py --base {base} — stages: {', '.join(stages)}",
         "prepush: plan floor owners · scripts/verify_changed.py (owner tests, non -x),"
         " scripts/rederive.py (pins), scripts/static_delta.py, scripts/check_sizes.py,"
@@ -143,6 +157,74 @@ def plan_lines(base: str, why: str) -> list[str]:
         " private-corpus run to make land-corpus",
         "prepush: dry-run — nothing ran; CI remains the gate",
     ]
+
+
+def derived_plan_lines() -> list[str]:
+    """The `--derived` dry-run plan: the two light owners, no base and no heavy floor."""
+    return [
+        "prepush: dry-run — derived selection (light; no base, no tests, no heavy lock needed)",
+        "prepush: plan size-pins · scripts/size_pins.py --check (worktree budgets + >= 50 pins)",
+        "prepush: plan wall-signal · scripts/tip_stamps.py --signal (HEAD certificate)",
+        "prepush: dry-run — nothing ran",
+    ]
+
+
+def _derived_row(
+    entry: tuple[str, tuple[str, ...], int], root: Path, run: Runner
+) -> tuple[str, int, str]:
+    """Run one derived owner and read its own exit; only its declared exit 2 is NOT MEASURED."""
+    name, argv, not_measured = entry
+    started = time.monotonic()
+    ran = run((sys.executable, *argv), cwd=root, timeout=DERIVED_TIMEOUT)
+    seconds = time.monotonic() - started
+    command = " ".join(argv)
+    lines = [line.strip() for line in _output(ran).splitlines() if line.strip()]
+    if ran.unavailable or ran.timed_out:
+        why = "timed out" if ran.timed_out else "could not run"
+        return (
+            name,
+            NOT_MEASURED,
+            (f"{command}: NOT MEASURED — tool {why} (exit {ran.code}, {seconds:.1f} s)"),
+        )
+    if ran.code == 0:
+        said = lines[-1][:160] if lines else "clean"
+        return name, 0, f"{command}: {said} ({seconds:.1f} s)"
+    if ran.code == 2 and not_measured == NOT_MEASURED:
+        said = lines[-1][:160] if lines else "exit 2"
+        return name, NOT_MEASURED, f"{command}: {said} ({seconds:.1f} s)"
+    detail = f"{command}: red (exit {ran.code}, {seconds:.1f} s)"
+    detail += "".join(f"\n  {line[:200]}" for line in lines[:LINE_CAP])
+    return name, RED, detail
+
+
+def run_derived(
+    root: Path = ROOT,
+    run: Runner = proc.run,
+    entries: tuple[tuple[str, tuple[str, ...], int], ...] = DERIVED,
+) -> list[tuple[str, int, str]]:
+    """Run the selected derived owners in order; each row names the tool's own exit."""
+    return [_derived_row(entry, root, run) for entry in entries]
+
+
+def _finish(rows: list[tuple[str, int, str]], green: str) -> int:
+    """The worst verdict: red beats NOT MEASURED, and a clean run returns 0."""
+    red = [name for name, code, _detail in rows if code == RED]
+    unmeasured = [name for name, code, _detail in rows if code == NOT_MEASURED]
+    if red:
+        print(
+            f"prepush: red — {len(red)} stage(s) red ({', '.join(red)}); fix the red rows above."
+            " Derived: size pins -> uv run python scripts/size_pins.py --write; wall stamps ->"
+            " commit then uv run python scripts/rederive.py; commit the rewritten files, then"
+            " re-run."
+        )
+        if unmeasured:
+            print(f"prepush: also NOT MEASURED: {', '.join(unmeasured)}")
+        return RED
+    if unmeasured:
+        print(f"prepush: exit 2 — NOT MEASURED: {', '.join(unmeasured)}; no stage red")
+        return NOT_MEASURED
+    print(green)
+    return 0
 
 
 def main(
@@ -164,7 +246,25 @@ def main(
         action="store_true",
         help="resolve the base and print every stage and command; run no checks",
     )
+    parser.add_argument(
+        "--derived",
+        action="store_true",
+        help="run only the light CI-parity derived gates (size pins + HEAD wall signal): no base,"
+        " no tests, no heavy lock",
+    )
     args = parser.parse_args(argv)
+    if args.derived:
+        if args.dry_run:
+            for line in derived_plan_lines():
+                print(line)
+            return 0
+        rows: list[tuple[str, int, str]] = []
+        for name, code, detail in run_derived(root, run):
+            rows.append((name, code, detail))
+            print(f"prepush: {name:<14} · exit {code} · {detail}", flush=True)
+        return _finish(
+            rows, "prepush: derived green — light derived gates green (no heavy lock needed)"
+        )
     base, why = resolve_base(args.base)
     if not base:
         print(f"prepush: exit 2 — NOT MEASURED: {why}", file=sys.stderr)
@@ -188,6 +288,9 @@ def main(
         code, detail = action()
         rows.append((name, code, detail))
         print(f"prepush: {name:<14} · exit {code} · {detail}", flush=True)
+    for name, code, detail in run_derived(root, run, entries=(SIZE_PINS,)):
+        rows.append((name, code, detail))
+        print(f"prepush: {name:<14} · exit {code} · {detail}", flush=True)
     print(
         "prepush: corpus-quality · skipped · bounded local prepush leaves the private-corpus"
         " run to make land-corpus",
@@ -208,22 +311,7 @@ def main(
         f" ({time.monotonic() - started:.1f} s)",
         flush=True,
     )
-    red = [name for name, code, _detail in rows if code == RED]
-    unmeasured = [name for name, code, _detail in rows if code == NOT_MEASURED]
-    if red:
-        print(
-            f"prepush: red — {len(red)} stage(s) red ({', '.join(red)}); fix the red rows above."
-            " Derived pins: run uv run python scripts/rederive.py, commit the rewritten files,"
-            " then re-run make prepush."
-        )
-        if unmeasured:
-            print(f"prepush: also NOT MEASURED: {', '.join(unmeasured)}")
-        return RED
-    if unmeasured:
-        print(f"prepush: exit 2 — NOT MEASURED: {', '.join(unmeasured)}; no stage red")
-        return NOT_MEASURED
-    print(f"prepush: green — floor and docs checks green against {base}")
-    return 0
+    return _finish(rows, f"prepush: green — floor and docs checks green against {base}")
 
 
 if __name__ == "__main__":

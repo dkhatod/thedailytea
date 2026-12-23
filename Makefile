@@ -389,17 +389,17 @@ verify-static-changed:
 # caller named one, so a bare run takes the claim, else the merge base, and refuses a guessed base
 # too far behind HEAD in the same words as its static stage. Spelling `--base "$(BASE)"` here is
 # what shipped the trap one layer up: 1 082 commits behind HEAD and 735 files of other lanes' work.
-# The stale-stamp signal, first in this target and *not* inside `verify-static-changed`: the
-# sabotage wall's own gates run `make verify-static-changed BASE=HEAD` (two catalogue rows), so a
-# HEAD-stale signal there reds their baseline before the mutation and `walls-refresh` could never
-# re-read the wall that breaks (measured: 2 BASELINE RED rows). `scripts/tip_stamps.py --signal`
-# reads the certificate at HEAD in ~0.6 s, runs no wall and never writes; it reds naming the wall,
-# the moved input and `scripts/tip_stamps.json` to commit, so a refresh left uncommitted stops
-# being a `land-check`/`test_tip_audit` red after the push. No data-only arm is needed: this runs
-# before `verify_changed.py` resolves a base or runs any child.
+# The light derived gates run first (`scripts/prepush.py --derived`: size pins +
+# `scripts/tip_stamps.py --signal`) and *not* inside `verify-static-changed`: the sabotage wall's
+# own gates run `make verify-static-changed BASE=HEAD` (two catalogue rows), so a HEAD-stale
+# signal there reds their baseline before the mutation and `walls-refresh` could never re-read
+# the wall that breaks (measured: 2 BASELINE RED rows). The signal reads the certificate at HEAD
+# in ~0.6 s, runs no wall and never writes; it reds naming the wall, the moved input and
+# `scripts/tip_stamps.json` to commit, and size-pins names worktree budget/name pin drift.
+# No data-only arm is needed: this runs before `verify_changed.py` resolves a base or any child.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
+	@uv run python scripts/prepush.py --derived || exit $$?; \
 	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
@@ -981,12 +981,15 @@ walls-refresh:
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
 # --- The local prepush gate (scripts/prepush.py) ---
-# `make prepush [BASE=<sha>] [ARGS=--dry-run]` runs `git diff --check`, the static docs-example
-# layer (`scripts/check_examples.py --no-run`) and the CI floor (`scripts/land_check.py`: owner
-# tests via `scripts/verify_changed.py`, static delta, sizes, comments, derived pins via
-# `scripts/rederive.py`, tip-audit) with one line per stage and the worst exit. Bounded: it skips
-# the slow private-corpus run (`make land-corpus` owns that) and never runs `land-suite` or
-# `verify-full`. CI remains the gate; this is its local parity check.
+# `make prepush [BASE=<sha>] [ARGS=--dry-run|--derived]` runs `git diff --check`, the static
+# docs-example layer (`scripts/check_examples.py --no-run`), the light size-pins derived gate and
+# the CI floor (`scripts/land_check.py`: wall-signal, owner tests via `scripts/verify_changed.py`,
+# static delta, sizes, comments, derived pins via `scripts/rederive.py`, tip-audit) with one line
+# per stage; exit is 0 green / 1 red / 2 NOT MEASURED (red beats NOT MEASURED; see
+# `scripts/prepush.py`'s docstring). `ARGS=--derived` runs only the light derived owners (no
+# base, no tests, no heavy lock); the full floor is heavy and follows the heavy-lock + memguard
+# convention. Bounded: it skips the slow private-corpus run (`make land-corpus` owns that) and
+# never runs `land-suite` or `verify-full`. CI remains the gate; this is its local parity check.
 .PHONY: prepush
 prepush:
 	uv run python scripts/prepush.py $(CALLER_BASE_ARG) $(ARGS)

@@ -22,6 +22,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import prepush  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -239,13 +240,23 @@ def test_make_verify_changed_runs_the_signal_before_the_gate() -> None:
     stage, and a HEAD-stale red there is BASELINE RED before their mutation (measured 17 Dec).
     """
     recipe = _recipe("verify-changed")
-    calls = [one for one in recipe if "scripts/tip_stamps.py --signal" in one]
-    assert len(calls) == 1, "verify-changed must run the signal once:\n  " + "\n  ".join(recipe)
+    calls = [one for one in recipe if "scripts/prepush.py --derived" in one]
+    assert len(calls) == 1, "verify-changed must run the derived selection once:\n  " + "\n  ".join(
+        recipe
+    )
     body = " ".join(recipe)
-    assert body.index("tip_stamps.py --signal") < body.index("verify_changed.py"), (
-        f"the cheap signal runs before verify_changed.py resolves a base or any child:\n{body}"
+    assert body.index("scripts/prepush.py --derived") < body.index("verify_changed.py"), (
+        "the cheap derived gates run before verify_changed.py resolves a base or any child:"
+        f"\n{body}"
     )
     assert "CALLER_BASE_ARG" in body, "the gate still hands the base only when a caller named one"
+    derived = [argv for _name, argv, _not_measured in prepush.DERIVED]
+    assert derived.count(("scripts/tip_stamps.py", "--signal")) == 1, derived
+    assert ("scripts/size_pins.py", "--check") in derived, derived
+    assert not [one for one in recipe if "scripts/tip_stamps.py --signal" in one], (
+        "the derived selection is the one owner of the signal in verify-changed:\n  "
+        + "\n  ".join(recipe)
+    )
 
 
 def test_the_static_stage_does_not_carry_the_head_stale_signal() -> None:

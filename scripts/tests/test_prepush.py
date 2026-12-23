@@ -18,6 +18,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
@@ -50,6 +51,10 @@ class FakeRun:
             answer = self.codes.get(
                 "examples", (3, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\n")
             )
+        elif any("size_pins.py" in word for word in words):
+            answer = self.codes.get("size_pins", 0)
+        elif any("tip_stamps.py" in word for word in words):
+            answer = self.codes.get("tip_stamps", 0)
         else:
             answer = self.codes.get("other", 0)
         code, out = answer if isinstance(answer, tuple) else (int(answer), "")
@@ -270,6 +275,8 @@ def test_real_git_diff_check_red_fails_prepush_nonzero_non_two(
         words = tuple(str(word) for word in argv)
         if any("check_examples.py" in word for word in words):
             return Ran(3, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\n", "", words)
+        if any("size_pins.py" in word for word in words):
+            return Ran(0, "size-pins: fixture green\n", "", words)
         return proc.run(argv, **kwargs)
 
     code = prepush.main(
@@ -284,6 +291,115 @@ def test_real_git_diff_check_red_fails_prepush_nonzero_non_two(
     assert "whitespace/EOF red" in out and "git exit 2" in out, out
     assert needle in out, out
     assert "prepush: red — 1 stage(s) red (diff-check)" in out, out
+
+
+def test_derived_selection_runs_both_light_gates_without_base_or_floor(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = FakeRun(
+        size_pins=(
+            1,
+            "size-pins: scripts/size_budgets.json: scripts/check_doc_citations.py recorded"
+            " 410 -> merged 409 lines (filtered --write)\n",
+        ),
+        tip_stamps=(
+            0,
+            "wall-signal: 4 wall(s) current at abcdef123 — scripts/tip_stamps.json matches"
+            " every wall's input digest\n",
+        ),
+    )
+    seen_floor: list[object] = []
+    code = prepush.main(
+        ["--derived"], run=run, floor=lambda *a, **k: seen_floor.append((a, k)) or 0
+    )
+    assert code == prepush.RED
+    assert not seen_floor, "the light selection never touches the heavy floor"
+    assert run.calls == [
+        (sys.executable, "scripts/size_pins.py", "--check"),
+        (sys.executable, "scripts/tip_stamps.py", "--signal"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "prepush: size-pins" in out and "exit 1" in out, out
+    assert "check_doc_citations.py recorded 410 -> merged 409" in out, out
+    assert "prepush: wall-signal" in out and "exit 0" in out, out
+    assert "prepush: red — 1 stage(s) red (size-pins)" in out, out
+
+
+def test_derived_selection_maps_size_pin_refusal_to_red_and_shallow_signal_to_not_measured(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    refused = FakeRun(
+        size_pins=(2, "size-pins: REFUSED — merged 410 exceeds recorded 409\n"),
+        tip_stamps=(0, "wall-signal: 4 wall(s) current at abcdef123\n"),
+    )
+    code = prepush.main(["--derived"], run=refused, floor=lambda *a, **k: 0)
+    assert code == prepush.RED
+    out = capsys.readouterr().out
+    assert "prepush: size-pins" in out and "exit 1" in out, out
+    assert "REFUSED" in out, out
+
+    shallow = FakeRun(
+        size_pins=(0, "size-pins: budgets match\n"),
+        tip_stamps=(2, "wall-signal: NOT MEASURED at abc — shallow checkout\n"),
+    )
+    code = prepush.main(["--derived"], run=shallow, floor=lambda *a, **k: 0)
+    assert code == prepush.NOT_MEASURED
+    out = capsys.readouterr().out
+    assert "prepush: wall-signal" in out and "exit 2" in out, out
+    assert "NOT MEASURED" in out, out
+
+
+def test_derived_dry_run_prints_owners_and_runs_nothing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = FakeRun()
+    seen_floor: list[object] = []
+    code = prepush.main(
+        ["--derived", "--dry-run"], run=run, floor=lambda *a, **k: seen_floor.append(a) or 0
+    )
+    assert code == 0
+    assert run.calls == [] and not seen_floor
+    out = capsys.readouterr().out
+    assert "prepush: dry-run — derived selection" in out, out
+    assert "scripts/size_pins.py --check" in out, out
+    assert "scripts/tip_stamps.py --signal" in out, out
+    assert "heavy lock" in out.lower(), out
+
+
+def test_full_prepush_runs_size_pins_early_and_leaves_wall_signal_to_the_floor(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = FakeRun(examples=(3, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\n"))
+    seen: list[tuple[str, dict[str, Any]]] = []
+    code = prepush.main(
+        ["--base", BASE],
+        run=run,
+        floor=lambda base, **kwargs: seen.append((base, kwargs)) or 0,
+    )
+    assert code == 0
+    assert seen and seen[0][0] == BASE, seen
+    assert (sys.executable, "scripts/size_pins.py", "--check") in run.calls, run.calls
+    assert not [call for call in run.calls if "tip_stamps.py" in " ".join(call)], (
+        "the floor owns wall-signal in a full run; prepush must not run it twice"
+    )
+    out = capsys.readouterr().out
+    assert "prepush: size-pins" in out, out
+
+
+def test_derived_size_pins_catches_a_real_stale_budget_red_then_green(tmp_path: Path) -> None:
+    import test_size_pins as size_fixture  # pyrefly: ignore[missing-import]
+
+    root = size_fixture._fixture(tmp_path)
+    probe = root / "backend/tests/probe.py"
+    probe.write_text(size_fixture._lines(90, "P"), encoding="utf-8")
+    red_rows = prepush.run_derived(root, proc.run, entries=(prepush.SIZE_PINS,))
+    assert len(red_rows) == 1
+    name, code, detail = red_rows[0]
+    assert name == "size-pins" and code == prepush.RED, red_rows
+    assert "probe.py" in detail and "100" in detail and "90" in detail, detail
+    probe.write_text(size_fixture._lines(100, "P"), encoding="utf-8")
+    green_rows = prepush.run_derived(root, proc.run, entries=(prepush.SIZE_PINS,))
+    assert green_rows[0][0] == "size-pins" and green_rows[0][1] == 0, green_rows
 
 
 def test_verify_changed_whole_suite_fallback_exports_no_fail_fast(

@@ -623,9 +623,11 @@ a temp tree can plant; the unit tests in `scripts/tests/test_land_check.py` own 
 
 [[excluded]]
 glob = "scripts/prepush.py"
-why = """the local prepush gate (`make prepush`): it composes the landing floor and the local
-diff/docs checks (`scripts/land_check.py`, `git diff --check`, `scripts/check_examples.py`) and
-returns their worst exit, so its answer is the stages' own codes, not a probe a temp tree can
+why = """the local prepush gate (`make prepush`): it composes the landing floor, the light
+derived gates and the local diff/docs checks (`scripts/land_check.py`, `scripts/size_pins.py
+--check`, `scripts/tip_stamps.py --signal`, `git diff --check`, `scripts/check_examples.py`),
+normalises the stages' own codes to 0/1/2 (red beats NOT MEASURED), and has a light
+`--derived` selection, so its answer is the stages' own codes, not a probe a temp tree can
 plant; the wiring and refusal tests in `scripts/tests/test_prepush.py` own it."""
 
 [[excluded]]
