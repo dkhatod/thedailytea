@@ -3871,7 +3871,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_size_pins_conflict.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-22"
     },
     "skip_guard": {
       "role": "library",
