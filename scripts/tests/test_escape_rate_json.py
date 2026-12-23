@@ -71,7 +71,7 @@ def test_json_with_an_empty_lake_and_with_an_unjudged_selection_parses(
 ) -> None:
     home = tmp_path / "vis"
     monkeypatch.setenv("VISIBILITY_HOME", str(home / "runs"))
-    from tdt_test_visibility import lake
+    from tools.test_visibility import lake
 
     lake.connect().close()
     code, out = _run(capsys, "--json")

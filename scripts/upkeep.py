@@ -233,7 +233,7 @@ def lake_contact(root: Path, paths: list[str]) -> tuple[dict[str, tuple[str, int
     info: dict[str, Any] = {"lake": None, "blob_rows": 0, "coverage_runs": 0, "status": "unknown"}
     try:
         sys.path.insert(0, str(HERE.parent / "harness" / "bin"))
-        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception as exc:  # no duckdb, no lake: unknown, with the reason on the page

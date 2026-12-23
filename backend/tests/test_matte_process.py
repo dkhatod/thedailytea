@@ -146,6 +146,42 @@ def test_a_child_that_cannot_cut_answers_none(row: matte.MatteRow) -> None:
     assert matte.matte_of(row, b"not a picture", timeout_s=30) is None
 
 
+def test_a_child_over_its_memory_limit_is_killed_and_reaped(
+    row: matte.MatteRow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bound kills the whole child tree before it can grow past the stated cap."""
+    monkeypatch.setenv("MATTE_FAKE_MB", "128")
+    monkeypatch.setenv("MATTE_FAKE_SLEEP_S", "30")
+    spawned: list[int] = []
+    real_popen = subprocess.Popen
+
+    def recording_popen(*args: Any, **kwargs: Any) -> Any:
+        proc = real_popen(*args, **kwargs)
+        spawned.append(proc.pid)
+        return proc
+
+    monkeypatch.setattr(subprocess, "Popen", recording_popen)
+    monkeypatch.setattr(matte_process, "WORKER_HEADROOM_MB", 64 - row.peak_mb)
+    started = time.monotonic()
+    cut = matte.matte_of(row, _png(), timeout_s=30)
+    assert cut is None
+    assert time.monotonic() - started < 10.0, "the memory limit bit, not the 30 s timeout"
+    assert len(spawned) == 1
+    assert not psutil.pid_exists(spawned[0]), "the killed child is gone, never an orphan"
+    assert not psutil.Process().children(recursive=True)
+
+
+def test_a_child_under_its_memory_limit_succeeds(
+    row: matte.MatteRow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A legitimate allocation below the cap is not killed."""
+    monkeypatch.setenv("MATTE_FAKE_MB", "16")
+    monkeypatch.setattr(matte_process, "WORKER_HEADROOM_MB", 256 - row.peak_mb)
+    cut = matte.matte_of(row, _png(), timeout_s=30)
+    assert cut is not None
+    assert not psutil.Process().children(recursive=True)
+
+
 def test_a_missing_model_never_spawns_a_child(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(matte, "available", lambda _row: False)
     monkeypatch.setattr(
@@ -193,6 +229,7 @@ def test_the_real_model_runs_in_the_child_and_the_parent_stays_small(
     silence: the child loaded the weights (>= 500 MB peak), the parent grew by almost nothing.
     """
     monkeypatch.delenv("MATTE_FAKE_MODEL", raising=False)
+    monkeypatch.delenv("MATTE_MODEL_DIR", raising=False)
     row = _isnet_row()
     assert row is not None
     me = psutil.Process()

@@ -18,10 +18,10 @@ if str(SCRIPTS) not in sys.path:
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     impact_numbers,
 )
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _git(root: Path, *args: str) -> None:
@@ -36,6 +36,11 @@ def _git(root: Path, *args: str) -> None:
 def _repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir(parents=True)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n'
+        "\n[tool.tdt.seam_checks]\n",
+        encoding="utf-8",
+    )
     _git(root, "init", "-q")
     (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
     (root / "evidence").mkdir()
@@ -83,6 +88,11 @@ def _landing_repo(tmp: Path, tests_source: str) -> tuple[Path, str]:
     """A temp repo whose base commit holds `tests_source`; HEAD changes `a.py` only."""
     root = tmp / "repo"
     root.mkdir(parents=True)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n'
+        "\n[tool.tdt.seam_checks]\n",
+        encoding="utf-8",
+    )
     _git(root, "init", "-q")
     (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
     (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n", encoding="utf-8")

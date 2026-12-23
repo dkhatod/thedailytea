@@ -214,7 +214,7 @@ def test_backend_records_selector_shadow_selection_after_ingest() -> None:
     assert "observe affected" in section
     step = _step_block(section, "Record selector shadow selection")
     assert (
-        "run: uv run python harness/bin/observe affected "
+        "run: uv run python tools/observe affected "
         "--base ${{ github.event.pull_request.base.sha }} "
         "--record --pr ${{ github.event.number }}"
     ) in step
@@ -453,7 +453,7 @@ def test_nightly_coverage_computes_selector_escapes_after_upload_warn_only() -> 
     step = _step_block(section, ESCAPES_STEP)
     assert "if: always()" in step
     assert "continue-on-error: true" in step
-    assert "PYTHONPATH=harness/bin" in step
+    assert "PYTHONPATH=." in step
     assert "compute_escapes" in step
     assert "selection_runs" in step
     assert "escapes: escaped=" in step
@@ -573,7 +573,7 @@ def test_vulture_baseline_is_sorted_unique_and_normalized() -> None:
 
 
 FRONTEND_OBSERVED = (
-    "uv run --locked python ../harness/bin/observe run ci-frontend "
+    "uv run --locked python ../tools/observe run ci-frontend "
     "--runner vitest --vitest-mode execute -- npx vitest --run"
 )
 
@@ -604,7 +604,7 @@ def test_frontend_observed_command_is_one_the_adapter_accepts() -> None:
     import sys
 
     sys.path.insert(0, str(ROOT / "harness" / "bin"))
-    from tdt_test_visibility import vitest_adapter
+    from tools.test_visibility import vitest_adapter
 
     command = FRONTEND_OBSERVED.split(" -- ", 1)[1].split()
     assert command == ["npx", "vitest", "--run"]
@@ -663,7 +663,7 @@ def test_frontend_pr_run_collects_no_coverage() -> None:
 def test_nightly_coverage_also_runs_the_frontend_suite_observed() -> None:
     section = _nightly_job("coverage")
     assert (
-        "TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe "
+        "TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../tools/observe "
         "run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run"
     ) in section
     assert "working-directory: frontend" in section
