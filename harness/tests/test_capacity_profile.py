@@ -90,6 +90,12 @@ def test_the_repositorys_own_rungs_are_the_three_numbers_the_brief_promised() ->
     assert load_profile("ci").width is None
 
 
+def test_the_repositorys_real_capacity_policy_pins_the_approved_rung() -> None:
+    policy = load_profile("laptop-shared").policy
+    assert (policy.cpu_budget, policy.max_njobs, policy.ram_mb) == (6, 3, 8000)
+    assert (policy.gate_slots, policy.reserve_mb, policy.nice) == (1, 2000, 10)
+
+
 def test_a_rung_that_names_no_width_does_not_clamp(policy: Path) -> None:
     """`ci` is the rung that must leave `-n auto` alone -- and `[capacity] max_njobs` must not leak
     into it, or every runner silently becomes a two-worker runner."""
