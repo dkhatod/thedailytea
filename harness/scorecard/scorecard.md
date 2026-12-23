@@ -4,7 +4,7 @@ What the harness costs and whether anyone uses it: one row per question, each re
 
 | fact | measured | source | rules live in |
 |---|---|---|---|
-| guarded runs | 3684 runs · 244 476 s wall · 2026-12-14T15:44:54Z → 2026-12-21T20:59:14Z · 1215 non-zero exit(s) (measured at e71f33117 on a clean tree) | `/Users/dkat/Documents/cs/tea-pgstack/.cache/tdt-visibility/runs/receipts.jsonl` | `scripts/memguard.sh` |
+| guarded runs | 3684 runs · 244 476 s wall · 2026-12-14T15:44:54Z → 2026-12-21T20:59:14Z · 1215 non-zero exit(s) (measured at e71f33117 on a clean tree) | `.cache/tdt-visibility/runs/receipts.jsonl` | `scripts/memguard.sh` |
 | guarded runs | cpu_s 225 368.7 s (3509 of 3684 rows carry it) (measured at e71f33117 on a clean tree) | `a receipt's cpu_s field` | `scripts/memguard.sh` |
 | tool mix | python 853 (23 %) · observe 526 (14 %) · parameter_proofs 489 (13 %) · pytest 440 (12 %) · knob_proofs 232 (6 %) · true 231 (6 %) · 913 rows in 90 other band(s) (measured at e71f33117 on a clean tree) | `cmd → tool_of() in this module` | `harness/scorecard/facts.py § tool_of` |
 | lane attribution | **NOT MEASURED** — 454 of 3684 rows carry the shared branch `HEAD`; no receipt has a `lane` field, so per-lane adoption is unknown — see #170 | `a receipt's lane field (#170)` | `harness/scorecard/facts.py § lane_attribution` |

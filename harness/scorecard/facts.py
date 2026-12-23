@@ -145,19 +145,25 @@ def _cell(
     """One receipt-derived cell: measured when there are rows, else NOT MEASURED with the path."""
     if rows:
         return Cell(text=build(), source=source, live=True)
-    absent = f"no {RECEIPTS_NAME} at {path}" if path else f"no {RECEIPTS_NAME} to read"
+    absent = f"no {RECEIPTS_NAME} at {display(path)}" if path else f"no {RECEIPTS_NAME} to read"
     return Cell(text="", source=source, measured=False, why=absent, live=True)
 
 
 # --- 1. guarded runs, and the cost in the owner's unit --------------------------------------
 def display(path: Path, root: Path | None = None) -> str:
-    """A path a reader can find: relative to the tree when it lives under it, else absolute."""
-    if root is not None:
+    """A path a reader can find without a home: tree, shared checkout, `~/`, else absolute."""
+    from tools.test_visibility.home import shared_checkout
+
+    bases = [root, shared_checkout(root)] if root is not None else [shared_checkout()]
+    for base in bases:
         try:
-            return str(path.relative_to(root))
+            return str(path.relative_to(base))
         except ValueError:
-            pass
-    return str(path)
+            continue
+    try:
+        return str(Path("~") / path.relative_to(Path.home()))
+    except ValueError:
+        return str(path)
 
 
 def guarded_runs(rows: list[dict[str, Any]], path: Path, root: Path | None = None) -> Cell:

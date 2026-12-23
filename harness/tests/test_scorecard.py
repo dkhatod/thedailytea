@@ -96,6 +96,44 @@ def test_the_reads_dir_is_the_existing_seam_not_a_hardcoded_path(
     assert facts.receipts_path() == tmp_path / "elsewhere" / facts.RECEIPTS_NAME
 
 
+def test_display_prefers_tree_then_shared_checkout_then_home(tmp_path: Path, monkeypatch) -> None:
+    from tools.test_visibility import home
+
+    shared, worktree = tmp_path / "clone", tmp_path / "worktree"
+    shared.mkdir()
+    worktree.mkdir()
+    monkeypatch.setattr(home, "shared_checkout", lambda root=None: shared)
+    cache = shared / ".cache/tdt-visibility/runs" / facts.RECEIPTS_NAME
+    assert facts.display(worktree / "note.md", worktree) == "note.md"
+    assert facts.display(cache, worktree) == ".cache/tdt-visibility/runs/receipts.jsonl"
+    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+    outside = tmp_path / "me" / ".cache" / "elsewhere" / facts.RECEIPTS_NAME
+    assert facts.display(outside, worktree) == "~/.cache/elsewhere/receipts.jsonl"
+    unrelated = tmp_path / "elsewhere.jsonl"
+    assert facts.display(unrelated, worktree) == str(unrelated)
+
+
+def test_guarded_runs_source_and_absent_reason_use_the_repo_relative_cache_path(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from tools.test_visibility import home
+
+    shared, worktree = tmp_path / "clone", tmp_path / "worktree"
+    runs = shared / ".cache/tdt-visibility/runs" / facts.RECEIPTS_NAME
+    runs.parent.mkdir(parents=True)
+    worktree.mkdir()
+    monkeypatch.setattr(home, "shared_checkout", lambda root=None: shared)
+    runs.write_text(json.dumps(_receipt()) + "\n")
+    rows, why = facts.load_receipts(runs)
+    assert why == ""
+    cell = facts.guarded_runs(rows, runs, worktree)
+    assert cell.source == ".cache/tdt-visibility/runs/receipts.jsonl", cell.source
+    missing = facts.guarded_runs([], runs, worktree)
+    assert missing.why == "no receipts.jsonl at .cache/tdt-visibility/runs/receipts.jsonl", (
+        missing.why
+    )
+
+
 # --- 2. an unparsable command is banded, never dropped --------------------------------------
 def test_an_unparsable_command_is_a_band_and_the_shares_still_sum(tmp_path: Path) -> None:
     tree = Tree(tmp_path).receipts(
