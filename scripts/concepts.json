@@ -1514,7 +1514,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 234,
+   "consumers": 233,
    "lines": 9
   },
   {
@@ -1744,7 +1744,7 @@
    "symbol": "style_document",
    "area": "backend/curated",
    "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 27,
+   "consumers": 26,
    "lines": 8
   },
   {
@@ -9454,7 +9454,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 39,
+   "consumers": 40,
    "lines": 88
   },
   {
@@ -9736,6 +9736,16 @@
    "purpose": "The environment's values, as an app.",
    "consumers": 4,
    "lines": 8
+  },
+  {
+   "name": "frozen_style",
+   "kind": "function",
+   "path": "backend/app/services/curated_frozen.py",
+   "symbol": "frozen_style",
+   "area": "backend/services",
+   "purpose": "The frozen layout snapshot a curated edition stores: style, pack identity and frames.",
+   "consumers": 4,
+   "lines": 15
   },
   {
    "name": "json_digest",
@@ -10036,16 +10046,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 13
-  },
-  {
-   "name": "frozen_style",
-   "kind": "function",
-   "path": "backend/app/services/curated_frozen.py",
-   "symbol": "frozen_style",
-   "area": "backend/services",
-   "purpose": "The frozen layout snapshot a curated edition stores: style, pack identity and frames.",
-   "consumers": 3,
-   "lines": 15
   },
   {
    "name": "owed_addresses",
