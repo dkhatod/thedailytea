@@ -22,7 +22,6 @@ from app.curated.contracts.picture_facts import (
     PictureCapacity,
     PicturePalette,
     PictureQuietCell,
-    PictureQuietRegion,
     PictureSubject,
     facts_for,
 )
@@ -42,6 +41,7 @@ from tests.curated_critic_fixture import (
     text,
     world_of,
 )
+from tests.curated_picture_fixtures import drawn_picture
 
 #: The house furniture's own face, and the one the magazine's folio sets: two rows of the
 #: same style, which is what `ghost.hand_changed` exists to notice.
@@ -161,19 +161,15 @@ def _picture_facts(
     """One measured picture: dark cells under the type, and an optional subject."""
     level = 0.1 if dark else 0.95
     cells = tuple(PictureQuietCell(edge=0.01, L=level) for _ in range(36))
-    return facts_for(
+    subject_row = (
+        None if subject is None else {"box": subject, "source": "subject.mask.u2netp", "mask": mask}
+    )
+    picture = drawn_picture(
         url="https://example.test/art.jpg",
-        capacity=PictureCapacity(
-            px_w=1200,
-            px_h=1600,
-            sharpness=0.7,
-            contrast=0.5,
-            quiet_cells=cells,
-            quiet_region=PictureQuietRegion(share=0.4, box=(0.0, 0.0, 1.0, 0.4)),
-            subject=None
-            if subject is None
-            else PictureSubject(box=subject, source="subject.mask.u2netp", mask=mask),
-        ),
+        aspect=None,
+        size=(1200, 1600),
+        quiet_region={"share": 0.4, "box": (0.0, 0.0, 1.0, 0.4)},
+        subject=subject_row,
         palette=palette
         or PicturePalette(
             night="#0b0d12",
@@ -183,7 +179,11 @@ def _picture_facts(
             clusters=(PaletteCluster(hex="#1d2433", share=0.4, L=0.25, C=0.05, H=250.0),),
         ),
         measured=True,
+    ).facts
+    capacity = picture.capacity.model_copy(
+        update={"sharpness": 0.7, "contrast": 0.5, "quiet_cells": cells}
     )
+    return picture.model_copy(update={"capacity": capacity})
 
 
 def _with_picture(item_id: str = "a1", **kwargs: Any) -> dict[str, ItemFacts]:

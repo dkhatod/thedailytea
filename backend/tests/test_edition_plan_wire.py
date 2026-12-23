@@ -418,17 +418,20 @@ async def test_a_wire_row_is_required_without_an_on_demand_fallback(
 
     params = {"frame": "a4", "page": 1}
     await auth(client, session, owner)
-    assert (
-        await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
-    ).status_code == 404
+    missing = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
+    assert missing.status_code == 503
+    assert missing.headers["content-type"].startswith("application/problem+json")
+    assert missing.json()["code"] == "edition_artifact_unavailable"
+    assert missing.json()["request_id"] == missing.headers["x-request-id"]
+    assert "immutable" not in missing.headers.get("cache-control", "")
 
     await auth(client, session, stranger)
     for encoding in ("gzip", "identity"):
-        assert (
-            await client.get(
-                f"/v1/editions/{edition_id}/plan/wire", params={**params, "encoding": encoding}
-            )
-        ).status_code == 404
+        other = await client.get(
+            f"/v1/editions/{edition_id}/plan/wire", params={**params, "encoding": encoding}
+        )
+        assert other.status_code == 404
+        assert other.json()["code"] == "not_found"
 
 
 # A stored plan that still carries fields the current contract dropped.

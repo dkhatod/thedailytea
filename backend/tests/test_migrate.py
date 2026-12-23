@@ -29,6 +29,7 @@ from app.migrations import (
     release_lock,
     run_migrations,
 )
+from tests.db_server import db_url
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,30 +60,16 @@ class FakeConnection:
 
 
 def _local_test_engine() -> Any:
-    """A real engine against the local Postgres, or skip.
+    """A real engine against the disposable test database from TEST_DATABASE_URL.
 
     §13 forbids SQLite: the queue, SKIP LOCKED, RESTRICT rules and advisory locks
-    are Postgres semantics. `connect()` genuinely connects, so these tests need a
-    live server: `docker compose up -d postgres`.
+    are Postgres semantics. The shared db_url() fails loudly on a bad URL or auth
+    and skips with the documented reason only when TEST_DATABASE_URL is unset.
     """
     from sqlalchemy import create_engine
     from sqlalchemy.pool import NullPool
 
-    url = os.environ.get(
-        "TEST_DATABASE_URL",
-        "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea",
-    )
-    engine = create_engine(url, poolclass=NullPool, connect_args={"connect_timeout": 2})
-    try:
-        with engine.connect():
-            pass
-    except Exception:
-        # Any connection failure means no usable database here. The specific
-        # exception type varies by driver and by whether the port is closed or
-        # the host is missing, so it is not worth enumerating.
-        engine.dispose()
-        pytest.skip("no local Postgres; run `docker compose up -d postgres`")
-    return engine
+    return create_engine(db_url(), poolclass=NullPool, connect_args={"connect_timeout": 2})
 
 
 @pytest.mark.slow
