@@ -1514,7 +1514,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 229,
+   "consumers": 231,
    "lines": 9
   },
   {
@@ -1544,7 +1544,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 114,
+   "consumers": 116,
    "lines": 77
   },
   {
@@ -1718,23 +1718,13 @@
    "lines": 3
   },
   {
-   "name": "style_document",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "style_document",
-   "area": "backend/curated",
-   "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 27,
-   "lines": 8
-  },
-  {
    "name": "Picture",
    "kind": "class",
    "path": "backend/app/curated/contracts/blocks.py",
    "symbol": "Picture",
    "area": "backend/curated",
    "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 174
   },
   {
@@ -1744,8 +1734,18 @@
    "symbol": "compose",
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 276
+  },
+  {
+   "name": "style_document",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "style_document",
+   "area": "backend/curated",
+   "purpose": "The named style as plain data, for a caller that breaks one field.",
+   "consumers": 27,
+   "lines": 8
   },
   {
    "name": "FormDirection",
@@ -1868,6 +1868,16 @@
    "lines": 52
   },
   {
+   "name": "Candidate",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Candidate",
+   "area": "backend/curated",
+   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
+   "consumers": 18,
+   "lines": 58
+  },
+  {
    "name": "contrast_ratio",
    "kind": "function",
    "path": "backend/app/curated/contracts/common.py",
@@ -1876,16 +1886,6 @@
    "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
    "consumers": 18,
    "lines": 8
-  },
-  {
-   "name": "Candidate",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Candidate",
-   "area": "backend/curated",
-   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
-   "consumers": 17,
-   "lines": 58
   },
   {
    "name": "Length",
@@ -2448,6 +2448,16 @@
    "lines": 11
   },
   {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Composed",
+   "area": "backend/curated",
+   "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
+   "consumers": 7,
+   "lines": 21
+  },
+  {
    "name": "Counts",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2686,16 +2696,6 @@
    "purpose": "One block of a source's body, in the source's order.",
    "consumers": 6,
    "lines": 88
-  },
-  {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Composed",
-   "area": "backend/curated",
-   "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
-   "consumers": 6,
-   "lines": 21
   },
   {
    "name": "EditError",
@@ -3488,16 +3488,6 @@
    "lines": 7
   },
   {
-   "name": "PictureQuietRegion",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureQuietRegion",
-   "area": "backend/curated",
-   "purpose": "The largest quiet rectangle: where type can stand, measured.",
-   "consumers": 4,
-   "lines": 19
-  },
-  {
    "name": "PictureShape",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_shape.py",
@@ -4266,6 +4256,16 @@
    "purpose": "A picture's band: the one word every reader uses for its shape.",
    "consumers": 3,
    "lines": 8
+  },
+  {
+   "name": "PictureQuietRegion",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureQuietRegion",
+   "area": "backend/curated",
+   "purpose": "The largest quiet rectangle: where type can stand, measured.",
+   "consumers": 3,
+   "lines": 19
   },
   {
    "name": "PlanSet",
