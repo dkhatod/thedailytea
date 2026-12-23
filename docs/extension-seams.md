@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
-verified: 2026-12-22
+verified: 2026-12-23
 ---
 
 # Extension seams
@@ -13,7 +13,7 @@ Derived values carry their version: `item_versions` has `canonical_url_version` 
 
 | Idea | Current owner / seam | Additive next step |
 |---|---|---|
-| Retention registry | `backend/app/core/retention.py` `RETENTION_REGISTRY` (enforced against the baseline migration and live catalog by tests) | A new kept table registers its pin or is refused; retention is policy only, no job runs. |
+| Retention registry | `backend/app/core/retention.py` `RETENTION_REGISTRY`/`PIN_RULES`/`RETENTION_CLASSES`/`RETENTION_MODES` (enforced against migrations, model metadata and live catalog by tests; see [data model](data-model.md) §8) | A new kept table registers its pin or pointer edge or is refused; Smart Clean (default) vs Permanent is policy only, no cleanup job runs until owner approval. |
 | Module import boundaries | `pyproject.toml` `[tool.importlinter]` contracts | A new module brings its own routes, services, repositories and job kinds registered at startup, and talks to the rest through IDs and jobs. |
 | Source behaviour | `backend/app/curated/facts/adapters/` declares `Capabilities` | A channel/grouping/row behaviour is a flag in the adapter, never a source name in an engine file. |
 | New item kinds | Open item envelope (`type`, `schema_version`, `payload`); types in `plugins/*/plugin.toml` | Add a type/schema version; unknown types render through the generic fallback. An event carries `payload.starts_at` (`app.core.itemtime`). |
