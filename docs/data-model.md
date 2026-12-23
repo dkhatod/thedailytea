@@ -270,9 +270,12 @@ no network.
   evidence in edition-first order, paper links/sections, papers, source state and
   runs, recipes and connections, then items/versions/sources, prefs, sessions and
   the user row. There is no anonymous/public keepsake after erase. The disclosure
-  helper reports that owned papers/editions are deleted; backup copies expire
-  under the operator's configured backup window (the exact RPO/RTO and expiry
-  remain pending owner policy B5).
+  helper reports that owned papers/editions are deleted, backup copies expire
+  after the configured retention window (default 30 days), and the erasure is
+  recorded in a durable append-only tombstone log outside backups. New backups
+  refuse while tombstoned rows remain live; any restore re-applies the tombstone
+  deletions before serving or reopening an edition, so erased accounts cannot
+  resurrect. RPO/RTO and scheduling remain pending owner policy B5.
 - **Export packet scope** (`app.services.account_export.export_account`): identity
   (without password hash), preferences, papers (with schedules), links and section
   choices (room/hidden/position), non-secret source config, recipes,
@@ -286,9 +289,11 @@ no network.
 ## 10. Known limits and pending owner design
 
 - Durable content-addressed asset/font pinning (B3), backup/RPO/RTO commitments
-  (B5) and exact frozen-artifact format/renderer retirement policy (B6) remain
-  pending owner design; the baseline only stores reference-only assets and
-  font/digest metadata in the manifest.
+  and scheduling (B5) and exact frozen-artifact format/renderer retirement policy
+  (B6) remain pending owner design; the baseline only stores reference-only
+  assets and font/digest metadata in the manifest. Local backup retention,
+  expiry refusal/rotation and external erasure-tombstone reconciliation are
+  implemented in `scripts/db_backup.py` and `app.services.erasure_log`.
 - Screens and APIs still expose pre-rename wire field names in this slice where
   required to preserve callers; the schema, SQL and model catalog use the clean
   names.

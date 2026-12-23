@@ -13,6 +13,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+DEFAULT_BACKUP_RETENTION_DAYS = 30
+
 
 class BackupConfig(BaseModel):
     """Where local dumps go, how long they are retained and which tools run."""
@@ -32,10 +34,20 @@ class BackupConfig(BaseModel):
         ),
     )
     db_backup_retention_days: int = Field(
-        default=14,
+        default=DEFAULT_BACKUP_RETENTION_DAYS,
         ge=1,
         le=3650,
-        description="Days a backup manifest stays unexpired; recorded as expires_at.",
+        description=(
+            "Disclosed days a backup stays restorable after erase; recorded as manifest "
+            "expires_at and expired bundles are refused and rotated out."
+        ),
+    )
+    db_erasure_tombstone_file: Path = Field(
+        default=Path("data/erasure-tombstones.jsonl"),
+        description=(
+            "Durable account erase tombstone log kept outside DB_BACKUP_DIR. "
+            "Any restore re-applies its deletions before serving."
+        ),
     )
     db_backup_pg_dump: str = Field(
         default="pg_dump",
@@ -52,12 +64,12 @@ class BackupConfig(BaseModel):
         description="Run manifest, checksum, key and archive-list verification after each dump.",
     )
 
-    @field_validator("db_backup_dir", mode="before")
+    @field_validator("db_backup_dir", "db_erasure_tombstone_file", mode="before")
     @classmethod
     def _local_filesystem_path(cls, value: Any) -> Path:
         raw = str(value).strip()
         if not raw or "://" in raw:
-            raise ValueError("DB_BACKUP_DIR must be a local filesystem path, not a URL")
+            raise ValueError("backup paths must be local filesystem paths, not URLs")
         return Path(raw)
 
     @field_validator("db_backup_pg_dump", "db_backup_pg_restore")

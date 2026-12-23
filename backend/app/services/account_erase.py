@@ -2,18 +2,22 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Connection, column, func, select, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.base import rowcount
+from app.services.erasure_log import record_tombstone
 
 BACKUP_EXPIRY_DISCLOSURE = (
     "Erase removes the account's owned papers, editions and reading rows from the "
-    "live database and the user's avatar; backups expire under the operator's "
-    "configured backup retention window."
+    "live database and the user's avatar; the erasure is recorded in a durable "
+    "tombstone log outside backups and re-applied on any restore before serving; "
+    "backups written before the erase expire under the configured backup retention "
+    "window (default 30 days), and new backups exclude erased data."
 )
 
 ERASE_ORDER: tuple[tuple[str, str], ...] = (
@@ -75,16 +79,66 @@ async def erase_account(
     *,
     user_id: uuid.UUID,
     avatars_dir: Path | None = None,
+    tombstone_path: Path | None = None,
+    now: datetime | None = None,
 ) -> dict[str, int]:
+    if tombstone_path is not None:
+        record_tombstone(tombstone_path, user_id=user_id, now=now)
     counts = await erase_owned_rows(session, user_ids=[user_id])
     if avatars_dir is not None:
         (avatars_dir / f"{user_id}.png").unlink(missing_ok=True)
     return counts
 
 
-def erase_disclosure() -> dict[str, Any]:
+def _table_exists(connection: Connection, name: str) -> bool:
+    return bool(
+        connection.execute(
+            text("SELECT to_regclass(:qualified) IS NOT NULL"), {"qualified": f"public.{name}"}
+        ).scalar_one()
+    )
+
+
+def _coerce_ids(user_ids: Sequence[uuid.UUID | str]) -> list[uuid.UUID]:
+    return [item if isinstance(item, uuid.UUID) else uuid.UUID(str(item)) for item in user_ids]
+
+
+def reconcile_tombstones(
+    connection: Connection, user_ids: Sequence[uuid.UUID | str]
+) -> dict[str, int]:
+    ids = _coerce_ids(user_ids)
+    if not ids:
+        return {}
+    counts: dict[str, int] = {}
+    for name, statement in ERASE_ORDER:
+        if not _table_exists(connection, name):
+            continue
+        result = connection.execute(text(statement), {"ids": ids})
+        counts[name] = rowcount(result)
+    return counts
+
+
+def tombstoned_row_counts(
+    connection: Connection, user_ids: Sequence[uuid.UUID | str]
+) -> dict[str, int]:
+    ids = _coerce_ids(user_ids)
+    if not ids:
+        return {}
+    counts: dict[str, int] = {}
+    for name, _statement in ERASE_ORDER:
+        if not _table_exists(connection, name):
+            continue
+        identity = column("id" if name == "users" else "user_id")
+        query = select(func.count()).select_from(table(name)).where(identity.in_(ids))
+        counts[name] = int(connection.execute(query).scalar_one())
+    return counts
+
+
+def erase_disclosure(retention_days: int = 30) -> dict[str, Any]:
     return {
         "deletes_owned_papers_and_editions": True,
         "anonymous_keepsake": False,
+        "backup_retention_days": retention_days,
+        "erasure_tombstones_outside_backups": True,
+        "restore_reapplies_erasures": True,
         "backup_expiry": BACKUP_EXPIRY_DISCLOSURE,
     }

@@ -58,6 +58,7 @@ def _settings(url: str, tmp_path: Path, **overrides: Any) -> Settings:
         "secrets_key": KEY,
         "environment": "development",
         "db_backup_dir": tmp_path / "backups",
+        "db_erasure_tombstone_file": tmp_path / "erasure-tombstones.jsonl",
         "db_backup_verify_after_dump": True,
     }
     return Settings(**{**base, **overrides})

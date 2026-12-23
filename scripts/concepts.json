@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1262,
-  "inline": 1631,
-  "total": 2893
+  "shared": 1274,
+  "inline": 1633,
+  "total": 2907
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 49,
+   "consumers": 52,
    "lines": 177
   },
   {
@@ -68,6 +68,16 @@
    "lines": 288
   },
   {
+   "name": "to_sync_url",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "to_sync_url",
+   "area": "backend",
+   "purpose": "Return `url` with the sync psycopg driver explicit.",
+   "consumers": 9,
+   "lines": 6
+  },
+  {
    "name": "_run_compose",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -76,16 +86,6 @@
    "purpose": "",
    "consumers": 7,
    "lines": 149
-  },
-  {
-   "name": "to_sync_url",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "to_sync_url",
-   "area": "backend",
-   "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 7,
-   "lines": 6
   },
   {
    "name": "ConfigProfile",
@@ -9578,6 +9578,16 @@
    "lines": 72
   },
   {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 74
+  },
+  {
    "name": "provenance",
    "kind": "function",
    "path": "backend/app/services/cutout_store.py",
@@ -9626,16 +9636,6 @@
    "purpose": "A directory of one JSON record per address+params key.",
    "consumers": 4,
    "lines": 124
-  },
-  {
-   "name": "build_artifact_manifest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 74
   },
   {
    "name": "cap_source_pool",
@@ -9958,6 +9958,16 @@
    "lines": 34
   },
   {
+   "name": "record_tombstone",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "record_tombstone",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 35
+  },
+  {
    "name": "sha256_hex",
    "kind": "function",
    "path": "backend/app/services/artifact_manifest.py",
@@ -10265,7 +10275,17 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 10
+   "lines": 14
+  },
+  {
+   "name": "erase_disclosure",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_disclosure",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "etag_for",
@@ -10598,6 +10618,16 @@
    "lines": 60
   },
   {
+   "name": "read_tombstones",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "read_tombstones",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 32
+  },
+  {
    "name": "readable_edition",
    "kind": "function",
    "path": "backend/app/services/edition_readable.py",
@@ -10688,6 +10718,16 @@
    "lines": 5
   },
   {
+   "name": "tombstoned_user_ids",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "tombstoned_user_ids",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "topic_from_feed",
    "kind": "function",
    "path": "backend/app/services/paper_desks.py",
@@ -10696,6 +10736,16 @@
    "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "validate_tombstone_path",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "validate_tombstone_path",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "wait_for_sources",
@@ -11348,6 +11398,36 @@
    "lines": 8
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 90
+  },
+  {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 73
+  },
+  {
+   "name": "verify_backup",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "verify_backup",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 36
+  },
+  {
    "name": "Name",
    "kind": "class",
    "path": "scripts/reachable_graph.py",
@@ -11408,6 +11488,16 @@
    "lines": 17
   },
   {
+   "name": "RestoreReadback",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "RestoreReadback",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "Row",
    "kind": "class",
    "path": "scripts/report_facts.py",
@@ -11418,6 +11508,16 @@
    "lines": 6
   },
   {
+   "name": "ToolResult",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "ToolResult",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "as_utc",
    "kind": "function",
    "path": "scripts/life_sources.py",
@@ -11426,16 +11526,6 @@
    "purpose": "A timestamp as UTC, from an ISO string, an epoch number or a datetime.",
    "consumers": 2,
    "lines": 22
-  },
-  {
-   "name": "backup_database",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "backup_database",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 84
   },
   {
    "name": "corpus_present",
@@ -11515,7 +11605,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 80
+   "lines": 86
   },
   {
    "name": "modules",
@@ -11578,6 +11668,16 @@
    "lines": 34
   },
   {
+   "name": "read_restored_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "read_restored_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 61
+  },
+  {
    "name": "read_runs",
    "kind": "function",
    "path": "scripts/life_sources.py",
@@ -11586,16 +11686,6 @@
    "purpose": "Gate runs from the lake, with their branch and sha.",
    "consumers": 2,
    "lines": 33
-  },
-  {
-   "name": "restore_drill",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "restore_drill",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 68
   },
   {
    "name": "suite_workers",
@@ -11628,16 +11718,6 @@
    "lines": 11
   },
   {
-   "name": "verify_backup",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "verify_backup",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
    "name": "wall_paths",
    "kind": "function",
    "path": "scripts/tip_audit.py",
@@ -11656,6 +11736,36 @@
    "purpose": "",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "BackupManifest",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupManifest",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 106
+  },
+  {
+   "name": "BackupRefused",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupRefused",
+   "area": "scripts/backup",
+   "purpose": "A backup, verification or restore drill was refused safely.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ManifestInvalid",
+   "area": "scripts/backup",
+   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
+   "consumers": 3,
+   "lines": 2
   },
   {
    "name": "AssetChecksumMismatch",
@@ -11678,26 +11788,6 @@
    "lines": 2
   },
   {
-   "name": "BackupManifest",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "BackupManifest",
-   "area": "scripts/backup",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 102
-  },
-  {
-   "name": "BackupRefused",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "BackupRefused",
-   "area": "scripts/backup",
-   "purpose": "A backup, verification or restore drill was refused safely.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
    "name": "EditionReopenFailed",
    "kind": "class",
    "path": "scripts/backup/manifest.py",
@@ -11708,12 +11798,32 @@
    "lines": 2
   },
   {
-   "name": "ManifestInvalid",
+   "name": "ExpiredBackup",
    "kind": "class",
    "path": "scripts/backup/manifest.py",
-   "symbol": "ManifestInvalid",
+   "symbol": "ExpiredBackup",
    "area": "scripts/backup",
-   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
+   "purpose": "The backup manifest retention expiry has passed.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "ResidualErasedData",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ResidualErasedData",
+   "area": "scripts/backup",
+   "purpose": "The live database still holds rows for an erased tombstoned account.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "RestoreFailed",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "RestoreFailed",
+   "area": "scripts/backup",
+   "purpose": "The restored scratch database did not match the manifest.",
    "consumers": 2,
    "lines": 2
   },
@@ -11722,6 +11832,16 @@
    "kind": "function",
    "path": "scripts/backup/manifest.py",
    "symbol": "file_sha256",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
+   "name": "safe_plain_name",
+   "kind": "function",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "safe_plain_name",
    "area": "scripts/backup",
    "purpose": "",
    "consumers": 2,

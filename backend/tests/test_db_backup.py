@@ -62,6 +62,7 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "allowed_origins": "https://tea.example.com",
         "test_database_url": None,
         "db_backup_dir": tmp_path / "backups",
+        "db_erasure_tombstone_file": tmp_path / "erasure-tombstones.jsonl",
         "db_backup_verify_after_dump": False,
     }
     if overrides.get("environment") == "production":
@@ -133,8 +134,8 @@ def test_backup_writes_custom_dump_and_manifest_with_code_sha_and_checksums(tmp_
     assert manifest.dump_bytes == len(runner.dump_bytes)
     assert manifest.table_count == 7
     assert manifest.created_at == "2026-12-22T12:00:00Z"
-    assert manifest.expires_at == "2027-01-05T12:00:00Z"
-    assert manifest.retention_days == 14
+    assert manifest.expires_at == "2027-01-21T12:00:00Z"
+    assert manifest.retention_days == 30
     assert manifest.secrets_key_fingerprint == secrets_key_fingerprint(KEY)
     assert manifest.database.database == "dailytea"
     raw = json.loads(result.manifest_path.read_text())
