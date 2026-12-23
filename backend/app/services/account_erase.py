@@ -46,6 +46,7 @@ ERASE_ORDER: tuple[tuple[str, str], ...] = (
     ("item_versions", "DELETE FROM item_versions WHERE user_id = ANY(:ids)"),
     ("items", "DELETE FROM items WHERE user_id = ANY(:ids)"),
     ("sources", "DELETE FROM sources WHERE user_id = ANY(:ids)"),
+    ("job_requests", "DELETE FROM job_requests WHERE user_id = ANY(:ids)"),
     ("jobs", "DELETE FROM jobs WHERE user_id = ANY(:ids)"),
     ("appearance_prefs", "DELETE FROM appearance_prefs WHERE user_id = ANY(:ids)"),
     ("weather_prefs", "DELETE FROM weather_prefs WHERE user_id = ANY(:ids)"),

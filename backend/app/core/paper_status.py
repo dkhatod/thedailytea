@@ -53,7 +53,7 @@ class ComposeJob:
 
     id: int
     state: str  # pending | running | succeeded | failed | dead
-    last_error: str | None
+    error_code: str | None
     run_at: datetime
 
 
@@ -91,11 +91,11 @@ def paper_status(facts: PaperFacts) -> Reason | None:
     if job is not None and job.state == "dead":
         return _reason(STATUS_KIND, UNAVAILABLE, ref=_ref("dead", job.id))
     if job is not None and job.state == "failed":
-        if job.last_error == COMPOSE_FAILED:
+        if job.error_code == COMPOSE_FAILED:
             return _reason(
                 STATUS_KIND, EDITION_FAILED, next_compose_at=facts.next_compose_at.isoformat()
             )
-        return _reason(STATUS_KIND, UNAVAILABLE, ref=_ref(job.last_error, job.id))
+        return _reason(STATUS_KIND, UNAVAILABLE, ref=_ref(job.error_code, job.id))
     if job is not None and job.state in ("pending", "running"):
         return _reason(STATUS_KIND, RUNNING_LATE, slot=job.run_at.isoformat())
     if facts.next_compose_at <= facts.now:
