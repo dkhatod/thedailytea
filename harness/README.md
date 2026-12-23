@@ -86,7 +86,7 @@ One line each. Every one produced a wrong answer, not only a delay.
 
 ## Test visibility (observe)
 
-`harness/bin/observe` records observed runs into a DuckDB lake you can query
+`tools/observe` records observed runs into a DuckDB lake you can query
 (digest, reports, affected-test selection) instead of rerunning suites. Two
 frictions, different tools: `harness.py friction` (below) is the write-only
 human inbox; `observe friction` files per-signature entries from the lake.
@@ -101,7 +101,7 @@ memory kill are both SIGKILL, so they are named from the `MEMGUARD_RECEIPT` the 
 writes. A stuck test dumps `nodeid · phase · elapsed` plus all thread stacks every 60 s (the
 root `conftest.py`), before pytest's unnamed 120 s C-level backstop, and the session ends with
 `timeout guard: N nodes ran with no per-test alarm (slow): …`. A **red** run ends with one more
-line from the same conftest — `next: uv run python harness/bin/observe brief <the failing
+line from the same conftest — `next: uv run python tools/observe brief <the failing
 file>`, or `next: make flake-test FLAKE_ARGS='--files <file>'` when that node also failed the
 previous run — and a green or all-skipped run prints none, because a pointer that is always
 there is a banner nobody reads.
@@ -191,7 +191,8 @@ checks **only pending work**. CI supplies the PR base or previous main commit.
 If the base is unavailable, fetch the correct history; don't substitute HEAD.
 
 Matching documentation rules print once each, including for paths without
-an automated test. Changed boundaries select executable checks from [harness.toml](harness.toml).
+an automated test. Changed boundaries select executable checks from `[tool.tdt.seam_checks]`
+in [`pyproject.toml`](../pyproject.toml).
 Run only trusted checkouts: the checks and `corpus run` execute repository
 commands. Inspect a scenario first with `corpus show <id>`. A passing check
 establishes only that contract, not review of the entire change. For example,
@@ -209,7 +210,7 @@ promised and no linter could check: a blind review found the library loading `sc
 by filesystem path at import time (an edge with **no import statement**, so `ruff`, `pyrefly` and
 `import-linter` all passed it) and reaching the product app only through `route_map`, so the test
 reads the library's own syntax and names the file and line. The same edge becomes an `import-linter`
-contract the day `tdt_test_visibility` leaves `bin/` — `root_packages` can only model an importable
+contract the day `tools.test_visibility` leaves `bin/` — `root_packages` can only model an importable
 package, and installing it in `bin/` puts every module beside it on every dev process's `sys.path`.
 
 ## Checking a product decision

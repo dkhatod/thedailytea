@@ -391,7 +391,7 @@ def test_a_target_the_gate_calls_defined_is_one_make_resolves() -> None:
     for target in ("impact", "impact-base", "vocabulary", "selftest"):
         assert target in real, f"`make {target}` is named by a docstring or a page and not defined"
         dry = proc.run(
-            ["make", "-n", target, "FILE=harness/bin/tdt_test_visibility/impact_numbers.py"],
+            ["make", "-n", target, "FILE=tools/test_visibility/impact_numbers.py"],
             cwd=vocab.ROOT,
         )
         assert dry.code == 0 and "No rule to make target" not in dry.stderr, (

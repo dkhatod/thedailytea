@@ -23,14 +23,16 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TypedDict
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.job_keys import dedupe_key
+from app.schemas.jobs import JobFailureReason
+from app.services.job_failures import error_json
 from app.services.job_lifecycle import JobState, active_state_literals, transition
 
 # A compose that holds the profile lock this long is stuck, not slow.
@@ -97,68 +99,6 @@ async def enqueue_compose(
     )
 
 
-#: The job errors a reader may see, by code; anything else stays internal.
-_READER_ERRORS = frozenset(
-    {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
-)
-
-
-class FailedPaperJob(TypedDict):
-    id: int
-    profile_id: uuid.UUID
-    status: str
-    error: str | None
-    updated_at: datetime
-
-
-async def recent_failed_paper_jobs(
-    session: AsyncSession,
-    *,
-    user_id: uuid.UUID,
-    limit: int,
-    profile_id: uuid.UUID | None = None,
-    unresolved: bool = False,
-    error_code: str | None = None,
-) -> list[FailedPaperJob]:
-    """Return only this user's failed compose jobs for papers they still own."""
-    rows = await session.execute(
-        text(
-            "SELECT j.id, p.id AS profile_id, j.state AS status,"
-            " j.last_error AS error, j.updated_at"
-            " FROM jobs j JOIN papers p ON p.id::text = j.payload->>'profile_id'"
-            " AND p.user_id = :u WHERE j.user_id = :u AND j.kind = 'compose'"
-            " AND j.state IN (:failed, :dead)"
-            " AND (CAST(:profile_id AS uuid) IS NULL OR p.id = CAST(:profile_id AS uuid))"
-            " AND (CAST(:error_code AS text) IS NULL OR j.last_error = CAST(:error_code AS text))"
-            " AND (NOT :unresolved OR NOT EXISTS ("
-            " SELECT 1 FROM jobs s WHERE s.user_id = :u AND s.kind = 'compose'"
-            " AND s.payload->>'profile_id' = p.id::text AND s.state = :succeeded"
-            " AND (s.updated_at, s.id) > (j.updated_at, j.id)))"
-            " ORDER BY j.updated_at DESC, j.id DESC LIMIT :limit"
-        ),
-        {
-            "u": user_id,
-            "failed": JobState.FAILED.value,
-            "dead": JobState.DEAD.value,
-            "succeeded": JobState.SUCCEEDED.value,
-            "limit": limit,
-            "profile_id": profile_id,
-            "unresolved": unresolved,
-            "error_code": error_code,
-        },
-    )
-    return [
-        FailedPaperJob(
-            id=row["id"],
-            profile_id=row["profile_id"],
-            status=row["status"],
-            error=row["error"] if row["error"] in _READER_ERRORS else None,
-            updated_at=row["updated_at"],
-        )
-        for row in rows.mappings()
-    ]
-
-
 async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -> str | None:
     """A job's state, or `None` if it is not this user's."""
     row = await session.execute(
@@ -166,6 +106,35 @@ async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -
         {"id": job_id, "u": user_id},
     )
     return row.scalar_one_or_none()
+
+
+@dataclass(frozen=True)
+class JobStatus:
+    state: str
+    error: str | None
+    reason: JobFailureReason | None
+
+
+async def read_job_status(
+    session: AsyncSession, *, job_id: int, user_id: uuid.UUID
+) -> JobStatus | None:
+    """This user's job status, typed error code and structured reason, or `None`."""
+    row = await session.execute(
+        text("SELECT state, error, result FROM jobs WHERE id = :id AND user_id = :u"),
+        {"id": job_id, "u": user_id},
+    )
+    record = row.mappings().first()
+    if record is None:
+        return None
+    job_error = record["error"] if isinstance(record["error"], dict) else {}
+    result = record["result"] if isinstance(record["result"], dict) else {}
+    reason = job_error.get("reason") if job_error else result.get("reason")
+    code = job_error.get("code")
+    return JobStatus(
+        state=str(record["state"]),
+        error=code if isinstance(code, str) else None,
+        reason=JobFailureReason.model_validate(reason) if isinstance(reason, dict) else None,
+    )
 
 
 @dataclass(frozen=True)
@@ -184,13 +153,14 @@ async def claim_next(
     await session.execute(
         text(
             "UPDATE jobs SET state = :dead, locked_by = NULL, locked_at = NULL,"  # noqa: S608
-            " last_error = 'attempts_exhausted' WHERE id IN ("
+            " error = CAST(:error AS jsonb) WHERE id IN ("
             f" SELECT id FROM jobs WHERE user_id = :u AND state = {exhausted.source_literal}"
             " AND attempts >= max_attempts ORDER BY id"
             " LIMIT :batch FOR UPDATE SKIP LOCKED)"
         ),
         {
             "dead": exhausted.destination.value,
+            "error": error_json("attempts_exhausted"),
             "u": user_id,
             "batch": EXHAUSTED_REPAIR_BATCH,
         },
@@ -230,7 +200,7 @@ async def finish_job(
     user_id: uuid.UUID,
     attempt: int,
     now: datetime,
-    error: str | None = None,
+    error: str | Mapping[str, object] | None = None,
     result: dict[str, object] | None = None,
 ) -> bool:
     """Finish only the specific, still-running claim. Return whether it won."""
@@ -238,7 +208,7 @@ async def finish_job(
     edge = transition(JobState.RUNNING, destination)
     row = await session.execute(
         text(
-            "UPDATE jobs SET state = :state, last_error = :error, result = :result,"
+            "UPDATE jobs SET state = :state, error = CAST(:error AS jsonb), result = :result,"
             " locked_by = NULL, locked_at = NULL"
             " WHERE id = :id AND user_id = :u AND state = :running"
             " AND locked_by = :w AND attempts = :attempt RETURNING id"
@@ -246,7 +216,7 @@ async def finish_job(
         {
             "state": edge.destination.value,
             "running": edge.source.value,
-            "error": error,
+            "error": error_json(error),
             "result": json.dumps(result) if result is not None else None,
             "id": job_id,
             "w": worker,
@@ -267,7 +237,7 @@ async def reap_stale_running(
         text(
             "UPDATE jobs SET"  # noqa: S608
             " state = CASE WHEN attempts >= max_attempts THEN :dead ELSE :pending END,"
-            " locked_by = NULL, locked_at = NULL, last_error = 'stale_running'"
+            " locked_by = NULL, locked_at = NULL, error = CAST(:error AS jsonb)"
             " WHERE id IN (SELECT id FROM jobs"
             f" WHERE state = {retry.source_literal} AND locked_at <= :cutoff"
             " ORDER BY locked_at, id LIMIT :batch FOR UPDATE SKIP LOCKED)"
@@ -278,6 +248,7 @@ async def reap_stale_running(
             "batch": STALE_REAP_BATCH,
             "dead": exhausted.destination.value,
             "pending": retry.destination.value,
+            "error": error_json("stale_running"),
         },
     )
     return [int(i) for i in row.scalars().all()]

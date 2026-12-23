@@ -21,7 +21,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = ROOT / "pyproject.toml"
 BACKEND = ROOT / "backend"
-
 # Layers from §5 and the Foundation plan. Adding one is a deliberate act.
 EXPECTED_LAYERS = {
     "api",
@@ -30,6 +29,7 @@ EXPECTED_LAYERS = {
     "fetch",
     "models",
     "onboarding",
+    "platform",
     "plugins",
     "repositories",
     "schemas",
@@ -52,7 +52,7 @@ def _module_exists(dotted: str) -> bool:
     land in step order (app.main is step 9), and this test fails while a named
     module is still absent — which is the point.
     """
-    path = BACKEND / dotted.replace(".", "/")
+    path = (ROOT if dotted.startswith(("tools", "harness")) else BACKEND) / dotted.replace(".", "/")
     return path.is_dir() or path.with_suffix(".py").is_file()
 
 

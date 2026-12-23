@@ -49,7 +49,7 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
         name="plugin-edge-pin-row-missing",
         guard="scripts/tests/test_blind_inventory.py"
         "::test_the_plugin_load_sites_and_vulture_whitelist_are_declared_edges",
-        target="harness/harness.toml",
+        target="pyproject.toml",
         find='"backend/tests/test_plugin_youtube.py",',
         replace='"backend/tests/test_plugin_spotify.py",',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
@@ -72,9 +72,9 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="impact-data-edge-rung",
         guard=f"{IMPACT_TESTS}::test_a_declared_data_file_change_selects_the_test_that_opens_it",
-        target="harness/bin/tdt_test_visibility/selector_closure.py",
-        find="    for row in rows if isinstance(rows, list) else []:\n",
-        replace="    for row in rows if isinstance(rows, dict) else []:" + "  # rows as a table\n",
+        target="tools/test_visibility/selector_closure.py",
+        find="        for row in rows\n",
+        replace="        for row in ()  # sabotaged: rows ignored\n",
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_declared_data_file_change_selects_the_test_that_opens_it -q",
         expect="evidence/projection/census.json",
@@ -98,12 +98,12 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="checkout-declares-vulture-edge",
         guard=f"{IMPACT_TESTS}::test_this_checkout_declares_the_vulture_whitelist_data_edge",
-        target="harness/harness.toml",
+        target="pyproject.toml",
         find='glob = "backend/vulture_whitelist.py"\n',
         replace='glob = "backend/vulture_whitelist.example.py"  # sabotaged: row drifts\n',
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_this_checkout_declares_the_vulture_whitelist_data_edge -q",
-        expect="no [visibility] data edge claims",
+        expect="no [tool.tdt.visibility] data edge claims",
         note="a dropped or drifted row does not error -- it returns the branch to a selection"
         " of zero for a declared data file, so this checkout's own row is pinned by a test.",
     ),
@@ -151,9 +151,13 @@ OVERFLOW_ENTRIES: tuple[Entry, ...] = (
         name="impact-rename-true-deletion-masked",
         guard=f"{IMPACT_TESTS}::test_a_rename_does_not_mask_a_true_deletion_with_no_namer",
         target=IMPACT,
-        find="    if deletion:\n        return replace(selection, fallback=deletion)",
+        find="    if deletion:\n        return obligations.apply(\n"
+        '            replace(selection, fallback=deletion), evaluation, "pytest", merge=False\n'
+        "        )",
         replace="    if False:  # sabotaged: the deletion fallback is dropped\n"
-        "        return replace(selection, fallback=deletion)",
+        "        return obligations.apply(\n"
+        '            replace(selection, fallback=deletion), evaluation, "pytest", merge=False\n'
+        "        )",
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_rename_does_not_mask_a_true_deletion_with_no_namer -q",
         expect='found.fallback.startswith("deletion:")',
