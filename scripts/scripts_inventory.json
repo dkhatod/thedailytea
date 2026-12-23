@@ -704,7 +704,7 @@
     "cost": {
       "role": "view",
       "owner": "lake",
-      "lines": 659,
+      "lines": 671,
       "callers": {
         "make": [
           "cost"
@@ -728,7 +728,7 @@
         "state": "live",
         "via": "import from scripts/tests_cap.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-22"
     },
     "cover": {
       "role": "view",

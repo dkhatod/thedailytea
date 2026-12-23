@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1207,
-  "inline": 1569,
-  "total": 2776
+  "inline": 1570,
+  "total": 2777
  },
  "concepts": [
   {
@@ -698,6 +698,16 @@
    "lines": 6
   },
   {
+   "name": "subject_of",
+   "kind": "function",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "subject_of",
+   "area": "backend/core",
+   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
+   "consumers": 4,
+   "lines": 42
+  },
+  {
    "name": "verdict",
    "kind": "function",
    "path": "backend/app/core/paywall.py",
@@ -966,16 +976,6 @@
    "purpose": "The picture's `(width, height)` in pixels, or `None` when the header states none.",
    "consumers": 3,
    "lines": 7
-  },
-  {
-   "name": "subject_of",
-   "kind": "function",
-   "path": "backend/app/core/subject_mask.py",
-   "symbol": "subject_of",
-   "area": "backend/core",
-   "purpose": "The subject of one picture, or `None` when the model cannot read it.",
-   "consumers": 3,
-   "lines": 46
   },
   {
    "name": "validate_password",
