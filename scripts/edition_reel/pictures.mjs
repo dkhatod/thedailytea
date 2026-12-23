@@ -71,22 +71,35 @@ export const routePictures = async (page, cache, external = new Set(), served = 
 // cover — and the reader asks for it only when the form's glyph fill is on; an Anime page's
 // numerals print as type, so their cover was never requested and the shoot reported two "missing
 // pictures" on a complete page (YT1). The tally counts what the page draws.
-export const pagePictures = (plan, pageNumber) => {
+const walkPage = (plan, pageNumber, visit) => {
   const page = (plan.pages ?? []).find((one) => one.n === pageNumber);
-  if (!page) return [];
-  const found = [];
+  if (!page) return;
+  const seen = new Set();
   const walk = (value) => {
     if (Array.isArray(value)) { for (const one of value) walk(one); return; }
-    if (!value || typeof value !== 'object') return;
-    if (value.type === 'picture' && typeof value.src === 'string' && /^https?:\/\//.test(value.src)) {
+    if (!value || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
+    visit(value);
+    for (const one of Object.values(value)) walk(one);
+  };
+  walk(page.primitives ?? []);
+};
+
+const schemeOf = (src) => {
+  const match = /^\s*([A-Za-z][A-Za-z0-9+.-]*):/.exec(src);
+  return match ? match[1].toLowerCase() : '';
+};
+
+export const pagePictures = (plan, pageNumber) => {
+  const found = [];
+  walkPage(plan, pageNumber, (value) => {
+    if (value.type === 'picture' && typeof value.src === 'string' && ['http', 'https'].includes(schemeOf(value.src))) {
       found.push({
         src: value.src,
         name: (value.alt || value.picture_item_id || value.item_id || '').trim(),
       });
     }
-    for (const one of Object.values(value)) walk(one);
-  };
-  walk(page.primitives ?? []);
+  });
   return found;
 };
 
@@ -99,8 +112,49 @@ const urlHref = (url) => {
   }
 };
 
+const GENERATED_ART_PREFIX = 'data:image/svg+xml;charset=utf-8,';
+
+const pageMasks = (plan, pageNumber) => {
+  const found = [];
+  walkPage(plan, pageNumber, (value) => {
+    const clip = value.clip;
+    if (!clip || typeof clip !== 'object') return;
+    const owner = value.picture_item_id ?? value.item_id ?? null;
+    if (typeof clip.mask === 'string' && clip.mask.length) {
+      found.push({ kind: 'mask', inline: true, value: clip.mask, owner, missing: false });
+    } else if (typeof clip.cutout_src === 'string' && clip.cutout_src.length) {
+      found.push({ kind: 'cutout', inline: false, value: clip.cutout_src, owner, missing: false });
+    } else if (clip.by === 'mask' || clip.by === 'cutout' || clip.mask === '' || clip.cutout_src === '') {
+      found.push({
+        kind: clip.by === 'cutout' ? 'cutout' : 'mask',
+        inline: false,
+        value: null,
+        owner,
+        missing: true,
+      });
+    }
+  });
+  return found;
+};
+
+const pageGenerated = (plan, pageNumber) => {
+  const found = [];
+  walkPage(plan, pageNumber, (value) => {
+    if (value.type !== 'picture' || typeof value.src !== 'string' || schemeOf(value.src) !== 'data') return;
+    const trusted = value.src.startsWith(GENERATED_ART_PREFIX)
+      && value.role === 'ground'
+      && !value.item_id && !value.picture_item_id && !value.open_item_id
+      && typeof value.alt === 'string' && value.alt.trim().length > 0
+      && !value.clip && !value.filter;
+    found.push({ src: value.src, trusted, name: (value.alt || '').trim() });
+  });
+  return found;
+};
+
 export const pictureTally = (plan, pageNumber, served, external, failed = new Set()) => {
   const pictures = pagePictures(plan, pageNumber);
+  const masks = pageMasks(plan, pageNumber);
+  const generated = pageGenerated(plan, pageNumber);
   const failedUrls = new Set([...failed].flatMap((url) => [url, urlHref(url)]));
   const missing = [];
   let printed = 0;
@@ -108,19 +162,84 @@ export const pictureTally = (plan, pageNumber, served, external, failed = new Se
     const id = hash(one.src).slice(0, 16);
     const undecoded = failedUrls.has(one.src) || failedUrls.has(urlHref(one.src));
     if (served.has(id) && !external.has(id) && !undecoded) printed += 1;
-    else missing.push({ name: one.name || null, hash: id });
+    else missing.push({
+      kind: 'picture',
+      name: one.name || null,
+      hash: id,
+      why: undecoded ? 'failed' : external.has(id) ? 'missing' : 'not_served',
+    });
   }
-  return { pictures: pictures.length, printed, broken: missing.length, missing };
+  const sources = { required: pictures.length, printed, broken: missing.length };
+  const maskMissing = [];
+  let masksPrinted = 0;
+  for (const one of masks) {
+    const id = hash(one.value ?? String(one.kind)).slice(0, 16);
+    if (one.inline) {
+      if (one.missing) maskMissing.push({ kind: 'mask', name: null, hash: id, why: 'unsupported' });
+      else masksPrinted += 1;
+      continue;
+    }
+    if (one.missing || !one.value) {
+      maskMissing.push({ kind: 'cutout', name: null, hash: id, why: 'unsupported' });
+    } else if (!one.owner) {
+      maskMissing.push({ kind: 'cutout', name: null, hash: id, why: 'no_owner' });
+    } else if (!one.value.startsWith('/cutouts/')) {
+      maskMissing.push({ kind: 'cutout', name: null, hash: id, why: 'unsupported' });
+    } else if (failedUrls.has(one.value) || external.has(one.value)) {
+      maskMissing.push({ kind: 'cutout', name: null, hash: id, why: 'missing' });
+    } else if (served.has(one.value)) {
+      masksPrinted += 1;
+    } else {
+      maskMissing.push({ kind: 'cutout', name: null, hash: id, why: 'not_served' });
+    }
+  }
+  const inline = masks.filter((one) => one.kind === 'mask').length;
+  const maskTotals = {
+    required: masks.length,
+    printed: masksPrinted,
+    broken: maskMissing.length,
+    inline,
+    cutout: masks.length - inline,
+  };
+  const generatedMissing = generated.filter((one) => !one.trusted);
+  const generatedTotals = {
+    required: generated.length,
+    printed: generated.length - generatedMissing.length,
+    broken: generatedMissing.length,
+  };
+  return {
+    pictures: sources.required + maskTotals.required,
+    printed: sources.printed + maskTotals.printed,
+    broken: sources.broken + maskTotals.broken,
+    missing: [...missing, ...maskMissing],
+    sources,
+    masks: maskTotals,
+    generated: generatedTotals,
+  };
 };
 
 // A whole plan's tally, for a sheet that prints every page at once.
 export const planTally = (plan, served, external, failed = new Set()) => {
-  const totals = { pictures: 0, printed: 0, broken: 0 };
+  const totals = {
+    pictures: 0,
+    printed: 0,
+    broken: 0,
+    sources: { required: 0, printed: 0, broken: 0 },
+    masks: { required: 0, printed: 0, broken: 0, inline: 0, cutout: 0 },
+    generated: { required: 0, printed: 0, broken: 0 },
+  };
   for (const page of plan.pages ?? []) {
     const one = pictureTally(plan, page.n, served, external, failed);
     totals.pictures += one.pictures;
     totals.printed += one.printed;
     totals.broken += one.broken;
+    for (const key of ['required', 'printed', 'broken']) {
+      totals.sources[key] += one.sources[key];
+      totals.generated[key] += one.generated[key];
+    }
+    for (const key of ['required', 'printed', 'broken', 'inline', 'cutout']) {
+      totals.masks[key] += one.masks[key];
+    }
   }
   return totals;
 };
