@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import tests_reds  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
@@ -534,6 +535,25 @@ def red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
     return ids[:limit]
 
 
+ASSERT_TAIL = 6
+ASSERT_WIDTH = 200
+
+
+def red_detail(output: str, limit: int = RED_TAIL) -> str:
+    """The indented red nodeids and bounded assertion lines for a failed step row."""
+    ids = red_nodeids(output, limit)
+    lines = tests_reds.assertion_lines(output, ASSERT_TAIL, ASSERT_WIDTH)
+    return "".join(f"\n  red: {one}" for one in ids) + "".join(
+        f"\n  assertion: {one}" for one in lines
+    )
+
+
+def code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
+    """A `_step` result as the `(exit code, detail)` row this floor prints."""
+    ran, detail = step
+    return ran.code, detail
+
+
 def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
     """`classname::name` per failing or erroring testcase in a junit report, or `[]`."""
     try:
@@ -563,7 +583,8 @@ def _summary(kind: str, ran: Ran) -> str:
     patterns = {
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
-            r"|no python changed|whole suite|^verify-changed: red\b|verify-changed: base"
+            r"|no python changed|whole suite|^verify-changed: red\b"
+            r"|verify-changed: (?:base|static red)"
             r"|^verify-changed: exit 2 — NOT MEASURED"
         ),
         "wall-signal": r"^wall-signal: ",
