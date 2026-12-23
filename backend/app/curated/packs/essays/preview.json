@@ -1,0 +1,9 @@
+{
+  "fixture": "curated_fixture",
+  "date": "2026-12-01",
+  "preset": "Weekend",
+  "frames": [
+    "a4",
+    "phone"
+  ]
+}

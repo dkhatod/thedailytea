@@ -23,6 +23,6 @@ The compose job passes the owned user and holds a worker lease fenced on `(job_i
 
 ## Extending and checking
 
-- Add style data (section, cover family, bid term, face, mood, page part) through `backend/app/curated/styles/magazine/*.json` — examples in [style authoring](style-authoring.md). Engine additions use [extension seams](extension-seams.md).
+- Add style data (section, cover family, bid term, face, mood, page part) through `backend/app/curated/styles/magazine/*.json` — examples in [style authoring](style-authoring.md). A net-new desk or style variation can ship as a data-first pack under `backend/app/curated/packs/`: `make compose-ext ARGS="check <id>"` and `preview <id>` ([composition packs](composition-packs.md)). Engine additions use [extension seams](extension-seams.md).
 - The extension test convention: tests for an extension carry `parameter` (change data alone changes the paper) and `second_consumer` (another desk/source uses it with data alone); `scripts/check_comments.py` and the land gate enforce the marker. The curated contract tests live under `backend/tests/test_curated_*.py`; run `uv run pytest backend/tests/test_curated_compose_plans.py backend/tests/test_curated_one_judge.py -q` for the core.
 - Green means the named probe ran and its output was read. A plan test, a plan-API test and a reader screenshot prove different boundaries; a passing suite does not prove pages look right.

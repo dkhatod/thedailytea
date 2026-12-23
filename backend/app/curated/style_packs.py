@@ -1,0 +1,248 @@
+"""The style/desk pack loader: manifests, additive row merges and the base style document.
+
+This module owns reading style fragments and packs; `app.curated.styles` owns the public,
+cached `load_style` / `style_document` entry points that call it.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+from .contracts.common import SCHEMA_VERSION
+from .contracts.pack import PackError, PackManifest, pack_identity
+from .contracts.style import Style
+from .contracts.tokens import sheet_for
+
+STYLES = Path(__file__).parent / "styles"
+
+PACKS = Path(__file__).parent / "packs"
+
+STYLE_PARTS = (
+    "faces",
+    "paper",
+    "looks",
+    "blocks",
+    "effects",
+    "covers",
+    "rules",
+    "desks",
+    "forms",
+    "bid_terms",
+    "words",
+    "mood",
+    "art",
+    "beat",
+    "pictures",
+)
+
+
+def merge_fragment(document: dict[str, Any], part: str, fragment: dict[str, Any]) -> dict[str, Any]:
+    """Merge one fragment into the document, extending lists and adding named entries."""
+    for key, value in fragment.items():
+        earlier = document.get(key)
+        if key == "schema_version" and earlier is not None and earlier != value:
+            raise ValueError(f"{part}.json has a conflicting schema_version")
+        if isinstance(value, list) and isinstance(earlier, list):
+            document[key] = [*earlier, *value]
+        elif isinstance(value, list) and isinstance(earlier, dict):
+            entries = dict(earlier)
+            for entry in value:
+                if not isinstance(entry, dict) or "id" not in entry:
+                    raise ValueError(
+                        f"{part}.json extends {key!r} with a list, so every entry states an `id`"
+                    )
+                name = entry["id"]
+                if name in entries:
+                    raise ValueError(f"{part}.json states the {key[:-1]} id {name!r} twice")
+                entries[name] = {one: rest for one, rest in entry.items() if one != "id"}
+            document[key] = entries
+        else:
+            document[key] = value
+    return document
+
+
+def base_document(name: str) -> dict[str, Any]:
+    """The named style directory's fragments merged, before the token sheet resolves them."""
+    directory = STYLES / name
+    if not directory.is_dir():
+        raise FileNotFoundError(f"no style directory {name!r} under {STYLES}")
+    document: dict[str, Any] = {}
+    for part in STYLE_PARTS:
+        fragment = json.loads((directory / f"{part}.json").read_text())
+        merge_fragment(document, part, fragment)
+    return document
+
+
+def pack_paths(directory: Path = PACKS) -> tuple[Path, ...]:
+    """Every pack folder under a packs directory, in id order."""
+    if not directory.is_dir():
+        return ()
+    return tuple(
+        path
+        for path in sorted(directory.iterdir())
+        if path.is_dir() and not path.name.startswith(".")
+    )
+
+
+def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str, dict[str, Any]]]:
+    """One pack folder's manifest, its row bytes and its parsed rows, with fix-bearing errors."""
+    manifest_path = pack_dir / "pack.json"
+    if not manifest_path.is_file():
+        raise PackError(
+            "missing_manifest",
+            f"{pack_dir} has no pack.json",
+            "Add pack.json beside the rows; copy scripts/compose_ext_recipe/desk/pack.json.tmpl.",
+        )
+    try:
+        manifest = PackManifest.model_validate_json(manifest_path.read_text())
+    except ValueError as error:
+        raise PackError(
+            "manifest_unreadable",
+            f"{manifest_path}: {error}",
+            "Fix pack.json to the pack contract: id, version, schema_version, kind, owner, "
+            "description, rows, provides.",
+        ) from error
+    if manifest.schema_version != SCHEMA_VERSION:
+        raise PackError(
+            "schema_version_mismatch",
+            f"{manifest_path}: schema_version {manifest.schema_version!r} does not match the "
+            f"style schema {SCHEMA_VERSION!r}",
+            f"Set schema_version to {SCHEMA_VERSION!r} or change the style contract first.",
+        )
+    row_bytes: dict[str, bytes] = {}
+    rows: dict[str, dict[str, Any]] = {}
+    for name in manifest.rows:
+        part = name.removesuffix(".json")
+        if not name.endswith(".json") or part not in STYLE_PARTS:
+            raise PackError(
+                "row_unknown",
+                f"{manifest_path}: rows names {name!r}, which is not a style fragment",
+                f"Use one of: {', '.join(f'{one}.json' for one in STYLE_PARTS)}",
+            )
+        path = pack_dir / name
+        if not path.is_file():
+            raise PackError(
+                "missing_row",
+                f"{pack_dir}: manifest rows names {name!r}, which is missing",
+                f"Add {name} beside pack.json or drop it from rows.",
+            )
+        raw = path.read_bytes()
+        try:
+            fragment = json.loads(raw)
+        except ValueError as error:
+            raise PackError(
+                "row_unreadable",
+                f"{path}: {error}",
+                f"Fix {name} to valid JSON matching the existing style row shape.",
+            ) from error
+        if not isinstance(fragment, dict):
+            raise PackError(
+                "row_unreadable",
+                f"{path}: a style fragment is a JSON object",
+                f"Make {name} a JSON object.",
+            )
+        row_bytes[name] = raw
+        rows[name] = fragment
+    return manifest, row_bytes, rows
+
+
+def merge_pack_fragment(
+    document: dict[str, Any], part: str, fragment: dict[str, Any]
+) -> dict[str, Any]:
+    """Extend a base style with one pack row; a restated base row is refused, never overwritten."""
+    for key, value in fragment.items():
+        if key == "schema_version":
+            if value != document.get("schema_version") or value != SCHEMA_VERSION:
+                raise PackError(
+                    "schema_version_mismatch",
+                    f"{part}.json: schema_version {value!r} does not match the style schema "
+                    f"{SCHEMA_VERSION!r}",
+                    f"Set schema_version to {SCHEMA_VERSION!r} in {part}.json.",
+                )
+            continue
+        if key in ("name", "version"):
+            raise PackError(
+                "manifest_owns_identity",
+                f"{part}.json states {key!r}; a pack manifest owns its id and version",
+                "Remove name/version from the pack row and set id and version in pack.json.",
+            )
+        earlier = document.get(key)
+        if isinstance(value, dict) and isinstance(earlier, dict):
+            overlap = sorted(set(value) & set(earlier))
+            if overlap:
+                raise PackError(
+                    "row_restates_base",
+                    f"{part}.json restates {key} key(s) {', '.join(overlap)}",
+                    f"Name new rows in {part}.json; edit the base row in "
+                    f"backend/app/curated/styles/magazine/{part}.json instead.",
+                )
+            document[key] = {**earlier, **value}
+        elif isinstance(value, list) and isinstance(earlier, list):
+            ids = {
+                entry.get("id") for entry in earlier if isinstance(entry, dict) and "id" in entry
+            }
+            for entry in value:
+                if isinstance(entry, dict) and entry.get("id") in ids:
+                    raise PackError(
+                        "row_restates_base",
+                        f"{part}.json states id {entry['id']!r} twice",
+                        f"Give the new row in {part}.json a unique id.",
+                    )
+            document[key] = [*earlier, *value]
+        elif isinstance(value, list) and isinstance(earlier, dict):
+            entries = dict(earlier)
+            for entry in value:
+                if not isinstance(entry, dict) or "id" not in entry:
+                    raise PackError(
+                        "row_shape",
+                        f"{part}.json extends {key!r} with a list, so every entry states an id",
+                        f"State an id on every entry in {part}.json {key}.",
+                    )
+                name = entry["id"]
+                if name in entries:
+                    raise PackError(
+                        "row_restates_base",
+                        f"{part}.json states the {key[:-1]} id {name!r} twice",
+                        f"Give the new row in {part}.json a unique id.",
+                    )
+                entries[name] = {one: rest for one, rest in entry.items() if one != "id"}
+            document[key] = entries
+        elif earlier is None:
+            document[key] = value
+        else:
+            raise PackError(
+                "row_restates_base",
+                f"{part}.json states {key!r}, which the base style already states",
+                f"Name only additive keys in {part}.json; edit the base row in "
+                f"backend/app/curated/styles/magazine/{part}.json instead.",
+            )
+    return document
+
+
+def pack_style_document(pack_dir: Path) -> dict[str, Any]:
+    manifest, row_bytes, rows = read_pack(pack_dir)
+    document = base_document(manifest.base_style)
+    for name in manifest.rows:
+        merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
+    document["name"] = manifest.id
+    document["version"] = manifest.version
+    document["pack"] = pack_identity(manifest, row_bytes).model_dump(mode="json")
+    return sheet_for(document, STYLES / manifest.base_style / "tokens.json")
+
+
+def pack_style(pack_dir: Path) -> Style:
+    """One pack folder's style, read fresh from disk and validated by the house loader."""
+    return Style.model_validate(pack_style_document(pack_dir))
+
+
+def resolve_document(name: str) -> dict[str, Any]:
+    """One style name resolved to its token-resolved merged document (house dir or pack)."""
+    if (STYLES / name).is_dir():
+        document = base_document(name)
+        return sheet_for(copy.deepcopy(document), STYLES / name / "tokens.json")
+    if (PACKS / name).is_dir():
+        return pack_style_document(PACKS / name)
+    raise FileNotFoundError(f"no style or pack named {name!r} under {STYLES} or {PACKS}")

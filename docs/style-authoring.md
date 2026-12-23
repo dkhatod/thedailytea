@@ -12,6 +12,16 @@ You do not write Python to extend a paper. Edit files in `backend/app/curated/st
 - `mood.json` — the day's tone (three numbers a shape may read). The engine does not measure a mood; rows state values.
 - Page parts (for example a native-title spine) are rows checked against `page_parts` data and the style loaders.
 
+## Packs
+
+A net-new desk or style variation can live as a data-first pack under
+`backend/app/curated/packs/<id>/` instead of editing the magazine fragments: run
+`make compose-ext ARGS="new desk <id> --dir <packs-dir>"`, edit the pack's rows, then
+`make compose-ext ARGS="check <id>"` and `preview <id>`. Packs merge through this loader,
+carry a frozen identity and a preview fixture, and never hand-mirror rows; see
+[composition packs](composition-packs.md). The installed example is
+`backend/app/curated/packs/essays`.
+
 ## Worked extensions
 
 The tests under `backend/tests/test_curated_*` prove each extension path; the shapes are:

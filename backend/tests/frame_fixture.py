@@ -8,7 +8,7 @@ from typing import cast
 
 from app.curated.contracts.style import Frame, Style
 from app.curated.styles import STYLES
-from app.services.curated_record import frozen_style
+from app.services.curated_frozen import frozen_style
 
 SHEET = STYLES / "magazine" / "tokens.json"
 
