@@ -170,7 +170,7 @@ WALLS: tuple[Wall, ...] = (
         # number this wall certifies, so it has to move the stamp.
         "scenarios",
         "cases per instrument",
-        ("harness/scenarios/", "harness/bin/tdt_test_visibility/"),
+        ("harness/scenarios/", "tools/test_visibility/"),
         "make scenarios",
         "make scenarios",
         r"\bscenarios: \d+ cases",

@@ -117,7 +117,7 @@ def gate(tree: Path, base: str) -> tuple[int, dict[str, int]]:
             "uv",
             "run",
             "python",
-            "harness/bin/observe",
+            "tools/observe",
             "run",
             STAGE,
             "--",

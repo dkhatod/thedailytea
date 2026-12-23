@@ -1,10 +1,11 @@
-"""A landing floor uses the PR base on pull requests and the last landed floor on pushes.
+"""A landing floor uses the PR base on pull requests and the bounded push before sha on pushes.
 
 Owner ruling (21 Dec, fixing PR #142): a pull-request floor diffs the PR's own base
 (`github.event.pull_request.base.sha`), never a landed receipt from its ancestry: PR #142 was based
 on `856180c` but CI selected the older `8d4259bc` receipt and owner-tests selected too much of
-history. A push keeps the last landed land-suite receipt, falling back to its `before` sha when
-none exists. The floor step hands its base to one owner (`scripts/land_floor.py`); the seam gate
+history. A push keeps its `before` sha as the same bounded base; a landed land-suite receipt
+replaces it only when the receipt is at or after that before sha, and an unknown before sha refuses
+exit 2. The floor step hands its base to one owner (`scripts/land_floor.py`); the seam gate
 and the selector shadow row also keep the PR base, because they ask what *this* diff changed. The
 derivation itself is proved on real git fixtures in `scripts/tests/test_land_floor.py`.
 """
@@ -41,7 +42,7 @@ def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -
     _floor_at, floor = _step_at(backend, FLOOR_STEP)
     assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (
         "the floor step hands the PR base to its one derivation owner as PR_BASE (empty on a push "
-        f"run, where the floor uses the last landed receipt or COMPARE_BASE): "
+        f"run, where the floor uses the bounded push before sha or a recent landed receipt): "
         f"{floor.get('env')!r}"
     )
     body = [line.strip() for line in str(floor.get("run") or "").splitlines() if line.strip()]

@@ -37,7 +37,7 @@ def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     (tmp_path / "runs").mkdir()
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     conn = lake.connect()
     conn.execute("INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('r1', 'runsha', false)")
@@ -64,7 +64,7 @@ def known_reds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     (tmp_path / "runs").mkdir()
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     mine = "scripts/tests/test_quick.py"
     other = "scripts/tests/test_check_sizes.py"

@@ -85,7 +85,7 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -130,7 +130,7 @@ def skip_refusal(run_id: str | None) -> str:
         return ""
     try:
         import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -215,7 +215,7 @@ def skipped_rows(run_id: str | None, *, strict: bool = True) -> list[dict[str, s
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -486,7 +486,7 @@ def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
     if not run_id:
         return []
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
