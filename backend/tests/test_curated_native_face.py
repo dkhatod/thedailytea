@@ -27,12 +27,24 @@ import pytest
 from fontTools.ttLib import TTFont
 
 from app.curated.contracts.faces import FaceError, face_cut
-from app.curated.contracts.page_plan import NativeFace, Page, PagePlan, Primitive, TextLine
-from app.curated.flow.plan_assemble import Edition, page_plan
+from app.curated.contracts.page_plan import NativeFace
 from app.curated.styles import load_style
 from app.curated.typeset import glyph_coverage
-from tests.curated_editor_fixtures import facts
-from tests.native_face_cache import SOURCES, native_face
+from tests.native_face_cache import SOURCES, NativeFaceCache, uncached_native_face
+from tests.native_face_plan import plan as _plan
+
+
+@pytest.fixture(scope="module")
+def cut():
+    cache = NativeFaceCache()
+    yield cache
+    cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _plan_uses_face_cache(monkeypatch, cut):
+    monkeypatch.setattr("app.curated.flow.plan_assemble.native_face", cut)
+
 
 #: The title the brief and the poster study both measure.
 TITLE = "君の名は。"
@@ -49,9 +61,9 @@ def _font(data: bytes) -> TTFont:
     return TTFont(BytesIO(data))
 
 
-def test_an_edition_with_a_kanji_title_gets_a_face_that_draws_every_glyph() -> None:
+def test_an_edition_with_a_kanji_title_gets_a_face_that_draws_every_glyph(cut) -> None:
     """Falsifier: 君の名は。 yields a subset whose cmap covers every glyph of the title."""
-    face = native_face(load_style(), [TITLE], scope="watching")
+    face = cut(load_style(), [TITLE], scope="watching")
 
     assert face is not None, "a kanji title must yield a per-edition face"
     assert face.glyphs == KANJI
@@ -62,36 +74,36 @@ def test_an_edition_with_a_kanji_title_gets_a_face_that_draws_every_glyph() -> N
     assert face.bytes < BYTES, f"{face.bytes} bytes is more than one edition's titles need"
 
 
-def test_the_face_is_the_kana_cut_extended_rather_than_a_second_family() -> None:
+def test_the_face_is_the_kana_cut_extended_rather_than_a_second_family(cut) -> None:
     """The edition's face is the movement's own Mincho, one generation later."""
     style = load_style()
-    face = native_face(style, [TITLE], scope="watching")
+    face = cut(style, [TITLE], scope="watching")
 
     assert face is not None
     assert face.base == face_cut(style.faces, "native", "watching")
     assert face.family == f"curated-native-{face.hash}"
 
 
-def test_the_same_glyphs_in_another_order_are_the_same_face() -> None:
-    """The cache key is the glyph set: title order is not a second face."""
+def test_the_same_glyphs_in_another_order_are_the_same_face(cut) -> None:
+    """Title order is not a second face: cache and direct cuts agree."""
     style = load_style()
-    one = native_face(style, ["君の名は。", "葬送のフリーレン"], scope="watching")
-    other = native_face(style, ["葬送のフリーレン", "君の名は。"], scope="watching")
+    one = cut(style, ["君の名は。", "葬送のフリーレン"], scope="watching")
+    other = cut(style, ["葬送のフリーレン", "君の名は。"], scope="watching")
+    direct = uncached_native_face(style, ["葬送のフリーレン", "君の名は。"], scope="watching")
+    assert one is other and one is not None and direct is not None
+    assert one.hash == other.hash == direct.hash
+    assert one.woff2_b64 == other.woff2_b64 == direct.woff2_b64
 
-    assert one is not None and other is not None
-    assert one.hash == other.hash
-    assert one.woff2_b64 == other.woff2_b64
 
-
-def test_a_kana_only_edition_ships_no_extra_face() -> None:
+def test_a_kana_only_edition_ships_no_extra_face(cut) -> None:
     """Shippori already draws the kana: nothing new is cut, and no bytes are carried."""
-    assert native_face(load_style(), ["ものがたりのはじまり"], scope="watching") is None
+    assert cut(load_style(), ["ものがたりのはじまり"], scope="watching") is None
 
 
-def test_a_glyph_the_source_lacks_is_refused_with_its_code_point() -> None:
+def test_a_glyph_the_source_lacks_is_refused_with_its_code_point(cut) -> None:
     """A title the Mincho cannot draw is a refusal, never a silent second hand."""
     with pytest.raises(FaceError) as refused:
-        native_face(load_style(), ["君の名は。\U0001f600"], scope="watching")
+        cut(load_style(), ["君の名は。\U0001f600"], scope="watching")
 
     reason = refused.value.reason
     assert reason.kind == "faces"
@@ -100,10 +112,10 @@ def test_a_glyph_the_source_lacks_is_refused_with_its_code_point() -> None:
     assert reason.params["codepoint"] == f"U+{0x1F600:04X}"
 
 
-def test_a_scope_with_no_native_cut_is_refused_rather_than_set_in_the_platforms_face() -> None:
+def test_a_scope_with_no_native_cut_is_refused_rather_than_set_in_the_platforms_face(cut) -> None:
     """The house hand states no native face, so a kanji title for it is a stated refusal."""
     with pytest.raises(FaceError) as refused:
-        native_face(load_style(), [TITLE], scope="house")
+        cut(load_style(), [TITLE], scope="house")
 
     assert refused.value.reason.code == "native.no_face"
 
@@ -143,51 +155,13 @@ def test_the_kana_coverage_has_one_authority() -> None:
     assert not [name for name in ("KANA_RANGES", "LATIN_RANGES") if name in vars(module)]
 
 
-def test_a_plan_carries_the_face_and_a_plan_without_one_is_unchanged() -> None:
+def test_a_plan_carries_the_face_and_a_plan_without_one_is_unchanged(cut) -> None:
     """The face travels in the plan, so the reader draws the edition's own bytes."""
-    face = native_face(load_style(), [TITLE], scope="watching")
+    face = cut(load_style(), [TITLE], scope="watching")
     assert face is not None
     carried = NativeFace.model_validate(face.model_dump())
     assert carried == face
     assert carried.model_dump_json() == face.model_dump_json()
-
-
-def _page(ink: str, *, item_id: str = "i1") -> Page:
-    """One body page whose title primitive draws `ink`, addressed to the item."""
-    return Page(
-        n=1,
-        role="body",
-        slack_px=0,
-        primitives=[
-            Primitive(
-                type="text",
-                x_px=0,
-                y_px=0,
-                w_px=400,
-                h_px=40,
-                role="title",
-                cut=face_cut(load_style().faces, "display", "watching"),
-                size_px=48,
-                line_px=52,
-                lines=[TextLine(text=ink, width_px=200)],
-                item_id=item_id,
-            )
-        ],
-    )
-
-
-def _plan(ink: str, **item: object) -> PagePlan:
-    """The plan the composer builds around one page, with the item it names as facts."""
-    style = load_style()
-    one = facts("i1", title="The Apothecary Diaries", **item)  # type: ignore[arg-type]
-    return page_plan(
-        style,
-        style.frames[0],
-        [_page(ink)],
-        Edition(edition_id="ed-1", section="watching", item_id="i1"),
-        None,
-        {"i1": one},
-    )
 
 
 def test_a_plan_that_prints_a_native_title_carries_the_face_that_draws_it() -> None:
