@@ -19,9 +19,7 @@ from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_draw import ClipRow
 from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, TextLine
-from app.curated.contracts.picture_scale import (
-    PictureScale,
-)
+from app.curated.contracts.picture_scale import PictureScale
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import (
@@ -31,6 +29,7 @@ from app.curated.typeset import (
     width_px,
 )
 
+from .accepted_coverage import CoverageSink
 from .draw import DEFAULT_TONE, Drawn, clip_of, expand_series
 from .keyed import Keyed
 from .marks_width import marks_width as marks_width
@@ -338,6 +337,7 @@ class BlockContext:
     entry_scope: EntryScope | None = None
     cell_scope: CellScope | None = None
     """A repeat cell's own words, picture and focal, chosen for the cell's box."""
+    coverage: CoverageSink | None = None
     picture_span_px: int | None = None
     """The measure a wide opener's picture spans, stated by its style row.
 

@@ -12,6 +12,7 @@
  */
 import compactBriefEdition from "./fixtures/compact-brief-edition.json" with { type: "json" };
 import looksEdition from "./fixtures/looks-edition-no1.json" with { type: "json" };
+import type { FrameSelection } from "../layout/frames";
 import type {
   BodyBlock,
   Edition,
@@ -347,9 +348,15 @@ const PAPER = {
  */
 const PLACED_PAGES = ["A1", "A2", "B1", "C1", "D1"];
 
+const PLACED_FRAMES: FrameSelection = [
+  { frameId: "a4", minWidthPx: 700 },
+  { frameId: "phone", minWidthPx: 0 },
+];
+
 export const PLACED: Edition = {
   ...PAPER,
   number: 45,
+  frames: PLACED_FRAMES,
   pageCount: PLACED_PAGES.length,
   geometry: {
     page: "a4",

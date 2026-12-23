@@ -35,6 +35,7 @@ import type {
   Reason,
   TypeSpec,
 } from "./types";
+import { frameSelectionFrom } from "./frames";
 
 export const DEFAULT_PAPER_NAME = "My paper";
 export const DEFAULT_TIMEZONE = "UTC";
@@ -263,6 +264,7 @@ export function toEdition(
     timezone,
     status: detail.status === "partial" ? "partial" : "ready",
     layout: layoutFrom(detail.frozen_layout),
+    frames: frameSelectionFrom(detail.frozen_layout) ?? undefined,
     items,
     quietSections: quietFrom(detail),
     notes: notesFrom(detail),
