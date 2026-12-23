@@ -8984,7 +8984,7 @@
    "symbol": "EditionReadRepo",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 117
   },
   {
@@ -9028,6 +9028,16 @@
    "lines": 5
   },
   {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 218
+  },
+  {
    "name": "Source",
    "kind": "class",
    "path": "backend/app/repositories/edition_sources.py",
@@ -9056,16 +9066,6 @@
    "purpose": "The precompressed reader slices of one reader's curated editions.",
    "consumers": 4,
    "lines": 53
-  },
-  {
-   "name": "EditionWriteRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_writes.py",
-   "symbol": "EditionWriteRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 218
   },
   {
    "name": "Profile",

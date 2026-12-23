@@ -523,7 +523,7 @@
         "state": "live",
         "via": "import from harness/tests/test_tenant_scope.py"
       },
-      "last_change": null
+      "last_change": "2026-12-23"
     },
     "claim_kit": {
       "role": "library",
