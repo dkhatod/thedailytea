@@ -957,7 +957,7 @@ walls-refresh:
 # bare, it resolves the branch's own base through `scripts/static_changed.py --print-base`
 # (claim sha, else upstream merge-base; `BASE=<sha>` overrides), so a stacked PR diffs its own
 # PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
-# pull requests and the last landed floor for pushes. `LANE=<lane>` (or
+# pull requests and the bounded push before sha (or a landed floor at/after it) for pushes. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
 # touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
