@@ -95,7 +95,7 @@ def current(stamp: Mapping[str, str], paths: tuple[str, ...], root: Path = ROOT)
     clone holds (a dangling pre-rebase commit) cannot keep the certificate. A verified-date-only
     edit in a Markdown input keeps the certificate current; any other byte change still stales it.
     """
-    import tip_digest
+    import tip_digest  # pyrefly: ignore[missing-import]
 
     return tip_digest.current(stamp, paths, root)
 

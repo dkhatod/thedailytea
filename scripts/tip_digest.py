@@ -116,8 +116,8 @@ def digest(paths: tuple[str, ...], root: Path, ref: str = "HEAD") -> str:
 
 
 def current(stamp: Mapping[str, str], paths: tuple[str, ...], root: Path | None = None) -> bool:
-    import tip_audit
-    from tip_signal import reachable
+    import tip_audit  # pyrefly: ignore[missing-import]
+    from tip_signal import reachable  # pyrefly: ignore[missing-import]
 
     if root is None:
         root = tip_audit.ROOT
