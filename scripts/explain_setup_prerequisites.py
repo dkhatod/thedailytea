@@ -55,6 +55,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "e2e", "Install"),
         ("verify", "e2e", "Install Chromium"),
         ("verify", "env-matrix", "Install"),
+        ("verify", "static", "Install"),
         ("verify", "land-suite", "Install"),
         ("verify", "land-suite", "Install frontend tree (harness/tests vitest cases)"),
         ("verify", "land-suite", "Install Chromium (edition_reel shots)"),
