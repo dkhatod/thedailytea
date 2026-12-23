@@ -136,9 +136,9 @@ CHECK_STAGES: tuple[str, ...] = (
     "tip-audit",
     "corpus-quality",
 )
-#: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
+#: This tree's observer CLI (`tools/observe`): the one owner of `observe run` and
 #: `observe affected --record`.
-OBSERVE = ROOT / "harness" / "bin" / "observe"
+OBSERVE = ROOT / "tools" / "observe"
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 SHA = re.compile(r"^[0-9a-f]{7,40}$")

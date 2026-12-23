@@ -47,8 +47,8 @@ class EditionWriteRepo:
         cut_seen_count: int,
         page_count: int,
         scheduled_slot: datetime | None = None,
-        plan_schema_version: int = 13,
-        renderer_version: str = "page-plan/13",
+        plan_schema_version: int = 14,
+        renderer_version: str = "page-plan/14",
         artifact_manifest: Mapping[str, object] | None = None,
     ) -> uuid.UUID:
         """Insert the edition row the plan already named.

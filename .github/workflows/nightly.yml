@@ -205,7 +205,7 @@ jobs:
       - name: Backend tests with nightly coverage (observed)
         run: |
           coverage_rc=0
-          TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
+          TDT_COVERAGE_NIGHTLY=1 uv run python tools/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
           echo "NIGHTLY_COVERAGE_RC=$coverage_rc" >> "$GITHUB_ENV"
           if [ "$coverage_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
@@ -233,7 +233,7 @@ jobs:
         working-directory: frontend
         run: |
           fe_coverage_rc=0
-          TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run || fe_coverage_rc=$?
+          TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../tools/observe run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run || fe_coverage_rc=$?
           echo "NIGHTLY_FRONTEND_COVERAGE_RC=$fe_coverage_rc" >> "$GITHUB_ENV"
           if [ "$fe_coverage_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
@@ -244,7 +244,7 @@ jobs:
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe ingest
+        run: uv run python tools/observe ingest
       - name: Upload visibility evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -339,7 +339,7 @@ jobs:
           mkdir -p .cache/tdt-visibility
           if [ -f prev-lake/visibility.duckdb ]; then
             cp prev-lake/visibility.duckdb .cache/tdt-visibility/visibility.duckdb
-            if uv run python harness/bin/observe ingest --from tonight-lake.duckdb; then
+            if uv run python tools/observe ingest --from tonight-lake.duckdb; then
               echo "merged tonight into the previous nightly lake"
             else
               echo "::warning title=nightly lake::Merge of tonight into the previous lake failed; tonight becomes the fresh chain head."
@@ -367,8 +367,8 @@ jobs:
             echo "::warning title=nightly lake::No accumulated lake to prune; skipping."
             exit 0
           fi
-          PYTHONPATH=harness/bin uv run python -c "
-          from tdt_test_visibility.lake import connect, prune_lake
+          PYTHONPATH=. uv run python -c "
+          from tools.test_visibility.lake import connect, prune_lake
           conn = connect()
           try:
               pruned = prune_lake(conn)
@@ -476,10 +476,10 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          PYTHONPATH=harness/bin uv run python -c "
+          PYTHONPATH=. uv run python -c "
           try:
-              from tdt_test_visibility.lake import connect
-              from tdt_test_visibility.selector import compute_escapes
+              from tools.test_visibility.lake import connect
+              from tools.test_visibility.selector import compute_escapes
               conn = connect()
               try:
                   row = conn.execute(
@@ -531,7 +531,7 @@ jobs:
       - name: Error budget at window 3 (warn-only)
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe report error-budget --runs-window 3
+        run: uv run python tools/observe report error-budget --runs-window 3
       - name: Coverage verdict (observed rc)
         if: always()
         run: |

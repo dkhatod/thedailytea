@@ -134,7 +134,7 @@ cap_python
 # (shellcheck SC2086 by design), so the helper and the lake resolver take one spelling of the pick.
 if [ -z "$RECEIPTS" ]; then
   # ONE OWNER for "which checkout's lake": `home.run_root()`
-  # (`harness/bin/tdt_test_visibility/home.py`), the resolver the observer and every reader of the
+  # (`tools/test_visibility/home.py`), the resolver the observer and every reader of the
   # lake already use. The shell used to guess `${top}/.cache`, which in a linked worktree is the
   # WORKTREE's: measured 15 Dec, `sh scripts/memguard.sh 512 20 true` run in a lane worktree wrote
   # its row to `/tmp/wt-adopt/.cache/...`, a file that dies with the worktree -- so every lane
@@ -142,7 +142,7 @@ if [ -z "$RECEIPTS" ]; then
   # (run_root reads it first), and an unresolvable module falls back to the old path rather than
   # failing the run: a guard that refuses to measure is the one thing it may never be.
   RUNS=$(PYTHONPATH="${top:-.}${PYTHONPATH:+:$PYTHONPATH}" "$CPY" $PYRUN -c \
-    'from harness.bin.tdt_test_visibility.home import run_root; print(run_root())' 2>/dev/null) \
+    'from tools.test_visibility.home import run_root; print(run_root())' 2>/dev/null) \
     || RUNS=""
   RECEIPTS=${RUNS:-${top:-.}/.cache/tdt-visibility/runs}/receipts.jsonl
 fi
@@ -262,7 +262,7 @@ fold_lake() {
 try:
     sys.path.insert(0, sys.argv[1])
     sys.path.insert(1, sys.argv[2])
-    from tdt_test_visibility import lake_catchup
+    from tools.test_visibility import lake_catchup
     result = lake_catchup.catch_up(full=False)
     for error in result.errors:
         print(f"observer warning: lake ingest failed: {error}", file=sys.stderr)

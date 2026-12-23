@@ -10,12 +10,12 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.compose_families import OnStage, compose_workers
+from app.compose_families import OnStage
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
@@ -37,27 +37,19 @@ from app.curated.editor.desks import desk_items, stated_rooms
 from app.curated.editor.edition_plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError
-from app.curated.facts.dividers import source_picture_posts
-from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
-from app.curated.flow.furniture.end import goodbye_words
 from app.curated.flow.placement_errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
-from app.curated.flow.stage_timer import StageTotals, timed
+from app.curated.flow.stage_timer import StageTotals
 from app.curated.runtime import fanout as fanout_mod
-from app.curated.styles import load_style
-from app.repositories.curated_history import CuratedHistoryRepo
+from app.repositories.curated_history import CuratedHistoryRepo, CuratedMemory
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
-from app.repositories.profile_desks import ProfileDeskRepository
+from app.repositories.profile_desks import DeskChoice, ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).
-from app.services.artifact_manifest import font_records
-from app.services.curated_facts import _left_out as _left_out
-from app.services.curated_facts import _stored as _stored
-from app.services.curated_facts import facts_with_memo
 from app.services.curated_record import (
     composer_plan,
     frozen_style,
@@ -65,9 +57,7 @@ from app.services.curated_record import (
     printed_reason,
     stored_plans,
 )
-from app.services.edition_header import edition_header
-from app.services.paper_desks import editor_choices, followed_style
-from app.services.picture_facts_resolve import with_stored_facts
+from app.services.paper_desks import editor_choices
 from app.services.source_cap import SOURCE_POOL_CAP as SOURCE_POOL_CAP
 from app.services.source_cap import cap_source_pool as cap_source_pool
 
@@ -388,129 +378,37 @@ class CuratedComposeService:
         slot: datetime | None = None,
         pinned_timezone: str | None = None,
     ) -> CuratedRun:
-        """Decide one curated edition: its header, its facts, its plan, its pages.
+        """Decide one curated edition: its header, its facts, its plan, its pages."""
+        from app.services.curated_inputs import capture_inputs, compose_run
 
-        `fullest_desk` is the preview's second question (composition-engine.md §5): one desk
-        loses its history, not the carry-over window; `followed` is an already-read style.
-        """
-        sources = await self._reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
-        loaded = await self._reads.load_pool(
-            profile_id=profile.id,
-            user_id=profile.user_id,
-            source_ids=[source.source_id for source in sources],
-            now=now,
-        )
-        number, day, frozen_sources = await edition_header(
-            self._reads,
+        inputs = await capture_inputs(
+            self,
             profile=profile,
-            sources=sources,
-            pool=loaded.candidates,
-            refused=loaded.refused_counts,
             now=now,
             trigger=trigger,
             slot=slot,
             pinned_timezone=pinned_timezone,
         )
-        style = followed or load_style(self._style_name)
-        candidates, capped = cap_source_pool(loaded.candidates, sources)
-        with timed(on_stage, "compose.facts"):
-            facts, left_out = await self.facts(candidates, sources)
-        left_out.extend(capped)
-        style = followed or await followed_style(
-            self._session, user_id=profile.user_id, profile_id=profile.id, style=style
-        )
-        edition_id = uuid.uuid4()
-        source_by_item = {
-            str(candidate.ref.item_id): str(candidate.source_id) for candidate in loaded.candidates
-        }
-        capped_counts: dict[str, int] = {}
-        for entry in capped:
-            source_id = source_by_item[str(entry["item_id"])]
-            capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-        executor = fanout_mod.executor(compose_workers())
-        with timed(on_stage, "compose.editorial"):
-            variants = await self.editorial_set(
-                profile=profile,
-                now=now,
-                day=day,
-                edition_id=edition_id,
-                facts=facts,
-                sources=sources,
-                capped=capped_counts,
-                words_per_minute=style.words_per_minute,
-                cut_rule=style.body_cut,
-                style=style,
-                fullest_desk=fullest_desk,
-                executor=executor,
-            )
-        return CuratedRun(
-            edition_id=edition_id,
-            number=number,
-            local_date=day,
-            frozen_sources=frozen_sources,
-            frozen_layout=frozen_style(style),
-            font_records=font_records(style),
-            plans=compose_plans(
-                style=style,
-                editorial=variants.variants[0].plan,
-                facts=facts,
-                goodbye=goodbye_words(getattr(profile, "schedule", None), now),
-                variants=variants.variants,
-                on_stage=on_stage,
-                executor=executor,
-            ),
-            left_out=tuple(left_out),
+        return await compose_run(
+            self,
+            inputs,
+            now=now,
+            fullest_desk=fullest_desk,
+            followed=followed,
+            on_stage=on_stage,
         )
 
     async def facts(
-        self, candidates: Sequence[PoolCandidate], sources: Sequence[Source]
+        self,
+        candidates: Sequence[PoolCandidate],
+        sources: Sequence[Source],
+        *,
+        plugin_ids: Mapping[uuid.UUID, str] | None = None,
     ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
-        """The pool as facts, by item id, in the pool's own order.
+        """The pool as facts, by item id, in the pool's own order."""
+        from app.services.curated_inputs import build_facts
 
-        An item whose stored version states nothing printable — no title, a body the
-        builder cannot measure — is not material: it is left out of the pool the editor
-        reads, the way the paywall gate already leaves out a body the paper cannot prove
-        is whole (`app.core.paywall`). An engine that refused the whole paper for
-        one unprintable item would let one source stop the paper. A plugin with no
-        adapter of its own is not unprintable: the builder reads the item envelope
-        (`facts.adapters.generic`), so plan §8.0's "any plugin prints" holds here too.
-        """
-        outlets = {source.source_id: source.name for source in sources}
-        stated_names = {source.source_id: source.stated_name for source in sources}
-        plugins = await self._plugins.plugins([source.source_id for source in sources])
-        built: dict[str, ItemFacts] = {}
-        left_out: list[dict[str, object]] = []
-        versions = [
-            _stored(
-                candidate,
-                outlet=outlets.get(candidate.source_id),
-                plugin_id=plugins[candidate.source_id],
-                stated_name=stated_names.get(candidate.source_id),
-            )
-            for candidate in candidates
-        ]
-        # A version whose picture a spent allowance never measured is not a version without a
-        # picture: the facts belong to the address (ADR-0127), so the store answers for it here,
-        # in the service, and the builder stays a function of the payload.
-        versions = [
-            replace(stored, payload=with_stored_facts(stored.payload)) for stored in versions
-        ]
-        source_pictures = source_picture_posts(versions)
-        named = names_by_host(versions)
-        siblings = tuple(name for name in outlets.values() if name)
-        for candidate, stored in zip(candidates, versions, strict=True):
-            try:
-                facts = facts_with_memo(
-                    stored,
-                    siblings=siblings,
-                    source_pictures=source_pictures,
-                    named_hosts=named,
-                )
-            except FactsError as error:
-                left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))
-                continue
-            built[facts.item_id] = facts
-        return built, left_out
+        return await build_facts(self, candidates, sources, plugin_ids=plugin_ids)
 
     async def _edition(
         self,
@@ -525,20 +423,18 @@ class CuratedComposeService:
         fullest_desk: str | None = None,
         cut_rule: CutRule | None = None,
         style: Style | None = None,
+        memory: CuratedMemory | None = None,
+        choices: Sequence[DeskChoice] | None = None,
     ) -> Edition:
-        """The editor's input: default preset, no favourites, one week of history.
-
-        `fullest_desk` is the preview's second question: that desk's own items lose the
-        paper's memory of them, and every other desk keeps it. Only `featured` and `opened`
-        are dropped, so the carry-over rule still applies — history off is not a window
-        opened.
-        """
-        memory = await self._history.read(
-            profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
-        )
+        """The editor's input: default preset, no favourites, one week of history."""
+        if memory is None:
+            memory = await self._history.read(
+                profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
+            )
         source_names = {str(source.source_id): source.name for source in sources}
         source_desks = {str(source.source_id): source.desk for source in sources}
-        chosen = editor_choices(await self._desks.list(profile.id))
+        listed = await self._desks.list(profile.id) if choices is None else choices
+        chosen = editor_choices(listed)
         rooms = {**stated_rooms(source_desks), **chosen.rooms}
         history = History(featured=memory.featured, opened=memory.opened)
         if fullest_desk is not None:
@@ -620,6 +516,8 @@ class CuratedComposeService:
         style: Style | None = None,
         fullest_desk: str | None = None,
         executor: fanout_mod.Executor | None = None,
+        memory: CuratedMemory | None = None,
+        choices: Sequence[DeskChoice] | None = None,
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(
@@ -633,6 +531,8 @@ class CuratedComposeService:
             fullest_desk=fullest_desk,
             cut_rule=cut_rule,
             style=style,
+            memory=memory,
+            choices=choices,
         )
         with _refused_at("edit"):
             return make_plan_set(

@@ -216,6 +216,8 @@ def test_docs_examples_unexpected_exit_is_red_not_not_measured() -> None:
         FakeRun(examples=(2, "113 examples, 0 ran, 0 unrunnable, 0 disagreed\nwrite failed\n")),
     )
     assert code == prepush.RED and "exit 2" in detail, detail
+    no_count = prepush.docs_examples(REPO, FakeRun(examples=(2, "write failed\n")))
+    assert no_count[0] == prepush.RED and "exit 2" in no_count[1], no_count
 
 
 def test_docs_examples_refuses_unrunnable_and_never_passes_unmeasured() -> None:

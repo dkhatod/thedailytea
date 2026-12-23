@@ -1,0 +1,239 @@
+"""Unified derived layer: one manifest, read-only check, atomic commit, per-wall refresh."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+REPO = SCRIPTS.parent
+for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
+import test_tip_stamps as ts  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def _boom(*_args: object, **_kwargs: object) -> object:
+    raise AssertionError("read-only mode must not call a refresh writer")
+
+
+def test_manifest_is_canonical_and_covers_every_writer() -> None:
+    rows = derive_manifest.manifest()
+    assert [row.name for row in rows] == [
+        "size pins",
+        "concepts",
+        "scripts inventory",
+        "script count",
+        "reachable",
+        "report page",
+        "wall stamps",
+    ]
+    assert all(row.check and row.refresh and row.timeout > 0 for row in rows)
+    assert {
+        "docs/concepts.md",
+        "scripts/concepts.json",
+        "scripts/size_budgets.json",
+        "scripts/tests/test_check_sizes_write_tree.py",
+        "scripts/scripts_inventory.json",
+        "scripts/tests/test_script_cli_imports.py",
+        "scripts/reachable_pins.json",
+        "harness/report/report.md",
+        "harness/report/report.html",
+        "scripts/tip_stamps.json",
+    } == derive_manifest.DERIVED_PATHS
+    walls = rows[-1].walls
+    assert {wall.name for wall in walls} == {wall.name for wall in tip_audit.WALLS}
+    assert all(wall.refresh.endswith(f"--wall {wall.name}") for wall in walls)
+
+
+def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
+    assert rederive.main(["--manifest"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    stamps = data["artifacts"][-1]
+    assert stamps["name"] == "wall stamps"
+    assert {wall["name"] for wall in stamps["walls"]} == {wall.name for wall in tip_audit.WALLS}
+
+
+def test_check_runs_in_order_and_never_calls_a_refresh_writer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    order: list[str] = []
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+    for name in (
+        "_docs_check",
+        "_script_count_check",
+        "_reachable_check",
+        "_report_check",
+        "_stamps_check",
+    ):
+        monkeypatch.setattr(
+            derive_manifest,
+            name,
+            lambda *args, step=name: order.append(step) or (1 if step == "_reachable_check" else 0),
+        )
+    for name in ("_docs", "_script_count", "_reachable", "_report", "_stamps"):
+        monkeypatch.setattr(rederive, name, _boom)
+    assert rederive.main(["--check"], root=Path(".")) == 1
+    assert order == [
+        "_docs_check",
+        "_script_count_check",
+        "_reachable_check",
+        "_report_check",
+        "_stamps_check",
+    ]
+
+
+def test_script_count_check_names_drift_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path
+    (root / "scripts" / "tests").mkdir(parents=True)
+    (root / "scripts" / "one.py").write_text("A = 1\n", encoding="utf-8")
+    (root / "scripts" / "two.py").write_text("B = 2\n", encoding="utf-8")
+    guard = root / "scripts" / "tests" / "test_script_cli_imports.py"
+    guard.write_text("EXPECTED = 1\n", encoding="utf-8")
+    before = guard.read_text(encoding="utf-8")
+    assert derive_manifest._script_count_check(root) == 1
+    assert guard.read_text(encoding="utf-8") == before
+    assert "DRIFT EXPECTED 1 -> 2" in capsys.readouterr().out
+
+
+def _git_repo(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
+        assert tip_audit.git(*args, root=root) is not None
+    for rel in (
+        "scripts/scripts_inventory.json",
+        "scripts/tip_stamps.json",
+        "harness/report/report.md",
+        "harness/report/report.html",
+    ):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("old\n", encoding="utf-8")
+    (root / "README.md").write_text("base\n", encoding="utf-8")
+    assert tip_audit.git("add", "-A", root=root) is not None
+    assert tip_audit.git("commit", "-qm", "base", root=root) is not None
+    return root
+
+
+def _log(root: Path) -> list[str]:
+    return list((tip_audit.git("log", "--oneline", root=root) or "").splitlines())
+
+
+def test_commit_refreshes_and_commits_all_derived_in_one_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _git_repo(tmp_path)
+    monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+
+    def reachable(root: Path) -> int:
+        (root / "scripts" / "scripts_inventory.json").write_text("new\n", encoding="utf-8")
+        return 0
+
+    def report(root: Path, clean: bool) -> int:
+        assert clean is True
+        (root / "harness" / "report" / "report.md").write_text("new\n", encoding="utf-8")
+        return 0
+
+    def stamps(root: Path, clean: bool) -> int:
+        assert clean is True
+        (root / "scripts" / "tip_stamps.json").write_text("new\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(rederive, "_reachable", reachable)
+    monkeypatch.setattr(rederive, "_report", report)
+    monkeypatch.setattr(rederive, "_stamps", stamps)
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+
+    assert rederive.main(["--commit"], root=root) == 0
+    out = capsys.readouterr().out
+    assert "committed 2 derived refresh commit(s) in one run" in out
+    assert len(_log(root)) == 3
+    assert tip_audit.git("status", "--porcelain", root=root) == ""
+
+    monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setattr(rederive, "_report", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_stamps", lambda root, clean: 0)
+    head = _log(root)[0]
+    assert rederive.main(["--commit"], root=root) == 0
+    assert "nothing to commit" in capsys.readouterr().out
+    assert _log(root)[0] == head
+
+
+def test_commit_refuses_non_derived_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _git_repo(tmp_path)
+    (root / "README.md").write_text("lane edit\n", encoding="utf-8")
+    monkeypatch.setattr(rederive, "_docs", _boom)
+    head = _log(root)[0]
+    assert rederive.main(["--commit"], root=root) == 2
+    assert "README.md" in capsys.readouterr().out
+    assert _log(root)[0] == head
+
+
+def test_wall_selector_refreshes_only_named_stale_wall(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = ts._repo(tmp_path, monkeypatch)
+    ts._table(
+        monkeypatch,
+        ("sabotage", ("wall_dep.py",), ts._reader(root, "sabotage")),
+        ("parity", ("other.py",), ts._reader(root, "parity")),
+    )
+    (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
+    ts._commit(root, "second wall")
+    assert ts._sign(root) == 0
+    ts._commit(root, "certificate")
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
+    ts._commit(root, "both moved")
+    ran = root.parent / "ran.log"
+
+    assert tip_stamps.refresh(root, walls=frozenset({"sabotage"})) == 0
+    out = capsys.readouterr().out
+    assert "still stale" in out and "parity" in out
+    assert ran.read_text(encoding="utf-8").splitlines() == ["sabotage"]
+    assert ts._stamps(root)["sabotage"]["state"] == "green"
+    ts._commit(root, "partial certificate")
+    assert tip_stamps.refresh(root) == 0
+    assert ran.read_text(encoding="utf-8").splitlines() == ["sabotage", "parity"]
+
+
+def test_unknown_wall_selector_and_per_wall_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(tip_stamps, "RUN_CAP", 2.0)
+    monkeypatch.setattr(tip_stamps, "WALL_CAPS", {"sabotage": 1.0})
+    assert tip_stamps.wall_cap("sabotage") == 1.0
+    assert tip_stamps.wall_cap("parity") == 2.0
+    monkeypatch.setattr(tip_stamps, "RUN_CAP", 0.5)
+    assert tip_stamps.wall_cap("sabotage") == 0.5
+
+    root = ts._repo(tmp_path, monkeypatch)
+    assert tip_stamps.main(["--refresh", "--wall", "nope"], root=root) == 2
+    assert "unknown wall" in capsys.readouterr().err
+
+    ts._table(
+        monkeypatch,
+        ("sabotage", ("wall_dep.py",), ts._reader(root, "sabotage", sleep=1.2)),
+    )
+    assert ts._sign(root) == 0
+    ts._commit(root, "certificate")
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    ts._commit(root, "moved")
+    monkeypatch.setattr(tip_stamps, "RUN_CAP", 900.0)
+    monkeypatch.setattr(tip_stamps, "WALL_CAPS", {"sabotage": 0.2})
+    assert tip_stamps.refresh(root, walls=frozenset({"sabotage"})) == 2
+    assert "sabotage" in capsys.readouterr().err

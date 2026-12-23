@@ -12,11 +12,15 @@ beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), 'tdt-web-span-'));
 	process.env.TDT_TELEMETRY_DIR = dir;
 	delete process.env.TDT_TELEMETRY;
+	delete process.env.TDT_LOCAL_TELEMETRY;
+	delete process.env.ENVIRONMENT;
 });
 
 afterEach(async () => {
 	delete process.env.TDT_TELEMETRY_DIR;
 	delete process.env.TDT_TELEMETRY;
+	delete process.env.TDT_LOCAL_TELEMETRY;
+	delete process.env.ENVIRONMENT;
 	if (dir) await rm(dir, { recursive: true, force: true });
 });
 
@@ -194,14 +198,72 @@ describe('SvelteKit web span (open-edition eval row)', () => {
 		expect(row.outcome).toBe('ok');
 	});
 
-	it('writes nothing when telemetry is off', async () => {
-		process.env.TDT_TELEMETRY = 'false';
+	const spanWritten = async () =>
+		readFile(join(dir, 'web_spans.jsonl'), 'utf8').then(
+			() => true,
+			() => false
+		);
+
+	const requestOnce = async () => {
 		const resolve = async () => new Response('ok', { status: 200 });
 		await handle({
 			event: event() as unknown as Parameters<typeof handle>[0]['event'],
 			resolve: resolve as unknown as Parameters<typeof handle>[0]['resolve']
 		});
-		await expect(readFile(join(dir, 'web_spans.jsonl'), 'utf8')).rejects.toThrow();
+	};
+
+	it('writes nothing in production when the switch is unset', async () => {
+		process.env.ENVIRONMENT = 'production';
+		await requestOnce();
+		expect(await spanWritten()).toBe(false);
+	});
+
+	it.each([undefined, 'development', 'test'])(
+		'writes spans by default when ENVIRONMENT is %s',
+		async (environment) => {
+			if (environment !== undefined) process.env.ENVIRONMENT = environment;
+			await requestOnce();
+			expect(await spanWritten()).toBe(true);
+		}
+	);
+
+	it('writes spans in production when TDT_LOCAL_TELEMETRY opts in', async () => {
+		process.env.ENVIRONMENT = 'production';
+		process.env.TDT_LOCAL_TELEMETRY = 'true';
+		await requestOnce();
+		expect(await spanWritten()).toBe(true);
+	});
+
+	it('lets TDT_LOCAL_TELEMETRY win over the legacy TDT_TELEMETRY', async () => {
+		process.env.ENVIRONMENT = 'production';
+		process.env.TDT_LOCAL_TELEMETRY = 'false';
+		process.env.TDT_TELEMETRY = 'true';
+		await requestOnce();
+		expect(await spanWritten()).toBe(false);
+	});
+
+	const OFF_TOKENS = ['false', 'False', 'FALSE', '0', 'off', 'OFF', 'no', 'f', 'n'];
+	const ON_TOKENS = ['true', 'True', 'TRUE', '1', 'on', 'ON', 'yes', 't', 'y'];
+
+	it.each(
+		['TDT_LOCAL_TELEMETRY', 'TDT_TELEMETRY'].flatMap((name) =>
+			OFF_TOKENS.map((token) => [name, token] as const)
+		)
+	)('writes nothing when %s=%s turns telemetry off', async (name, token) => {
+		process.env[name] = token;
+		await requestOnce();
+		expect(await spanWritten()).toBe(false);
+	});
+
+	it.each(
+		['TDT_LOCAL_TELEMETRY', 'TDT_TELEMETRY'].flatMap((name) =>
+			ON_TOKENS.map((token) => [name, token] as const)
+		)
+	)('writes spans when %s=%s opts in under production', async (name, token) => {
+		process.env.ENVIRONMENT = 'production';
+		process.env[name] = token;
+		await requestOnce();
+		expect(await spanWritten()).toBe(true);
 	});
 });
 

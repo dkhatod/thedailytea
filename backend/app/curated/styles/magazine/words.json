@@ -1,5 +1,5 @@
 {
- "schema_version": "13",
+ "schema_version": "14",
  "name": "magazine",
  "version": "3",
  "labels": {
@@ -926,6 +926,10 @@
   },
   "board.no_box": {
    "says": "The board stands in no measured box ({w_px} × {h_px} px), so it cannot price its air.",
+   "control": "Layout"
+  },
+  "shape.unplaced": {
+   "says": "{item} is not placed by the shape: {why}.",
    "control": "Layout"
   },
   "signal.breadth": {

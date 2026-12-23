@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.worker import _Job, _run_compose
+from tests.compose_failures import CURATED_EXHIBIT_REASON, expected_job_error
 
 
 async def test_real_oversized_exhibit_fails_job_and_rolls_back(
@@ -45,11 +46,7 @@ async def test_real_oversized_exhibit_fails_job_and_rolls_back(
     session.rollback.assert_awaited_once()
     session.commit.assert_not_awaited()
     assert finish.await_args is not None
-    assert finish.await_args.kwargs["error"] == "curated-failed"
-    assert finish.await_args.kwargs["result"] == {
-        "reason": {
-            "kind": "composer",
-            "code": "curated-failed",
-            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
-        }
-    }
+    error = finish.await_args.kwargs["error"]
+    reason = finish.await_args.kwargs["result"]["reason"]
+    assert error == expected_job_error("curated-failed", reason=reason)
+    assert reason == CURATED_EXHIBIT_REASON

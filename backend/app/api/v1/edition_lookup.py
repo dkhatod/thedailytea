@@ -16,10 +16,10 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.api.errors import PROBLEM_JSON
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.http_caching import etag_body
+from app.platform.errors import PROBLEM_JSON
 from app.schemas.edition_lookup import EditionLookupResponse
 from app.schemas.edition_summary import EditionSummary
 from app.services.edition_lookup import edition_by_number

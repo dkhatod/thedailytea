@@ -129,7 +129,7 @@ entry = "scripts/impact.py"
 command = "make impact"
 timeout = 20
 invoker = "the lane asking the inverse question before it deletes something: `make impact FILE=<path>` prints fan-in, fan-out and the tests an import closure reaches. `scripts/test_value.py` and the impact review cite it; no recipe ran it until `lane/impact-identity` added the target"
-valid = { args = ["FILE=harness/bin/tdt_test_visibility/impact_numbers.py"], expect = "text" }
+valid = { args = ["FILE=tools/test_visibility/impact_numbers.py"], expect = "text" }
 invalid = { args = ["FILE=backend/app/curated"], expect = "refuses" }
 
 [[instrument]]
@@ -625,8 +625,9 @@ a temp tree can plant; the unit tests in `scripts/tests/test_land_check.py` own 
 glob = "scripts/prepush.py"
 why = """the local prepush gate (`make prepush`): it composes the landing floor and the local
 diff/docs checks (`scripts/land_check.py`, `git diff --check`, `scripts/check_examples.py`) and
-returns their worst exit, so its answer is the stages' own codes, not a probe a temp tree can
-plant; the wiring and refusal tests in `scripts/tests/test_prepush.py` own it."""
+returns 0 green, 1 red or 2 NOT MEASURED with red outranking NOT MEASURED, so its answer is the
+stages' codes, not a probe a temp tree can plant; the wiring and refusal tests in
+`scripts/tests/test_prepush.py` own it."""
 
 [[excluded]]
 glob = "scripts/land_train.py"

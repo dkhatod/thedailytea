@@ -141,7 +141,7 @@ def test_async_engine_driver_is_psycopg() -> None:
 def test_sync_engine_uses_the_direct_url_by_default() -> None:
     """§13: migrations bypass the pooler so advisory locks work."""
     settings = make_settings(
-        database_url="postgresql://u:p@pooler.example.com:6543/d",
+        database_url="postgresql://u:p@pooler.example.com:6543/dailytea",
         database_direct_url=DIRECT_URL,
     )
     engine = create_sync_engine_from_settings(settings)

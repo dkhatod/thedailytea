@@ -24,23 +24,26 @@ TAIL_BYTES = 200_000
 ASSERTION_SHOWN = 4
 # why: a giant repr must not bury the counts line · tests_reds
 ASSERTION_WIDTH = 180
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 E_LINE = re.compile(r"^\s*E\s+(?P<body>.+?)\s*$")
 EXC_LINE = re.compile(r"^\s*[A-Za-z_][\w.]*(?:Error|Exception)\s*:\s*(?P<body>.+?)\s*$")
 
 
-def assertion_lines(text: str, limit: int = ASSERTION_SHOWN) -> list[str]:
-    """Bounded pytest assertion/exception excerpts from the failure blocks' `E` lines."""
+def assertion_lines(
+    text: str, limit: int = ASSERTION_SHOWN, width: int = ASSERTION_WIDTH
+) -> list[str]:
+    """Bounded pytest assertion/exception excerpts from the failure blocks."""
     found: list[str] = []
     for raw in text.splitlines():
-        line = raw.strip()
+        line = ANSI.sub("", raw).strip()
         body = ""
         for pattern in (E_LINE, EXC_LINE):
             match = pattern.match(line)
             if match:
-                body = str(match.group("body")).strip()
+                body = str(match.groupdict().get("body") or match.group(0)).strip()
                 break
-        if body and body[:ASSERTION_WIDTH] not in found:
-            found.append(body[:ASSERTION_WIDTH])
+        if body and body[:width] not in found:
+            found.append(body[:width])
         if len(found) >= limit:
             break
     return found

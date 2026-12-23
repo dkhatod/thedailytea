@@ -130,7 +130,7 @@ async def test_an_invalid_city_is_refused_and_not_kept(
     )
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "invalid_config"
-    assert r.json()["errors"] == [{"field": "city", "code": "pattern"}]
+    assert r.json()["errors"] == [{"field": "city", "code": "pattern", "pointer": "/config/city"}]
     assert await _listed(api) == []
 
 

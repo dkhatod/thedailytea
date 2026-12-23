@@ -58,7 +58,7 @@ async def _enqueue(
 async def _jobs(session: AsyncSession, user_id: uuid.UUID) -> list[dict]:
     result = await session.execute(
         text(
-            "SELECT id, kind, state, dedupe_key, locked_by, attempts, last_error, result"
+            "SELECT id, kind, state, dedupe_key, locked_by, attempts, error, result"
             " FROM jobs WHERE user_id = :u ORDER BY id"
         ),
         {"u": user_id},
@@ -283,7 +283,7 @@ async def test_claim_dead_letters_exhausted_jobs_and_runs_next(session: AsyncSes
     assert claim is not None and claim.id == eligible
     rows = {row["id"]: row for row in await _jobs(session, user)}
     assert rows[exhausted]["state"] == "dead"
-    assert rows[exhausted]["last_error"] == "attempts_exhausted"
+    assert rows[exhausted]["error"]["code"] == "attempts_exhausted"
     assert rows[eligible]["state"] == "running"
 
 
@@ -397,7 +397,7 @@ async def test_finish_failure_records_an_error_code(session: AsyncSession) -> No
 
     row = (await _jobs(session, user))[0]
     assert row["state"] == "failed"
-    assert row["last_error"] == "compose_failed"
+    assert row["error"]["code"] == "compose_failed"
 
 
 async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(

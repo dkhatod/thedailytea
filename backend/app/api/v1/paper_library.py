@@ -1,15 +1,14 @@
 """Paper settings v5 routes (ADR-0126): one Library page, one source link, Memory.
 
-The routes stay thin: the service owns the paper scope and the repository owns
-the SQL. Each mutation commits here; the service never does. Another reader's
-paper or source is a 404, never a 403.
+The routes stay thin: the service owns the paper scope and the repository owns the SQL;
+each mutation commits here, and another reader's paper or source is a 404.
 """
 
 from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin, require_user
@@ -23,6 +22,7 @@ from app.api.v1.source_shapes import (
     PaperSourceOut,
 )
 from app.core.auth.service import AuthenticatedUser
+from app.services.paper_errors import InvalidSourceLinkError
 from app.services.paper_library import (
     change_source,
     forget,
@@ -140,7 +140,7 @@ async def put_paper_source(
             **changes,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise InvalidSourceLinkError() from exc
     await session.commit()
     return PaperSourceOut(
         source_id=link.source_id,

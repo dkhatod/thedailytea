@@ -109,16 +109,16 @@ def docs_examples(root: Path, run: Runner = proc.run) -> tuple[int, str]:
         return NOT_MEASURED, (
             f"NOT MEASURED: check_examples --no-run {why} (exit {ran.code}, {seconds:.1f} s)"
         )
+    if ran.code not in (0, 3):
+        first = _bounded(out, 1)
+        why = first[0][:160] if first else "no output"
+        return RED, f"check_examples --no-run: exit {ran.code} — {why} ({seconds:.1f} s)"
     matches = UNRUNNABLE.findall(out)
     if not matches:
         return NOT_MEASURED, (
             f"NOT MEASURED: check_examples printed no unrunnable count (exit {ran.code},"
             f" {seconds:.1f} s)"
         )
-    if ran.code not in (0, 3):
-        first = _bounded(out, 1)
-        why = first[0][:160] if first else "no output"
-        return RED, f"check_examples --no-run: exit {ran.code} — {why} ({seconds:.1f} s)"
     count = int(matches[-1])
     if count:
         rows = [line.strip() for line in out.splitlines() if UNRUNNABLE.search(line)][:3]

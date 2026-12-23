@@ -93,6 +93,7 @@ def _render_key(
         or ctx.focal is not None
         or ctx.entry_scope is not None
         or ctx.cell_scope is not None
+        or ctx.coverage is not None
         or ctx.board_preset is not None
         or not isinstance(ctx.values, Mapping)
         or box is not None
