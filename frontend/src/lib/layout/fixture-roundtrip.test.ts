@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FIXTURE_DETAILS } from '../../../tests/fake-api.mjs';
+import { CURATED_DETAIL, FIXTURE_DETAILS } from '../../../tests/fake-api.mjs';
 import { FIXTURES } from '../server/fixtures';
 import { toEdition } from './adapt';
+import { frameForWidth, frameSelectionFrom } from './frames';
 import type { Edition, ItemDisplay } from './types';
 
 /**
@@ -125,5 +126,12 @@ describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
 		expect(
 			toEdition(detail, { paperName: edition.paperName, timezone: edition.timezone })
 		).toEqual(asCarried(edition));
+	});
+
+	it('declares a valid frame selection on the curated stand-in edition', () => {
+		const selection = frameSelectionFrom(CURATED_DETAIL.frozen_layout);
+		expect(selection).not.toBeNull();
+		expect(frameForWidth(selection, 1440)?.frameId).toBe('a4');
+		expect(frameForWidth(selection, 390)?.frameId).toBe('phone');
 	});
 });
