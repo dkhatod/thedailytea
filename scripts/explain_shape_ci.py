@@ -25,6 +25,12 @@ CI_STEP_RULES: tuple[StepRule, ...] = (
         "provisions, mints and drops the scratch database and cookie the fuzz step needs",
     ),
     StepRule(r"scripts/vulture_ratchet\.py", "ci-vulture-triage", "the dead-code ratchet"),
+    StepRule(
+        r"\buv run vulture\b.*--min-confidence 100",
+        "verify-static",
+        "whole-tree vulture @100, static job",
+    ),
+    StepRule(r"harness/bin/harness\.py scrub", "verify-docs", "whole-tree PII scrub, static job"),
     StepRule(r"\bzizmor@", "ci-zizmor", "the workflow linter"),
     StepRule(r"docker compose --profile migrate", "ci-docker-boot", "explicit migrate step"),
     StepRule(r"docker compose --profile app up", "ci-docker-boot", "the stack the smoke grades"),
