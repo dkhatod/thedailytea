@@ -181,8 +181,11 @@ def record(
         raise ValueError(f"unknown verify-changed mode {mode!r}; expected one of {MODES}")
     repo = Path(root) if root is not None else Path.cwd()
     nodeids = list(selection.tests) if mode != _FALLBACK_MODE else []
-    reasons = [selection.rule or "imports"] * len(nodeids)
-    changed = sorted({*selection.changed, *selection.removed})
+    reason_by_test = dict(getattr(selection, "reasons", ()) or ())
+    reasons = [reason_by_test.get(nodeid, selection.rule or "imports") for nodeid in nodeids]
+    evaluation = getattr(selection, "obligation_eval", None)
+    matched = [path for match in getattr(evaluation, "selected", ()) for path in match.matched]
+    changed = sorted({*selection.changed, *selection.removed, *matched})
     base_sha = _rev(repo, selection.base) or selection.base or None
     head_sha = _rev(repo, "HEAD")
     created = datetime.now(UTC).replace(tzinfo=None)

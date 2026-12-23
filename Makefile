@@ -397,7 +397,7 @@ verify-static-changed:
 .PHONY: verify-changed
 verify-changed:
 	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
-	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
