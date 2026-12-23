@@ -92,7 +92,8 @@ def current(stamp: Mapping[str, str], paths: tuple[str, ...], root: Path = ROOT)
 
     The digest alone was blind to a hand-edited `sha`; the second read asks `git ls-tree` at the
     stamp's own `sha`, and the sha must be an ancestor of `HEAD` so an object only a local
-    clone holds (a dangling pre-rebase commit) cannot keep the certificate.
+    clone holds (a dangling pre-rebase commit) cannot keep the certificate. A verified-date-only
+    edit in a Markdown input keeps the certificate current; any other byte change still stales it.
     """
     import tip_digest
 
