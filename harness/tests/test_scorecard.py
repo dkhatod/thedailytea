@@ -89,6 +89,29 @@ def test_no_receipts_says_not_measured_and_names_the_path(tmp_path: Path) -> Non
     assert scorecard.exit_code(page) == 2, "a page with a NOT MEASURED fact exits 2"
 
 
+def test_display_keeps_a_path_under_home_out_of_a_committed_page(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    outside = tmp_path / "shared" / ".cache" / facts.RECEIPTS_NAME
+    assert facts.display(outside, root=tmp_path / "tree") == f"~/{outside.relative_to(tmp_path)}"
+    cell = facts.guarded_runs([_receipt()], outside, root=tmp_path / "tree")
+    assert cell.source == f"~/{outside.relative_to(tmp_path)}", cell.source
+    inside = tmp_path / "tree" / "harness" / "page.md"
+    assert facts.display(inside, root=tmp_path / "tree") == "harness/page.md"
+    elsewhere = tmp_path.parent / "elsewhere" / "file.txt"
+    assert facts.display(elsewhere) == str(elsewhere)
+
+
+def test_an_absent_receipts_path_under_home_prints_the_tilde_form(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / "runs" / facts.RECEIPTS_NAME
+    cell = facts.guarded_runs([], path)
+    assert cell.why == f"no {facts.RECEIPTS_NAME} at ~/runs/{facts.RECEIPTS_NAME}", cell.why
+
+
 def test_the_reads_dir_is_the_existing_seam_not_a_hardcoded_path(
     tmp_path: Path, monkeypatch
 ) -> None:

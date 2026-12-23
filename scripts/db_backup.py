@@ -1,36 +1,39 @@
 """Local PostgreSQL backup, verify and restore-drill guardrails (Stage 2 B5).
 
-`pg_dump -Fc` writes a private local dump; a JSON manifest binds it to the code
-SHA, dump SHA-256, database identity (never a password), table count, retention
-expiry and a one-way SECRETS_KEY fingerprint. Verify checks those without
-touching a database; restore drills only into a disposable local scratch
-database whose name starts with `tdt_restore_` and refuses a wrong key before
-running `pg_restore`. Tool stderr is never echoed, so neither secrets nor
-restored row content can reach logs.
+`pg_dump -Fc` writes a private local dump beside a snapshot of the pinned base
+fonts, licence texts and generated font CSS; a JSON manifest binds the dump,
+asset files, code SHA, database identity (never a password), table count,
+retention expiry and a one-way SECRETS_KEY fingerprint. Verify checks those
+without touching a database; restore drills only into a disposable local
+scratch database whose name starts with `tdt_restore_`, refuses a wrong key
+before running `pg_restore`, and reopens the newest owned edition offline from
+its stored plan, wire and artifact manifest. Tool stderr is never echoed, so
+neither secrets nor restored row content can reach logs.
 
 Run from the repository root:
 
     uv run python scripts/db_backup.py backup
     uv run python scripts/db_backup.py verify --manifest <path>
     uv run python scripts/db_backup.py restore --manifest <path> --scratch-database <name>
+    uv run python scripts/db_backup.py restore --manifest <path> --scratch-database <name> \
+        --assets-to <empty-dir>
     uv run python scripts/db_backup.py check-reset --confirm-database <name>
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import hmac
 import json
 import os
 import re
 import shutil
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (ROOT, ROOT / "backend"):
@@ -53,46 +56,75 @@ from app.db_targets import (  # noqa: E402
     require_restore_scratch_target,
     validate_reset_target,
 )
+from scripts.backup.assets import (  # noqa: E402
+    asset_dir_path,
+    materialize_assets,
+    snapshot_assets,
+    verify_assets_on_disk,
+)
+from scripts.backup.edition import EditionReopen, load_edition_offline  # noqa: E402
+from scripts.backup.manifest import (  # noqa: E402
+    CHECKSUM_RE,
+    KEY_FINGERPRINT_MESSAGE,
+    MANIFEST_FORMAT,
+    MANIFEST_VERSION,
+    AssetChecksumMismatch,
+    AssetMissing,
+    BackupAsset,
+    BackupDisabled,
+    BackupManifest,
+    BackupRefused,
+    ChecksumMismatch,
+    CodeShaMismatch,
+    EditionReopenFailed,
+    ManifestInvalid,
+    RestoreFailed,
+    ToolFailed,
+    WrongSecretsKey,
+    file_sha256,
+    secrets_key_fingerprint,
+)
+
+__all__ = (
+    "CHECKSUM_RE",
+    "KEY_FINGERPRINT_MESSAGE",
+    "MANIFEST_FORMAT",
+    "MANIFEST_VERSION",
+    "REPO_ROOT",
+    "TIMEOUT_SECONDS",
+    "AssetChecksumMismatch",
+    "AssetMissing",
+    "BackupAsset",
+    "BackupDisabled",
+    "BackupManifest",
+    "BackupRefused",
+    "BackupResult",
+    "ChecksumMismatch",
+    "CodeShaMismatch",
+    "CodeState",
+    "EditionReopen",
+    "EditionReopenFailed",
+    "ManifestInvalid",
+    "RestoreFailed",
+    "RestoreReadback",
+    "RestoreResult",
+    "ToolFailed",
+    "ToolResult",
+    "ToolRunner",
+    "WrongSecretsKey",
+    "backup_database",
+    "code_state",
+    "file_sha256",
+    "main",
+    "read_restored_database",
+    "restore_drill",
+    "secrets_key_fingerprint",
+    "verify_backup",
+)
 
 REPO_ROOT = ROOT
-MANIFEST_VERSION = 1
-MANIFEST_FORMAT = "pg_dump_custom"
-KEY_FINGERPRINT_MESSAGE = b"thedailytea.backup.secrets-key-fingerprint.v1"
 TIMEOUT_SECONDS = 300
-CHECKSUM_RE = re.compile(r"^[0-9a-f]{64}$")
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
-
-
-class BackupRefused(RuntimeError):
-    """A backup, verification or restore drill was refused safely."""
-
-
-class BackupDisabled(BackupRefused):
-    """Local backup writing is switched off in settings."""
-
-
-class ManifestInvalid(BackupRefused):
-    """The manifest is missing, unreadable, malformed or names a bad file."""
-
-
-class ChecksumMismatch(BackupRefused):
-    """The dump bytes do not match the manifest checksum."""
-
-
-class WrongSecretsKey(BackupRefused):
-    """The current SECRETS_KEY does not match the one the backup was bound to."""
-
-
-class CodeShaMismatch(BackupRefused):
-    """The manifest was bound to a different code SHA."""
-
-
-class ToolFailed(BackupRefused):
-    """pg_dump or pg_restore failed; raw stderr is suppressed."""
-
-
-class RestoreFailed(BackupRefused):
-    """The restored scratch database did not match the manifest."""
 
 
 @dataclass(frozen=True)
@@ -112,96 +144,6 @@ class CodeState:
 
 
 @dataclass(frozen=True)
-class BackupManifest:
-    version: int
-    created_at: str
-    expires_at: str
-    retention_days: int
-    code_sha: str
-    code_dirty: bool
-    dump_file: str
-    dump_sha256: str
-    dump_bytes: int
-    table_count: int
-    secrets_key_fingerprint: str
-    database: DatabaseIdentity
-    format: str = MANIFEST_FORMAT
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "version": self.version,
-            "created_at": self.created_at,
-            "expires_at": self.expires_at,
-            "retention_days": self.retention_days,
-            "code_sha": self.code_sha,
-            "code_dirty": self.code_dirty,
-            "dump_file": self.dump_file,
-            "dump_sha256": self.dump_sha256,
-            "dump_bytes": self.dump_bytes,
-            "table_count": self.table_count,
-            "secrets_key_fingerprint": self.secrets_key_fingerprint,
-            "database": self.database.to_manifest(),
-            "format": self.format,
-        }
-
-    @classmethod
-    def from_dict(cls, raw: Any) -> BackupManifest:
-        if not isinstance(raw, dict):
-            raise ManifestInvalid("backup manifest must be a JSON object")
-        if raw.get("version") != MANIFEST_VERSION:
-            raise ManifestInvalid("backup manifest version is unsupported")
-        if raw.get("format") != MANIFEST_FORMAT:
-            raise ManifestInvalid("backup manifest format is unsupported")
-        strings = (
-            "created_at",
-            "expires_at",
-            "code_sha",
-            "dump_file",
-            "dump_sha256",
-            "secrets_key_fingerprint",
-        )
-        for field in strings:
-            value = raw.get(field)
-            if not isinstance(value, str) or not value.strip():
-                raise ManifestInvalid(f"backup manifest field {field} is missing")
-        integers = ("retention_days", "dump_bytes", "table_count")
-        for field in integers:
-            value = raw.get(field)
-            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-                raise ManifestInvalid(f"backup manifest field {field} is invalid")
-        if not isinstance(raw.get("code_dirty"), bool):
-            raise ManifestInvalid("backup manifest field code_dirty is invalid")
-        dump_file = str(raw["dump_file"])
-        if Path(dump_file).name != dump_file or dump_file in (".", ".."):
-            raise ManifestInvalid("backup manifest dump_file must be a plain file name")
-        if not CHECKSUM_RE.match(str(raw["dump_sha256"])):
-            raise ManifestInvalid("backup manifest dump_sha256 is not a SHA-256 hex digest")
-        if not CHECKSUM_RE.match(str(raw["secrets_key_fingerprint"])):
-            raise ManifestInvalid(
-                "backup manifest secrets_key_fingerprint is not a SHA-256 hex digest"
-            )
-        try:
-            database = DatabaseIdentity.from_manifest(raw.get("database"))
-        except ValueError as exc:
-            raise ManifestInvalid(str(exc)) from exc
-        return cls(
-            version=MANIFEST_VERSION,
-            created_at=str(raw["created_at"]),
-            expires_at=str(raw["expires_at"]),
-            retention_days=int(raw["retention_days"]),
-            code_sha=str(raw["code_sha"]),
-            code_dirty=bool(raw["code_dirty"]),
-            dump_file=dump_file,
-            dump_sha256=str(raw["dump_sha256"]),
-            dump_bytes=int(raw["dump_bytes"]),
-            table_count=int(raw["table_count"]),
-            secrets_key_fingerprint=str(raw["secrets_key_fingerprint"]),
-            database=database,
-            format=MANIFEST_FORMAT,
-        )
-
-
-@dataclass(frozen=True)
 class BackupResult:
     manifest_path: Path
     dump_path: Path
@@ -212,6 +154,7 @@ class BackupResult:
 class RestoreReadback:
     table_count: int
     secrets_checked: int
+    edition: EditionReopen | None = None
 
 
 @dataclass(frozen=True)
@@ -220,6 +163,9 @@ class RestoreResult:
     destination: DatabaseIdentity
     dump_path: Path
     readback: RestoreReadback
+    elapsed_seconds: float = 0.0
+    assets_verified: int = 0
+    restored_assets: Path | None = None
 
 
 Readback = Callable[[str, BackupManifest, Settings], RestoreReadback]
@@ -241,20 +187,6 @@ def _invoke(runner: ToolRunner, argv: list[str], env: dict[str, str]) -> ToolRes
         return runner(argv, env)
     except OSError as exc:
         raise ToolFailed(f"{tool} could not run") from exc
-
-
-def secrets_key_fingerprint(secrets_key: str) -> str:
-    return hmac.new(
-        secrets_key.encode("utf-8"), KEY_FINGERPRINT_MESSAGE, hashlib.sha256
-    ).hexdigest()
-
-
-def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _git(repo_root: Path, arguments: Sequence[str]) -> tuple[int, str]:
@@ -349,6 +281,7 @@ def backup_database(
     code_dirty: bool | None = None,
     table_count: int | None = None,
     runner: ToolRunner | None = None,
+    repo_root: Path = REPO_ROOT,
 ) -> BackupResult:
     if not settings.db_backup_enabled:
         raise BackupDisabled("backups are disabled; set DB_BACKUP_ENABLED=true")
@@ -370,6 +303,7 @@ def backup_database(
     )
     dump_path = directory / f"{stem}.dump"
     manifest_path = directory / f"{stem}.manifest.json"
+    asset_dir = f"{stem}.assets"
     env = _connection_env(url)
     tool = settings.db_backup_pg_dump
     argv = [tool, "--format=custom", "--no-password", "--file", str(dump_path)]
@@ -383,25 +317,41 @@ def backup_database(
             dump_path.unlink()
         raise ToolFailed(f"{Path(tool).name} produced no dump file")
     dump_path.chmod(0o600)
-    tables = table_count if table_count is not None else _user_table_count(url)
-    manifest = BackupManifest(
-        version=MANIFEST_VERSION,
-        created_at=_iso(created),
-        expires_at=_iso(expires),
-        retention_days=int(settings.db_backup_retention_days),
-        code_sha=code_sha,
-        code_dirty=bool(code_dirty),
-        dump_file=dump_path.name,
-        dump_sha256=file_sha256(dump_path),
-        dump_bytes=dump_path.stat().st_size,
-        table_count=int(tables),
-        secrets_key_fingerprint=secrets_key_fingerprint(settings.secrets_key.get_secret_value()),
-        database=identity,
-    )
-    manifest_path.write_text(
-        json.dumps(manifest.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
-    manifest_path.chmod(0o600)
+    try:
+        assets = snapshot_assets(repo_root, directory, asset_dir)
+    except Exception:
+        if dump_path.exists():
+            dump_path.unlink()
+        raise
+    try:
+        tables = table_count if table_count is not None else _user_table_count(url)
+        manifest = BackupManifest(
+            version=MANIFEST_VERSION,
+            created_at=_iso(created),
+            expires_at=_iso(expires),
+            retention_days=int(settings.db_backup_retention_days),
+            code_sha=code_sha,
+            code_dirty=bool(code_dirty),
+            dump_file=dump_path.name,
+            dump_sha256=file_sha256(dump_path),
+            dump_bytes=dump_path.stat().st_size,
+            table_count=int(tables),
+            secrets_key_fingerprint=secrets_key_fingerprint(
+                settings.secrets_key.get_secret_value()
+            ),
+            database=identity,
+            asset_dir=asset_dir,
+            assets=assets,
+        )
+        manifest_path.write_text(
+            json.dumps(manifest.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        manifest_path.chmod(0o600)
+    except Exception:
+        if dump_path.exists():
+            dump_path.unlink()
+        shutil.rmtree(directory / asset_dir, ignore_errors=True)
+        raise
     if settings.db_backup_verify_after_dump:
         verify_backup(manifest_path, settings, expected_code_sha=code_sha, runner=runner)
     return BackupResult(manifest_path=manifest_path, dump_path=dump_path, manifest=manifest)
@@ -433,6 +383,9 @@ def verify_backup(
         raise ChecksumMismatch("backup dump size does not match its manifest")
     if file_sha256(dump_path) != manifest.dump_sha256:
         raise ChecksumMismatch("backup dump checksum does not match its manifest")
+    verify_assets_on_disk(
+        asset_dir_path(path.parent, manifest) if manifest.assets else None, manifest
+    )
     current_fingerprint = secrets_key_fingerprint(settings.secrets_key.get_secret_value())
     if not hmac.compare_digest(current_fingerprint, manifest.secrets_key_fingerprint):
         raise WrongSecretsKey("SECRETS_KEY does not match this backup")
@@ -452,7 +405,11 @@ def verify_backup(
 
 
 def read_restored_database(
-    scratch_url: str, manifest: BackupManifest, settings: Settings
+    scratch_url: str,
+    manifest: BackupManifest,
+    settings: Settings,
+    *,
+    assets_root: Path | None = None,
 ) -> RestoreReadback:
     try:
         engine = create_engine(to_sync_url(scratch_url), connect_args={"connect_timeout": 10})
@@ -496,7 +453,13 @@ def read_restored_database(
                                 "restored source secrets do not decrypt with this SECRETS_KEY"
                             ) from exc
                         secrets_checked += 1
-                return RestoreReadback(table_count=tables, secrets_checked=secrets_checked)
+                assets = verify_assets_on_disk(assets_root if manifest.assets else None, manifest)
+                edition = load_edition_offline(connection, assets=assets)
+                return RestoreReadback(
+                    table_count=tables,
+                    secrets_checked=secrets_checked,
+                    edition=edition,
+                )
         finally:
             engine.dispose()
     except SQLAlchemyError as exc:
@@ -511,6 +474,7 @@ def restore_drill(
     expected_code_sha: str | None = None,
     runner: ToolRunner | None = None,
     readback: Readback | None = None,
+    asset_target: Path | None = None,
 ) -> RestoreResult:
     _path, preview = _read_manifest(manifest_path)
     destination = require_restore_scratch_target(
@@ -524,7 +488,17 @@ def restore_drill(
         expected_code_sha=expected_code_sha,
         runner=runner,
     )
-    dump_path = Path(manifest_path).parent / manifest.dump_file
+    backup_root = Path(manifest_path).parent
+    restored_assets: Path | None = None
+    if asset_target is not None:
+        materialize_assets(backup_root, manifest, asset_target)
+        assets_root: Path | None = asset_target
+        restored_assets = asset_target
+    elif manifest.assets:
+        assets_root = asset_dir_path(backup_root, manifest)
+    else:
+        assets_root = None
+    dump_path = backup_root / manifest.dump_file
     env = _connection_env(scratch_url)
     tool = settings.db_backup_pg_restore
     argv = [
@@ -538,11 +512,15 @@ def restore_drill(
         destination.database,
         str(dump_path),
     ]
+    started = time.perf_counter()
     result = _invoke(runner or _default_runner, argv, env)
     if result.returncode != 0:
         raise ToolFailed(f"{Path(tool).name} failed with exit code {result.returncode}")
-    reader = readback if readback is not None else read_restored_database
-    restored = reader(scratch_url, manifest, settings)
+    if readback is not None:
+        restored = readback(scratch_url, manifest, settings)
+    else:
+        restored = read_restored_database(scratch_url, manifest, settings, assets_root=assets_root)
+    elapsed_seconds = round(time.perf_counter() - started, 6)
     if restored.table_count != manifest.table_count:
         raise RestoreFailed(
             f"restored table count {restored.table_count} != manifest count {manifest.table_count}"
@@ -552,6 +530,9 @@ def restore_drill(
         destination=destination,
         dump_path=dump_path,
         readback=restored,
+        elapsed_seconds=elapsed_seconds,
+        assets_verified=len(manifest.assets),
+        restored_assets=restored_assets,
     )
 
 
@@ -574,6 +555,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     restore.add_argument("--manifest", type=Path, required=True)
     restore.add_argument("--scratch-database", required=True)
+    restore.add_argument("--assets-to", type=Path, default=None)
     check_reset = sub.add_parser(
         "check-reset",
         help="validate and preflight a development reset target without changing data",
@@ -634,11 +616,29 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
             )
             return 0
         scratch_url = _scratch_url(current, args.scratch_database)
-        restored = restore_drill(args.manifest, current, scratch_url=scratch_url)
+        restored = restore_drill(
+            args.manifest,
+            current,
+            scratch_url=scratch_url,
+            asset_target=args.assets_to,
+        )
+        edition = restored.readback.edition
+        reopened = (
+            "editions=0"
+            if edition is None
+            else (
+                f"editions=1 frames={edition.frames} pages={edition.pages}"
+                f" primitives={edition.primitives} wire_bytes={edition.wire_bytes}"
+                f" projection_bytes={edition.projection_bytes}"
+                f" fonts_checked={edition.fonts_checked}"
+            )
+        )
         print(
             f"restored: {args.manifest} into scratch {restored.destination.database}"
             f" tables={restored.readback.table_count}"
             f" secrets_checked={restored.readback.secrets_checked}"
+            f" assets={restored.assets_verified} {reopened}"
+            f" elapsed_ms={round(restored.elapsed_seconds * 1000)}"
         )
         return 0
     except (BackupRefused, TargetRefused) as exc:

@@ -162,11 +162,23 @@ no network.
   every UPDATE; `item_versions`, `edition_cuts` and `qualifications` permit
   only the documented null-pointer transition while every other column is
   identical.
-- `artifact_manifest`: deterministic JSON envelope stored with each edition
-  (manifest version, composition/renderer/plan identity, snapshot hashes,
-  frame plan/wire digests, font and native-face digests, reference-only picture
-  assets). It carries no credentials, signed URLs or secrets. Durable CAS and
-  exact frozen-artifact format remain pending owner design (B3/B6 directions).
+- `artifact_manifest`: strict frozen-edition v1 envelope stored with each edition:
+  an RFC 8785 JCS `manifest_digest`, OCI-shaped descriptors for plan and gzip
+  wire parts, pinned shipped font, CSS and licence descriptors checked against
+  `frontend/static/fonts/curated/shipped-assets-pins.json`, embedded native-face
+  digests, reference-only picture locators (no userinfo, credential or signed
+  query; origin plus locator hash only), compact `inclusions` provenance anchors
+  and the publication-time `retention` promise (`smart_clean` default; the
+  `permanent` variant requires pinned descriptors and fails closed without a
+  pinned-byte store). Publish fails closed on missing or changed shipped bytes,
+  part mismatch or invalid manifest and writes no edition row. Owned reopen
+  failures are typed 503 (`edition_manifest_invalid`,
+  `edition_artifact_unavailable`, `edition_renderer_unavailable`); foreign
+  editions stay 404. `GET /v1/editions/{id}/verify` reports verified/failed/legacy
+  counts and failure classes with safe ids, and `GET /v1/editions/{id}/provenance`
+  derives links from exact inclusion ids, marking missing links unknown. Legacy
+  pre-cutover manifests draw stored rows but verify as unverified; no manifest
+  member carries credentials, signed URLs, item bodies or secrets.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API
