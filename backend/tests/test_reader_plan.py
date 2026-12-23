@@ -250,14 +250,29 @@ def test_the_committed_reader_fixture_matches_the_projection() -> None:
     )
 
 
-def test_the_plan_docs_name_the_contract_schema_version() -> None:
-    """The product docs state the contract's current plan schema version."""
+def test_the_committed_reader_fixture_carries_no_judge_fields() -> None:
+    """The real projected full and slice fixture dropped every judge field."""
+    document = json.loads(READER_FIXTURE.read_text())
+    for plan in (document["full"], *document["pages"]):
+        assert not (set(plan) & set(reader_plan.DROPPED_PLAN_FIELDS))
+        for page in plan["pages"]:
+            assert not (set(page) & set(reader_plan.DROPPED_PAGE_FIELDS))
+            for primitive in page["primitives"]:
+                assert not (set(primitive) & set(reader_plan.DROPPED_PRIMITIVE_FIELDS))
+
+
+def test_only_the_composition_doc_states_the_plan_schema_version() -> None:
+    """The plan schema version has one docs owner; other pages link to it."""
     from app.curated.contracts.common import SCHEMA_VERSION
 
-    for doc in ("docs/product.md", "docs/terminology.md", "docs/composition-engine.md"):
+    owner = (ROOT / "docs/composition-engine.md").read_text()
+    assert re.search(rf"schema_version`?\s*(?:is\s+)?`?{re.escape(SCHEMA_VERSION)}\b", owner), (
+        f"docs/composition-engine.md does not state schema_version {SCHEMA_VERSION}"
+    )
+    for doc in ("docs/product.md", "docs/terminology.md", "docs/extension-seams.md"):
         text = (ROOT / doc).read_text()
-        assert re.search(rf"schema_version`?\s*(?:is\s+)?`?{re.escape(SCHEMA_VERSION)}\b", text), (
-            f"{doc} does not state schema_version {SCHEMA_VERSION}"
+        assert not re.search(r"schema_version`?\s*(?:is\s+)?`?\d+\b", text), (
+            f"{doc} duplicates the plan schema version owned by docs/composition-engine.md"
         )
 
 
