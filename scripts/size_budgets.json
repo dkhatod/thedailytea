@@ -467,7 +467,7 @@
   "backend/app/schemas/jobs.py": 45,
   "backend/app/schemas/notebook_prefs.py": 33,
   "backend/app/schemas/notes.py": 126,
-  "backend/app/schemas/page_plans.py": 63,
+  "backend/app/schemas/page_plans.py": 61,
   "backend/app/schemas/reader.py": 40,
   "backend/app/schemas/reads.py": 43,
   "backend/app/schemas/weather_prefs.py": 62,

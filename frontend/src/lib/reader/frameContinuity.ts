@@ -1,7 +1,7 @@
-import type { Page, PagePlan } from "../curated/page-plan";
+import type { ReaderPage, ReaderPagePlan } from "../curated/page-plan";
 
 /** Only a page naming exactly one story is a safe anchor. */
-function stories(page: Page): Set<string> {
+function stories(page: ReaderPage): Set<string> {
   return new Set([
     ...(page.blocks ?? []).map((block) => block.item_id),
     ...page.primitives
@@ -12,9 +12,9 @@ function stories(page: Page): Set<string> {
 
 /** Return the sole destination page for the current story, or refuse the switch. */
 export function mapFramePage(
-  current: PagePlan,
+  current: ReaderPagePlan,
   index: number,
-  next: PagePlan,
+  next: ReaderPagePlan,
 ): number | null {
   const page = current.pages[index];
   if (!page) return null;

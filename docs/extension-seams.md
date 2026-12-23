@@ -1,6 +1,6 @@
 ---
-governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
-verified: 2026-12-22
+governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/ backend/app/services/reader_plan.py frontend/src/lib/curated/page-plan.ts
+verified: 2026-12-23
 ---
 
 # Extension seams
@@ -23,6 +23,17 @@ Derived values carry their version: `item_versions` has `canonical_url_version` 
 | Summarizer | Name-only interface | Cache per item version/provider; fall back to first-sentence extraction. |
 | Sharing | Feature module + revocable token route | Pin an item version; no workspace exposure. |
 | Models folder | `MODELS_DIR`, instance-level like plugins | Suggestions/downloads stay operator-controlled. |
+| Reader extensions | Frozen edition + `services/reader_plan.py` projection; the reader draws `ReaderPagePlan` in `frontend/src/lib/curated/page-plan.ts`, while judge types `PagePlan`/`Page`/`Primitive` stay server-side | A versioned content-anchor projection and owner-scoped overlay/capability descriptors reference the frozen artifact without changing edition, manifest or wire bytes. Unknown or unsupported overlays degrade to the static reader. No DB/table change in this slice; see [the boundary](#reader-extension-boundary). |
+
+## Reader extension boundary
+
+The frozen edition is the base layer: manifest v1 (`ROLES = {"plan", "wire"}`), the stored `PagePlan`, publish-time wire bytes and per-coding ETags are immutable. Reader extensions attach to that artifact and never rewrite it.
+
+- **Versioned contracts.** The plan carries `schema_version` (currently 14); editions carry `plan_schema_version` and `renderer_version`. A content-anchor projection, overlay descriptor and capability descriptor each carry their own schema and algorithm version; the base reader ignores versions it does not know.
+- **Content anchors (planned).** A deterministic anchor derived from frozen plan data and item versions, independent of frame, page slice and DOM presentation, plus per-frame presentation locators projected from the stored plan. The anchor projection is a pure read and cannot change wire bytes, ETags or manifest digests.
+- **Overlays and capabilities (planned).** An owner-scoped overlay descriptor names an anchor id, the edition manifest digest and a selector fallback. A capability descriptor names its version, digest-pinned assets, permissions and static/print/reduced-motion fallback; an interactive enhancer mounts only in an opaque-origin sandbox. Unknown, absent or unverified overlays and capabilities degrade to the static base.
+- **No storage in this slice.** No table, migration, manifest schema or wire schema changes here. A persistent overlay layer later needs its own retention registry entry, owner-scoped queries (foreign resources are 404), erase ordering and a publication digest review.
+- **Design source.** [Reader experience extensibility](../harness-local/agent-workflow/reports/reading-experience-extensibility-1.md).
 
 ## Deliberately not reserved
 

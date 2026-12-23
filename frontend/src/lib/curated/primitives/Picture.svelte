@@ -7,14 +7,14 @@
 	 * comes from the plan's scale fact, its feather and its local scrim from the form's marks, and
 	 * it carries no frame. A labelled plate says who took it, once.
 	 */
-	import type { Palette, Primitive } from '../page-plan';
+	import type { Palette, ReaderPrimitive } from '../page-plan';
 	import { pictureMode } from '../picture-mode';
 	import { pictureSrc } from '../picture-src';
 	import { watchImage } from '../picture-watch';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 		eager?: boolean;
 	}

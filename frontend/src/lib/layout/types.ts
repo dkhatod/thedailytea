@@ -1,4 +1,4 @@
-import type { PagePlan } from "../curated/page-plan";
+import type { ReaderPagePlan } from "../curated/page-plan";
 import type { FrameSelection } from "./frames";
 
 /**
@@ -434,7 +434,7 @@ export interface Edition {
    * `null`/absent: the edition draws from its placements, as it always has. One field
    * decides which page source the reader draws, and it is read once.
    */
-  pagePlan?: PagePlan | null;
+  pagePlan?: ReaderPagePlan | null;
   /**
    * Where the reader fetches that plan, when the server kept it out of the payload (ADR-0089 §7).
    * The plan is 1.36 MB; a real edition names a url and the reader reads it after it mounts.
