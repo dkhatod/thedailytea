@@ -1609,7 +1609,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 694,
+      "lines": 667,
       "callers": {
         "make": [
           "impact",
@@ -1630,7 +1630,9 @@
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -1667,7 +1669,7 @@
     "impact_frontend": {
       "role": "library",
       "owner": "lake",
-      "lines": 233,
+      "lines": 266,
       "callers": {
         "make": [],
         "scripts": [
@@ -1676,7 +1678,9 @@
         "tests": [
           "scripts/tests/test_impact_frontend.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -4557,7 +4561,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 628,
+      "lines": 643,
       "callers": {
         "make": [
           "verify-changed"
