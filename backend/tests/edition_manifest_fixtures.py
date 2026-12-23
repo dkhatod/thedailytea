@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import shutil
 import uuid
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +24,7 @@ from app.services.artifact_contract import (
 )
 from app.services.artifact_manifest import build_artifact_manifest, font_records
 from app.services.compose import ComposeService
-from app.services.reader_plan import wire_artifacts
+from app.services.reader_plan import PlanWire, wire_artifacts
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -130,6 +133,8 @@ async def insert_synthetic_edition(
     paper_id: uuid.UUID,
     plan: dict[str, Any],
     frame_id: str = "a4",
+    extra_plans: Mapping[str, dict[str, Any]] | None = None,
+    mutate_wires: Callable[[dict[str, dict[int, PlanWire]]], None] | None = None,
     number: int = 99,
     renderer_version: str = RENDERER_VERSION,
     plan_schema_version: int = PLAN_SCHEMA_VERSION,
@@ -139,15 +144,19 @@ async def insert_synthetic_edition(
     edition_id: uuid.UUID | None = None,
 ) -> tuple[uuid.UUID, dict[str, Any]]:
     edition_id = edition_id or uuid.uuid4()
-    wires = wire_artifacts(plan)
+    plans = {frame_id: plan, **(extra_plans or {})}
+    wires = {key: wire_artifacts(value) for key, value in plans.items()}
+    if mutate_wires is not None:
+        mutate_wires(wires)
     wire_rows = [
         {
-            "frame_id": frame_id,
+            "frame_id": row_frame,
             "page_n": page_n,
             "gzip": artifact.gzip,
             "etag": artifact.etag,
         }
-        for page_n, artifact in wires.items()
+        for row_frame, frame_wires in wires.items()
+        for page_n, artifact in frame_wires.items()
     ]
     manifest = build_artifact_manifest(
         edition={
@@ -164,7 +173,7 @@ async def insert_synthetic_edition(
         composition_version=composition_version,
         plan_schema_version=plan_schema_version,
         renderer_version=renderer_version,
-        page_plans={frame_id: plan},
+        page_plans=plans,
         wire_artifacts=wire_rows,
         fonts=font_records(load_style()),
         retention_mode=retention_mode,
@@ -191,13 +200,14 @@ async def insert_synthetic_edition(
             "m": json.dumps(manifest),
         },
     )
-    await session.execute(
-        text(
-            "INSERT INTO edition_page_plans (edition_id, frame_id, user_id, page_plan)"
-            " VALUES (:e, :f, :u, CAST(:plan AS jsonb))"
-        ),
-        {"e": edition_id, "f": frame_id, "u": user_id, "plan": json.dumps(plan)},
-    )
+    for plan_frame, stored_plan in plans.items():
+        await session.execute(
+            text(
+                "INSERT INTO edition_page_plans (edition_id, frame_id, user_id, page_plan)"
+                " VALUES (:e, :f, :u, CAST(:plan AS jsonb))"
+            ),
+            {"e": edition_id, "f": plan_frame, "u": user_id, "plan": json.dumps(stored_plan)},
+        )
     for row in wire_rows:
         await session.execute(
             text(
@@ -207,7 +217,7 @@ async def insert_synthetic_edition(
             ),
             {
                 "e": edition_id,
-                "f": frame_id,
+                "f": row["frame_id"],
                 "u": user_id,
                 "p": row["page_n"],
                 "g": row["gzip"],
@@ -303,3 +313,184 @@ async def clone_edition(
     )
     await session.commit()
     return edition_id, manifest
+
+
+def hand_plans(
+    edition_id: uuid.UUID,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    plans: dict[str, dict[str, Any]] = {}
+    expected: dict[str, dict[str, Any]] = {}
+    for frame in ("a4", "phone"):
+        pages = []
+        projected_pages = []
+        reading_order = []
+        for page_n in (1, 2, 3):
+            primitive = {
+                "type": "text",
+                "role": "body",
+                "x_px": 10,
+                "y_px": 20,
+                "w_px": 100,
+                "h_px": 30,
+                "lines": [{"text": f"{frame} continuation page {page_n}"}],
+                "block_index": 7,
+                "line_index": 2,
+            }
+            pages.append(
+                {
+                    "n": page_n,
+                    "role": "lead" if page_n == 1 else "continuation",
+                    "section": "read",
+                    "stock": "body",
+                    "palette": "paper",
+                    "primitives": [primitive],
+                    "blocks": [],
+                    "refs": [],
+                    "desk": "hidden-desk-field",
+                    "fit": {"hidden": True},
+                }
+            )
+            projected_pages.append(
+                {
+                    "n": page_n,
+                    "role": "lead" if page_n == 1 else "continuation",
+                    "section": "read",
+                    "stock": "body",
+                    "palette": "paper",
+                    "primitives": [
+                        {
+                            key: value
+                            for key, value in primitive.items()
+                            if key not in ("block_index", "line_index")
+                        }
+                    ],
+                    "blocks": [],
+                    "refs": [],
+                }
+            )
+            reading_order.extend(
+                [
+                    {"index": 2 * (page_n - 1), "page_n": page_n},
+                    {"index": 2 * (page_n - 1) + 1, "page_n": page_n},
+                ]
+            )
+        plans[frame] = {
+            "schema_version": "14",
+            "edition_id": str(edition_id),
+            "frame_id": frame,
+            "palette": "paper",
+            "print_palette": "paper",
+            "pages": pages,
+            "reading_order": reading_order,
+            "provenance": {"hidden": True},
+            "ledger": [],
+            "badness": 0,
+        }
+        expected[frame] = {
+            "schema_version": "14",
+            "edition_id": str(edition_id),
+            "frame_id": frame,
+            "palette": "paper",
+            "print_palette": "paper",
+            "pages": projected_pages,
+            "reading_order": reading_order,
+            "page_count": 3,
+        }
+    return plans, expected
+
+
+def expected_plan_slice(full: dict[str, Any], page: int | None) -> dict[str, Any]:
+    if page is None:
+        return full
+    reading_order = full["reading_order"]
+    pages = full["pages"]
+    return {
+        **{key: value for key, value in full.items() if key not in ("pages", "reading_order")},
+        "reading_order": [row for row in reading_order if row["page_n"] == page],
+        "pages": [row for row in pages if row["n"] == page],
+    }
+
+
+async def raw_get(
+    client: httpx.AsyncClient,
+    path: str,
+    *,
+    params: dict[str, str | int] | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, str], bytes]:
+    async with client.stream("GET", path, params=params, headers=headers) as response:
+        body = b"".join([chunk async for chunk in response.aiter_raw()])
+        return response.status_code, dict(response.headers), body
+
+
+async def capture_plan_representations(
+    client: httpx.AsyncClient,
+    edition_id: uuid.UUID,
+    expected: dict[str, dict[str, Any]],
+) -> dict[tuple[str, int | None, str, str], dict[str, Any]]:
+    captured: dict[tuple[str, int | None, str, str], dict[str, Any]] = {}
+    for frame in ("a4", "phone"):
+        for page in (None, 1, 2):
+            document = expected_plan_slice(expected[frame], page)
+            canonical = json.dumps(
+                document, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode()
+            envelope = {
+                "edition_id": str(edition_id),
+                "frame_id": frame,
+                "schema_version": "14",
+                "page_plan": document,
+            }
+            for kind in ("wire", "plan"):
+                for encoding in ("gzip", "identity"):
+                    if kind == "wire":
+                        params: dict[str, str | int] = {"frame": frame, "encoding": encoding}
+                        if page is not None:
+                            params["page"] = page
+                        path = f"/v1/editions/{edition_id}/plan/wire"
+                        headers = {"accept-encoding": "identity"}
+                    else:
+                        params = {"frame": frame}
+                        if page is not None:
+                            params["page"] = page
+                        path = f"/v1/editions/{edition_id}/plan"
+                        headers = {"accept-encoding": encoding}
+                    status, response_headers, body = await raw_get(
+                        client, path, params=params, headers=headers
+                    )
+                    assert status == 200, body[:200]
+                    assert response_headers["etag"].startswith('"')
+                    if kind == "wire":
+                        assert response_headers["x-plan-encoding"] == encoding
+                        assert response_headers.get("content-encoding") is None
+                    elif encoding == "gzip":
+                        assert response_headers["content-encoding"] == "gzip"
+                    else:
+                        assert response_headers.get("content-encoding") is None
+                    if kind == "wire" and encoding == "identity":
+                        assert body == canonical
+                    if kind == "plan" and encoding == "identity":
+                        assert json.loads(body) == envelope
+                    key = (frame, page, kind, encoding)
+                    captured[key] = {
+                        "path": path,
+                        "params": params,
+                        "headers": headers,
+                        "body": body,
+                        "etag": response_headers["etag"],
+                    }
+    for frame in ("a4", "phone"):
+        for page in (None, 1, 2):
+            wire_gzip = captured[(frame, page, "wire", "gzip")]
+            wire_identity = captured[(frame, page, "wire", "identity")]
+            plan_gzip = captured[(frame, page, "plan", "gzip")]
+            plan_identity = captured[(frame, page, "plan", "identity")]
+            assert gzip.decompress(wire_gzip["body"]) == wire_identity["body"]
+            assert gzip.decompress(plan_gzip["body"]) == plan_identity["body"]
+            assert wire_gzip["etag"] != wire_identity["etag"]
+            assert plan_gzip["etag"] != plan_identity["etag"]
+            assert json.loads(wire_identity["body"]) == expected_plan_slice(expected[frame], page)
+            assert json.loads(plan_identity["body"])["page_plan"] == expected_plan_slice(
+                expected[frame], page
+            )
+    return captured

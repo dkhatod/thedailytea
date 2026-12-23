@@ -38,6 +38,7 @@ from app.services.artifact_verify import (
     verify_wire_bytes,
 )
 from app.services.jcs import CanonicalizationError, jcs_bytes
+from app.services.reader_plan import wire_artifacts
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "edition_manifest"
@@ -136,6 +137,7 @@ def _inputs(tmp_path: Path) -> dict[str, Any]:
         },
     }
     reason = [{"kind": "limit", "code": "printed", "params": {"section": "read"}}]
+    full_wire = wire_artifacts(plan)[0]
     return {
         "assets": assets,
         "kwargs": {
@@ -158,8 +160,8 @@ def _inputs(tmp_path: Path) -> dict[str, Any]:
                 {
                     "frame_id": "a4",
                     "page_n": 0,
-                    "gzip": b"gzip-zero",
-                    "etag": '"' + hashlib.sha256(b"gzip-zero").hexdigest() + '"',
+                    "gzip": full_wire.gzip,
+                    "etag": full_wire.etag,
                 }
             ],
             "fonts": [font],
