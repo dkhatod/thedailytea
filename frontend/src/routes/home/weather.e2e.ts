@@ -67,12 +67,12 @@ test('account weather survives a new session and is isolated from another accoun
     }
     const firstPrefs = await (await first.request.get('http://localhost:4173/api/weather/prefs')).json();
     const save = await first.request.put('http://localhost:4173/api/weather/prefs', {
-      headers: { origin: 'http://localhost:4173', 'x-weather-token': firstPrefs.write_token }, data: { location: PARIS, unit: 'C' }
+      headers: { origin: 'http://localhost:4173', 'x-weather-token': firstPrefs.write_token }, data: { location: PARIS, unit: 'C', mode: 'manual' }
     });
     expect(save.status()).toBe(200);
     const restored = await second.request.get('http://localhost:4173/api/weather/prefs');
     const restoredPrefs = await restored.json();
-    expect(restoredPrefs).toMatchObject({ saved: true, preferences: { location: PARIS, unit: 'C' } });
+    expect(restoredPrefs).toMatchObject({ saved: true, preferences: { location: PARIS, unit: 'C', mode: 'manual' } });
     expect(restoredPrefs.write_token).not.toBe(firstPrefs.write_token);
     const restoredPage = await second.newPage();
     await restoredPage.route('https://api.open-meteo.com/**', route => route.fulfill({ json: {
@@ -81,12 +81,12 @@ test('account weather survives a new session and is isolated from another accoun
     await restoredPage.goto('http://localhost:4173/home');
     await expect(restoredPage.locator('summary.wxchip')).toContainText('21°C · Light rain');
     const isolated = await other.request.get('http://localhost:4173/api/weather/prefs');
-    expect(await isolated.json()).toMatchObject({ saved: false, preferences: { location: null, unit: 'F' } });
+    expect(await isolated.json()).toMatchObject({ saved: false, preferences: { location: null, unit: 'F', mode: 'manual' } });
     const clear = await second.request.put('http://localhost:4173/api/weather/prefs', {
-      headers: { origin: 'http://localhost:4173', 'x-weather-token': restoredPrefs.write_token }, data: { location: null, unit: 'C' }
+      headers: { origin: 'http://localhost:4173', 'x-weather-token': restoredPrefs.write_token }, data: { location: null, unit: 'C', mode: 'manual' }
     });
     expect(clear.status()).toBe(200);
-    expect(await (await first.request.get('http://localhost:4173/api/weather/prefs')).json()).toMatchObject({ saved: true, preferences: { location: null, unit: 'C' } });
+    expect(await (await first.request.get('http://localhost:4173/api/weather/prefs')).json()).toMatchObject({ saved: true, preferences: { location: null, unit: 'C', mode: 'manual' } });
   } finally {
     await Promise.all([first.close(), second.close(), other.close()]);
   }
