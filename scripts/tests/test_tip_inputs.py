@@ -1,20 +1,10 @@
 """What a wall reads: derived from the command it runs, united with the table, never substituted.
-
 `tip_audit.certs` compares a content digest of a wall's input set, so this module decides whether a
 red wall keeps a green stamp. A hand-written table is a second opinion about a command that nobody
 measures: `WALLS` named the two modules `parameter-proofs` runs, not `scripts/size_budgets.json`,
 which those modules *count*, so the file whose change moved the number did not move the stamp.
-
-The derivation fixes that where it was written. It is **not** a substitute for the table, and the
-tests below are the measurement that settles it: on the two walls it was not written against it
-loses five of the fifteen declared inputs, by two different mechanisms (a dispatch table a static
-import graph cannot follow, and a *directory* that `_narrow` deletes). So `wall_inputs` returns
-`declared | derived`, and forgetting an input is impossible while losing one is also impossible.
-
-Each falsifier here is written to **fail if the derivation improves**, not only if it regresses: a
-lane that teaches the graph to see `harness/bin/harness.py`'s dispatch, or `_narrow` to tell a
-fixture-set directory from a constant's half, will turn a red here into the signal that the union
-may be revisited. That is the honest direction for a tripwire to point.
+The tests measure where derivation and table differ; each falsifier fails if the
+derivation improves.
 """
 
 from __future__ import annotations
@@ -25,7 +15,6 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
-
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_inputs  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -40,7 +29,7 @@ DISPATCHED = (
     "scripts/explain_non_gates.py",
 )
 #: The two directories `scenarios` is judged by: the corpus, and the instruments it judges.
-JUDGED = ("harness/scenarios/", "harness/bin/tdt_test_visibility/")
+JUDGED = ("harness/scenarios/", "tools/test_visibility/")
 
 
 def _declared(name: str) -> tuple[str, ...]:
@@ -57,7 +46,6 @@ def _carried(one: str, tracked: frozenset[str]) -> bool:
 
 def test_the_budget_file_parameter_proofs_counts_is_one_of_its_inputs() -> None:
     """The bug the lane was opened for: a file the proof modules *count*, derived not tabulated.
-
     `parameter_inputs.py` reads `scripts/size_budgets.json` by path, so a change to a budget moves
     the number `parameter-proofs` prints -- and the declared table did not name it, which is how a
     red wall kept a green certificate.
@@ -77,6 +65,10 @@ def test_a_constant_directory_half_does_not_put_the_whole_tree_in_every_stamp() 
 def test_inputs_are_derived_from_the_command_and_its_import_closure(tmp_path: Path) -> None:
     """The mechanism, on a tree small enough to check by eye: recipe, script, import, data."""
     (tmp_path / "Makefile").write_text("wall:\n\tuv run python a.py\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "data/"]\nscan_roots = ["."]\n',
+        encoding="utf-8",
+    )
     (tmp_path / "a.py").write_text("import b\n\nprint(b.rows())\n", encoding="utf-8")
     (tmp_path / "b.py").write_text(
         "from pathlib import Path\n\nROOT = Path(__file__).parent\n"
@@ -94,7 +86,6 @@ def test_inputs_are_derived_from_the_command_and_its_import_closure(tmp_path: Pa
 
 def test_the_parity_wall_keeps_watching_the_modules_the_graph_cannot_see() -> None:
     """Falsifier one: an import graph answers "what does this import", and dispatch is not that.
-
     `harness/bin/harness.py` reaches `explain_*.py` through a table, so no import edge exists and
     the derivation returns none of them. The declared table knew. Replacement would stop watching
     three modules a census registry row lives in, so the union is what keeps this true.
@@ -109,7 +100,6 @@ def test_the_parity_wall_keeps_watching_the_modules_the_graph_cannot_see() -> No
 
 def test_the_corpus_wall_keeps_watching_the_directory_it_judges() -> None:
     """Falsifier two, a different mechanism: `scenarios` is judged by two *directories*.
-
     `_narrow` drops a directory that is a prefix of any file in the same set, so the derivation
     narrows the corpus to the files it happened to walk -- and a *new* case file then stops moving
     the stamp. That is the same bug this module exists to fix, one wall over.
@@ -124,7 +114,6 @@ def test_the_corpus_wall_keeps_watching_the_directory_it_judges() -> None:
 
 def test_replacement_is_refused_on_measurement_not_on_taste() -> None:
     """The rival design, kept as a test: it is more elegant and it loses five declared inputs.
-
     Substituting the derivation for the table leaves one owner (the command) and no table to
     drift. Against the four walls that costs 2 of `scenarios`' 2 declared inputs and 3 of
     `parity`'s 7 -- with no cheap fix, because `parity` needs a second closure over
@@ -145,7 +134,6 @@ def test_replacement_is_refused_on_measurement_not_on_taste() -> None:
 
 def test_a_certificate_never_names_a_path_the_commit_does_not_carry(tmp_path: Path) -> None:
     """`git ls-tree` cannot see an untracked path, so it would be a count that never moves.
-
     The derivation asks the *working tree* (`Path.is_file`) and in this repo it collects the
     gitignored `harness-local/corpus/` (0 tracked files) -- present in a coworktree, absent in a
     fresh checkout, so the guarantee is proven on a fixture of its own: an untracked directory
@@ -153,6 +141,10 @@ def test_a_certificate_never_names_a_path_the_commit_does_not_carry(tmp_path: Pa
     """
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "scripts/"]\nscan_roots = ["scripts"]\n',
+        encoding="utf-8",
+    )
     (root / "Makefile").write_text("wall:\n\tuv run python scripts/wall.py\n", encoding="utf-8")
     (root / "scripts" / "wall.py").write_text(
         "from pathlib import Path\n"

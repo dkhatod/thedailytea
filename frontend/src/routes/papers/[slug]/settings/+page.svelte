@@ -187,7 +187,7 @@ function undoForget() {
 
 <svelte:head><title>Paper settings · {data.paperName}</title></svelte:head>
 
-<div class="app">
+<div class="app" data-hydrated={enhanced ? 'true' : undefined}>
 	<aside class="rail" aria-label="Settings">
 		<div>
 			<a class="brand" href="/home">The Daily Tea</a>

@@ -79,10 +79,10 @@ CONCEPTS_MD = ROOT / "docs" / "concepts.md"
 CACHE = ROOT / ".cache" / "concepts.json"
 
 #: Where a Python definition counts as a concept. Test trees are consumers, never concepts.
-CONCEPT_ROOTS = ("backend/app/", "harness/bin/", "plugins/", "scripts/")
+CONCEPT_ROOTS = ("backend/app/", "harness/bin/", "plugins/", "scripts/", "tools/")
 
 #: The harness's canned-SQL package: its constants are fragments and its instances are specs.
-REPORT_SQL = "harness/bin/tdt_test_visibility/reports_sql/"
+REPORT_SQL = "tools/test_visibility/reports_sql/"
 
 DOTTED = re.compile(r"(?<![\w.])(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*")
 

@@ -260,7 +260,7 @@ def test_the_json_answer_carries_the_same_rows(
 
 
 def _harness_targets(makefile: Path) -> set[str]:
-    """Makefile targets whose recipe runs code under `scripts/` or `harness/`."""
+    """Makefile targets whose recipe runs code under `scripts/`, `harness/` or `tools/`."""
     targets: set[str] = set()
     current: str | None = None
     recipe: list[str] = []
@@ -269,7 +269,7 @@ def _harness_targets(makefile: Path) -> set[str]:
         nonlocal current, recipe
         if current is not None:
             text = " ".join(recipe)
-            if re.search(r"(?:scripts|harness)/[\w./-]+|python -m harness", text):
+            if re.search(r"(?:scripts|harness|tools)/[\w./-]+|python -m harness", text):
                 targets.add(current)
         current, recipe = None, []
 
@@ -304,7 +304,16 @@ def test_every_harness_target_is_a_tool_or_declared_not_a_tool() -> None:
     """A new harness verb cannot silently fall out of the discovery list (same lesson as
     parameters)."""
     targets = _harness_targets(SCRIPTS.parent / "Makefile")
-    assert {"tip-audit", "selftest", "search", "brief-check", "reachable"} <= targets
+    assert {
+        "tip-audit",
+        "selftest",
+        "search",
+        "brief-check",
+        "reachable",
+        "mttc",
+        "visibility-ingest",
+        "visibility-report",
+    } <= targets
     tools = _tool_targets()
     uncovered = sorted(
         target

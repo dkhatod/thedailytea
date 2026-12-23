@@ -19,13 +19,8 @@ from typing import TYPE_CHECKING
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.plan_wire import EditionPlanWireRepo
-from app.services.artifact_manifest import (
-    PLAN_SCHEMA_VERSION,
-    RENDERER_VERSION,
-    build_artifact_manifest,
-)
+from app.services.artifact_manifest import PLAN_SCHEMA_VERSION, RENDERER_VERSION
 from app.services.composer_record import check_binding
-from app.services.reader_plan import wire_artifacts
 
 if TYPE_CHECKING:
     from app.services.composed import Composed
@@ -43,26 +38,10 @@ async def write_edition(
     """
     check_binding(composed.composer_version, composed.composer_plan, composed.page_plans)
     plans = composed.page_plans or {}
-    wire_rows = [
-        {
-            "frame_id": frame_id,
-            "page_n": page_n,
-            "gzip": artifact.gzip,
-            "etag": artifact.etag,
-        }
-        for frame_id, plan in plans.items()
-        for page_n, artifact in wire_artifacts(plan).items()
-    ]
-    manifest = build_artifact_manifest(
-        style_snapshot=composed.frozen_layout,
-        source_snapshot=composed.frozen_sources,
-        composition_version=composed.composer_version,
-        plan_schema_version=PLAN_SCHEMA_VERSION,
-        renderer_version=RENDERER_VERSION,
-        page_plans=plans,
-        wire_artifacts=wire_rows,
-        fonts=composed.font_records,
-    )
+    wire_rows = list(composed.wire_rows)
+    manifest = composed.artifact_manifest
+    if manifest is None:
+        raise ValueError("artifact manifest must be built before publication")
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,

@@ -268,7 +268,7 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
         if cache is not None:
             plan = cache(ROOT, found.tests)
         else:
-            from tdt_test_visibility import run_cache
+            from tools.test_visibility import run_cache
 
             plan = run_cache.check(ROOT, found.tests)
     except Exception as exc:  # telemetry may never fail the gate
@@ -336,7 +336,7 @@ def _record_selection(found: Selection, kind: str, run_file: Path, pr: str) -> N
     """
     mode = "verify-changed:selected" if kind == SELECTED else "verify-changed:fallback"
     try:
-        from tdt_test_visibility import verify_selection
+        from tools.test_visibility import verify_selection
 
         run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT, pr=pr)
     except Exception as exc:  # telemetry may never fail the gate
@@ -365,7 +365,7 @@ def _record_shadow(base: str, pr: str) -> None:
     lake problem prints why and never reddens a green change.
     """
     try:
-        from tdt_test_visibility import verify_selection
+        from tools.test_visibility import verify_selection
 
         row = verify_selection.record_shadow(base, root=ROOT, pr=pr)
     except Exception as exc:  # telemetry may never fail the gate
@@ -385,7 +385,7 @@ def _run_rows(run_file: Path) -> dict[str, list[dict[str, object]]] | None:
     pytest's counts line. None means no observed run existed (a fake runner in a unit test, or the
     frontend target, which has no observer): the receipt then says `skips not measured`.
     """
-    from tdt_test_visibility import lake, verify_selection
+    from tools.test_visibility import lake, verify_selection
 
     run_id = verify_selection.run_id_from_pointer(run_file)
     if not run_id:

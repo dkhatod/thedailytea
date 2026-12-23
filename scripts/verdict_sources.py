@@ -29,7 +29,7 @@ from verdict_answer import (  # pyrefly: ignore[missing-import] - scripts/ is no
 
 #: The command each reader below consumed, so every fact it produced can name its source.
 STATIC_COMMAND = "uv run python scripts/static_delta.py --base {base}"
-LAKE_COMMAND = 'uv run python harness/bin/observe sql "SELECT ... FROM runs JOIN git_snapshots"'
+LAKE_COMMAND = 'uv run python tools/observe sql "SELECT ... FROM runs JOIN git_snapshots"'
 
 
 def sizes_argv(base: str, script: str = "scripts/check_sizes.py") -> tuple[str, ...]:
@@ -308,7 +308,7 @@ RUN_QUERY = (
 )
 COVER_QUERY = "SELECT DISTINCT run_id, file FROM test_results WHERE run_id IN ({rows})"
 #: Guarded runs that never went through `observe run` (`scripts/memguard.sh`'s receipts, folded
-#: by `tdt_test_visibility.lake_receipts`). Read for *what ran*, never for what passed: there is
+#: by `tools.test_visibility.lake_receipts`). Read for *what ran*, never for what passed: there is
 #: no `test_results` join here, and that absence is the contract, not an omission.
 RECEIPT_STAGE = "receipt"
 RECEIPT_QUERY = (

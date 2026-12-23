@@ -64,7 +64,7 @@ def _make_repo(tmp_path: Path) -> tuple[Path, str]:
     )
     unrelated = tmp_path / "backend" / "tests" / "test_unrelated.py"
     unrelated.write_text("def test_plain() -> None:\n    assert 1 + 1 == 2\n")
-    (tmp_path / "README.md").write_text("fixture\n")
+    (tmp_path / "pyproject.toml").write_text("[tool.tdt.seam_checks]\n")
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "base")
