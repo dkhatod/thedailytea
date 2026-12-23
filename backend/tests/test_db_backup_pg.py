@@ -203,6 +203,15 @@ def _seed_owned_edition(url: URL) -> str:
     font_name = "newsreader-400-opsz16.woff2"
     font_path = ROOT / "frontend" / "static" / "fonts" / "curated" / font_name
     manifest = build_artifact_manifest(
+        edition={
+            "id": str(edition_id),
+            "paper_id": str(uuid.uuid4()),
+            "number": 1,
+            "local_date": "2026-12-22",
+            "composed_at": "2026-12-22T12:00:00Z",
+            "trigger": "manual",
+            "scheduled_slot": None,
+        },
         style_snapshot={},
         source_snapshot={},
         composition_version="curated/13",

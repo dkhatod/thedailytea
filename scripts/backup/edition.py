@@ -9,7 +9,15 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from app.services import reader_plan
-from app.services.artifact_manifest import canonical_json, sha256_hex
+from app.services.artifact_contract import (
+    ManifestInvalid as ManifestContractInvalid,
+)
+from app.services.artifact_contract import (
+    json_digest,
+    sha256_digest,
+    validate_manifest,
+)
+from app.services.jcs import CanonicalizationError
 from scripts.backup.assets import assets_by_basename
 from scripts.backup.manifest import (
     CHECKSUM_RE,
@@ -31,41 +39,47 @@ class EditionReopen:
 
 
 def _manifest_frames(manifest: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    raw_frames = manifest.get("frames")
-    if not isinstance(raw_frames, list) or not raw_frames:
-        raise EditionReopenFailed("artifact manifest has no frames")
+    try:
+        validate_manifest(manifest)
+    except ManifestContractInvalid as error:
+        raise EditionReopenFailed("artifact manifest is invalid") from error
+    raw_parts = manifest.get("parts")
+    if not isinstance(raw_parts, list) or not raw_parts:
+        raise EditionReopenFailed("artifact manifest has no parts")
     frames: dict[str, dict[str, Any]] = {}
-    for row in raw_frames:
-        if not isinstance(row, Mapping):
-            raise EditionReopenFailed("artifact manifest frame entry is invalid")
-        frame_id = row.get("frame_id")
-        plan_sha = row.get("plan_sha256")
-        raw_wire = row.get("wire")
+    for part in raw_parts:
+        if not isinstance(part, Mapping) or part.get("role") != "plan":
+            continue
+        frame_id = part.get("frame")
+        digest = part.get("digest")
+        size = part.get("size")
         if not isinstance(frame_id, str) or not frame_id:
-            raise EditionReopenFailed("artifact manifest frame_id is invalid")
-        if frame_id in frames:
-            raise EditionReopenFailed("artifact manifest repeats a frame_id")
-        if not isinstance(plan_sha, str) or not CHECKSUM_RE.match(plan_sha):
-            raise EditionReopenFailed("artifact manifest plan_sha256 is invalid")
-        if not isinstance(raw_wire, list):
-            raise EditionReopenFailed("artifact manifest frame wire list is invalid")
-        wire_rows: dict[int, dict[str, Any]] = {}
-        for wire in raw_wire:
-            if not isinstance(wire, Mapping):
-                raise EditionReopenFailed("artifact manifest wire entry is invalid")
-            page_n = wire.get("page_n")
-            gzip_sha = wire.get("gzip_sha256")
-            etag = wire.get("etag")
-            if not isinstance(page_n, int) or isinstance(page_n, bool) or page_n < 0:
-                raise EditionReopenFailed("artifact manifest wire page_n is invalid")
-            if page_n in wire_rows:
-                raise EditionReopenFailed("artifact manifest repeats a wire page_n")
-            if not isinstance(gzip_sha, str) or not CHECKSUM_RE.match(gzip_sha):
-                raise EditionReopenFailed("artifact manifest wire gzip_sha256 is invalid")
-            if not isinstance(etag, str) or not etag:
-                raise EditionReopenFailed("artifact manifest wire etag is invalid")
-            wire_rows[page_n] = {"page_n": page_n, "gzip_sha256": gzip_sha, "etag": etag}
-        frames[frame_id] = {"plan_sha256": plan_sha, "wire": wire_rows}
+            raise EditionReopenFailed("artifact manifest frame is invalid")
+        if not isinstance(digest, str) or not digest.startswith("sha256:"):
+            raise EditionReopenFailed("artifact manifest plan digest is invalid")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise EditionReopenFailed("artifact manifest plan size is invalid")
+        frames[frame_id] = {"digest": digest, "size": size, "wire": {}}
+    if not frames:
+        raise EditionReopenFailed("artifact manifest has no plan parts")
+    for part in raw_parts:
+        if not isinstance(part, Mapping) or part.get("role") != "wire":
+            continue
+        frame_id = part.get("frame")
+        if not isinstance(frame_id, str) or frame_id not in frames:
+            raise EditionReopenFailed("artifact manifest wire has no plan frame")
+        page_n = part.get("page_n")
+        digest = part.get("digest")
+        size = part.get("size")
+        if not isinstance(page_n, int) or isinstance(page_n, bool) or page_n < 0:
+            raise EditionReopenFailed("artifact manifest wire page_n is invalid")
+        if not isinstance(digest, str) or not digest.startswith("sha256:"):
+            raise EditionReopenFailed("artifact manifest wire digest is invalid")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise EditionReopenFailed("artifact manifest wire size is invalid")
+        if page_n in frames[frame_id]["wire"]:
+            raise EditionReopenFailed("artifact manifest repeats a wire page_n")
+        frames[frame_id]["wire"][page_n] = {"digest": digest, "size": size}
     return frames
 
 
@@ -81,15 +95,23 @@ def _check_font_assets(manifest: Mapping[str, Any], assets: Mapping[str, BackupA
         if not isinstance(row, Mapping):
             raise EditionReopenFailed("artifact manifest font entry is invalid")
         file_name = row.get("file")
-        digest = row.get("sha256")
+        digest = row.get("digest")
+        size = row.get("size")
         if not isinstance(file_name, str) or not file_name:
             continue
-        if not isinstance(digest, str) or not CHECKSUM_RE.match(digest):
-            raise EditionReopenFailed("artifact manifest font sha256 is invalid")
+        if not isinstance(digest, str) or not digest.startswith("sha256:"):
+            raise EditionReopenFailed("artifact manifest font digest is invalid")
+        expected = digest.removeprefix("sha256:")
+        if not CHECKSUM_RE.match(expected):
+            raise EditionReopenFailed("artifact manifest font digest is invalid")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise EditionReopenFailed("artifact manifest font size is invalid")
         candidates = by_name.get(file_name, ())
         if not candidates:
             raise EditionReopenFailed(f"pinned font asset is missing: {file_name}")
-        if not any(candidate.sha256 == digest for candidate in candidates):
+        if not any(
+            candidate.sha256 == expected and candidate.bytes == size for candidate in candidates
+        ):
             raise EditionReopenFailed(f"pinned font asset checksum does not match: {file_name}")
         checked += 1
     return checked
@@ -112,7 +134,11 @@ def verify_edition_payload(
     for frame_id, plan in plans.items():
         if not isinstance(plan, Mapping):
             raise EditionReopenFailed(f"stored plan is invalid for frame {frame_id}")
-        if sha256_hex(canonical_json(plan)) != frames[frame_id]["plan_sha256"]:
+        try:
+            plan_digest, plan_size = json_digest(plan)
+        except CanonicalizationError as error:
+            raise EditionReopenFailed(f"stored plan is invalid for frame {frame_id}") from error
+        if plan_digest != frames[frame_id]["digest"] or plan_size != frames[frame_id]["size"]:
             raise EditionReopenFailed(f"stored plan digest does not match manifest for {frame_id}")
         projected = reader_plan.reader_plan(plan)
         pages = projected.get("pages", [])
@@ -136,9 +162,8 @@ def verify_edition_payload(
         manifest_wire = frames[frame_id]["wire"]
         built_rows = {
             page_n: {
-                "page_n": page_n,
-                "gzip_sha256": sha256_hex(wire.gzip),
-                "etag": wire.etag,
+                "digest": sha256_digest(wire.gzip),
+                "size": len(wire.gzip),
             }
             for page_n, wire in built.items()
         }

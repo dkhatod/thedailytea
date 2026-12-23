@@ -15,7 +15,8 @@ import pytest
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
 from app.db_targets import TargetRefused
 from app.services import reader_plan
-from app.services.artifact_manifest import build_artifact_manifest, sha256_hex
+from app.services.artifact_contract import compute_manifest_digest
+from app.services.artifact_manifest import build_artifact_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -421,9 +422,19 @@ def _edition_payload() -> tuple[
         {"frame_id": "a4", "page_n": page_n, "gzip": wire.gzip, "etag": wire.etag}
         for page_n, wire in sorted(built.items())
     ]
-    font_sha = sha256_hex(b"pinned-font-bytes")
     font_name = "newsreader-400-opsz16.woff2"
+    font_path = ROOT / "frontend" / "static" / "fonts" / "curated" / font_name
+    font_sha = file_sha256(font_path)
     manifest = build_artifact_manifest(
+        edition={
+            "id": "00000000-0000-0000-0000-000000000001",
+            "paper_id": "00000000-0000-0000-0000-000000000002",
+            "number": 1,
+            "local_date": "2026-12-22",
+            "composed_at": "2026-12-22T12:00:00Z",
+            "trigger": "manual",
+            "scheduled_slot": None,
+        },
         style_snapshot={},
         source_snapshot={},
         composition_version="curated/13",
@@ -446,7 +457,7 @@ def _edition_payload() -> tuple[
         f"frontend/static/fonts/curated/{font_name}": BackupAsset(
             path=f"frontend/static/fonts/curated/{font_name}",
             sha256=font_sha,
-            bytes=len(b"pinned-font-bytes"),
+            bytes=font_path.stat().st_size,
         )
     }
     return manifest, plan, wires, assets
@@ -481,7 +492,9 @@ def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_fo
         )
 
     altered_manifest = deepcopy(manifest)
-    altered_manifest["frames"][0]["plan_sha256"] = "0" * 64
+    plan_part = next(part for part in altered_manifest["parts"] if part["role"] == "plan")
+    plan_part["digest"] = "sha256:" + "0" * 64
+    altered_manifest["manifest_digest"] = compute_manifest_digest(altered_manifest)
     with pytest.raises(EditionReopenFailed):
         verify_edition_payload(
             manifest=altered_manifest, plans={"a4": plan}, wires=wires, assets=assets
