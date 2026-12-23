@@ -3293,7 +3293,7 @@
     "reap": {
       "role": "probe",
       "owner": "harness",
-      "lines": 460,
+      "lines": 462,
       "callers": {
         "make": [
           "reap"
