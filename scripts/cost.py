@@ -598,8 +598,9 @@ def estimate(
     )
     if not memory.is_file():
         text = (
-            f"{text}\nmemory lake: no lake at {memory}: nothing measured yet "
-            "(`scripts/mem_profile.py --globs '<globs>'` fills it, under scripts/memguard.sh)"
+            f"{text}\nlocal memory lake: no file at {memory}; committed baseline rows above "
+            "still price what they recorded (`scripts/mem_profile.py --globs '<globs>'` "
+            "fills the local lake under scripts/memguard.sh)"
         )
     return text, code, ""
 

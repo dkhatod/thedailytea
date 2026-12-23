@@ -539,3 +539,9 @@ def test_a_newer_local_row_wins_over_the_committed_baseline(tmp_path, capsys):
     assert code == 0
     line = row_line(text, CHEAP)
     assert "241" in line and "999" not in line
+
+
+def test_the_committed_baseline_parses_recorded_heavy_files():
+    rows = cost.memory_history(Path("/nonexistent-memory.jsonl"))
+    assert rows["backend/tests/test_picture_slice.py"].peak_mb > 0
+    assert rows["backend/tests/test_subject_mask_model.py"].peak_mb > 0
