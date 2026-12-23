@@ -518,7 +518,7 @@ def test_the_suite_cannot_skip_unmarked_when_a_fixture_body_needs_the_test_datab
     other = SimpleNamespace(
         outcome="skipped",
         skipped=True,
-        longrepr=("x", 1, "Skipped: the private corpus is not here"),
+        longrepr=("x", 1, "Skipped: an optional input is not here"),
     )
     db_urls.enforce_database_marker(unmarked, other)
     assert other.outcome == "skipped"
