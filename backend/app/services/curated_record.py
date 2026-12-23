@@ -19,6 +19,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.editor import GROUP_ORDER, RUNDOWN_GROUPS
+from app.curated.flow.printed import printed_order
 
 
 def stored_plans(plans: CuratedPlans) -> dict[str, dict[str, object]]:
@@ -134,13 +135,8 @@ def _sections(facts: Mapping[str, ItemFacts]) -> dict[str, str]:
 
 
 def _printed_items(plan: PagePlan) -> list[str]:
-    """The items a page plan prints, in document order, once each."""
-    printed: dict[str, None] = {}
-    for page in plan.pages:
-        for primitive in page.primitives:
-            if primitive.item_id is not None:
-                printed.setdefault(primitive.item_id, None)
-    return list(printed)
+    """The items the lead frame accepts as placements, in reading order, once each."""
+    return list(printed_order(plan.pages))
 
 
 def _stored_reason(reason: Any) -> dict[str, object]:

@@ -1,9 +1,4 @@
-"""One paper-wide authority for the ids a printed page really carries.
-
-Three emitters used to keep their own answer to "is this story printed?": desk filler,
-a cut's preview grid and the back page. They disagreed, and a story appeared twice or
-vanished from More. This module owns that answer and nothing else.
-"""
+"""One paper-wide authority for the ids a printed page really carries."""
 
 from __future__ import annotations
 
@@ -12,6 +7,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.curated.contracts.editorial import EditorialPlan
+
+from .placements import Placement as Placement
+from .placements import placements as placements
+from .placements import printed_order as printed_order
 
 
 @dataclass(frozen=True)
@@ -56,15 +55,4 @@ class PrintedIds:
     @classmethod
     def of_pages(cls, pages: Sequence[Any]) -> PrintedIds:
         """Ids the composed pages really carry; an index page is not an extra print."""
-        found: set[str] = set()
-        for page in pages:
-            found.update(getattr(page, "feats", ()))
-            found.update(getattr(page, "rids", ()))
-            for primitive in getattr(page, "primitives", ()):
-                group = getattr(primitive, "group_id", "") or ""
-                if group.startswith(("cover:", "contents:", "note:", "numbers:")):
-                    continue
-                item_id = getattr(primitive, "item_id", None)
-                if item_id:
-                    found.add(item_id)
-        return cls(frozenset(found))
+        return cls(frozenset(printed_order(pages)))

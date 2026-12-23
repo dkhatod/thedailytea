@@ -23,7 +23,7 @@ from app.curated.typeset import Cut
 
 from ..runtime import fanout
 from ..runtime import memo as memo_mod
-from . import budget, compose_batch, cut_trace
+from . import budget, compose_batch, cut_trace, placement_transfer
 from .accent import accent_parameters
 from .book_back import body_plan, close_and_furnish, with_ledger
 from .book_furniture import _cover_claim, _edition, _with_colophon
@@ -561,8 +561,8 @@ def _compose_at(
         }
     )
     composed = page_end.mark_cut_stories(composed, display, style)
-    composed = page_end.fill_last_page(
-        composed, display, style, facts, tables, type_scale=frame.type_scale, words=words
+    plan, display, composed = placement_transfer.filled(
+        plan, display, composed, style, facts, tables, frame, words
     )
     pages = list(composed.pages)
     if not plan.desks:
