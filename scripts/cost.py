@@ -60,6 +60,9 @@ answer -- and saying so is the answer.
 `--record` hands the resolved files to `scripts/mem_profile.py` -- one implementation of
 "measure one file under the guard and append a row", called, not forked. Its rows are
 per-file and sequential, without the caller's `-n`/`-k`, and it says so.
+
+Committed rows in `scripts/memory_baseline.jsonl` seed the memory history so a fresh
+worktree can price the recorded heavy tests; a newer row in `memory.jsonl` wins.
 """
 
 from __future__ import annotations
@@ -79,6 +82,7 @@ import peak as pk  # pyrefly: ignore[missing-import] - the memory half of this a
 
 REPO = Path(__file__).resolve().parents[1]
 MEMORY = REPO / ".cache" / "tdt-visibility" / "memory.jsonl"
+BASELINE = REPO / "scripts" / "memory_baseline.jsonl"
 LAKE = REPO / ".cache" / "tdt-visibility" / "visibility.duckdb"
 
 
@@ -314,28 +318,29 @@ def clarify(command: list[str], root: Path = REPO) -> Selection:
 # --- the two records --------------------------------------------------------------------
 
 
-def memory_history(path: Path) -> dict[str, Mem]:
-    """The newest memory-lake row per file, with the sample count and the row it came from.
+def memory_history(path: Path, baseline: Path | None = BASELINE) -> dict[str, Mem]:
+    """The newest memory row per file, with the sample count and the row it came from.
 
     `mem_profile.read_lake` answers the narrower "newest only" question; this reuses its
     `Row` so the schema has one home, and adds the count that stops a single sample reading
-    like a distribution.
+    like a distribution. Committed baseline rows are read first; a newer local lake row wins.
     """
     rows: dict[str, list[mp.Row]] = {}
-    if not path.is_file():
-        return {}
-    bad = 0
-    for line in path.read_text(errors="replace").splitlines():
-        if not line.strip():
+    for source in (baseline, path):
+        if source is None or not source.is_file():
             continue
-        try:
-            got = mp.Row(**json.loads(line))
-        except (ValueError, TypeError):
-            bad += 1
-            continue
-        rows.setdefault(got.file, []).append(got)
-    if bad:
-        print(f"cost: skipped {bad} malformed line(s) in {path}", file=sys.stderr)
+        bad = 0
+        for line in source.read_text(errors="replace").splitlines():
+            if not line.strip():
+                continue
+            try:
+                got = mp.Row(**json.loads(line))
+            except (ValueError, TypeError):
+                bad += 1
+                continue
+            rows.setdefault(got.file, []).append(got)
+        if bad:
+            print(f"cost: skipped {bad} malformed line(s) in {source}", file=sys.stderr)
     out: dict[str, Mem] = {}
     for name, samples in rows.items():
         newest = max(samples, key=lambda row: row.ts)  # ISO-8601: lexical order is chronological
@@ -567,6 +572,7 @@ def estimate(
     command: list[str],
     *,
     memory: Path = MEMORY,
+    baseline: Path | None = BASELINE,
     lake: Path = LAKE,
     root: Path = REPO,
     cap: int | None = None,
@@ -577,7 +583,7 @@ def estimate(
         return "", 2, f"cost: {selection.reason}"
     if not selection.files and not selection.missing:
         return "", 2, f"cost: nothing resolved from `{' '.join(command)}`: nothing measured"
-    history = memory_history(memory)
+    history = memory_history(memory, baseline)
     durations, lake_note = lake_history(lake)
     prices = price(selection.files, history, durations)
     prices += [Price(name, None, None, absent=True) for name in selection.missing]
@@ -592,8 +598,9 @@ def estimate(
     )
     if not memory.is_file():
         text = (
-            f"{text}\nmemory lake: no lake at {memory}: nothing measured yet "
-            "(`scripts/mem_profile.py --globs '<globs>'` fills it, under scripts/memguard.sh)"
+            f"{text}\nlocal memory lake: no file at {memory}; committed baseline rows above "
+            "still price what they recorded (`scripts/mem_profile.py --globs '<globs>'` "
+            "fills the local lake under scripts/memguard.sh)"
         )
     return text, code, ""
 
@@ -605,6 +612,9 @@ def main(argv: list[str] | None = None) -> int:
         epilog="exit 0 all known, 1 some unknown, 2 nothing known",
     )
     parser.add_argument("--memory", type=Path, default=MEMORY, help="the memory lake")
+    parser.add_argument(
+        "--baseline", type=Path, default=BASELINE, help="committed per-file peak baseline"
+    )
     parser.add_argument("--lake", type=Path, default=LAKE, help="the visibility lake")
     parser.add_argument("--record", action="store_true", help="measure the files, then answer")
     parser.add_argument(
@@ -647,7 +657,9 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
 
-    text, code, reason = estimate(args.command, memory=args.memory, lake=args.lake, cap=args.cap)
+    text, code, reason = estimate(
+        args.command, memory=args.memory, baseline=args.baseline, lake=args.lake, cap=args.cap
+    )
     if reason:
         print(reason, file=sys.stderr)
         return code
