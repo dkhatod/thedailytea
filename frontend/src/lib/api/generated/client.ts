@@ -778,6 +778,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Failed Paper Jobs */
+        get: operations["list_failed_paper_jobs_v1_jobs_failures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Job */
+        post: operations["cancel_job_v1_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/editions": {
         parameters: {
             query?: never;
@@ -820,40 +871,6 @@ export interface paths {
          *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
          */
         post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/jobs/failures": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Failed Paper Jobs */
-        get: operations["list_failed_paper_jobs_v1_jobs_failures_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Job */
-        get: operations["get_job_v1_jobs__job_id__get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2149,8 +2166,7 @@ export interface components {
             profile_id: string;
             /** Status */
             status: string;
-            /** Error */
-            error: string | null;
+            error: components["schemas"]["JobErrorResponse"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -2386,13 +2402,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        JobErrorResponse: {
+            [key: string]: unknown;
+        };
         /**
          * JobFailureReason
          * @description Why a job failed, in the shape every reason takes: `{kind, code, params}`.
-         *
-         *     `error` on the status is the code a caller can branch on (`curated_failed`,
-         *     `edition_page_limit`). This is the record behind it: the stage a curated paper failed
-         *     at and a short code for the error, never a sentence (AGENTS.md, structured reasons).
          */
         JobFailureReason: {
             /** Kind */
@@ -2408,9 +2423,7 @@ export interface components {
         JobStatusResponse: {
             /** Status */
             status: string;
-            /** Error */
-            error?: string | null;
-            reason?: components["schemas"]["JobFailureReason"] | null;
+            error?: components["schemas"]["JobErrorResponse"] | null;
         };
         /**
          * KeptMarkOut
@@ -5394,6 +5407,108 @@ export interface operations {
             };
         };
     };
+    list_failed_paper_jobs_v1_jobs_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                profile_id?: string | null;
+                unresolved?: boolean;
+                error_code?: "edition_page_limit" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPaperJobsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_job_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_editions_v1_profiles__profile_id__editions_get: {
         parameters: {
             query?: {
@@ -5483,75 +5598,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditionPreviewResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_failed_paper_jobs_v1_jobs_failures_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                profile_id?: string | null;
-                unresolved?: boolean;
-                error_code?: "edition_page_limit" | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FailedPaperJobsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_job_v1_jobs__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobStatusResponse"];
                 };
             };
             /** @description Validation Error */

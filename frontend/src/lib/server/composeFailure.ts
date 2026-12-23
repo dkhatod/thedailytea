@@ -21,15 +21,22 @@ interface Reader {
 	cookies: { get(name: string): string | undefined };
 }
 
+/** The typed `Job.error` the API returns: code, category, retryable, optional reason. */
+interface JobError {
+	code: string;
+	category: string;
+	retryable: boolean;
+	reason?: ComposeFailureReason | null;
+}
+
 interface FailedJob {
 	id: number;
-	error: string | null;
+	error: JobError | null;
 }
 
 interface JobStatus {
 	status: string;
-	error: string | null;
-	reason: ComposeFailureReason | null;
+	error: JobError | null;
 }
 
 const SESSION_COOKIE = 'tdt_session';
@@ -65,5 +72,6 @@ export async function loadComposeFailure(
 	// The list names the job and its code; the reason is on the status, which is also what a
 	// retry surface polls. One extra read, and only when a compose failed.
 	const status = await getJson<JobStatus>(reader, `/v1/jobs/${job.id}`);
-	return { error: job.error ?? status?.error ?? null, reason: status?.reason ?? null };
+	const error = job.error ?? status?.error ?? null;
+	return { error: error?.code ?? null, reason: error?.reason ?? null };
 }

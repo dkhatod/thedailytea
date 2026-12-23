@@ -69,7 +69,7 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
 
     status = await _generate(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status == {"status": "succeeded", "error": None}
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 1
@@ -167,7 +167,7 @@ async def test_without_plugins_the_worker_composes_from_the_pool(
     # Only a fetch could put this post in the pool: the next press must not run one.
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
     status = await _generate(api, database, web, paper, plugins=None)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status == {"status": "succeeded", "error": None}
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 2

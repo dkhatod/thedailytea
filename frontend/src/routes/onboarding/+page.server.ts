@@ -23,9 +23,15 @@ interface OnboardingCreated {
 	job_id: number;
 }
 
+interface JobError {
+	code: string;
+	category: string;
+	retryable: boolean;
+}
+
 interface JobStatus {
 	status: string;
-	error: string | null;
+	error: JobError | null;
 }
 
 interface EditionList {

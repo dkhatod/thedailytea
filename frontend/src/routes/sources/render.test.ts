@@ -72,7 +72,7 @@ describe('the sources overview', () => {
 	});
 
 	it('explains a page-limit failure and how to recover', () => {
-		const body = html(null, [], null, { status: 'failed', error: 'edition_page_limit' });
+		const body = html(null, [], null, { status: 'failed', error: { code: 'edition_page_limit', category: 'validation', retryable: false } });
 		expect(body).toContain('page limit');
 		expect(body).toContain('Reduce the number of stories');
 	});
