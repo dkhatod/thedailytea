@@ -161,7 +161,7 @@
   "backend/app/curated/critic/cover_reading.py": 108,
   "backend/app/curated/critic/fill.py": 344,
   "backend/app/curated/critic/form_reading.py": 67,
-  "backend/app/curated/critic/geometry.py": 254,
+  "backend/app/curated/critic/geometry.py": 253,
   "backend/app/curated/critic/grid.py": 264,
   "backend/app/curated/critic/piece.py": 262,
   "backend/app/curated/critic/printed_policy.py": 173,
