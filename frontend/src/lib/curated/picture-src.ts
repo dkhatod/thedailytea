@@ -23,7 +23,21 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
 	if (!owner) return raw;
 	const width = Math.max(1, Math.round((primitive.w_px ?? 0) * RETINA));
 	const item = encodeURIComponent(owner);
-	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}`;
+	const scale = primitive.picture_scale;
+	const derived =
+		scale?.px_source === 'enlarged' &&
+		scale.enlarged_transform &&
+		scale.artifact_digest
+			? `&transform=${encodeURIComponent(scale.enlarged_transform)}&artifact=${encodeURIComponent(scale.artifact_digest)}`
+			: '';
+	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${derived}`;
+}
+
+export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
+	const clip = primitive.clip;
+	if (!clip) return null;
+	if (clip.mask) return `data:image/png;base64,${clip.mask}`;
+	return cutoutSrc(primitive, mode);
 }
 
 /**

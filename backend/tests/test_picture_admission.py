@@ -122,7 +122,9 @@ def test_a_short_machine_defers_the_matte_and_leaves_it_owed(
     import app.services.picture_admission as admission
 
     monkeypatch.setattr(admission, "available_mb", lambda: 2_000.0)
-    monkeypatch.setattr(matte, "matte_of", lambda *_a, **_k: pytest.fail("must not run the model"))
+    monkeypatch.setattr(
+        matte, "attempt_of", lambda *_a, **_k: pytest.fail("must not run the model")
+    )
     url = "https://img.test/admission-lead.jpg"
     picture = _picture(url)
     passes = DecodePasses(owed_cutouts=True, matte=MatteBudget(max_per_row=4))
@@ -151,11 +153,11 @@ def test_enough_headroom_admits_the_matte(
     monkeypatch.setattr(admission, "available_mb", lambda: 32_000.0)
     seen: dict[str, Any] = {}
 
-    def fake_cut(row: Any, body: bytes, **kwargs: Any) -> None:
+    def fake_cut(row: Any, body: bytes, **kwargs: Any) -> matte.CutoutAttempt:
         seen["model"] = row.model
-        return None
+        return matte.CutoutAttempt(None, "no_subject")
 
-    monkeypatch.setattr(matte, "matte_of", fake_cut)
+    monkeypatch.setattr(matte, "attempt_of", fake_cut)
     url = "https://img.test/admitted-lead.jpg"
     picture = _picture(url)
     passes = DecodePasses(owed_cutouts=True, matte=MatteBudget(max_per_row=4))
@@ -173,11 +175,11 @@ def test_a_deferred_matte_waits_for_its_retry_clock(
     monkeypatch.setattr(admission, "available_mb", lambda: 2_000.0)
     calls: list[int] = []
 
-    def fake_cut(*_a: Any, **_k: Any) -> None:
+    def fake_cut(*_a: Any, **_k: Any) -> matte.CutoutAttempt:
         calls.append(1)
-        return None
+        return matte.CutoutAttempt(None, "no_subject")
 
-    monkeypatch.setattr(matte, "matte_of", fake_cut)
+    monkeypatch.setattr(matte, "attempt_of", fake_cut)
     url = "https://img.test/deferred-lead.jpg"
     picture = _picture(url)
     passes = DecodePasses(owed_cutouts=True, matte=MatteBudget(max_per_row=4))

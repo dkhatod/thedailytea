@@ -12,6 +12,8 @@ from dataclasses import replace
 
 from app.curated.contracts.common import Box
 from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_scale import with_enlargement
 from app.curated.contracts.style import Frame
 
 from .block_parts import Part
@@ -220,6 +222,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
                 common["x_px"], common["y_px"] = _pixel(fitted.x), _pixel(fitted.y)
                 common["w_px"], common["h_px"] = _pixel(fitted.w), _pixel(fitted.h)
                 scale = scale.model_copy(update={"fit": "whole", "reasons": (*scale.reasons, air)})
+            scale = with_enlargement(scale, of(part.picture))
         return Primitive(
             type="picture",
             role="picture",

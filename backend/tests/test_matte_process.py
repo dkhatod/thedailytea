@@ -142,7 +142,9 @@ def test_a_hung_child_is_killed_and_reaped(
 
 
 def test_a_child_that_cannot_cut_answers_none(row: matte.MatteRow) -> None:
-    """Failure travels the same answer as the in-process refusal: `None`, never a raise."""
+    """A child failure is reported as inference_failed, never as a model that saw no figure."""
+    outcome = matte.attempt_of(row, b"not a picture", timeout_s=30)
+    assert outcome.matte is None and outcome.why == "inference_failed"
     assert matte.matte_of(row, b"not a picture", timeout_s=30) is None
 
 
@@ -185,8 +187,12 @@ def test_a_child_under_its_memory_limit_succeeds(
 def test_a_missing_model_never_spawns_a_child(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(matte, "available", lambda _row: False)
     monkeypatch.setattr(
-        matte_process, "run", lambda *_a, **_k: pytest.fail("a missing model must not spawn")
+        matte_process,
+        "run_outcome",
+        lambda *_a, **_k: pytest.fail("a missing model must not spawn"),
     )
+    outcome = matte.attempt_of(matte.tools().rows[0], _png())
+    assert outcome.matte is None and outcome.why == "model_absent"
     assert matte.matte_of(matte.tools().rows[0], _png()) is None
 
 

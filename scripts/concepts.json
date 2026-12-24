@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1318,
-  "inline": 1732,
-  "total": 3050
+  "shared": 1312,
+  "inline": 1724,
+  "total": 3036
  },
  "concepts": [
   {
@@ -594,7 +594,7 @@
    "symbol": "measure",
    "area": "backend/core",
    "purpose": "The picture's measurements, or `None` for bytes that are not a picture Pillow reads.",
-   "consumers": 12,
+   "consumers": 11,
    "lines": 48
   },
   {
@@ -646,16 +646,6 @@
    "purpose": "The stored secrets; `{}` when none are stored.",
    "consumers": 7,
    "lines": 11
-  },
-  {
-   "name": "decode_rgb",
-   "kind": "function",
-   "path": "backend/app/core/image_decode.py",
-   "symbol": "decode_rgb",
-   "area": "backend/core",
-   "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
-   "consumers": 6,
-   "lines": 7
   },
   {
    "name": "encrypt_secrets",
@@ -736,6 +726,16 @@
    "purpose": "Hash the declared stable fields of a normalized payload.",
    "consumers": 5,
    "lines": 19
+  },
+  {
+   "name": "decode_rgb",
+   "kind": "function",
+   "path": "backend/app/core/image_decode.py",
+   "symbol": "decode_rgb",
+   "area": "backend/core",
+   "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
+   "consumers": 5,
+   "lines": 7
   },
   {
    "name": "should_insert_version",
@@ -1744,7 +1744,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 61,
+   "consumers": 62,
    "lines": 3
   },
   {
@@ -1925,17 +1925,7 @@
    "area": "backend/curated",
    "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
    "consumers": 24,
-   "lines": 170
-  },
-  {
-   "name": "PictureCapacity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureCapacity",
-   "area": "backend/curated",
-   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
-   "consumers": 23,
-   "lines": 90
+   "lines": 191
   },
   {
    "name": "Palette",
@@ -1946,6 +1936,16 @@
    "purpose": "The resolved colours of the edition.",
    "consumers": 22,
    "lines": 52
+  },
+  {
+   "name": "PictureCapacity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureCapacity",
+   "area": "backend/curated",
+   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
+   "consumers": 22,
+   "lines": 90
   },
   {
    "name": "Primitive",
@@ -1975,7 +1975,7 @@
    "area": "backend/curated",
    "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
    "consumers": 21,
-   "lines": 49
+   "lines": 51
   },
   {
    "name": "score",
@@ -2088,6 +2088,16 @@
    "lines": 31
   },
   {
+   "name": "PictureFacts",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureFacts",
+   "area": "backend/curated",
+   "purpose": "Everything a department may ask of one picture, measured once at ingest.",
+   "consumers": 15,
+   "lines": 50
+  },
+  {
    "name": "Preset",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2106,16 +2116,6 @@
    "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
    "consumers": 15,
    "lines": 28
-  },
-  {
-   "name": "PictureFacts",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureFacts",
-   "area": "backend/curated",
-   "purpose": "Everything a department may ask of one picture, measured once at ingest.",
-   "consumers": 14,
-   "lines": 49
   },
   {
    "name": "body_items",
@@ -2505,7 +2505,7 @@
    "area": "backend/curated",
    "purpose": "One placed picture's scale, written on the plan next to its box.",
    "consumers": 8,
-   "lines": 28
+   "lines": 35
   },
   {
    "name": "Provenance",
@@ -3055,7 +3055,7 @@
    "area": "backend/curated",
    "purpose": "One scale fact from a source's stated pixels and, when measured, its drawn box.",
    "consumers": 6,
-   "lines": 35
+   "lines": 39
   },
   {
    "name": "written",
@@ -4018,16 +4018,6 @@
    "lines": 154
   },
   {
-   "name": "offered",
-   "kind": "function",
-   "path": "backend/app/curated/flow/picture_width.py",
-   "symbol": "offered",
-   "area": "backend/curated",
-   "purpose": "The picture at the largest pixels it is offered at: the box a plate may fill.",
-   "consumers": 4,
-   "lines": 11
-  },
-  {
    "name": "pack_page",
    "kind": "function",
    "path": "backend/app/curated/flow/settle/pack_board.py",
@@ -4225,7 +4215,7 @@
    "area": "backend/curated",
    "purpose": "The rectangle a whole-fit picture prints in, and the scale that states why.",
    "consumers": 4,
-   "lines": 20
+   "lines": 19
   },
   {
    "name": "with_continuation",
@@ -4815,7 +4805,7 @@
    "area": "backend/curated",
    "purpose": "The picture for one cell: the form that holds the box, at the pixels it claims.",
    "consumers": 3,
-   "lines": 109
+   "lines": 110
   },
   {
    "name": "badness",
@@ -5288,6 +5278,16 @@
    "lines": 32
   },
   {
+   "name": "offered",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_width.py",
+   "symbol": "offered",
+   "area": "backend/curated",
+   "purpose": "The picture at the largest pixels it is offered at: the box a plate may fill.",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
    "name": "one_day_plans",
    "kind": "function",
    "path": "backend/app/curated/probes/review.py",
@@ -5478,16 +5478,6 @@
    "lines": 42
   },
   {
-   "name": "scale_of",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_scale.py",
-   "symbol": "scale_of",
-   "area": "backend/curated",
-   "purpose": "Drawn px ÷ native px, by the mode the plan states (round-7's own formula).",
-   "consumers": 3,
-   "lines": 16
-  },
-  {
    "name": "selected_recipe",
    "kind": "function",
    "path": "backend/app/curated/flow/form_compose.py",
@@ -5516,16 +5506,6 @@
    "purpose": "The size a type row states for this frame: the page sets the words at the designer's row.",
    "consumers": 3,
    "lines": 11
-  },
-  {
-   "name": "stated_at",
-   "kind": "function",
-   "path": "backend/app/curated/flow/picture_width.py",
-   "symbol": "stated_at",
-   "area": "backend/curated",
-   "purpose": "The same picture restated at one rendition: its file, its pixels and its content box.",
-   "consumers": 3,
-   "lines": 30
   },
   {
    "name": "story_exhibit",
@@ -6448,16 +6428,6 @@
    "lines": 39
   },
   {
-   "name": "allowed_limit",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_scale.py",
-   "symbol": "allowed_limit",
-   "area": "backend/curated",
-   "purpose": "A treated ground gets its style tolerance; every other picture gets 1.0.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "answer_key",
    "kind": "function",
    "path": "backend/app/curated/probes/review.py",
@@ -6916,16 +6886,6 @@
    "purpose": "Every cut the style draws, loaded from its committed table (§2.6).",
    "consumers": 2,
    "lines": 3
-  },
-  {
-   "name": "data_uri_px",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "data_uri_px",
-   "area": "backend/curated",
-   "purpose": "The size an inline PNG or GIF states in its own header, or `None`.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "desk_items",
@@ -7858,16 +7818,6 @@
    "lines": 3
   },
   {
-   "name": "pictures_under",
-   "kind": "function",
-   "path": "backend/app/curated/critic/art/art_finding.py",
-   "symbol": "pictures_under",
-   "area": "backend/curated",
-   "purpose": "The pictures a box prints over, with their rectangles.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "plan_digest",
    "kind": "function",
    "path": "backend/app/curated/probes/bundle_keys.py",
@@ -8426,6 +8376,16 @@
    "purpose": "Whether the trial's paper actually states a crown on the page it was asked to crown.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "stated_at",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_width.py",
+   "symbol": "stated_at",
+   "area": "backend/curated",
+   "purpose": "The same picture restated at one rendition: its file, its pixels and its content box.",
+   "consumers": 2,
+   "lines": 30
   },
   {
    "name": "stated_instant",
@@ -9694,7 +9654,7 @@
    "symbol": "PictureFactsStore",
    "area": "backend/services",
    "purpose": "A directory of one JSON record per address.",
-   "consumers": 15,
+   "consumers": 14,
    "lines": 79
   },
   {
@@ -10058,16 +10018,6 @@
    "lines": 78
   },
   {
-   "name": "root_from_env",
-   "kind": "function",
-   "path": "backend/app/services/derived_pictures.py",
-   "symbol": "root_from_env",
-   "area": "backend/services",
-   "purpose": "The store the process writes and reads: one directory, configurable, disposable.",
-   "consumers": 4,
-   "lines": 3
-  },
-  {
    "name": "schedule_due",
    "kind": "function",
    "path": "backend/app/services/scheduler.py",
@@ -10148,16 +10098,6 @@
    "lines": 18
   },
   {
-   "name": "Store",
-   "kind": "class",
-   "path": "backend/app/services/derived_pictures.py",
-   "symbol": "Store",
-   "area": "backend/services",
-   "purpose": "A directory of derived plates, keyed by source and transform, with no database.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
    "name": "_state_cutout",
    "kind": "function",
    "path": "backend/app/services/picture_passes.py",
@@ -10165,7 +10105,7 @@
    "area": "backend/services",
    "purpose": "State the picture's cut-out, or why it has none: the offer the page negotiates with.",
    "consumers": 3,
-   "lines": 110
+   "lines": 116
   },
   {
    "name": "_state_subject",

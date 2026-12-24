@@ -11,8 +11,6 @@ same capacity numbers, so a hand-built fact and a decoded one obey one rule.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import re
 from fractions import Fraction
 from typing import TYPE_CHECKING, Annotated, Literal, cast
@@ -21,6 +19,8 @@ from pydantic import Field, model_validator
 
 from .common import CuratedModel, HexColour, Px
 from .picture_cutout import CutoutAbsent, PictureCutout
+from .picture_data_uri import data_uri_px as data_uri_px
+from .picture_enlargement import PictureEnlargement
 from .picture_marks import PROMOTIONAL_MARK_LABELS, is_promotional_mark
 from .picture_shape import PictureBand, PictureShape, band_of
 
@@ -445,6 +445,7 @@ class PictureFacts(CuratedModel):
     #: beat pool sees one still, not two (GAP-11: the fingerprint key it replaces states its own
     #: collision mode; the digest does not). Additive and optional, so no `SCHEMA_VERSION` bump.
     content_hash: str | None = None
+    enlargement: PictureEnlargement | None = None
 
     @model_validator(mode="after")
     def _a_cutout_and_its_absence_are_exclusive(self) -> PictureFacts:
@@ -472,22 +473,6 @@ def aspect_label_of(width: int, height: int) -> str:
     """
     ratio = Fraction(width, height)
     return f"{ratio.numerator}:{ratio.denominator}"
-
-
-def data_uri_px(uri: str) -> tuple[int, int] | None:
-    """The size an inline PNG or GIF states in its own header, or `None`."""
-    header, _, payload = uri.partition(",")
-    if not payload or "base64" not in header:
-        return None
-    try:
-        raw = base64.b64decode(payload[:64] + "=" * (-len(payload[:64]) % 4), validate=False)
-    except (ValueError, binascii.Error):
-        return None
-    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24:
-        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
-    if raw[:6] in (b"GIF87a", b"GIF89a") and len(raw) >= 10:
-        return int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
-    return None
 
 
 def is_beacon(
@@ -633,6 +618,7 @@ def facts_for(
     renditions: tuple[PictureRendition, ...] = (),
     absent: tuple[PictureRendition, ...] = (),
     content_hash: str | None = None,
+    enlargement: PictureEnlargement | None = None,
 ) -> PictureFacts:
     """State one `PictureFacts` from its parts; the measured first failure wins if unset.
 
@@ -661,6 +647,7 @@ def facts_for(
         renditions=renditions,
         absent=absent,
         content_hash=content_hash,
+        enlargement=enlargement,
         affordance=PictureAffordance(
             usable_work_art=found is None,
             refusal=found,

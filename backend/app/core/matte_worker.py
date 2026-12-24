@@ -99,15 +99,21 @@ def main() -> int:
     from app.core import matte, matte_process
 
     row = matte_process.row_from_payload(header["row"])
-    cut: Matte | None = (
-        _fake(row, body) if os.environ.get("MATTE_FAKE_MODEL") else matte.measure_plate(row, body)
-    )
+    cut: Matte | None
+    why: str | None
+    if os.environ.get("MATTE_FAKE_MODEL"):
+        cut = _fake(row, body)
+        why = "inference_failed" if cut is None else None
+    else:
+        cut, why = matte.measure_plate_attempt(row, body)
     report = os.environ.get("MATTE_WORKER_REPORT")
     if report:
         Path(report).write_text(json.dumps({"peak_rss_mb": round(_peak_rss_mb(), 1)}))
     peak = round(_peak_rss_mb(), 1)
     if cut is None:
-        reply = json.dumps({"ok": False, "reason": "no_subject", "peak_rss_mb": peak}).encode()
+        reply = json.dumps(
+            {"ok": False, "reason": why or "inference_failed", "peak_rss_mb": peak}
+        ).encode()
         plate = b""
     else:
         reply = json.dumps(

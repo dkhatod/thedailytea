@@ -208,11 +208,13 @@ def _kill(proc: subprocess.Popen[bytes]) -> None:
             logger.warning("matte child did not reap after kill pid=%s", proc.pid)
 
 
-def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
-    """One picture cut in a child process, or `None` when the child refuses, fails or times out.
+def run_outcome(
+    row: MatteRow, body: bytes, *, timeout_s: float | None = None
+) -> tuple[Matte | None, str | None]:
+    """One picture cut in a child process, or the closed failure reason it produced.
 
-    The child's resident memory is watched and its process group killed past the row's stated
-    peak plus `WORKER_HEADROOM_MB`.
+    A timeout, memory kill, non-zero exit or malformed reply is `inference_failed`; a worker
+    that answered `no_subject` keeps that distinction.
     """
     request = json.dumps({"row": row_payload(row), "body_len": len(body)}).encode()
     payload = LENGTH.pack(len(request)) + request + body
@@ -235,7 +237,7 @@ def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte 
     except subprocess.TimeoutExpired:
         _kill(proc)
         logger.warning("matte child timed out after %.0fs pid=%s", limit, proc.pid)
-        return None
+        return None, "inference_failed"
     except BaseException:
         _kill(proc)
         raise
@@ -245,21 +247,33 @@ def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte 
     if exceeded.is_set():
         _kill(proc)
         logger.warning("matte child exceeded %.0f MB pid=%s", cap, proc.pid)
-        return None
+        return None, "inference_failed"
     if proc.returncode != 0 or len(out) < LENGTH.size:
         logger.warning("matte child failed rc=%s pid=%s", proc.returncode, proc.pid)
-        return None
+        return None, "inference_failed"
     (header_len,) = LENGTH.unpack(out[: LENGTH.size])
     rest = out[LENGTH.size :]
     if len(rest) < header_len:
-        return None
+        return None, "inference_failed"
     try:
         header = json.loads(rest[:header_len])
     except ValueError:
-        return None
-    if not isinstance(header, dict) or not header.get("ok"):
-        return None
-    return matte_from_header(header["matte"], rest[header_len:])
+        return None, "inference_failed"
+    if not isinstance(header, dict):
+        return None, "inference_failed"
+    if not header.get("ok"):
+        reason = header.get("reason")
+        return None, reason if reason in (
+            "no_subject",
+            "inference_failed",
+            "model_absent",
+        ) else "inference_failed"
+    return matte_from_header(header["matte"], rest[header_len:]), None
+
+
+def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
+    """One picture cut in a child process, or `None` when the child refuses, fails or times out."""
+    return run_outcome(row, body, timeout_s=timeout_s)[0]
 
 
 __all__ = [
@@ -271,4 +285,5 @@ __all__ = [
     "row_from_payload",
     "row_payload",
     "run",
+    "run_outcome",
 ]
