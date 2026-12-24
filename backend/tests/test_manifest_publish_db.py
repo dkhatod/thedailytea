@@ -249,7 +249,9 @@ async def test_manifest_parts_match_stored_plan_and_wire_exactly(
         failure["kind"] == "part" and failure["code"] == "digest_mismatch"
         for failure in tampered.json()["failures"]
     )
-    assert (await client.get(f"/v1/editions/{second_edition}/plan")).status_code == 503
+    served = await client.get(f"/v1/editions/{second_edition}/plan")
+    assert served.status_code == 200
+    assert served.json()["page_plan"]["pages"]
 
 
 def _independent_canonical(value: object) -> bytes:
