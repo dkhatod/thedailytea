@@ -224,6 +224,44 @@ def test_a_hand_edit_raise_without_a_reason_is_refused_until_a_why_is_recorded(
     assert size_pins.run(root, write=False) == 0
 
 
+def test_a_hand_edit_raise_on_an_already_reasoned_path_needs_a_fresh_why(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    _git_commit(root)
+    _write(root / "backend/tests/probe.py", _lines(105, "P"))
+    first = "first recorded raise; within ceiling"
+    assert size_pins.run(root, write=True, why=first) == 0
+    _git_commit(root, "recorded raise with reason")
+    # A later hand edit raises the same path again and re-pins the table by hand, keeping the
+    # old reason: the pre-existing reason must not authorize this new raise.
+    _write(root / "backend/tests/probe.py", _lines(110, "P"))
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    table["backend/tests/probe.py"] = 110
+    _write(root / BUDGETS, _table(table))
+    rows_pin, written_pin = size_pins.pins_of(table, check_sizes.tracked_files(root=root))
+    text = (root / TEST_REL).read_text(encoding="utf-8")
+    _write(
+        root / TEST_REL,
+        size_pins._rewrite_pins(text, rows_pin, written_pin, size_pins.table_pin(table)),
+    )
+    before = {
+        rel: (root / rel).read_bytes()
+        for rel in (BUDGETS, TEST_REL, "scripts/size_debt_reasons.json")
+    }
+    assert size_pins.run(root, write=False) == 2
+    err = capsys.readouterr().err.lower()
+    assert "reason" in err or "hand" in err
+    assert size_pins.run(root, write=True) == 2
+    assert {rel: (root / rel).read_bytes() for rel in before} == before
+    second = "second raise after the first reason; fresh --why recorded"
+    assert size_pins.run(root, write=True, why=second) == 0
+    reasons = json.loads((root / "scripts/size_debt_reasons.json").read_text(encoding="utf-8"))
+    assert reasons["backend/tests/probe.py"] == second
+    assert size_pins.run(root, write=False) == 0
+    _pin_test_passes(root)
+
+
 def test_a_recorded_row_over_the_ceiling_needs_a_written_reason(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

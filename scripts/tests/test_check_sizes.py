@@ -396,6 +396,31 @@ def test_an_unreasoned_budget_raise_against_the_base_fails_the_gate(
     assert check_sizes.main(["--changed", "HEAD", "--base", "HEAD"]) == 0
 
 
+def test_a_budget_raise_with_a_stale_reason_fails_the_base_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path, monkeypatch)
+    rel = "backend/tests/mine.py"
+    write(repo, rel, 60)
+    check_sizes.BUDGETS.write_text(json.dumps({rel: 60}), encoding="utf-8")
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({rel: "first raise reason; within ceiling"}), encoding="utf-8"
+    )
+    commit(repo, "base: recorded 60 with a reason")
+    write(repo, rel, 70)
+    check_sizes.BUDGETS.write_text(json.dumps({rel: 70}), encoding="utf-8")
+    commit(repo, "hand edit raise keeping the old reason")
+    with pytest.raises(SystemExit) as exit_info:
+        check_sizes.main(["--changed", "HEAD~1", "--base", "HEAD~1"])
+    assert exit_info.value.code != 0
+    err = capsys.readouterr().err
+    assert rel in err and "no written reason" in err
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({rel: "fresh reason for this raise; within ceiling"}), encoding="utf-8"
+    )
+    assert check_sizes.main(["--changed", "HEAD~1", "--base", "HEAD~1"]) == 0
+
+
 def test_files_under_fifty_lines_are_exempt_and_say_so_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -375,7 +375,7 @@
     "check_sizes_base": {
       "role": "library",
       "owner": "sizes",
-      "lines": 161,
+      "lines": 181,
       "callers": {
         "make": [],
         "scripts": [
@@ -3972,7 +3972,7 @@
     "size_pins": {
       "role": "library",
       "owner": "sizes",
-      "lines": 367,
+      "lines": 384,
       "callers": {
         "make": [],
         "scripts": [],

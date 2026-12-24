@@ -215,10 +215,12 @@ def run(root: Path, write: bool, why: str | None = None) -> int:
                 file=sys.stderr,
             )
         return _refuse("above-ceiling debt cannot be raised: split the file by responsibility")
-    manual = [
+    head_reasons = check_sizes_base.reasons_at_ref(root, "HEAD")
+    stale_hand = [
         (rel, old, new)
         for rel, old, new in head_raises
         if not check_sizes_guard.has_reason(reasons, rel)
+        or reasons.get(rel) == head_reasons.get(rel)
     ]
     justified: list[str] = []
     if raised:
@@ -248,19 +250,34 @@ def run(root: Path, write: bool, why: str | None = None) -> int:
                 "the fix is to split the file by responsibility"
             )
         justified.extend(rel for rel, _recorded, _actual in raised)
-    if manual:
-        if not write or why is None or not why.strip():
-            for rel, old, new in manual:
+    if head_raises:
+        if write and why is not None and why.strip():
+            justified.extend(rel for rel, _old, _new in head_raises)
+        elif not write:
+            if stale_hand:
+                for rel, old, new in stale_hand:
+                    print(
+                        f"size-pins: REFUSED — {rel}: recorded budget rose {old} -> {new} outside "
+                        "the writer with no fresh written reason — an earlier reason does not "
+                        "authorize a later raise",
+                        file=sys.stderr,
+                    )
+                return _refuse(
+                    "a recorded budget may rise only with a fresh written reason: use --write "
+                    "--why <reason> within the ceiling, or split the file"
+                )
+        else:
+            for rel, old, new in head_raises:
                 print(
                     f"size-pins: REFUSED — {rel}: recorded budget rose {old} -> {new} outside the "
-                    "writer with no written reason — hand-editing the table is not a raise path",
+                    "writer — every raise needs a fresh --write --why <reason>",
                     file=sys.stderr,
                 )
             return _refuse(
-                "a recorded budget may rise only with a written reason: use --write --why <reason> "
-                "within the ceiling, or split the file"
+                "a recorded budget may rise only with a fresh written reason: use --write --why "
+                "<reason> within the ceiling, or split the file"
             )
-        justified.extend(rel for rel, _old, _new in manual)
+    justified = sorted(set(justified))
     post = _post(budgets, sizes, dropped, written, unrecorded, raised)
     try:
         check_sizes_paths.refuse_dead_budget_keys(sizes, post)
