@@ -4247,8 +4247,8 @@
       }
     },
     "tip_digest": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "landing",
       "lines": 171,
       "callers": {
         "make": [],
@@ -4257,7 +4257,8 @@
           "scripts/tip_stamps.py"
         ],
         "tests": [
-          "scripts/tests/test_wall_doc_metadata.py"
+          "scripts/tests/test_wall_doc_metadata.py",
+          "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
         "ci": []
@@ -4266,7 +4267,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_wall_doc_metadata.py"
+        "via": "import from scripts/tests/test_wall_signal.py"
       }
     },
     "tip_inputs": {
