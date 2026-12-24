@@ -8,6 +8,30 @@ from typing import Any
 from . import reconcile as core
 
 
+def add_arguments(parser: Any) -> None:
+    parser.add_argument(
+        "--scope",
+        choices=core.SCOPES,
+        default=None,
+        help="read-only reconciliation scope: edit|domain|prepush|candidate|audit",
+    )
+    parser.add_argument(
+        "--explain",
+        default=None,
+        metavar="CLAIM",
+        help="with --scope, explain one claim from the same plan and evidence",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="with --scope, print the same reconciliation facts as JSON",
+    )
+
+
+def is_scoped(args: Any) -> bool:
+    return bool(args.scope or args.explain or args.json)
+
+
 def run_scoped(args: Any, root: Path, base: str) -> int:
     if not args.scope:
         print(

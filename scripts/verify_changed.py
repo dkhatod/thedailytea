@@ -95,7 +95,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from land_suite_config import OWNER_TESTS_CAP_ENV  # noqa: E402  # pyrefly: ignore[missing-import]
-from tools.test_visibility import obligations, reconcile  # noqa: E402
+from tools.test_visibility import obligations, reconcile_cli  # noqa: E402
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
@@ -587,23 +587,7 @@ def main(
         help="print only the plan -- the test files this diff is attributable to and the one "
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
-    parser.add_argument(
-        "--scope",
-        choices=reconcile.SCOPES,
-        default=None,
-        help="read-only reconciliation scope: edit|domain|prepush|candidate|audit",
-    )
-    parser.add_argument(
-        "--explain",
-        default=None,
-        metavar="CLAIM",
-        help="with --scope, explain one claim from the same plan and evidence",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="with --scope, print the same reconciliation facts as JSON",
-    )
+    reconcile_cli.add_arguments(parser)
     args = parser.parse_args(argv)
     # The base is resolved, not defaulted. A guessed default named a base 1 082 commits behind
     # HEAD, so the composed gate graded 735 files of other lanes' work and called its own static
@@ -617,8 +601,8 @@ def main(
         print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2
     base = chosen.ref
-    if args.scope or args.explain or args.json:
-        return reconcile.run_scoped(args, ROOT, base)
+    if reconcile_cli.is_scoped(args):
+        return reconcile_cli.run_scoped(args, ROOT, base)
     if args.plan:
         # Only the plan, because this mode is for piping, and its first line carries the base the
         # set was scoped against. No child runs: the plan answers a question about the diff, and

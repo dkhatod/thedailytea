@@ -109,9 +109,9 @@ def _obs(plan: dict, *, rows: tuple[reconcile.ObservedCase, ...] | None = None):
 def _wire(
     monkeypatch: pytest.MonkeyPatch, plan: dict, observations: list[reconcile.Observation] | None
 ) -> None:
-    monkeypatch.setattr(verify_changed.reconcile, "plan_root", lambda *_a, **_k: plan)
+    monkeypatch.setattr(reconcile, "plan_root", lambda *_a, **_k: plan)
     monkeypatch.setattr(
-        verify_changed.reconcile,
+        reconcile,
         "load_observations",
         lambda *_a, **_k: observations if observations is not None else [_obs(plan)],
     )
