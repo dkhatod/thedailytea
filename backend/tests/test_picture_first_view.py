@@ -6,6 +6,7 @@ download them again or wait on the source host. Red on base: the route refetches
 
 from __future__ import annotations
 
+import hashlib
 import io
 import uuid
 from pathlib import Path
@@ -95,7 +96,8 @@ async def test_origin_offline_after_measurement_serves_the_same_picture_with_zer
         )
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == "image/webp"
-        assert "immutable" in response.headers["cache-control"]
+        assert response.headers["cache-control"] == "private, no-cache"
+        assert response.headers["etag"] == f'"{hashlib.sha256(response.content).hexdigest()}"'
         assert response.content == pictures.resize(original, snapped)
     assert fetches == 0, "the measured bytes are already held; the origin is not asked again"
 

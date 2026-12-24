@@ -19,6 +19,7 @@ from app.services.picture_bytes_store import (
     remember_origin,
     stored_origin,
 )
+from app.services.picture_cache import Cache
 
 URL = "https://example.test/a/very/long?path=1&token=secret"
 PNG = b"\x89PNG\r\n\x1a\n" + b"payload" * 20
@@ -71,12 +72,41 @@ async def test_a_corrupt_stored_original_is_refetched_and_repaired(
 
     monkeypatch.setattr(pictures, "_fetch", fetch)
     scope = FakeScope()
-    cache = pictures.Cache.at(tmp_path / "cache")
+    cache = Cache.at(tmp_path / "cache")
     first = await pictures.served(cache=cache, scope=scope, item_id=UUID_ZERO, url=URL, width=480)
     assert calls == 1 and first == PNG[:12] + b"480"
     assert stored_origin(URL) == PNG
     second = await pictures.served(cache=cache, scope=scope, item_id=UUID_ZERO, url=URL, width=960)
     assert calls == 1 and second == PNG[:12] + b"960"
+
+
+async def test_same_url_changed_measured_bytes_serve_a_new_rendition_and_cache_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PICTURE_CACHE_DIR", str(tmp_path / "pictures"))
+    monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path / "derived"))
+    first = b"first-origin-bytes"
+    second = b"second-origin-bytes"
+    remember_facts({"capacity": {"px_w": 10}}, URL, first)
+    monkeypatch.setattr(pictures, "resize", lambda body, width: body + str(width).encode())
+    calls = 0
+
+    async def fetch(url: str) -> bytes:
+        nonlocal calls
+        calls += 1
+        raise AssertionError("a known content digest must not refetch the origin")
+
+    monkeypatch.setattr(pictures, "_fetch", fetch)
+    cache = Cache.at(tmp_path / "cache")
+    scope = FakeScope()
+    one = await pictures.served(cache=cache, scope=scope, item_id=UUID_ZERO, url=URL, width=480)
+    remember_facts({"capacity": {"px_w": 20}}, URL, second)
+    two = await pictures.served(cache=cache, scope=scope, item_id=UUID_ZERO, url=URL, width=480)
+    assert one == first + b"480"
+    assert two == second + b"480"
+    assert one != two
+    assert calls == 0
+    assert len(list(cache.entries())) == 2
 
 
 def test_ceiling_is_configurable_evicts_after_write_and_reads_clean_disk(
@@ -151,7 +181,7 @@ async def test_stored_read_verify_and_resize_run_off_the_event_loop(
 
     task = asyncio.create_task(
         pictures.served(
-            cache=pictures.Cache.at(tmp_path / "cache"),
+            cache=Cache.at(tmp_path / "cache"),
             scope=FakeScope(),
             item_id=UUID_ZERO,
             url=URL,
