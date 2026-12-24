@@ -4,8 +4,8 @@ Usage:
     uv run python scripts/pytest_counts.py backend/tests/test_x.py -q --deselect <nodeid>
     (any pytest argument works; this file adds one observer and changes nothing else)
 
-It runs pytest in-process normally and in memory-bounded batches (`scripts/tests_batches.py`)
-for wide explicit selections, then writes pytest's own counts and exit code, merged.
+It runs `pytest.main(argv)` and, at session finish, writes the counts pytest itself keeps to the
+file `TDTOBS_PYTEST_COUNTS` names. Exit code: pytest's own, unchanged.
 
 Why a wrapper and not a grep
 ----------------------------
@@ -89,9 +89,9 @@ def _counts(session: Any, deselected: int) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from tests_batches import run  # pyrefly: ignore[missing-import]
+    import pytest
 
-    return run(argv if argv is not None else sys.argv[1:], _Counts)
+    return int(pytest.main(argv if argv is not None else sys.argv[1:], plugins=[_Counts()]))
 
 
 if __name__ == "__main__":
