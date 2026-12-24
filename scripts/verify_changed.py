@@ -72,6 +72,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -236,6 +237,23 @@ def print_plan(found: Selection, frontend: Selection | None = None) -> int:
     if any(kind == WHOLE_SUITE for kind in kinds):
         return 1
     return 0 if any(kind == SELECTED for kind in kinds) else 1
+
+
+def _run_command(command: str, run: Runner) -> tuple[int, float]:
+    argv = tuple(shlex.split(command))
+    started = time.monotonic()
+    done = run(argv, cwd=ROOT, check=False)
+    return done.returncode, time.monotonic() - started
+
+
+def _run_obligation_checks(commands: tuple[str, ...], run: Runner) -> int:
+    worst = 0
+    for command in commands:
+        code, seconds = _run_command(command, run)
+        state = "green" if code == 0 else f"red, exit {code}"
+        print(f"verify-changed: derived check {command} — {state} · {seconds:.1f} s")
+        worst = max(worst, code)
+    return worst
 
 
 def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tuple[int, float]:
@@ -604,6 +622,27 @@ def main(
             if line not in seen_obligations:
                 print(line)
                 seen_obligations.add(line)
+    enforced = tuple(
+        dict.fromkeys(
+            command
+            for stage in (found, frontend)
+            for command in stage.obligation_eval.enforced_for()
+        )
+    )
+    deferred = tuple(
+        dict.fromkeys(
+            command for stage in (found, frontend) for command in stage.obligation_eval.checks_for()
+        )
+    )
+    if enforced:
+        check_code = _run_obligation_checks(enforced, run)
+        if check_code != 0:
+            tail = f"; deferred: {'; '.join(deferred)}" if deferred else ""
+            print(
+                f"verify-changed: derived red — exit {check_code} (the check's own code,"
+                f" not make's); the suite is not run until derived checks are green{tail}"
+            )
+            return check_code
     stages = [(found, route(found)), (frontend, route(frontend))]
     active = [(found, kind) for found, kind in stages if kind != DOC_ONLY]
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
