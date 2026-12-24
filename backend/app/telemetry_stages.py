@@ -16,7 +16,6 @@ SOURCE_STAGES = frozenset({"source", "fetch", "store"})
 #: Job pipeline stages recorded by the worker.
 JOB_STAGES = frozenset({"refresh", "pictures", "compose", "persist", "job"})
 
-#: The eight compose families (one aggregated row per family per compose job).
 COMPOSE_STAGES = frozenset(FAMILIES)
 
 #: Everything `PerformanceRecorder.span` accepts.

@@ -1,4 +1,4 @@
-"""The eight fixed families a compose job is timed in, and the callback that reports them.
+"""The bounded fixed families a compose job is timed in, and the callback that reports them.
 
 One vocabulary with two readers: the curated composer times each family where its work is
 already wrapped and hands out `on_stage(name, ms)`; the telemetry recorder's allow-list
@@ -15,11 +15,14 @@ from collections.abc import Callable
 FAMILIES: tuple[str, ...] = (
     "compose.facts",
     "compose.editorial",
+    "compose.setup",
     "compose.arrangements",
     "compose.templates",
     "compose.crowns",
     "compose.axes_trials",
     "compose.settle_pinned",
+    "compose.scales",
+    "compose.finish",
     "compose.critic",
 )
 
