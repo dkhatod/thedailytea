@@ -1,11 +1,15 @@
-"""The cheap pre-push wall signal: name a stale stamp, the moved input and the file to commit.
+"""Wall reading output: the cheap pre-push signal and the bounded failure log helpers.
 
-Split out of `scripts/tip_stamps.py` for the 700-line ceiling; it only reads the certificate and
-the tree, and `tip_stamps` re-exports `signal` so callers keep one entry point.
+Split out of `scripts/tip_stamps.py` for the 700-line ceiling; `signal` reads the certificate and
+the tree, while `failure_report`, `verdict_line` and `last_line` turn a failed wall's output into
+a bounded, redacted log block with the output digest and safe failing-row identifiers, so a guard
+or nodeid is nameable without a rerun and secrets or item content stay out of the log.
 """
 
 from __future__ import annotations
 
+import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -124,3 +128,119 @@ def signal(root: Path | None = None) -> int:
         "scripts/tip_stamps.json matches every wall's input digest"
     )
     return 0
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+_SECRET = re.compile(
+    r"(?i)\b(?:bearer|token|password|passwd|secret|api[_-]?key|authorization|credential)\b"
+    r"(?:\s*[:=]\s*|\s+)\S+"
+)
+_LONG = re.compile(
+    r"\b(?:[0-9a-fA-F]{24,}|sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_.-]{16,})\b"
+)
+_KEY_VALUE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_.-]*=\S+")
+_QUOTED = re.compile(r"(['\"]).*?\1")
+_CONTENT = re.compile(r"(?i)\b(?:item|body|content|text|title|summary|article)\b\s*[:=].*$")
+_STATUSES = (
+    "RESTORE FAILED",
+    "BASELINE RED",
+    "SILENT GUARD",
+    "WRONG REASON",
+    "INEFFECTIVE",
+    "UNCOVERED",
+    "UNPROVABLE",
+    "TIMEOUT",
+)
+ROW_LIMIT = 12
+ROW_WIDTH = 200
+TAIL_LINES = 3
+
+
+def clean(text: str) -> str:
+    """One line of terminal output without ANSI escapes or control characters."""
+    return " ".join(_CONTROL.sub(" ", _ANSI.sub("", text)).split())
+
+
+def redact(text: str) -> str:
+    """Mask token-shaped, key=value, quoted and item-content fragments before logging."""
+    for pattern, replacement in (
+        (_CONTENT, "[redacted]"),
+        (_SECRET, "[redacted]"),
+        (_LONG, "[redacted]"),
+        (_KEY_VALUE, "[redacted]"),
+        (_QUOTED, "'[redacted]'"),
+    ):
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def verdict_line(out: str, pattern: str) -> str:
+    """The wall's own verdict sentence, bounded and redacted for the refresh log."""
+    said = [one for one in out.splitlines() if one.strip() and re.search(pattern, one)]
+    text = " ".join(said[-1].split())[:160] if said else " ".join(out.split())[-160:]
+    return redact(clean(text))
+
+
+def _mask_message(text: str) -> str:
+    """Keep a line's diagnostic head; arbitrary text after its first message colon is dropped."""
+    head, separator, _rest = text.partition(": ")
+    return f"{head}: [redacted]" if separator else text
+
+
+def last_line(out: str, limit: int = 120) -> str:
+    """The last non-empty output line, bounded and redacted for a no-verdict refusal."""
+    lines = [one for one in out.splitlines() if one.strip()]
+    text = " ".join(lines[-1].split())[:limit] if lines else ""
+    return _mask_message(redact(clean(text)))[:limit]
+
+
+def _failure_row(line: str) -> str:
+    """A structured failing row's safe identity, or `""` when the line is not one."""
+    text = clean(line)
+    if not text:
+        return ""
+    for status in _STATUSES:
+        if text == status or text.startswith(status + " "):
+            rest = text[len(status) :].strip()
+            name = rest.split()[0] if rest else ""
+            return redact(f"{status} {name}".strip())
+    if text[0] in "✗—":
+        rest = text[1:].strip()
+        name = rest.split()[0] if rest else ""
+        return redact(f"{text[0]} {name}".strip())
+    failed = re.match(r"^(FAILED|ERROR)\s+(\S+)", text)
+    if failed:
+        return redact(f"{failed.group(1)} {failed.group(2)}")
+    scenario = re.match(r"^(RED|FLOOR)\s+([^\s:]+)", text)
+    if scenario:
+        return redact(f"{scenario.group(1)} {scenario.group(2)}")
+    return ""
+
+
+def failure_report(
+    name: str,
+    out: str,
+    *,
+    limit: int = ROW_LIMIT,
+    width: int = ROW_WIDTH,
+    tail_lines: int = TAIL_LINES,
+) -> list[str]:
+    """The bounded log block for one failed wall: digest, failing rows, or a redacted tail."""
+    raw = out.encode("utf-8", "replace")
+    rows: list[str] = []
+    for line in out.splitlines():
+        row = _failure_row(line)
+        if row and row not in rows:
+            rows.append(row)
+    digest = hashlib.sha256(raw).hexdigest()[:16]
+    lines = [f"  {name} failure sha256:{digest} ({len(raw)} bytes, {len(rows)} row(s))"]
+    for row in rows[:limit]:
+        lines.append(f"    row: {row[:width]}")
+    if len(rows) > limit:
+        lines.append(f"    row: +{len(rows) - limit} more failing row(s)")
+    if not rows:
+        tails = [_mask_message(redact(clean(line))) for line in out.splitlines() if line.strip()]
+        for tail in tails[-tail_lines:]:
+            lines.append(f"    tail: {tail[:width]}")
+    return lines
