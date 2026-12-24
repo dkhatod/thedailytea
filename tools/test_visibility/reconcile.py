@@ -64,6 +64,11 @@ REVIEWED_CHECKS: dict[str, ReviewedCall] = {
         owner="Makefile:verify-docs",
         command="make verify-docs",
     ),
+    "make walls-refresh": ReviewedCall(
+        id="walls-refresh",
+        owner="Makefile:walls-refresh",
+        command="make walls-refresh",
+    ),
 }
 
 
@@ -120,6 +125,7 @@ def _policy_sha(manifest: obligations.Manifest) -> str:
             "applies_to": list(entry.applies_to),
             "tests": list(entry.tests),
             "checks": list(entry.checks),
+            "enforced": list(entry.enforced),
             "owner": entry.owner,
             "why": entry.why,
             "required_cases": list(entry.required_cases),
@@ -198,6 +204,7 @@ def _requirements(entry: obligations.Entry) -> list[dict[str, Any]]:
                     "command": "",
                     "prerequisite": "",
                     "reviewed": False,
+                    "reported": False,
                     "owner": "",
                 }
             )
@@ -212,6 +219,7 @@ def _requirements(entry: obligations.Entry) -> list[dict[str, Any]]:
                     "command": call.command,
                     "prerequisite": "",
                     "reviewed": True,
+                    "reported": True,
                     "owner": call.owner,
                 }
             )

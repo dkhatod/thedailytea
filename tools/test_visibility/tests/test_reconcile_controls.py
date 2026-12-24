@@ -180,6 +180,103 @@ def test_native_runner_events_match_terminal_json_and_pr(tmp_path: Path) -> None
         assert "EDIT ONLY — candidate not evaluated" in text
 
 
+def test_native_parametrized_nodeids_match_required_case_family(tmp_path: Path) -> None:
+    test_file = tmp_path / "test_param_fixture.py"
+    test_file.write_text(
+        "import os\n"
+        "import pytest\n\n"
+        "@pytest.mark.skipif(os.environ.get('SKIP_B') == '1', reason='planted parameter omission')\n"
+        "@pytest.mark.parametrize('value', ['alpha', 'beta'])\n"
+        "def test_param(value):\n"
+        "    assert value\n",
+        encoding="utf-8",
+    )
+    xml = tmp_path / "native-param.xml"
+    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(tmp_path)}
+    ran = proc.run(
+        (
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            f"--junitxml={xml}",
+            str(test_file),
+        ),
+        cwd=tmp_path,
+        env=env,
+        timeout=60,
+    )
+    assert ran.code == 0, ran.output
+    rows: list[reconcile.ObservedCase] = []
+    for case in ET.parse(xml).iter("testcase"):  # noqa: S314
+        name = case.get("name") or ""
+        outcome = "passed"
+        if case.find("failure") is not None or case.find("error") is not None:
+            outcome = "failed"
+        elif case.find("skipped") is not None:
+            outcome = "skipped"
+        nodeid = f"native/{test_file.name}::{name}"
+        rows.append(
+            reconcile.ObservedCase(
+                nodeid=nodeid,
+                file=nodeid.split("::", 1)[0],
+                outcome=outcome,
+            )
+        )
+    assert len(rows) == 2
+    assert all(name.count("[") == 1 for name in (row.nodeid for row in rows))
+    file = "native/test_param_fixture.py"
+    entry = _entry(
+        "native-param",
+        lane="fast",
+        applies=("backend/app/api/**",),
+        tests=(file,),
+        cases=(f"{file}::test_param",),
+    )
+    plan = _plan(entry, ("backend/app/api/x.py",), scope="candidate")
+    passed = reconcile.reconcile(plan, [_obs(plan, rows, selected_files=(file,))])
+    claim = next(one for one in passed["claims"] if one["id"] == "native-param")
+    assert claim["disposition"] == "pass"
+    assert claim["hold"] is False
+    assert passed["decision"] == "EVIDENCE COMPLETE — OWNER REVIEW REQUIRED"
+    env_skip = {**env, "SKIP_B": "1"}
+    xml2 = tmp_path / "native-param-skip.xml"
+    ran2 = proc.run(
+        (
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            f"--junitxml={xml2}",
+            str(test_file),
+        ),
+        cwd=tmp_path,
+        env=env_skip,
+        timeout=60,
+    )
+    assert ran2.code == 0, ran2.output
+    skipped_rows = []
+    for case in ET.parse(xml2).iter("testcase"):  # noqa: S314
+        name = case.get("name") or ""
+        nodeid = f"native/{test_file.name}::{name}"
+        skipped_rows.append(
+            reconcile.ObservedCase(
+                nodeid=nodeid,
+                file=nodeid.split("::", 1)[0],
+                outcome="skipped" if case.find("skipped") is not None else "passed",
+            )
+        )
+    held_result = reconcile.reconcile(plan, [_obs(plan, skipped_rows, selected_files=(file,), run_id="run-2")])
+    held = next(one for one in held_result["claims"] if one["id"] == "native-param")
+    assert held["disposition"] == "unknown"
+    assert held["reason_code"] == "skipped"
+    assert held["hold"] is True
+
+
 def test_stale_corrupt_interrupted_and_real_non_match_controls() -> None:
     entry = _entry(
         "control-claim",

@@ -116,15 +116,22 @@ def render_plan_lines(plan_data: dict[str, Any]) -> list[str]:
             )
             continue
         matched = ", ".join(claim["matched_paths"])
+        required = [req for req in claim["requirements"] if not req.get("reported")]
+        reported = [req for req in claim["requirements"] if req.get("reported")]
+        suffix = (
+            f" + {len(reported)} reported owner call(s)" if reported else ""
+        )
         lines.append(
             f"  {claim['id']} [{claim['lane']}] <- {matched} ·"
-            f" {len(claim['requirements'])} required witness(es)"
+            f" {len(required)} required witness(es){suffix}"
         )
-        for req in claim["requirements"]:
+        for req in required:
             if req["reviewed"] and req.get("command"):
                 lines.append(f"      {req['command']}")
             else:
                 lines.append("      unreviewed check identifier — no command executed")
+        for req in reported:
+            lines.append(f"      reported (not run): {req['command']}")
     return lines
 
 

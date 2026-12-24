@@ -156,9 +156,14 @@ def _evaluate_test(
         ]
         bad = [row for row in file_rows if row.outcome in ("failed", "error")]
         if nodeid:
-            row_match = next((row for row in obs.rows if row.nodeid == nodeid), None)
-            if bad and (row_match is None or row_match.outcome in ("failed", "error")):
-                failed = row_match or bad[0]
+            matches = [
+                row
+                for row in obs.rows
+                if row.nodeid == nodeid or row.nodeid.startswith(f"{nodeid}[")
+            ]
+            failed_matches = [row for row in matches if row.outcome in ("failed", "error")]
+            if failed_matches:
+                failed = failed_matches[0]
                 message = f"required case {failed.nodeid} failed"
                 if failed.reason_code:
                     message += f" ({failed.reason_code})"
@@ -171,7 +176,7 @@ def _evaluate_test(
                 )
                 outcomes.append(("fail", "failed", message, req["command"], obs.run_id))
                 continue
-            if row_match is None:
+            if not matches:
                 outcomes.append(
                     (
                         "unknown",
@@ -182,7 +187,10 @@ def _evaluate_test(
                     )
                 )
                 continue
-            row = row_match
+            row = next((one for one in matches if one.outcome != "passed"), None)
+            if row is None:
+                outcomes.append(("pass", "observed_pass", "", "", obs.run_id))
+                continue
         else:
             if bad:
                 failed = bad[0]
@@ -313,9 +321,10 @@ def _evaluate_check(
     if not examined:
         return (
             {
-                "status": "unknown",
-                "reason_code": "no_required_case",
-                "reason": f"no observed owner call exists for reviewed check {check_id}",
+                "status": "deferred",
+                "reason_code": "reported_check",
+                "reason": f"reviewed owner call {req['command']} is reported, not executed by"
+                " shadow reconciliation",
                 "next_action": req["command"],
             },
             [],
@@ -437,11 +446,32 @@ def _evaluate_claim(
             "next_action": unknown["next_action"],
             "observed_runs": sorted(set(runs)),
         }
+    passes = [one for one in results if one["status"] == "pass"]
+    reported = [one for one in results if one["status"] == "deferred"]
+    if passes:
+        return {
+            "disposition": "pass",
+            "reason_code": "observed_pass",
+            "reason": f"all {len(passes)} required witness(es) observed",
+            "next_action": "",
+            "observed_runs": sorted(set(runs)),
+        }
+    if reported:
+        return {
+            "disposition": "deferred",
+            "reason_code": "reported_checks",
+            "reason": f"{len(reported)} reviewed owner call(s) reported, not executed by"
+            " shadow reconciliation",
+            "next_action": " ; ".join(
+                one["next_action"] for one in reported if one.get("next_action")
+            ),
+            "observed_runs": sorted(set(runs)),
+        }
     return {
-        "disposition": "pass",
-        "reason_code": "observed_pass",
-        "reason": f"all {len(results)} required witness(es) observed",
-        "next_action": "",
+        "disposition": "deferred",
+        "reason_code": "no_shadow_witness",
+        "reason": "claim has no test witness observed by shadow reconciliation",
+        "next_action": "make verify-changed",
         "observed_runs": sorted(set(runs)),
     }
 

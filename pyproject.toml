@@ -616,6 +616,7 @@ tests = [
   "tools/test_visibility/tests/test_visibility_obligations.py",
   "tools/test_visibility/tests/test_reconcile.py",
   "tools/test_visibility/tests/test_reconcile_controls.py",
+  "tools/test_visibility/tests/test_reconcile_shapes.py",
 ]
 owner = "tools/test_visibility/obligations.py"
 why = "Path matching, witness merge and selection recording are load-bearing gate logic; their own scaled tests must run with them."
