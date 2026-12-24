@@ -146,8 +146,6 @@ KNOWN_UNASSERTED = frozenset(
         "test_ceiling_env_parameter.py::test_ceiling_env_is_inert_without_the_settings_env",
         "test_ceiling_env_parameter.py::test_ceiling_env_parameter_is_live_in_a_fresh_process",
         "test_composition_pending.py::test_compose_retries_once_when_retention_races_it",
-        "test_composition_pending.py::test_retention_floor_sits_above_the_longest_allowed_window",
-        "test_composition_pending.py::test_retention_never_prunes_the_latest_version_of_an_item",
         "test_curated_contracts_rules.py::test_a_page_plan_is_valid_once_its_bookkeeping_holds",
         "test_curated_cover_promise.py::test_an_inside_plate_names_a_page_that_prints_its_picture",
         "test_curated_desk_corpus.py::test_every_available_real_corpus_day",
