@@ -6055,7 +6055,9 @@ export interface operations {
                 url: string;
                 width?: number;
             };
-            header?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
             path: {
                 item_id: string;
             };
