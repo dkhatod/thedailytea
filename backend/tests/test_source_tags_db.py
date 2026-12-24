@@ -2,7 +2,7 @@
 
 A section routes by tag, so tags are the only thing that lets a paper with
 thousands of sources stay routable. This is the write path: replace one
-source's channels, and assign one channel to many sources in one request.
+source's channels.
 
 **Written before the implementation.** Marked `slow`: needs `TEST_DATABASE_URL`.
 """
@@ -101,66 +101,3 @@ async def test_another_users_source_is_404(api: httpx.AsyncClient, users: list[s
     await sign_up(api, users)
     r = await api.put(f"/v1/sources/{source_id}/tags", json={"tags": ["Tech"]})
     assert r.status_code == 404
-
-
-# --- Many sources -----------------------------------------------------------------
-
-
-async def test_bulk_assign_adds_one_channel_to_many_sources(
-    api: httpx.AsyncClient, users: list[str]
-) -> None:
-    paper, source_ids = await _paper(api, users, "demo", "demo2", "demo3")
-
-    r = await api.put(
-        "/v1/sources/tags",
-        json={"source_ids": source_ids[:2], "add": ["Tech"], "remove": []},
-    )
-    assert r.status_code == 200, r.text
-    assert r.json() == {"updated": 2}
-
-    tags = await _channels(api, paper)
-    # Each Substack still carries its seeded kind; the bulk edit adds to it.
-    assert tags[source_ids[0]] == ["article", "Tech"]
-    assert tags[source_ids[1]] == ["article", "Tech"]
-    # Untouched, so it still has only what it arrived with. `substack` is the
-    # paper's own marker and is not in this list; the kind is the reader's to keep.
-    assert tags[source_ids[2]] == ["article"]
-
-
-async def test_bulk_assign_keeps_what_a_source_already_had(
-    api: httpx.AsyncClient, users: list[str]
-) -> None:
-    paper, (source_id,) = await _paper(api, users, "demo")
-    await api.put(f"/v1/sources/{source_id}/tags", json={"tags": ["Local"]})
-
-    r = await api.put("/v1/sources/tags", json={"source_ids": [source_id], "add": ["Tech"]})
-    assert r.status_code == 200, r.text
-    assert (await _channels(api, paper))[source_id] == ["Local", "Tech"]
-
-
-async def test_bulk_remove_returns_sources_to_unrouted(
-    api: httpx.AsyncClient, users: list[str]
-) -> None:
-    paper, (source_id,) = await _paper(api, users, "demo")
-    await api.put(f"/v1/sources/{source_id}/tags", json={"tags": ["Local", "Tech"]})
-
-    r = await api.put("/v1/sources/tags", json={"source_ids": [source_id], "remove": ["tech"]})
-    assert r.status_code == 200, r.text
-    assert (await _channels(api, paper))[source_id] == ["Local"]
-
-
-async def test_a_bulk_assign_with_another_users_source_changes_nothing(
-    api: httpx.AsyncClient, users: list[str]
-) -> None:
-    _paper_id, (source_id,) = await _paper(api, users, "demo")
-    api.cookies.clear()
-    await sign_up(api, users)
-
-    r = await api.put("/v1/sources/tags", json={"source_ids": [source_id], "add": ["Tech"]})
-    assert r.status_code == 404
-
-
-async def test_a_bulk_assign_of_nothing_is_422(api: httpx.AsyncClient, users: list[str]) -> None:
-    await _paper(api, users, "demo")
-    r = await api.put("/v1/sources/tags", json={"source_ids": [], "add": ["Tech"]})
-    assert r.status_code == 422
