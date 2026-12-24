@@ -18,6 +18,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.api.v1.quality_shapes import SourceQualityOut
 from app.services.source_channels import CHANNELS_MAX
 
 
@@ -69,7 +70,6 @@ class DraftCoverageOut(BaseModel):
     sections: list[SectionCoverageOut]
 
 
-# A secret is a token or password, not a document.
 SECRET_MAX = 4096
 
 
@@ -197,12 +197,11 @@ class SourceSettingsOut(BaseModel):
     id: uuid.UUID
     name: str
     plugin_id: str
-    # Every tag, and the reader's channels among them.
     tags: list[str]
     channels: list[str]
     # unknown | ok | degraded | failed (docs/plugins.md §6)
     health: str
-    # The plugin's config.schema.json: drives the form and the JSON editor.
+    quality: SourceQualityOut
     config_schema: dict[str, Any]
     # The non-secret config.
     config: dict[str, Any]

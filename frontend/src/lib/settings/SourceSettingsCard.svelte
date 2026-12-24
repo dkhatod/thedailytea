@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import ConfigFieldRow from './ConfigFieldRow.svelte';
 	import SettingsPanels from './SettingsPanels.svelte';
+	import SourceQualityBand from './SourceQualityBand.svelte';
 	import { intrinsicSize } from './settingsMotion';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import PropertyIcon from './PropertyIcon.svelte';
@@ -225,10 +226,6 @@
 	}}
 >
 	<div class="card-content">
-	<!-- The card carries its own id, so the host route's save action does not need
-	     the id in the URL, and a no-JavaScript post keeps working. It lives inside
-	     the content because settingsMotion measures the form's first element as the
-	     animated content box. -->
 	<input type="hidden" name="source_id" value={settings.id} />
 	<header class="card-header">
 		<span class="health" style:--health={health.color} role="img" aria-label={health.label} title={health.label}></span>
@@ -244,6 +241,8 @@
 			{#if closeHref}<a class="close" href={closeHref} onclick={onclose} aria-label="Close source settings">×</a>{/if}
 		</div>
 	</header>
+
+	<SourceQualityBand quality={currentSettings.quality} />
 
 	<!-- The band is never empty: every source states when it last fetched, and
 	     one that has never fetched says so rather than showing a blank cell. -->

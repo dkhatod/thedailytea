@@ -119,6 +119,7 @@ const settings = {
 	tags: [],
 	channels: [],
 	health: 'ok' as const,
+	quality: { tier: 'gold' as const, unmet: [], capability: 'Operator-installed code; no DB.' },
 	config: { city: 'blacksburg', window: 'all', limit: 50, timezone: 'America/New_York' },
 	secrets: {},
 	config_schema: schema

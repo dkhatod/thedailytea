@@ -71,6 +71,7 @@ class SourceSettingsBundle:
     source: Source
     secrets_encrypted: bytes | None
     config_schema: dict[str, Any] | None
+    plugin_manifest: dict[str, Any] | None = None
 
 
 class SourceRepository(BaseRepository):
@@ -168,15 +169,9 @@ class SourceRepository(BaseRepository):
         return _source(record)
 
     async def get_settings_bundle(self, source_id: uuid.UUID) -> SourceSettingsBundle:
-        """One round-trip for the settings card: row + health + secrets + schema.
+        """One round-trip for the settings card: row + health + secrets + schema + plugin manifest.
 
-        The settings read used to be three serial queries — `get`, `get_secrets`
-        (the same row again) and a plugins lookup — each a full round-trip to
-        the database. On a cloud connection that is the whole perceived cost
-        of opening the card. `plugin_id` comes from the source row, so the
-        three reads were dependent and could not simply run in parallel; one
-        joined query is the fix. Another user's source is `NotFoundError`, as
-        before.
+        Another user's source is `NotFoundError`.
         """
         row = await self._session.execute(
             text(
@@ -185,7 +180,8 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " s.secrets_encrypted,"
-                " p.manifest -> 'config_schema' AS config_schema"
+                " p.manifest -> 'config_schema' AS config_schema,"
+                " p.manifest AS plugin_manifest"
                 " FROM sources s"
                 " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " LEFT JOIN plugins p ON p.id = s.plugin_id AND p.loaded"
@@ -197,10 +193,12 @@ class SourceRepository(BaseRepository):
         if record is None:
             raise NotFoundError("source")
         schema = record["config_schema"]
+        manifest = record.get("plugin_manifest")
         return SourceSettingsBundle(
             _source(record),
             record["secrets_encrypted"],
             schema if isinstance(schema, dict) else None,
+            manifest if isinstance(manifest, dict) else None,
         )
 
     async def link(

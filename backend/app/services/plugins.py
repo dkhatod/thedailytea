@@ -7,15 +7,12 @@ settings forms from that row.
 
 from __future__ import annotations
 
-import dataclasses
-from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.plugins.sdk import PluginManifest
-from app.repositories.plugins import get_manifest, list_loaded, upsert_loaded
+from app.repositories.plugins import get_manifest, list_loaded
 
 
 class SettingsUnavailableError(AppError):
@@ -30,17 +27,6 @@ class SettingsUnavailableError(AppError):
 
     def __init__(self) -> None:
         super().__init__("settings for this source are not available")
-
-
-async def record_loaded_plugins(session: AsyncSession, manifests: Iterable[PluginManifest]) -> None:
-    """Write each loaded plugin's manifest to the catalog. The caller commits."""
-    for manifest in manifests:
-        await upsert_loaded(
-            session,
-            plugin_id=manifest.id,
-            version=manifest.version,
-            manifest=dataclasses.asdict(manifest),
-        )
 
 
 async def plugin_detail(session: AsyncSession) -> list[dict[str, Any]]:

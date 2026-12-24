@@ -16,7 +16,7 @@ from app.core.auth import tokens
 from app.db import Database
 from app.plugins.host import PluginHost
 from app.services.account_erase import erase_owned_rows
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.feeds import REPO_ROOT
 from tests.fixtures_app import app_client

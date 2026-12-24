@@ -49,10 +49,10 @@ def register_plugins(
 async def catalog_plugins(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
     """Record the loaded plugins in `plugins`, so the API can build settings
     forms from their config schemas without importing plugin code (§7)."""
-    from app.services.plugins import record_loaded_plugins
+    from app.services.plugin_quality import record_observed_plugins
 
     async with session_factory() as session:
-        await record_loaded_plugins(session, (p.manifest for p in loaded))
+        await record_observed_plugins(session, loaded)
         await session.commit()
 
 

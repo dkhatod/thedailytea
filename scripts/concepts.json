@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1313,
-  "inline": 1721,
-  "total": 3034
+  "shared": 1312,
+  "inline": 1720,
+  "total": 3032
  },
  "concepts": [
   {
@@ -8928,16 +8928,6 @@
    "lines": 10
   },
   {
-   "name": "PluginManifest",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "PluginManifest",
-   "area": "backend/plugins",
-   "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 10,
-   "lines": 15
-  },
-  {
    "name": "http_failure",
    "kind": "function",
    "path": "backend/app/plugins/feedparse.py",
@@ -8956,6 +8946,16 @@
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
    "consumers": 10,
    "lines": 65
+  },
+  {
+   "name": "PluginManifest",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "PluginManifest",
+   "area": "backend/plugins",
+   "purpose": "A parsed `plugin.toml` (§1).",
+   "consumers": 9,
+   "lines": 15
   },
   {
    "name": "html_to_blocks",
@@ -9095,7 +9095,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 15,
-   "lines": 467
+   "lines": 464
   },
   {
    "name": "EditionPagePlanRepo",
@@ -9676,16 +9676,6 @@
    "purpose": "What one whole-file read came to: its bytes, or why there are none.",
    "consumers": 11,
    "lines": 21
-  },
-  {
-   "name": "record_loaded_plugins",
-   "kind": "function",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "record_loaded_plugins",
-   "area": "backend/services",
-   "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 10,
-   "lines": 9
   },
   {
    "name": "jcs_bytes",
@@ -10805,7 +10795,7 @@
    "area": "backend/services",
    "purpose": "The source, its plugin's config schema, and which secrets are stored.",
    "consumers": 2,
-   "lines": 15
+   "lines": 20
   },
   {
    "name": "inspect_page",
@@ -11633,9 +11623,9 @@
    "path": "frontend/src/lib/settings/SourceSettingsCard.svelte",
    "symbol": "SourceSettingsCard",
    "area": "frontend/settings",
-   "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
+   "purpose": "The band is never empty: every source states when it last fetched, and one that has never fetched says so rather than showing a blank cell.",
    "consumers": 3,
-   "lines": 409
+   "lines": 408
   },
   {
    "name": "SourceSetupCard",

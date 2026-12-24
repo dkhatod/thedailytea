@@ -11,6 +11,12 @@ const settings: SourceSettings = {
 	tags: ['tech'],
 	channels: ['tech'],
 	health: 'ok',
+	quality: {
+		tier: 'bronze',
+		unmet: [{ code: 'state_roundtrip', statement: 'keeps state between fetches' }],
+		capability:
+			'Plugins run as the host worker\'s code; Tea does not sandbox or isolate plugin code.'
+	},
 	config: { url: 'https://signal.example.com/rss.xml', include_images: false },
 	secrets: { api_key: { set: true } },
 	config_schema: {
@@ -88,6 +94,14 @@ describe('the source settings card over sources', () => {
 		expect(page).toContain('Save changes');
 		expect(page).not.toContain('class="pencil"');
 		expect(page).not.toContain('never-display-this');
+	});
+
+	it('states the source quality tier, its unmet rules and the shared-worker boundary in one band', () => {
+		const page = html();
+		expect(page).toContain('data-testid="source-quality"');
+		expect(page).toContain('Bronze');
+		expect(page).toContain('Next: keeps state between fetches');
+		expect(page).toContain('Tea does not sandbox or isolate plugin code.');
 	});
 
 	it('says when this source was last fetched, in the row the identity band already uses', () => {

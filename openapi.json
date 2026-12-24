@@ -14907,6 +14907,24 @@
         ],
         "title": "ProviderOut"
       },
+      "QualityRuleOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "statement": {
+            "type": "string",
+            "title": "Statement"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "statement"
+        ],
+        "title": "QualityRuleOut"
+      },
       "QuietSection": {
         "properties": {
           "section_key": {
@@ -16288,6 +16306,38 @@
         ],
         "title": "SourceOut"
       },
+      "SourceQualityOut": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "none",
+              "bronze",
+              "silver",
+              "gold"
+            ],
+            "title": "Tier"
+          },
+          "unmet": {
+            "items": {
+              "$ref": "#/components/schemas/QualityRuleOut"
+            },
+            "type": "array",
+            "title": "Unmet"
+          },
+          "capability": {
+            "type": "string",
+            "title": "Capability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "unmet",
+          "capability"
+        ],
+        "title": "SourceQualityOut"
+      },
       "SourceSettingsOut": {
         "properties": {
           "id": {
@@ -16321,6 +16371,9 @@
             "type": "string",
             "title": "Health"
           },
+          "quality": {
+            "$ref": "#/components/schemas/SourceQualityOut"
+          },
           "config_schema": {
             "additionalProperties": true,
             "type": "object",
@@ -16347,6 +16400,7 @@
           "tags",
           "channels",
           "health",
+          "quality",
           "config_schema",
           "config",
           "secrets"

@@ -1,0 +1,9 @@
+id = "quality_failure_empty"
+name = "Failure-as-empty quality fixture (tests only)"
+version = "1.0.0"
+sdk = ">=1.0,<2.0"
+produces = ["article@1"]
+data_class = "public"
+
+[config]
+schema = "config.schema.json"

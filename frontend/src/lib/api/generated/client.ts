@@ -3104,6 +3104,13 @@ export interface components {
              */
             can_manage: boolean;
         };
+        /** QualityRuleOut */
+        QualityRuleOut: {
+            /** Code */
+            code: string;
+            /** Statement */
+            statement: string;
+        };
         /**
          * QuietSection
          * @description A section that printed nothing, and the sentence that says so.
@@ -3642,6 +3649,18 @@ export interface components {
             /** Last Run Items */
             last_run_items: number | null;
         };
+        /** SourceQualityOut */
+        SourceQualityOut: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "none" | "bronze" | "silver" | "gold";
+            /** Unmet */
+            unmet: components["schemas"]["QualityRuleOut"][];
+            /** Capability */
+            capability: string;
+        };
         /** SourceSettingsOut */
         SourceSettingsOut: {
             /**
@@ -3659,6 +3678,7 @@ export interface components {
             channels: string[];
             /** Health */
             health: string;
+            quality: components["schemas"]["SourceQualityOut"];
             /** Config Schema */
             config_schema: {
                 [key: string]: unknown;

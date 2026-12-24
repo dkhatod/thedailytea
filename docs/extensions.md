@@ -35,8 +35,9 @@ untouched.
 and `used_by` paper names, scoped by `user_id` through the profile and source repositories.
 Source packages are derived from the loaded `plugins` catalog and manifest config schemas; the
 bundled `magazine` style is a style package whose version, schema version and assets come from
-the style owner. A package with an unknown or mismatched capability is refused rather than
-silently skipped. The existing `GET /v1/plugins` setup-card read stays as its source-form
+the style owner. A source's read-only quality tier and capability card live in
+[plugins](plugins.md#quality-card); the catalog does not grade packages. A package with an
+unknown or mismatched capability is refused rather than silently skipped. The existing `GET /v1/plugins` setup-card read stays as its source-form
 projection, not a second extension page.
 
 ## UI proof

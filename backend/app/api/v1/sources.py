@@ -9,10 +9,8 @@
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
 - `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
   the worker and answers with the source's new status.
-- `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper,
-  created on first call.
+- `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper, created on first call.
 - `GET /v1/profiles/{id}/sources` — the paper's sources with fetch health.
-- Edition and job routes belong to TASK-DK0003.
 """
 
 from __future__ import annotations
@@ -26,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.clock import NowDep
 from app.api.deps import current_user, get_session, get_settings, require_same_origin
 from app.api.v1.papers import router as paper_router
+from app.api.v1.quality_shapes import source_quality_out
 from app.api.v1.source_shapes import (
     AddFeedRequest,
     AddPluginRequest,
@@ -93,6 +92,7 @@ def _settings_out(settings: SourceSettings) -> SourceSettingsOut:
         tags=source.tags,
         channels=_channels(source.tags),
         health=source.health,
+        quality=source_quality_out(settings.quality),
         config_schema=settings.schema,
         config=source.config,
         secrets={name: SecretStatus(set=is_set) for name, is_set in settings.secrets_set.items()},

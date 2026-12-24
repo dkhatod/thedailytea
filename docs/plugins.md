@@ -87,4 +87,20 @@ Every ingest writes a `source_runs` row: status `ok|partial|failed`, typed error
 
 At worker start the worker scans built-in plugins, then `PLUGINS_DIR` only if explicitly set. It validates each manifest for SDK compatibility and writes parsed manifest/schema rows to the `plugins` table (`loaded`/`error`/`scanned_at`); a failed plugin is skipped with its error. There is no admin UI for enabling/disabling plugins and no enabled column.
 
-Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.
+Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it. At start-up the worker records each loaded manifest in `plugins` and stores the observed facts behind the quality card under the row's `observed` key; the manifest keeps its closed fields and has no tier.
+
+## Quality card
+
+The source settings card shows a read-only quality tier computed by the worker from observed plugin facts, with the exact rule that keeps a source below the next tier. A tier is never declared in `plugin.toml`: `quality_tier` and `observed` are unknown manifest fields.
+
+| Rule | Tier | Observed fact |
+| --- | --- | --- |
+| `config_schema` | Bronze | `config.schema.json` is a valid Draft 2020-12 object schema |
+| `typed_failure` | Bronze | the plugin package names a typed failure path (`TypedFailure` or the shared `http_failure` helper) |
+| `state_roundtrip` | Silver | the plugin reads or writes `ctx.state` beyond the run's `accounting` report |
+| `adapter_declared` | Gold | `backend/app/curated/facts/adapters/` declares an adapter for the plugin |
+| `fixture_test` | Gold | an offline test exists (`backend/tests/test_plugin_<id>.py` or a test/fixture under the plugin folder) |
+
+Bronze needs both Bronze rules; Silver adds `state_roundtrip`; Gold adds both Gold rules. `rss` and `youtube` earn Gold, `substack` is Bronze because it only writes the run's `accounting` state, and an offline fixture that returns `[]` on a failed fetch has no typed failure path and earns no tier.
+
+The same card states the shared-worker capability boundary: plugins run as the host worker's code with SDK-only imports and no DB, are operator-installed, use `ctx.http` as the supported network seam, can still send fetched data to a third party, and Tea does not sandbox or isolate plugin code. The tier describes code and test evidence; it is not an editorial-reliability or uptime claim.

@@ -82,6 +82,11 @@ const sourceSettings = Object.fromEntries(
 		tags: ['test'],
 		channels: [],
 		health: 'ok',
+		quality: {
+			tier: 'bronze',
+			unmet: [{ code: 'state_roundtrip', statement: 'keeps state between fetches' }],
+			capability: "Plugins run as the host worker's code: SDK-only imports, no DB, operator-installed; ctx.http is the supported network seam, but a plugin can still send fetched data to a third party; Tea does not sandbox or isolate plugin code from the worker."
+		},
 		config_schema: {
 			type: 'object',
 			title: 'Feed settings',

@@ -26,7 +26,7 @@ from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
 from app.services.ingest import IngestResult, run_ingest
 from app.services.instance_app import from_settings
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from app.services.sources import fetch_source_now
 from app.worker import work_tick
 from tests.connect_support import Stack, connect, expire_access_token, signed_in

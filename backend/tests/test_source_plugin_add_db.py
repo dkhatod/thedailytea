@@ -20,7 +20,7 @@ from app.db import Database
 from app.fetch.render import RenderError
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
 from tests.source_plugin_support import _cover_png, _listed, _post_with_worker

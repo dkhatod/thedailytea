@@ -26,7 +26,7 @@ from app.core.sources import config_hash
 from app.plugins.host import LoadedPlugin, PluginHost
 from app.repositories.sources import SourceRepository
 from app.services.ingest import run_ingest
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from tests.feeds import REPO_ROOT, FakeWeb, feed, sign_up
 from tests.support import app_settings
 
