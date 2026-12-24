@@ -76,7 +76,7 @@ def install_error_handlers(app: FastAPI, registry: ErrorRegistry = REGISTRY) -> 
             spec.code,
             errors=errors or None,
             errors_truncated=truncated,
-            retry_after=retry_after if spec.status in (429, 503) else None,
+            retry_after=retry_after if spec.status in (409, 429, 503) else None,
             registry=registry,
         )
 
