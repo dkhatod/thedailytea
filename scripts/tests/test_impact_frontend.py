@@ -204,9 +204,16 @@ def test_every_tracked_frontend_input_selects_tests_or_a_named_fallback(
     assert "frontend/package.json" in files
     current = {"rel": ""}
     universe = impact_frontend._universe(REPO)
+    manifest = impact_frontend.obligations.load(REPO)
     monkeypatch.setattr(impact_frontend, "_changed", lambda root, base: [current["rel"]])
     monkeypatch.setattr(impact_frontend, "_deletions", lambda root, base: [])
     monkeypatch.setattr(impact_frontend, "_universe", lambda root: universe)
+    monkeypatch.setattr(impact_frontend.obligations, "load", lambda root: manifest)
+    monkeypatch.setattr(
+        impact_frontend.obligations,
+        "changed_paths",
+        lambda root, base: (current["rel"],),
+    )
     empty: list[str] = []
     unnamed: list[str] = []
     both: list[str] = []

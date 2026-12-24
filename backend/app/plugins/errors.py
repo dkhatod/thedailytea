@@ -15,9 +15,9 @@ class ManifestError(Exception):
 
     `kind` is a closed set of machine-readable reasons:
     missing_field, unknown_field, bad_id, bad_produces, bad_data_class,
-    sdk_incompatible, bad_sdk_range, unreadable, bad_config_schema, bad_auth. `detail`
-    names the offending field. Together they form the "skipped" record the
-    host writes.
+    sdk_incompatible, bad_sdk_range, unreadable, bad_config_schema, bad_auth,
+    missing_identity. `detail` names the offending field. Together they form the
+    "skipped" record the host writes.
     Subclasses Exception so the host can `except ManifestError` at the call
     site and nothing else leaks out of `load_manifest`.
     """

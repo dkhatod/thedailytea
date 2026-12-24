@@ -105,6 +105,7 @@ explain_targets = { role = "library", owner = "harness" }
 export_faces = { role = "gate", owner = "product" }
 export_style_rows = { role = "gate", owner = "product" }
 export_tokens = { role = "probe", owner = "product" }
+ext = { role = "gate", owner = "product" }
 fetch_core_models = { role = "probe", owner = "corpus" }
 fetch_models = { role = "probe", owner = "corpus" }
 flake_hunt = { role = "gate", owner = "lake" }
