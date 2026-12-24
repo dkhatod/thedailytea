@@ -404,6 +404,12 @@ smart_clean = None
 _ = smart_clean
 get_edition_bundle = None
 _ = get_edition_bundle  # why: FastAPI route decorator · vulture
+get_edition_epub = None
+_ = get_edition_epub  # why: FastAPI route decorator · vulture
+
+# why: linear_edition_html is the pure exporter API called from tests · accessible-twin
+linear_edition_html = None
+_ = linear_edition_html  # why: test-facing API is unscanned · accessible-twin
 
 get_job = None
 _ = get_job  # why: FastAPI route handler · jobs

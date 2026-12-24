@@ -124,9 +124,10 @@ no network.
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
   page plans hold layout. `source_snapshot` records per alias the stable
-  `source_id`, reader `name`, publisher `stated_name` when stated, freshness,
-  state/reason and owed counts; the [decision ledger](decision-ledger.md) reads
-  that frozen snapshot rather than today's source rows.
+  `source_id`, frozen `plugin_id`, reader `name`, publisher `stated_name`
+  when stated, freshness, state/reason and owed counts; the [decision
+  ledger](decision-ledger.md) reads that frozen snapshot rather than today's
+  source rows.
 - `edition_items`: printed membership only: one row per printed version per
   edition (`UNIQUE(edition_id, item_version_id)`), `rundown_group`, `position`
   and structured `reasons`. Display/placement columns are dropped; placements,
@@ -193,6 +194,28 @@ no network.
   `uv run python scripts/verify_edition_bundle.py <bundle.zip> [--json]` is a
   stdlib-only offline verifier that recomputes every digest, checks wire slices
   against plans and rejects tampered entries or unsafe HTML.
+- **Accessible EPUB twin:** `GET /v1/editions/{id}/epub` derives one frozen
+  edition as a linear, reflowable EPUB 3 container from its stored
+  `composition_plan.editorial` and pinned `edition_items` item versions; it
+  reads no PagePlan geometry, composes nothing and stores nothing. Reading
+  order is the editorial plan's (feature `order`, ALSO lines, pairings,
+  rundown groups, coming up, and More counts; More items not pinned by the
+  edition print as the plan's stated count). XHTML carries heading, paragraph,
+  list, quote, table, code and divider semantics, picture alternatives from
+  picture facts (label, caption or story title; credit stays visible), honest
+  unavailable-picture text for missing or unsafe addresses, and a colophon
+  with edition number/date, manifest digest, contracts, retention and omitted
+  count. OPF metadata states modes, features, hazard and summary without
+  claiming EPUB Accessibility 1.1 conformance. Pictures remain URL references
+  with no embedded bytes. Facts are rebuilt from the pinned versions with
+  frozen source names and the edition's frozen source `plugin_id`, which
+  selects the facts adapter; editions published before `plugin_id` was frozen
+  fall back to the current source plugin. Foreign editions 404; owned corrupt
+  manifest, missing editorial plan, changed inclusions or unreadable facts
+  answer typed 503
+  (`edition_manifest_invalid`, `edition_artifact_unavailable`). The response
+  is `application/epub+zip` with a `private, no-store` attachment and
+  deterministic bytes for one edition.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API

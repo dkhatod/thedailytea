@@ -68,6 +68,7 @@ def frozen_sources(
         due = source.next_fetch_at is not None and source.next_fetch_at > now
         out[source.alias] = {
             "source_id": str(source.source_id),
+            **({"plugin_id": source.plugin_id} if source.plugin_id else {}),
             "name": source.name,
             **({"stated_name": source.stated_name} if source.stated_name else {}),
             "priority": source.priority,
