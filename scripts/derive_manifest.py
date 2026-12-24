@@ -61,6 +61,7 @@ LINE_PIN_PATTERNS: dict[str, tuple[str, ...]] = {
     SIZE_PINS_TEST: (
         r'^PINNED_ROWS_50 = "[0-9a-f]{64}"$',
         r'^PINNED_WRITTEN_50 = "[0-9a-f]{64}"$',
+        r'^PINNED_BUDGETS = "[0-9a-f]{64}"$',
     ),
     CLI_IMPORTS_TEST: (r"^EXPECTED = \d+$",),
 }

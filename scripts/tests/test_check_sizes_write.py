@@ -122,6 +122,10 @@ def test_write_records_a_split_that_lowers_the_original_and_adds_the_new_file(
     write(repo, nightly, 782)
     write(repo, lake, 215)
     check_sizes.BUDGETS.write_text(json.dumps({nightly: 973}), encoding="utf-8")
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({nightly: "split left named debt over the 700 ceiling"}),
+        encoding="utf-8",
+    )
     split = {nightly: 782, lake: 215}
 
     assert check_sizes.main(["--write", nightly, lake]) == 0
