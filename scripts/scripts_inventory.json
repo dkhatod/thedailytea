@@ -4746,7 +4746,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 684,
+      "lines": 686,
       "callers": {
         "make": [
           "verify-changed"

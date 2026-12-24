@@ -250,6 +250,8 @@ def _run_obligation_checks(commands: tuple[str, ...], run: Runner) -> int:
     worst = 0
     for command in commands:
         code, seconds = _run_command(command, run)
+        if code < 0:
+            code = 128 - code
         state = "green" if code == 0 else f"red, exit {code}"
         print(f"verify-changed: derived check {command} — {state} · {seconds:.1f} s")
         worst = max(worst, code)

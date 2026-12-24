@@ -512,3 +512,43 @@ def test_verify_changed_green_enforced_checks_still_run_selected_tests(
         ("uv", "run python scripts/size_pins.py --check"),
         ("make", "tests FILES=scripts/tests/test_unit.py"),
     ], run.calls
+
+
+def test_verify_changed_a_signal_killed_enforced_check_is_red_never_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    evaluation = obligations.evaluate(
+        obligations.Manifest(
+            (
+                obligations.Entry(
+                    id="derived-checks",
+                    lane="derived",
+                    claim="Derived checks hold.",
+                    applies_to=("scripts/**",),
+                    tests=(),
+                    checks=(),
+                    owner="scripts/rederive.py",
+                    why="Stale derived pins are not import reachable.",
+                    enforced=("uv run python scripts/size_pins.py --check",),
+                ),
+            )
+        ),
+        ("scripts/unit.py",),
+    )
+    run = _Recorder(0, -9, 0)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select_fe=_no_fe,
+        select=lambda _root, _base: _with_eval(evaluation),
+    )
+    assert code == 137
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("uv", "run python scripts/size_pins.py --check"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "red, exit 137" in out
+    assert "derived red" in out
