@@ -7,7 +7,7 @@ Relevant code: `harness/core/proc.py` · `harness/core/selftest.py` · `harness/
 - `harness/core/` is a library: imported, never typed at a shell, no argv, no product facts. `harness/bin/harness.py` is typed (`check`, `scrub`, `corpus`).
 - Facts live as data: `harness/harness.toml` owns seams, doc triggers and capacity rungs; `harness/selftest.toml`, `harness/parameter_proofs.toml` and `harness/quarantine.toml` own their registries.
 - `harness/README.md` frontmatter owns `governs:`/`verified:` for `harness/bin/`.
-- `harness/tests/` holds the harness's own gates.
+- `harness/tests/` holds the harness's own gates; `harness/tests/test_product_boundary.py` owns the product/harness boundary (personal skills/markers leave product, runtime/control files do not depend on a local workflow harness).
 
 ## Call/data flow
 - A `Makefile` target or CI job runs the engine; it reads a registry, runs the seam command without a shell, and exits with the contract's code.
@@ -16,6 +16,7 @@ Relevant code: `harness/core/proc.py` · `harness/core/selftest.py` · `harness/
 
 ## Tests and commands
 - `uv run pytest harness/tests -q`
+- `uv run pytest harness/tests/test_product_boundary.py -q`
 - `uv run harness/bin/harness.py check --base <integration-ref>`
 - `make selftest`
 

@@ -520,7 +520,7 @@ Measured on the 2 Dec night; the loss is not a bug in the stream. Story `06f24d`
 
 ### GAP-40 · A room has one fixed shape; it cannot choose its forms from its material — **open**
 
-Found 5 December while mocking the followed topic's room (`harness-local/agent-workflow/studies/room-light/forms.html`, sheets f1b, f1q, f1p). The room's zones (beams, collation, timeline, thread, queue, ledger) are each right for one shape of material, and a quiet day, a hobby and the wire want different sets. Today a room is one page shape in Python. A form registry would let a desk row state `needs` (data the form requires) and `preference` (order), and let the negotiation pick by measured fit, so a topic row, not code, changes the paper. Second consumers to prove it: World (wire only) and a hobby (own sources).
+Found 5 December while mocking the followed topic's room (private design study, sheets f1b, f1q, f1p). The room's zones (beams, collation, timeline, thread, queue, ledger) are each right for one shape of material, and a quiet day, a hobby and the wire want different sets. Today a room is one page shape in Python. A form registry would let a desk row state `needs` (data the form requires) and `preference` (order), and let the negotiation pick by measured fit, so a topic row, not code, changes the paper. Second consumers to prove it: World (wire only) and a hobby (own sources).
 
 ### GAP-41 · No story knows an earlier edition's story — **open**
 
@@ -536,7 +536,7 @@ Mocked 5 December (`studies/room-light/forms.html`, sheets pa, pw, pm). Picture-
 
 ### GAP-44 · A room is built from blocks that exist only in a prototype — **open**
 
-`harness-local/agent-workflow/studies/room-light/room-engine.js` holds the shape the engine needs: a block (`data -> drawing`, width-agnostic), a kit row (palette, ground, one unit mark, instrument skins, variants), a negotiation that measures each block and drops what does not fit with a `{kind, code, params}` reason, and a contrast audit. None of it is in `backend/app/curated`. Carry forward: the block registry, kit rows with palette variants, measured packing, and the audit as a test.
+A private design-study prototype holds the shape the engine needs: a block (`data -> drawing`, width-agnostic), a kit row (palette, ground, one unit mark, instrument skins, variants), a negotiation that measures each block and drops what does not fit with a `{kind, code, params}` reason, and a contrast audit. None of it is in `backend/app/curated`. Carry forward: the block registry, kit rows with palette variants, measured packing, and the audit as a test.
 
 ### GAP-45 · A `marks` part can only count an episode — **open**
 
@@ -548,7 +548,7 @@ The block language (`stack`, `row`, `flow`, `repeat`, `regions`, `layer`, `board
 
 ### GAP-47 · A summary that restates its headline has no fact — **open**
 
-Found 6 December in the room mock (`harness-local/agent-workflow/studies/room-instrument/`). Google News summaries often begin with the title ("Preserving 30 Years of Salon Journalism - Internet Archive Blogs"). A block that prints title and summary prints the same words twice. The mock drops the summary with a reason; the engine has no `facts.summary_repeats_title` for a block's `requires` to test, so every block would redo the string compare.
+Found 6 December in the room mock (private design study). Google News summaries often begin with the title ("Preserving 30 Years of Salon Journalism - Internet Archive Blogs"). A block that prints title and summary prints the same words twice. The mock drops the summary with a reason; the engine has no `facts.summary_repeats_title` for a block's `requires` to test, so every block would redo the string compare.
 
 ### GAP-48 · The block language cannot draw a dated axis or a fit-to-measure numeral — **open**
 

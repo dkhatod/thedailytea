@@ -21,6 +21,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from app.services import reader_plan
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -304,6 +306,53 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
         assert field.default is None, f"ReaderPage.{name} documents a default the projection omits"
     order = ReaderPagePlan.model_fields["reading_order"]
     assert not order.is_required() and order.default is None
+
+
+def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
+    edition_id = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+    frame = 'a"b\\c\né'
+    plan = {
+        "schema_version": "14",
+        "frame_id": "a4",
+        "pages": [{"n": 1, "role": "body", "primitives": []}],
+        "weird": 'quote"\n\\é',
+    }
+    page_plan = reader_plan.json_bytes(plan)
+    assert reader_plan.plan_envelope_bytes(edition_id, frame, page_plan) == (
+        reader_plan.json_bytes(
+            {
+                "edition_id": edition_id,
+                "frame_id": frame,
+                "schema_version": "14",
+                "page_plan": plan,
+            }
+        )
+    )
+    numeric = {**plan, "schema_version": 14}
+    assert reader_plan.plan_envelope_bytes(
+        edition_id, frame, reader_plan.json_bytes(numeric)
+    ) == reader_plan.json_bytes(
+        {
+            "edition_id": edition_id,
+            "frame_id": frame,
+            "schema_version": "14",
+            "page_plan": numeric,
+        }
+    )
+    absent = {key: value for key, value in plan.items() if key != "schema_version"}
+    assert reader_plan.plan_envelope_bytes(
+        edition_id, frame, reader_plan.json_bytes(absent)
+    ) == reader_plan.json_bytes(
+        {
+            "edition_id": edition_id,
+            "frame_id": frame,
+            "schema_version": "",
+            "page_plan": absent,
+        }
+    )
+    for bad in (b"not json", b"[]", b'"str"', b"null"):
+        with pytest.raises(ValueError):
+            reader_plan.plan_envelope_bytes(edition_id, frame, bad)
 
 
 def test_the_plan_router_declares_no_duplicate_tag() -> None:

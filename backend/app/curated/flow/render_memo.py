@@ -73,8 +73,11 @@ def render(
     parts = _render_block(style, block_name, ctx, w_px, cuts)
     if memo is not None and key is not None:
         memo.misses["render"] += 1
-        memo.renders[key] = (style, cuts, ctx.item, ctx.type_scale, tuple(parts))
-        memo._bounded(memo.renders)
+        memo.remember_render(
+            key,
+            (style, cuts, ctx.item, ctx.type_scale, tuple(parts)),
+            memo_mod.entry_bytes(parts),
+        )
     return parts
 
 

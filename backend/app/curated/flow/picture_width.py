@@ -208,7 +208,7 @@ def negotiated(
 
     `density` is the style's `picture_density` row — the pixels a page asks per printed pixel
     (design §13's twice-CSS target). It is the caller's to read from the style; this module keeps no
-    taste number of its own (PIONEER-STANDARD §2 law 2).
+    taste number of its own.
     """
     window = visible_share(picture, box, focal)
     return smallest_that_holds(picture, (box.w, box.h), window, density)

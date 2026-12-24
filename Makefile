@@ -578,9 +578,8 @@ reel-loop:
 	uv run python scripts/edition_reel/loop.py $(ARGS)
 
 # --- One showcase page, poured from a definition and shot by the real reader (scripts/showcase_png.py; docs/drawing-vocabulary.md) ---
-# `ARGS="--showcase atelier"` names a definition under
-# harness-local/agent-workflow/evidence/foundation/showcases/. Frames, port and output directory are
-# its own flags (`--frames a4,phone`, `--port 0`, `--out`).
+# `ARGS="--showcase atelier"` names a local showcase definition. Frames, port and output
+# directory are its own flags (`--frames a4,phone`, `--port 0`, `--out`).
 showcase-png:
 	uv run python scripts/showcase_png.py $(ARGS)
 
@@ -977,7 +976,7 @@ walls-refresh:
 # PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
 # pull requests and the bounded push before sha (or a landed floor at/after it) for pushes. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
-# touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
+# touching code needs a landable review verdict in the local review ledger
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
 # GNU Make 3.81 exports a command-line override into the recipe environment as well as
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
@@ -1228,7 +1227,7 @@ help:
 	@echo "The task map: docs/README.md"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
-# The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
+# The instrument maintenance bar says an instrument is maintained when it is
 # invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and
 # on 14 Dec it was a person: a blind reviewer spent 75 minutes finding a `capacity-report` that
 # printed `—` in every cpu_s column of a real receipts file and exited 0. This runs one malformed
@@ -1337,16 +1336,11 @@ measure:
 	uv run python scripts/measure.py "$(TERM)" $(ARGS)
 
 # --- Search truth: is a search's silence an answer, or a blind spot? ---------------------------
-# On 15 Dec a blind lane searched for a phrase, got nothing, and spent five minutes re-running with
-# different flags: an empty result and a broken search print the same nothing. Two facts made that
-# undecidable — `.gitignore:12` hides `harness-local/` (so a root search cannot see the standard or
-# the briefs, and said so nowhere), and an `rg` exit code of 1 (searched, absent) and 2 (never ran)
-# arrive with the same empty stdout. This page proves both halves on a phrase known to be in a known
-# file and a phrase known not to exist, then prints the paths a search does *not* look at. It also
-# fails when the `.ignore` whitelist widens back onto corpus/cache/review (the whitelist used to
-# re-include all of `harness-local/`: 5709 files, 3.4 GB per root search) and when the `.ignore` is
-# missing from a worktree (prose invisible: 442 files, 373 of them briefs). Exit 0 every half held ·
-# 1 a half is blind, named on the page · 2 nothing could be measured — never green.
+# An empty result and a broken search print the same nothing. This page proves both halves on a
+# phrase known to be in a known file and one known not to exist, then prints the paths a search
+# does *not* look at. It fails when a default search walks per-developer local material or hides
+# product docs. Exit 0 every half held · 1 a half is blind, named on the page · 2 nothing could be
+# measured — never green.
 .PHONY: search-selftest
 search-selftest:
 	$(KIT_GUARD) uv run python scripts/check_search_truth.py $(ARGS); rc=$$?; echo "search-selftest: exit $$rc — 0 every half held · 1 a half is blind · 2 not measured" >&2; exit $$rc
@@ -1357,7 +1351,7 @@ search-selftest:
 # re-derived after it had landed, "25/26 guards bit" over two unmeasurable gates, a dedupe key
 # that collapses six runs. The premise index above answers the tree; this answers ONE brief's own
 # `| premise | command |` rows, before the lane reads four files, and refuses rather than warns.
-# The lane's second command: `make brief-check BRIEF=harness-local/agent-workflow/briefs/x.md`.
+# The lane's second command: `make brief-check BRIEF=<path>`.
 # Exit 0 every verifiable row OK · 1 a row ABSENT/DRIFTED (named, with its exit code) · 2 nothing
 # was verifiable (no table, or a table of prose). BRIEF= empty sweeps the active set and counts.
 BRIEF ?=
@@ -1681,16 +1675,6 @@ ops:
 	@$(or $(wildcard .venv/bin/python),uv run python) scripts/ops.py $(ARGS); rc=$$?; echo "ops: exit $$rc — $(OPS_LEGEND)" >&2; exit $$rc
 
 
-
-# --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
-# `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
-# no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
-# when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
-# markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
-# read-first doc at or above 4 096 B, 2 when it measured nothing.
-.PHONY: briefs-lint
-briefs-lint:
-	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py
 
 # --- Review stacks: one PR, three questions (scripts/pr_stack.py) ---
 # Hundreds of commits in one diff is a submission, not a review. scripts/stack_rules.json says which

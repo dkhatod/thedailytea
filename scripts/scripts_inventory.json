@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 207,
+  "count": 208,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -89,7 +89,7 @@
     "brief_check": {
       "role": "gate",
       "owner": "harness",
-      "lines": 390,
+      "lines": 388,
       "callers": {
         "make": [
           "brief-check"
@@ -222,7 +222,7 @@
     "check_examples": {
       "role": "gate",
       "owner": "docs",
-      "lines": 678,
+      "lines": 673,
       "callers": {
         "make": [],
         "scripts": [
@@ -295,7 +295,7 @@
     "check_search_truth": {
       "role": "gate",
       "owner": "harness",
-      "lines": 300,
+      "lines": 262,
       "callers": {
         "make": [
           "search-selftest"
@@ -576,7 +576,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 686,
+      "lines": 661,
       "callers": {
         "make": [],
         "scripts": [
@@ -593,6 +593,28 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/compose_ext.py"
+      }
+    },
+    "compose_ext_names": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 68,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/compose_ext_core.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/compose_ext_core.py"
       }
     },
     "concept_families": {
@@ -865,8 +887,8 @@
       }
     },
     "derive_coverage": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 96,
       "callers": {
         "make": [],
@@ -923,8 +945,8 @@
       }
     },
     "derived_conflict": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 92,
       "callers": {
         "make": [],
@@ -1259,7 +1281,7 @@
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 582,
+      "lines": 573,
       "callers": {
         "make": [],
         "scripts": [
@@ -1359,7 +1381,7 @@
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
-      "lines": 510,
+      "lines": 509,
       "callers": {
         "make": [],
         "scripts": [
@@ -1921,7 +1943,7 @@
     "instruments": {
       "role": "gate",
       "owner": "harness",
-      "lines": 199,
+      "lines": 200,
       "callers": {
         "make": [
           "instruments"
@@ -5062,8 +5084,8 @@
       }
     },
     "wave_materialize": {
-      "role": null,
-      "owner": null,
+      "role": "probe",
+      "owner": "landing",
       "lines": 487,
       "callers": {
         "make": [],
@@ -5087,8 +5109,8 @@
       }
     },
     "wave_source": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "landing",
       "lines": 393,
       "callers": {
         "make": [],

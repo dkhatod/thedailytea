@@ -702,7 +702,6 @@ claim = "Docs and markdown edits keep the citation, freshness and heading guard 
 applies_to = [
   "docs/**",
   "*.md",
-  ".agents/**",
 ]
 tests = [
   "scripts/tests/test_check_doc_citations.py",
@@ -865,8 +864,7 @@ ignore = [
 # string constants are field names ("client_secret"), not credentials.
 "backend/app/ops.py" = ["T20", "S105"]
 "scripts/tests/**" = ["S101", "S105", "S106", "T20"]
-# The variety pins are machine-rewritten one literal a line
-# (harness-local/agent-workflow/tools/repin_variety.py); hand-wrapping is
+# The variety pins are machine-rewritten one literal a line; hand-wrapping is
 # destroyed at the next re-pin, so the long literal lines are exempt here,
 # the same way check_sizes exempts generated code.
 "backend/tests/test_curated_variety.py" = ["E501"]
