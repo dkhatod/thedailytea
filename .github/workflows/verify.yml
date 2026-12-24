@@ -37,8 +37,9 @@
 #   security     workflow lint (zizmor) and a secret scan of full history.
 #   docker-boot  apply migrations with `--profile migrate`, build the images,
 #                `compose up --profile app`, assert /readyz on the api container.
-#   env-matrix   the matte/picture subset under `env -i` (`make test-env-stripped`).
-#                Five DB-free backend test files: no node, browser or ripgrep.
+#   env-matrix   the matte/picture subset and the no-Docker test-database path
+#                under `env -i` (`make test-env-stripped`). DB-free backend test
+#                files only: no Postgres, node, browser or ripgrep.
 name: verify
 
 on:
@@ -589,13 +590,15 @@ jobs:
         if: failure()
         run: docker compose --profile app logs || true
 
-  # Env-stripped lane: the matte/picture subset under `env -i` (only PATH and
-  # HOME survive; see `make test-env-stripped`). Proves env-reading code
-  # (MATTE_MODEL_DIR, MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) behaves
-  # identically with no inherited environment, and that corpus- and
-  # model-gated tests skip cleanly instead of erroring. DB-free by
-  # construction, so no Postgres service: the workflow-level DATABASE_URL /
-  # SECRETS_KEY are scrubbed by the Makefile's `env -i` inside the run.
+  # Env-stripped lane: the matte/picture subset and the no-Docker setup test
+  # path under `env -i` (only PATH and HOME survive; see `make
+  # test-env-stripped`). Proves env-reading code (MATTE_MODEL_DIR, MATTE_TOOLS,
+  # DATABASE_URL via .env, TDT_* probes) behaves identically with no inherited
+  # environment, that corpus- and model-gated tests skip cleanly instead of
+  # erroring, and that `--test-db skip` leaves pure tests green while only the
+  # slow database test skips. DB-free by construction, so no Postgres service:
+  # the workflow-level DATABASE_URL / SECRETS_KEY are scrubbed by the Makefile's
+  # `env -i` inside the run.
   env-matrix:
     runs-on: ubuntu-latest
     timeout-minutes: 10

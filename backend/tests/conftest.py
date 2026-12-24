@@ -1,20 +1,15 @@
 """Shared test configuration.
 
-**Isolate tests from the developer's `.env`.** `Settings` has
-`env_file=".env"` (§10), so without this every test picks up whatever local
-configuration happens to exist. A developer's real `DATABASE_URL` then changes
-test outcomes, which makes failures unreproducible in CI.
+**Isolate tests from the developer's `.env`.** `Settings` has `env_file=".env"` (§10), so
+without this every test picks up local configuration; a developer's real `DATABASE_URL` then
+changes outcomes. Database tests are marked `slow` and excluded from `verify-fast` (§13).
 
-Database tests are marked `slow` and excluded from `verify-fast` (§13).
-
-This file is the hook wiring plus one import list. The fixtures live one subject
-per module — `tests.fixtures_db`, `tests.fixtures_app`, `tests.fixtures_doubles`
-and `tests.fixtures_isolation` — and pytest discovers them from *this* module's
-namespace, so a new fixture belongs in one of those modules and its name in the
-import list below. The hooks live in `tests.db_workers` (xdist workers) and
-`tests.db_urls` (database marker).
-`tests/test_test_architecture.py` and `test_the_suite_can_fail.py` fail on a copy
-of one of these in a test module or a nested `conftest.py`.
+This file is the hook wiring plus one import list. The fixtures live one subject per module
+(`tests.fixtures_db`, `fixtures_app`, `fixtures_doubles`, `fixtures_isolation`) and pytest
+discovers them from *this* module's namespace, so a new fixture belongs in one of those modules
+and its name in the import list below. The hooks live in `tests.db_workers` (xdist workers)
+and `tests.db_urls` (database marker). `test_test_architecture.py` and
+`test_the_suite_can_fail.py` fail on a copy in a test module or a nested `conftest.py`.
 """
 
 from __future__ import annotations
@@ -25,7 +20,11 @@ from app.db import event_loop_factory
 from tests.connect_support import stack as stack
 from tests.db_server import migration_database as migration_database
 from tests.db_server import migration_schema_templates as migration_schema_templates
-from tests.db_urls import pytest_runtest_makereport, pytest_runtest_setup
+from tests.db_urls import (
+    pytest_collection_modifyitems,
+    pytest_runtest_makereport,
+    pytest_runtest_setup,
+)
 from tests.db_workers import pytest_configure, pytest_unconfigure
 from tests.fixtures_app import api, client, users
 from tests.fixtures_clock import pin_press_clock
@@ -42,6 +41,7 @@ __all__ = [
     "database",
     "pin_press_clock",
     "plugins",
+    "pytest_collection_modifyitems",
     "pytest_configure",
     "pytest_runtest_makereport",
     "pytest_runtest_setup",
