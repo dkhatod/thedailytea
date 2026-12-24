@@ -995,6 +995,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extensions
+         * @description One catalog of extension packages and their capabilities, scoped to this user.
+         */
+        get: operations["get_extensions_v1_extensions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recipes": {
         parameters: {
             query?: never;
@@ -2116,6 +2136,63 @@ export interface components {
             };
             /** Failures */
             failures: components["schemas"]["VerifyFailureOut"][];
+        };
+        /** ExtensionCapability */
+        ExtensionCapability: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "source" | "style";
+            /** Contract */
+            contract: string;
+            /** Entry */
+            entry: string;
+            /** Assets */
+            assets?: string[];
+            /** Permissions */
+            permissions?: ("network" | "secrets" | "layout")[];
+            /**
+             * Trust Tier
+             * @enum {string}
+             */
+            trust_tier: "operator_code" | "data_only";
+            /**
+             * Install Policy
+             * @enum {string}
+             */
+            install_policy: "operator_only" | "user_safe";
+            /**
+             * Status
+             * @default enabled
+             * @enum {string}
+             */
+            status: "enabled" | "disabled";
+            /** Used By */
+            used_by?: string[];
+        };
+        /** ExtensionPackage */
+        ExtensionPackage: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Owner */
+            owner: string;
+            /** License */
+            license: string;
+            /** Compatibility */
+            compatibility: string;
+            /** Description */
+            description?: string | null;
+            /** Preview */
+            preview?: string | null;
+            /** Capabilities */
+            capabilities: components["schemas"]["ExtensionCapability"][];
         };
         /** FailedPaperJobResponse */
         FailedPaperJobResponse: {
@@ -6891,6 +6968,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_extensions_v1_extensions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackage"][];
                 };
             };
             /** @description Validation Error */
