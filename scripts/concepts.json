@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1292,
-  "inline": 1683,
-  "total": 2975
+  "inline": 1684,
+  "total": 2976
  },
  "concepts": [
   {
@@ -1574,7 +1574,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 132,
+   "consumers": 133,
    "lines": 235
   },
   {
@@ -1584,7 +1584,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 117,
+   "consumers": 118,
    "lines": 77
   },
   {
