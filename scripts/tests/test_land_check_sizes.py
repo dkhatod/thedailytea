@@ -35,6 +35,7 @@ from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import
 #: What the real size gate needs to run in a scratch repository at HEAD == BASE.
 GATE_FILES = (
     "scripts/check_sizes.py",
+    "scripts/check_sizes_guard.py",
     "scripts/check_sizes_paths.py",
     "scripts/base_refusal.py",
     "scripts/check_sizes_base.py",

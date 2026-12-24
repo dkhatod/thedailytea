@@ -3,17 +3,18 @@
 22 files were over the hand-written ceiling (about 22,800 lines in them) and the rule in `AGENTS.md`
 was enforced by review, which is how it got there. This script makes it a gate with a ratchet:
 
-1. **No growth.** Every file over 50 lines has a budget in `scripts/size_budgets.json`. A file
-   may not exceed it. A file first seen here gets the ceiling as its budget.
+1. **No growth and no unrecorded files.** Every scoped file over 50 lines has a budget in
+   `scripts/size_budgets.json`; an unrecorded one fails, and a file may not exceed its recorded
+   budget. A justified raise within the ceiling is `scripts/size_pins.py --write --why <reason>`.
 2. **The ceiling is a design prompt, not a tax.** There is deliberately **no "must shrink when
    touched"** rule any more. It made people compress code to satisfy a number: tucking statements
    onto one line, shortening names, thinning docstrings. A file that gets easier to read by
    growing a little is fine; a file made terser to pass a check is a style regression wearing a
    tidy diff. Split by responsibility when the split is right, not because a counter moved.
-   A file over the ceiling *and* at its recorded budget is therefore **named debt, never a
-   failure**: the known-red baseline is written down by `--write`, not absorbed
-   (`docs/decisions.md` rule 4, debt is named never hidden). Only a file with no recorded budget
-   inherits the ceiling as its budget, so a new file over it still fails.
+   A file over the ceiling *and* at its recorded budget with a written reason in
+   `scripts/size_debt_reasons.json` is **named debt, never a failure**: the known-red baseline is
+   written down by `--write`, not absorbed. Unrecorded files and unreasoned over-ceiling rows
+   fail.
 3. **Exemptions by name**, written down rather than implied: generated code and
 dev-only experiments.
 4. **Small files carry no budget.** Under 50 lines a recorded number is noise, not a design
@@ -261,6 +262,10 @@ def main(argv: list[str]) -> int:
     # The floor a file is measured from: the caller's `--base`, else this lane's own base. Both
     # are "the size before this change", which is why one ref answers both questions.
     floor_ref = args.base or (own_ref if own is not None else None)
+    check_sizes_base.refuse_unreasoned_budget_raises(floor_ref, budgets)
+    import check_sizes_guard  # pyrefly: ignore[missing-import] - a sibling script
+
+    policy = check_sizes_guard.policy_problems(files, budgets) if files else {}
     base_counts = check_sizes_base.floor_counts(floor_ref, files if args.changed else None)
     # Two different readings, named separately and counted per FILE: a recorded budget
     # is the ratchet (this file grew); a ceiling is the design cap, named as debt when a
@@ -280,27 +285,20 @@ def main(argv: list[str]) -> int:
             continue
         budget = budgets.get(rel, ceiling)
         if budget < SMALL_FILE_LINES:
-            # A number recorded back when this file was tiny is not design signal either.
             budget = ceiling
         floor = base_counts.get(rel)
+        issues = policy.get(rel, [])
         reasons: list[str] = []
         if size > budget:
             over_budget_files.add(rel)
             reasons.append(f"budget {budget}")
         if size > ceiling:
             over_ceiling_files.add(rel)
-            if rel in budgets:
-                # The recorded budget is the ratchet; the hard ceiling is a design prompt.
-                # Above it *and* at the recorded budget is the known-red baseline written down
-                # (`docs/decisions.md` rule 4, debt is named never hidden): reported by name,
-                # never a failure by itself. A file with no recorded budget defaults to the
-                # ceiling, so a new file over it still fails as growth.
+            if rel in budgets and not issues:
                 named_debt.append((rel, size, ceiling))
-        # Within 10 % of the budget is the last warning before the NEXT edit reddens the gate.
-        # Two files were found only after the code was written (973/973 and 530/530, 14 Dec), so
-        # the lane's own changed files say how much room is left while the room is still there.
-        # The lane's set only: a whole-tree run records a budget at the current size for every
-        # file, and a warning over 1 410 of them is noise while a warning over three is a warning.
+        if "no recorded budget row" in issues:
+            over_budget_files.add(rel)
+        reasons.extend(issues)
         if (
             not reasons
             and size * 10 >= budget * 9
@@ -310,7 +308,7 @@ def main(argv: list[str]) -> int:
             near.append((rel, size, budget))
         if not reasons:
             continue
-        already_over = floor is not None and floor >= size
+        already_over = floor is not None and floor >= size and not issues
         if already_over:
             # This size predates the base: debt, not this change's growth. Named, because "is one
             # of them mine?" is a question the paths answer and a count never does.

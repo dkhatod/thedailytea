@@ -12,7 +12,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before a PR. Build the newspaper you wan
 - `make setup` installs tooling and databases ([development setup](docs/development-setup.md)); `make dev-api`, `make dev-web` and `make dev-worker` run the app.
 - `make verify-changed BASE=<sha>` is the scoped check; exit `2` is NOT MEASURED, never a pass. The merge gate is `make verdict`; `make prepush [BASE=<sha>]` is the local pre-PR/pre-push route (the floor with read-only pins), and `make land-check [BASE=<sha>]` is the CI/lander floor. [Tooling](docs/tooling.md) owns check commands.
 - `make search TERM=<pattern>` finds where a string appears; it refuses exit 2 rather than return a false empty result.
-- `make check-sizes` enforces module size budgets; never raise a ceiling or compress code to pass.
+- `make check-sizes` enforces module size budgets (700 Python, 1900 `frontend/src` Svelte); split by responsibility, never raise a ceiling or compress code to pass. A justified raise within the ceiling goes through `uv run python scripts/size_pins.py --write --why '<reason>'`, which records the reason in `scripts/size_debt_reasons.json`; see [size budgets](docs/tooling.md#size-budgets-and-justified-raises).
 
 ## Where to read
 
