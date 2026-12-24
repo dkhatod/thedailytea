@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1287,
-  "inline": 1660,
-  "total": 2947
+  "shared": 1286,
+  "inline": 1667,
+  "total": 2953
  },
  "concepts": [
   {
@@ -554,7 +554,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 35,
+   "consumers": 34,
    "lines": 5
   },
   {
@@ -1348,16 +1348,6 @@
    "lines": 6
   },
   {
-   "name": "new_session_token",
-   "kind": "function",
-   "path": "backend/app/core/auth/tokens.py",
-   "symbol": "new_session_token",
-   "area": "backend/core",
-   "purpose": "Return `(raw_token, digest)`.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "new_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1508,24 +1498,24 @@
    "lines": 207
   },
   {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 234,
-   "lines": 9
-  },
-  {
    "name": "Style",
    "kind": "class",
    "path": "backend/app/curated/contracts/style.py",
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
+   "consumers": 235,
+   "lines": 290
+  },
+  {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
    "consumers": 233,
-   "lines": 310
+   "lines": 9
   },
   {
    "name": "Reason",
@@ -1554,7 +1544,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 116,
+   "consumers": 117,
    "lines": 77
   },
   {
@@ -1594,7 +1584,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 61,
+   "consumers": 62,
    "lines": 4
   },
   {
@@ -1754,7 +1744,7 @@
    "symbol": "style_document",
    "area": "backend/curated",
    "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 27,
+   "consumers": 26,
    "lines": 8
   },
   {
@@ -1865,7 +1855,7 @@
    "area": "backend/curated",
    "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
    "consumers": 19,
-   "lines": 7
+   "lines": 12
   },
   {
    "name": "Built",
@@ -2408,6 +2398,16 @@
    "lines": 39
   },
   {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 8,
+   "lines": 7
+  },
+  {
    "name": "gap",
    "kind": "function",
    "path": "backend/app/curated/flow/column_items.py",
@@ -2564,16 +2564,6 @@
    "symbol": "fixture_editions",
    "area": "backend/curated",
    "purpose": "The mockup's editorial plans, prepared for a new composition.",
-   "consumers": 7,
-   "lines": 7
-  },
-  {
-   "name": "fixture_facts",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_facts",
-   "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
    "consumers": 7,
    "lines": 7
   },
@@ -2988,6 +2978,16 @@
    "lines": 15
   },
   {
+   "name": "ContractError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "ContractError",
+   "area": "backend/curated",
+   "purpose": "A cross-contract claim does not hold.",
+   "consumers": 5,
+   "lines": 2
+  },
+  {
    "name": "CrownedFiller",
    "kind": "class",
    "path": "backend/app/curated/flow/crown.py",
@@ -3106,6 +3106,16 @@
    "purpose": "The edition's one record: one decision per move, built once from the plan and facts.",
    "consumers": 5,
    "lines": 73
+  },
+  {
+   "name": "check_style_fonts",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "check_style_fonts",
+   "area": "backend/curated",
+   "purpose": "Every cut the style draws must have a metrics table (§2.6).",
+   "consumers": 5,
+   "lines": 20
   },
   {
    "name": "column_primitives",
@@ -3408,16 +3418,6 @@
    "lines": 16
   },
   {
-   "name": "ContractError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "ContractError",
-   "area": "backend/curated",
-   "purpose": "A cross-contract claim does not hold.",
-   "consumers": 4,
-   "lines": 2
-  },
-  {
    "name": "CoverFamily",
    "kind": "class",
    "path": "backend/app/curated/contracts/cover_families.py",
@@ -3656,6 +3656,26 @@
    "purpose": "Every finding this plan earns, in the reference judge's order.",
    "consumers": 4,
    "lines": 13
+  },
+  {
+   "name": "check_style_body_kinds",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "check_style_body_kinds",
+   "area": "backend/curated",
+   "purpose": "A style maps every body block kind, and each mapping names a real block.",
+   "consumers": 4,
+   "lines": 8
+  },
+  {
+   "name": "check_style_sections",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "check_style_sections",
+   "area": "backend/curated",
+   "purpose": "Every section and rule the style declares must name things that exist.",
+   "consumers": 4,
+   "lines": 7
   },
   {
    "name": "choose_cut",
@@ -4248,6 +4268,16 @@
    "lines": 213
   },
   {
+   "name": "PackError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/pack.py",
+   "symbol": "PackError",
+   "area": "backend/curated",
+   "purpose": "A pack row or manifest the loader cannot honour, with a code and a fix.",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
    "name": "PageBox",
    "kind": "class",
    "path": "backend/app/curated/flow/furniture/head.py",
@@ -4688,16 +4718,6 @@
    "lines": 20
   },
   {
-   "name": "check_style_fonts",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "check_style_fonts",
-   "area": "backend/curated",
-   "purpose": "Every cut the style draws must have a metrics table (§2.6).",
-   "consumers": 3,
-   "lines": 20
-  },
-  {
    "name": "chrome_kind",
    "kind": "function",
    "path": "backend/app/curated/facts/clean.py",
@@ -5018,16 +5038,6 @@
    "lines": 43
   },
   {
-   "name": "merge_fragment",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "merge_fragment",
-   "area": "backend/curated",
-   "purpose": "Merge one fragment into the document, extending lists and adding named entries.",
-   "consumers": 3,
-   "lines": 27
-  },
-  {
    "name": "meta_words",
    "kind": "function",
    "path": "backend/app/curated/flow/makeup_row.py",
@@ -5146,6 +5156,16 @@
    "purpose": "The article's own next picture, at its own size: the page's own material, never forced.",
    "consumers": 3,
    "lines": 64
+  },
+  {
+   "name": "pack_style",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_style",
+   "area": "backend/curated",
+   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
+   "consumers": 3,
+   "lines": 3
   },
   {
    "name": "page_badness",
@@ -6468,26 +6488,6 @@
    "lines": 72
   },
   {
-   "name": "check_style_body_kinds",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "check_style_body_kinds",
-   "area": "backend/curated",
-   "purpose": "A style maps every body block kind, and each mapping names a real block.",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
-   "name": "check_style_sections",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "check_style_sections",
-   "area": "backend/curated",
-   "purpose": "Every section and rule the style declares must name things that exist.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "choose_reads",
    "kind": "function",
    "path": "backend/app/curated/contracts/reads.py",
@@ -7566,6 +7566,16 @@
    "purpose": "The pacing series: the dominant block's area share, one number per spread.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "pack_paths",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_paths",
+   "area": "backend/curated",
+   "purpose": "Every pack folder under a packs directory, in id order.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "pairings",
@@ -8744,7 +8754,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 33,
+   "consumers": 32,
    "lines": 7
   },
   {
@@ -8954,7 +8964,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 15,
+   "consumers": 14,
    "lines": 467
   },
   {
@@ -8988,16 +8998,6 @@
    "lines": 117
   },
   {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 105
-  },
-  {
    "name": "PoolRepository",
    "kind": "class",
    "path": "backend/app/repositories/pool.py",
@@ -9006,6 +9006,16 @@
    "purpose": "",
    "consumers": 10,
    "lines": 203
+  },
+  {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 105
   },
   {
    "name": "Profile",
@@ -9434,7 +9444,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 38,
+   "consumers": 40,
    "lines": 88
   },
   {
@@ -9514,7 +9524,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 9,
+   "consumers": 8,
    "lines": 9
   },
   {
@@ -9716,6 +9726,16 @@
    "purpose": "The environment's values, as an app.",
    "consumers": 4,
    "lines": 8
+  },
+  {
+   "name": "frozen_style",
+   "kind": "function",
+   "path": "backend/app/services/curated_frozen.py",
+   "symbol": "frozen_style",
+   "area": "backend/services",
+   "purpose": "The frozen layout snapshot a curated edition stores: style, pack identity and frames.",
+   "consumers": 4,
+   "lines": 15
   },
   {
    "name": "json_digest",
@@ -10018,16 +10038,6 @@
    "lines": 13
   },
   {
-   "name": "frozen_style",
-   "kind": "function",
-   "path": "backend/app/services/curated_record.py",
-   "symbol": "frozen_style",
-   "area": "backend/services",
-   "purpose": "What `editions.frozen_layout` holds for a curated edition: the style it was cut on.",
-   "consumers": 3,
-   "lines": 14
-  },
-  {
    "name": "owed_addresses",
    "kind": "function",
    "path": "backend/app/services/picture_owed_walk.py",
@@ -10208,16 +10218,6 @@
    "lines": 9
   },
   {
-   "name": "InvalidCapabilityError",
-   "kind": "class",
-   "path": "backend/app/services/extension_catalog.py",
-   "symbol": "InvalidCapabilityError",
-   "area": "backend/services",
-   "purpose": "A capability declares a shape or permission its kind does not allow.",
-   "consumers": 2,
-   "lines": 10
-  },
-  {
    "name": "JobState",
    "kind": "class",
    "path": "backend/app/services/job_states.py",
@@ -10326,16 +10326,6 @@
    "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
    "consumers": 2,
    "lines": 29
-  },
-  {
-   "name": "UnsupportedCapabilityError",
-   "kind": "class",
-   "path": "backend/app/services/extension_catalog.py",
-   "symbol": "UnsupportedCapabilityError",
-   "area": "backend/services",
-   "purpose": "A package names a capability kind or contract this app does not implement.",
-   "consumers": 2,
-   "lines": 10
   },
   {
    "name": "_left_out",
