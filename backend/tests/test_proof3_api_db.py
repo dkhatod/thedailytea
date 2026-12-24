@@ -18,6 +18,7 @@ from tests.clock_fakes import FixedClock
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
 from tests.fixtures_app import app_client, app_with_client
+from tests.manifest_rows import manifest_json
 
 pytestmark = pytest.mark.slow
 
@@ -94,23 +95,35 @@ async def _insert_edition(
                 url=f"https://example.test/{number}",
                 published_at=composed_at - timedelta(minutes=5),
             )
-        edition_id = await s.scalar(
+        edition_id = uuid.uuid4()
+        await s.execute(
             text(
-                "INSERT INTO editions (paper_id, number, local_date, composed_at, trigger,"
+                "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
                 " style_snapshot, source_snapshot, composition_plan, composition_version,"
                 " plan_schema_version, renderer_version, artifact_manifest, page_count,"
                 " cut_window_count, cut_seen_count, user_id)"
-                " VALUES (:p, :n, :d, :at, 'manual', CAST('{}' AS jsonb),"
+                " VALUES (:e, :p, :n, :d, :at, 'manual', CAST('{}' AS jsonb),"
                 " CAST('{}' AS jsonb), CAST('{}' AS jsonb), :v, 13, 'page-plan/13',"
-                " CAST('{}' AS jsonb), 1, 0, 0, :u) RETURNING id"
+                " CAST(:m AS jsonb), 1, 0, 0, :u)"
             ),
             {
+                "e": edition_id,
                 "p": paper,
                 "n": number,
                 "d": local_date,
                 "at": composed_at,
                 "v": version,
                 "u": user_id,
+                "m": manifest_json(
+                    edition_id=edition_id,
+                    paper_id=uuid.UUID(paper),
+                    number=number,
+                    local_date=local_date,
+                    composed_at=composed_at,
+                    composition_version=version,
+                    plan_schema_version=13,
+                    renderer_version="page-plan/13",
+                ),
             },
         )
         if with_item:

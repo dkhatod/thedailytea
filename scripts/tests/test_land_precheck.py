@@ -335,14 +335,19 @@ def test_owning_tests_child_gets_the_precheck_depth_and_no_colour_env(
 ) -> None:
     from scripts import impact
 
-    monkeypatch.setattr(impact, "select", lambda root, base: _selection())
+    tests = ("scripts/tests/test_a.py", "scripts/tests/test_b.py")
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection(tests=tests, universe=20))
     seen: list[dict[str, object]] = []
+    argv_seen: list[tuple[str, ...]] = []
 
     def run(argv: tuple[str, ...], **kwargs: object) -> Ran:
+        argv_seen.append(tuple(argv))
         seen.append(kwargs)
         return _green()
 
     assert land_precheck.stage_owning_tests("0" * 40, tmp_path, run=run)[0] == 0
+    assert argv_seen[0][argv_seen[0].index("-n") + 1] == land_check.clamped_workers()
+    assert argv_seen[0][-4:] == ("--dist", "loadfile", "-p", "no:randomly")
     env = seen[0].get("env")
     assert isinstance(env, dict)
     assert env.get("LAND_PRECHECK_DEPTH") == "1", "a nested precheck would rerun its scratch trees"
@@ -414,6 +419,7 @@ def test_a_failing_owning_test_is_named_in_the_line(
     assert code == 1
     assert "test_a.py::test_x" in detail
     assert ran_argv[0][1:4] == ("-m", "pytest", "scripts/tests/test_a.py")
+    assert "-n" not in ran_argv[0]
 
 
 def test_a_rewritten_pin_is_red_naming_every_file_it_moved(

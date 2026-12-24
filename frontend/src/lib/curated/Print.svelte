@@ -9,10 +9,10 @@
 	 * (white stock, black ink), so a screen's stock colour never reaches paper.
 	 */
 	import Page from './Page.svelte';
-	import { frameOf, type PagePlan } from './page-plan';
+	import { frameOf, type ReaderPagePlan } from './page-plan';
 
 	interface Props {
-		plan: PagePlan;
+		plan: ReaderPagePlan;
 	}
 
 	let { plan }: Props = $props();

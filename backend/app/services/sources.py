@@ -1,4 +1,4 @@
-"""Following sources. Substack creators are `substack` plugin sources (docs/adr/0043)."""
+"""Following sources. Substack creators are `substack` plugin sources (docs/plugins.md)."""
 
 from __future__ import annotations
 
@@ -272,7 +272,7 @@ async def fetch_source_now(
 ) -> FetchNowResult:
     """Queue a fetch of one source for the worker and wait for it.
 
-    The API never fetches (docs/adr/0009): the worker does, and this request
+    The API never fetches (docs/user-flows.md): the worker does, and this request
     only waits for the job to finish. `finished` is False when the worker has
     not finished within `wait_s`; the fetch still completes in the background.
     The result carries the source as it now stands. No edition is made. A
@@ -337,7 +337,7 @@ class SourceCheckError(AppError):
     (`source_not_found`), or it could not be reached (`source_unreachable`).
     A refusal is `unsupported_source`, not `source_unreachable`: the host
     answered, so the address is right and the link is what cannot be read
-    (docs/adr/0061).
+    (docs/plugins.md).
     """
 
     http_status = 422
@@ -366,7 +366,7 @@ async def verify_new_source(
 ) -> bool:
     """Check a just-added source by fetching it once, through the worker.
 
-    The API never fetches (docs/adr/0009), so this queues the same one-source
+    The API never fetches (docs/user-flows.md), so this queues the same one-source
     job as "Fetch now" and waits for it. Returns True when the source read
     fine, and False when the worker had not finished in time: the source is
     kept, unchecked, and its status will say how the fetch went. When the fetch

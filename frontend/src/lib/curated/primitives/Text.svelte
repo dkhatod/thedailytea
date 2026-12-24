@@ -9,11 +9,11 @@
 	 * and an **outline** (`stroke_only`: the atelier's numeral between the art and the figure).
 	 * The art fill of a numeral stays one background image clipped to the glyphs.
 	 */
-	import { headingLevel, textTone, type Palette, type Primitive } from '../page-plan';
+	import { headingLevel, textTone, type Palette, type ReaderPrimitive } from '../page-plan';
 	import { drawingStyle, outlineStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 		interactive?: boolean;
 	}

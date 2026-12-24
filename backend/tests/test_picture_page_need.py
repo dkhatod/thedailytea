@@ -35,6 +35,7 @@ from app.services.picture_page_need import (
 )
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -283,7 +284,7 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
             " style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-            " :version, 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
+            " :version, 13, 'page-plan/13', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
@@ -292,6 +293,15 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
             "now": NOW,
             "u": user,
             "version": CURRENT_VERSION,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version=CURRENT_VERSION,
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+            ),
         },
     )
     plan = {

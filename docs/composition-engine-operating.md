@@ -15,7 +15,7 @@ How to see, probe and extend a composed paper. Commands listed here are the engi
 
 ## Corpus day resolution
 
-`scripts/page_png.py`, `reel.py` and `engine_ab.py` resolve `--day` against the corpus cache (a real day, fixture or `live-*`). A missing bundle or absent picture is named rather than silently empty; `reel warm` is the network step and `run` is the offline proof. Freeze the pool for comparisons before claiming a speed difference.
+One owner, `scripts/edition_reel/day_input.py::select_day`, resolves every `--day`/`--days` for `page_png.py`, `reel.py`, `loop.py`, `engine_ab.py` and `refetch_predating.py`. Name an exact eligible stem (`live-2026-11-16`, `day-2026-12-02@<hash>`), or a bare date/unique shorthand; an exact stem wins in declared root order, a bare date must match exactly one eligible day in scope, and ambiguity lists the choices and exits nonzero. Resolution reads directories only and writes, warms, fetches or renders nothing. A missing bundle or absent picture is named rather than silently empty, and the missing-picture message prints the exact recovery command `reel.py warm --corpus <dir> --measured <dir> --days <stem>`; `reel warm` is the network step and `run` is the offline proof. Freeze the pool for comparisons before claiming a speed difference.
 
 ## Workers, retry and stale publication
 
@@ -23,6 +23,6 @@ The compose job passes the owned user and holds a worker lease fenced on `(job_i
 
 ## Extending and checking
 
-- Add style data (section, cover family, bid term, face, mood, page part) through `backend/app/curated/styles/magazine/*.json` — examples in [style authoring](style-authoring.md). Engine additions use [extension seams](extension-seams.md).
+- Add style data (section, cover family, bid term, face, mood, page part) through `backend/app/curated/styles/magazine/*.json` — examples in [style authoring](style-authoring.md). A net-new desk or style variation can ship as a data-first pack under `backend/app/curated/packs/`: `make compose-ext ARGS="check <id>"` and `preview <id>` ([composition packs](composition-packs.md)). Engine additions use [extension seams](extension-seams.md).
 - The extension test convention: tests for an extension carry `parameter` (change data alone changes the paper) and `second_consumer` (another desk/source uses it with data alone); `scripts/check_comments.py` and the land gate enforce the marker. The curated contract tests live under `backend/tests/test_curated_*.py`; run `uv run pytest backend/tests/test_curated_compose_plans.py backend/tests/test_curated_one_judge.py -q` for the core.
 - Green means the named probe ran and its output was read. A plan test, a plan-API test and a reader screenshot prove different boundaries; a passing suite does not prove pages look right.

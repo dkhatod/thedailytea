@@ -1,6 +1,6 @@
 """A wall cannot claim an unknown duration is zero minutes."""
 
-from app.curated.contracts.desk_records import WallSpec
+from app.curated.contracts.wall_spec import WallSpec
 from app.curated.flow.wall import _head
 from app.curated.styles import load_style
 

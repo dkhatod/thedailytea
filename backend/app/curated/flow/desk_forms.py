@@ -37,13 +37,13 @@ from app.curated.contracts.desk_records import (
     FeatureSpec,
     PlateSpec,
     RoomSpec,
-    WallSpec,
 )
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.wall_spec import WallSpec
 
 from .compile_form_marks import compile_form_marks
 from .desk_compositions import CHOSEN, candidates, chosen_compositions, page_budget

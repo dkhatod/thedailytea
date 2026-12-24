@@ -23,7 +23,7 @@ from types import SimpleNamespace
 from typing import Any, ClassVar, get_args
 
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from pydantic_core import PydanticUndefined
 
 REPO = Path(__file__).resolve().parents[2]
@@ -237,12 +237,16 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
         if unprinted not in printed:
             monkeypatch.setenv(unprinted, moved)
             try:
-                ignored = Settings(_env_file=None)
+                try:
+                    ignored = Settings(_env_file=None)
+                except ValidationError:
+                    assert unprinted not in Settings.tdt_env_names()
+                else:
+                    assert _value_of(ignored, key) == _value_of(baseline, key), (
+                        f"{key}: unprinted {unprinted} changed the field"
+                    )
             finally:
                 restore(unprinted)
-            assert _value_of(ignored, key) == _value_of(baseline, key), (
-                f"{key}: unprinted {unprinted} changed the field"
-            )
     assert checked + len(skipped) == len(Settings.model_fields)
     assert checked > 0
 

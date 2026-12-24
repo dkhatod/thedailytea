@@ -128,8 +128,16 @@ export async function expectTheme(page: Page, theme: string) {
 export const PARIS = { version: 1 as const, label: CITY, latitude: 48.86, longitude: 2.35 };
 export type WeatherPrefs = { location: typeof PARIS | null; unit: 'F' | 'C'; mode?: 'manual' | 'device' };
 
-export async function mockWeatherPrefs(page: Page, initial: WeatherPrefs = { location: null, unit: 'F' }) {
-  const state = { preferences: initial, saved: initial.location !== null || initial.unit !== 'F', writes: 0 };
+export async function mockWeatherPrefs(
+  page: Page,
+  initial: WeatherPrefs = { location: null, unit: 'F', mode: 'manual' }
+) {
+  const preferences = { ...initial, mode: initial.mode ?? 'manual' };
+  const state: { preferences: WeatherPrefs; saved: boolean; writes: number } = {
+    preferences,
+    saved: preferences.location !== null || preferences.unit !== 'F',
+    writes: 0
+  };
   await page.route('**/api/weather/prefs', async (route) => {
     if (route.request().method() === 'PUT' && route.request().headers()['x-weather-token'] !== 'weather-test-token') {
       await route.fulfill({ status: 409, json: { code: 'weather_session_mismatch' } });

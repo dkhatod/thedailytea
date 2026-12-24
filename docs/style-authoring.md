@@ -4,13 +4,23 @@ You do not write Python to extend a paper. Edit files in `backend/app/curated/st
 
 ## Files
 
-- `desks.json` — sections, their formats, and source claims that route an item.
+- `desks.json` — sections, their formats, and source claims that route an item. A desk's `wall` row is typed by `backend/app/curated/contracts/wall_spec.py::WallSpec`: its `row_floor_share` (default 0.62, refused at load unless 0 < share <= 1) is the share of a row's own height below which the contact sheet refuses to squeeze the row and prints its frames in the band; it is distinct from `size_floor`, which compares the shortest screen with the tallest.
 - `covers.json` — covers a day may draw.
 - `bid_terms.json` — what the editor pays for one measured quality. Seven measures: favourite, continuity, rarity, freshness, fit, art and breadth (`backend/app/curated/editor/signals.py`).
 - `words.json` — every reader-facing word. A row naming a `name_key`, `detail_key` or `label` absent here is refused at load.
 - `faces.json` — shipped typefaces, the role each fills, its licence.
 - `mood.json` — the day's tone (three numbers a shape may read). The engine does not measure a mood; rows state values.
 - Page parts (for example a native-title spine) are rows checked against `page_parts` data and the style loaders.
+
+## Packs
+
+A net-new desk or style variation can live as a data-first pack under
+`backend/app/curated/packs/<id>/` instead of editing the magazine fragments: run
+`make compose-ext ARGS="new desk <id> --dir <packs-dir>"`, edit the pack's rows, then
+`make compose-ext ARGS="check <id>"` and `preview <id>`. Packs merge through this loader,
+carry a frozen identity and a preview fixture, and never hand-mirror rows; see
+[composition packs](composition-packs.md). The installed example is
+`backend/app/curated/packs/essays`.
 
 ## Worked extensions
 

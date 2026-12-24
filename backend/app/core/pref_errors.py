@@ -13,8 +13,3 @@ class WeatherSessionMismatchError(AppError):
 class AppearanceSessionMismatchError(AppError):
     code = "appearance_session_mismatch"
     http_status = 409
-
-
-class AppearanceAlreadySavedError(AppError):
-    code = "appearance_already_saved"
-    http_status = 412

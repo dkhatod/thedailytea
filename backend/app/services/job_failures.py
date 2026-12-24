@@ -1,7 +1,7 @@
 """What a failed job records and what a reader may see of it.
 
 `jobs.error` is a typed JSON object (`Job.error {code,category,retryable,reason?}`),
-never a sentence (docs/job-failure-observability-design.md): a reader of a failed
+never a sentence (docs/composition-engine-operating.md): a reader of a failed
 job learns what class of failure it was, and a message with content in it would
 be a leak waiting for a log line. So a service that knows why it refused states
 the code on its error, and `jobs.result` keeps the reason in the shape every reason
@@ -38,7 +38,7 @@ _ERROR_CLASS: dict[str, tuple[str, bool]] = {
     "stale_running": ("internal", False),
 }
 
-# why: reader sees only allowlisted failure codes · docs/job-failure-observability-design.md
+# why: reader sees only allowlisted failure codes · docs/composition-engine-operating.md
 _READER_ERRORS = frozenset(
     {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
 )

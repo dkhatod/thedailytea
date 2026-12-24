@@ -169,6 +169,15 @@ valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--instrument=no-such-instrument"], expect = "refuses" }
 
 [[instrument]]
+name = "compose-ext"
+entry = "scripts/compose_ext.py"
+command = "make compose-ext"
+timeout = 20
+invoker = "manual: the style/desk pack front door a person or agent runs to scaffold, check or preview a pack; scripts/tests/test_compose_ext.py holds the recipe/example/docs drift answer on every change"
+valid = { args = ["ARGS=check essays"], expect = "text" }
+invalid = { args = ["ARGS=check no_such_pack"], expect = "refuses" }
+
+[[instrument]]
 name = "explain"
 entry = "scripts/explain.py"
 command = "make explain"
@@ -620,6 +629,14 @@ why = """the landing floor (`make land-check BASE=<sha>` and `make land-suite`):
 existing verbs (owner tests, parity trio, sizes, static delta, rederive, tip-audit) and writes
 the suite-green receipt, so its answer is the steps' own exit codes and the receipt, not a probe
 a temp tree can plant; the unit tests in `scripts/tests/test_land_check.py` own its refusals."""
+
+[[excluded]]
+glob = "scripts/prepush.py"
+why = """the local prepush gate (`make prepush`): it composes the landing floor and the local
+diff/docs checks (`scripts/land_check.py`, `git diff --check`, `scripts/check_examples.py`) and
+returns 0 green, 1 red or 2 NOT MEASURED with red outranking NOT MEASURED, so its answer is the
+stages' codes, not a probe a temp tree can plant; the wiring and refusal tests in
+`scripts/tests/test_prepush.py` own it."""
 
 [[excluded]]
 glob = "scripts/land_train.py"

@@ -122,7 +122,7 @@ def test_invalid_toml_is_a_structured_error(p: Path) -> None:
     assert e.value.kind == "unreadable"
 
 
-# --- Config schema (docs/adr/0014) ---------------------------------------------
+# --- Config schema (docs/plugins.md) ---------------------------------------------
 
 SCHEMA = """
 {

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.repositories.pool import PoolRepository
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 
@@ -77,15 +78,34 @@ async def print_item(
     number: int = 1,
     position: int = 0,
 ) -> None:
-    edition_id = await session.scalar(
+    edition_id = uuid.uuid4()
+    now = datetime.now(UTC)
+    await session.execute(
         text(
-            "INSERT INTO editions (paper_id, user_id, number, local_date, composed_at, trigger,"
+            "INSERT INTO editions (id, paper_id, user_id, number, local_date, composed_at, trigger,"
             " style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count)"
-            " VALUES (:p, :u, :n, current_date, now(), 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1) RETURNING id"
+            " VALUES (:e, :p, :u, :n, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
+            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1)"
         ),
-        {"p": profile_id, "u": user_id, "n": number},
+        {
+            "e": edition_id,
+            "p": profile_id,
+            "u": user_id,
+            "n": number,
+            "d": now.date(),
+            "now": now,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile_id,
+                number=number,
+                local_date=now.date(),
+                composed_at=now,
+                composition_version="curated/13",
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+            ),
+        },
     )
     await session.execute(
         text(

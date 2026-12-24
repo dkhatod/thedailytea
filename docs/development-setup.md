@@ -50,7 +50,7 @@ TEST_DATABASE_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test \
 
 ## Environment
 
-`ENVIRONMENT` names `development`, `test` or `production` explicitly and is required whenever `ALLOWED_ORIGINS` is configured. Production refuses a placeholder `SECRETS_KEY` and requires `ALLOWED_ORIGINS`; unknown `TDT_*` names in the environment or `.env` are refused. `.env.example` is bootable and checked by `uv run python scripts/config_explain.py --check-env-example`. Telemetry is on by default in development and test and off in production; `TDT_LOCAL_TELEMETRY` opts in locally (legacy `TDT_TELEMETRY` accepted), and frontend and Compose read shared `TDT_*` names from `.env`.
+`ENVIRONMENT` names `development`, `test` or `production` explicitly and is required whenever `ALLOWED_ORIGINS` is configured. Production refuses a placeholder `SECRETS_KEY` and requires `ALLOWED_ORIGINS`; unknown `TDT_*` names in the environment or `.env` are refused. `.env.example` is bootable and checked by `uv run python scripts/config_explain.py --check-env-example`. Telemetry is on by default in development and test and off in production; `TDT_LOCAL_TELEMETRY` opts in locally, and frontend and Compose read shared `TDT_*` names from `.env`; retired `TDT_` names are refused.
 
 ## Run
 

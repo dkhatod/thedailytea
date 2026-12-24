@@ -20,6 +20,8 @@ The picture lends its colour; the type keeps its own. One signature: the numeral
 
 Every picture is material, not a rectangle: its measured facts decide the rung, crop and frame. A picture that states no measurable pixels earns no rung and no page fills its box. Never wrap a picture with invented text or crop through its subject; never generate pixels on journalism. The crop law and refusal reasons live in [picture facts](picture-facts.md).
 
+The contact sheet's row floor is style data: a desk's `WallSpec.row_floor_share` (default 0.62) is the share of a row's height below which the sheet refuses to squeeze it and prints its frames in the band instead; `size_floor` separately bounds the shortest screen against the tallest ([style authoring](style-authoring.md)).
+
 Picture scale and crops come from `backend/app/curated/contracts/shots.py` (`ShotRules`). The mood row exists as style data (`styles/magazine/mood.json`, read by `contracts/mood.py`), but the engine does not measure a day or set a mood automatically; a style/author row states its values. Quote caps and page rules live in style rules.
 
 ## Process and checks
