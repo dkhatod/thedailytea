@@ -393,7 +393,7 @@ async def main(args: argparse.Namespace) -> None:
     from app.services.completeness import paper_summary, probe_debt, probe_scorecard
     from app.services.compose import ComposeService
     from app.services.instance_app import load_provider_apps
-    from app.services.job_enqueue import enqueue_compose
+    from app.services.jobs import enqueue_compose
     from app.telemetry import PerformanceRecorder
     from app.worker import register_plugins, work_tick
 
@@ -426,7 +426,7 @@ async def main(args: argparse.Namespace) -> None:
         ).scalar_one()
         await session.execute(sql("update papers set next_compose_at = null"))
         if args.trigger == "schedule":
-            from app.services.job_enqueue import enqueue
+            from app.services.jobs import enqueue
 
             job_id = await enqueue(
                 session,

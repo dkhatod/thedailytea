@@ -15,10 +15,9 @@ from app.core.job_errors import (
     JobInFlightError,
 )
 from app.repositories.job_requests import JobRequestRecord, JobRequestRepository
+from app.services.job_enqueue import COMPOSE, enqueue_compose_row
 from app.services.job_lifecycle import JobState, active_states
 from app.services.job_status import read_job_status
-from app.services.job_enqueue import enqueue_compose_row
-from app.services.jobs import COMPOSE
 
 REPLAY_TTL = timedelta(hours=24)
 

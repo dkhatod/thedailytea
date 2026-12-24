@@ -46,7 +46,7 @@ async def _enqueue(
     profile_id: uuid.UUID,
     slot: str = "manual",
 ) -> int:
-    from app.services.job_enqueue import enqueue_compose
+    from app.services.jobs import enqueue_compose
 
     job_id = await enqueue_compose(
         session, user_id=user_id, profile_id=profile_id, slot=slot, now=NOW

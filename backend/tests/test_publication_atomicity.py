@@ -25,8 +25,7 @@ from app.services import curated_compose
 from app.services.compose import ComposeService
 from app.services.compose_publication import PublicationLeaseLost, PublicationStale
 from app.services.job_claims import claim_batch
-from app.services.job_enqueue import enqueue
-from app.services.jobs import COMPOSE
+from app.services.jobs import COMPOSE, enqueue
 from app.services.worker_helpers import queue_ingest
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source

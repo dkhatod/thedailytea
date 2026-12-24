@@ -11,8 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.job_keys import dedupe_key
 from app.services.clock import resolve_now
 from app.services.job_lifecycle import JobState, active_states
-from app.services.job_enqueue import enqueue_compose
-from app.services.jobs import COMPOSE
+from app.services.jobs import COMPOSE, enqueue_compose
 from app.services.onboarding_prepare import prepare_first_paper as prepare_first_paper
 from app.services.onboarding_result import OnboardingResult
 from app.services.onboarding_setup import apply_initial_source_selection

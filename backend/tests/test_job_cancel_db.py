@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -15,10 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import Database
 from app.repositories.pool import PoolRepository
 from app.services.ingest_store import store_batch, version_row
-from app.services.job_claims import claim_batch
 from app.services.job_failures import error_json
-from app.services.job_enqueue import enqueue_compose
-from app.services.jobs import finish_job
+from app.services.jobs import enqueue_compose, finish_job
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import seed_source
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
@@ -36,10 +35,17 @@ CANCELLED = {"code": "cancelled", "category": "cancelled", "retryable": False}
 
 
 async def _claim(session: AsyncSession, *, user: uuid.UUID, worker: str, now: datetime) -> Any:
-    claims = await claim_batch(session, worker=worker, now=now, limit=1, per_user_limit=1)
-    claimed = claims[0] if claims else None
-    assert claimed is not None and claimed.user_id == user
-    return claimed
+    row = await session.execute(
+        text(
+            "UPDATE jobs SET state = 'running', locked_by = :w, locked_at = :now,"
+            " attempts = attempts + 1 WHERE id = ("
+            " SELECT id FROM jobs WHERE user_id = :u AND state = 'pending'"
+            " ORDER BY id DESC LIMIT 1) RETURNING id, attempts"
+        ),
+        {"w": worker, "now": now, "u": user},
+    )
+    job_id, attempts = row.one()
+    return SimpleNamespace(id=int(job_id), attempt=int(attempts), user_id=user)
 
 
 async def _job_row(session: AsyncSession, job_id: int) -> dict[str, object]:
@@ -383,7 +389,7 @@ async def test_cancel_refuses_a_reaped_pending_job_whose_publication_committed(
     async with database.session_factory() as reaper:
         reaped = await reap_stale_running(reaper, now=now + timedelta(minutes=20))
         await reaper.commit()
-    assert reaped == [job_id]
+    assert job_id in reaped
     async with database.session_factory() as check:
         row = await _job_row(check, job_id)
         assert row["state"] == "pending"

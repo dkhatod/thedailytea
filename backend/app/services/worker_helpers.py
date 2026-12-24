@@ -31,7 +31,7 @@ async def queue_ingest(
     session: AsyncSession, *, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID
 ) -> None:
     """Queue the background `ingest` job that finishes a manual press's refresh."""
-    from app.services.job_enqueue import enqueue
+    from app.services.jobs import enqueue
 
     await enqueue(
         session,

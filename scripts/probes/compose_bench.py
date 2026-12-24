@@ -239,7 +239,7 @@ async def _one_issue(
     from sqlalchemy import text as sql
 
     from app.core.scheduler_policy import SchedulerPolicy
-    from app.services.job_enqueue import enqueue
+    from app.services.jobs import enqueue
     from app.telemetry import PerformanceRecorder
     from app.worker import work_tick
 

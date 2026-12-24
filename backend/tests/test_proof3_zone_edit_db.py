@@ -15,8 +15,7 @@ from sqlalchemy import text
 from app.core.schedule import next_slot, parse_schedule
 from app.core.scheduler_policy import DEFAULT_POLICY
 from app.db import Database
-from app.services.job_enqueue import enqueue, enqueue_compose
-from app.services.jobs import COMPOSE, INGEST
+from app.services.jobs import COMPOSE, INGEST, enqueue, enqueue_compose
 from app.services.scheduler import schedule_due
 from app.worker import work_tick
 from tests.clock_fakes import FixedClock

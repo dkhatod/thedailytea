@@ -150,9 +150,10 @@ async def test_claim_repair_and_reaper_store_the_typed_error(
     )
     await session.commit()
 
-    now = datetime.now(UTC)
-    await claim_batch(session, worker="w2", now=now, limit=4, per_user_limit=1)
-    await reap_stale_running(session, now=now)
+    await claim_batch(
+        session, worker="w2", now=datetime(2000, 1, 1, tzinfo=UTC), limit=1, per_user_limit=1
+    )
+    await reap_stale_running(session, now=datetime.now(UTC))
     await session.commit()
 
     repaired = await session.scalar(

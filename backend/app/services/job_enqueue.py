@@ -11,7 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.job_keys import dedupe_key
 from app.services.job_lifecycle import JobState, active_state_literals
-from app.services.jobs import COMPOSE
+
+# why: compose builds an edition; ingest fetches sources a lead time before · ADR-0088
+COMPOSE = "compose"
+INGEST = "ingest"
 
 
 async def enqueue_row(

@@ -16,8 +16,7 @@ from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import SchedulerPolicy
 from app.db import Database
 from app.services.compose import ComposeService
-from app.services.job_enqueue import enqueue, enqueue_compose
-from app.services.jobs import COMPOSE
+from app.services.jobs import COMPOSE, enqueue, enqueue_compose
 from app.services.scheduler import schedule_due
 from app.worker import work_tick
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source

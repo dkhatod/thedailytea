@@ -69,7 +69,7 @@ async def _enqueue_compose(
     slot: str,
     run_at: datetime = NOW,
 ) -> int:
-    from app.services.job_enqueue import enqueue_compose
+    from app.services.jobs import enqueue_compose
 
     job = await enqueue_compose(
         session, user_id=user_id, profile_id=profile_id, slot=slot, now=run_at

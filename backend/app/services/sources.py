@@ -20,8 +20,7 @@ from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
 from app.services.connections import require_own_connection
-from app.services.job_enqueue import enqueue
-from app.services.jobs import INGEST, job_state
+from app.services.jobs import INGEST, enqueue, job_state
 from app.services.papers import get_or_create_default
 from app.services.plugin_schema import require_plugin_config_schema
 from app.services.plugins import (

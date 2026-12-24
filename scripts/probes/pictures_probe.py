@@ -299,7 +299,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     from app.fetch import build_client
     from app.fetch.render import RenderService
     from app.services.instance_app import load_provider_apps
-    from app.services.job_enqueue import enqueue, enqueue_compose
+    from app.services.jobs import enqueue, enqueue_compose
     from app.telemetry import PerformanceRecorder
     from app.worker import register_plugins, work_tick
 

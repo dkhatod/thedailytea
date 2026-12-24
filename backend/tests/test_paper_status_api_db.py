@@ -19,8 +19,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import Database
-from app.services.job_enqueue import enqueue, enqueue_compose
-from app.services.jobs import COMPOSE, error_json
+from app.services.jobs import COMPOSE, enqueue, enqueue_compose, error_json
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
 

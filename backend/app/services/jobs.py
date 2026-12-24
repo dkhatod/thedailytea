@@ -27,6 +27,10 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.job_enqueue import COMPOSE as COMPOSE
+from app.services.job_enqueue import INGEST as INGEST
+from app.services.job_enqueue import enqueue as enqueue
+from app.services.job_enqueue import enqueue_compose as enqueue_compose
 from app.services.job_failures import error_json
 from app.services.job_lifecycle import JobState, transition
 
@@ -34,11 +38,6 @@ from app.services.job_lifecycle import JobState, transition
 STALE_RUNNING_TIMEOUT = timedelta(minutes=15)
 # Bound recovery work; other workers can process other unlocked rows.
 STALE_REAP_BATCH = 1000
-
-
-# why: compose builds an edition; ingest fetches sources a lead time before · ADR-0088
-COMPOSE = "compose"
-INGEST = "ingest"
 
 
 async def job_state(session: AsyncSession, job_id: int, *, user_id: uuid.UUID) -> str | None:
