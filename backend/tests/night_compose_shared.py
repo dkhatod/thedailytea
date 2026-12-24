@@ -1,17 +1,16 @@
-"""Run-private shared production for the three night-corpus consumers.
+"""Content-addressed shared production for the night-corpus consumers.
 
-`test_curated_watch_anime_pictures`, `test_curated_desk_page_content` and the
-`_night_frames` half of `test_curated_page_parts` each compose the same four private
-nights through `compose_plans(frames=("a4", "phone"))`. Three local `@cache` helpers pay
-7 productions for 4 distinct semantic inputs; under `--dist loadfile` each file lands on a
-different worker, so a process memo alone cannot reach the repeat.
+`test_curated_watch_anime_pictures`, `test_curated_desk_page_content`,
+`test_curated_page_parts` and the atelier witness in `test_curated_anime_look` each compose
+the same private nights through `compose_plans(frames=("a4", "phone"))`. Local `@cache`
+helpers pay repeated productions for the same semantic input across files and runs.
 
-This module is the pilot fallback: one immutable `(page_plans, facts, desks)` result per
-full semantic fingerprint, in a **fresh, run-private** directory shared by workers of one
-pytest run on one host. It is deliberately not a test verdict cache and it never reads a
-fixed cache path: the directory is a new `mkdtemp` for a serial run, or keyed by xdist's
-per-run `PYTEST_XDIST_TESTRUNUID` for one run, and is removed when its workers exit. In CI
-(or with `NIGHTPILOT_SHARED=0`) the store is disabled and callers compose independently.
+This module keeps one immutable `(page_plans, facts, desks)` result per full semantic
+fingerprint in the content-addressed local fixture cache `harness-local/cache/compose/nights`
+shared by processes and runs on one host (or `NIGHTPILOT_STORE_DIR`). It is a fixture cache,
+not a test verdict cache: the fingerprint names every input and engine byte, a torn entry or
+digest/schema mismatch is a miss that recomputes, and every read decodes a fresh object. In
+CI (or with `NIGHTPILOT_SHARED=0`) the store is disabled and callers compose independently.
 
 The fingerprint names the actual inputs: the resolved day file and measured overlay bytes,
 the house style (fonts, tokens, cut rule and all other style data), the cut table derived
@@ -29,17 +28,16 @@ Safety rules, in the order a reader needs them:
   is broken; a young unparseable lock belongs to a live creator and is waited on. A
   timeout, torn entry, digest mismatch or schema failure records an anomaly and recomputes
   independently.
-- **Copies on every read**: the producer's result is immutable inside the store; callers
-  receive a deep copy, so a test that edits its plan or facts cannot reach a peer.
+- **Every read is independent**: a hit decodes the content-addressed file into a fresh
+  object and the store never retains the producer's payload, so a test that edits its plan
+  or facts cannot reach a peer.
 - **Never suppress a failure**: a producer exception propagates unchanged; only the store
   anomaly is recorded.
 """
 
 from __future__ import annotations
 
-import atexit
 import contextlib
-import copy
 import fcntl
 import hashlib
 import json
@@ -69,6 +67,7 @@ from app.services.curated_compose import compose_plans
 
 SCHEMA = "night-shared/1"
 MAGIC = b"TDT-NIGHT-SHARED-1\n"
+PERSISTENT_ROOT = real_cache.COMPOSE_CACHE / "nights"
 LOCK_TIMEOUT_S = float(os.environ.get("NIGHTPILOT_LOCK_TIMEOUT", "180"))
 LOCK_STALE_S = 600.0
 POLL_S = 0.05
@@ -77,19 +76,14 @@ POLL_S = 0.05
 Result = tuple[dict[str, PagePlan], dict[str, ItemFacts], dict[str, DeskPlan]]
 
 _ANOMALIES: list[str] = []
-_STATS: dict[str, float] = {"hits": 0, "produces": 0, "wait_s": 0.0, "copy_s": 0.0}
-_MEMO: dict[tuple[str, str], dict[str, Any]] = {}
-_SERIAL_ROOT: Path | None = None
-_REGISTERED: set[str] = set()
+_STATS: dict[str, float] = {"hits": 0, "produces": 0, "wait_s": 0.0}
 
 
 def reset_runtime_state() -> None:
-    """Tests: forget the process memo, anomalies and counters (never a cross-run cache)."""
+    """Tests: forget the anomalies and counters (the fixture cache stays content-addressed)."""
     _ANOMALIES.clear()
     for key in _STATS:
         _STATS[key] = 0 if key in {"hits", "produces"} else 0.0
-    _MEMO.clear()
-    _REGISTERED.clear()
 
 
 def anomalies() -> tuple[str, ...]:
@@ -171,26 +165,8 @@ def _root() -> Path | None:
     if _disabled():
         return None
     override = os.environ.get("NIGHTPILOT_STORE_DIR")
-    if override:
-        path = Path(override)
-        path.mkdir(parents=True, exist_ok=True)
-        return path
-    global _SERIAL_ROOT
-    uid = os.environ.get("PYTEST_XDIST_TESTRUNUID")
-    if uid:
-        root = Path(tempfile.gettempdir()) / "tdt-night-shared" / f"run-{uid}"
-    else:
-        if _SERIAL_ROOT is None:
-            _SERIAL_ROOT = Path(tempfile.mkdtemp(prefix="tdt-night-shared-"))
-        root = _SERIAL_ROOT
+    root = Path(override) if override else PERSISTENT_ROOT
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    workers = root / "workers"
-    workers.mkdir(exist_ok=True)
-    tag = f"{uid or 'serial'}:{os.getpid()}"
-    if tag not in _REGISTERED:
-        (workers / f"{os.getpid()}").touch()
-        _REGISTERED.add(tag)
-        atexit.register(_release, root)
     return root
 
 
@@ -352,19 +328,10 @@ def _publish(root: Path, key: str, payload: Mapping[str, Any]) -> None:
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(blob)
-            handle.flush()
-            os.fsync(handle.fileno())
         os.replace(temporary, target)
     finally:
         with contextlib.suppress(OSError):
             os.unlink(temporary)
-
-
-def _copy(payload: dict[str, Any]) -> dict[str, Any]:
-    start = time.perf_counter()
-    copied = copy.deepcopy(payload)
-    _STATS["copy_s"] += time.perf_counter() - start
-    return copied
 
 
 def produce_shared(
@@ -374,9 +341,9 @@ def produce_shared(
     validate: Callable[[Any], bool],
     root: Path | None = None,
 ) -> dict[str, Any]:
-    """One validated, defensively copied result for `key`, produced at most once on a hit.
+    """One validated, independent result for `key`, produced at most once on a hit.
 
-    A `None` root (CI, disabled pilot or a test asking for no store) composes independently.
+    A `None` root (CI, disabled store or a test asking for no store) composes independently.
     """
     base = root if root is not None else _root()
     if base is None:
@@ -385,23 +352,12 @@ def produce_shared(
         _trace("independent", key, time.perf_counter() - start)
         return result
     base.mkdir(mode=0o700, parents=True, exist_ok=True)
-    memo_key = (str(base), key)
-    cached = _MEMO.get(memo_key)
-    if cached is not None:
-        _STATS["hits"] += 1
-        start = time.perf_counter()
-        result = _copy(cached)
-        _trace("memo_hit", key, time.perf_counter() - start)
-        return result
-
+    start = time.perf_counter()
     entry = _read_entry(base, key, validate)
     if entry is not None:
         _STATS["hits"] += 1
-        _MEMO[memo_key] = entry
-        start = time.perf_counter()
-        result = _copy(entry)
         _trace("disk_hit", key, time.perf_counter() - start)
-        return result
+        return entry
     if _entry_path(base, key).exists():
         _anomaly("corrupt_entry", key)
 
@@ -431,28 +387,22 @@ def produce_shared(
         rechecked = _read_entry(base, key, validate)
         if rechecked is not None:
             _STATS["hits"] += 1
-            _MEMO[memo_key] = rechecked
-            start = time.perf_counter()
-            result = _copy(rechecked)
             if waited:
                 _trace("wait", key, waited)
-            _trace("recheck_hit", key, time.perf_counter() - start)
-            return result
+            _trace("recheck_hit", key)
+            return rechecked
         start = time.perf_counter()
         payload = producer()
         elapsed = time.perf_counter() - start
         if not validate(payload):
             _anomaly("producer_schema", key)
-            return _copy(payload)
+            return payload
         _STATS["produces"] += 1
         _publish(base, key, payload)
-        _MEMO[memo_key] = payload
-        start = time.perf_counter()
-        result = _copy(payload)
         if waited:
             _trace("wait", key, waited)
-        _trace("produce", key, elapsed, time.perf_counter() - start)
-        return result
+        _trace("produce", key, elapsed)
+        return payload
     finally:
         _unlock(lock, token)
 
