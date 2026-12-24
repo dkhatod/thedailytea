@@ -3602,8 +3602,7 @@
           "scripts/sabotage_catalogue_perf.py",
           "scripts/sabotage_selftest.py",
           "scripts/tip_audit.py",
-          "scripts/tip_digest.py",
-          "scripts/tip_stamps.py"
+          "scripts/tip_digest.py"
         ],
         "tests": [
           "scripts/tests/test_explain.py",
@@ -4332,6 +4331,7 @@
           "scripts/tests/test_tip_stamps.py",
           "scripts/tests/test_view.py",
           "scripts/tests/test_wall_doc_metadata.py",
+          "scripts/tests/test_wall_refresh_safety.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
@@ -4396,7 +4396,7 @@
     "tip_signal": {
       "role": "library",
       "owner": "landing",
-      "lines": 126,
+      "lines": 246,
       "callers": {
         "make": [],
         "scripts": [
@@ -4417,7 +4417,7 @@
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 690,
+      "lines": 696,
       "callers": {
         "make": [
           "verify-changed",
@@ -4435,6 +4435,7 @@
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_stamps.py",
           "scripts/tests/test_wall_doc_metadata.py",
+          "scripts/tests/test_wall_refresh_safety.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
