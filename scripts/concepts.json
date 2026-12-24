@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1312,
-  "inline": 1722,
+  "shared": 1313,
+  "inline": 1721,
   "total": 3034
  },
  "concepts": [
@@ -1654,7 +1654,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 118,
+   "consumers": 119,
    "lines": 77
   },
   {
@@ -1664,7 +1664,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 105,
+   "consumers": 106,
    "lines": 349
   },
   {
@@ -1674,7 +1674,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 101,
+   "consumers": 102,
    "lines": 45
   },
   {
@@ -1684,7 +1684,7 @@
    "symbol": "Part",
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
-   "consumers": 68,
+   "consumers": 69,
    "lines": 102
   },
   {
@@ -6056,6 +6056,16 @@
    "purpose": "One story: its members, the principal among them, and why the others joined.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "TextLine",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan_parts.py",
+   "symbol": "TextLine",
+   "area": "backend/curated",
+   "purpose": "One line, already broken by the composer, with its measured width.",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "TransformRow",
