@@ -56,6 +56,6 @@ def problem(
         out_headers.update(headers)
     if spec.status == 401:
         out_headers.setdefault("WWW-Authenticate", 'Cookie realm="thedailytea"')
-    if retry_after is not None and spec.status in (429, 503):
+    if retry_after is not None and spec.status in (409, 429, 503):
         out_headers.setdefault("Retry-After", str(retry_after))
     return JSONResponse(body, status_code=spec.status, media_type=PROBLEM_JSON, headers=out_headers)

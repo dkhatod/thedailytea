@@ -23,6 +23,7 @@ from app.repositories.compose_scope import (
     read_profile,
 )
 from app.repositories.edition_writes import EditionWriteRepo
+from app.repositories.ingest_attempts import IngestAttemptRepository
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services.artifact_manifest import (
     PLAN_SCHEMA_VERSION,
@@ -45,7 +46,6 @@ from app.services.curated_inputs import (
     decision_fingerprint,
 )
 from app.services.edition_publish import write_edition
-from app.services.job_states import JobState
 from app.services.manifest_inclusions import inclusion_rows
 from app.services.reader_plan import wire_artifacts
 
@@ -177,22 +177,7 @@ async def begin_snapshot(session: AsyncSession) -> None:
 async def fence_is_current(
     session: AsyncSession, *, fence: tuple[int, str, int], user_id: uuid.UUID
 ) -> bool:
-    job_id, worker, attempt = fence
-    found = await session.scalar(
-        text(
-            "SELECT 1 FROM jobs WHERE id = :id AND user_id = :u"
-            " AND state = :running AND locked_by = :worker AND attempts = :attempt"
-            " FOR UPDATE"
-        ),
-        {
-            "id": job_id,
-            "u": user_id,
-            "running": JobState.RUNNING.value,
-            "worker": worker,
-            "attempt": attempt,
-        },
-    )
-    return found is not None
+    return await IngestAttemptRepository(session, user_id=user_id).attempt_is_current(fence)
 
 
 def _stale_conflict(error: IntegrityError) -> bool:

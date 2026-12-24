@@ -69,7 +69,7 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
 
     status = await _generate(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status == {"status": "succeeded", "error": None}
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 1
@@ -134,8 +134,8 @@ async def test_a_failing_substack_fails_the_job_and_writes_no_edition(
 
     status = await _generate(api, database, web, paper, plugins=plugins)
     assert status["status"] == "failed"
-    assert status["error"] == "curated-failed"
-    reason = status["reason"]
+    assert status["error"]["code"] == "curated-failed"
+    reason = status["error"]["reason"]
     assert (reason["kind"], reason["code"]) == ("composer", "curated-failed"), reason
     assert set(reason["params"]) == {"stage", "error"}, "a reason is structured, never prose"
 
@@ -165,7 +165,7 @@ async def test_without_plugins_the_worker_composes_from_the_pool(
     # Only a fetch could put this post in the pool: the next press must not run one.
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
     status = await _generate(api, database, web, paper, plugins=None)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status == {"status": "succeeded", "error": None}
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 2

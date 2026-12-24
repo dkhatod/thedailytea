@@ -269,7 +269,7 @@ async def _run_compose(
     telemetry: PerformanceRecorder | None = None,
     policy: SchedulerPolicy | None = None,
 ) -> None:
-    from app.services.job_failures import failure_error, failure_result
+    from app.services.job_failures import failure_error
     from app.services.jobs import finish_job
 
     started = time.monotonic()
@@ -396,7 +396,6 @@ async def _run_compose(
             attempt=attempt,
             now=now,
             error=failure_error(exc),
-            result=failure_result(exc),
         )
         if not finished:
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
