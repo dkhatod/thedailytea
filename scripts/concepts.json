@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1317,
-  "inline": 1729,
-  "total": 3046
+  "inline": 1731,
+  "total": 3048
  },
  "concepts": [
   {
@@ -12244,7 +12244,7 @@
    "symbol": "REPORTS_WINDOWS",
    "area": "tools/test_visibility",
    "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 20,
+   "consumers": 21,
    "lines": 18
   },
   {
