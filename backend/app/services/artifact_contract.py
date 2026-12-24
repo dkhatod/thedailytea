@@ -9,9 +9,12 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import TypeGuard
 
 from app.curated.contracts.common import SCHEMA_VERSION
@@ -44,6 +47,9 @@ FONT_CSS_MEDIA_TYPE = "text/css; charset=utf-8"
 LICENCE_MEDIA_TYPE = "text/plain; charset=utf-8"
 FONT_CSS_ASSET_ID = "frontend/src/lib/curated/curated-fonts.css"
 ROOT = Path(__file__).resolve().parents[3]
+_VALIDATION_CACHE_LIMIT = 16
+_VALIDATION_CACHE: OrderedDict[str, dict[str, object]] = OrderedDict()
+_VALIDATION_CACHE_LOCK = Lock()
 
 
 @dataclass(frozen=True)
@@ -502,10 +508,68 @@ def _validate_inclusions(value: object) -> None:
         raise ManifestInvalid("inclusions_unsorted", {})
 
 
+def _is_plain_manifest(value: object) -> bool:
+    if isinstance(value, dict):
+        if type(value) is not dict:
+            return False
+        return all(
+            isinstance(key, str) and _is_plain_manifest(child) for key, child in value.items()
+        )
+    if isinstance(value, list):
+        if type(value) is not list:
+            return False
+        return all(_is_plain_manifest(child) for child in value)
+    return type(value) in (str, int, bool, type(None))
+
+
+def _same_manifest(left: object, right: object) -> bool:
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict) and isinstance(right, dict):
+        if len(left) != len(right):
+            return False
+        return all(
+            isinstance(key, str) and key in right and _same_manifest(value, right[key])
+            for key, value in left.items()
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _same_manifest(a, b) for a, b in zip(left, right, strict=True)
+        )
+    return left == right
+
+
+def _cached_manifest(manifest: Mapping[str, object], key: str) -> bool:
+    with _VALIDATION_CACHE_LOCK:
+        snapshot = _VALIDATION_CACHE.get(key)
+        if snapshot is None:
+            return False
+        _VALIDATION_CACHE.move_to_end(key)
+    return _same_manifest(manifest, snapshot)
+
+
+def _remember_manifest(manifest: Mapping[str, object], key: str) -> None:
+    if not isinstance(manifest, dict) or not _is_plain_manifest(manifest):
+        return
+    snapshot = deepcopy(manifest)
+    with _VALIDATION_CACHE_LOCK:
+        _VALIDATION_CACHE[key] = snapshot
+        _VALIDATION_CACHE.move_to_end(key)
+        while len(_VALIDATION_CACHE) > _VALIDATION_CACHE_LIMIT:
+            _VALIDATION_CACHE.popitem(last=False)
+
+
 def validate_manifest(manifest: object) -> Mapping[str, object]:
     """Validate a stored or freshly built manifest; raise ManifestInvalid on any breach."""
     if not isinstance(manifest, Mapping):
         raise ManifestInvalid("not_object", {})
+    cache_key: str | None = None
+    if type(manifest) is dict:
+        declared = manifest.get("manifest_digest")
+        if isinstance(declared, str) and _is_digest(declared):
+            cache_key = declared
+            if _cached_manifest(manifest, cache_key):
+                return manifest
     _check_no_floats(manifest, "manifest", "manifest")
     for key in ("manifest_version", "manifest_digest", *RETENTION_ROOT_KEYS):
         if key not in manifest:
@@ -526,6 +590,8 @@ def validate_manifest(manifest: object) -> Mapping[str, object]:
     _validate_inclusions(manifest.get("inclusions"))
     if compute_manifest_digest(manifest) != manifest.get("manifest_digest"):
         raise ManifestInvalid("manifest_digest_mismatch", {})
+    if cache_key is not None:
+        _remember_manifest(manifest, cache_key)
     return manifest
 
 

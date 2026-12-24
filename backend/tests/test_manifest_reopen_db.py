@@ -373,6 +373,20 @@ async def test_font_byte_flip_and_manifest_tamper_fail_closed(
     assert (
         await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
     ).status_code == 200
+    digest_calls = 0
+    compute = artifact_contract.compute_manifest_digest
+
+    def counting(value: Any) -> str:
+        nonlocal digest_calls
+        digest_calls += 1
+        return compute(value)
+
+    monkeypatch.setattr(artifact_contract, "compute_manifest_digest", counting)
+    assert (await client.get(f"/v1/editions/{edition_id}")).status_code == 200
+    assert (
+        await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    ).status_code == 200
+    assert digest_calls == 0
     tampered, _ = await clone_edition(
         session,
         source_edition_id=edition_id,

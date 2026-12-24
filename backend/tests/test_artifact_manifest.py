@@ -12,6 +12,7 @@ from typing import Any, cast
 
 import pytest
 
+from app.services import artifact_contract
 from app.services.artifact_contract import (
     FONT_CSS_ASSET_ID,
     MANIFEST_VERSION,
@@ -427,6 +428,56 @@ def test_provenance_view_uses_exact_inclusions(tmp_path: Path) -> None:
     assert verify_inclusions(manifest, stored) == []
     stored[0]["position"] = 5
     assert verify_inclusions(manifest, stored)[0].code == "mismatch"
+
+
+def _fresh_manifest(tmp_path: Path) -> dict[str, Any]:
+    data = _inputs(tmp_path)
+    edition = {**data["kwargs"]["edition"], "id": str(uuid.uuid4())}
+    return _built(**{**data["kwargs"], "edition": edition}, assets_root=data["assets"])
+
+
+def test_manifest_validation_reuses_cached_proof_for_equal_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest = _fresh_manifest(tmp_path)
+    digest_calls = 0
+    compute = artifact_contract.compute_manifest_digest
+
+    def counting(value: Any) -> str:
+        nonlocal digest_calls
+        digest_calls += 1
+        return compute(value)
+
+    monkeypatch.setattr(artifact_contract, "compute_manifest_digest", counting)
+    reordered = {key: manifest[key] for key in reversed(list(manifest))}
+    assert validate_manifest(copy.deepcopy(reordered)) is not None
+    assert digest_calls == 0
+    assert validate_manifest(manifest) is manifest
+    assert digest_calls == 0
+
+
+def test_manifest_validation_cache_rejects_changed_or_retyped_manifest(
+    tmp_path: Path,
+) -> None:
+    manifest = _fresh_manifest(tmp_path)
+    valid = copy.deepcopy(manifest)
+    assert validate_manifest(copy.deepcopy(manifest)) is not None
+    for value in (2, True, 2.0):
+        tampered = copy.deepcopy(manifest)
+        tampered["edition"]["number"] = value
+        with pytest.raises(ManifestInvalid) as raised:
+            validate_manifest(tampered)
+        assert raised.value.failure in {"manifest_digest_mismatch", "edition_invalid", "float"}
+    mutated = copy.deepcopy(manifest)
+    mutated["parts"][0]["annotations"]["org.example.extra"] = "cache-bypass"
+    with pytest.raises(ManifestInvalid) as raised:
+        validate_manifest(mutated)
+    assert raised.value.failure == "manifest_digest_mismatch"
+    manifest["edition"]["number"] = 3
+    with pytest.raises(ManifestInvalid) as raised:
+        validate_manifest(manifest)
+    assert raised.value.failure == "manifest_digest_mismatch"
+    assert validate_manifest(valid) is not None
 
 
 def test_renderer_retirement_gate_keeps_stored_contracts_supported() -> None:

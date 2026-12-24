@@ -178,7 +178,10 @@ no network.
   counts and failure classes with safe ids, and `GET /v1/editions/{id}/provenance`
   derives links from exact inclusion ids, marking missing links unknown. Any
   non-v1 manifest fails closed as an owned typed error; no manifest member carries
-  credentials, signed URLs, item bodies or secrets.
+  credentials, signed URLs, item bodies or secrets. `validate_manifest` reuses a
+  successful validation in a bounded per-process cache keyed by `manifest_digest`
+  only when the manifest content is type-identical; changed or tampered content
+  revalidates and fails closed.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API
