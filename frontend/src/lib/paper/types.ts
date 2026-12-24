@@ -23,18 +23,18 @@ export type ProviderStatus = Schemas["ProviderOut"];
 export type JobStatus = Schemas["JobStatusResponse"];
 
 /*
- * `POST /v1/profiles/{id}/editions` and `GET /v1/profiles/{id}/editions`
+ * `POST /v1/papers/{id}/editions` and `GET /v1/papers/{id}/editions`
  * return untyped JSON (no response model), so openapi.json does not describe
  * them. These mirror `app.schemas.editions`; switch to `Schemas[...]` if those
  * routes gain a `response_model`.
  */
 
-/** `POST /v1/profiles/{id}/editions` → 202 (or 200 when one is already queued). */
+/** `POST /v1/papers/{id}/editions` → 202 (or 200 when one is already queued). */
 export interface GenerateResponse {
   job_id: number;
 }
 
-/** One row of `GET /v1/profiles/{id}/editions`, newest first. */
+/** One row of `GET /v1/papers/{id}/editions`, newest first. */
 export interface EditionSummary {
   id: string;
   number: number;

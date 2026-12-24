@@ -241,7 +241,7 @@ async def _setup(api: httpx.AsyncClient, database: Database, users: list[str], w
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 201, r.text
     web.bodies["demo.substack.com"] = feed(("one", "First post"))
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     async with database.session_factory() as s:
         await s.execute(
             text("UPDATE papers SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
@@ -261,7 +261,7 @@ async def _set_next(database: Database, paper: str, at: datetime) -> None:
 
 
 async def _editions(api: httpx.AsyncClient, paper: str) -> list[dict]:
-    return (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"]
+    return (await api.get(f"/v1/papers/{paper}/editions")).json()["items"]
 
 
 async def _trigger(database: Database, edition_id: str) -> str:
@@ -374,7 +374,7 @@ async def test_manual_compose_leaves_the_schedule_alone(
     future = datetime.now(UTC) + timedelta(days=1)
     await _set_next(database, paper, future)
 
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     await _tick(database, web, plugins, datetime.now(UTC))
     assert len(await _editions(api, paper)) == 1

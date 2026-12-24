@@ -199,7 +199,7 @@ async def test_post_compose_refuses_when_queue_is_saturated(
     profile = await paper_with_item(session, user)
     await auth_cookie(client, session, user)
 
-    response = await client.post(f"/v1/profiles/{profile}/editions")
+    response = await client.post(f"/v1/papers/{profile}/editions")
     assert response.status_code == 503, response.text
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.headers["Retry-After"] == "7"
@@ -225,7 +225,7 @@ async def test_post_compose_rate_limits_a_users_pending_jobs(
     target_profile = await paper_with_item(session, user, alias="beta")
     await auth_cookie(client, session, user)
 
-    response = await client.post(f"/v1/profiles/{target_profile}/editions")
+    response = await client.post(f"/v1/papers/{target_profile}/editions")
     assert response.status_code == 429, response.text
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.headers["Retry-After"] == "9"
@@ -249,7 +249,7 @@ async def test_replay_is_not_blocked_by_admission(
     profile = await paper_with_item(session, user)
     await auth_cookie(client, session, user)
     first = await client.post(
-        f"/v1/profiles/{profile}/editions", headers={"Idempotency-Key": "replay-admission"}
+        f"/v1/papers/{profile}/editions", headers={"Idempotency-Key": "replay-admission"}
     )
     assert first.status_code == 202, first.text
     monkeypatch.setattr(
@@ -257,7 +257,7 @@ async def test_replay_is_not_blocked_by_admission(
         AdmissionPolicy(max_pending_jobs=1_000_000, max_pending_per_user=1, retry_after_s=7),
     )
     replay = await client.post(
-        f"/v1/profiles/{profile}/editions", headers={"Idempotency-Key": "replay-admission"}
+        f"/v1/papers/{profile}/editions", headers={"Idempotency-Key": "replay-admission"}
     )
     assert replay.status_code == 409, replay.text
     assert replay.json()["code"] == "job_in_flight"

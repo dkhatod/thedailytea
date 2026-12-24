@@ -173,7 +173,7 @@ async def test_zone_edit_preserves_old_edition_supersedes_pending_pair_and_leave
     slot = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)
     async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
-        paper = (await client.get("/v1/profiles/default")).json()["id"]
+        paper = (await client.get("/v1/papers/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot)
         old_edition = await _insert_old_edition(database, paper, local_date=date(2026, 10, 12))
         async with database.session_factory() as s:
@@ -227,7 +227,7 @@ async def test_zone_edit_pins_running_scheduled_job_to_old_slot_and_zone(
     slot = datetime(2026, 10, 13, 23, 5, tzinfo=UTC)
     async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
-        paper = (await client.get("/v1/profiles/default")).json()["id"]
+        paper = (await client.get("/v1/papers/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot + timedelta(days=1))
         await _seed_printable(database, paper, at=slot - timedelta(hours=1))
         user_id = await _user_id(database, paper)
@@ -285,7 +285,7 @@ async def test_a_half_pending_pair_refuses_the_zone_edit_with_typed_conflict(
     slot = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)
     async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
-        paper = (await client.get("/v1/profiles/default")).json()["id"]
+        paper = (await client.get("/v1/papers/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot)
         user_id = await _user_id(database, paper)
         async with database.session_factory() as s:
@@ -304,7 +304,7 @@ async def test_a_half_pending_pair_refuses_the_zone_edit_with_typed_conflict(
         assert response.json()["code"] == "pending_job_conflict"
         me = await client.get("/v1/me")
         assert me.json()["timezone"] == "UTC"
-        schedule = await client.get(f"/v1/profiles/{paper}/schedule")
+        schedule = await client.get(f"/v1/papers/{paper}/schedule")
         assert schedule.json()["timezone"] == "America/New_York"
         jobs = await _active_jobs(database, paper)
         assert [j["id"] for j in jobs] == [orphan]
@@ -316,7 +316,7 @@ async def test_malformed_stored_schedule_refuses_zone_edit_typed(
     now = datetime(2026, 10, 13, 10, 45, tzinfo=UTC)
     async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
-        paper = (await client.get("/v1/profiles/default")).json()["id"]
+        paper = (await client.get("/v1/papers/default")).json()["id"]
         await _set_schedule(
             database, paper, {**NY, "timezone": "Mars/Olympus"}, now + timedelta(hours=1)
         )
@@ -333,7 +333,7 @@ async def test_finished_ingest_with_pending_future_compose_is_superseded_whole(
     slot = datetime(2026, 10, 13, 11, 0, tzinfo=UTC)
     async with _client(database, FixedClock(now)) as client:
         await sign_up(client, users)
-        paper = (await client.get("/v1/profiles/default")).json()["id"]
+        paper = (await client.get("/v1/papers/default")).json()["id"]
         await _set_schedule(database, paper, NY, slot)
         user_id = await _user_id(database, paper)
         async with database.session_factory() as s:

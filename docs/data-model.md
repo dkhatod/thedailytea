@@ -203,7 +203,7 @@ no network.
   `EditionDetailResponse.local_date`, and paper read shapes carry the schedule
   snapshot `timezone`, observation `as_of` and paper-local `today`
   (`PaperOut`), with `PaperStatusOut.as_of` under the same captured instant.
-  `GET /v1/profiles/{id}/home` returns paper, latest edition, bounded stored-date
+  `GET /v1/papers/{id}/home` returns paper, latest edition, bounded stored-date
   counts and status at one `as_of` (`HomeObservationResponse`). Scheduled and
   catch-up editions use the intended slot's paper-local day; manual editions use
   the paper-local compose day, while `composed_at` and `trigger` stay the real

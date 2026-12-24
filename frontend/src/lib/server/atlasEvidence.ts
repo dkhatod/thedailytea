@@ -49,7 +49,7 @@ export type ReadResult = { ok: true; evidence: Evidence } | { ok: false; status:
 
 export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 	const slugParam = event.params.slug ?? '';
-	const base = `/v1/profiles/${encodeURIComponent(slugParam)}`;
+	const base = `/v1/papers/${encodeURIComponent(slugParam)}`;
 	const paper = await apiFetch<{ id: string; name: string }>(event, base);
 	if (!paper.ok) return { ok: false, status: paper.status };
 

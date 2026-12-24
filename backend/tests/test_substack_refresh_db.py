@@ -34,7 +34,7 @@ async def _paper_with(
     for handle in handles:
         r = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
         assert r.status_code == 201
-    paper = (await api.get("/v1/profiles/default")).json()
+    paper = (await api.get("/v1/papers/default")).json()
     return user_id, uuid.UUID(paper["id"])
 
 
@@ -74,7 +74,7 @@ async def test_refresh_ingests_posts_and_skips_unchanged_ones(
     assert (result.items_seen, result.items_new) == (3, 1)
     assert await _titles(session, user_id) == ["First post", "Second post", "Third post"]
 
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert (sources[0]["health"], sources[0]["last_run_status"]) == ("ok", "ok")
     canonical = await session.execute(
         text("SELECT canonical_url FROM item_versions WHERE user_id = :u AND title = 'Third post'"),
@@ -104,7 +104,7 @@ async def test_a_failing_source_fails_alone(
         ("ok", None),
     ]
     assert await _titles(session, user_id) == ["Good post"]
-    by_alias = {s["alias"]: s for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
+    by_alias = {s["alias"]: s for s in (await api.get(f"/v1/papers/{paper}/sources")).json()}
     assert by_alias["broken"]["health"] == "degraded"
     assert by_alias["broken"]["last_run_error"] == "unreachable"
     assert by_alias["good"]["health"] == "ok"
@@ -276,7 +276,7 @@ async def test_a_writers_profile_link_follows_the_publication_it_writes(
     assert r.status_code == 201, r.text
     added = r.json()
     assert added["feed_url"] == "https://substack.com/@writer"
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     user_id = (
         await session.execute(
             text("SELECT user_id FROM sources WHERE id = :id"), {"id": added["source_id"]}
