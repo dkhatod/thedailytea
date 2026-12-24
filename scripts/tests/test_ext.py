@@ -231,6 +231,15 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
         schema["properties"]["url"]["secret"] = True
         path.write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
 
+    def no_schema(folder: Path) -> None:
+        path = folder / "plugin.toml"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                '[config]\nschema = "config.schema.json"\n', ""
+            ),
+            encoding="utf-8",
+        )
+
     def no_module(folder: Path) -> None:
         shutil.rmtree(folder / "recipe_demo")
 
@@ -269,15 +278,16 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
 
     case("sdk", "manifest_sdk_incompatible", bad_sdk)
     case("bad_id", "manifest_bad_id", bad_id)
-    case("no_identity", "missing_identity", no_identity)
-    case("bad_identity", "bad_identity", bad_identity)
+    case("no_identity", "manifest_missing_identity", no_identity)
+    case("bad_identity", "manifest_bad_config_schema", bad_identity)
+    case("no_schema", "manifest_missing_identity", no_schema)
     case("no_module", "missing_module", no_module)
     case("sync_fetch", "missing_fetch", sync_fetch)
     case("bad_fetch_signature", "bad_fetch_signature", bad_fetch_signature)
     case("internal_import", "forbidden_import", internal_import)
     case("no_readme", "missing_readme", no_readme)
     case("stale_readme", "readme_name_drift", stale_readme)
-    assert len(cases) == 10
+    assert len(cases) == 11
 
 
 def test_fetch_signature_must_be_callable_with_ctx_and_config(tmp_path: Path) -> None:

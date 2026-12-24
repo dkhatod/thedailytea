@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from app.core.errors import AppError
 from app.core.sources.identity import (
-    IDENTITY_KEYS as IDENTITY_KEYS,
-)
-from app.core.sources.identity import (
     config_hash as config_hash,
 )
 from app.core.sources.identity import (
     identity_config as identity_config,
+)
+from app.core.sources.identity import (
+    identity_keys as identity_keys,
 )
 
 
