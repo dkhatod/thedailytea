@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-23
+verified: 2026-12-24
 ---
 
 # Data model
@@ -237,7 +237,10 @@ no network.
 - **Tenant ownership:** every reader-owned row has `user_id`; child rows use
   composite ownership FKs. The instance allowlist is `users`, `auth_throttle`,
   `plugins`, `worker_heartbeat`, `instance_settings`, `instance_secrets`,
-  and the non-FK actor pointer `jobs.user_id`.
+  and the non-FK actor pointer `jobs.user_id`. `scripts/check_tenant_scope.py`
+  statically checks every repository database callable binds its SQL to
+  `user_id` or sits in the justified manifest, and that paper-scoped aliases
+  also bind `user_id`; `make verify-changed` runs it as an enforced obligation.
 - **Append-only:** before-UPDATE triggers deny direct, `UPDATE … FROM` and
   upsert updates on frozen tables. The only allowed updates are the three
   column-list `SET NULL` pointer transitions: `item_versions.source_run_id`,

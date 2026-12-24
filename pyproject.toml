@@ -751,6 +751,22 @@ enforced = [
 owner = "scripts/rederive.py"
 why = "Derived pins are not import-reachable from the files that stale them, so without their owning checks a stale pin reads green in verify-changed and reds in review or CI."
 
+[[tool.tdt.obligations.entry]]
+id = "tenant-scope-guard"
+lane = "fast"
+claim = "Every repository database callable binds its SQL to user_id or stands in the justified manifest, and paper-scoped aliases also bind user_id."
+applies_to = [
+  "backend/app/repositories/**",
+  "backend/app/models/**",
+  "scripts/check_tenant_scope.py",
+  "scripts/tenant_scope_sql.py",
+  "harness/tests/test_tenant_scope.py",
+]
+tests = ["harness/tests/test_tenant_scope.py"]
+enforced = ["uv run python scripts/check_tenant_scope.py"]
+owner = "scripts/check_tenant_scope.py"
+why = "Repository SQL is built per module and is not import-reachable from edits that drop a user_id or pair predicate, so verify-changed must run the guard before selected tests."
+
 [tool.tdt.seam_checks]
 "backend/app/plugins/"     = ["uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"]
 "backend/app/repositories/" = [
