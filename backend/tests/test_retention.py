@@ -125,14 +125,12 @@ async def test_retention_registry_covers_every_table_that_references_item_versio
     if not item_versions_exists:
         assert frozenset() == RETENTION_REGISTRY
         return
-    rows = await session.execute(
-        text(
-            "SELECT DISTINCT conrelid::regclass::text AS table_name, confdeltype"
-            " FROM pg_constraint"
-            " WHERE contype = 'f' AND confrelid = CAST(:t AS regclass)"
-        ),
-        {"t": ITEM_VERSIONS},
+    query = text(
+        "SELECT DISTINCT conrelid::regclass::text AS table_name, confdeltype"
+        " FROM pg_constraint"
+        " WHERE contype = 'f' AND confrelid = CAST(:t AS regclass)"
     )
+    rows = (await session.execute(query, {"t": ITEM_VERSIONS})).all()
     actual = {row[0] for row in rows}
     missing = actual - set(RETENTION_REGISTRY)
     assert not missing, (
