@@ -10,7 +10,7 @@ body itself (`docs/archive/curated-edition-implementation-plan-2026-11.md` §2.1
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any, Literal, Self
 
 from pydantic import Field, model_validator
@@ -341,6 +341,20 @@ class BodyBlock(CuratedModel):
     divider_copies: int | None = Field(default=None, ge=1, description="Marks collapsed into one.")
     header: list[str] = Field(default_factory=list, description="A table block's header cells.")
     rows: list[TableRow] = Field(default_factory=list, description="A table block's rows.")
+    source_index: int | None = Field(
+        default=None,
+        ge=0,
+        exclude=True,
+        description=(
+            "The block's index in the stored item version payload body, printed as its "
+            "`body:N` group. Facts-only handoff, never serialized into a plan or wire."
+        ),
+    )
+
+    def source_group(self, index: int) -> str:
+        """The printed group id: the stored payload index when known, else the facts index."""
+        source = self.source_index if self.source_index is not None else index
+        return f"body:{source}"
 
     @model_validator(mode="after")
     def _holds_what_its_kind_needs(self) -> Self:
@@ -403,35 +417,3 @@ class BodyBlock(CuratedModel):
         if self.kind == "table" and self.caption:
             texts.append(self.caption)
         return tuple(text for text in texts if text)
-
-
-def without_edge_dividers(blocks: Sequence[BodyBlock]) -> list[BodyBlock]:
-    """One author break per run, and none where a body starts or ends.
-
-    A break at the first or last block separates nothing: it is ornament at a column
-    edge, not a section the author made. Consecutive pictures become one break.
-
-    The rule belongs to the body, not to a layer: the facts keep a built body this way
-    (`facts.body`), and a page that derives a body from facts — the page end's tail, a
-    read's cut — keeps it the same way rather than resting on a second copy. `BodyBlock`
-    lives here, and the flow may import the contracts and not the facts.
-    """
-    kept: list[BodyBlock] = []
-    for block in blocks:
-        if block.kind != "divider":
-            kept.append(block)
-            continue
-        if not kept:
-            continue
-        if kept[-1].kind == "divider":
-            previous = kept[-1]
-            kept[-1] = previous.model_copy(
-                update={
-                    "divider_copies": (previous.divider_copies or 1) + (block.divider_copies or 1)
-                }
-            )
-        else:
-            kept.append(block)
-    while kept and kept[-1].kind == "divider":
-        kept.pop()
-    return kept
