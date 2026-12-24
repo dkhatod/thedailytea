@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1289,
-  "inline": 1674,
-  "total": 2963
+  "shared": 1292,
+  "inline": 1679,
+  "total": 2971
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 44,
+   "consumers": 46,
    "lines": 31
   },
   {
@@ -43,9 +43,9 @@
    "path": "backend/app/worker.py",
    "symbol": "work_tick",
    "area": "backend",
-   "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
+   "purpose": "One worker pass: reap stale jobs, schedule due papers, then serve each due user at most once in fair bounded concurrent batches, each job on its own session.",
    "consumers": 16,
-   "lines": 129
+   "lines": 99
   },
   {
    "name": "load_settings",
@@ -64,8 +64,18 @@
    "symbol": "PerformanceRecorder",
    "area": "backend",
    "purpose": "A best-effort recorder; errors and overload never escape to the caller.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 288
+  },
+  {
+   "name": "_run_compose",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "_run_compose",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 149
   },
   {
    "name": "to_sync_url",
@@ -78,16 +88,6 @@
    "lines": 6
   },
   {
-   "name": "_run_compose",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "_run_compose",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 7,
-   "lines": 149
-  },
-  {
    "name": "ConfigProfile",
    "kind": "class",
    "path": "backend/app/config_profiles.py",
@@ -98,6 +98,16 @@
    "lines": 4
   },
   {
+   "name": "_run_ingest",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "_run_ingest",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 69
+  },
+  {
    "name": "TargetRefused",
    "kind": "class",
    "path": "backend/app/db_targets.py",
@@ -106,16 +116,6 @@
    "purpose": "A database target is not positively identified for the asked action.",
    "consumers": 4,
    "lines": 2
-  },
-  {
-   "name": "_run_ingest",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "_run_ingest",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 69
   },
   {
    "name": "create_sync_engine_from_settings",
@@ -276,6 +276,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "_job",
+   "kind": "function",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_job",
+   "area": "backend",
+   "purpose": "A claimed job's kind and payload: the paper, the trigger, the slot.",
+   "consumers": 2,
+   "lines": 27
   },
   {
    "name": "accepts_gzip",
@@ -554,7 +564,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 5
   },
   {
@@ -574,7 +584,7 @@
    "symbol": "ProviderApp",
    "area": "backend/core",
    "purpose": "The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to.",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 11
   },
   {
@@ -588,6 +598,16 @@
    "lines": 48
   },
   {
+   "name": "SchedulerPolicy",
+   "kind": "class",
+   "path": "backend/app/core/scheduler_policy.py",
+   "symbol": "SchedulerPolicy",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 24
+  },
+  {
    "name": "ItemRef",
    "kind": "class",
    "path": "backend/app/core/item_ref.py",
@@ -596,16 +616,6 @@
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
    "consumers": 9,
    "lines": 23
-  },
-  {
-   "name": "SchedulerPolicy",
-   "kind": "class",
-   "path": "backend/app/core/scheduler_policy.py",
-   "symbol": "SchedulerPolicy",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 9,
-   "lines": 24
   },
   {
    "name": "compute_next_compose_at",
@@ -756,6 +766,16 @@
    "purpose": "One marked range on one version of one item.",
    "consumers": 4,
    "lines": 12
+  },
+  {
+   "name": "InvalidConfigError",
+   "kind": "class",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "InvalidConfigError",
+   "area": "backend/core",
+   "purpose": "A source-creation config the plugin's schema refuses.",
+   "consumers": 4,
+   "lines": 13
   },
   {
    "name": "PasswordAuthProvider",
@@ -1118,16 +1138,6 @@
    "lines": 7
   },
   {
-   "name": "InvalidConfigError",
-   "kind": "class",
-   "path": "backend/app/core/sources/settings.py",
-   "symbol": "InvalidConfigError",
-   "area": "backend/core",
-   "purpose": "A source-creation config the plugin's schema refuses.",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "InvalidTimezoneError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -1328,6 +1338,16 @@
    "lines": 3
   },
   {
+   "name": "identity_keys",
+   "kind": "function",
+   "path": "backend/app/core/sources/identity.py",
+   "symbol": "identity_keys",
+   "area": "backend/core",
+   "purpose": "The config keys that identify a source: the schema's readOnly fields.",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "is_current",
    "kind": "function",
    "path": "backend/app/core/itemtime.py",
@@ -1426,6 +1446,16 @@
    "purpose": "Whether this item's stored body is the whole post.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "read_only_fields",
+   "kind": "function",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "read_only_fields",
+   "area": "backend/core",
+   "purpose": "Top-level properties marked `\"readOnly\": true`.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "safe_return_to",
@@ -8534,7 +8564,7 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 35
   },
   {
@@ -8764,7 +8794,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 33,
+   "consumers": 35,
    "lines": 7
   },
   {
@@ -8774,7 +8804,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 13
   },
   {
@@ -8784,7 +8814,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 74
   },
   {
@@ -8814,8 +8844,28 @@
    "symbol": "PluginManifest",
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 15
+  },
+  {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 10,
+   "lines": 22
+  },
+  {
+   "name": "parse_feed",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "parse_feed",
+   "area": "backend/plugins",
+   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
+   "consumers": 10,
+   "lines": 65
   },
   {
    "name": "html_to_blocks",
@@ -8828,26 +8878,6 @@
    "lines": 9
   },
   {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 9,
-   "lines": 22
-  },
-  {
-   "name": "parse_feed",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "parse_feed",
-   "area": "backend/plugins",
-   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 9,
-   "lines": 65
-  },
-  {
    "name": "ScrapeRecipe",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8856,6 +8886,16 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 7,
    "lines": 12
+  },
+  {
+   "name": "load_manifest",
+   "kind": "function",
+   "path": "backend/app/plugins/manifest.py",
+   "symbol": "load_manifest",
+   "area": "backend/plugins",
+   "purpose": "Parse and validate `plugin.toml`.",
+   "consumers": 7,
+   "lines": 55
   },
   {
    "name": "ScrapedPage",
@@ -8888,14 +8928,14 @@
    "lines": 45
   },
   {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
+   "name": "ManifestError",
+   "kind": "class",
+   "path": "backend/app/plugins/errors.py",
+   "symbol": "ManifestError",
    "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 4,
-   "lines": 55
+   "purpose": "Why a manifest failed validation.",
+   "consumers": 3,
+   "lines": 14
   },
   {
    "name": "ScrapeField",
@@ -8916,16 +8956,6 @@
    "purpose": "The fields one item selector matched.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "ManifestError",
-   "kind": "class",
-   "path": "backend/app/plugins/errors.py",
-   "symbol": "ManifestError",
-   "area": "backend/plugins",
-   "purpose": "Why a manifest failed validation.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "SkippedPlugin",
@@ -9298,6 +9328,16 @@
    "lines": 12
   },
   {
+   "name": "get_manifest",
+   "kind": "function",
+   "path": "backend/app/repositories/plugins.py",
+   "symbol": "get_manifest",
+   "area": "backend/repositories",
+   "purpose": "A loaded plugin's recorded manifest; `None` when unknown or not loaded.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "EditionSummary",
    "kind": "class",
    "path": "backend/app/schemas/edition_summary.py",
@@ -9524,7 +9564,7 @@
    "symbol": "enqueue_compose",
    "area": "backend/services",
    "purpose": "Enqueue a manual compose job, or return the active one for this key.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 18
   },
   {
@@ -9534,7 +9574,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 9
   },
   {
@@ -9628,6 +9668,16 @@
    "lines": 2
   },
   {
+   "name": "finish_job",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "finish_job",
+   "area": "backend/services",
+   "purpose": "Finish only the specific, still-running claim.",
+   "consumers": 5,
+   "lines": 34
+  },
+  {
    "name": "jcs_bytes",
    "kind": "function",
    "path": "backend/app/services/jcs.py",
@@ -9708,6 +9758,16 @@
    "lines": 124
   },
   {
+   "name": "SettingsUnavailableError",
+   "kind": "class",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "SettingsUnavailableError",
+   "area": "backend/services",
+   "purpose": "The source's plugin has no recorded config schema.",
+   "consumers": 4,
+   "lines": 12
+  },
+  {
    "name": "ShippedAssets",
    "kind": "class",
    "path": "backend/app/services/artifact_contract.py",
@@ -9726,6 +9786,26 @@
    "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "claim_batch",
+   "kind": "function",
+   "path": "backend/app/services/job_claims.py",
+   "symbol": "claim_batch",
+   "area": "backend/services",
+   "purpose": "Claim up to `limit` due jobs fairly across users, bounding each user's in-flight set.",
+   "consumers": 4,
+   "lines": 89
+  },
+  {
+   "name": "error_json",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "error_json",
+   "area": "backend/services",
+   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
+   "consumers": 4,
+   "lines": 10
   },
   {
    "name": "from_settings",
@@ -9868,16 +9948,6 @@
    "lines": 18
   },
   {
-   "name": "SettingsUnavailableError",
-   "kind": "class",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "SettingsUnavailableError",
-   "area": "backend/services",
-   "purpose": "The source's plugin has no recorded config schema.",
-   "consumers": 3,
-   "lines": 12
-  },
-  {
    "name": "Store",
    "kind": "class",
    "path": "backend/app/services/derived_pictures.py",
@@ -9928,16 +9998,6 @@
    "lines": 23
   },
   {
-   "name": "claim_next",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "claim_next",
-   "area": "backend/services",
-   "purpose": "Claim this user's oldest due pending job, or `None`.",
-   "consumers": 3,
-   "lines": 46
-  },
-  {
    "name": "compute_manifest_digest",
    "kind": "function",
    "path": "backend/app/services/artifact_contract.py",
@@ -9978,16 +10038,6 @@
    "lines": 10
   },
   {
-   "name": "error_json",
-   "kind": "function",
-   "path": "backend/app/services/job_failures.py",
-   "symbol": "error_json",
-   "area": "backend/services",
-   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
-   "consumers": 3,
-   "lines": 10
-  },
-  {
    "name": "export_account",
    "kind": "function",
    "path": "backend/app/services/account_export.py",
@@ -10016,16 +10066,6 @@
    "purpose": "Record picture sizes on the rows a run is about to insert, and only those.",
    "consumers": 3,
    "lines": 36
-  },
-  {
-   "name": "finish_job",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "finish_job",
-   "area": "backend/services",
-   "purpose": "Finish only the specific, still-running claim.",
-   "consumers": 3,
-   "lines": 34
   },
   {
    "name": "followed_style",
@@ -10096,6 +10136,16 @@
    "purpose": "Fill each probe source row's completeness fields and score the paper.",
    "consumers": 3,
    "lines": 34
+  },
+  {
+   "name": "reap_stale_running",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "reap_stale_running",
+   "area": "backend/services",
+   "purpose": "Re-queue (or kill) jobs whose worker died.",
+   "consumers": 3,
+   "lines": 25
   },
   {
    "name": "shipped_assets",
@@ -10206,16 +10256,6 @@
    "purpose": "A decided curated edition, before one row is written.",
    "consumers": 2,
    "lines": 28
-  },
-  {
-   "name": "FollowResult",
-   "kind": "class",
-   "path": "backend/app/services/sources.py",
-   "symbol": "FollowResult",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "HostContext",
@@ -10385,7 +10425,7 @@
    "area": "backend/services",
    "purpose": "Follow a plugin source whose identity lives in its config document.",
    "consumers": 2,
-   "lines": 54
+   "lines": 55
   },
   {
    "name": "add_substack",
@@ -10395,7 +10435,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 34
+   "lines": 36
   },
   {
    "name": "admit_peak",
@@ -10838,16 +10878,6 @@
    "lines": 60
   },
   {
-   "name": "reap_stale_running",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "reap_stale_running",
-   "area": "backend/services",
-   "purpose": "Re-queue (or kill) jobs whose worker died.",
-   "consumers": 2,
-   "lines": 25
-  },
-  {
    "name": "remember_facts",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -10868,6 +10898,16 @@
    "lines": 6
   },
   {
+   "name": "require_plugin_config_schema",
+   "kind": "function",
+   "path": "backend/app/services/plugin_schema.py",
+   "symbol": "require_plugin_config_schema",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "resize",
    "kind": "function",
    "path": "backend/app/services/pictures.py",
@@ -10886,16 +10926,6 @@
    "purpose": "`(pending stories, owed pictures)` by source alias, only nonzero entries.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "starter_catalog",
-   "kind": "function",
-   "path": "backend/app/services/onboarding_setup.py",
-   "symbol": "starter_catalog",
-   "area": "backend/services",
-   "purpose": "Return the immutable catalog entries used for the onboarding preview.",
-   "consumers": 2,
-   "lines": 3
   },
   {
    "name": "store_batch",
@@ -11984,7 +12014,7 @@
    "symbol": "REPORTS_WINDOWS",
    "area": "tools/test_visibility",
    "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 19,
+   "consumers": 20,
    "lines": 18
   },
   {

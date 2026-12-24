@@ -169,6 +169,15 @@ valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--instrument=no-such-instrument"], expect = "refuses" }
 
 [[instrument]]
+name = "ext"
+entry = "scripts/ext.py"
+command = "make ext"
+timeout = 20
+invoker = "manual: the source plugin front door a person or agent runs to add or check an extension; scripts/tests/test_ext.py holds the repo drift answer on every change"
+valid = { args = ["ARGS=check backend/tests/fixtures/plugins/recipe_demo"], expect = "text" }
+invalid = { args = ["ARGS=check no-such-extension-folder"], expect = "refuses" }
+
+[[instrument]]
 name = "compose-ext"
 entry = "scripts/compose_ext.py"
 command = "make compose-ext"

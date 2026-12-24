@@ -283,6 +283,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="ext",
+        does=(
+            "the source plugin front door: list every plugin with identity/settings/docs/check, "
+            "new renders the checked recipe into a folder, check checks one folder or the repo "
+            "offline with typed fix-bearing findings (scripts/ext.py; docs/extension-seams.md)"
+        ),
+        because=(
+            "a dispatch over three modes: list and new decide nothing, and check's exit 1/2 is "
+            "its own verdict proved by scripts/tests/test_ext.py; the recipe-to-example and "
+            "page drift answer is that test plus the front door's own check, not this recipe line"
+        ),
+    ),
+    NonGate(
         target="flake-quarantine",
         does=(
             "writes a flaky test into harness/quarantine.toml with an expiry date (`--list` reads)"

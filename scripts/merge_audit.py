@@ -26,9 +26,11 @@ the rest. `--lane <ref>` names a lane whose landing left no merge commit (a squa
 tree is then the tip, so a later commit's rewrite of that lane does show — the operator asked for
 that lane by name.
 
-**Derived and pin files are exempt** (`DERIVED` below): a merge reconciliation rewrites a state
-page, a census, a report, a size budget, a worklog or a generated doc by design, and calling that
-a lost hunk would train the lander to ignore this gate. They are counted and printed separately.
+**Derived and pin files are exempt** (`scripts/derive_manifest.py` classes tree/codegen/commit
+whole files and line-class pinned lines only): a merge reconciliation rewrites a state page, a
+census, a report, a size budget, a worklog or a generated doc by design, and calling that a lost
+hunk would train the lander to ignore this gate. Hand-owned paths and line-class hand content stay
+audited. They are counted and printed separately.
 
 **A deliberate conflict choice is recorded, not silently green.** `harness/merge_audit.json`
 names `(branch, path, hunk)` and a `why`; an entry without a `why` refuses the whole audit
@@ -57,7 +59,6 @@ and whether an override's `why` is a good reason — a review reads that.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 import re
 import sys
@@ -71,6 +72,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -79,25 +81,6 @@ NOT_MEASURED = 2
 GIT_TIMEOUT = 120.0
 # why: the reason must live in the resolution's own history · ADR-0198
 OVERRIDES = Path("harness/merge_audit.json")
-# why: a merge reconciliation rewrites these pins by design · ADR-0198
-DERIVED: tuple[str, ...] = (
-    "frontend/src/lib/api/generated/*",
-    "openapi.json",
-    "docs/concepts.md",
-    "docs/projection-layer-design.md",
-    "harness/report/*",
-    "scripts/concepts.json",
-    "scripts/reachable_pins.json",
-    "scripts/scripts_inventory.json",
-    "scripts/size_budgets.json",
-    "scripts/tip_stamps.json",
-    "scripts/view.py",
-    "scripts/tests/test_check_sizes_write_tree.py",
-)
-# why: EXPECTED is the pin rederive.py rewrites; the rest is lane code · ADR-0198
-DERIVED_LINES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("scripts/tests/test_script_cli_imports.py", re.compile(r"^EXPECTED = \d+$")),
-)
 HUNK_HEAD = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 # why: one precheck line names four findings and counts the rest · ADR-0198
 LINE_FINDINGS = 4
@@ -294,16 +277,11 @@ def _parse_diff(text: str) -> list[FileDiff]:
 
 
 def _derived(path: str) -> bool:
-    return any(fnmatch.fnmatch(path, pattern) for pattern in DERIVED)
+    return derive_manifest.is_whole_derived(path)
 
 
 def _derived_hunk(path: str, hunk: Hunk) -> bool:
-    """A hunk every changed line of which is a derived-line pin (see `DERIVED_LINES`)."""
-    patterns = [pattern for where, pattern in DERIVED_LINES if where == path]
-    if not patterns:
-        return False
-    lines = [one for one in (*hunk.added, *hunk.removed) if one.strip()]
-    return bool(lines) and all(any(pattern.match(one) for pattern in patterns) for one in lines)
+    return derive_manifest.changed_lines_are_pinned(path, (*hunk.added, *hunk.removed))
 
 
 Touch = tuple[set[str], set[str], dict[str, set[str]], dict[str, set[str]]]
