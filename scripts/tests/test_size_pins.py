@@ -1,13 +1,15 @@
-"""`size_pins.py`: the merged tree's size budgets and both `>= 50` name pins are mechanical.
+"""`size_pins.py`: recorded budgets and the `>= 50` name/value pins are mechanical.
 
-Every claim on one fixture tree: a shrink lowers only its row; a raise refuses (exit 2) and
-writes nothing; a new `>= 50` file moves both pins; budget-path conflicts resolve while hand docs
-(`harness/harness.toml`, `docs/guide.md`) stop the train.
+Every claim on one fixture tree: a shrink lowers only its row; a raise refuses without `--why`
+and above-ceiling raises refuse even with one; a justified within-ceiling raise records its reason;
+unrecorded >= 50 files are drift and recorded at their size; budget-path conflicts resolve while
+hand docs (`harness/harness.toml`, `docs/guide.md`) stop the train.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -21,6 +23,7 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -73,8 +76,8 @@ def _copy_gate(root: Path) -> None:
 FILES = {
     "backend/tests/probe.py": _lines(100, "P"),
     "backend/tests/other.py": _lines(80, "O"),
-    "backend/tests/free.py": _lines(60, "F"),  # unrecorded, >= 50: written only
-    "backend/tests/tiny.py": _lines(20, "T"),  # stale sub-50 row, must survive untouched
+    "backend/tests/free.py": _lines(60, "F"),
+    "backend/tests/tiny.py": _lines(20, "T"),
 }
 BUDGETS_TABLE = {
     "backend/tests/probe.py": 100,
@@ -107,12 +110,177 @@ def _pin_test_passes(root: Path) -> None:
     """Run the fixture's own copy of the pin test, without bytecode caches across re-pins."""
     for cache in list(root.rglob("__pycache__")) + list(root.rglob(".pytest_cache")):
         shutil.rmtree(cache, ignore_errors=True)
+    env = {key: value for key, value in os.environ.items() if key != "PYTEST_ADDOPTS"}
     ran = proc.run(
         [sys.executable, "-B", "-m", "pytest", TEST_REL, "-q", "-p", "no:cacheprovider"],
         cwd=root,
+        env=env,
         timeout=120,
     )
     assert ran.code == 0, f"{ran.stdout[-600:]}{ran.stderr[-600:]}"
+
+
+def _git_commit(root: Path, message: str = "fixture") -> None:
+    for args in (
+        ("init", "-q"),
+        ("add", "-A"),
+        ("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message),
+    ):
+        done = proc.run(("git", *args), cwd=root)
+        assert done.ok, done.output
+
+
+def test_the_real_tree_records_a_budget_row_for_every_scoped_ge_50_file() -> None:
+    budgets = json.loads((REPO / BUDGETS).read_text(encoding="utf-8"))
+    missing = sorted(
+        rel
+        for rel, size, _ceiling in check_sizes.tracked_files(root=REPO)
+        if size >= check_sizes.SMALL_FILE_LINES
+        and budgets.get(rel, 0) < check_sizes.SMALL_FILE_LINES
+    )
+    assert missing == []
+
+
+def test_the_why_flag_requires_write(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        size_pins.main(["--check", "--why", "not a write"])
+    assert exit_info.value.code == 2
+    assert "--why requires --write" in capsys.readouterr().err
+
+
+def test_a_justified_raise_within_the_ceiling_records_its_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    _write(root / "backend/tests/probe.py", _lines(105, "P"))
+    before = {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)}
+    assert size_pins.run(root, write=True) == 2
+    assert "split" in capsys.readouterr().err.lower()
+    assert {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)} == before
+    reason = "adds one measured field to the verdict row; still within the 700 ceiling"
+    assert size_pins.run(root, write=True, why=reason) == 0
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    assert table["backend/tests/probe.py"] == 105
+    reasons = json.loads((root / "scripts/size_debt_reasons.json").read_text(encoding="utf-8"))
+    assert reasons["backend/tests/probe.py"] == reason
+    assert size_pins.run(root, write=False) == 0
+    _pin_test_passes(root)
+
+
+def test_a_raise_above_the_ceiling_is_refused_even_with_a_why(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    table["backend/tests/probe.py"] = 700
+    _write(root / BUDGETS, _table(table))
+    _write(root / "backend/tests/probe.py", _lines(700, "P"))
+    assert size_pins.run(root, write=True) == 0
+    _write(root / "backend/tests/probe.py", _lines(705, "P"))
+    before = (root / BUDGETS).read_bytes()
+    assert size_pins.run(root, write=True, why="just one more line") == 2
+    err = capsys.readouterr().err
+    assert "backend/tests/probe.py" in err and "700" in err and "split" in err.lower()
+    assert (root / BUDGETS).read_bytes() == before
+    reasons = json.loads((root / "scripts/size_debt_reasons.json").read_text(encoding="utf-8"))
+    assert "backend/tests/probe.py" not in reasons
+
+
+def test_an_unrecorded_ge_50_file_is_named_drift_and_write_records_it_at_its_size(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    fresh = "backend/tests/fresh.py"
+    _write(root / fresh, _lines(60, "N"))
+    assert size_pins.run(root, write=False) == 1
+    out = capsys.readouterr().out
+    assert fresh in out and "no recorded budget" in out
+    assert size_pins.run(root, write=True) == 0
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    assert table[fresh] == 60
+    assert size_pins.run(root, write=False) == 0
+    _pin_test_passes(root)
+
+
+def test_a_hand_edit_raise_without_a_reason_is_refused_until_a_why_is_recorded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    _git_commit(root)
+    _write(root / "backend/tests/probe.py", _lines(105, "P"))
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    table["backend/tests/probe.py"] = 105
+    _write(root / BUDGETS, _table(table))
+    before = {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)}
+    assert size_pins.run(root, write=False) != 0
+    err = capsys.readouterr().err.lower()
+    assert "reason" in err or "hand" in err
+    assert size_pins.run(root, write=True) == 2
+    assert {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)} == before
+    reason = "the measured row grew by five; within ceiling; split on next growth"
+    assert size_pins.run(root, write=True, why=reason) == 0
+    reasons = json.loads((root / "scripts/size_debt_reasons.json").read_text(encoding="utf-8"))
+    assert reasons["backend/tests/probe.py"] == reason
+    assert size_pins.run(root, write=False) == 0
+
+
+def test_a_hand_edit_raise_on_an_already_reasoned_path_needs_a_fresh_why(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    _git_commit(root)
+    _write(root / "backend/tests/probe.py", _lines(105, "P"))
+    first = "first recorded raise; within ceiling"
+    assert size_pins.run(root, write=True, why=first) == 0
+    _git_commit(root, "recorded raise with reason")
+    # why: an earlier reason must not authorize a later raise · size-budget policy owner
+
+    _write(root / "backend/tests/probe.py", _lines(110, "P"))
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    table["backend/tests/probe.py"] = 110
+    _write(root / BUDGETS, _table(table))
+    rows_pin, written_pin = size_pins.pins_of(table, check_sizes.tracked_files(root=root))
+    text = (root / TEST_REL).read_text(encoding="utf-8")
+    _write(
+        root / TEST_REL,
+        size_pins._rewrite_pins(text, rows_pin, written_pin, size_pins.table_pin(table)),
+    )
+    before = {
+        rel: (root / rel).read_bytes()
+        for rel in (BUDGETS, TEST_REL, "scripts/size_debt_reasons.json")
+    }
+    assert size_pins.run(root, write=False) == 2
+    err = capsys.readouterr().err.lower()
+    assert "reason" in err or "hand" in err
+    assert size_pins.run(root, write=True) == 2
+    assert {rel: (root / rel).read_bytes() for rel in before} == before
+    second = "second raise after the first reason; fresh --why recorded"
+    assert size_pins.run(root, write=True, why=second) == 0
+    reasons = json.loads((root / "scripts/size_debt_reasons.json").read_text(encoding="utf-8"))
+    assert reasons["backend/tests/probe.py"] == second
+    assert size_pins.run(root, write=False) == 0
+    _pin_test_passes(root)
+
+
+def test_a_recorded_row_over_the_ceiling_needs_a_written_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path, normalize=False)
+    _write(root / "backend/tests/probe.py", _lines(705, "P"))
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    table["backend/tests/probe.py"] = 705
+    _write(root / BUDGETS, _table(table))
+    before = (root / BUDGETS).read_bytes()
+    assert size_pins.run(root, write=True) == 2
+    assert "reason" in capsys.readouterr().err.lower()
+    assert (root / BUDGETS).read_bytes() == before
+    reason = "existing named debt at the base; split by responsibility when next changed"
+    _write(
+        root / "scripts/size_debt_reasons.json",
+        json.dumps({"backend/tests/probe.py": reason}) + "\n",
+    )
+    assert size_pins.run(root, write=True) == 0
+    assert size_pins.run(root, write=False) == 0
 
 
 def test_the_real_tree_is_green_and_a_write_is_byte_identical() -> None:
@@ -146,7 +314,7 @@ def test_a_shrink_lowers_the_row_and_leaves_every_other_row_alone(
     assert table["backend/tests/probe.py"] == 85
     assert table["backend/tests/other.py"] == 80
     assert table["backend/tests/tiny.py"] == 38, "a sub-50 row is never dropped or rewritten"
-    assert "backend/tests/free.py" not in table, "an unrecorded file is not invented a row"
+    assert table["backend/tests/free.py"] == 60, "an unrecorded >= 50 file is recorded at its size"
     _pin_test_passes(root)
 
     settled = {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)}
