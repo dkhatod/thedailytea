@@ -31,4 +31,4 @@ One row per task; start at the owner and follow only the next question.
 | Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |
 | Report a vulnerability | [SECURITY](../SECURITY.md) | — |
 
-Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); `scripts/rederive.py` refreshes generated pins.
+Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); style exports `frontend/src/lib/settingsV5/generated/styleRows.ts` (`scripts/export_style_rows.py`) and `frontend/src/lib/curated/curated-fonts.css` (`scripts/export_faces.py`, `make faces-check`); `scripts/rederive.py` refreshes generated pins.
