@@ -1,6 +1,6 @@
 /**
  * Source settings forms, generated from a plugin's config schema
- * (docs/adr/0014). Pure: no fetch, no DOM, so it runs on the server (the
+ * (docs/plugins.md). Pure: no fetch, no DOM, so it runs on the server (the
  * no-JavaScript form post) and in the browser alike.
  *
  * Two annotations on top-level properties shape the form:
@@ -210,7 +210,7 @@ export const SETUP_FIELD_PREFIX = 'field.';
 /**
  * The schema's identity field: the first `readOnly` property.
  *
- * Creation is the only place an identity is set (docs/adr/0013), so the setup
+ * Creation is the only place an identity is set (docs/plugins.md), so the setup
  * card owns exactly this one control and renders every other field through
  * the shared row. Keying off `readOnly` — instead of a hardcoded field name —
  * is what makes a second configured plugin need no component change.

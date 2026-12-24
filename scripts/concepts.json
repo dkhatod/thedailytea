@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1285,
-  "inline": 1651,
-  "total": 2936
+  "shared": 1284,
+  "inline": 1653,
+  "total": 2937
  },
  "concepts": [
   {
@@ -525,7 +525,7 @@
    "area": "backend/api",
    "purpose": "One item row, as the reader receives it.",
    "consumers": 4,
-   "lines": 55
+   "lines": 41
   },
   {
    "name": "client_address",
@@ -1048,16 +1048,6 @@
    "lines": 5
   },
   {
-   "name": "facets_of",
-   "kind": "function",
-   "path": "backend/app/core/facets.py",
-   "symbol": "facets_of",
-   "area": "backend/core",
-   "purpose": "The one view of one item.",
-   "consumers": 3,
-   "lines": 19
-  },
-  {
    "name": "parse_schedule",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
@@ -1316,6 +1306,16 @@
    "purpose": "Raise `NoPluginError` for a link no plugin can use, without fetching it.",
    "consumers": 2,
    "lines": 14
+  },
+  {
+   "name": "facets_of",
+   "kind": "function",
+   "path": "backend/app/core/facets.py",
+   "symbol": "facets_of",
+   "area": "backend/core",
+   "purpose": "The one view of one item.",
+   "consumers": 2,
+   "lines": 19
   },
   {
    "name": "hash_state",
@@ -3555,7 +3555,7 @@
    "area": "backend/curated",
    "purpose": "The camera operator's numbers, and the measurement each came from.",
    "consumers": 4,
-   "lines": 43
+   "lines": 42
   },
   {
    "name": "TokenSheet",
@@ -5935,7 +5935,7 @@
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
    "consumers": 2,
-   "lines": 462
+   "lines": 460
   },
   {
    "name": "_Taken",
@@ -8498,24 +8498,14 @@
    "lines": 6
   },
   {
-   "name": "build_client",
-   "kind": "function",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "build_client",
-   "area": "backend/fetch",
-   "purpose": "The client handed to plugins as `ctx.http`.",
-   "consumers": 15,
-   "lines": 20
-  },
-  {
    "name": "RenderService",
    "kind": "class",
    "path": "backend/app/fetch/render.py",
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 10,
-   "lines": 33
+   "consumers": 11,
+   "lines": 35
   },
   {
    "name": "RenderError",
@@ -8524,18 +8514,8 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "ResponseTooLargeError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "ResponseTooLargeError",
-   "area": "backend/fetch",
-   "purpose": "The response body exceeded the size cap.",
-   "consumers": 4,
-   "lines": 2
   },
   {
    "name": "ScrapeError",
@@ -8578,16 +8558,6 @@
    "lines": 40
   },
   {
-   "name": "BlockedDestinationError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "BlockedDestinationError",
-   "area": "backend/fetch",
-   "purpose": "The destination resolves to an address the fetch layer refuses to reach.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
    "name": "BudgetTransport",
    "kind": "class",
    "path": "backend/app/fetch/budget.py",
@@ -8618,6 +8588,16 @@
    "lines": 79
   },
   {
+   "name": "is_public_address",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "is_public_address",
+   "area": "backend/fetch",
+   "purpose": "True only for globally routable unicast addresses.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "next_check_after",
    "kind": "function",
    "path": "backend/app/fetch/budget.py",
@@ -8626,6 +8606,16 @@
    "purpose": "The longer of the response's own next-check signals, or `None`.",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "system_resolver",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "system_resolver",
+   "area": "backend/fetch",
+   "purpose": "Every address `host` resolves to, through the OS resolver.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "append_guard_trigger_name",
@@ -9195,7 +9185,7 @@
    "area": "backend/repositories",
    "purpose": "The two reads the curated editor's history is made of.",
    "consumers": 2,
-   "lines": 41
+   "lines": 40
   },
   {
    "name": "EditionDetailReadRepo",
@@ -9335,7 +9325,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 44
+   "lines": 20
   },
   {
    "name": "EditionListResponse",
@@ -9425,7 +9415,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 23
+   "lines": 22
   },
   {
    "name": "compose_plans",
@@ -9528,6 +9518,16 @@
    "lines": 3
   },
   {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "consumers": 7,
+   "lines": 92
+  },
+  {
    "name": "erase_owned_rows",
    "kind": "function",
    "path": "backend/app/services/account_erase.py",
@@ -9566,16 +9566,6 @@
    "purpose": "The manifest fails its v1 shape or digest contract.",
    "consumers": 6,
    "lines": 19
-  },
-  {
-   "name": "build_artifact_manifest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
-   "area": "backend/services",
-   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
-   "consumers": 6,
-   "lines": 92
   },
   {
    "name": "record_quality",
@@ -9893,9 +9883,9 @@
    "path": "backend/app/services/composer_record.py",
    "symbol": "check_binding",
    "area": "backend/services",
-   "purpose": "Refuse a version that does not name the engine whose work is stored.",
+   "purpose": "Refuse a version or plan that does not match the one current engine.",
    "consumers": 3,
-   "lines": 30
+   "lines": 23
   },
   {
    "name": "claim_next",
@@ -10635,7 +10625,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 61
+   "lines": 40
   },
   {
    "name": "owed_lead",
@@ -11115,7 +11105,7 @@
    "area": "frontend/notes",
    "purpose": "The notebook, as the study designed it (ADR-0025).",
    "consumers": 2,
-   "lines": 1027
+   "lines": 1024
   },
   {
    "name": "PopOutReader",
@@ -11183,7 +11173,7 @@
    "path": "frontend/src/lib/reader/ArticleReader.svelte",
    "symbol": "ArticleReader",
    "area": "frontend/reader",
-   "purpose": "The article reader (docs/reader-rebuild-design.md (Stories and annotations)).",
+   "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
    "lines": 788
   },
@@ -11213,7 +11203,7 @@
    "path": "frontend/src/lib/reader/CoverPage.svelte",
    "symbol": "CoverPage",
    "area": "frontend/reader",
-   "purpose": "The Magazine front cover (docs/reader-rebuild-design.md (Layout and opening)).",
+   "purpose": "The Magazine front cover (docs/reader.md (Layout and opening)).",
    "consumers": 2,
    "lines": 246
   },
@@ -11243,7 +11233,7 @@
    "path": "frontend/src/lib/reader/ReaderBar.svelte",
    "symbol": "ReaderBar",
    "area": "frontend/reader",
-   "purpose": "The reader's only chrome (docs/reader-rebuild-design.md (Orientation and chrome)).",
+   "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
    "lines": 551
   },

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 import { PLACED } from "../server/fixtures";
 import type { EditionPageData } from "../layout/types";
-import type { PagePlan } from "../curated/page-plan";
+import type { ReaderPagePlan } from "../curated/page-plan";
 import PrintEdition from "./PrintEdition.svelte";
 
 const palette = {
@@ -13,12 +13,12 @@ const palette = {
   chalk: "#fff",
   soft: "#777",
 };
-const plan = (frame_id: string): PagePlan => ({
+const plan = (frame_id: string): ReaderPagePlan => ({
   schema_version: "1",
   edition_id: "test",
   frame_id,
   palette,
-  pages: [{ n: 1, role: "body", slack_px: 0, primitives: [] }],
+  pages: [{ n: 1, role: "body", primitives: [] }],
 });
 const data = {
   slug: "placed",

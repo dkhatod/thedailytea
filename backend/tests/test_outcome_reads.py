@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.curated.probes.outcomes import read as read_outcomes
 from app.services.reads import mark_read
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
+from tests.manifest_rows import insert_edition_row
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -78,22 +79,15 @@ async def _stored(
             }
         }
     edition_id = uuid.uuid4()
-    await session.execute(
-        text(
-            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
-            " style_snapshot, source_snapshot, composition_plan, composition_version,"
-            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " CAST(:plan AS jsonb), 'curated/5', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
-        ),
-        {
-            "e": edition_id,
-            "p": profile_id,
-            "d": NOW.date(),
-            "now": NOW,
-            "plan": dumps(plan) if plan is not None else "{}",
-            "u": user_id,
-        },
+    await insert_edition_row(
+        session,
+        edition_id=edition_id,
+        paper_id=profile_id,
+        user_id=user_id,
+        local_date=NOW.date(),
+        composed_at=NOW,
+        composition_version="curated/5",
+        plan=dumps(plan) if plan is not None else "{}",
     )
     for position, version_id in enumerate(versions):
         await session.execute(
