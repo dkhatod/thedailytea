@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 201,
+  "count": 202,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -576,7 +576,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 686,
+      "lines": 661,
       "callers": {
         "make": [],
         "scripts": [
@@ -593,6 +593,28 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/compose_ext.py"
+      }
+    },
+    "compose_ext_names": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 68,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/compose_ext_core.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/compose_ext_core.py"
       }
     },
     "concept_families": {

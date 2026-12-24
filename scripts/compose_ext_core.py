@@ -23,6 +23,7 @@ for _p in (str(ROOT), str(ROOT / "backend")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import compose_ext_names  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError
 
 from app.curated.contracts import block_rows
@@ -212,38 +213,6 @@ def read_preview(pack_dir: Path, manifest: Any, style: Style) -> tuple[dict[str,
         return {}, f"preview fixture is not JSON: {error}"
     ok, why = fixture_file_ok(value, style)
     return (value, "") if ok else ({}, why)
-
-
-def core_files(root: Path) -> list[Path]:
-    found: list[Path] = []
-    for base in (root / "backend" / "app" / "curated", root / "backend" / "app" / "services"):
-        if base.is_dir():
-            found.extend(path for path in sorted(base.rglob("*.py")) if "packs" not in path.parts)
-    return found
-
-
-def frontend_files(root: Path) -> list[Path]:
-    base = root / "frontend" / "src"
-    if not base.is_dir():
-        return []
-    suffixes = {".ts", ".js", ".mjs", ".svelte", ".css"}
-    return [path for path in sorted(base.rglob("*")) if path.suffix in suffixes]
-
-
-def mentioning(files: Sequence[Path], names: Sequence[str]) -> list[tuple[Path, int, str]]:
-    if not names:
-        return []
-    pattern = re.compile(r"['\"](?:" + "|".join(re.escape(one) for one in names) + r")['\"]")
-    found: list[tuple[Path, int, str]] = []
-    for path in files:
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeDecodeError):
-            continue
-        for number, line in enumerate(lines, start=1):
-            if pattern.search(line):
-                found.append((path, number, line.strip()))
-    return found
 
 
 def provided_desks(manifest: Any, style: Style) -> tuple[list[str], list[str]]:
@@ -467,18 +436,24 @@ def _check_docs_preview(
 
 def _check_names(pack_dir: Path, manifest: Any, desks: Sequence[str], root: Path) -> list[Finding]:
     findings: list[Finding] = []
+    house_words = compose_ext_names.base_vocabulary(STYLES / manifest.base_style)
     names = [manifest.id, *desks]
-    for path, number, line in mentioning(core_files(root), names):
+    for path, number, line in compose_ext_names.mentioning(
+        compose_ext_names.core_files(root), names, ignore=house_words
+    ):
         findings.append(
             finding(
                 "forbidden_core_name",
                 f"{display(root, path)}:{number}",
-                f"core code names the pack/desk {line}",
-                "Move the behaviour into the pack's style rows; "
-                "core code names no pack or desk id.",
+                f"core code names a pack/desk id: {line}",
+                "Move the behaviour into the pack's style rows; core code names no new pack or "
+                "desk id. A name the base style rows already state (such as the generic word "
+                "briefs) is house vocabulary and is allowed.",
             )
         )
-    for path, number, line in mentioning(frontend_files(root), names):
+    for path, number, line in compose_ext_names.mentioning(
+        compose_ext_names.frontend_files(root), names, ignore=house_words
+    ):
         findings.append(
             finding(
                 "hand_mirror",
