@@ -325,3 +325,6 @@ wasAttributedTo = None
 _ = wasAttributedTo  # why: pydantic response field · exact-frozen-manifest
 wasGeneratedBy = None
 _ = wasGeneratedBy  # why: pydantic response field · exact-frozen-manifest
+_network_backend = None
+# why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
+_ = _network_backend

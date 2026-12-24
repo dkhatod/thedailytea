@@ -392,7 +392,7 @@
   "backend/app/curated/typeset/table.py": 197,
   "backend/app/db.py": 164,
   "backend/app/export_openapi.py": 56,
-  "backend/app/fetch/__init__.py": 137,
+  "backend/app/fetch/__init__.py": 57,
   "backend/app/fetch/render.py": 127,
   "backend/app/fetch/scrape.py": 139,
   "backend/app/http_telemetry.py": 194,
