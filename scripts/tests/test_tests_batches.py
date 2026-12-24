@@ -376,3 +376,19 @@ def test_real_batched_run_recycles_processes_with_shared_uid_and_slot_identity(
     assert len(uids) == 1 and next(iter(uids))
     result = json.loads(counts.read_text(encoding="utf-8"))
     assert (result["collected"], result["passed"]) == (4, 4)
+
+
+def test_budget_line_uses_the_guard_timeout_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = str(tmp_path / "test_one.py")
+    (tmp_path / "test_one.py").write_text("def test_one():\n    assert True\n", encoding="utf-8")
+    monkeypatch.setattr(tests_batches, "_recorded_durations", lambda: {name: 30.0})
+    monkeypatch.setenv("TDTOBS_TESTS_TIMEOUT", "600")
+    monkeypatch.delenv("TDTOBS_BATCH_TIMEOUT", raising=False)
+    monkeypatch.delenv("TDTOBS_PYTEST_COUNTS", raising=False)
+    monkeypatch.setattr(
+        tests_batches.proc, "run", lambda *args, **kwargs: types.SimpleNamespace(code=0)
+    )
+    assert tests_batches._run_batches([[name]], ["-n", "2"], None) == 0
+    assert "estimated 30 s of 600 s" in capsys.readouterr().err
