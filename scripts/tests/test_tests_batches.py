@@ -1,0 +1,169 @@
+"""Batching wide pytest selections without changing selection, counts, or one observed run."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+
+import tests_batches  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import native  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+def _files(root: Path, count: int) -> list[str]:
+    made = []
+    for index in range(count):
+        path = root / f"test_case_{index}.py"
+        path.write_text(f"def test_case_{index}():\n    assert True\n", encoding="utf-8")
+        made.append(str(path))
+    return made
+
+
+def test_split_argv_lifts_junit_and_keeps_value_flags() -> None:
+    files, flags, junit = tests_batches.split_argv(
+        [
+            "backend/tests/test_a.py",
+            "-q",
+            "-n",
+            "3",
+            "--dist",
+            "loadfile",
+            "-p",
+            "no:randomly",
+            "--junitxml=/run/native/pytest.xml",
+            "--durations=20",
+        ]
+    )
+    assert files == ["backend/tests/test_a.py"]
+    assert flags == ["-q", "-n", "3", "--dist", "loadfile", "-p", "no:randomly", "--durations=20"]
+    assert junit == "/run/native/pytest.xml"
+
+
+def test_a_normal_selection_is_not_batched(tmp_path: Path) -> None:
+    files = _files(tmp_path, 5)
+    assert tests_batches.batches(files, ["-n", "3"]) == [files]
+
+
+def test_a_wide_selection_is_partitioned_without_losing_files(tmp_path: Path) -> None:
+    files = _files(tmp_path, 100)
+    parts = tests_batches.batches(files, ["-n", "3"], peaks={})
+    assert len(parts) > 1
+    assert all(0 < len(part) <= tests_batches.MAX_BATCH_FILES for part in parts)
+    assert [name for part in parts for name in part] == files
+
+
+def test_a_recorded_heavy_peak_isolates_that_file(tmp_path: Path) -> None:
+    files = _files(tmp_path, 70)
+    peaks = {files[30]: 3500}
+    parts = tests_batches.batches(files, ["-n", "3"], peaks=peaks)
+    holder = next(part for part in parts if files[30] in part)
+    assert holder == [files[30]]
+
+
+def test_plan_partitions_an_eligible_wide_selection_and_lifts_junit(tmp_path: Path) -> None:
+    files = _files(tmp_path, 100)
+    planned = tests_batches.plan([*files, "-q", "-n", "3", "--junitxml=/run/out.xml"])
+    assert planned is not None
+    parts, flags, junit = planned
+    assert len(parts) > 1
+    assert flags == ["-q", "-n", "3"]
+    assert junit == "/run/out.xml"
+    assert [name for part in parts for name in part] == files
+
+
+def test_exit_code_aggregation_keeps_real_failures_over_no_test_batches() -> None:
+    assert tests_batches.exit_code([0, 0]) == 0
+    assert tests_batches.exit_code([5, 5]) == 5
+    assert tests_batches.exit_code([5, 1, 0]) == 1
+    assert tests_batches.exit_code([0, 2, 1]) == 2
+
+
+def test_plan_skips_nodeids_fail_fast_and_missing_files(tmp_path: Path) -> None:
+    files = _files(tmp_path, 100)
+    assert tests_batches.plan([files[0] + "::test_case_0", *files[1:], "-q"]) is None
+    assert tests_batches.plan([*files, "-q", "-x"]) is None
+    assert tests_batches.plan([*files[:-1], str(tmp_path / "missing.py"), "-q"]) is None
+    assert tests_batches.plan([*files, "-q", "--collect-only"]) is None
+
+
+def test_merge_counts_sums_buckets_and_keeps_exit_winner(tmp_path: Path) -> None:
+    first = tmp_path / "one.json"
+    second = tmp_path / "two.json"
+    first.write_text(
+        json.dumps(
+            {"collected": 3, "passed": 2, "failed": 1, "deselect_flags": 1, "deselected": 0}
+        ),
+        encoding="utf-8",
+    )
+    second.write_text(
+        json.dumps(
+            {"collected": 4, "passed": 4, "failed": 0, "deselect_flags": 1, "deselected": 2}
+        ),
+        encoding="utf-8",
+    )
+    target = tmp_path / "all.json"
+    tests_batches.merge_counts([first, second], target, [1, 0])
+    merged = json.loads(target.read_text(encoding="utf-8"))
+    assert merged["collected"] == 7
+    assert merged["passed"] == 6
+    assert merged["failed"] == 1
+    assert merged["deselected"] == 2
+    assert merged["deselect_flags"] == 1
+    assert merged["exit"] == 1
+
+
+def test_merge_counts_writes_nothing_when_a_child_count_is_missing(tmp_path: Path) -> None:
+    target = tmp_path / "all.json"
+    tests_batches.merge_counts([tmp_path / "missing.json"], target, [0])
+    assert not target.exists()
+
+
+def test_merge_junit_keeps_every_case_and_the_totals_valid(tmp_path: Path) -> None:
+    first = tmp_path / "one.xml"
+    second = tmp_path / "two.xml"
+    first.write_text(
+        '<testsuites><testsuite name="pytest" tests="1" failures="0" errors="0" skipped="0">'
+        '<testcase classname="a" name="test_a" time="0.1"/></testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    second.write_text(
+        '<testsuites><testsuite name="pytest" tests="1" failures="1" errors="0" skipped="0">'
+        '<testcase classname="b" name="test_b" time="0.2">'
+        '<failure message="boom"/></testcase></testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    target = tmp_path / "native" / "pytest.xml"
+    tests_batches.merge_junit([first, second], target)
+    report = native.parse_junit(target)
+    assert report.valid
+    assert (report.tests, report.failures, report.passed) == (2, 1, 1)
+    assert {case.key for case in report.cases} == {"a::test_a", "b::test_b"}
+
+
+def test_merge_junit_refuses_a_missing_child_report(tmp_path: Path) -> None:
+    target = tmp_path / "merged.xml"
+    tests_batches.merge_junit([tmp_path / "missing.xml"], target)
+    assert not target.exists()
+
+
+def test_batched_run_collects_counts_junit_and_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _files(tmp_path, 4)
+    monkeypatch.setattr(tests_batches, "WIDE_FROM_FILES", 1)
+    monkeypatch.setattr(tests_batches, "MAX_BATCH_FILES", 2)
+    counts = tmp_path / "counts.json"
+    junit = tmp_path / "pytest.xml"
+    monkeypatch.setenv("TDTOBS_PYTEST_COUNTS", str(counts))
+    monkeypatch.delenv(tests_batches.BATCH_ENV, raising=False)
+    argv = [*files, "-q", f"--junitxml={junit}"]
+    assert tests_batches.run(argv, object) == 0
+    result = json.loads(counts.read_text(encoding="utf-8"))
+    assert (result["collected"], result["passed"], result["failed"]) == (4, 4, 0)
+    report = native.parse_junit(junit)
+    assert report.valid and report.tests == 4

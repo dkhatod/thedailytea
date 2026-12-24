@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 201,
+  "count": 202,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -747,6 +747,7 @@
           "cost"
         ],
         "scripts": [
+          "scripts/tests_batches.py",
           "scripts/tests_cap.py"
         ],
         "tests": [
@@ -763,7 +764,7 @@
       "test": "scripts/tests/test_cost.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests_cap.py"
+        "via": "import from scripts/tests_batches.py"
       }
     },
     "cover": {
@@ -4151,6 +4152,30 @@
       "reached": {
         "state": "live",
         "via": ".github/workflows/nightly.yml"
+      }
+    },
+    "tests_batches": {
+      "role": null,
+      "owner": null,
+      "lines": 308,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/pytest_counts.py"
+        ],
+        "tests": [
+          "scripts/tests/test_tests_batches.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": "scripts/tests/test_tests_batches.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/pytest_counts.py"
       }
     },
     "tests_cap": {
