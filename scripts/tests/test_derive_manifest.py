@@ -15,6 +15,8 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _path)
 
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
+import merge_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_tip_stamps as ts  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -31,8 +33,12 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "size pins",
         "concepts",
         "scripts inventory",
+        "style rows",
+        "face css",
         "script count",
         "reachable",
+        "openapi codegen",
+        "schema doc",
         "report page",
         "wall stamps",
     ]
@@ -45,6 +51,10 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "scripts/scripts_inventory.json",
         "scripts/tests/test_script_cli_imports.py",
         "scripts/reachable_pins.json",
+        "frontend/src/lib/settingsV5/generated/styleRows.ts",
+        "frontend/src/lib/curated/curated-fonts.css",
+        "openapi.json",
+        "frontend/src/lib/api/generated/client.ts",
         "harness/report/report.md",
         "harness/report/report.html",
         "scripts/tip_stamps.json",
@@ -52,6 +62,108 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     walls = rows[-1].walls
     assert {wall.name for wall in walls} == {wall.name for wall in tip_audit.WALLS}
     assert all(wall.refresh.endswith(f"--wall {wall.name}") for wall in walls)
+    names = [row.name for row in rows]
+    assert names.index("openapi codegen") < names.index("wall stamps")
+    classes = {row.path: row.ownership_class for row in derive_manifest.OWNERSHIP}
+    assert set(classes.values()) == {"tree", "line", "codegen", "commit", "section", "hand"}
+    assert classes[derive_manifest.STYLE_ROWS] == "tree"
+    assert classes[derive_manifest.CURATED_FONTS] == "tree"
+    assert classes[derive_manifest.SCHEMA_DOC] == "section"
+    assert derive_manifest.SCHEMA_DOC not in derive_manifest.DERIVED_PATHS
+    assert {derive_manifest.SCHEMA_DOC} == derive_manifest.SECTION_PATHS
+    assert derive_manifest.owner_for("scripts/export_style_rows.py") is None
+    assert derive_manifest.ownership_class("frontend/src/lib/settingsV5/generated/new.ts") is None
+    assert (
+        classes["openapi.json"] == classes["frontend/src/lib/api/generated/client.ts"] == "codegen"
+    )
+    assert classes["scripts/view.py"] == classes["backend/vulture_baseline.txt"] == "hand"
+    assert "docs/projection-layer-design.md" not in classes
+    view = derive_manifest.owner_for("scripts/view.py")
+    assert view is not None and view.owner == "source/scripts" and view.writer == "source"
+    assert view.refresh == "" and view.check == ""
+    codegen = derive_manifest.owner_for("openapi.json")
+    assert codegen is not None and codegen.writer == "make docs-openapi"
+    assert codegen.check == "make docs-drift" and codegen.refresh == "make docs-openapi"
+    assert {
+        "scripts/view.py",
+        "backend/vulture_baseline.txt",
+    } == derive_manifest.HAND_PATHS
+    assert not (derive_manifest.HAND_PATHS & derive_manifest.DERIVED_PATHS)
+    assert derive_manifest.changed_lines_are_pinned(
+        "scripts/tests/test_script_cli_imports.py", ["EXPECTED = 199"]
+    )
+    assert not derive_manifest.changed_lines_are_pinned(
+        "scripts/tests/test_script_cli_imports.py", ["def test_hand(): pass"]
+    )
+    assert derive_manifest.conflict_text_is_pinned(
+        "scripts/tests/test_script_cli_imports.py",
+        "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\n>>>>>>> theirs\n",
+    )
+    assert not derive_manifest.conflict_text_is_pinned(
+        "scripts/tests/test_script_cli_imports.py",
+        "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\ndef test_hand(): pass\n"
+        ">>>>>>> theirs\n",
+    )
+
+
+def test_schema_section_keeps_hand_prose_and_owns_generated_block() -> None:
+    begin, end = derive_manifest.SCHEMA_BEGIN, derive_manifest.SCHEMA_END
+    schema = derive_manifest.owner_for(derive_manifest.SCHEMA_DOC)
+    assert schema is not None and schema.markers == (begin, end)
+    assert schema.pr_may_edit is True and schema.writer == "scripts/gen_schema_doc.py"
+    before = f"# Schema\n\n{begin}\nold ddl\n{end}\n\nhand tail\n"
+    after = f"# Schema\n\n{begin}\nnew ddl\n{end}\n\nhand tail\n"
+    assert derive_manifest.section_hand_text(derive_manifest.SCHEMA_DOC, before) == (
+        "# Schema\n\n\n\nhand tail\n"
+    )
+    assert (
+        derive_manifest.section_generated_changed(derive_manifest.SCHEMA_DOC, before, after) is True
+    )
+    assert (
+        derive_manifest.section_generated_changed(
+            derive_manifest.SCHEMA_DOC, after, after + "\nmore hand\n"
+        )
+        is False
+    )
+    assert derive_manifest.section_hand_text(derive_manifest.SCHEMA_DOC, "no markers") is None
+
+
+def test_documented_generated_paths_are_owned() -> None:
+    documented = derive_manifest.documented_generated_paths(REPO)
+    assert {
+        "docs/concepts.md",
+        "docs/schema.md",
+        derive_manifest.STYLE_ROWS,
+        derive_manifest.CURATED_FONTS,
+    } <= documented
+    assert "docs/tooling.md" not in documented
+    for path in documented:
+        row = derive_manifest.owner_for(path)
+        assert row is not None and row.ownership_class != derive_manifest.HAND_CLASS, path
+    assert derive_manifest.manifest_problems(REPO) == []
+
+
+def test_section_conflict_stops_and_unlisted_generated_path_stops(tmp_path: Path) -> None:
+    import derived_conflict  # pyrefly: ignore[missing-import]
+
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "schema.md").write_text(
+        f"{derive_manifest.SCHEMA_BEGIN}\nold\n{derive_manifest.SCHEMA_END}\n",
+        encoding="utf-8",
+    )
+    assert derived_conflict.conflict_disposition(tmp_path, derive_manifest.SCHEMA_DOC)[0] == "stop"
+    assert "section" in derived_conflict.predicted_label(derive_manifest.SCHEMA_DOC)
+    unlisted = "frontend/src/lib/settingsV5/generated/newRows.ts"
+    assert derived_conflict.conflict_disposition(tmp_path, unlisted) == ("stop", "NOT derived")
+
+
+def test_the_drifted_derived_lists_are_gone() -> None:
+    assert not hasattr(land_train, "DERIVED")
+    assert not hasattr(merge_audit, "DERIVED")
+    assert not hasattr(merge_audit, "DERIVED_LINES")
+    assert "scripts/view.py" not in derive_manifest.DERIVED_PATHS
+    assert "backend/vulture_baseline.txt" not in derive_manifest.DERIVED_PATHS
+    assert "docs/projection-layer-design.md" not in derive_manifest.DERIVED_PATHS
 
 
 def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
@@ -60,6 +172,22 @@ def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
     stamps = data["artifacts"][-1]
     assert stamps["name"] == "wall stamps"
     assert {wall["name"] for wall in stamps["walls"]} == {wall.name for wall in tip_audit.WALLS}
+    assert data["ownership"]["classes"] == [
+        "tree",
+        "line",
+        "codegen",
+        "commit",
+        "section",
+        "hand",
+    ]
+    assert data["ownership"]["section_paths"] == [derive_manifest.SCHEMA_DOC]
+    assert "scripts/view.py" in data["ownership"]["hand_paths"]
+    assert rederive.main(["--ownership"]) == 0
+    ownership = json.loads(capsys.readouterr().out)
+    assert ownership["derived_paths"] == sorted(derive_manifest.DERIVED_PATHS)
+    assert ownership["line_patterns"] == {
+        path: list(patterns) for path, patterns in derive_manifest.LINE_PATTERNS.items()
+    }
 
 
 def test_check_runs_in_order_and_never_calls_a_refresh_writer(
@@ -67,6 +195,7 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
 ) -> None:
     order: list[str] = []
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
     for name in (
         "_docs_check",
         "_script_count_check",
@@ -134,6 +263,7 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _git_repo(tmp_path)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
     monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
     monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
 
@@ -158,8 +288,8 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
 
     assert rederive.main(["--commit"], root=root) == 0
     out = capsys.readouterr().out
-    assert "committed 2 derived refresh commit(s) in one run" in out
-    assert len(_log(root)) == 3
+    assert "committed 3 derived refresh commit(s) in one run" in out
+    assert len(_log(root)) == 4
     assert tip_audit.git("status", "--porcelain", root=root) == ""
 
     monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
@@ -175,6 +305,7 @@ def test_commit_refuses_non_derived_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _git_repo(tmp_path)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
     (root / "README.md").write_text("lane edit\n", encoding="utf-8")
     monkeypatch.setattr(rederive, "_docs", _boom)
     head = _log(root)[0]
