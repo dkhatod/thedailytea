@@ -887,7 +887,7 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 699,
+      "lines": 693,
       "callers": {
         "make": [],
         "scripts": [
