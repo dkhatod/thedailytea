@@ -37,9 +37,17 @@ from app.curated.contracts.rules import (
 )
 from app.curated.contracts.style import Style
 from app.curated.editor import PRESETS
-from app.curated.style_packs import STYLES, pack_paths, pack_style, read_pack
+from app.curated.style_packs import (
+    STYLES,
+    base_vocabulary,
+    check_house_ids,
+    pack_paths,
+    pack_style,
+    read_pack,
+)
 
 RECIPE_DIR = ROOT / "scripts" / "compose_ext_recipe" / "desk"
+RECIPE_BASE_STYLE = "magazine"
 EXAMPLE_DIR = ROOT / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
 DOCS = ROOT / "docs" / "composition-packs.md"
 PACK_ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -64,6 +72,7 @@ DOC_CODES = (
     "example_drift",
     "forbidden_core_name",
     "hand_mirror",
+    "id_house_vocabulary",
     "pack_frame_absent",
     "pack_page_unfit",
     "render_broken_picture",
@@ -127,6 +136,9 @@ def render_recipe(
     pack_id: str, *, name: str | None = None, owner: str = DEMO_OWNER, recipe_dir: Path = RECIPE_DIR
 ) -> dict[str, str]:
     pack_id, title = validate_name(pack_id, name)
+    collision = check_house_ids(RECIPE_BASE_STYLE, [("pack id", pack_id)])
+    if collision is not None:
+        raise ExtError(collision.code, f"{collision.message} Fix: {collision.fix}", 1)
     if not owner.strip() or not owner.isprintable() or "\n" in owner:
         raise ExtError("bad_owner", f"owner {owner!r} is not printable single-line text", 1)
     if not recipe_dir.is_dir():
@@ -444,23 +456,22 @@ def _check_docs_preview(
 
 def _check_names(pack_dir: Path, manifest: Any, desks: Sequence[str], root: Path) -> list[Finding]:
     findings: list[Finding] = []
-    house_words = compose_ext_names.base_vocabulary(STYLES / manifest.base_style)
-    names = [manifest.id, *desks]
+    vocabulary = base_vocabulary(STYLES / manifest.base_style)
+    names = [name for name in [manifest.id, *desks] if name not in vocabulary]
     for path, number, line in compose_ext_names.mentioning(
-        compose_ext_names.core_files(root), names, ignore=house_words
+        compose_ext_names.core_files(root), names
     ):
         findings.append(
             finding(
                 "forbidden_core_name",
                 f"{display(root, path)}:{number}",
                 f"core code names a pack/desk id: {line}",
-                "Move the behaviour into the pack's style rows; core code names no new pack or "
-                "desk id. A name the base style rows already state (such as the generic word "
-                "briefs) is house vocabulary and is allowed.",
+                "Move the behaviour into the pack's style rows; core code names no pack or desk "
+                "id. If the id is a base style word, choose a unique pack id instead.",
             )
         )
     for path, number, line in compose_ext_names.mentioning(
-        compose_ext_names.frontend_files(root), names, ignore=house_words
+        compose_ext_names.frontend_files(root), names
     ):
         findings.append(
             finding(

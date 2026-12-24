@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,64 @@ STYLE_PARTS = (
     "beat",
     "pictures",
 )
+
+
+def base_vocabulary(style_dir: Path) -> dict[str, tuple[str, ...]]:
+    """Every string key or value the base style rows state, with where each is stated."""
+    if not style_dir.is_dir():
+        return {}
+    found: dict[str, set[str]] = {}
+
+    def walk(file_name: str, value: object, where: str) -> None:
+        def note(term: str, place: str) -> None:
+            found.setdefault(term, set()).add(f"{file_name}:{place}")
+
+        if isinstance(value, str):
+            note(value, where)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                child = f"{where}.{key}" if where else str(key)
+                note(str(key), child)
+                walk(file_name, item, child)
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(file_name, item, f"{where}[{index}]")
+
+    for path in sorted(style_dir.glob("*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        walk(path.name, document, "")
+    return {term: tuple(sorted(places)) for term, places in found.items()}
+
+
+def check_house_ids(style_name: str, ids: Sequence[tuple[str, str]]) -> PackError | None:
+    """Refuse a pack or desk id the base style vocabulary already states."""
+    vocabulary = base_vocabulary(STYLES / style_name)
+    for kind, name in ids:
+        places = vocabulary.get(name)
+        if places is None:
+            continue
+        where = ", ".join(places)
+        if kind == "pack id":
+            fix = (
+                "Rename the pack folder and pack.json id to a unique id the base style rows do "
+                "not state; ids must stay unique so the core/frontend name scan can tell pack "
+                "names from house vocabulary."
+            )
+        else:
+            fix = (
+                "Rename the desk row id and every provides desk:<id> to a unique id the base "
+                "style rows do not state; ids must stay unique so the core/frontend name scan "
+                "can tell pack names from house vocabulary."
+            )
+        return PackError(
+            "id_house_vocabulary",
+            f"{kind} {name!r} appears in base style {style_name!r} vocabulary at {where}",
+            fix,
+        )
+    return None
 
 
 def merge_fragment(document: dict[str, Any], part: str, fragment: dict[str, Any]) -> dict[str, Any]:
@@ -224,6 +283,29 @@ def merge_pack_fragment(
 
 def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     manifest, row_bytes, rows = read_pack(pack_dir)
+    desk_row = rows.get("desks.json", {}).get("desks")
+    added = (
+        {
+            entry["id"]
+            for entry in desk_row
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+        }
+        if isinstance(desk_row, list)
+        else set()
+    )
+    provided = [
+        capability.partition(":")[2]
+        for capability in manifest.provides
+        if capability.startswith("desk:")
+        and capability.partition(":")[2]
+        and capability.partition(":")[2] in added
+    ]
+    collision = check_house_ids(
+        manifest.base_style,
+        [("pack id", manifest.id), *(("desk id", one) for one in provided)],
+    )
+    if collision is not None:
+        raise collision
     document = base_document(manifest.base_style)
     for name in manifest.rows:
         merge_pack_fragment(document, name.removesuffix(".json"), rows[name])

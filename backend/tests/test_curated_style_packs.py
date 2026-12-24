@@ -207,6 +207,32 @@ def test_invalid_pack_rows_refuse_with_code_message_and_fix(tmp_path: Path) -> N
     assert "pack.json" in raised.value.fix
 
 
+def test_colliding_pack_and_desk_ids_refuse_with_base_vocabulary_role(tmp_path: Path) -> None:
+    pack_id = _copy_pack(tmp_path, "briefs_collision")
+    _rewrite_json(pack_id / "pack.json", lambda document: document.update(id="briefs"))
+    with pytest.raises(PackError) as raised:
+        pack_style(pack_id)
+    assert raised.value.code == "id_house_vocabulary"
+    assert "briefs" in raised.value.message
+    assert "desks.json:formats.briefing.list_form" in raised.value.message
+    assert "unique" in raised.value.fix
+    desk_id = _copy_pack(tmp_path, "desk_collision")
+    _rewrite_json(
+        desk_id / "desks.json",
+        lambda document: document["desks"][0].update(id="briefs"),
+    )
+    _rewrite_json(
+        desk_id / "pack.json",
+        lambda document: document.update(provides=["desk:briefs"]),
+    )
+    with pytest.raises(PackError) as raised:
+        pack_style(desk_id)
+    assert raised.value.code == "id_house_vocabulary"
+    assert "desk id 'briefs'" in raised.value.message
+    assert "desks.json:formats.briefing.list_form" in raised.value.message
+    assert "unique" in raised.value.fix
+
+
 LONGFORM = PACKS / "longform"
 
 
