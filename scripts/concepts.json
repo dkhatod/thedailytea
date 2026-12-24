@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1291,
-  "inline": 1687,
-  "total": 2978
+  "shared": 1292,
+  "inline": 1690,
+  "total": 2982
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 46,
+   "consumers": 47,
    "lines": 31
   },
   {
@@ -9514,7 +9514,7 @@
    "symbol": "PictureFactsStore",
    "area": "backend/services",
    "purpose": "A directory of one JSON record per address.",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 79
   },
   {
@@ -9726,6 +9726,16 @@
    "purpose": "A required shipped or pinned artifact is absent or does not match.",
    "consumers": 4,
    "lines": 19
+  },
+  {
+   "name": "Cache",
+   "kind": "class",
+   "path": "backend/app/services/picture_cache.py",
+   "symbol": "Cache",
+   "area": "backend/services",
+   "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
+   "consumers": 4,
+   "lines": 63
   },
   {
    "name": "Clock",
@@ -10146,6 +10156,16 @@
    "purpose": "Re-queue (or kill) jobs whose worker died.",
    "consumers": 3,
    "lines": 25
+  },
+  {
+   "name": "remember_facts",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_facts",
+   "area": "backend/services",
+   "purpose": "State one picture's facts, then keep the original bytes beside them.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "shipped_assets",
@@ -10866,16 +10886,6 @@
    "purpose": "Answer a recipe against the page the reader already has open.",
    "consumers": 2,
    "lines": 60
-  },
-  {
-   "name": "remember_facts",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "remember_facts",
-   "area": "backend/services",
-   "purpose": "State one picture's facts, then keep the original bytes beside them.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "remember_origin",
