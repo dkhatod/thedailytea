@@ -139,6 +139,15 @@ def test_unclassified_malformed_and_empty_reasons_are_kept_as_gaps() -> None:
     assert "malformed_reason" in gap_codes(first.reasons[3].gaps)
     assert empty.reasons == []
     assert gap_codes(empty.gaps) == ["no_reasons"]
+    malformed = build_ledger(
+        [{**item([]), "reasons": {"kind": "editor", "code": "favourite"}}],
+        frozen_layout=FROZEN_LAYOUT,
+        frozen_sources={},
+        style=STYLE,
+    )
+    assert "malformed_reasons" in gap_codes(malformed.items[0].gaps)
+    empty_edition = build_ledger([], frozen_layout=FROZEN_LAYOUT, frozen_sources={}, style=STYLE)
+    assert gap_codes(empty_edition.gaps) == ["no_items"]
 
 
 def test_every_style_reason_word_resolves_and_has_a_known_control_owner() -> None:
@@ -258,6 +267,10 @@ def test_source_uncertainty_is_explicit_for_every_missing_part() -> None:
     assert bare.items[0].source is not None
     assert "publisher_label_unrecorded" in gap_codes(bare.items[0].gaps)
     assert "source_state_unstated" in gap_codes(bare.items[0].gaps)
+    assert "source_freshness_unstated" in gap_codes(bare.items[0].gaps)
+    freshness = next(gap for gap in bare.items[0].gaps if gap.code == "source_freshness_unstated")
+    assert freshness.scope == "source"
+    assert freshness.params == {}
     assert [fact.field for fact in bare.items[0].source.facts] == ["label"]
 
 
