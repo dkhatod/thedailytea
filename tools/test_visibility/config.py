@@ -83,6 +83,8 @@ def edge_row_problems(root: str | Path) -> list[str]:
             problems.append(f"{label} names a test that is not a string")
         if not isinstance(row.get("why"), str):
             problems.append(f"{label} has no string why")
+        if "places" in row and not isinstance(row["places"], bool):
+            problems.append(f"{label} has a non-boolean places")
     return problems
 
 

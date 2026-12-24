@@ -34,6 +34,7 @@ from .page_plan_parts import EndMark as EndMark
 from .page_plan_parts import PictureRendition as PictureRendition
 from .page_plan_parts import TextLine as TextLine
 from .page_roles import PageRole  # generated from page_roles.json
+from .picture_provenance import generated_art_problem
 from .picture_scale import PictureScale
 from .score import EditionScore
 
@@ -505,19 +506,10 @@ class Primitive(CuratedModel):
             raise ValueError(f"a {self.type} primitive takes no tone treatment")
         if self.clip is not None and self.type not in ("picture", "shape", "text"):
             raise ValueError(f"a {self.type} primitive is not clipped")
+        problem = generated_art_problem(self)
+        if problem is not None:
+            raise ValueError(problem)
         return self
-
-
-def drawn_box(primitive: Primitive) -> tuple[int, int, int, int]:
-    """The box a primitive draws in: its transform's stated bounds, else its own box.
-
-    ADR-0122 item 2: a transformed primitive still states the axis-aligned box it occupies, so
-    every invariant and every critic reads the same rectangle the reader paints into. One
-    helper, so no caller decides for itself which box a rotation means (ADR-0117).
-    """
-    if primitive.transform is not None:
-        return primitive.transform.bounds_px
-    return (primitive.x_px, primitive.y_px, primitive.w_px, primitive.h_px)
 
 
 class BlockRef(CuratedModel):

@@ -4,7 +4,7 @@ You do not write Python to extend a paper. Edit files in `backend/app/curated/st
 
 ## Files
 
-- `desks.json` — sections, their formats, and source claims that route an item.
+- `desks.json` — sections, their formats, and source claims that route an item. A desk's `wall` row is typed by `backend/app/curated/contracts/wall_spec.py::WallSpec`: its `row_floor_share` (default 0.62, refused at load unless 0 < share <= 1) is the share of a row's own height below which the contact sheet refuses to squeeze the row and prints its frames in the band; it is distinct from `size_floor`, which compares the shortest screen with the tallest.
 - `covers.json` — covers a day may draw.
 - `bid_terms.json` — what the editor pays for one measured quality. Seven measures: favourite, continuity, rarity, freshness, fit, art and breadth (`backend/app/curated/editor/signals.py`).
 - `words.json` — every reader-facing word. A row naming a `name_key`, `detail_key` or `label` absent here is refused at load. Each section's settings line lives at `labels.desk.how.<desk id>`.

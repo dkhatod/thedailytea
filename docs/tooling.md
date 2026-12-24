@@ -15,6 +15,10 @@ Light selection runs `uv run pytest <selected> -m "not slow and not heavy"` unde
 
 Tests marked `heavy` — `backend/tests/test_picture_slice.py` (1332 MB; down from a 1913 MB kill at 1200 MB after `backend/app/core/subject_inference.py` serialized the ONNX session), `backend/tests/test_subject_mask_model.py` (910 MB), `backend/tests/test_picture_poster_facts.py` (988 MB) and `backend/tests/test_picture_poster_facts_model.py` (911 MB) — and slow `backend/tests/test_curated_every_item_once.py` (a mixed 5-file run hit 2830 MB and timed out at 300 s; isolated peak not recorded) run one file at a time under a cap at or above their recorded peak. Take the single heavy-test lock only for a heavy run and release it at exit; light tests do not take it and must not wait behind a heavy queue.
 
+## Day names
+
+Day names in `page_png.py`, `reel.py`, `loop.py` and `refetch_predating.py` go through `scripts/edition_reel/day_input.py::select_day`: pass an exact eligible stem (`--day live-2026-11-16`, `--days day-2026-12-02@<hash>`) or a bare date/unique shorthand; an ambiguous name prints its choices. A missing picture prints the exact `reel warm --corpus … --measured … --days <stem>` recovery command.
+
 ## Check a change
 
 | Command | Use |

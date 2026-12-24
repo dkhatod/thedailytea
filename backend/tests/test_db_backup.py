@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import uuid
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -465,8 +466,12 @@ def _edition_payload() -> tuple[
 
 def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_font_tamper() -> None:
     manifest, plan, wires, assets = _edition_payload()
+    binding = {
+        "edition_id": manifest["edition"]["id"],
+        "paper_id": manifest["edition"]["paper_id"],
+    }
     reopened = verify_edition_payload(
-        manifest=manifest, plans={"a4": plan}, wires=wires, assets=assets
+        manifest=manifest, plans={"a4": plan}, wires=wires, assets=assets, **binding
     )
     assert reopened.frames == 1
     assert reopened.pages == 1
@@ -479,7 +484,7 @@ def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_fo
     altered_plan["pages"][0]["primitives"][0]["x_px"] = 11
     with pytest.raises(EditionReopenFailed):
         verify_edition_payload(
-            manifest=manifest, plans={"a4": altered_plan}, wires=wires, assets=assets
+            manifest=manifest, plans={"a4": altered_plan}, wires=wires, assets=assets, **binding
         )
 
     first_wire = next(iter(wires))
@@ -488,7 +493,11 @@ def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_fo
     altered_wires[first_wire] = (gzip_bytes + b"x", etag)
     with pytest.raises(EditionReopenFailed):
         verify_edition_payload(
-            manifest=manifest, plans={"a4": plan}, wires=altered_wires, assets=assets
+            manifest=manifest,
+            plans={"a4": plan},
+            wires=altered_wires,
+            assets=assets,
+            **binding,
         )
 
     altered_manifest = deepcopy(manifest)
@@ -497,7 +506,7 @@ def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_fo
     altered_manifest["manifest_digest"] = compute_manifest_digest(altered_manifest)
     with pytest.raises(EditionReopenFailed):
         verify_edition_payload(
-            manifest=altered_manifest, plans={"a4": plan}, wires=wires, assets=assets
+            manifest=altered_manifest, plans={"a4": plan}, wires=wires, assets=assets, **binding
         )
 
     font_path = next(iter(assets))
@@ -505,13 +514,31 @@ def test_owned_edition_reopen_passes_clean_and_fails_on_plan_wire_manifest_or_fo
     altered_assets[font_path] = BackupAsset(path=font_path, sha256="1" * 64, bytes=1)
     with pytest.raises(EditionReopenFailed):
         verify_edition_payload(
-            manifest=manifest, plans={"a4": plan}, wires=wires, assets=altered_assets
+            manifest=manifest,
+            plans={"a4": plan},
+            wires=wires,
+            assets=altered_assets,
+            **binding,
         )
 
     restored = verify_edition_payload(
-        manifest=manifest, plans={"a4": plan}, wires=wires, assets=assets
+        manifest=manifest, plans={"a4": plan}, wires=wires, assets=assets, **binding
     )
     assert restored == reopened
+    wrong_edition = deepcopy(manifest)
+    wrong_edition["edition"]["id"] = str(uuid.uuid4())
+    wrong_edition["manifest_digest"] = compute_manifest_digest(wrong_edition)
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=wrong_edition, plans={"a4": plan}, wires=wires, assets=assets, **binding
+        )
+    wrong_paper = deepcopy(manifest)
+    wrong_paper["edition"]["paper_id"] = str(uuid.uuid4())
+    wrong_paper["manifest_digest"] = compute_manifest_digest(wrong_paper)
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=wrong_paper, plans={"a4": plan}, wires=wires, assets=assets, **binding
+        )
 
 
 def test_backup_snapshots_pinned_assets_and_verify_rejects_asset_tamper(tmp_path: Path) -> None:
