@@ -92,15 +92,12 @@ def current(stamp: Mapping[str, str], paths: tuple[str, ...], root: Path = ROOT)
 
     The digest alone was blind to a hand-edited `sha`; the second read asks `git ls-tree` at the
     stamp's own `sha`, and the sha must be an ancestor of `HEAD` so an object only a local
-    clone holds (a dangling pre-rebase commit) cannot keep the certificate.
+    clone holds (a dangling pre-rebase commit) cannot keep the certificate. A verified-date-only
+    edit in a Markdown input keeps the certificate current; any other byte change still stales it.
     """
-    import tip_audit
+    import tip_digest  # pyrefly: ignore[missing-import]
 
-    recorded = str(stamp.get("inputs") or "")
-    sha = str(stamp.get("sha") or "")
-    if not recorded or tip_audit.inputs_digest(paths, root) != recorded:
-        return False
-    return reachable(sha, root) and tip_audit.inputs_digest(paths, root, sha) == recorded
+    return tip_digest.current(stamp, paths, root)
 
 
 def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | None:
@@ -312,7 +309,7 @@ def record(
         old = kept.get(name, {})
         signed = bool(old.get("state"))
         red_elsewhere = old.get("state") == "red" and old.get("sha") != head
-        keep = old.get("inputs") == digest and reachable(str(old.get("sha") or ""), root)
+        keep = current(old, paths, root)
         if keep and (signed or not said) and not (said and red_elsewhere):
             rows[name] = old
             continue
