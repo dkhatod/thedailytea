@@ -8,7 +8,7 @@ and the fetch-layer guard. Only the network is faked (`FakeWeb`).
 
 `work_tick` had no test before this file, which is how a `json.loads()` on the
 already-decoded `jsonb` payload failed every job with `bad_payload`. A new paper
-composes on the curated engine (docs/decisions.md "one engine"), so a press keeps
+composes on the curated engine (docs/composition-engine-decisions.md "one engine"), so a press keeps
 its promises: a refusal fails the job and writes no edition (ADR-0089 §2).
 Marked `slow`: needs `TEST_DATABASE_URL`.
 """

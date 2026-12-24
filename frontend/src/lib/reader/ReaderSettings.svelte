@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Reading preferences (docs/reader-rebuild-design.md (Orientation and chrome), (Persistence)).
+	 * Reading preferences (docs/reader.md (Orientation and chrome), (Persistence)).
 	 *
 	 * One short panel: paper, opening scale, motion, then the save/reset row.
 	 * Article appearance lives in the article overlay's own Aa popover, not

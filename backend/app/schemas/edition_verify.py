@@ -17,7 +17,7 @@ class VerifyFailureOut(BaseModel):
 
 class EditionVerifyResponse(BaseModel):
     edition_id: str
-    status: Literal["verified", "failed", "legacy"]
+    status: Literal["verified", "failed"]
     verified: bool
     manifest_digest: str | None
     retention_mode: str | None

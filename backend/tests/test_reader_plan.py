@@ -1,12 +1,14 @@
 """The reader's page-plan wire: projection, per-page split, precompressed bytes.
 
-The reader draws a page plan from `frontend/src/lib/curated/page-plan.ts`. Everything
-else a stored plan carries (the ledger, findings, the critic's score, provenance, the
-page's fit records) belongs to the judge/critic view and must not travel on the wire.
-This file pins the server's projection to the reader's own declared field set, asserts
-what is dropped, and proves the split and the precompressed bytes answer the same
-document. The rendered-DOM equality is `frontend/src/lib/curated/wire-identity.render.test.ts`,
-which reads the fixture pinned here.
+The reader draws the projected wire types `ReaderPagePlan`, `ReaderPage` and
+`ReaderPrimitive` from `frontend/src/lib/curated/page-plan.ts`. Everything else a stored
+plan carries (the ledger, findings, the critic's score, provenance, the page's fit
+records) belongs to the judge/critic view and stays on the stored `PagePlan`, `Page`
+and `Primitive` types. This file pins the server's projection to the wire types,
+asserts what is dropped, and proves the split and the precompressed bytes answer the
+same document. The rendered-DOM equality is
+`frontend/src/lib/curated/wire-identity.render.test.ts`, which reads the fixture pinned
+here.
 """
 
 from __future__ import annotations
@@ -27,20 +29,17 @@ CONTRACT = ROOT / "backend/app/curated/contracts/page_plan.py"
 LEAD = ROOT / "frontend/src/lib/curated/fixtures/lead.json"
 READER_FIXTURE = ROOT / "frontend/src/lib/curated/fixtures/lead-reader.json"
 
-#: What the reader's TypeScript `Page` still declares but the reader never draws: review
-#: fields and the two continuation notes the review inspector alone reads.
-DROPPED_TS_PAGE = frozenset(
-    {"slack_px", "fit", "feats", "rids", "air", "finding", "continued_from", "continued_on"}
-)
-#: The contract's page fields that never reached the reader's type at all.
-DROPPED_CONTRACT_PAGE = frozenset({"desk", "shape", "reasons"})
-
 
 def interface_fields(name: str) -> list[str]:
     """The top-level property names of one TypeScript interface in page-plan.ts."""
     text = PAGE_PLAN_TS.read_text()
     start = text.index(f"export interface {name}")
     at = text.index("{", start)
+    fields: list[str] = []
+    extends = re.search(r"\bextends\s+([^{]+)", text[start:at])
+    if extends:
+        for base in extends.group(1).split(","):
+            fields.extend(interface_fields(base.strip()))
     depth = 0
     end = at
     while end < len(text):
@@ -52,7 +51,6 @@ def interface_fields(name: str) -> list[str]:
                 break
         end += 1
     body = text[at + 1 : end]
-    fields: list[str] = []
     depth = 0
     for line in body.splitlines():
         if depth == 0:
@@ -121,39 +119,33 @@ def test_the_projection_keeps_the_refs_and_blocks_the_reader_reads() -> None:
     assert projected["pages"][0].get("blocks") == page.get("blocks")
 
 
-def test_the_projection_is_pinned_to_the_page_plan_read_keys() -> None:
-    """The wire keeps exactly what page-plan.ts declares, and nothing it does not."""
-    plan_keys = set(interface_fields("PagePlan"))
-    page_keys = set(interface_fields("Page"))
+def test_the_projection_is_pinned_to_the_reader_wire_types() -> None:
+    """The wire keeps exactly the fields the reader's wire types declare."""
+    assert set(interface_fields("ReaderPagePlan")) == set(reader_plan.READER_PLAN_FIELDS), (
+        "the reader wire's top-level keys drifted from page-plan.ts `ReaderPagePlan`"
+    )
+    assert set(interface_fields("ReaderPage")) == set(reader_plan.READER_PAGE_FIELDS), (
+        "the reader wire's page keys drifted from page-plan.ts `ReaderPage`"
+    )
+    assert set(interface_fields("ReaderPrimitive")) == set(reader_plan.READER_PRIMITIVE_FIELDS), (
+        "the reader wire's primitive keys drifted from page-plan.ts `ReaderPrimitive`"
+    )
+
+    assert contract_fields("PagePlan") <= set(interface_fields("PagePlan"))
+    assert contract_fields("Page") <= set(interface_fields("Page"))
+    assert contract_fields("Primitive") <= set(interface_fields("Primitive"))
+    assert set(reader_plan.DROPPED_PLAN_FIELDS) <= set(interface_fields("PagePlan"))
+    assert set(reader_plan.DROPPED_PAGE_FIELDS) <= set(interface_fields("Page"))
+    assert set(reader_plan.DROPPED_PRIMITIVE_FIELDS) <= set(interface_fields("Primitive"))
+    assert not (set(reader_plan.DROPPED_PLAN_FIELDS) & set(interface_fields("ReaderPagePlan")))
+    assert not (set(reader_plan.DROPPED_PAGE_FIELDS) & set(interface_fields("ReaderPage")))
+    assert not (
+        set(reader_plan.DROPPED_PRIMITIVE_FIELDS) & set(interface_fields("ReaderPrimitive"))
+    )
+
     primitive_keys = set(interface_fields("Primitive"))
-
-    assert set(reader_plan.READER_PLAN_FIELDS) == plan_keys, (
-        "the reader wire's top-level keys drifted from page-plan.ts `PagePlan`"
-    )
-    assert set(reader_plan.DROPPED_PLAN_FIELDS) <= contract_fields("PagePlan")
-    assert not (set(reader_plan.DROPPED_PLAN_FIELDS) & plan_keys), (
-        "a judge/critic field is declared on the reader's `PagePlan`"
-    )
-
-    assert set(reader_plan.READER_PAGE_FIELDS) <= page_keys
-    assert (
-        set(reader_plan.READER_PAGE_FIELDS) | (set(reader_plan.DROPPED_PAGE_FIELDS) & page_keys)
-        == page_keys
-    ), "a page field page-plan.ts declares is unclassified by the projection"
-    assert set(reader_plan.DROPPED_PAGE_FIELDS) == (DROPPED_TS_PAGE | DROPPED_CONTRACT_PAGE)
-    assert set(reader_plan.READER_PAGE_FIELDS) | set(reader_plan.DROPPED_PAGE_FIELDS) == (
-        contract_fields("Page") | DROPPED_TS_PAGE
-    )
-
-    assert set(reader_plan.READER_PRIMITIVE_FIELDS) <= primitive_keys
-    assert set(reader_plan.DROPPED_PRIMITIVE_FIELDS) == (
-        primitive_keys - set(reader_plan.READER_PRIMITIVE_FIELDS)
-    ) | {
-        "kind",
-        "numbers",
-        "picture_rendition",
-    } | (contract_fields("Primitive") - primitive_keys)
-
+    page_keys = set(interface_fields("Page"))
+    plan_keys = set(interface_fields("PagePlan"))
     prim_read, page_read, plan_read = accesses()
     assert prim_read & primitive_keys == set(reader_plan.READER_PRIMITIVE_FIELDS), (
         "a primitive field the reader's code reads is not on the wire (or one it never reads is)"
@@ -256,6 +248,32 @@ def test_the_committed_reader_fixture_matches_the_projection() -> None:
         "lead-reader.json is stale; regenerate it with: "
         "uv run python backend/app/services/reader_plan.py --write"
     )
+
+
+def test_the_committed_reader_fixture_carries_no_judge_fields() -> None:
+    """The real projected full and slice fixture dropped every judge field."""
+    document = json.loads(READER_FIXTURE.read_text())
+    for plan in (document["full"], *document["pages"]):
+        assert not (set(plan) & set(reader_plan.DROPPED_PLAN_FIELDS))
+        for page in plan["pages"]:
+            assert not (set(page) & set(reader_plan.DROPPED_PAGE_FIELDS))
+            for primitive in page["primitives"]:
+                assert not (set(primitive) & set(reader_plan.DROPPED_PRIMITIVE_FIELDS))
+
+
+def test_only_the_composition_doc_states_the_plan_schema_version() -> None:
+    """The plan schema version has one docs owner; other pages link to it."""
+    from app.curated.contracts.common import SCHEMA_VERSION
+
+    owner = (ROOT / "docs/composition-engine.md").read_text()
+    assert re.search(rf"schema_version`?\s*(?:is\s+)?`?{re.escape(SCHEMA_VERSION)}\b", owner), (
+        f"docs/composition-engine.md does not state schema_version {SCHEMA_VERSION}"
+    )
+    for doc in ("docs/product.md", "docs/terminology.md", "docs/extension-seams.md"):
+        text = (ROOT / doc).read_text()
+        assert not re.search(r"schema_version`?\s*(?:is\s+)?`?\d+\b", text), (
+            f"{doc} duplicates the plan schema version owned by docs/composition-engine.md"
+        )
 
 
 def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:

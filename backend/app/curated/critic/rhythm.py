@@ -19,7 +19,7 @@ anything else, such as an end panel. The kinds are the owner's, not the composer
 
 **The hierarchy the eye reads.** A spread's *entry* is the piece the reader's eye enters by:
 the piece carrying the spread's largest still, else its largest block. The eye reads a still as
-one mass and prose as texture (`docs/curated-edition-design.md` §15, "Known limits"), so a
+one mass and prose as texture (`docs/art-direction.md` §15, "Known limits"), so a
 picture outranks a paragraph of twice its area — and the entry must own the spread's type
 hierarchy. A second title within ``SAME_SCALE`` of the entry's is a second claim on the reader's
 attention, and a second still at ``COMPETITOR`` of the entry's frame is a second mass at one
@@ -88,7 +88,7 @@ columns, while the missing column's band prints nothing, leaves an empty cell.
 nothing: the owner's "a page ends full" (plan §8.0, 16 November night). The cover, contents
 and end panel print fill in the report and are never failed by it: their air is drawn.
 
-**Spreads** pair as the reader's do: pages 1-2, 3-4, ... (`docs/reader-rebuild-design.md`,
+**Spreads** pair as the reader's do: pages 1-2, 3-4, ... (`docs/reader.md`,
 "A five-page edition is A1 A2 / B1 C1 / D1"). A spread of cover, contents or end panel is
 exempt and reported, not scored: the cover is designed, not paced.
 

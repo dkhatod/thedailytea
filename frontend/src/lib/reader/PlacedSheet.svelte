@@ -17,7 +17,7 @@
 	}
 
 	/**
-	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
+	 * One frozen page, drawn where the composer put it (docs/reader.md (Layout and opening),
 	 * §10). Every number comes from the edition; this component measures nothing.
 	 */
 	import type { Snippet } from 'svelte';
@@ -759,8 +759,8 @@
 	}
 
 	/* A rail entry prints at the ladder's 13 px step, in the italic cut of the
-	   body face, at a leading that fits its charged rows (docs/in-brief-rail-
-	design.md): the double class outranks the reader-size utilities above.
+	   body face, at a leading that fits its charged rows (docs/reader.md):
+	   the double class outranks the reader-size utilities above.
 	   The reader setting keeps acting on lead and story, never on the rail. */
 	.sketch-item {
 		display: flex;

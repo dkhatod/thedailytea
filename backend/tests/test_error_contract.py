@@ -82,7 +82,6 @@ def test_registry_specs_respect_the_closed_matrix() -> None:
         "invalid_desk_choice",
         "weather_session_mismatch",
         "appearance_session_mismatch",
-        "appearance_already_saved",
         "invalid_paper_name",
         "paper_limit",
         "invalid_channel",

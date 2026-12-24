@@ -1,7 +1,5 @@
 """Account appearance contract, isolation, and database constraints."""
 
-import asyncio
-
 import httpx
 import pytest
 from sqlalchemy import insert, select, text
@@ -83,39 +81,23 @@ async def test_roundtrip_and_isolation(client: httpx.AsyncClient, session: Async
     }
 
 
-async def test_conditional_create_conflict_and_user_scope(
+async def test_write_updates_own_account_only(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     user = await _reader(client, session)
     first_cookie = client.cookies.get("tdt_session")
-    headers = {"If-None-Match": "*"}
-    created = await _put(client, {"time_preference": "day"}, headers=headers)
-    assert created.status_code == 200
-    assert created.json() == {
-        "user_id": str(user),
-        "write_token": await _token(client),
-        "saved": True,
-        "preferences": {"time_preference": "day"},
-    }
-    conflict = await _put(client, {"time_preference": "night"}, headers=headers)
-    assert conflict.status_code == 412
-    assert conflict.json()["code"] == "appearance_already_saved"
-    assert conflict.headers["cache-control"] == "private, no-store"
-    assert (await client.get(URL)).json() == created.json()
-    assert (await _put(client, DEFAULTS, headers={"If-None-Match": '"etag"'})).status_code == 422
-    assert (await client.get(URL)).json() == created.json()
+    assert (await _put(client, {"time_preference": "day"})).status_code == 200
     client.cookies.clear()
     await _reader(client, session)
-    assert (await _put(client, {"time_preference": "night"}, headers=headers)).status_code == 200
+    assert (await _put(client, {"time_preference": "night"})).status_code == 200
     client.cookies.clear()
     assert first_cookie is not None
     client.cookies.set("tdt_session", first_cookie)
-    assert (await _put(client, DEFAULTS)).status_code == 200
     assert (await client.get(URL)).json() == {
         "user_id": str(user),
         "write_token": await _token(client),
         "saved": True,
-        "preferences": DEFAULTS,
+        "preferences": {"time_preference": "day"},
     }
 
 
@@ -167,20 +149,6 @@ async def test_session_switch_read_and_pending_write(
         "saved": True,
         "preferences": {"time_preference": "day"},
     }
-
-
-async def test_concurrent_conditional_creates_have_one_winner(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    await _reader(client, session)
-    headers = {"If-None-Match": "*", "X-Appearance-Token": await _token(client)}
-    responses = await asyncio.gather(
-        client.put(URL, json={"time_preference": "day"}, headers=headers),
-        client.put(URL, json={"time_preference": "night"}, headers=headers),
-    )
-    assert sorted(response.status_code for response in responses) == [200, 412]
-    winner = next(response for response in responses if response.status_code == 200)
-    assert (await client.get(URL)).json() == winner.json()
 
 
 @pytest.mark.parametrize(

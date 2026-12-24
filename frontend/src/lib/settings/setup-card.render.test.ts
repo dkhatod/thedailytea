@@ -70,7 +70,7 @@ describe('the AllEvents setup card, from its own schema', () => {
 
 	it('keeps the setup form free of secrets and of a hardcoded city label', () => {
 		// A secret is not settable at creation: the API refuses one in a plain
-		// config, so the card must not offer it (docs/adr/0014).
+		// config, so the card must not offer it (docs/plugins.md).
 		const html = setupHtml();
 		expect(html).not.toContain('name="field.token"');
 	});

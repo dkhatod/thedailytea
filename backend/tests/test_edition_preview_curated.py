@@ -39,13 +39,6 @@ pytestmark = pytest.mark.slow
 #: A desk the style really prints, so a refusal is about the question and not the name.
 DESK = load_style().desks[0].id
 
-#: The legacy placement fields a curated row does not carry (ADR-0089 §5).
-_DROPPED = {
-    "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
-    "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
-    "display", "facets",
-}  # fmt: skip
-
 
 async def preview(
     client: httpx.AsyncClient, profile: uuid.UUID, body: dict[str, object]
@@ -142,7 +135,6 @@ async def test_a_curated_preview_carries_the_record_a_curated_edition_carries(
     body = (await preview(client, profile, {})).json()
 
     for item in body["items"]:
-        assert not set(item) & _DROPPED, sorted(set(item) & _DROPPED)
         assert (item["summary"], item["body"], item["author"], item["image"]) == (None,) * 4
         assert item["section_key"] in {"read", "watch", "listen", "ahead"}
         assert item["title"] and item["url"]

@@ -113,7 +113,7 @@ async def work_tick(
     A source that fails or runs out of time degrades its own slot; the
     compose still runs. Without `plugins` nothing is fetched. `http` is the
     shared fetch-layer client; one is built for the tick when it is not given.
-    `secrets_key` decrypts source secrets for plugins (docs/adr/0014).
+    `secrets_key` decrypts source secrets for plugins (docs/plugins.md).
     """
     from app.services.job_lifecycle import JobState, transition
     from app.services.jobs import claim_next, finish_job, reap_stale_running
