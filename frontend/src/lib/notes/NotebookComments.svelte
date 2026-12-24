@@ -10,24 +10,19 @@
 	import CaptureCard from '../studies/notebook/CaptureCard.svelte';
 	import MarksList from '../studies/notebook/MarksList.svelte';
 
-	let { noteKey, kept, pinnedIds, onRead, onTogglePin, pinnedPending = [], asideIds, onAside, onAsidePinned, onFind, readingContext = null }: {
+	let { noteKey, kept, pinnedIds, onRead, onTogglePin, pinnedPending = [], asideIds, onAside, onAsidePinned, onFind, readingContext = null, onPassage }: {
 		noteKey: string | null;
 		kept: KeptMaterial;
-		/** Pinned ids as one owner folds them: server list + the reader's unconfirmed pins. */
 		pinnedIds?: string[];
 		readingContext?: ReadingContext | null;
 		onRead: (identity: SourceIdentity) => void;
-		/** Paint a pin, or drop it. One call: the reader's intent, not a request. */
 		onTogglePin?: (id: string) => void;
-		/** Marks with a mutation out, for a quiet aria-busy. */
 		pinnedPending?: string[];
-		/** Set-aside judgments, owned by the margin (device storage). */
 		asideIds: string[];
 		onAside?: (id: string) => void;
-		/** A successful pin clears the judgment for that mark. */
 		onAsidePinned?: (id: string) => void;
-		/** Finds the other notes that pinned a mark. */
 		onFind?: (id: string) => void;
+		onPassage?: (target: { versionId: string; blockIndex: number; startOffset: number; endOffset: number }) => void;
 	} = $props();
 
 	type Source = { id: string; title: string; publication: string };
@@ -36,9 +31,6 @@
 	let revision = $state(0);
 	const ready = $derived(result?.key === noteKey ? result : null);
 	const byId = $derived(new Map((ready?.marks ?? []).map((mark) => [mark.id, mark])));
-	// `pinnedIds` is the owner's fold (server list + the reader's unconfirmed pins), from
-	// the controller that also orders the reads (ADR-0031). This component only draws it;
-	// the fallback keeps the server list for callers that predate the fold.
 	const heldIds = $derived(pinnedIds ?? kept.marks.map((mark) => mark.highlightId));
 	const pendingIds = $derived(pinnedPending);
 	const pinned = $derived.by(() => {
@@ -58,14 +50,9 @@
 		const requestRevision = revision;
 		const reading = readingContext;
 		let current = true;
-		// Keep the last reading on screen while this one reconciles. Only a different
-		// note clears it; a pin or a refresh must not flash the margin back to a
-		// loading state and pull the reader out of the flow.
 		if (untrack(() => result?.key) !== key) {
 			result = null;
 		}
-		// An attached latest version and a historical pin can name the same version.
-		// One request per version in this load; never borrow another note's cache.
 		const loads = new Map<string, Promise<Mark[] | null>>();
 		function annotations(id: string) {
 			if (!loads.has(id)) loads.set(id, swr(`marks:${id}`, marksByVersion, () => loadMarksResult(id)));
@@ -92,7 +79,6 @@
 			const [groups, pinMarks] = await Promise.all([Promise.all(attached), Promise.all(pins)]);
 			const sources = groups.flatMap((group) => group ? [group.source] : []);
 			let readingMarks: StudyMark[] = [];
-			// The article just read may be older than its latest-version attachment.
 			if (reading?.versionId && material.sources.some((entry) => entry.itemId === reading.itemId) && !sources.some((source) => source.id === reading.versionId)) {
 				const content = await swr(`source:version:${reading.versionId}`, sourceByIdentity, () => loadSource({ kind: 'version', id: reading.versionId, title: 'Reading version' }));
 				if (content && content.itemId === reading.itemId) {
@@ -111,8 +97,6 @@
 		return () => { current = false; };
 	});
 
-	/** The pin row the notebook would draw for a mark, so an optimistic pin reads
-	 *  like a server one until the refresh lands. */
 	function keptMarkFor(id: string): KeptMark | null {
 		const mark = byId.get(id);
 		if (!mark) return null;
@@ -128,13 +112,14 @@
 		};
 	}
 
-	/** The owner paints and sends; a pin that lands clears the mark's judgment. */
 	function togglePin(id: string): void {
 		if (!heldIds.includes(id)) onAsidePinned?.(id);
 		onTogglePin?.(id);
 	}
 
 	function inspect(mark: StudyMark, title: string) {
+		const exact = byId.get(mark.id);
+		if (exact) onPassage?.({ versionId: exact.sourceId, blockIndex: exact.blockIndex, startOffset: exact.startOffset, endOffset: exact.endOffset });
 		onRead({ kind: 'version', id: mark.sourceId, title, blockIndex: mark.blockIndex });
 	}
 </script>

@@ -39,13 +39,11 @@
 	import type { SourceIdentity } from '../api/itemVersions';
 	import { accentColor, defaultView, deviceLayout, deviceStorageKey, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
-
 	interface Props {
 		preferences: NotebookPreferences;
 		notes: NoteDraft[];
 		activeKey: string | null;
 		kept?: KeptMaterial | null;
-		/** Pinned ids as the reader's controller folds them: server list + unconfirmed pins. */
 		pinnedIds?: string[];
 		keptLoading?: boolean;
 		keptProblem?: string | null;
@@ -53,24 +51,20 @@
 		onKeptChange?: () => void;
 		loading?: boolean;
 		unreachable?: boolean;
-		/** Where the reader came from. Absent in hosts that are not the paper. */
 		backHref?: string | null;
 		readingContext?: ReadingContext | null;
+		onPassage?: (target: { versionId: string; blockIndex: number; startOffset: number; endOffset: number }) => void;
 		onSelect: (key: string) => void;
 		onCreate: (title?: string) => void;
 		onDelete: (key: string) => void;
 		onChange: (key: string, patch: { title?: string; body?: string; properties?: Record<string, unknown>[] }) => void;
 		onTitleDirtyChange?: (dirty: boolean) => void;
-		/** Paint a pin, or drop it. One call: the reader's intent, not a request. */
 		onTogglePin?: (highlightId: string) => void;
-		/** Highlights this note has set aside, as one owner sees them. */
 		asideIds?: string[];
 		onToggleAside?: (highlightId: string) => void;
-		/** Marks with a mutation out, for a quiet aria-busy. */
 		pinnedPending?: string[];
 		onReleaseSource?: (itemId: string) => void;
 		onKeepSource?: (itemId: string) => Promise<boolean>;
-		/** Warm a note's kept material before the reader opens it. */
 		onPrefetchNote?: (id: string | null) => void;
 	}
 
@@ -88,6 +82,7 @@
 		unreachable = false,
 		backHref = null,
 		readingContext = null,
+		onPassage,
 		onSelect,
 		onCreate,
 		onDelete,
@@ -104,7 +99,6 @@
 
 	let remembered = $state(deviceLayout(defaultView()));
 	let library = $state<NotebookLibrary>();
-	// Blur precedes click. Keep inline help stable until a pointer action lands.
 	let pointerSelecting = false;
 	let contextTrigger: HTMLElement | null = null;
 	let contextMenuElement = $state<HTMLDivElement>();
@@ -131,9 +125,6 @@
 	const marginOverlay = $derived(viewportWidth <= 900);
 	let preferencesLoaded = $state(false);
 
-	// Storage is external state. A failed account load does not grant access to
-	// whichever user's device key happened to be used last. Retry can supply the
-	// authenticated id later; it gets the same one-time restore, never an API write.
 	$effect(() => {
 		const userId = preferences.userId;
 		untrack(() => {
@@ -143,10 +134,8 @@
 				try {
 					remembered = readDeviceLayout(localStorage.getItem(deviceStorageKey(userId)));
 				} catch {
-					// Blocked storage never blocks account saves or writing.
 				}
 			}
-			// Never restore an overlay across the writing on a narrow screen.
 			libraryOpen = window.innerWidth >= 1280 && (remembered.libraryOpen ?? true);
 			marginOpen = window.innerWidth > 900 && (remembered.marginOpen ?? true);
 			marginWidth = remembered.marginWidth;
@@ -155,10 +144,6 @@
 		});
 	});
 
-	// The reader's way back is a route load of its own (the edition, its pages and
-	// the reading position), so the link warms it while the writer is writing.
-	// Only the way back to reading: a list of notes does not need `/home` fetched,
-	// and the words say which of the three this is.
 	const backLabel = $derived(readingContext?.versionId ? 'Return to article' : readingContext ? 'Return to paper' : 'Home');
 
 	$effect(() => {
@@ -172,7 +157,6 @@
 				sortBy
 			}));
 		} catch {
-			// Optional geometry cannot stop note content or account appearance saving.
 		}
 	});
 
@@ -227,21 +211,16 @@
 		if (viewMenu?.open && event.target instanceof Node && !viewMenu.contains(event.target)) viewMenu.open = false;
 	}
 
-	// Which notes are open as tabs, and how the reader walked between them. The study
-	// keeps both; a notebook that forgets where you were reads as a viewer, not a desk.
 	let openKeys = $state<string[]>([]);
 	let past = $state<string[]>([]);
 	let future = $state<string[]>([]);
-	/** The open link fragment and its caret position belong to the same picker. */
 	let wiki = $state<{ query: string; start: number; caret: number; at: { left: number; top: number } | null } | null>(null);
 	let referenceTrail = $state<{ owner: string; keys: string[] } | null>(null);
 	const referenceKey = $derived(referenceTrail?.owner === activeKey ? referenceTrail?.keys.at(-1) ?? null : null);
-	/** The margin's width, dragged from its edge (the study's `--margin-width`). */
 	let marginWidth = $state(380);
 
 	const active = $derived(notes.find((note) => note.key === activeKey) ?? null);
 
-	/** The desk greets by the hour, so an empty desk feels like a place, not a gap. */
 	const partOfDay = $derived.by(() => {
 		const hour = new Date().getHours();
 		if (hour < 5) return 'Still up';
@@ -249,20 +228,15 @@
 		if (hour < 18) return 'Good afternoon';
 		return 'Good evening';
 	});
-	/** The three notes worth reopening, newest edit first. */
 	const recentNotes = $derived(
 		[...notes]
 			.sort((a, b) => (Date.parse(b.updatedAt ?? '') || 0) - (Date.parse(a.updatedAt ?? '') || 0))
 			.slice(0, 3)
 	);
-	/** First lines of a note, for the desk's short list. */
 	const firstLine = (body: string): string =>
 		body.replace(/[#>*_[\]]/g, '').split('\n').map((line) => line.trim()).find(Boolean) ?? 'No words yet.';
 
 	const unsaved = $derived(notes.filter((note) => note.pending || note.error).length);
-	// The desk's save state, folded into the notebook bar (the thin top ribbon used to
-	// carry it, but it said nothing the bar below didn't already say). "Saved" — the
-	// quiet default — is the only state that needs no words.
 	const deskStatus = $derived(
 		unreachable ? 'Not connected · your words stay here'
 			: unsaved > 0 ? `Unsaved · ${unsaved}`
@@ -273,17 +247,11 @@
 								: '')
 	);
 
-	/** Kept material warmed for other notes by a cross-note search, so `kept:` can match them. */
 	let keptIndex = $state.raw<Map<string, KeptMaterial>>(new Map());
 	const studyNotes = $derived(notes.map((note) => asStudyNote(note, note.key === activeKey ? kept : (note.id ? keptIndex.get(note.id) ?? null : null))));
 	const activeStudy = $derived(active ? asStudyNote(active, kept) : null);
 	const allTags = $derived([...new Set(notes.flatMap((note) => tagsOf(note.properties)))].sort());
 
-	/**
-	 * The magnifier on a comment: find the other notes that pinned that passage. Reads
-	 * each note's kept material once (bounded, session-cached), then runs a `kept:`
-	 * search in the library. A partial read still answers with what it could reach.
-	 */
 	async function findNotesKeeping(highlightId: string): Promise<void> {
 		const next = new Map(keptIndex);
 		await notesKeepingMark(
@@ -307,7 +275,6 @@
 	const canGoBack = $derived(past.length > 1);
 	const canGoForward = $derived(future.length > 0);
 
-	/** Selection never reorders the desk; discard tabs only when their note is gone. */
 	const tabs = $derived.by(() => {
 		const known = new Set(notes.map((note) => note.key));
 		const keys = openKeys.filter((key) => known.has(key));
@@ -315,8 +282,6 @@
 		return keys;
 	});
 
-	// Link offsets and Read mode belong to one writing target. Create/delete can
-	// change that target without calling open(), so reset at the identity boundary.
 	$effect(() => {
 		const key = activeKey;
 		untrack(() => {
@@ -327,8 +292,6 @@
 		});
 	});
 
-	// The page opens the newest note on load, so history starts from it rather than
-	// from an empty stack that would disable Back on the first note a reader sees.
 	$effect(() => {
 		const key = activeKey;
 		if (!key) return;
@@ -363,7 +326,6 @@
 		void focusWriting();
 	}
 
-	/** Open a note, recording the walk so back and forward mean something. */
 	async function openContextMenu(event: MouseEvent, key: string): Promise<void> {
 		event.preventDefault();
 		event.stopPropagation();
@@ -399,7 +361,6 @@
 		pointerSelecting = false;
 		library?.settleSearchFocus();
 	}
-	/** A tab without switching: the active note stays where it is. */
 	function openTab(key: string): void {
 		if (!openKeys.includes(key)) openKeys = [...openKeys, key];
 	}
@@ -472,11 +433,6 @@
 		open(next, false);
 	}
 
-	/**
-	 * Typing `[[` starts a link. The picker offers notes by title; choosing one
-	 * replaces the typed fragment with a persisted-ID link. Offsets come from the
-	 * editor's own caret, never from a guess.
-	 */
 	function onChangeBody(key: string, value: string): void {
 		onChange(key, { body: value });
 		const caret = editor?.selectionStart ?? value.length;
@@ -486,8 +442,6 @@
 		wiki = open > closed ? { query: before.slice(open + 2), start: open, caret, at: caretSpot() } : null;
 	}
 
-	/** The caret's on-screen spot. The picker is `position: fixed`, so it must be told
-	 *  where to sit; otherwise it falls back to its static flow position and floats. */
 	function caretSpot(): { left: number; top: number } | null {
 		const rect = editor?.caretRect?.();
 		if (!rect) return null;
@@ -497,8 +451,6 @@
 		};
 	}
 
-	/** A `[[link]]` clicked in the live editor opens the note it names, in the writing
-	 *  surface the reader is already in. A link that names no note is left alone. */
 	function followLink(link: string): boolean {
 		const note = resolveNoteLink(link, studyNotes);
 		if (!note) return false;
@@ -507,13 +459,6 @@
 		return true;
 	}
 
-	/**
-	 * A click on a link the editor follows cancels its own mousedown, so the title
-	 * field never blurs and a typed title would be dropped. Commit it here, before
-	 * `open` swaps the writing target: the switch re-renders the surface, so a
-	 * title left for the window's pointerup handler would never be flushed.
-	 * A link that goes nowhere returns before this runs and keeps the normal blur.
-	 */
 	function commitTitleBeforeFollowing(): void {
 		if (!titleDraft) return;
 		const draft = titleDraft;
@@ -536,7 +481,6 @@
 		const caret = wiki.start + link.length;
 		wiki = null;
 		onChange(active.key, { body: next });
-		// Wait for the editor's value synchronization before restoring its selection.
 		const owner = active.key;
 		await tick();
 		if (activeKey !== owner) return;
@@ -553,7 +497,6 @@
 		marginWidth = Math.min(560, Math.max(240, next));
 	}
 
-	/** Drag the margin's edge. The page is never resized under the drag. */
 	function startDrag(event: PointerEvent): void {
 		const target = event.currentTarget as HTMLElement;
 		target.setPointerCapture(event.pointerId);
@@ -572,7 +515,6 @@
 		target.addEventListener('pointercancel', end);
 	}
 
-	/** Capture only notebook shortcuts before editor keymaps can edit the note. */
 	function onWindowShortcut(event: KeyboardEvent): void {
 		if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.getModifierState('AltGraph')) return;
 		if (!(event.metaKey || event.ctrlKey)) return;
@@ -593,7 +535,6 @@
 	}
 
 	function onWindowKeydown(event: KeyboardEvent): void {
-		// The palette/editor owns keys it handled; Escape dismisses only one layer.
 		if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
 		if (contextMenu && (event.key === 'Escape' || event.key === 'Tab')) {
 			event.preventDefault();
@@ -661,11 +602,6 @@
 		}
 	}
 
-	/**
-	 * Sources are one editable list. A title that is a real attachment is detached on
-	 * the server; the rest live in the `sources` property, so the reader can type a
-	 * source the catalog does not have. Attachment identity is never lost.
-	 */
 	function changeSources(next: string[]): void {
 		if (!active || !activeStudy) return;
 		const { release, properties } = editSources(
@@ -758,8 +694,6 @@
 					{#if rendered}
 						<h1 id="writing-title" tabindex="-1">{active.title || 'Untitled note'}</h1>
 						<div class="note-preview">
-							<!-- The study's reader: inline marks, and `[[links]]` that open the
-							     note they name, with a preview on hover. -->
 							<NoteText
 								body={active.body || 'Your thoughts will appear here.'}
 								notes={studyNotes}
@@ -845,8 +779,6 @@
 					<p class="desk-greeting">{partOfDay}</p>
 					<h1 id="writing-title" tabindex="-1">A quiet desk</h1>
 					<p class="desk-copy">Somewhere to keep what you notice. Nothing here is public.</p>
-					<!-- One "New note" control, in the library: two of them made the same
-					     action ambiguous to a reader and to a test. -->
 					<button class="desk-new" aria-label="Start a note" onclick={() => createNote()}>＋ New note</button>
 					{#if recentNotes.length}
 						<section class="desk-recent" aria-label="Pick up where you left off">
@@ -882,7 +814,7 @@
 				onpointerdown={startDrag}
 			></div>
 			{#key preferences.userId}
-				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} {pinnedIds} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onTogglePin} {asideIds} {onToggleAside} {pinnedPending} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
+				<NotebookMargin bind:this={margin} noteKey={activeKey} {readingContext} {onPassage} {notes} {referenceKey} onReadNote={readReference} onBackReference={backReference} onEditReference={editReference} {kept} {pinnedIds} loading={keptLoading} problem={keptProblem} onRetry={onRetryKept} onChanged={onKeptChange} onClose={() => closePane('margin')} {onTogglePin} {asideIds} {onToggleAside} {pinnedPending} {onReleaseSource} {onKeepSource} userId={preferences.userId} onPopOut={(identity) => (popOut = identity)} onFind={findNotesKeeping} />
 			{/key}
 		</aside>
 	</div>
