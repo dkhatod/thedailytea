@@ -16,7 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.curated.styles import STYLE_PARTS, load_style
+from app.curated.style_packs import STYLE_PARTS
+from app.curated.styles import load_style
 from app.repositories.plugin_manifests import list_manifests
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import SourceRepository
