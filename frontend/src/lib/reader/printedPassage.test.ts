@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { blockText, highlightLineRuns, resolvePrintedPassage } from './printedPassage';
+
+type AnyRecord = Record<string, unknown>;
+const page = (n: number, primitives: AnyRecord[]) => ({ n, primitives });
+const text = (itemId: string, groupId: string, lines: string[]) => ({
+	type: 'text',
+	item_id: itemId,
+	group_id: groupId,
+	lines: lines.map((text) => ({ text, width_px: 10 }))
+});
+const rows = (itemId: string, groupId: string, lines: string[]) => ({
+	type: 'rows',
+	item_id: itemId,
+	group_id: groupId,
+	lines: lines.map((text) => ({ text, width_px: 10 }))
+});
+const sourceBody = [
+	{ kind: 'paragraph', text: 'The harbour board met on Tuesday. The harbour board met again.' },
+	{ kind: 'list', ordered: false, items: ['First step', 'Second step'] },
+	{ kind: 'paragraph', text: 'A note 🙂 follows the tide.' },
+	{ kind: 'heading', level: 2, text: 'Why the ebb' }
+];
+const editionItems = [{ itemId: 'story', itemVersionId: 'v-old' }];
+const target = (over: Partial<{ versionId: string; blockIndex: number; startOffset: number; endOffset: number }> = {}) => ({
+	versionId: 'v-old', blockIndex: 0, startOffset: 0, endOffset: 11, ...over
+});
+
+describe('resolvePrintedPassage', () => {
+	it('reconstructs one split block across lines and pages and maps the exact range', () => {
+		const plan = {
+			frame_id: 'a4',
+			pages: [
+				page(1, [text('story', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board'])]),
+				page(2, [text('story', 'body:0', ['met again.'])])
+			]
+		};
+		const result = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 38, endOffset: 51 }), sourceBody);
+		expect(result.status).toBe('exact');
+		if (result.status !== 'exact') return;
+		expect(result.pageN).toBe(1);
+		expect(result.fragments).toEqual([
+			{ pageN: 1, primitiveIndex: 0, lineIndex: 1, start: 13, end: 26 }
+		]);
+		const runs = highlightLineRuns('Tuesday. The harbour board', result.fragments.filter((f) => f.pageN === 1 && f.primitiveIndex === 0 && f.lineIndex === 1));
+		expect(runs.map((run) => run.text).join('')).toBe('Tuesday. The harbour board');
+		expect(runs.find((run) => run.marked)?.text).toBe('harbour board');
+	});
+
+	it('uses block identity, not a repeated quote, so the second block maps only to its own primitive', () => {
+		const plan = {
+			pages: [
+				page(1, [text('story', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board', 'met again.'])]),
+				page(2, [text('story', 'body:3', ['Why the ebb'])])
+			]
+		};
+		const repeated = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 38, endOffset: 51 }), sourceBody);
+		expect(repeated.status).toBe('exact');
+		if (repeated.status === 'exact') {
+			expect(repeated.fragments.every((f) => f.pageN === 1 && f.primitiveIndex === 0)).toBe(true);
+		}
+		const heading = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 3, startOffset: 0, endOffset: 11 }), sourceBody);
+		expect(heading.status).toBe('exact');
+		if (heading.status === 'exact') expect(heading.pageN).toBe(2);
+	});
+
+	it('maps list rows without inventing separators and refuses a range shifted by an emoji substitution', () => {
+		const listPlan = { pages: [page(1, [rows('story', 'body:1', ['First step', 'Second step'])])] };
+		const list = resolvePrintedPassage(listPlan, editionItems, target({ blockIndex: 1, startOffset: 10, endOffset: 21 }), sourceBody);
+		expect(list.status).toBe('exact');
+		if (list.status === 'exact') {
+			expect(list.fragments).toEqual([{ pageN: 1, primitiveIndex: 0, lineIndex: 1, start: 0, end: 11 }]);
+			expect(highlightLineRuns('Second step', list.fragments.filter((f) => f.lineIndex === 1)).find((run) => run.marked)?.text).toBe('Second step');
+		}
+		const emojiPlan = {
+			pages: [
+				page(1, [text('story', 'body:2', ['A note ? follows the']), text('story', 'body:2', ['tide.'])])
+			]
+		};
+		const substituted = resolvePrintedPassage(emojiPlan, editionItems, target({ blockIndex: 2, startOffset: 10, endOffset: 21 }), sourceBody);
+		expect(substituted).toEqual({ status: 'unavailable', reason: 'unverifiable-print' });
+		const exactEmoji = {
+			pages: [page(1, [text('story', 'body:2', ['A note 🙂 follows the tide.'])])]
+		};
+		const drawn = resolvePrintedPassage(exactEmoji, editionItems, target({ blockIndex: 2, startOffset: 10, endOffset: 21 }), sourceBody);
+		expect(drawn.status).toBe('exact');
+		if (drawn.status === 'exact') {
+			expect(highlightLineRuns('A note 🙂 follows the tide.', drawn.fragments).find((r) => r.marked)?.text).toBe('follows the');
+		}
+	});
+
+	it('refuses a corrected version, an omitted frame, unverifiable whitespace and out-of-range offsets', () => {
+		const plan = { pages: [page(1, [text('story', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board', 'met again.'])])] };
+		expect(resolvePrintedPassage(plan, editionItems, target({ versionId: 'v-new' }), sourceBody)).toEqual({ status: 'unavailable', reason: 'version-not-in-edition' });
+		expect(resolvePrintedPassage({ pages: [page(1, [text('story', 'body:3', ['Why the ebb'])])] }, editionItems, target({ blockIndex: 0 }), sourceBody)).toEqual({ status: 'unavailable', reason: 'not-in-frame' });
+		const collapsedSource = [{ kind: 'paragraph', text: 'two  spaces' }];
+		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 3 }), collapsedSource)).toEqual({ status: 'unavailable', reason: 'unverifiable-print' });
+		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 5, endOffset: 999 }), sourceBody)).toEqual({ status: 'unavailable', reason: 'range-outside' });
+		expect(blockText(sourceBody[1])).toBe('First stepSecond step');
+	});
+});

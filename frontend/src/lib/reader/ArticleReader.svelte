@@ -28,7 +28,6 @@
 	import type { ArticleFont, ArticleTheme } from './settings';
 	import { useMarginNotes } from './useMarginNotes.svelte';
 	import { useReaderExit } from './useReaderExit.svelte';
-
 	interface Props {
 		item: EditionItem;
 		marks: Mark[];
@@ -37,45 +36,27 @@
 		font: ArticleFont;
 		timezone: string;
 		onClose: () => void;
-		/** Optional host actions; the default reader remains unchanged. */
 		headerTools?: Snippet<[close: () => void]>;
 		backLabel?: string;
-		/** Study-only comment presentation; production keeps its existing notes UI. */
-		/** When present, the reading bar offers the notebook. */
 		notebookHref?: string | null;
 		onNotebook?: () => void;
 		annotationStudy?: boolean;
-		/** Show existing anchored comment presentation without study mutation semantics. */
 		anchoredComments?: boolean;
-		/**
-		 * How loud a mark is inside the article. Quiet draws an underline and shows
-		 * the tint only on hover or when a comment opens; balanced washes plain
-		 * highlights but underlines comments; visible washes both. A host that says
-		 * nothing keeps the original wash.
-		 */
 		intensity?: 'quiet' | 'balanced' | 'visible';
 		onIntensity?: (intensity: 'quiet' | 'balanced' | 'visible') => void;
-		/** Prevent an unhydrated study navigation control from accepting lost clicks. */
 		navigationReady?: boolean;
-		/**
-		 * The wheel run that leaves the story is the paper's own prior-page run,
-		 * and its momentum tail is still in flight. The host mutes its wheel input
-		 * until that tail is spent, so the same flick cannot turn a page behind
-		 * the closing reader.
-		 */
 		onWheelBack?: () => void;
-		/** The deepest point reached, in basis points, as the reader scrolls (amendment 1 §2). */
 		onDepth?: (depth: number) => void;
-		/** "Not this one": the reader's own word that the paper should not offer it again. */
 		onDismiss?: () => void;
 		onTextSize: (direction: -1 | 1) => void;
 		onTheme: (theme: ArticleTheme) => void;
 		onFont: (font: ArticleFont) => void;
 		onCreate: (mark: Omit<Mark, 'id'>) => Promise<Mark | null>;
-		/** Optional study undo host: restores identity and kept-reference relationships. */
 		onRestore?: (mark: Mark) => Promise<Mark | null>;
 		onNote: (id: string, note: string) => Promise<void>;
 		onDelete: (id: string) => Promise<void>;
+		notice?: string | null;
+		focusPassage?: { blockIndex: number; startOffset: number; endOffset: number } | null;
 	}
 
 	let {
@@ -104,7 +85,9 @@
 		onCreate,
 		onRestore,
 		onNote,
-		onDelete
+		onDelete,
+		notice = null,
+		focusPassage = null
 	}: Props = $props();
 
 	interface Pending {
@@ -122,20 +105,12 @@
 	let flashId = $state<string | null>(null);
 	let dismissNote = $state('');
 
-	// Comments sit beside the words they belong to, in a gutter of their own.
 	let readingWrap = $state<HTMLElement>();
-	// `null`, not `undefined`: the composer's field is a bindable with a fallback,
-	// and Svelte refuses to bind undefined into one (props_invalid_value).
 	let inlineField = $state<HTMLTextAreaElement | null>(null);
 
-	/** A comment has words to point at; a bare highlight does not. */
 	const notebookNavigation = $derived(annotationStudy && (backLabel === 'Notebook' || backLabel === 'Back to notebook'));
 	const commented = $derived(marks.filter((mark) => mark.note));
 	const anchoredPresentation = $derived(annotationStudy || anchoredComments);
-	/**
-	 * The comment gutter measures and places its own cards; the reader says which
-	 * cards go beside which anchor and never queries the text itself.
-	 */
 	const gutter = useMarginNotes({
 		wrap: () => readingWrap,
 		notes: () => [
@@ -160,20 +135,17 @@
 	let appearanceOpen = $state(false);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
-	/** Nothing to show means no gutter, and the reading column stays centred. */
 	const hasComments = $derived(commented.length > 0 || pendingNote !== null);
 	const showInline = $derived(inlineComments && hasComments);
-	/** No room for a gutter: the comments follow the article instead of vanishing. */
 	const belowComments = $derived(anchoredPresentation && !gutter.wide && hasComments);
-	/** Where the comment cards go, decided once: beside the text or under it. */
 	const commentPlacement = $derived(showInline ? 'gutter' : belowComments ? 'below' : 'none');
 	let noteText = $state('');
 	let editingId = $state<string | null>(null);
 	let editText = $state('');
 	let deletedMark = $state<Mark | null>(null);
+	let passageFocusKey = '';
 	let deletedComment = $state<{ id: string; text: string } | null>(null);
 	let activeComment = $state<string | null>(null);
-	/** Two comments can name the same words, so a reveal follows the range too. */
 	const activeRange = $derived.by(() => {
 		const mark = marks.find((row) => row.id === activeComment);
 		return mark ? { blockIndex: mark.blockIndex, startOffset: mark.startOffset, endOffset: mark.endOffset } : null;
@@ -215,12 +187,30 @@
 	});
 
 	$effect(() => {
-		// The writer is looking at the passage they just selected, so the field
-		// appears in view; focusing it must not steal their place.
+		const target = focusPassage;
+		const root = article;
+		const ready = item.body?.length ?? 0;
+		const loaded = marks;
+		if (!target || !root || !ready) return;
+		const key = `${item.itemVersionId ?? ''}:${target.blockIndex}:${target.startOffset}:${target.endOffset}`;
+		if (passageFocusKey === key) return;
+		void tick().then(() => requestAnimationFrame(() => {
+			if (!root.isConnected) return;
+			const found = loaded.find((mark) => mark.blockIndex === target.blockIndex && mark.startOffset === target.startOffset && mark.endOffset === target.endOffset);
+			const markElement = found ? root.querySelector<HTMLElement>(`[data-mark-id="${CSS.escape(found.id)}"]`) : null;
+			const blockElement = root.querySelector<HTMLElement>(`[data-block-index="${target.blockIndex}"]`);
+			const focusElement = blockElement ?? markElement;
+			if (!focusElement) return;
+			passageFocusKey = key;
+			(markElement ?? focusElement).scrollIntoView({ block: 'center' });
+			focusElement.focus({ preventScroll: true });
+		}));
+	});
+
+	$effect(() => {
 		if (pendingNote && notesOpen) noteField?.focus({ preventScroll: true });
 	});
 
-	/** Read a selection as a block index and two offsets inside that block. */
 	function readSelection() {
 		if (!article) {
 			pending = null;
@@ -284,7 +274,6 @@
 			startOffset: chosen.startOffset,
 			endOffset: chosen.endOffset,
 			quote: chosen.quote,
-			// Study-only presentation sentinel. Production colour/schema remain unchanged.
 			colour: annotationStudy ? 'comment' : 'amber',
 			note: text
 		});
@@ -346,7 +335,6 @@
 		surface?.querySelector<HTMLButtonElement>(annotationStudy ? '.undo-mark' : '.notes-toggle')?.focus();
 	}
 
-	/** Keyboard access must not depend on a pointer selection (§Stories). */
 	function keyOnBlock(event: KeyboardEvent) {
 		if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
 		if ((event.target as Element | null)?.closest('button, textarea, input, [role="button"]')) return;
@@ -390,8 +378,6 @@
 			return;
 		}
 		if (event.key === 'ArrowLeft') {
-			// Left goes back to the prior page in the paper, so it goes back to
-			// the paper here. A caret in a note keeps its own arrow keys.
 			const target = event.target as HTMLElement | null;
 			if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
 			event.preventDefault();
@@ -399,7 +385,6 @@
 			return;
 		}
 		if (event.key !== 'Escape') return;
-		// An open popover owns this press; the platform closes it (see why.ts).
 		if (popoverOwnsEscape()) return;
 		event.preventDefault();
 		if (appearanceOpen) appearanceOpen = false;
@@ -409,33 +394,21 @@
 		} else exit.closeAndPop();
 	}
 
-	// Read when the reader acts, not when it opens: a host may hand in a fresh
-	// callback between renders, and the exit must use the one it was given.
 	const exit = useReaderExit({
 		onClose: () => onClose(),
 		onWheelBack: () => onWheelBack?.()
 	});
 
 	$effect(() => {
-		// Place the composer beside its block before it takes focus. Focus on a card
-		// still at the top of the column scrolls the reading there, and the writer
-		// loses the passage they marked (TASK-DK0083).
 		if (!pendingNote) return;
 		void tick().then(async () => {
 			gutter.place();
-			// The card is drawn only once it has an offset (a card at the top of
-			// the column would read as a comment that moved), so the field is
-			// focusable one render after it was measured.
 			await tick();
 			inlineField?.focus({ preventScroll: true });
 		});
 	});
 
 
-	/**
-	 * Enter saves, Shift+Enter starts a line, Escape backs out. A comment is a
-	 * short thought; reaching for the mouse to finish it breaks the writing.
-	 */
 	function composerKeys(event: KeyboardEvent): void {
 		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
@@ -455,24 +428,17 @@
 		}
 	}
 
-	/**
-	 * The reading, measured as it happens: the one scroll container for A4 and phone reports the
-	 * share of the piece the reader has reached, and the host decides when that is worth a write
-	 * (`memory.ts` `nextDepthStep`). A failed measure never stops the reading.
-	 */
 	function onScroll(): void {
 		pending = null;
 		if (!surface) return;
 		onDepth?.(depthBp(surface.scrollTop, surface.clientHeight, surface.scrollHeight));
 	}
 
-	/** The reader says the piece is not for them. The words say what happened, not what to do. */
 	function notThisOne(): void {
 		onDismiss?.();
 		dismissNote = 'Noted. The paper will not offer this again.';
 	}
 
-	/** A commented underline takes you to what you wrote about it. */
 	async function scrollToComment(id: string): Promise<void> {
 		const card = surface?.querySelector<HTMLElement>(`[data-comment-id="${id}"]`);
 		if (!card) {
@@ -486,16 +452,11 @@
 		}, 1600);
 	}
 
-	/**
-	 * A click on the dotted words opens their comment. A drag that selected those
-	 * words is a reader marking a new passage, not asking to read an old comment.
-	 */
 	function openCommented(id: string): void {
 		if (window.getSelection()?.toString()) return;
 		void scrollToComment(id);
 	}
 
-	/** Clicking a comment's quote shows you the words, not just where they are. */
 	function scrollToMark(id: string) {
 		const mark = article?.querySelector(`[data-mark-id="${id}"]`);
 		mark?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -546,6 +507,7 @@
 		}}
 		onToggleAppearance={() => (appearanceOpen = !appearanceOpen)}
 	/>
+	{#if notice}<p class="return-notice" role="status">{notice}</p>{/if}
 
 	<ReaderAppearance
 		open={appearanceOpen}
@@ -635,7 +597,6 @@
 	</div>
 
 	{#if onDismiss}
-		<!-- The quiet end of the piece: a reader who did not want it says so once. -->
 		<div class="article-tail">
 			<button type="button" class="not-this-one" onclick={notThisOne}>Not this one</button>
 			<p class="not-this-one-note" role="status">{dismissNote}</p>
@@ -643,8 +604,6 @@
 	{/if}
 
 	{#if anchoredPresentation && (deletedComment || deletedMark)}
-		<!-- The anchored reader has no notes panel to hold the undo, so it floats
-		     where the deleted card was last seen. -->
 		<div class="undo-toast">{@render undoStatus()}</div>
 	{/if}
 
@@ -729,7 +688,6 @@
 		font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 	}
 
-	/* The shared CommentCard takes its colours from the host. */
 	.article-layout {
 		--card-line: var(--r-line);
 		--card-bg: var(--r-bg);
@@ -779,6 +737,15 @@
 	.article-surface :global(:focus-visible) {
 		outline: 2px solid var(--r-accent);
 		outline-offset: 3px;
+	}
+	.return-notice {
+		margin: 0;
+		padding: 10px 18px;
+		border-bottom: 1px solid var(--r-line);
+		background: var(--r-panel);
+		color: var(--r-fg);
+		font: 13px/1.5 system-ui, sans-serif;
+		text-align: center;
 	}
 	@media (max-width: 1000px) {
 		.article-layout.notes-open {

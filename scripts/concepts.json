@@ -11035,7 +11035,7 @@
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
    "consumers": 8,
-   "lines": 124
+   "lines": 103
   },
   {
    "name": "FeatureVerdicts",
@@ -11175,7 +11175,7 @@
    "area": "frontend/notes",
    "purpose": "Keep source-reader drafts mounted while another note is being previewed.",
    "consumers": 2,
-   "lines": 311
+   "lines": 291
   },
   {
    "name": "NotebookSurface",
@@ -11185,7 +11185,7 @@
    "area": "frontend/notes",
    "purpose": "The notebook, as the study designed it (ADR-0025).",
    "consumers": 2,
-   "lines": 1024
+   "lines": 956
   },
   {
    "name": "PopOutReader",
@@ -11255,7 +11255,7 @@
    "area": "frontend/reader",
    "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
-   "lines": 788
+   "lines": 755
   },
   {
    "name": "CommentCard",
@@ -11305,7 +11305,7 @@
    "area": "frontend/reader",
    "purpose": "The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014).",
    "consumers": 2,
-   "lines": 429
+   "lines": 400
   },
   {
    "name": "ReaderBar",
@@ -11355,7 +11355,7 @@
    "area": "frontend/reader",
    "purpose": "",
    "consumers": 2,
-   "lines": 112
+   "lines": 111
   },
   {
    "name": "StoryPlate",
@@ -11515,7 +11515,7 @@
    "area": "frontend/studies",
    "purpose": "",
    "consumers": 3,
-   "lines": 438
+   "lines": 419
   },
   {
    "name": "CommandPalette",
