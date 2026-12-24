@@ -1,6 +1,6 @@
 ---
-governs: scripts/compose_ext.py scripts/compose_ext_core.py backend/app/curated/contracts/pack.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
-verified: 2026-12-23
+governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
+verified: 2026-12-24
 ---
 
 # Composition packs
@@ -58,8 +58,8 @@ schema version are drift-checked; generated frontend exports and pins stay with 
 - `schema_version_mismatch` — manifest or row schema does not match the style contract.
 - `docs_drift` — this page or a pack self-doc lost a required marker.
 - `example_drift` — the recipe and committed example disagree.
-- `forbidden_core_name` — engine or service code names a pack or desk id.
-- `hand_mirror` — frontend code hand-mirrors pack rows or the pack ships code files.
+- `forbidden_core_name` — engine or service code names a new pack or desk id that the base style rows do not already state; generic base vocabulary such as `briefs` is allowed.
+- `hand_mirror` — frontend code hand-mirrors a new pack row id or the pack ships code files.
 
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
@@ -69,6 +69,12 @@ Other findings name the row or asset they refuse (`missing_manifest`, `row_resta
 
 Layout-form code packs, untrusted/operator code execution, a universal extension framework, a
 god-config and page-bitmap storage are deferred; a style/desk pack is data only and runs no
-code. A pack that needs a new layout procedure waits for a second real need. See
+code. A pack that needs a new layout procedure waits for a second real need. The core-name scan
+subtracts the base style's existing string vocabulary, so a pack id that reuses a generic
+base-style word (such as `briefs`) checks clean; a quoted mention of a new id in engine,
+service or frontend code still finds, while a base-vocabulary word cannot be separated from
+house vocabulary by its quoted token alone. `PackManifest.kind` accepts `style` and
+`desk`, but the checked recipe, capability check and preview front door only support `desk`
+today; a style-only recipe and capability contract wait for a second real need. See
 [style authoring](style-authoring.md) for the house rows and
 [composition engine](composition-engine.md) for the one composition law.

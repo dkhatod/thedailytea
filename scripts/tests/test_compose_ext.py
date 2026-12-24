@@ -189,6 +189,68 @@ def test_core_name_and_frontend_hand_mirror_scans_read_the_given_root(tmp_path: 
     assert all(one.fix for one in findings)
 
 
+def test_briefs_pack_checks_clean_and_previews_with_base_vocabulary_in_core(
+    tmp_path: Path,
+) -> None:
+    target = compose_ext_core.scaffold(
+        "desk", "briefs", directory=tmp_path, name="Briefs", owner="Edition/Compiler"
+    )
+    findings, style = compose_ext_core.check_pack(target, root=REPO)
+    assert findings == []
+    assert style is not None and style.desk_row("briefs") is not None
+    result = compose_ext.preview(target)
+    for frame in ("a4", "phone"):
+        assert len(result["frames"][frame]["desks"].get("briefs", [])) >= 1
+
+
+def test_core_name_scan_keeps_new_ids_and_ignores_base_vocabulary(tmp_path: Path) -> None:
+    root = tmp_path / "tree"
+    core = root / "backend" / "app" / "curated" / "flow" / "names.py"
+    core.parent.mkdir(parents=True)
+    core.write_text('HOUSE_WORD = "briefs"\nNEW_PACK = "witness_desk"\n', encoding="utf-8")
+    mirror = root / "frontend" / "src" / "lib" / "desks.ts"
+    mirror.parent.mkdir(parents=True)
+    mirror.write_text(
+        "export const HOUSE = 'briefs';\nexport const NEW = 'witness_desk';\n",
+        encoding="utf-8",
+    )
+    packs = tmp_path / "briefs_packs"
+    briefs = compose_ext_core.scaffold("desk", "briefs", directory=packs)
+    findings, _style = compose_ext_core.check_pack(briefs, root=root)
+    assert findings == []
+    witness = compose_ext_core.scaffold("desk", "witness_desk", directory=packs)
+    findings, _style = compose_ext_core.check_pack(witness, root=root)
+    assert [one.code for one in findings] == ["forbidden_core_name", "hand_mirror"]
+    assert all(one.fix for one in findings)
+    assert "base style" in findings[0].fix
+    assert "witness_desk" in findings[0].message
+
+
+def test_asset_path_and_missing_asset_findings_still_refuse(tmp_path: Path) -> None:
+    outside = _copy_pack(tmp_path, "outside")
+    _rewrite(
+        outside / "pack.json",
+        lambda document: document.update(
+            assets=[{"path": "../outside.txt", "sha256": "0" * 64, "licence": ""}]
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(outside, root=REPO)
+    by_code = {one.code: one for one in findings}
+    assert "leaves the pack folder" in by_code["manifest_unreadable"].message
+    assert by_code["manifest_unreadable"].fix
+    missing = _copy_pack(tmp_path, "missing")
+    _rewrite(
+        missing / "pack.json",
+        lambda document: document.update(
+            assets=[{"path": "missing.txt", "sha256": "0" * 64, "licence": ""}]
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(missing, root=REPO)
+    by_code = {one.code: one for one in findings}
+    assert "missing.txt" in by_code["missing_asset"].message
+    assert by_code["missing_asset"].fix
+
+
 def test_recipe_example_and_docs_drift_fail_if_one_side_changes(tmp_path: Path) -> None:
     assert compose_ext_core.check_example() == []
     assert compose_ext_core.check_docs() == []
