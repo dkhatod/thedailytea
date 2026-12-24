@@ -1672,24 +1672,6 @@ const server = http.createServer(async (req, res) => {
 		// The real API answers with the reader's channels, not the markers.
 		return send(res, 200, { source_id: source.id, channels: next });
 	}
-	if (url.pathname === '/v1/sources/tags' && req.method === 'PUT') {
-		const body = await readJson(req);
-		const ids = Array.isArray(body?.source_ids) ? body.source_ids : [];
-		const all = [...Object.values(sourceSettings), ...Object.values(paperSources).flat()];
-		const found = all.filter((entry) => ids.includes(entry.id));
-		if (found.length !== ids.length) return send(res, 404, { code: 'not_found' });
-		const add = Array.isArray(body?.add) ? body.add : [];
-		const remove = new Set((Array.isArray(body?.remove) ? body.remove : []).map((tag) => tag.toLowerCase()));
-		let updated = 0;
-		for (const source of found) {
-			const kept = (source.channels ?? []).filter((tag) => !remove.has(tag.toLowerCase()));
-			const merged = [...kept, ...add.filter((tag) => !kept.some((one) => one.toLowerCase() === tag.toLowerCase()))];
-			if (merged.join(',') !== (source.channels ?? []).join(',')) updated += 1;
-			source.channels = merged;
-			source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...merged];
-		}
-		return send(res, 200, { updated });
-	}
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {
 		const current = sourceSettings[settings[1]];

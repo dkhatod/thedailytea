@@ -20,55 +20,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.services.source_channels import CHANNELS_MAX
 
-
-class SettingsSourceChoice(BaseModel):
-    id: uuid.UUID
-    alias: str
-    name: str
-    tags: list[str]
-    channels: list[str]
-
-
-class SettingsSourcePage(BaseModel):
-    items: list[SettingsSourceChoice]
-    next_cursor: str | None
-
-
-class SettingsTagPage(BaseModel):
-    items: list[str]
-    next_cursor: str | None
-
-
-class SettingsLookupIn(BaseModel):
-    aliases: list[Annotated[str, Field(max_length=256)]] = Field(max_length=100)
-
-
-class SettingsLookupOut(BaseModel):
-    items: list[SettingsSourceChoice]
-
-
-class DraftSectionIn(BaseModel):
-    key: str = Field(max_length=128)
-    aliases: list[Annotated[str, Field(max_length=256)]] = Field(max_length=1000)
-    tags: list[Annotated[str, Field(max_length=256)]] = Field(max_length=1000)
-
-
-class DraftCoverageIn(BaseModel):
-    sections: list[DraftSectionIn] = Field(max_length=24)
-
-
-class SectionCoverageOut(BaseModel):
-    key: str
-    sources: int
-
-
-class DraftCoverageOut(BaseModel):
-    total: int
-    routed: int
-    silent: int
-    sections: list[SectionCoverageOut]
-
-
 # A secret is a token or password, not a document.
 SECRET_MAX = 4096
 
@@ -233,22 +184,6 @@ class SetTagsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tags: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-
-
-class AssignTagsRequest(BaseModel):
-    """One channel added and/or removed across many sources, in one request."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    source_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
-    add: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-    remove: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-
-
-class AssignTagsResponse(BaseModel):
-    # Sources whose channel list changed. A source that already had the channel
-    # is unchanged and not counted.
-    updated: int
 
 
 class LibrarySourceOut(BaseModel):

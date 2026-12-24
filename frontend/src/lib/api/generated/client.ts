@@ -253,30 +253,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sources/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Put Tags Bulk
-         * @description Add or remove one channel across many sources, in one request.
-         *
-         *     At 10,000 sources a per-source decision is unusable, so naming a channel
-         *     once and assigning it in bulk is the scale path. All-or-nothing: one
-         *     source the user cannot see makes the whole request 404.
-         */
-        put: operations["put_tags_bulk_v1_sources_tags_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -376,74 +352,6 @@ export interface paths {
         };
         /** Get Owned Paper */
         get: operations["get_owned_paper_v1_profiles__profile_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/sources/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Lookup Settings Sources */
-        post: operations["lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Get Settings Coverage */
-        post: operations["get_settings_coverage_v1_profiles__profile_id__settings_coverage_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings Sources */
-        get: operations["get_settings_sources_v1_profiles__profile_id__settings_sources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings Tags */
-        get: operations["get_settings_tags_v1_profiles__profile_id__settings_tags_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1448,26 +1356,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/reads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Forget What I Opened
-         * @description Clear what the reader opened, how far they read and their passes. Dismissals survive.
-         */
-        delete: operations["forget_what_i_opened_v1_reads_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/profiles/{profile_id}/schedule": {
         parameters: {
             query?: never;
@@ -1735,23 +1623,6 @@ export interface components {
             preferences: components["schemas"]["AppearancePrefsPayload"];
         };
         /**
-         * AssignTagsRequest
-         * @description One channel added and/or removed across many sources, in one request.
-         */
-        AssignTagsRequest: {
-            /** Source Ids */
-            source_ids: string[];
-            /** Add */
-            add?: string[];
-            /** Remove */
-            remove?: string[];
-        };
-        /** AssignTagsResponse */
-        AssignTagsResponse: {
-            /** Updated */
-            updated: number;
-        };
-        /**
          * BlockRef
          * @description A block group kept visible in the plan, so the checker can name it (§2.2).
          */
@@ -1860,31 +1731,6 @@ export interface components {
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
         };
-        /** DraftCoverageIn */
-        DraftCoverageIn: {
-            /** Sections */
-            sections: components["schemas"]["DraftSectionIn"][];
-        };
-        /** DraftCoverageOut */
-        DraftCoverageOut: {
-            /** Total */
-            total: number;
-            /** Routed */
-            routed: number;
-            /** Silent */
-            silent: number;
-            /** Sections */
-            sections: components["schemas"]["SectionCoverageOut"][];
-        };
-        /** DraftSectionIn */
-        DraftSectionIn: {
-            /** Key */
-            key: string;
-            /** Aliases */
-            aliases: string[];
-            /** Tags */
-            tags: string[];
-        };
         /** EditionDetailResponse */
         EditionDetailResponse: {
             /** Id */
@@ -1942,11 +1788,6 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
-            /**
-             * Read Generation
-             * @default 0
-             */
-            read_generation: number;
             /**
              * Paper Generation
              * @default 0
@@ -2102,11 +1943,6 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
-            /**
-             * Read Generation
-             * @default 0
-             */
-            read_generation: number;
             /**
              * Paper Generation
              * @default 0
@@ -3147,8 +2983,6 @@ export interface components {
              * @default false
              */
             dismissed: boolean;
-            /** Generation */
-            generation?: number | null;
             /** Paper Generation */
             paper_generation?: number | null;
         };
@@ -3159,8 +2993,6 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
-            /** Generation */
-            generation?: number | null;
             /** Paper Generation */
             paper_generation?: number | null;
         };
@@ -3471,13 +3303,6 @@ export interface components {
             /** Set */
             set: boolean;
         };
-        /** SectionCoverageOut */
-        SectionCoverageOut: {
-            /** Key */
-            key: string;
-            /** Sources */
-            sources: number;
-        };
         /**
          * SectionFill
          * @description What one section may spend, spent, and had to choose from.
@@ -3539,46 +3364,6 @@ export interface components {
         SetTagsRequest: {
             /** Tags */
             tags?: string[];
-        };
-        /** SettingsLookupIn */
-        SettingsLookupIn: {
-            /** Aliases */
-            aliases: string[];
-        };
-        /** SettingsLookupOut */
-        SettingsLookupOut: {
-            /** Items */
-            items: components["schemas"]["SettingsSourceChoice"][];
-        };
-        /** SettingsSourceChoice */
-        SettingsSourceChoice: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Alias */
-            alias: string;
-            /** Name */
-            name: string;
-            /** Tags */
-            tags: string[];
-            /** Channels */
-            channels: string[];
-        };
-        /** SettingsSourcePage */
-        SettingsSourcePage: {
-            /** Items */
-            items: components["schemas"]["SettingsSourceChoice"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
-        /** SettingsTagPage */
-        SettingsTagPage: {
-            /** Items */
-            items: string[];
-            /** Next Cursor */
-            next_cursor: string | null;
         };
         /** SignupRequest */
         SignupRequest: {
@@ -4955,58 +4740,6 @@ export interface operations {
             };
         };
     };
-    put_tags_bulk_v1_sources_tags_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignTagsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssignTagsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     get_settings_route_v1_sources__source_id__settings_get: {
         parameters: {
             query?: never;
@@ -5377,222 +5110,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsLookupIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsLookupOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_settings_coverage_v1_profiles__profile_id__settings_coverage_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftCoverageIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftCoverageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_settings_sources_v1_profiles__profile_id__settings_sources_get: {
-        parameters: {
-            query?: {
-                q?: string;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsSourcePage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_settings_tags_v1_profiles__profile_id__settings_tags_get: {
-        parameters: {
-            query?: {
-                q?: string;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsTagPage"];
                 };
             };
             /** @description Validation Error */
@@ -9132,52 +8649,6 @@ export interface operations {
                 edition_id: string;
                 item_id: string;
             };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    forget_what_i_opened_v1_reads_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: {
                 tdt_session?: string | null;
             };

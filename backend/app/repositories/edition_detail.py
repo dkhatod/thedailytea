@@ -16,8 +16,6 @@ _EDITION = text(
     " NULL::jsonb AS geometry, NULL::jsonb AS type_spec,"
     " e.composition_version AS composer_version, e.notes,"
     " COALESCE((SELECT c.generation FROM read_clearings c"
-    "   WHERE c.user_id = :u AND c.scope_key = 'user'), 0) AS read_generation,"
-    " COALESCE((SELECT c.generation FROM read_clearings c"
     "   WHERE c.user_id = :u AND c.scope_key = 'paper:' || e.paper_id::text), 0)"
     "   AS paper_generation,"
     " idx.rows AS plan_index_rows"

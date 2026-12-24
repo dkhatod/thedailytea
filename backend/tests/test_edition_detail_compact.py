@@ -226,10 +226,6 @@ async def test_detail_owed_semantics_and_compact_queries(
         images=images,
     )
     await session.execute(
-        text("INSERT INTO read_clearings (user_id, scope_key, generation) VALUES (:u, 'user', 4)"),
-        {"u": user},
-    )
-    await session.execute(
         text("INSERT INTO read_clearings (user_id, scope_key, generation) VALUES (:u, :k, 9)"),
         {"u": user, "k": f"paper:{profile}"},
     )
@@ -262,7 +258,7 @@ async def test_detail_owed_semantics_and_compact_queries(
     body = first.json()
     assert body["owed_pictures"] == expected
     assert body["plan_index_rows"] == plan_index_rows(composer) == 12
-    assert body["read_generation"] == 4
+    assert "read_generation" not in body
     assert body["paper_generation"] == 9
     assert len(statements) == 4, [s[:80] for s in statements]
 
@@ -327,7 +323,7 @@ async def test_detail_plan_index_rows_defaults_when_none_valid_and_clearings_def
         body = response.json()
         assert body["plan_index_rows"] is None
         assert body["owed_pictures"] == 0
-        assert body["read_generation"] == 0
+        assert "read_generation" not in body
         assert body["paper_generation"] == 0
         assert body["quiet_sections"] == [
             {"section_key": "lead", "title": "Lead", "empty": "Nothing new today."},
@@ -400,7 +396,7 @@ async def test_detail_compact_reads_stay_constant_as_plan_filler_grows(
     received = (
         await repo.read_edition(user_id=user, edition_id=big_id, version=CURRENT_VERSION) or {}
     )
-    assert {"plan_index_rows", "read_generation"} <= set(received)
+    assert {"plan_index_rows", "paper_generation"} <= set(received)
     assert "composer_plan" not in received and "page_plan" not in received
     transport = cast("Any", client._transport)
     sync_engine = cast("AsyncEngine", transport.app.state.engine).sync_engine

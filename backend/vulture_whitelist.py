@@ -270,11 +270,6 @@ _ = __getattr__  # why: lazy flow subpackages resolve modules · backend/app/cur
 plan_index_rows = None
 _ = plan_index_rows  # why: schema serialiser + test parity are scan-set invisible · vulture
 
-# why: read_generation is a pydantic response field serialised dynamically · vulture
-# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
-read_generation = None
-_ = read_generation  # why: schema serialiser is scan-set invisible · vulture
-
 # why: test-only contracts are outside vulture's scan set · backend/tests
 APPEND_GUARD_TABLES = None
 _ = APPEND_GUARD_TABLES
