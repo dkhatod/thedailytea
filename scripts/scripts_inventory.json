@@ -554,7 +554,7 @@
     "compose_ext": {
       "role": "gate",
       "owner": "composition",
-      "lines": 255,
+      "lines": 641,
       "callers": {
         "make": [
           "compose-ext"
@@ -578,7 +578,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 661,
+      "lines": 669,
       "callers": {
         "make": [],
         "scripts": [
@@ -2954,6 +2954,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/compose_ext.py",
           "scripts/cover.py",
           "scripts/probes/engine_ab.py",
           "scripts/probes/engine_ab_compose.py"
