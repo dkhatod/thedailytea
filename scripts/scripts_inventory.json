@@ -1838,6 +1838,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -2034,7 +2035,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 679,
+      "lines": 663,
       "callers": {
         "make": [
           "land-check",
@@ -2081,7 +2082,7 @@
     "land_corpus": {
       "role": "library",
       "owner": "landing",
-      "lines": 179,
+      "lines": 181,
       "callers": {
         "make": [],
         "scripts": [
@@ -2206,7 +2207,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 691,
+      "lines": 693,
       "callers": {
         "make": [],
         "scripts": [
@@ -2237,7 +2238,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 404,
+      "lines": 403,
       "callers": {
         "make": [],
         "scripts": [
@@ -4774,7 +4775,8 @@
           "scripts/tests/test_quick.py",
           "scripts/tests/test_static_changed.py",
           "scripts/tests/test_verdict_base.py",
-          "scripts/tests/test_verify_changed.py"
+          "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_reconcile.py"
         ],
         "docs": [
           "docs/testing-visibility.md"
@@ -4785,7 +4787,7 @@
       "test": "scripts/tests/test_verdict_base.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_verify_changed.py"
+        "via": "import from scripts/tests/test_verify_changed_reconcile.py"
       }
     },
     "verdict_lake": {
@@ -4851,7 +4853,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 686,
+      "lines": 689,
       "callers": {
         "make": [
           "verify-changed"
@@ -4869,6 +4871,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
