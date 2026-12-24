@@ -132,19 +132,9 @@
 				const validNotes = Array.isArray(data.notes) && data.notes.every((n: StudyNote) => {
 					return n && typeof n.id === 'string' && typeof n.title === 'string' && typeof n.body === 'string' && typeof n.saved === 'boolean' && strings(n.tags) && strings(n.sources) && strings(n.kept) && validParking(n) && (n.properties === undefined || (Array.isArray(n.properties) && n.properties.every((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.value === 'string' && ['text', 'list', 'number', 'checkbox', 'date', 'datetime'].includes(p.type)))) && (n.createdAt === undefined || typeof n.createdAt === 'string') && (n.updatedAt === undefined || typeof n.updatedAt === 'string');
 				});
-				const legacy = data.version === undefined || data.version === 1;
-				const validMarks = Array.isArray(data.marks) && data.marks.every((m: StudyMark) => m && typeof m.id === 'string' && typeof m.quote === 'string' && typeof m.colour === 'string' && (m.note === null || typeof m.note === 'string') && Number.isInteger(m.blockIndex) && Number.isInteger(m.startOffset) && Number.isInteger(m.endOffset) && ((legacy && m.sourceId === undefined) || studySources.some((s) => s.id === m.sourceId)));
-				if ((!legacy && ![2, 3, 4, 5, 6].includes(data.version)) || !validNotes || !validMarks || !data.notes.some((n: StudyNote) => n.id === sourceNoteId) || new Set(data.notes.map((n: StudyNote) => n.id)).size !== data.notes.length || new Set(data.marks.map((m: Mark) => m.id)).size !== data.marks.length) throw new Error('Invalid study data');
-				const knownArticle = (id: unknown): id is string => typeof id === 'string' && studySources.some((source) => source.id === id);
-			notes = data.notes.map((n: StudyNote) => {
-				const restored = { ...n, saved: n.saved || n.id !== sourceNoteId || !!n.body.trim() };
-				if (knownArticle(n.articleId)) return restored;
-				// Earlier payloads called this a 'source' note; the binding is the real fact.
-				const legacySource = (n.properties ?? []).find((p) => p.name.toLowerCase() === 'type')?.value === 'source' ? n.sources[0] : undefined;
-				const article = studySources.find((source) => source.item.title === legacySource);
-				if (article) restored.articleId = article.id;
-				return restored;
-			});
+				const validMarks = Array.isArray(data.marks) && data.marks.every((m: StudyMark) => m && typeof m.id === 'string' && typeof m.quote === 'string' && typeof m.colour === 'string' && (m.note === null || typeof m.note === 'string') && Number.isInteger(m.blockIndex) && Number.isInteger(m.startOffset) && Number.isInteger(m.endOffset) && studySources.some((s) => s.id === m.sourceId));
+				if (data.version !== 6 || !validNotes || !validMarks || !data.notes.some((n: StudyNote) => n.id === sourceNoteId) || new Set(data.notes.map((n: StudyNote) => n.id)).size !== data.notes.length || new Set(data.marks.map((m: Mark) => m.id)).size !== data.marks.length) throw new Error('Invalid study data');
+			notes = data.notes.map((n: StudyNote) => ({ ...n, saved: n.saved || n.id !== sourceNoteId || !!n.body.trim() }));
 			const known = new Set(notes.map((note) => note.id));
 			const restoredOpen = Array.isArray(data.openIds) ? [...new Set((data.openIds as unknown[]).filter((id): id is string => typeof id === 'string' && known.has(id)))] : [];
 			openIds = restoredOpen.length ? restoredOpen : [sourceNoteId];
@@ -155,8 +145,7 @@
 				if (data.lastEdited && typeof data.lastEdited === 'object') {
 					lastEdited = Object.fromEntries(Object.entries(data.lastEdited).filter((entry): entry is [string, string] => studySources.some((s) => s.id === entry[0]) && typeof entry[1] === 'string' && notes.some((n) => n.id === entry[1] && n.saved)));
 				}
-				marks = data.marks.map((m: StudyMark) => ({ ...m, sourceId: m.sourceId ?? 'source-article' }));
-				if (legacy && !marks.some((m) => m.sourceId === 'source-walk')) marks.push(...initialMarks().filter((m) => m.sourceId === 'source-walk'));
+				marks = data.marks.map((m: StudyMark) => ({ ...m }));
 			}
 		} catch {
 			storageBlocked = true;

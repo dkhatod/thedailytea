@@ -26,7 +26,7 @@ export const TELEMETRY_PROFILE_DEFAULTS: Record<string, boolean> = {
 };
 
 function telemetryEnabled(): boolean {
-	const raw = process.env.TDT_LOCAL_TELEMETRY ?? process.env.TDT_TELEMETRY;
+	const raw = process.env.TDT_LOCAL_TELEMETRY;
 	if (raw !== undefined) {
 		const token = raw.toLowerCase();
 		if (TELEMETRY_TRUE_TOKENS.includes(token)) return true;
