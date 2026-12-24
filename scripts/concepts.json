@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1290,
-  "inline": 1684,
-  "total": 2974
+  "shared": 1300,
+  "inline": 1699,
+  "total": 2999
  },
  "concepts": [
   {
@@ -156,6 +156,16 @@
    "purpose": "Build the Alembic config.",
    "consumers": 3,
    "lines": 12
+  },
+  {
+   "name": "etag_body",
+   "kind": "function",
+   "path": "backend/app/http_caching.py",
+   "symbol": "etag_body",
+   "area": "backend",
+   "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
+   "consumers": 3,
+   "lines": 7
   },
   {
    "name": "parse_database_url",
@@ -348,16 +358,6 @@
    "lines": 23
   },
   {
-   "name": "etag_body",
-   "kind": "function",
-   "path": "backend/app/http_caching.py",
-   "symbol": "etag_body",
-   "area": "backend",
-   "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "event_loop_factory",
    "kind": "function",
    "path": "backend/app/db.py",
@@ -484,7 +484,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 5
   },
   {
@@ -494,7 +494,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 27
   },
   {
@@ -514,7 +514,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 13,
+   "consumers": 14,
    "lines": 12
   },
   {
@@ -564,7 +564,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 36,
+   "consumers": 38,
    "lines": 5
   },
   {
@@ -1544,7 +1544,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 236,
+   "consumers": 238,
    "lines": 290
   },
   {
@@ -1554,7 +1554,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 235,
+   "consumers": 238,
    "lines": 9
   },
   {
@@ -1978,6 +1978,16 @@
    "lines": 31
   },
   {
+   "name": "Preset",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Preset",
+   "area": "backend/curated",
+   "purpose": "The named values of the four reader choices this edition was cut for.",
+   "consumers": 15,
+   "lines": 7
+  },
+  {
    "name": "passes_predicate",
    "kind": "function",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -1996,16 +2006,6 @@
    "purpose": "Everything a department may ask of one picture, measured once at ingest.",
    "consumers": 14,
    "lines": 49
-  },
-  {
-   "name": "Preset",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Preset",
-   "area": "backend/curated",
-   "purpose": "The named values of the four reader choices this edition was cut for.",
-   "consumers": 14,
-   "lines": 7
   },
   {
    "name": "body_items",
@@ -5928,6 +5928,16 @@
    "lines": 6
   },
   {
+   "name": "ReasonText",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/reason_text.py",
+   "symbol": "ReasonText",
+   "area": "backend/curated",
+   "purpose": "How a reason reads, and which control would change it (page kit §4).",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "Report",
    "kind": "class",
    "path": "backend/app/curated/critic/report.py",
@@ -9068,6 +9078,16 @@
    "lines": 7
   },
   {
+   "name": "Source",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_sources.py",
+   "symbol": "Source",
+   "area": "backend/repositories",
+   "purpose": "One source of one paper: what it is, and what the reader made of it.",
+   "consumers": 7,
+   "lines": 22
+  },
+  {
    "name": "EditionWriteRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_writes.py",
@@ -9086,16 +9106,6 @@
    "purpose": "",
    "consumers": 5,
    "lines": 5
-  },
-  {
-   "name": "Source",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_sources.py",
-   "symbol": "Source",
-   "area": "backend/repositories",
-   "purpose": "One source of one paper: what it is, and what the reader made of it.",
-   "consumers": 5,
-   "lines": 22
   },
   {
    "name": "CuratedMemory",
@@ -9146,6 +9156,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 59
+  },
+  {
+   "name": "EditionDetailReadRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_detail.py",
+   "symbol": "EditionDetailReadRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 33
   },
   {
    "name": "EditionLookupRepo",
@@ -9248,16 +9268,6 @@
    "lines": 40
   },
   {
-   "name": "EditionDetailReadRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_detail.py",
-   "symbol": "EditionDetailReadRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 33
-  },
-  {
    "name": "EditionListReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_list.py",
@@ -9358,6 +9368,26 @@
    "lines": 24
   },
   {
+   "name": "EditionItemEntry",
+   "kind": "class",
+   "path": "backend/app/schemas/edition_item.py",
+   "symbol": "EditionItemEntry",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 17
+  },
+  {
+   "name": "EditionWhyResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/edition_why.py",
+   "symbol": "EditionWhyResponse",
+   "area": "backend/schemas",
+   "purpose": "One frozen edition's read-only decision ledger.",
+   "consumers": 3,
+   "lines": 9
+  },
+  {
    "name": "PaperOut",
    "kind": "class",
    "path": "backend/app/schemas/paper.py",
@@ -9406,6 +9436,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "EditionPreviewResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/editions.py",
+   "symbol": "EditionPreviewResponse",
+   "area": "backend/schemas",
+   "purpose": "An edition the composer has drawn but not written.",
+   "consumers": 2,
+   "lines": 23
   },
   {
    "name": "HomeObservationResponse",
@@ -9478,6 +9518,16 @@
    "lines": 22
   },
   {
+   "name": "WhyLedger",
+   "kind": "class",
+   "path": "backend/app/schemas/edition_why.py",
+   "symbol": "WhyLedger",
+   "area": "backend/schemas",
+   "purpose": "The decision ledger built from stored reasons and frozen metadata.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "compose_plans",
    "kind": "function",
    "path": "backend/app/services/curated_compose.py",
@@ -9494,7 +9544,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 23,
+   "consumers": 24,
    "lines": 82
   },
   {
@@ -9658,6 +9708,16 @@
    "lines": 2
   },
   {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/services/composed.py",
+   "symbol": "Composed",
+   "area": "backend/services",
+   "purpose": "Everything one compose decided, before a single row is written.",
+   "consumers": 5,
+   "lines": 57
+  },
+  {
    "name": "finish_job",
    "kind": "function",
    "path": "backend/app/services/jobs.py",
@@ -9726,16 +9786,6 @@
    "purpose": "An injectable source of the current UTC instant.",
    "consumers": 4,
    "lines": 4
-  },
-  {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/services/composed.py",
-   "symbol": "Composed",
-   "area": "backend/services",
-   "purpose": "Everything one compose decided, before a single row is written.",
-   "consumers": 4,
-   "lines": 57
   },
   {
    "name": "OwedStateStore",
@@ -10448,6 +10498,16 @@
    "lines": 3
   },
   {
+   "name": "build_ledger",
+   "kind": "function",
+   "path": "backend/app/services/decision_ledger.py",
+   "symbol": "build_ledger",
+   "area": "backend/services",
+   "purpose": "Project stored reasons and frozen metadata into the read-only ledger.",
+   "consumers": 2,
+   "lines": 21
+  },
+  {
    "name": "capture_inputs",
    "kind": "function",
    "path": "backend/app/services/curated_inputs.py",
@@ -10586,6 +10646,16 @@
    "purpose": "Where each field lives inside the block the reader picked.",
    "consumers": 2,
    "lines": 74
+  },
+  {
+   "name": "frozen_sources",
+   "kind": "function",
+   "path": "backend/app/services/edition_counts.py",
+   "symbol": "frozen_sources",
+   "area": "backend/services",
+   "purpose": "The edition's frozen source snapshot: counts, state word, reason and next check.",
+   "consumers": 2,
+   "lines": 50
   },
   {
    "name": "get_paper",
@@ -10908,6 +10978,26 @@
    "lines": 13
   },
   {
+   "name": "source_id_of",
+   "kind": "function",
+   "path": "backend/app/services/edition_source_facts.py",
+   "symbol": "source_id_of",
+   "area": "backend/services",
+   "purpose": "The frozen snapshot's stable source id for this item (slice D/G2).",
+   "consumers": 2,
+   "lines": 14
+  },
+  {
+   "name": "source_name",
+   "kind": "function",
+   "path": "backend/app/services/edition_source_facts.py",
+   "symbol": "source_name",
+   "area": "backend/services",
+   "purpose": "The source's display name via the matched_feed reason (ADR-0010).",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "store_batch",
    "kind": "function",
    "path": "backend/app/services/ingest_store.py",
@@ -10926,6 +11016,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 5
+  },
+  {
+   "name": "style_for_frozen",
+   "kind": "function",
+   "path": "backend/app/services/decision_ledger.py",
+   "symbol": "style_for_frozen",
+   "area": "backend/services",
+   "purpose": "The installed style whose words and options a frozen layout names, when it loads.",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "topic_from_feed",
