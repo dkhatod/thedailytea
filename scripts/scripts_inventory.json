@@ -89,7 +89,7 @@
     "brief_check": {
       "role": "gate",
       "owner": "harness",
-      "lines": 390,
+      "lines": 388,
       "callers": {
         "make": [
           "brief-check"
@@ -222,7 +222,7 @@
     "check_examples": {
       "role": "gate",
       "owner": "docs",
-      "lines": 678,
+      "lines": 673,
       "callers": {
         "make": [],
         "scripts": [
@@ -295,7 +295,7 @@
     "check_search_truth": {
       "role": "gate",
       "owner": "harness",
-      "lines": 300,
+      "lines": 262,
       "callers": {
         "make": [
           "search-selftest"
@@ -865,8 +865,8 @@
       }
     },
     "derive_coverage": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 96,
       "callers": {
         "make": [],
@@ -923,8 +923,8 @@
       }
     },
     "derived_conflict": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 92,
       "callers": {
         "make": [],
@@ -1259,7 +1259,7 @@
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 582,
+      "lines": 573,
       "callers": {
         "make": [],
         "scripts": [
@@ -1359,7 +1359,7 @@
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
-      "lines": 510,
+      "lines": 509,
       "callers": {
         "make": [],
         "scripts": [
@@ -1921,7 +1921,7 @@
     "instruments": {
       "role": "gate",
       "owner": "harness",
-      "lines": 199,
+      "lines": 200,
       "callers": {
         "make": [
           "instruments"
@@ -5062,8 +5062,8 @@
       }
     },
     "wave_materialize": {
-      "role": null,
-      "owner": null,
+      "role": "probe",
+      "owner": "landing",
       "lines": 487,
       "callers": {
         "make": [],
@@ -5087,8 +5087,8 @@
       }
     },
     "wave_source": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "landing",
       "lines": 393,
       "callers": {
         "make": [],

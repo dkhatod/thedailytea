@@ -74,13 +74,8 @@ DOC_GLOB = "docs/**/*.md"
 DOC_SKIP = ("docs/archive/",)
 #: The tool page the project's own `AGENTS.md` points at for tools and private feedback.
 TOOL_PAGES = ("harness/README.md",)
-#: The three live harness pages a lane is told to read before it types anything. `HEAD.md` is
-#: gitignored, so a fresh clone sweeps the ones present and the count says which it missed.
-#: The root `README.md` is deliberately absent: its recipes are heredocs and `docker compose`
-#: lines, so sweeping it would demand a heredoc parser to produce rows that are all refused.
 LIVE_HARNESS = (
     "docs/harness/HEAD.md",
-    "harness-local/agent-workflow/briefs/STANDARD.md",
     "docs/harness/TEMPLATE.md",
 )
 

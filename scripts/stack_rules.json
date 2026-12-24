@@ -24,7 +24,6 @@
   "rules": [
     ["harness/**", "harness"],
     [".github/**", "harness"],
-    [".agents/**", "harness"],
     ["Makefile", "harness"],
     ["AGENTS.md", "harness"],
     ["CONTRIBUTING.md", "harness"],

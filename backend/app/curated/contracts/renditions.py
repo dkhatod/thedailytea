@@ -5,7 +5,7 @@ published forms at a token in the address (YouTube's `…default.jpg`, AniList's
 a number the host resamples to (`substackcdn.com`'s `,w_1456,`, an events CDN's `rs:fill:500:250`).
 
 The table lives in `rendition_rules.json`, beside this module: **a new host is a row**, never an
-engine line (PIONEER-STANDARD §2 law 2). This module is the one reader of it, and it answers the two
+engine line. This module is the one reader of it, and it answers the two
 questions the engine asks:
 
 - `forms_for(url)` — the sizes a ladder host publishes for this picture, smallest first, with the
