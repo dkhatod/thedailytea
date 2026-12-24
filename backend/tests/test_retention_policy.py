@@ -50,7 +50,7 @@ def test_modes_match_owner_policy_and_ten_year_horizon() -> None:
     assert modes["permanent"].aggressive_pruning is False
     assert all(mode.compression_and_dedupe for mode in RETENTION_MODES)
     assert RETENTION_HORIZON_YEARS == 10
-    assert MANIFEST_RETENTION_MODES == set(modes)
+    assert set(modes) == MANIFEST_RETENTION_MODES
 
 
 def test_retention_classes_keep_roots_and_bound_smart_clean() -> None:
