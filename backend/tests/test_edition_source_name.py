@@ -8,7 +8,7 @@ comes from matching names.
 
 from __future__ import annotations
 
-from app.api.v1.edition_entries import source_id_of, source_name
+from app.services.edition_source_facts import source_id_of, source_name
 
 REASONS: list[dict[str, object]] = [
     {

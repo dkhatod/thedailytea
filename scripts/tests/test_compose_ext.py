@@ -6,7 +6,9 @@ import json
 import shutil
 import sys
 from datetime import date
+from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -20,6 +22,7 @@ import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
+from app.curated.contracts.page_plan import PagePlan  # noqa: E402
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
@@ -28,6 +31,14 @@ from app.curated.styles import load_style  # noqa: E402
 from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
 
 ESSAYS = PACKS / "essays"
+LONGFORM = PACKS / "longform"
+
+
+@cache
+def longform_preview() -> dict[str, Any]:
+    return compose_ext.preview(LONGFORM)
+
+
 EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
 DOCS = REPO / "docs" / "composition-packs.md"
 
@@ -354,3 +365,181 @@ def test_preview_shows_no_pages_when_a_desk_claim_matches_no_fixture_fact(
     result = compose_ext.preview(target)
     for row in result["frames"].values():
         assert "quiet_desk" not in row["desks"]
+
+
+def test_longform_pack_is_the_second_installed_desk_and_checks_clean() -> None:
+    style = load_style("longform")
+    assert style.name == "longform"
+    assert style.version == "1.0.0"
+    assert style.schema_version == SCHEMA_VERSION
+    assert style.pack is not None
+    assert (style.pack.id, style.pack.version, style.pack.schema_version) == (
+        "longform",
+        "1.0.0",
+        SCHEMA_VERSION,
+    )
+    row = style.desk_row("longform")
+    assert row is not None
+    assert row.format == "feature"
+    assert row.length_min_minutes == 20
+    assert style.labels["desk.how.longform"]
+    findings, checked = compose_ext_core.check_pack(LONGFORM, root=REPO)
+    assert findings == []
+    assert checked is not None and checked.pack is not None
+    installed = [line for line in compose_ext.list_packs() if line.startswith("longform ")]
+    assert len(installed) == 1
+    assert "provides=desk:longform" in installed[0]
+    assert str(LONGFORM / "README.md") in installed[0]
+
+
+def test_longform_pack_previews_its_desk_pages_and_changes_the_paper_data_only() -> None:
+    result = longform_preview()
+    assert result["pack"] == "longform"
+    assert result["desks"] == ["longform"]
+    style = load_style("longform")
+    for frame in ("a4", "phone"):
+        row = result["frames"][frame]
+        numbers = row["desks"].get("longform")
+        assert numbers
+        assert [one["n"] for one in row["pack_pages"]] == numbers
+        assert all(one["desk"] == "longform" for one in row["pack_pages"])
+        assert all(
+            one["slack_px"] >= 0
+            and one["foot_px"] >= 0
+            and one["air_px"] >= 0
+            and one["hole_px"] >= 0
+            for one in row["pack_pages"]
+        )
+    facts = fixture_facts()
+    house = load_style()
+
+    def edition(name: str, preset: str, day: date) -> Edition:
+        return Edition(
+            edition_id=name,
+            date=day,
+            pool=list(facts.values()),
+            reader_name="Preview",
+            facts_version="fixture-1",
+            preset=PRESETS[preset],
+            source_desks={},
+        )
+
+    house_plan = edit(
+        edition("house", "Weekend", date(2026, 12, 1)), cut_rule=house.body_cut, style=house
+    )
+    base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4",))
+    assert not any(page.desk == "longform" for page in base.page_plans["a4"].pages)
+    first_plan = edit(
+        edition("longform-one", "Weekend", date(2026, 12, 1)),
+        cut_rule=style.body_cut,
+        style=style,
+    )
+    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4",))
+    second_plan = edit(
+        edition("longform-two", "Print", date(2026, 12, 2)),
+        cut_rule=style.body_cut,
+        style=style,
+    )
+    second = compose_plans(style=style, editorial=second_plan, facts=facts, frames=("a4",))
+    assert any(page.desk == "longform" for page in first.page_plans["a4"].pages)
+    assert any(page.desk == "longform" for page in second.page_plans["a4"].pages)
+    assert json.dumps(stored_plans(first)["a4"], sort_keys=True) != json.dumps(
+        stored_plans(base)["a4"], sort_keys=True
+    )
+
+
+def test_preview_bundle_writes_station_bundle_plans_and_geometry_judge(tmp_path: Path) -> None:
+    out = tmp_path / "stations"
+    report = compose_ext.write_preview_bundle(LONGFORM, out)
+    name = report["name"]
+    assert name.startswith("preview-longform")
+    bundle_path = out / f"{name}.json"
+    assert bundle_path.is_file()
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    assert bundle["kind"] == "fixture"
+    assert set(report["frames"]) == {"a4", "phone"}
+    for frame, numbers in report["frames"].items():
+        assert numbers
+        plan = json.loads((out / f"{name}-{frame}.json").read_text(encoding="utf-8"))
+        PagePlan.model_validate(plan)
+        assert [page["n"] for page in plan["pages"] if page["desk"] == "longform"] == numbers
+        entry = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == frame)
+        assert entry["plan"] is not None
+    result = longform_preview()
+    rendered = {
+        frame: {
+            "frame": frame,
+            "error": None,
+            "uncached": 0,
+            "pages": [{"n": n, "broken": 0, "missingFrames": 0} for n in numbers],
+        }
+        for frame, numbers in report["frames"].items()
+    }
+    assert compose_ext.geometry_judge(result, rendered) == []
+
+
+def test_geometry_judge_refuses_a_pack_without_rendered_desk_pages_or_fit(tmp_path: Path) -> None:
+    quiet = compose_ext_core.scaffold(
+        "desk", "quiet_desk", directory=tmp_path, name="Quiet Desk", owner="Edition/Compiler"
+    )
+
+    def ghost(document: dict) -> None:
+        row = document["desks"][0]
+        row.pop("length_min_minutes", None)
+        row["claim"] = [{"path": "facts.source_plugin", "op": "eq", "value": "quiet_desk"}]
+
+    _rewrite(quiet / "desks.json", ghost)
+    missing_pages = compose_ext.preview(quiet)
+    findings = compose_ext.geometry_judge(missing_pages)
+    assert {one.code for one in findings} == {"pack_frame_absent"}
+    assert all(one.fix for one in findings)
+    longform = longform_preview()
+    broken = {
+        frame: {
+            "frame": frame,
+            "error": None,
+            "uncached": 0,
+            "pages": [
+                {"n": n, "broken": 1, "missingFrames": 0}
+                for n in longform["frames"][frame]["desks"]["longform"]
+            ],
+        }
+        for frame in ("a4", "phone")
+    }
+    assert any(
+        one.code == "render_broken_picture" for one in compose_ext.geometry_judge(longform, broken)
+    )
+    missing = {
+        frame: {"frame": frame, "error": None, "uncached": 0, "pages": []}
+        for frame in ("a4", "phone")
+    }
+    assert any(
+        one.code == "render_page_missing" for one in compose_ext.geometry_judge(longform, missing)
+    )
+    error = {
+        frame: {"frame": frame, "error": "no page", "uncached": 0, "pages": []}
+        for frame in ("a4", "phone")
+    }
+    assert any(one.code == "render_error" for one in compose_ext.geometry_judge(longform, error))
+    unfit = json.loads(json.dumps(longform))
+    unfit["frames"]["a4"]["pack_pages"][0]["slack_px"] = -3.0
+    assert "pack_page_unfit" in {one.code for one in compose_ext.geometry_judge(unfit)}
+
+
+def test_longform_pack_invalid_rows_and_missing_preview_are_refused_with_fixes(
+    tmp_path: Path,
+) -> None:
+    duplicate = tmp_path / "duplicate" / "longform"
+    shutil.copytree(LONGFORM, duplicate)
+    _rewrite(
+        duplicate / "desks.json",
+        lambda document: document["desks"].append({**document["desks"][0], "id": "news"}),
+    )
+    findings, _style = compose_ext_core.check_pack(duplicate, root=REPO)
+    assert any(one.code == "row_restates_base" and one.fix for one in findings)
+    bad_preview = tmp_path / "bad_preview" / "longform"
+    shutil.copytree(LONGFORM, bad_preview)
+    _rewrite(bad_preview / "preview.json", lambda document: document.update(frames=["letter"]))
+    findings, _style = compose_ext_core.check_pack(bad_preview, root=REPO)
+    assert any(one.code == "preview_invalid" and one.fix for one in findings)
+    assert compose_ext.main(["check", str(bad_preview)]) == 1

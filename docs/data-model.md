@@ -123,7 +123,10 @@ no network.
   `plan_schema_version`, `renderer_version`, `artifact_manifest`,
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
-  page plans hold layout.
+  page plans hold layout. `source_snapshot` records per alias the stable
+  `source_id`, reader `name`, publisher `stated_name` when stated, freshness,
+  state/reason and owed counts; the [decision ledger](decision-ledger.md) reads
+  that frozen snapshot rather than today's source rows.
 - `edition_items`: printed membership only: one row per printed version per
   edition (`UNIQUE(edition_id, item_version_id)`), `rundown_group`, `position`
   and structured `reasons`. Display/placement columns are dropped; placements,
@@ -179,6 +182,17 @@ no network.
   derives links from exact inclusion ids, marking missing links unknown. Any
   non-v1 manifest fails closed as an owned typed error; no manifest member carries
   credentials, signed URLs, item bodies or secrets.
+- **Portable edition bundle:** `GET /v1/editions/{id}/bundle` derives one frozen
+  edition as a single zip on demand and stores nothing new: canonical
+  `manifest.json` (the artifact_manifest v1 with every locator and digest),
+  exact manifest-bound `plans/frame-*.json` and `wire/frame-*/<page_n>.gz`,
+  pinned `assets/` (font CSS, base WOFF2, licence texts) and a script-free
+  `index.html` reading copy with inline fonts and the full manifest. Pictures
+  stay reference-only and the copy never loads a remote source. Owned corrupt
+  editions answer the same typed 503 as reopen and foreign editions 404;
+  `uv run python scripts/verify_edition_bundle.py <bundle.zip> [--json]` is a
+  stdlib-only offline verifier that recomputes every digest, checks wire slices
+  against plans and rejects tampered entries or unsafe HTML.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API

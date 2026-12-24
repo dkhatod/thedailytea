@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.edition_entries import item_entry
 from app.curated.contracts.style import Style
-from app.schemas.editions import EditionItemEntry
+from app.schemas.edition_item import EditionItemEntry
 from app.services.composed import Composed
 from app.services.editions import DEFAULT_QUIET
 
@@ -73,32 +73,34 @@ def _list(value: object) -> list[object]:
 
 async def entries(
     session: AsyncSession, user_id: uuid.UUID, composed: Composed
-) -> list[EditionItemEntry]:
-    """The plan's rows, named, without item text (ADR-0090)."""
+) -> list[tuple[EditionItemEntry, str | None]]:
+    """The plan's rows, named, without item text (ADR-0090), with their frozen source id."""
     versions = composed.item_version_ids
     if not versions:
         return []
     rows = await session.execute(
         text(
-            "SELECT id, item_id, title, url, type, published_at,"
-            " payload->>'open_at' AS open_at"
-            " FROM item_versions WHERE id = ANY(:ids) AND user_id = :u"
+            "SELECT v.id, v.item_id, v.title, v.url, v.type, v.published_at,"
+            " v.payload->>'open_at' AS open_at, i.source_id"
+            " FROM item_versions v"
+            " JOIN items i ON i.id = v.item_id AND i.user_id = :u"
+            " WHERE v.id = ANY(:ids) AND v.user_id = :u"
         ),
         {"ids": list(versions), "u": user_id},
     )
     content = {row["id"]: row for row in rows.mappings()}
-    out: list[EditionItemEntry] = []
+    out: list[tuple[EditionItemEntry, str | None]] = []
     for row in composed.item_rows:
         source = content.get(row.get("item_version_id"))
         if source is None:
             continue
-        out.append(
-            item_entry(
-                {
-                    **row,
-                    **cast("Mapping[str, Any]", source),
-                    "frozen_sources": composed.frozen_sources,
-                }
-            )
+        entry = item_entry(
+            {
+                **row,
+                **cast("Mapping[str, Any]", source),
+                "frozen_sources": composed.frozen_sources,
+            }
         )
+        source_id = source.get("source_id")
+        out.append((entry, str(source_id) if source_id is not None else None))
     return out

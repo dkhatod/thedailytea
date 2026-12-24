@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 209,
+  "count": 210,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -554,7 +554,7 @@
     "compose_ext": {
       "role": "gate",
       "owner": "composition",
-      "lines": 255,
+      "lines": 641,
       "callers": {
         "make": [
           "compose-ext"
@@ -578,7 +578,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 661,
+      "lines": 669,
       "callers": {
         "make": [],
         "scripts": [
@@ -1838,6 +1838,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -2034,7 +2035,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 679,
+      "lines": 663,
       "callers": {
         "make": [
           "land-check",
@@ -2081,7 +2082,7 @@
     "land_corpus": {
       "role": "library",
       "owner": "landing",
-      "lines": 179,
+      "lines": 181,
       "callers": {
         "make": [],
         "scripts": [
@@ -2206,7 +2207,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 691,
+      "lines": 693,
       "callers": {
         "make": [],
         "scripts": [
@@ -2237,7 +2238,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 404,
+      "lines": 403,
       "callers": {
         "make": [],
         "scripts": [
@@ -2954,6 +2955,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/compose_ext.py",
           "scripts/cover.py",
           "scripts/probes/engine_ab.py",
           "scripts/probes/engine_ab_compose.py"
@@ -4776,7 +4778,8 @@
           "scripts/tests/test_quick.py",
           "scripts/tests/test_static_changed.py",
           "scripts/tests/test_verdict_base.py",
-          "scripts/tests/test_verify_changed.py"
+          "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_reconcile.py"
         ],
         "docs": [
           "docs/testing-visibility.md"
@@ -4787,7 +4790,7 @@
       "test": "scripts/tests/test_verdict_base.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_verify_changed.py"
+        "via": "import from scripts/tests/test_verify_changed_reconcile.py"
       }
     },
     "verdict_lake": {
@@ -4853,7 +4856,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 686,
+      "lines": 689,
       "callers": {
         "make": [
           "verify-changed"
@@ -4871,6 +4874,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -4913,6 +4917,31 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verify_commit.py"
+      }
+    },
+    "verify_edition_bundle": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 635,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_edition_bundle_db.py",
+          "backend/tests/test_edition_bundle_verify.py"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "argv from backend/tests/test_edition_bundle_verify.py"
       }
     },
     "verify_shard": {
