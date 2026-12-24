@@ -102,11 +102,30 @@ def _addresses_of(picture: Picture) -> set[str]:
     return urls
 
 
+def _owner_series(owner_id: str, facts: Mapping[str, Any]) -> set[str]:
+    """The stated series whose pictures an owner id may prove, if any."""
+    series: set[str] = set()
+    for item in facts.values():
+        item_series = getattr(item, "series_id", None)
+        if item_series == owner_id:
+            series.add(item_series)
+        if item.item_id == owner_id and item_series:
+            series.add(item_series)
+        for entry in getattr(item, "entries", ()):
+            entry_series = getattr(entry, "series_id", None)
+            if entry_series and (entry_series == owner_id or entry.entry_id == owner_id):
+                series.add(entry_series)
+    return series
+
+
 def owner_pictures(owner_id: str, facts: Mapping[str, Any]) -> tuple[Picture, ...]:
-    """Every measured picture the stated owner can prove: an item's or an entry's own."""
+    """Every measured picture the stated owner can prove: an item's, an entry's or a series'."""
+    series = _owner_series(owner_id, facts)
     found: list[Picture] = []
     for item in facts.values():
-        if item.item_id == owner_id:
+        direct_item = item.item_id == owner_id
+        owned_item = direct_item or getattr(item, "series_id", None) in series
+        if owned_item:
             if item.picture is not None:
                 found.append(item.picture)
             found.extend(
@@ -115,7 +134,13 @@ def owner_pictures(owner_id: str, facts: Mapping[str, Any]) -> tuple[Picture, ..
                 if getattr(block, "kind", None) == "image" and block.picture is not None
             )
         for entry in getattr(item, "entries", ()):
-            if entry.entry_id == owner_id:
+            entry_series = getattr(entry, "series_id", None)
+            if (
+                entry.entry_id == owner_id
+                or entry_series in series
+                or direct_item
+                or (owned_item and not entry_series)
+            ):
                 if entry.picture is not None:
                     found.append(entry.picture)
                 if entry.banner is not None:

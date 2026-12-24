@@ -217,6 +217,44 @@ def test_a_wrong_owner_or_unproven_address_or_changed_credit_or_digest_is_refuse
     )
 
 
+def test_a_series_band_or_item_proves_its_members_inherited_cover() -> None:
+    from app.curated.contracts.facts import Entry
+
+    cover = drawn_picture(
+        url="https://example.test/series.jpg",
+        kind="photograph",
+        credit="AniList",
+        label="Series cover",
+        content_hash=DIGEST,
+    )
+    episode = Entry(
+        entry_id="anilist:1:2",
+        series_id="anilist:1",
+        series="A Show",
+        episode=2,
+        picture=cover,
+    )
+    pool = {"i1": facts("i1", kind="video").model_copy(update={"entries": (episode,)})}
+    picture = Primitive(
+        type="picture",
+        x_px=0,
+        y_px=0,
+        w_px=100,
+        h_px=100,
+        role="picture",
+        src=cover.url,
+        alt="Series cover",
+        credit="AniList",
+        picture_digest=DIGEST,
+        picture_item_id="anilist:1",
+    )
+    assert source_picture_problem(picture, pool) is None
+    as_item = picture.model_copy(update={"picture_item_id": "i1"})
+    assert source_picture_problem(as_item, pool) is None
+    wrong = picture.model_copy(update={"picture_item_id": "anilist:2"})
+    assert _problem_code(source_picture_problem(wrong, pool)) == "picture.source.unproven"
+
+
 def test_plan_assembly_refuses_a_wrong_owner_picture() -> None:
     item = _item()
     other = _item("i2", url="https://example.test/other.jpg", credit="Other Co", digest="b" * 64)

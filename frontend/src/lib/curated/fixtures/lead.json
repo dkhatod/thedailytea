@@ -62,6 +62,8 @@
       "slack_px": 38,
       "primitives": [
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 107,
@@ -135,6 +137,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 219,
@@ -203,6 +207,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 249,
@@ -276,6 +282,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "picture",
           "x_px": 74,
           "y_px": 323,
@@ -373,6 +381,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 618,
@@ -466,6 +476,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 792,
@@ -564,6 +576,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 618,
@@ -637,6 +651,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 684,
@@ -766,6 +782,8 @@
       "slack_px": 13,
       "primitives": [
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "rule",
           "x_px": 74,
           "y_px": 107,
@@ -828,6 +846,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 119,
@@ -936,6 +956,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 361,
@@ -1004,6 +1026,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "rule",
           "x_px": 74,
           "y_px": 391,
@@ -1066,6 +1090,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 428,
@@ -1139,6 +1165,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 510,
@@ -1232,6 +1260,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 684,
@@ -1330,6 +1360,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 885,
@@ -1408,6 +1440,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 107,
@@ -1481,6 +1515,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 185,
@@ -1549,6 +1585,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 238,
@@ -1642,6 +1680,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 412,
@@ -1745,6 +1785,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "rule",
           "x_px": 414,
           "y_px": 640,
@@ -1807,6 +1849,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 652,
@@ -1900,6 +1944,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 816,
@@ -1968,6 +2014,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "rule",
           "x_px": 414,
           "y_px": 846,
@@ -2030,6 +2078,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 414,
           "y_px": 871,
@@ -2201,6 +2251,8 @@
       "slack_px": 348,
       "primitives": [
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 107,
@@ -2279,6 +2331,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 200,
@@ -2382,6 +2436,8 @@
           "stroke_tone": "ink"
         },
         {
+          "picture_digest": null,
+          "picture_placeholder": false,
           "type": "text",
           "x_px": 74,
           "y_px": 428,

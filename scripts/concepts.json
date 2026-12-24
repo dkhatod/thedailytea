@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1323,
-  "inline": 1736,
-  "total": 3059
+  "inline": 1737,
+  "total": 3060
  },
  "concepts": [
   {
@@ -1784,7 +1784,7 @@
    "symbol": "Entry",
    "area": "backend/curated",
    "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 38,
+   "consumers": 39,
    "lines": 26
   },
   {
