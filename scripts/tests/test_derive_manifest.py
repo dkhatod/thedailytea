@@ -144,7 +144,7 @@ def test_documented_generated_paths_are_owned() -> None:
 
 
 def test_section_conflict_stops_and_unlisted_generated_path_stops(tmp_path: Path) -> None:
-    import derived_conflict
+    import derived_conflict  # pyrefly: ignore[missing-import]
 
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "schema.md").write_text(

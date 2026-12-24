@@ -365,7 +365,7 @@ def test_section_hand_prose_preserved_when_base_generated_block_moves(tmp_path: 
     _run(root, "push", "-q", "origin", f"{BASE}:refs/heads/{BASE}")
     reviews = tmp_path / "reviews"
     review = _review(reviews, 1, head)
-    prs = [{"pr": 1, "head": head}]
+    prs: list[dict[str, object]] = [{"pr": 1, "head": head}]
     entries = [_entry(1, head, review)]
     receipt = tmp_path / "receipt.json"
     assert _materialize(root, origin, new_base, prs, entries, reviews, receipt, tmp_path) == 0
