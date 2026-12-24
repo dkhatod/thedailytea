@@ -122,9 +122,7 @@ def test_a_short_machine_defers_the_matte_and_leaves_it_owed(
     import app.services.picture_admission as admission
 
     monkeypatch.setattr(admission, "available_mb", lambda: 2_000.0)
-    monkeypatch.setattr(
-        matte, "attempt_of", lambda *_a, **_k: pytest.fail("must not run the model")
-    )
+    monkeypatch.setattr(matte, "attempt_of", lambda *_a, **_k: pytest.fail("no model"))
     url = "https://img.test/admission-lead.jpg"
     picture = _picture(url)
     passes = DecodePasses(owed_cutouts=True, matte=MatteBudget(max_per_row=4))
