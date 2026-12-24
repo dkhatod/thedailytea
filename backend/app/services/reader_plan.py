@@ -235,6 +235,32 @@ def etag_for(body: bytes) -> str:
     return '"' + hashlib.sha256(body).hexdigest() + '"'
 
 
+def plan_envelope_bytes(edition_id: str, frame_id: str, page_plan: bytes) -> bytes:
+    """Canonical `/plan` envelope around already-canonical `page_plan` bytes."""
+    try:
+        document = json.loads(page_plan)
+    except (ValueError, TypeError) as error:
+        raise ValueError("page_plan is not JSON") from error
+    if not isinstance(document, Mapping):
+        raise ValueError("page_plan is not a JSON object")
+    schema_version = str(document.get("schema_version", ""))
+    return (
+        b'{"edition_id":'
+        + _json_string_bytes(edition_id)
+        + b',"frame_id":'
+        + _json_string_bytes(frame_id)
+        + b',"page_plan":'
+        + page_plan
+        + b',"schema_version":'
+        + _json_string_bytes(schema_version)
+        + b"}"
+    )
+
+
+def _json_string_bytes(value: str) -> bytes:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
 def wire_body(plan: Mapping[str, Any], page_n: int | None = None) -> bytes:
     """The canonical JSON one slice of a stored plan answers with."""
     sliced = slice_plan(reader_plan(plan), page_n)
