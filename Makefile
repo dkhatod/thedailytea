@@ -756,6 +756,10 @@ test-env-stripped:
 		backend/tests/test_facts_brief.py \
 		backend/tests/test_facts_chrome_blocks.py \
 		backend/tests/test_facts_discussion.py
+	env -i PATH="$$PATH" HOME="$$HOME" uv run pytest -q -rs \
+		backend/tests/test_account.py \
+		backend/tests/test_connections_rules.py \
+		backend/tests/test_setup_no_docker.py
 
 # --- Bombadil trial: the source-settings card (docs/bombadil-trial-design.md) ---
 # Nightly only, never on a pull request: one surface, one invariant (a source's

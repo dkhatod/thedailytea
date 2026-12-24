@@ -88,6 +88,8 @@ python3 scripts/fetch_core_models.py  # picture models, verified by SHA-256
 make setup
 ```
 
+Without Docker, `make setup ARGS="--db cloud --database-url postgresql://... --test-db skip"` uses a remote app database and skips only the slow test suite.
+
 Start `make dev-api`, `make dev-web` and `make dev-worker` in separate terminals.
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Without the worker, source refreshes and first editions stay queued.
 

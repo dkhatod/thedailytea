@@ -11,6 +11,7 @@
   "backend/app/services/job_replay.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/reader_plan.py": "base sync a347dda95: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/worker_boot.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/tests/db_urls.py": "setup --test-db skip slice adds the unmarked-database-test collection guard in db_urls.py (189 lines, within the 700 ceiling)",
   "backend/tests/test_curated_editor.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "backend/tests/test_curated_facts.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "backend/tests/test_curated_furniture.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",

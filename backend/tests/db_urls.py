@@ -11,6 +11,7 @@ string with `render_as_string(hide_password=False)`; tests must use it instead o
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -131,6 +132,26 @@ def enforce_database_marker(item: object, report: Any) -> None:
         return
     report.outcome = "failed"
     report.longrepr = f"{getattr(item, 'nodeid', item)}: {MISSING_DATABASE_MARKER}"
+
+
+def unmarked_database_items(items: Iterable[object]) -> list[object]:
+    """Items whose fixture chain reaches `database` without the `slow` marker."""
+    return [item for item in items if "database" in fixture_closure(item) and not slow_marked(item)]
+
+
+def pytest_collection_modifyitems(items: list[object]) -> None:
+    """Fail collection on an unmarked database test even when a test database is configured.
+
+    CI always exports TEST_DATABASE_URL, so the runtime skip guard alone never sees a test
+    that fails only on the documented no-Docker setup path.
+    """
+    wrong = unmarked_database_items(items)
+    if wrong:
+        names = ", ".join(str(getattr(item, "nodeid", item)) for item in wrong)
+        raise pytest.UsageError(
+            f"{len(wrong)} test(s) reach the database fixture without the `slow` marker: "
+            f"{names}; mark them `slow` or remove the database dependency"
+        )
 
 
 @pytest.hookimpl(tryfirst=True)

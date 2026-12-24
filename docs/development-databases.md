@@ -16,7 +16,7 @@ The `slow` suite covers repositories, auth, sessions, migrations and the last-ad
 `backend/tests/db_urls.py` is the single owner of the test URL: it reads `TEST_DATABASE_URL` from the environment or `.env` only, never `DATABASE_URL` or an implicit localhost fallback, and renders it password-intact with `dsn(url)` (`render_as_string(hide_password=False)`). Never stringify a SQLAlchemy URL with `str(url)`: it masks the password as `***`, which trust-auth local Postgres accepts and SCRAM rejects; a static guard refuses that masked form in tests, scripts and harness tests.
 
 - `--test-db docker` (default with a local app database): creates, resets and migrates `<db>_test`.
-- `--test-db skip`: leaves `TEST_DATABASE_URL` unset; only `slow`-marked tests skip, and unmarked tests that reach the database fail honestly.
+- `--test-db skip`: an explicit choice. Setup removes `TEST_DATABASE_URL` from `.env` and its verification run, reports the skipped slow suite, and keeps the rest of the suite green; only `slow`-marked tests skip, and unmarked tests that reach the database fail honestly. Pure tests build `Settings` with a non-connecting URL (`DEAD_URL`), so they never ask for a test database.
 - `--test-db url --test-db-url postgresql://...`: migrates that database and never drops it.
 
 The last-admin tests assert a **global** count of enabled admins and skip when one exists. Point the suite at a database with an admin and that check silently disappears.
