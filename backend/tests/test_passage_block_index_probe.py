@@ -94,8 +94,6 @@ def test_the_chrome_heavy_probe_prints_stored_block_29_as_body_29() -> None:
     payload = _payload()
     facts, plan, paper = _paper(payload)
     assert facts.body[21].text == FINAL
-    assert facts.body[21].source_index == 29
-    assert facts.body[21].source_group(21) == "body:29"
     assert payload["body"][21]["text"] != FINAL
     assert payload["body"][29]["text"] == FINAL
     assert [feature.mode for feature in plan.features if feature.item_id == facts.item_id] == [
@@ -112,6 +110,8 @@ def test_the_chrome_heavy_probe_prints_stored_block_29_as_body_29() -> None:
     ]
     assert printed, "the story's last paragraph must print"
     assert [primitive.group_id for primitive in printed] == ["body:29"]
+    assert facts.body[21].source_index == 29
+    assert facts.body[21].source_group(21) == "body:29"
 
     stored = json.loads(paper.model_dump_json())
     assert "source_index" not in json.dumps(stored)
