@@ -350,9 +350,68 @@ def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
             "page_plan": absent,
         }
     )
+    escaped = {**plan, "schema_version": '1"4\\\n'}
+    assert reader_plan.plan_envelope_bytes(
+        edition_id, frame, reader_plan.json_bytes(escaped)
+    ) == reader_plan.json_bytes(
+        {
+            "edition_id": edition_id,
+            "frame_id": frame,
+            "schema_version": escaped["schema_version"],
+            "page_plan": escaped,
+        }
+    )
+    escaped_tail = {"pages": [], "schema_version": '1"4\\\n'}
+    assert reader_plan.plan_envelope_bytes(
+        edition_id, frame, reader_plan.json_bytes(escaped_tail)
+    ) == reader_plan.json_bytes(
+        {
+            "edition_id": edition_id,
+            "frame_id": frame,
+            "schema_version": escaped_tail["schema_version"],
+            "page_plan": escaped_tail,
+        }
+    )
     for bad in (b"not json", b"[]", b'"str"', b"null"):
         with pytest.raises(ValueError):
             reader_plan.plan_envelope_bytes(edition_id, frame, bad)
+
+
+def test_canonical_envelope_splice_reads_schema_version_without_parsing_the_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    edition_id = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+    frame = "phone"
+    plan = {
+        "edition_id": edition_id,
+        "frame_id": frame,
+        "native_face": None,
+        "page_count": 2,
+        "pages": [{"n": 1, "role": "body", "primitives": []}],
+        "palette": {"ink": "#000"},
+        "print_palette": None,
+        "reading_order": None,
+        "schema_version": "14",
+    }
+    page_plan = reader_plan.json_bytes(plan)
+    original = reader_plan.json.loads
+    calls: list[bytes] = []
+
+    def counting(value: bytes) -> Any:
+        calls.append(value)
+        return original(value)
+
+    monkeypatch.setattr(reader_plan.json, "loads", counting)
+    envelope = reader_plan.plan_envelope_bytes(edition_id, frame, page_plan)
+    assert envelope == reader_plan.json_bytes(
+        {
+            "edition_id": edition_id,
+            "frame_id": frame,
+            "schema_version": "14",
+            "page_plan": plan,
+        }
+    )
+    assert calls == []
 
 
 def test_the_plan_router_declares_no_duplicate_tag() -> None:
