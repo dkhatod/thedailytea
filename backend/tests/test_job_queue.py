@@ -400,9 +400,8 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
     await session.commit()
     await reap_stale_running(session, now=NOW + timedelta(minutes=20))
     await session.commit()
-    new_claims = await claim_batch(
-        session, worker=WORKER_A, now=NOW + timedelta(minutes=20), limit=1, per_user_limit=1
-    )
+    later = NOW + timedelta(minutes=30)
+    new_claims = await claim_batch(session, worker=WORKER_A, now=later, limit=1, per_user_limit=1)
     assert len(new_claims) == 1
     new_claim = new_claims[0]
     await session.commit()
@@ -414,7 +413,7 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
         worker=WORKER_A,
         user_id=user,
         attempt=old_claim.attempt,
-        now=NOW + timedelta(minutes=21),
+        now=later,
     )
     row = next(r for r in await _jobs(session, user) if r["id"] == job_id)
     assert not finished
@@ -427,7 +426,7 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
         worker=WORKER_A,
         user_id=user,
         attempt=new_claim.attempt,
-        now=NOW + timedelta(minutes=21),
+        now=later,
     )
     assert not await finish_job(
         session,
@@ -436,7 +435,7 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
         worker=WORKER_A,
         user_id=user,
         attempt=new_claim.attempt,
-        now=NOW + timedelta(minutes=21),
+        now=later,
     )
     row = next(r for r in await _jobs(session, user) if r["id"] == job_id)
     assert row["state"] == "succeeded"
