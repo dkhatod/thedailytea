@@ -18,9 +18,8 @@ from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.api.v1.picture_errors import CutoutNotFound, PictureNotFound
+from app.api.v1.picture_http import CutoutNotFound, PictureNotFound, bytes_response
 from app.core.auth.service import AuthenticatedUser
-from app.http_caching import bytes_response
 from app.services import cutouts, pictures
 from app.services.picture_cache import CUTOUT_CACHE_CONTROL, FORMAT, PICTURE_CACHE_CONTROL
 
