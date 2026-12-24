@@ -1,7 +1,7 @@
-"""`--write` dry run on the real tree: no recorded >= 50 row moves, and both name sets pinned.
+"""`--write` dry run on the real tree: no recorded >= 50 row moves, and all pins match.
 
-`scripts/size_pins.py` recomputes both hashes with the same `names_50`/`pin` functions this test
-uses, so a train merge re-pins them mechanically after a derived conflict.
+`scripts/size_pins.py` recomputes the three hashes with the same functions this test uses, so a
+train merge re-pins them mechanically after a derived conflict.
 """
 
 from __future__ import annotations
@@ -19,7 +19,8 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import size_pins  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "b0e2979993973eb2ada53e0a1b238c2751941e066948be7c247a150d94aabe4f"
+PINNED_ROWS_50 = "1b63db2f22e12cebe6ce2f0db81cf18834f76fa755b6625f31e7d23663a75148"
+PINNED_BUDGETS = "8821d4f9bd79c366fbe159becd17b1677e651be6c76ac15d111b240f77cc0590"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -39,6 +40,8 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"
     scratch.write_text(real.read_text(), encoding="utf-8")
+    real_reasons = SCRIPTS / "size_debt_reasons.json"
+    (tmp_path / "size_debt_reasons.json").write_text(real_reasons.read_text(), encoding="utf-8")
     monkeypatch.setattr(check_sizes, "BUDGETS", scratch)
 
     assert check_sizes.main(["--write"]) == 0
@@ -50,3 +53,4 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     assert changed == {}  # no recorded >= 50 row raised, dropped, or lowered
     assert size_pins.pin(size_pins.names_50(recorded)) == PINNED_ROWS_50
     assert size_pins.pin(size_pins.names_50(written)) == PINNED_WRITTEN_50
+    assert size_pins.table_pin(recorded) == PINNED_BUDGETS
