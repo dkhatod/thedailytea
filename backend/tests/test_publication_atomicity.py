@@ -24,11 +24,13 @@ from app.repositories.plan_wire import EditionPlanWireRepo
 from app.services import curated_compose
 from app.services.compose import ComposeService
 from app.services.compose_publication import PublicationLeaseLost, PublicationStale
-from app.services.jobs import COMPOSE, claim_next, enqueue
+from app.services.job_claims import claim_batch
+from app.services.jobs import COMPOSE, enqueue
 from app.services.worker_helpers import queue_ingest
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.db_server import db_url
+from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -376,8 +378,9 @@ async def test_lost_lease_refuses_publication_with_a_typed_reason(
             run_at=NOW,
             payload={"trigger": "manual"},
         )
-        claim = await claim_next(s, user_id=user, worker="w-old", now=NOW)
-        assert claim is not None
+        claims = await claim_batch(s, worker="w-old", now=NOW, limit=1, per_user_limit=1)
+        assert len(claims) == 1
+        claim = claims[0]
         await s.execute(
             text("UPDATE jobs SET locked_by = 'w-new', attempts = attempts + 1 WHERE id = :id"),
             {"id": job_id},
@@ -421,8 +424,9 @@ async def test_lost_worker_lease_cannot_publish_a_stale_edition(
             run_at=NOW,
             payload={"trigger": "manual"},
         )
-        claim = await claim_next(s, user_id=user, worker="w-old", now=NOW)
-        assert claim is not None
+        claims = await claim_batch(s, worker="w-old", now=NOW, limit=1, per_user_limit=1)
+        assert len(claims) == 1
+        claim = claims[0]
         await s.commit()
     original = curated_compose.compose_plans
     changed = False
