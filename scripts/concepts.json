@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1298,
-  "inline": 1699,
+  "shared": 1302,
+  "inline": 1695,
   "total": 2997
  },
  "concepts": [
@@ -1604,7 +1604,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 244,
+   "consumers": 245,
    "lines": 207
   },
   {
@@ -1624,7 +1624,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 235,
+   "consumers": 236,
    "lines": 9
   },
   {
@@ -1724,7 +1724,7 @@
    "symbol": "FlowError",
    "area": "backend/curated",
    "purpose": "The flow cannot compose this input: it says which, and refuses.",
-   "consumers": 47,
+   "consumers": 48,
    "lines": 2
   },
   {
@@ -1784,7 +1784,7 @@
    "symbol": "make_plan",
    "area": "backend/curated",
    "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 165
   },
   {
@@ -2108,6 +2108,16 @@
    "lines": 29
   },
   {
+   "name": "Edition",
+   "kind": "class",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "Edition",
+   "area": "backend/curated",
+   "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
+   "consumers": 13,
+   "lines": 28
+  },
+  {
    "name": "FitCode",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -2168,16 +2178,6 @@
    "lines": 50
   },
   {
-   "name": "Edition",
-   "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "Edition",
-   "area": "backend/curated",
-   "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
-   "consumers": 12,
-   "lines": 28
-  },
-  {
    "name": "When",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2228,6 +2228,16 @@
    "lines": 88
   },
   {
+   "name": "Placement",
+   "kind": "class",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "Placement",
+   "area": "backend/curated",
+   "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
+   "consumers": 11,
+   "lines": 15
+  },
+  {
    "name": "RundownGroup",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2268,14 +2278,14 @@
    "lines": 40
   },
   {
-   "name": "Placement",
+   "name": "Refusal",
    "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "Placement",
+   "path": "backend/app/curated/errors.py",
+   "symbol": "Refusal",
    "area": "backend/curated",
-   "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
+   "purpose": "The engine refuses this input.",
    "consumers": 10,
-   "lines": 15
+   "lines": 2
   },
   {
    "name": "ShapeGeometry",
@@ -2376,16 +2386,6 @@
    "purpose": "A primitive's address in the plan, used to state the document order.",
    "consumers": 9,
    "lines": 5
-  },
-  {
-   "name": "Refusal",
-   "kind": "class",
-   "path": "backend/app/curated/errors.py",
-   "symbol": "Refusal",
-   "area": "backend/curated",
-   "purpose": "The engine refuses this input.",
-   "consumers": 9,
-   "lines": 2
   },
   {
    "name": "has_still",
@@ -2586,6 +2586,16 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "EditError",
+   "kind": "class",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "EditError",
+   "area": "backend/curated",
+   "purpose": "This pool cannot make the edition the reader asked for: it says which and refuses.",
+   "consumers": 7,
+   "lines": 2
   },
   {
    "name": "PictureCropRules",
@@ -2818,16 +2828,6 @@
    "lines": 88
   },
   {
-   "name": "EditError",
-   "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "EditError",
-   "area": "backend/curated",
-   "purpose": "This pool cannot make the edition the reader asked for: it says which and refuses.",
-   "consumers": 6,
-   "lines": 2
-  },
-  {
    "name": "Exhibit",
    "kind": "class",
    "path": "backend/app/curated/flow/exhibit.py",
@@ -2988,6 +2988,16 @@
    "lines": 20
   },
   {
+   "name": "minutes",
+   "kind": "function",
+   "path": "backend/app/curated/editor/modes.py",
+   "symbol": "minutes",
+   "area": "backend/curated",
+   "purpose": "The item's stated or counted length, or zero when it has none.",
+   "consumers": 6,
+   "lines": 3
+  },
+  {
    "name": "rhythm",
    "kind": "function",
    "path": "backend/app/curated/critic/rhythm.py",
@@ -3138,6 +3148,16 @@
    "lines": 6
   },
   {
+   "name": "ExhibitPlateTooTall",
+   "kind": "class",
+   "path": "backend/app/curated/flow/placement_errors.py",
+   "symbol": "ExhibitPlateTooTall",
+   "area": "backend/curated",
+   "purpose": "A keyed exhibit cannot fit together on a fresh page.",
+   "consumers": 5,
+   "lines": 4
+  },
+  {
    "name": "Favourites",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3266,6 +3286,16 @@
    "purpose": "The one verdict, from recorded facts: a style row, a form, then the picture.",
    "consumers": 5,
    "lines": 19
+  },
+  {
+   "name": "eligible_leads",
+   "kind": "function",
+   "path": "backend/app/curated/editor/lead.py",
+   "symbol": "eligible_leads",
+   "area": "backend/curated",
+   "purpose": "Every placement the lead cascade would consider, heaviest first.",
+   "consumers": 5,
+   "lines": 67
   },
   {
    "name": "format_minutes",
@@ -3558,16 +3588,6 @@
    "lines": 38
   },
   {
-   "name": "ExhibitPlateTooTall",
-   "kind": "class",
-   "path": "backend/app/curated/flow/placement_errors.py",
-   "symbol": "ExhibitPlateTooTall",
-   "area": "backend/curated",
-   "purpose": "A keyed exhibit cannot fit together on a fresh page.",
-   "consumers": 4,
-   "lines": 4
-  },
-  {
    "name": "FormIds",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -3656,6 +3676,16 @@
    "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "PlanVariant",
+   "kind": "class",
+   "path": "backend/app/curated/editor/edition_plan.py",
+   "symbol": "PlanVariant",
+   "area": "backend/curated",
+   "purpose": "One whole paper the judge may choose, with the decision that made it.",
+   "consumers": 4,
+   "lines": 12
   },
   {
    "name": "PullQuote",
@@ -3954,16 +3984,6 @@
    "symbol": "mapping",
    "area": "backend/curated",
    "purpose": "A JSON object as a mapping, or an empty one.",
-   "consumers": 4,
-   "lines": 3
-  },
-  {
-   "name": "minutes",
-   "kind": "function",
-   "path": "backend/app/curated/editor/modes.py",
-   "symbol": "minutes",
-   "area": "backend/curated",
-   "purpose": "The item's stated or counted length, or zero when it has none.",
    "consumers": 4,
    "lines": 3
   },
@@ -4398,6 +4418,16 @@
    "lines": 14
   },
   {
+   "name": "PageUnsettable",
+   "kind": "class",
+   "path": "backend/app/curated/flow/placement_errors.py",
+   "symbol": "PageUnsettable",
+   "area": "backend/curated",
+   "purpose": "A page carries one block taller than itself: words no rung and no fit can print.",
+   "consumers": 3,
+   "lines": 4
+  },
+  {
    "name": "PictureAffordance",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -4436,16 +4466,6 @@
    "purpose": "The incumbent and every alternate form and lead of one edition.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "PlanVariant",
-   "kind": "class",
-   "path": "backend/app/curated/editor/edition_plan.py",
-   "symbol": "PlanVariant",
-   "area": "backend/curated",
-   "purpose": "One whole paper the judge may choose, with the decision that made it.",
-   "consumers": 3,
-   "lines": 12
   },
   {
    "name": "ReleaseRules",
@@ -4696,6 +4716,16 @@
    "purpose": "One band line from the typed batch, with the style's own words.",
    "consumers": 3,
    "lines": 33
+  },
+  {
+   "name": "_placements",
+   "kind": "function",
+   "path": "backend/app/curated/editor/edition_plan.py",
+   "symbol": "_placements",
+   "area": "backend/curated",
+   "purpose": "The printed features back in the selector's shape, for the lead emitter.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "_pool",
@@ -4956,16 +4986,6 @@
    "purpose": "Return structured, content-free findings for defects visible in *plan*.",
    "consumers": 3,
    "lines": 425
-  },
-  {
-   "name": "eligible_leads",
-   "kind": "function",
-   "path": "backend/app/curated/editor/lead.py",
-   "symbol": "eligible_leads",
-   "area": "backend/curated",
-   "purpose": "Every placement the lead cascade would consider, heaviest first.",
-   "consumers": 3,
-   "lines": 67
   },
   {
    "name": "entries_for",
@@ -5838,6 +5858,16 @@
    "lines": 16
   },
   {
+   "name": "LeadChoice",
+   "kind": "class",
+   "path": "backend/app/curated/editor/lead.py",
+   "symbol": "LeadChoice",
+   "area": "backend/curated",
+   "purpose": "One placement the cover may lead with, and the typed reason it qualifies.",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "Line",
    "kind": "class",
    "path": "backend/app/curated/typeset/lines.py",
@@ -6208,6 +6238,16 @@
    "lines": 10
   },
   {
+   "name": "_lead_reason",
+   "kind": "function",
+   "path": "backend/app/curated/editor/edition_plan.py",
+   "symbol": "_lead_reason",
+   "area": "backend/curated",
+   "purpose": "The reason a plan's lead was eligible, even on a variant built for a form.",
+   "consumers": 2,
+   "lines": 21
+  },
+  {
    "name": "_list_removal",
    "kind": "function",
    "path": "backend/app/curated/facts/body.py",
@@ -6286,16 +6326,6 @@
    "purpose": "Every item id the plan accounts for.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "_placements",
-   "kind": "function",
-   "path": "backend/app/curated/editor/edition_plan.py",
-   "symbol": "_placements",
-   "area": "backend/curated",
-   "purpose": "The printed features back in the selector's shape, for the lead emitter.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "_real_pool",
@@ -9584,7 +9614,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 40,
+   "consumers": 42,
    "lines": 82
   },
   {
@@ -9648,6 +9678,16 @@
    "lines": 9
   },
   {
+   "name": "jcs_bytes",
+   "kind": "function",
+   "path": "backend/app/services/jcs.py",
+   "symbol": "jcs_bytes",
+   "area": "backend/services",
+   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
+   "consumers": 9,
+   "lines": 5
+  },
+  {
    "name": "resolve_now",
    "kind": "function",
    "path": "backend/app/services/clock.py",
@@ -9686,6 +9726,16 @@
    "purpose": "Ingest every enabled, unmuted source linked to the paper.",
    "consumers": 7,
    "lines": 45
+  },
+  {
+   "name": "CuratedFailure",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedFailure",
+   "area": "backend/services",
+   "purpose": "The curated engine will not print this paper, and the job must say why.",
+   "consumers": 6,
+   "lines": 24
   },
   {
    "name": "CutoutStore",
@@ -9766,16 +9816,6 @@
    "purpose": "Claim up to `limit` due jobs fairly across users, bounding each user's in-flight set.",
    "consumers": 5,
    "lines": 89
-  },
-  {
-   "name": "jcs_bytes",
-   "kind": "function",
-   "path": "backend/app/services/jcs.py",
-   "symbol": "jcs_bytes",
-   "area": "backend/services",
-   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
-   "consumers": 5,
-   "lines": 5
   },
   {
    "name": "provenance",
@@ -9998,14 +10038,24 @@
    "lines": 2
   },
   {
-   "name": "CuratedFailure",
+   "name": "wire_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "wire_artifacts",
+   "area": "backend/services",
+   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
+   "consumers": 4,
+   "lines": 13
+  },
+  {
+   "name": "CuratedPlans",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedFailure",
+   "symbol": "CuratedPlans",
    "area": "backend/services",
-   "purpose": "The curated engine will not print this paper, and the job must say why.",
+   "purpose": "One edition's curated plans: the editorial plan, one page plan per frame, the judge.",
    "consumers": 3,
-   "lines": 24
+   "lines": 20
   },
   {
    "name": "CuratedQuestionRefused",
@@ -10308,16 +10358,6 @@
    "lines": 43
   },
   {
-   "name": "wire_artifacts",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "wire_artifacts",
-   "area": "backend/services",
-   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
-   "consumers": 3,
-   "lines": 13
-  },
-  {
    "name": "write_edition",
    "kind": "function",
    "path": "backend/app/services/edition_publish.py",
@@ -10346,16 +10386,6 @@
    "purpose": "The curated run for one paper.",
    "consumers": 2,
    "lines": 193
-  },
-  {
-   "name": "CuratedPlans",
-   "kind": "class",
-   "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedPlans",
-   "area": "backend/services",
-   "purpose": "One edition's curated plans: the editorial plan, one page plan per frame, the judge.",
-   "consumers": 2,
-   "lines": 20
   },
   {
    "name": "CuratedRun",
@@ -10436,6 +10466,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "PlanWire",
+   "kind": "class",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "PlanWire",
+   "area": "backend/services",
+   "purpose": "One slice's precompressed bytes and their strong ETag.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "Provenance",
