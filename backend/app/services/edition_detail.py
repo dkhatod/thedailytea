@@ -63,6 +63,5 @@ async def read_edition_detail(
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
         owed_pictures=owed_from_pictures([*plan_pictures, *entry_pictures]),
-        read_generation=edition["read_generation"],
         paper_generation=edition["paper_generation"],
     )
