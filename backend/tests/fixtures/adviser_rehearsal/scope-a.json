@@ -1,0 +1,131 @@
+{
+  "fixture": "scope-a",
+  "digest_rule": "sha256(JCS(scope_document)); JCS owner backend/app/services/jcs.py::jcs_bytes; sha256 prefix",
+  "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+  "scope_document": {
+    "contract": "adviser-rehearsal-scope/1",
+    "decision_kind": "lead",
+    "captured_inputs": {
+      "paper_scope": "fixture-paper-a",
+      "local_date": "2026-12-24",
+      "facts_schema": "14",
+      "style_revision": "magazine@fixture-1",
+      "capture_ref": "fixture-captured-a"
+    },
+    "policy": {
+      "id": "magazine.lead_order",
+      "version": "1",
+      "order_limit": 4,
+      "baseline_rule": "eligible_leads_key_-weight_item_id_asc",
+      "proposal_effect": "accepted_first_option_sets_lead_override_only",
+      "order_suffix_role": "validated_shortlist_evidence_only_never_realized_in_paper",
+      "fallback": "baseline_order_on_absent_abstain_refusal_or_unfit",
+      "fallback_uses_order_suffix": false,
+      "owner": "deterministic_strategy"
+    },
+    "menu": [
+      {
+        "option_id": "opt-01",
+        "baseline_rank": 1,
+        "features": {
+          "weight": 92,
+          "minutes": 6,
+          "mode": "full",
+          "kind": "article",
+          "desk": "news",
+          "rule": "reading_or_marked"
+        }
+      },
+      {
+        "option_id": "opt-02",
+        "baseline_rank": 2,
+        "features": {
+          "weight": 86,
+          "minutes": 9,
+          "mode": "full",
+          "kind": "article",
+          "desk": "science",
+          "rule": "reading_or_marked"
+        }
+      },
+      {
+        "option_id": "opt-03",
+        "baseline_rank": 3,
+        "features": {
+          "weight": 86,
+          "minutes": 4,
+          "mode": "preview",
+          "kind": "article",
+          "desk": "science",
+          "rule": "reading_or_marked"
+        }
+      },
+      {
+        "option_id": "opt-04",
+        "baseline_rank": 4,
+        "features": {
+          "weight": 81,
+          "minutes": 7,
+          "mode": "full",
+          "kind": "article",
+          "desk": "culture",
+          "rule": "reading_or_marked"
+        }
+      },
+      {
+        "option_id": "opt-05",
+        "baseline_rank": 5,
+        "features": {
+          "weight": 77,
+          "minutes": 3,
+          "mode": "preview",
+          "kind": "video",
+          "desk": "watch",
+          "rule": "reading_or_marked"
+        }
+      },
+      {
+        "option_id": "opt-06",
+        "baseline_rank": 6,
+        "features": {
+          "weight": 74,
+          "minutes": 0,
+          "mode": "notice",
+          "kind": "video",
+          "desk": "watch",
+          "rule": "reading_or_marked"
+        }
+      }
+    ],
+    "features_schema": {
+      "version": "lead.v1",
+      "allowed_keys": [
+        "weight",
+        "minutes",
+        "mode",
+        "kind",
+        "desk",
+        "rule"
+      ],
+      "excluded": [
+        "pictures",
+        "art_capacity",
+        "crops",
+        "subjects",
+        "titles",
+        "decks",
+        "body",
+        "quotes",
+        "captions",
+        "urls",
+        "creator_names",
+        "outlet_names",
+        "source_names",
+        "history_item_ids",
+        "user_ids",
+        "account_ids",
+        "free_text"
+      ]
+    }
+  }
+}

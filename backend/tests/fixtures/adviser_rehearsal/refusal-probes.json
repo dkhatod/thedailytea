@@ -1,0 +1,687 @@
+{
+  "fixture": "refusal-probes",
+  "contract": "adviser-rehearsal-fixture/1",
+  "scope_ref": "evidence/adviser-rehearsal-spec-1/scope-a.json",
+  "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+  "base_proposal": "fixture-recorded-alternative.json proposal; each probe applies at most one patch unless noted",
+  "patch_semantics": "RFC 7386 JSON Merge Patch applied to a deep copy of the base proposal: object members merge recursively, null deletes the key, arrays/scalars replace the target; no patch means the base proposal unchanged",
+  "validator_spec": "evidence/adviser-rehearsal-spec-1/validator-spec.md",
+  "validator_helper": "evidence/adviser-rehearsal-spec-1/validate_fixtures.py",
+  "host_state_default": {
+    "slot": "open",
+    "menu": "six_options",
+    "fit": "accepts_opt_03"
+  },
+  "validation_order": [
+    "malformed",
+    "unknown_decision",
+    "stale_scope",
+    "late",
+    "excess_options",
+    "duplicate_option",
+    "illegal_option",
+    "unknown_reason_code",
+    "fabricated_feature"
+  ],
+  "probes": [
+    {
+      "id": "malformed_unknown_field",
+      "patch": {
+        "provenance": {
+          "strategy_id": "self-supplied"
+        }
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_wrong_type",
+      "patch": {
+        "order": "opt-03"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_missing_digest",
+      "patch": {
+        "scoped_input_digest": null
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_empty_order",
+      "patch": {
+        "order": [],
+        "rationale": null
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_proposal_version",
+      "patch": {
+        "proposal_version": "2"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_invalid_abstain_enum",
+      "patch": {
+        "order": null,
+        "rationale": null,
+        "abstain": "maybe"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_both_order_and_abstain",
+      "patch": {
+        "abstain": "no_preference"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_abstain_with_rationale",
+      "patch": {
+        "order": null,
+        "abstain": "no_preference"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_rationale_option_not_in_order",
+      "patch": {
+        "order": [
+          "opt-03"
+        ],
+        "rationale": [
+          {
+            "option_id": "opt-01",
+            "code": "editor.advice_weight",
+            "feature_refs": [
+              "weight"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_rationale_over_length",
+      "patch": {
+        "order": [
+          "opt-03"
+        ],
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes"
+            ]
+          },
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_rationale_duplicate_entry",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes"
+            ]
+          },
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_weight",
+            "feature_refs": [
+              "weight"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_rationale_unknown_key",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes"
+            ],
+            "text": "free prose"
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_rationale_refs_empty",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": []
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_rationale_refs_too_many",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes",
+              "minutes",
+              "minutes"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "malformed_payload_too_large",
+      "patch": {
+        "scoped_input_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_malformed",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_malformed",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "unknown_decision_kind",
+      "patch": {
+        "decision_kind": "desk"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_unknown_decision",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_unknown_decision",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "stale_input_digest",
+      "patch": {
+        "scoped_input_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_stale_scope",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_stale_scope",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "stale_policy_version",
+      "patch": {
+        "policy_version": "2"
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_stale_scope",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_stale_scope",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "late_after_seal",
+      "host_state": {
+        "slot": "sealed_absent",
+        "menu": "six_options",
+        "fit": "accepts_opt_03"
+      },
+      "expected": {
+        "record_status": "absent",
+        "record_reason_code": "editor.advice_absent",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_absent",
+        "late_event": "late_refused_ignored",
+        "late_event_reason_code": "editor.advice_refused_late",
+        "sealed_record_unchanged": true,
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "late_second_proposal_different_payload",
+      "patch": {
+        "order": [
+          "opt-01"
+        ],
+        "rationale": [
+          {
+            "option_id": "opt-01",
+            "code": "editor.advice_weight",
+            "feature_refs": [
+              "weight"
+            ]
+          }
+        ]
+      },
+      "host_state": {
+        "slot": "sealed_base_accepted",
+        "menu": "six_options",
+        "fit": "accepts_opt_03"
+      },
+      "expected": {
+        "record_status": "accepted",
+        "record_reason_code": "editor.advice_accepted",
+        "sealed_order": [
+          "opt-03",
+          "opt-01"
+        ],
+        "outcome": "compiled_as_advised",
+        "outcome_reason_code": "editor.advice_accepted",
+        "late_event": "late_refused_ignored",
+        "late_event_reason_code": "editor.advice_refused_late",
+        "sealed_record_unchanged": true,
+        "late_proposal_digest_differs_from_sealed": true,
+        "baseline": false,
+        "realized_lead": "opt-03"
+      }
+    },
+    {
+      "id": "excess_options",
+      "patch": {
+        "order": [
+          "opt-01",
+          "opt-02",
+          "opt-03",
+          "opt-04",
+          "opt-05"
+        ],
+        "rationale": null
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_excess_options",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_excess_options",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "duplicate_option",
+      "patch": {
+        "order": [
+          "opt-03",
+          "opt-03"
+        ],
+        "rationale": null
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_duplicate_option",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_duplicate_option",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "illegal_option",
+      "patch": {
+        "order": [
+          "opt-99"
+        ],
+        "rationale": null
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_illegal_option",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_illegal_option",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "whole_proposal_rejected_not_subset",
+      "patch": {
+        "order": [
+          "opt-03",
+          "opt-99"
+        ],
+        "rationale": null
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_illegal_option",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_illegal_option",
+        "baseline": true,
+        "realized_lead": "opt-01",
+        "note": "opt-03 must not be used as a surviving subset; record carries proposal_digest null and no accepted_order"
+      }
+    },
+    {
+      "id": "unknown_reason_code",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.better_story",
+            "feature_refs": [
+              "minutes"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_unknown_code",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_unknown_code",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "fabricated_feature_ref",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "opt-03.title"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_fabricated_feature",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_fabricated_feature",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "feature_not_allowed_for_code",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "weight"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_fabricated_feature",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_fabricated_feature",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "fabricated_feature_excluded_art_capacity",
+      "patch": {
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_weight",
+            "feature_refs": [
+              "art_capacity"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "record_status": "refused",
+        "record_reason_code": "editor.advice_refused_fabricated_feature",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_refused_fabricated_feature",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "abstain_no_preference",
+      "patch": {
+        "order": null,
+        "rationale": null,
+        "abstain": "no_preference"
+      },
+      "expected": {
+        "record_status": "abstained",
+        "record_reason_code": "editor.advice_abstained",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_abstained",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "abstain_menu_inadequate",
+      "patch": {
+        "order": null,
+        "rationale": null,
+        "abstain": "menu_inadequate"
+      },
+      "expected": {
+        "record_status": "abstained",
+        "record_reason_code": "editor.advice_abstained",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_abstained",
+        "baseline": true,
+        "realized_lead": "opt-01"
+      }
+    },
+    {
+      "id": "accepted_one_option_fit",
+      "patch": {
+        "order": [
+          "opt-03"
+        ],
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes"
+            ]
+          }
+        ]
+      },
+      "host_state": {
+        "slot": "open",
+        "menu": "six_options",
+        "fit": "accepts_opt_03"
+      },
+      "expected": {
+        "record_status": "accepted",
+        "record_reason_code": "editor.advice_accepted",
+        "outcome": "compiled_as_advised",
+        "outcome_reason_code": "editor.advice_accepted",
+        "baseline": false,
+        "realized_lead": "opt-03",
+        "order_suffix_check": "same frozen scope with fixture B order ['opt-03','opt-01'] and identical fit: paper/wire/ETag/reasons identical, sealed record/proposal_digest/order differ"
+      }
+    },
+    {
+      "id": "accepted_but_unfit_fallback",
+      "patch": {
+        "order": [
+          "opt-03"
+        ],
+        "rationale": [
+          {
+            "option_id": "opt-03",
+            "code": "editor.advice_minutes",
+            "feature_refs": [
+              "minutes"
+            ]
+          }
+        ]
+      },
+      "host_state": {
+        "slot": "open",
+        "menu": "six_options",
+        "fit": "refuses_opt_03"
+      },
+      "expected": {
+        "record_status": "accepted",
+        "record_reason_code": "editor.advice_accepted",
+        "outcome": "fallback_baseline",
+        "outcome_reason_code": "editor.advice_fallback_baseline",
+        "baseline": true,
+        "realized_lead": "opt-01",
+        "fallback_note": "sealed record stays accepted immutable; one bounded fallback tries only exact baseline; fallback never tries opt-01 as an order suffix"
+      }
+    },
+    {
+      "id": "no_menu_rundown_only_day",
+      "host_state": {
+        "slot": "open",
+        "menu": "empty",
+        "fit": "accepts_opt_03"
+      },
+      "expected": {
+        "record_status": "absent",
+        "record_reason_code": "editor.advice_absent",
+        "outcome": "baseline",
+        "outcome_reason_code": "editor.advice_absent",
+        "baseline": true,
+        "realized_lead": null,
+        "why": "no_menu"
+      }
+    }
+  ],
+  "baseline_invariant": "every refused, abstained, absent or unfit probe compiles to bytes identical to the no-advice baseline (canonical PagePlan JCS bytes, wire bytes, ETag); only accepted+fit compiles differ, and only through the declared lead_override knob"
+}

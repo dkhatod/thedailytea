@@ -1,0 +1,84 @@
+{
+  "fixture": "recorded-alternative-ordering",
+  "contract": "adviser-rehearsal-fixture/1",
+  "scope_ref": "evidence/adviser-rehearsal-spec-1/scope-a.json",
+  "decision_kind": "lead",
+  "policy_version": "1",
+  "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+  "proposal": {
+    "proposal_version": "1",
+    "decision_kind": "lead",
+    "policy_version": "1",
+    "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+    "order": [
+      "opt-03",
+      "opt-01"
+    ],
+    "rationale": [
+      {
+        "option_id": "opt-03",
+        "code": "editor.advice_minutes",
+        "feature_refs": [
+          "minutes"
+        ]
+      },
+      {
+        "option_id": "opt-01",
+        "code": "editor.advice_weight",
+        "feature_refs": [
+          "weight"
+        ]
+      }
+    ]
+  },
+  "proposal_digest": "sha256:70b3b8800ac52ca1ff5d2a808a61d6d6b0671b8124f3328315bb235aa5c95b98",
+  "recorded_advice": {
+    "record_version": "advice-record/1",
+    "status": "accepted",
+    "decision_kind": "lead",
+    "policy_version": "1",
+    "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+    "proposal_digest": "sha256:70b3b8800ac52ca1ff5d2a808a61d6d6b0671b8124f3328315bb235aa5c95b98",
+    "accepted_order": [
+      "opt-03",
+      "opt-01"
+    ],
+    "provenance": {
+      "strategy_id": "fixture-recorded-order",
+      "strategy_version": "1",
+      "contract_version": "proposal/1",
+      "budget": 1,
+      "captured_by": "host-sidecar-fixture"
+    },
+    "reason": {
+      "kind": "editor",
+      "code": "editor.advice_accepted",
+      "params": {
+        "decision_kind": "lead",
+        "knob": "lead_order",
+        "option": "opt-03",
+        "policy": "magazine.lead_order",
+        "policy_version": "1",
+        "scope_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+        "proposal_digest": "sha256:70b3b8800ac52ca1ff5d2a808a61d6d6b0671b8124f3328315bb235aa5c95b98"
+      }
+    }
+  },
+  "expected": {
+    "validation": "accepted",
+    "sealed_record_status": "accepted",
+    "accepted_order_present": true,
+    "realized_lead": "opt-03",
+    "shortlist_evidence": [
+      "opt-03",
+      "opt-01"
+    ],
+    "realized_effect": "only accepted_order[0] sets lead_override; remaining accepted_order entries are validated shortlist evidence bound in the sealed record and proposal digest and never change plan/wire/ETag/reasons; fallback uses the exact baseline order and never tries the suffix",
+    "order_suffix_check": "same frozen scope with order ['opt-03'] vs ['opt-03','opt-01']: when fit accepts, canonical PagePlan/wire/ETag/reasons are identical; only the sealed record/proposal_digest/order differ; opt-01 is meaningful as validated rationale and shortlist evidence, not as a realized paper ordering",
+    "if_fit": "host builds one advised plan via make_plan(lead_override=placement), wraps it as the single incumbent PlanVariant(plan=advised_plan, axis='incumbent', reason=lead_choice.reason, lead_reason=lead_choice.reason) and calls compose_plans(editorial=advised_plan, variants=(incumbent_variant,)); walked keeps variant_reasons -> existing editor.lead_eligible for opt-03, route reasons and layout.cover_admissible; plan_variant axes emit no second lead/form trial; arrangement.chosen.variant=0; critic/placement/eligibility/refusal invariants hold; outcome evidence event compile outcome compiled_as_advised code editor.advice_accepted",
+    "if_unfit": "one bounded fallback to the exact baseline branch; sealed AdviceRecord stays accepted and immutable; separate append-only outcome evidence event compile outcome fallback_baseline with reason editor.advice_fallback_baseline {option:'opt-03', baseline_option:'opt-01', cause:'<host refusal code>'}; paper bytes equal fixture-baseline; fallback never tries opt-01",
+    "visible_change": "when fit, realized lead opt-03 and canonical PagePlan/wire bytes differ from baseline only through the declared lead_order knob; suffix opt-01 does not alter paper/wire/ETag/reasons; eligibility, fit, reasons and critic invariants hold",
+    "replay": "recompose from identical captured inputs plus the immutable sealed record with the adviser removed: canonical PagePlan bytes, wire bytes, ETag and compile outcome evidence identical to the first advised compile",
+    "reasons_bound": "sealed record binds accepted option opt-03, shortlist opt-03/opt-01, knob lead_order, policy version and digests; outcome evidence binds record_digest + proposal_digest; recipient plan keeps its own computed editor/layout reasons; no advice field in PagePlan/manifest/wire"
+  }
+}

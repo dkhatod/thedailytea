@@ -1,0 +1,54 @@
+{
+  "fixture": "baseline-rule",
+  "contract": "adviser-rehearsal-fixture/1",
+  "scope_ref": "evidence/adviser-rehearsal-spec-1/scope-a.json",
+  "decision_kind": "lead",
+  "policy_version": "1",
+  "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+  "recorded_advice": {
+    "record_version": "advice-record/1",
+    "status": "absent",
+    "decision_kind": "lead",
+    "policy_version": "1",
+    "scoped_input_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+    "proposal_digest": null,
+    "provenance": {
+      "strategy_id": "none",
+      "strategy_version": "0",
+      "contract_version": "proposal/1",
+      "budget": 0,
+      "captured_by": "host-sidecar-fixture"
+    },
+    "reason": {
+      "kind": "editor",
+      "code": "editor.advice_absent",
+      "params": {
+        "decision_kind": "lead",
+        "policy": "magazine.lead_order",
+        "policy_version": "1",
+        "scope_digest": "sha256:22b584a5199284737757fa30830df0667a0a2db720ec2a4452866987cbfbe0fd",
+        "why": "no_proposal"
+      }
+    }
+  },
+  "expected": {
+    "validation": "absent",
+    "sealed_record_status": "absent",
+    "accepted_order_present": false,
+    "realized_lead": "opt-01",
+    "baseline_menu_order": [
+      "opt-01",
+      "opt-02",
+      "opt-03",
+      "opt-04",
+      "opt-05",
+      "opt-06"
+    ],
+    "compile_outcome": "baseline",
+    "outcome_evidence_contract": "advice-outcome/1",
+    "tie_evidence": "opt-02 and opt-03 both weigh 86; baseline order is settled by the host item id, not by any adviser feature",
+    "paper": "exact baseline branch: existing make_plan_set + compose_plans unchanged; canonical PagePlan bytes, reader wire bytes and ETag equal the no-adviser compile",
+    "record_effect": "explicit absence lives in an immutable pre-compile sidecar record and a separate append-only compile outcome entry; no field enters PagePlan, manifest v1 or reader wire",
+    "advice_layer": "absent; adviser not invoked"
+  }
+}
