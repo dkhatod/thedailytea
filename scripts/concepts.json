@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1317,
-  "inline": 1709,
-  "total": 3026
+  "shared": 1318,
+  "inline": 1732,
+  "total": 3050
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 53,
+   "consumers": 52,
    "lines": 177
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 22,
+   "consumers": 21,
    "lines": 82
   },
   {
@@ -1648,6 +1648,16 @@
    "lines": 207
   },
   {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 239,
+   "lines": 9
+  },
+  {
    "name": "Style",
    "kind": "class",
    "path": "backend/app/curated/contracts/style.py",
@@ -1656,16 +1666,6 @@
    "purpose": "The top-level model of the style contract.",
    "consumers": 238,
    "lines": 290
-  },
-  {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 238,
-   "lines": 9
   },
   {
    "name": "Reason",
@@ -2055,7 +2055,7 @@
    "area": "backend/curated",
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
-   "lines": 180
+   "lines": 187
   },
   {
    "name": "FormPredicate",
@@ -2608,6 +2608,16 @@
    "lines": 11
   },
   {
+   "name": "BodyBlock",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "BodyBlock",
+   "area": "backend/curated",
+   "purpose": "One block of a source's body, in the source's order.",
+   "consumers": 7,
+   "lines": 102
+  },
+  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/curated/flow/choices.py",
@@ -2848,16 +2858,6 @@
    "lines": 101
   },
   {
-   "name": "BodyBlock",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "BodyBlock",
-   "area": "backend/curated",
-   "purpose": "One block of a source's body, in the source's order.",
-   "consumers": 6,
-   "lines": 88
-  },
-  {
    "name": "EditError",
    "kind": "class",
    "path": "backend/app/curated/editor/types.py",
@@ -2925,7 +2925,7 @@
    "area": "backend/curated",
    "purpose": "The ids the paper will print, from real emitted material, never intent.",
    "consumers": 6,
-   "lines": 39
+   "lines": 42
   },
   {
    "name": "RoomSpec",
@@ -5610,12 +5610,12 @@
   {
    "name": "without_edge_dividers",
    "kind": "function",
-   "path": "backend/app/curated/contracts/blocks.py",
+   "path": "backend/app/curated/contracts/body_edges.py",
    "symbol": "without_edge_dividers",
    "area": "backend/curated",
    "purpose": "One author break per run, and none where a body starts or ends.",
    "consumers": 3,
-   "lines": 30
+   "lines": 21
   },
   {
    "name": "without_furniture",
@@ -6575,7 +6575,7 @@
    "area": "backend/curated",
    "purpose": "The facts of one stored item version, or `FactsError` if they cannot be stated.",
    "consumers": 2,
-   "lines": 178
+   "lines": 182
   },
   {
    "name": "build_real_bundles",
@@ -9124,7 +9124,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 24,
+   "consumers": 25,
    "lines": 14
   },
   {
@@ -9145,7 +9145,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 14,
-   "lines": 432
+   "lines": 456
   },
   {
    "name": "rowcount",
@@ -9156,6 +9156,16 @@
    "purpose": "Rows affected by a DML statement.",
    "consumers": 13,
    "lines": 10
+  },
+  {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 12,
+   "lines": 105
   },
   {
    "name": "EditionReadRepo",
@@ -9176,16 +9186,6 @@
    "purpose": "",
    "consumers": 11,
    "lines": 203
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 105
   },
   {
    "name": "Profile",
@@ -9445,7 +9445,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 67
+   "lines": 76
   },
   {
    "name": "RecipeRepository",
@@ -9486,6 +9486,16 @@
    "purpose": "A loaded plugin's recorded manifest; `None` when unknown or not loaded.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "verify_range",
+   "kind": "function",
+   "path": "backend/app/repositories/highlight_marks.py",
+   "symbol": "verify_range",
+   "area": "backend/repositories",
+   "purpose": "Refuse a mark whose range/quote the version's own text contradicts.",
+   "consumers": 2,
+   "lines": 29
   },
   {
    "name": "EditionSummary",
@@ -9555,7 +9565,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 29
+   "lines": 33
   },
   {
    "name": "EditionListResponse",
@@ -10338,6 +10348,16 @@
    "lines": 12
   },
   {
+   "name": "reader_plan",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "reader_plan",
+   "area": "backend/services",
+   "purpose": "Project one stored plan to the fields the reader draws.",
+   "consumers": 3,
+   "lines": 18
+  },
+  {
    "name": "remember_facts",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -10925,7 +10945,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 11
+   "lines": 12
   },
   {
    "name": "owed_lead",
@@ -11086,16 +11106,6 @@
    "purpose": "Answer a recipe against the page the reader already has open.",
    "consumers": 2,
    "lines": 60
-  },
-  {
-   "name": "reader_plan",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "reader_plan",
-   "area": "backend/services",
-   "purpose": "Project one stored plan to the fields the reader draws.",
-   "consumers": 2,
-   "lines": 18
   },
   {
    "name": "remember_origin",

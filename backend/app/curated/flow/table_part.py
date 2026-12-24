@@ -329,7 +329,7 @@ def table_items(
     """One measured item per chunk: header, ruled rows, bands, stacked if wide."""
     rules = style.table_rules
     scale = type_scale or TypeScale()
-    group = f"body:{index}"
+    group = block.source_group(index)
     cell_cut, base_size, cell_line, tracking = _spec(style, _ROLES["cell"], scale)
     head_cut, _head_size, head_line, head_tracking = _spec(style, _ROLES["header"], scale)
     band_cut, _band_size, band_line, band_tracking = _spec(style, _ROLES["band"], scale)
