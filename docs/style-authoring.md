@@ -24,6 +24,16 @@ Add-source routing is a different fact and stays hand-owned in `frontend/src/lib
 
 `make faces-check` checks both generated outputs (and the instanced cuts) offline; `FACES_WRITE=1 make faces-check` rebuilds them first. `backend/tests/test_curated_style_exports.py` and `backend/tests/test_curated_faces.py` fail when a committed output is stale.
 
+## Packs
+
+A net-new desk or style variation can live as a data-first pack under
+`backend/app/curated/packs/<id>/` instead of editing the magazine fragments: run
+`make compose-ext ARGS="new desk <id> --dir <packs-dir>"`, edit the pack's rows, then
+`make compose-ext ARGS="check <id>"` and `preview <id>`. Packs merge through this loader,
+carry a frozen identity and a preview fixture, and never hand-mirror rows; see
+[composition packs](composition-packs.md). The installed example is
+`backend/app/curated/packs/essays`.
+
 ## Worked extensions
 
 The tests under `backend/tests/test_curated_*` prove each extension path; the shapes are:

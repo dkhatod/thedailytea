@@ -389,7 +389,9 @@ def test_a_real_wall_with_a_moved_input_reds_naming_the_wall_and_the_input(
     """Followup 3: a real wall on a scratch stamps path, moved to a real older tree.
 
     The stamp names an ancestor commit whose inputs are not HEAD's, so the moved input comes from
-    the real repo diff; the scratch stamp file never touches `scripts/tip_stamps.json`.
+    the real repo diff; the scratch stamp file never touches `scripts/tip_stamps.json`. A
+    documentation-prose move does not stale a digest, so only a wall whose digest actually moved
+    at `older` can be the test subject.
     """
     chosen = None
     for wall in tip_audit.WALLS:
@@ -398,12 +400,10 @@ def test_a_real_wall_with_a_moved_input_reds_naming_the_wall_and_the_input(
         older = tip_audit.git("rev-parse", "--verify", "--quiet", f"{touched}^")
         diff = tip_audit.git("diff", "--name-only", older, "HEAD", "--", *paths)
         moved = [one for one in diff.splitlines() if one]
-        if (
-            older
-            and moved
-            and tip_digest.digest(paths, tip_audit.ROOT, older)
-            != tip_digest.digest(paths, tip_audit.ROOT)
-        ):
+        digest_moved = older and tip_digest.digest(
+            paths, tip_stamps.ROOT, older
+        ) != tip_digest.digest(paths, tip_stamps.ROOT, "HEAD")
+        if older and moved and digest_moved:
             chosen = (wall, paths, older, moved)
             break
     assert chosen is not None, "no real wall's history has a moved input to test"

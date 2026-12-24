@@ -94,9 +94,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
-            "per step; it adds no measurement of its own and no suite receipt is required. CI and "
-            "bare local pre-push runs invoke the same nine checks; verify-changed is owner-tests "
-            "gate for the pre-push floor"
+            "per step; it adds no measurement of its own and no suite receipt is required. CI "
+            "invokes the same nine checks; the lane pre-push route is `make prepush`, and "
+            "verify-changed is the floor\u2019s owner-tests gate"
         ),
     ),
     NonGate(
@@ -252,10 +252,11 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="prepush",
         does=(
-            "runs the local pre-push gate: `git diff --check`, `scripts/check_examples.py "
+            "runs the one local pre-push route: `git diff --check`, `scripts/check_examples.py "
             "--no-run`, then `scripts/land_check.py`'s floor with its owner-tests selection, "
-            "static delta, sizes, comments, derived pins and tip-audit, plus the docs sweeps "
-            "inside the static stage; one line per stage and the worst exit"
+            "static delta, sizes, comments, read-only derived pins and tip-audit, plus the docs "
+            "sweeps inside the static stage; labels CI work not reproduced locally and "
+            "`ARGS=--dry-run` audits nightly/verify workflows and prints the plan"
         ),
         because=(
             "it is a composition of existing gates and adds no measurement of its own: its exit "

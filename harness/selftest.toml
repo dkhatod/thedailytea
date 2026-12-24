@@ -169,6 +169,15 @@ valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--instrument=no-such-instrument"], expect = "refuses" }
 
 [[instrument]]
+name = "compose-ext"
+entry = "scripts/compose_ext.py"
+command = "make compose-ext"
+timeout = 20
+invoker = "manual: the style/desk pack front door a person or agent runs to scaffold, check or preview a pack; scripts/tests/test_compose_ext.py holds the recipe/example/docs drift answer on every change"
+valid = { args = ["ARGS=check essays"], expect = "text" }
+invalid = { args = ["ARGS=check no_such_pack"], expect = "refuses" }
+
+[[instrument]]
 name = "explain"
 entry = "scripts/explain.py"
 command = "make explain"

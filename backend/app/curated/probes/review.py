@@ -557,9 +557,11 @@ def _edition_from_path(
     )
 
 
-def _edited_day(ed: Edition, tag: str, key: str = "") -> tuple[str, EditorialPlan, list[ItemFacts]]:
+def _edited_day(
+    ed: Edition, tag: str, key: str = "", style: Style | None = None
+) -> tuple[str, EditorialPlan, list[ItemFacts]]:
     """The same edition the station uses, with the product's cut and art route."""
-    house = load_style()
+    house = style if style is not None else load_style()
     plan = edit(ed, cut_rule=house.body_cut, style=house)
     return (f"{key or ed.edition_id}{tag}", plan, list(ed.pool))
 
@@ -614,11 +616,16 @@ def _one_edition(
 
 
 def one_day_edition(
-    name: str, *, directory: Path = CORPUS, desks: bool = False, measured: Path | None = None
+    name: str,
+    *,
+    directory: Path = CORPUS,
+    desks: bool = False,
+    measured: Path | None = None,
+    style: Style | None = None,
 ) -> OneDay:
     """Load exactly the named day; a probe of one day never composes the other days."""
     edition = _one_edition(name, directory=directory, desks=desks, measured=measured)
-    _, plan, pool = _edited_day(edition, "")
+    _, plan, pool = _edited_day(edition, "", style=style)
     return OneDay(edition, plan, pool)
 
 

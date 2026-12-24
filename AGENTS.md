@@ -10,7 +10,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before a PR. Build the newspaper you wan
 ## Commands
 
 - `make setup` installs tooling and databases ([development setup](docs/development-setup.md)); `make dev-api`, `make dev-web` and `make dev-worker` run the app.
-- `make verify-changed BASE=<sha>` is the scoped check; exit `2` is NOT MEASURED, never a pass. The merge gate is `make verdict`; `make land-check [BASE=<sha>]` is the full pre-PR/pre-push floor. [Tooling](docs/tooling.md) owns check commands.
+- `make verify-changed BASE=<sha>` is the scoped check; exit `2` is NOT MEASURED, never a pass. The merge gate is `make verdict`; `make prepush [BASE=<sha>]` is the local pre-PR/pre-push route (the floor with read-only pins), and `make land-check [BASE=<sha>]` is the CI/lander floor. [Tooling](docs/tooling.md) owns check commands.
 - `make search TERM=<pattern>` finds where a string appears; it refuses exit 2 rather than return a false empty result.
 - `make check-sizes` enforces module size budgets; never raise a ceiling or compress code to pass.
 
