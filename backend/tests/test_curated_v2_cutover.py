@@ -100,7 +100,7 @@ async def test_writer_refuses_mismatched_plan_before_any_insert():
     from app.repositories.editions import EditionWriteRepo
     from app.repositories.page_plans import EditionPagePlanRepo
     from app.services.compose import Composed
-    from app.services.edition_writer import write_edition
+    from app.services.edition_publish import write_edition
 
     writes = SimpleNamespace(insert_edition=AsyncMock())
     composed = SimpleNamespace(

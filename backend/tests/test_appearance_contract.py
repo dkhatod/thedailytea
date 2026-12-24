@@ -36,10 +36,8 @@ def test_openapi_exposes_appearance_contract() -> None:
     spec = app.openapi()
     assert set(spec["paths"]["/v1/me/appearance"]) == {"get", "put"}
     put = spec["paths"]["/v1/me/appearance"]["put"]
-    header = next(param for param in put["parameters"] if param["name"] == "if-none-match")
-    assert header["in"] == "header"
-    assert header["required"] is False
-    assert "412" in put["responses"]
+    assert "if-none-match" not in {param["name"] for param in put["parameters"]}
+    assert "412" not in put["responses"]
     assert "409" in put["responses"]
     token = next(param for param in put["parameters"] if param["name"] == "X-Appearance-Token")
     assert token["in"] == "header"

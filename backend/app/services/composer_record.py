@@ -7,14 +7,8 @@ three days of `--measured` estimated because nothing could make it refuse, and a
 old one is the same defect wearing a version string.
 
 So the rule lives here, once, and `write_edition` enforces it at the boundary:
-
-- a version that names the curated engine (`curated/<schema>`) is written only
-  when that engine's plan is stored on the same row;
-- a legacy version is written only when no plan is stored.
-
-Which engine stores a plan is one table (`PLAN_PREFIXES`), not a chain of `startswith`
-calls: a third engine adds a line here, and a version naming an engine this code has
-never heard of cannot borrow another engine's rule.
+the one current version (`curated/<schema>`) is written only when that engine's
+plan is stored on the same row and names the same schema.
 
 Nothing here composes. One function checks the pair, and one reads the index
 count from the stored plan.
@@ -26,15 +20,8 @@ from collections.abc import Mapping
 
 from app.curated.contracts.common import SCHEMA_VERSION
 
-CURATED_PREFIX = "curated/"
-"""The prefix a version carries when the curated engine composed the edition (ADR-0089)."""
-
-CURRENT_VERSION = f"{CURATED_PREFIX}{SCHEMA_VERSION}"
-"""The version the curated composer writes today: the one a stored edition must carry to be read
-(`api/v1/editions.py` answers a plain 404 for any other, ADR-0088 am.38)."""
-
-PLAN_PREFIXES = (CURATED_PREFIX,)
-"""The engines that store a plan on the edition row, and so earn a version naming them."""
+CURRENT_VERSION = f"curated/{SCHEMA_VERSION}"
+"""The one version the curated composer writes: the only one a stored edition may carry."""
 REASON_KIND = "composer"
 """`{kind, code, params}`: every reason about *which engine decided* uses this."""
 
@@ -51,10 +38,7 @@ def plan_index_rows(plan: object) -> int | None:
     """The rows the plan reserved for the index line, or `None` when it states none.
 
     `contents.attach` puts the record on the sheet that draws it, so the count is read from the
-    plan's own page and never recomputed: the sheet draws inside what the plan charged, and a
-    second computation in the API would be the author `TASK-DK0351` removed. `None` is a real
-    answer — an edition composed before the count was stated carries no plan — which is why the
-    reader keeps its own arithmetic as a fallback.
+    plan's own page and never recomputed.
     """
     pages = plan.get("pages") if isinstance(plan, Mapping) else None
     for page in pages if isinstance(pages, list) else ():
@@ -70,28 +54,21 @@ def check_binding(
     plan: Mapping[str, object] | None,
     page_plans: Mapping[str, Mapping[str, object]] | None = None,
 ) -> None:
-    """Refuse a version that does not name the engine whose work is stored."""
-    engine = next((prefix for prefix in PLAN_PREFIXES if version.startswith(prefix)), None)
-    has_plan = plan is not None
-    if engine is not None and not has_plan:
+    """Refuse a version or plan that does not match the one current engine."""
+    if version != CURRENT_VERSION:
         raise ComposerBindingError(
-            f"composer_version {version!r} names the {engine} engine, but no plan is stored"
+            f"composer_version {version!r} is not the current {CURRENT_VERSION!r}"
         )
-    if has_plan and engine is None:
+    if plan is None:
+        raise ComposerBindingError("the curated version requires a stored plan")
+    editorial = plan.get("editorial")
+    schema = SCHEMA_VERSION
+    if (
+        not isinstance(editorial, Mapping)
+        or editorial.get("schema_version") != schema
+        or not page_plans
+        or any(page.get("schema_version") != schema for page in page_plans.values())
+    ):
         raise ComposerBindingError(
-            f"composer_version {version!r} names another engine, but a plan is stored"
+            "curated version must match editorial and every stored page plan"
         )
-
-    if engine == CURATED_PREFIX and plan is not None:
-        schema = version.removeprefix(CURATED_PREFIX)
-        editorial = plan.get("editorial")
-        if (
-            schema != SCHEMA_VERSION
-            or not isinstance(editorial, Mapping)
-            or editorial.get("schema_version") != schema
-            or not page_plans
-            or any(page.get("schema_version") != schema for page in page_plans.values())
-        ):
-            raise ComposerBindingError(
-                "curated version must match editorial and every stored page plan"
-            )

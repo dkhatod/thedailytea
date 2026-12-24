@@ -11,7 +11,7 @@ import { frameForWidth, planUrlForFrame, PRINT_FRAME_ID } from '../layout/frames
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 import { planFrame, planPages } from '../curated/reader';
-import type { PagePlan } from '../curated/page-plan';
+import type { ReaderPagePlan } from '../curated/page-plan';
 import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
 import { deskLayout, type Desk } from './desk';
@@ -100,13 +100,13 @@ export class ReaderState {
 	 * arrives after the reader mounts (`loadPlan`) reaches this derived value, the sheets
 	 * and the print output at once.
 	 */
-	get plan(): PagePlan | null {
+	get plan(): ReaderPagePlan | null {
 		return this.edition.pagePlan ?? null;
 	}
 	/** The plan read `load()` started, so a caller can wait for the page source to settle. */
 	planRead: Promise<void> = Promise.resolve();
- printPlan = $state<PagePlan | null>(null);
- pendingFrame = $state<PagePlan | null>(null);
+ printPlan = $state<ReaderPagePlan | null>(null);
+ pendingFrame = $state<ReaderPagePlan | null>(null);
  private awaitingInitialPlan = false;
  frameNotice = $state<string | null>(null);
  printNotice = $state<string | null>(null);
@@ -860,7 +860,7 @@ export class ReaderState {
    // preloaded plan is reused instead of fetched a second time (read-path-1).
    const response = await fetch(url(name, page), { credentials: 'include' });
    if (!response.ok) return { status: response.status, plan: null };
-   const plan = await response.json() as PagePlan;
+   const plan = await response.json() as ReaderPagePlan;
    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
    const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
    if (plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) throw new Error('Invalid plan');

@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 198,
+  "count": 199,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -1149,7 +1149,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_view.py"
+        "via": "import from scripts/verdict_answer.py"
       }
     },
     "explain_non_gates": {
@@ -3502,6 +3502,7 @@
           "scripts/sabotage_catalogue_perf.py",
           "scripts/sabotage_selftest.py",
           "scripts/tip_audit.py",
+          "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
         "tests": [
@@ -3520,7 +3521,7 @@
       "test": "scripts/tests/test_sabotage.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_tip_audit.py"
+        "via": "import from scripts/tip_digest.py"
       }
     },
     "sabotage_catalogue": {
@@ -4214,6 +4215,7 @@
           "scripts/derive_manifest.py",
           "scripts/land_train.py",
           "scripts/rederive.py",
+          "scripts/tip_digest.py",
           "scripts/tip_signal.py",
           "scripts/tip_stamps.py",
           "scripts/view.py"
@@ -4229,6 +4231,7 @@
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",
           "scripts/tests/test_view.py",
+          "scripts/tests/test_wall_doc_metadata.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
@@ -4243,17 +4246,41 @@
         "via": "make tip-audit"
       }
     },
+    "tip_digest": {
+      "role": null,
+      "owner": null,
+      "lines": 171,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tip_inputs.py",
+          "scripts/tip_stamps.py"
+        ],
+        "tests": [
+          "scripts/tests/test_wall_doc_metadata.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_wall_doc_metadata.py"
+      }
+    },
     "tip_inputs": {
       "role": "library",
       "owner": "landing",
-      "lines": 295,
+      "lines": 294,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/tip_audit.py"
         ],
         "tests": [
-          "scripts/tests/test_tip_inputs.py"
+          "scripts/tests/test_tip_inputs.py",
+          "scripts/tests/test_wall_doc_metadata.py"
         ],
         "docs": [],
         "ci": []
@@ -4262,7 +4289,7 @@
       "test": "scripts/tests/test_tip_inputs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_tip_inputs.py"
+        "via": "import from scripts/tests/test_wall_doc_metadata.py"
       }
     },
     "tip_signal": {
@@ -4272,6 +4299,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
         "tests": [],
@@ -4282,13 +4310,13 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tip_stamps.py"
+        "via": "import from scripts/tip_digest.py"
       }
     },
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 693,
+      "lines": 690,
       "callers": {
         "make": [
           "verify-changed",
@@ -4305,6 +4333,7 @@
           "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_stamps.py",
+          "scripts/tests/test_wall_doc_metadata.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
@@ -4610,7 +4639,7 @@
       "test": "scripts/tests/test_verdict_sources.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/verify_commit.py"
+        "via": "import from scripts/sabotage_catalogue.py"
       }
     },
     "verify_changed": {

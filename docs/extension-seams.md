@@ -1,6 +1,6 @@
 ---
-governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
-verified: 2026-12-22
+governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/ backend/app/services/reader_plan.py frontend/src/lib/curated/page-plan.ts
+verified: 2026-12-23
 ---
 
 # Extension seams
@@ -23,6 +23,17 @@ Derived values carry their version: `item_versions` has `canonical_url_version` 
 | Summarizer | Name-only interface | Cache per item version/provider; fall back to first-sentence extraction. |
 | Sharing | Feature module + revocable token route | Pin an item version; no workspace exposure. |
 | Models folder | `MODELS_DIR`, instance-level like plugins | Suggestions/downloads stay operator-controlled. |
+| Reader features | Frozen edition + `services/reader_plan.py` projection; the reader draws `ReaderPagePlan` in `frontend/src/lib/curated/page-plan.ts`, while judge types `PagePlan`/`Page`/`Primitive` stay server-side | Keep reader layers over frozen bytes. The next Notebook return uses the existing highlight version, block and range; no anchor index, overlay table or JS runtime is reserved. Any later layer must preserve plan/wire bytes and ETags and degrade unknown overlays to static. See [the boundary](#reader-extension-boundary). |
+
+## Reader extension boundary
+
+The frozen edition is the base layer: manifest v1 (`ROLES = {"plan", "wire"}`), the stored `PagePlan`, publish-time wire bytes and per-coding ETags are immutable. Reader features attach without rewriting them.
+
+- **Frozen bytes.** Adding, changing or removing a reader feature must leave the edition, manifest, stored plan, wire bytes and ETags unchanged.
+- **Current next step.** A Notebook note or mark returns to the exact kept passage through the existing highlight version, block and range; the origin edition scopes presentation. Frame and page locators are resolved as presentation, and an absent or ambiguous location goes to the exact article with an explicit unavailable location rather than a guessed page. No new anchor id, derived index or overlay platform is needed or promised.
+- **Static fallback.** If a real consumer later earns an overlay or capability, an unknown or unavailable one must degrade to the static reader; no JS or overlay runtime is reserved here.
+- **No storage in this slice.** No table, migration, manifest schema or wire schema changes here. Any later persistent layer needs its own retention registry entry, owner-scoped queries (foreign resources are 404), erase ordering and a publication digest review.
+- **Design source.** [Reader experience extensibility](../harness-local/agent-workflow/reports/reading-experience-extensibility-1.md); reviewed in [the Astra plan review](../harness-local/agent-workflow/reports/astra-plan-review-1.md) §3.
 
 ## Deliberately not reserved
 
