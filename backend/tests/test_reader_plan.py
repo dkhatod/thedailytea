@@ -361,6 +361,17 @@ def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
             "page_plan": escaped,
         }
     )
+    escaped_tail = {"pages": [], "schema_version": '1"4\\\n'}
+    assert reader_plan.plan_envelope_bytes(
+        edition_id, frame, reader_plan.json_bytes(escaped_tail)
+    ) == reader_plan.json_bytes(
+        {
+            "edition_id": edition_id,
+            "frame_id": frame,
+            "schema_version": escaped_tail["schema_version"],
+            "page_plan": escaped_tail,
+        }
+    )
     for bad in (b"not json", b"[]", b'"str"', b"null"):
         with pytest.raises(ValueError):
             reader_plan.plan_envelope_bytes(edition_id, frame, bad)
