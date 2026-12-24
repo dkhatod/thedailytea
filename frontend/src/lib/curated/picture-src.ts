@@ -29,6 +29,13 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
 	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${bound}`;
 }
 
+export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
+	const clip = primitive.clip;
+	if (!clip) return null;
+	if (clip.mask) return `data:image/png;base64,${clip.mask}`;
+	return cutoutSrc(primitive, mode);
+}
+
 /**
  * Where a picture's matte cut-out is drawn from (ADR-0125).
  *
@@ -41,13 +48,6 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
  * station keeps `raw` mode, where the reference is drawn as it stands — a diagnostic, not a reader
  * path.
  */
-export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
-	const clip = primitive.clip;
-	if (!clip) return null;
-	if (clip.mask) return `data:image/png;base64,${clip.mask}`;
-	return cutoutSrc(primitive, mode);
-}
-
 export function cutoutSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
 	const raw = primitive.clip?.cutout_src ?? null;
 	if (!raw) return null;

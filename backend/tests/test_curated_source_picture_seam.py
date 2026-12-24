@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from pydantic import ValidationError
 
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.picture_facts import PictureRendition
 from app.curated.contracts.picture_provenance import (
     picture_class,
     source_picture_of,
@@ -95,6 +97,95 @@ def test_a_source_picture_with_no_credit_prints_none_and_never_invents_one() -> 
     picture = _source_pictures(_compose(item).page_plans["a4"])[0]
     assert picture.credit is None
     assert picture.alt == "Unlabelled sleeve"
+
+
+def test_a_negotiated_rendition_carries_no_digest_for_bytes_not_measured() -> None:
+    measured = "https://example.test/maxres.jpg"
+    item = _item(url=measured)
+    assert item.picture is not None
+    facts = item.picture.facts.model_copy(
+        update={
+            "renditions": (PictureRendition(url="https://example.test/hq.jpg", w_px=480, h_px=360),)
+        }
+    )
+    item = item.model_copy(update={"picture": item.picture.model_copy(update={"facts": facts})})
+    printed = _source_pictures(_compose(item).page_plans["a4"])[0]
+    assert printed.src == "https://example.test/hq.jpg"
+    assert printed.picture_digest is None
+    assert source_picture_problem(printed, {"i1": item}) is None
+
+
+def test_placeholder_and_generated_bindings_refuse_mismatched_metadata() -> None:
+    item = _item()
+    good = Primitive(
+        type="picture",
+        x_px=0,
+        y_px=0,
+        w_px=100,
+        h_px=100,
+        role="picture",
+        alt="Sleeve unavailable",
+        credit="Photo Co",
+        picture_item_id="i1",
+        picture_placeholder=True,
+    )
+    assert source_picture_problem(good, {"i1": item}) is None
+    wrong_credit = good.model_copy(update={"credit": "Other"})
+    assert _problem_code(source_picture_problem(wrong_credit, {"i1": item})) == (
+        "picture.source.credit_mismatch"
+    )
+    wrong_owner = good.model_copy(update={"picture_item_id": "i2"})
+    assert _problem_code(source_picture_problem(wrong_owner, {"i1": item})) == (
+        "picture.placeholder.owner_missing"
+    )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="picture",
+            x_px=0,
+            y_px=0,
+            w_px=100,
+            h_px=100,
+            role="picture",
+            src="https://example.test/p.jpg",
+            alt="Pretends to draw",
+            picture_placeholder=True,
+        )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="picture",
+            x_px=0,
+            y_px=0,
+            w_px=100,
+            h_px=100,
+            role="picture",
+            alt="Bad digest",
+            picture_digest="not-a-digest",
+        )
+    generated = "data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E"
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="picture",
+            x_px=0,
+            y_px=0,
+            w_px=100,
+            h_px=20,
+            role="ground",
+            src=generated,
+            alt="Generated ground",
+            credit="Invented",
+        )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="picture",
+            x_px=0,
+            y_px=0,
+            w_px=100,
+            h_px=20,
+            role="ground",
+            src=generated,
+            alt="Generated ground",
+            picture_digest=DIGEST,
+        )
 
 
 def test_a_source_picture_with_no_label_or_credit_omits_both() -> None:
@@ -247,11 +338,13 @@ def test_a_second_item_supplies_different_art_through_the_same_role() -> None:
     )
 
 
-def test_frozen_plan_and_wire_bytes_do_not_move_when_the_source_changes() -> None:
+def test_frozen_plan_and_wire_bytes_stay_old_while_a_new_issue_binds_changed_bytes() -> None:
     item = _item()
     plan = _compose(item).page_plans["a4"]
-    artifacts = reader_plan.wire_artifacts(plan.model_dump(mode="json"))
-    before = {key: (value.gzip, value.etag) for key, value in artifacts.items()}
+    stored = plan.model_dump(mode="json")
+    before = {
+        key: (value.gzip, value.etag) for key, value in reader_plan.wire_artifacts(stored).items()
+    }
     assert item.picture is not None
     changed = item.model_copy(
         update={
@@ -260,8 +353,13 @@ def test_frozen_plan_and_wire_bytes_do_not_move_when_the_source_changes() -> Non
             )
         }
     )
-    after_plan = _source_pictures(plan)[0]
-    assert after_plan.picture_digest == DIGEST
-    unchanged = reader_plan.wire_artifacts(plan.model_dump(mode="json"))
-    assert {key: (value.gzip, value.etag) for key, value in unchanged.items()} == before
-    assert changed.picture is not None and changed.picture.facts.content_hash == "c" * 64
+    new_plan = _compose(changed).page_plans["a4"]
+    assert _source_pictures(new_plan)[0].src == URL
+    assert _source_pictures(new_plan)[0].picture_digest == "c" * 64
+    assert _source_pictures(plan)[0].picture_digest == DIGEST
+    assert plan.model_dump(mode="json") == stored
+    unchanged = {
+        key: (value.gzip, value.etag)
+        for key, value in reader_plan.wire_artifacts(plan.model_dump(mode="json")).items()
+    }
+    assert unchanged == before

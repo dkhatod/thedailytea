@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1321,
+  "shared": 1322,
   "inline": 1733,
-  "total": 3054
+  "total": 3055
  },
  "concepts": [
   {
@@ -1885,7 +1885,7 @@
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 27,
-   "lines": 271
+   "lines": 272
   },
   {
    "name": "style_document",
@@ -2918,6 +2918,16 @@
    "lines": 10
   },
   {
+   "name": "PictureRendition",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureRendition",
+   "area": "backend/curated",
+   "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
+   "consumers": 6,
+   "lines": 28
+  },
+  {
    "name": "PrintedIds",
    "kind": "class",
    "path": "backend/app/curated/flow/printed.py",
@@ -3046,6 +3056,16 @@
    "purpose": "What this item is worth, and every reason the paper may print for it.",
    "consumers": 6,
    "lines": 25
+  },
+  {
+   "name": "source_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "source_digest",
+   "area": "backend/curated",
+   "purpose": "The measured content digest only when the drawn address is the measured file itself.",
+   "consumers": 6,
+   "lines": 5
   },
   {
    "name": "stated",
@@ -3216,16 +3236,6 @@
    "purpose": "One quantised colour of the whole frame, in OKLCH and as the printer's hex.",
    "consumers": 5,
    "lines": 8
-  },
-  {
-   "name": "PictureRendition",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureRendition",
-   "area": "backend/curated",
-   "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
-   "consumers": 5,
-   "lines": 28
   },
   {
    "name": "aspect_of",
@@ -4146,6 +4156,16 @@
    "purpose": "Why this size, naming the parameters: the host rule, the density, and any form that fell out.",
    "consumers": 4,
    "lines": 44
+  },
+  {
+   "name": "require_proven_pictures",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_binding.py",
+   "symbol": "require_proven_pictures",
+   "area": "backend/curated",
+   "purpose": "Refuse a plan whose source picture cannot prove its owner facts.",
+   "consumers": 4,
+   "lines": 7
   },
   {
    "name": "rundown",
@@ -5385,7 +5405,7 @@
    "area": "backend/curated",
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 3,
-   "lines": 154
+   "lines": 155
   },
   {
    "name": "preview_grid",
@@ -7185,7 +7205,7 @@
    "area": "backend/curated",
    "purpose": "Why a data or generated picture primitive breaks the generated-art contract, or None.",
    "consumers": 2,
-   "lines": 21
+   "lines": 25
   },
   {
    "name": "geometry_for",
@@ -8178,16 +8198,6 @@
    "lines": 7
   },
   {
-   "name": "require_proven_pictures",
-   "kind": "function",
-   "path": "backend/app/curated/flow/picture_binding.py",
-   "symbol": "require_proven_pictures",
-   "area": "backend/curated",
-   "purpose": "Refuse a plan whose source picture cannot prove its owner facts.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "room_page_palette",
    "kind": "function",
    "path": "backend/app/curated/flow/beat/dark_room.py",
@@ -8435,7 +8445,7 @@
    "area": "backend/curated",
    "purpose": "Why a picture primitive cannot prove its source binding, or None when it can.",
    "consumers": 2,
-   "lines": 43
+   "lines": 57
   },
   {
    "name": "spans_columns",
@@ -9705,7 +9715,7 @@
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
    "consumers": 41,
-   "lines": 82
+   "lines": 83
   },
   {
    "name": "ComposeService",

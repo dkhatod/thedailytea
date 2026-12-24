@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 PictureClass = Literal["generated", "source", "other"]
 
 GENERATED_ART_PREFIX = "data:image/svg+xml;charset=utf-8,"
+SHA256_HEX = r"^[0-9a-f]{64}$"
 
 
 class PictureBinding(CuratedModel):
@@ -29,6 +30,7 @@ class PictureBinding(CuratedModel):
 
     picture_digest: str | None = Field(
         default=None,
+        pattern=SHA256_HEX,
         description="The SHA-256 digest of the source bytes the edition bound, when measured.",
     )
     picture_placeholder: bool = Field(
@@ -85,6 +87,10 @@ def generated_art_problem(primitive: object) -> str | None:
         return "generated paper art is not clipped as a photograph"
     if getattr(primitive, "filter", None) is not None:
         return "generated paper art is not treated as a photograph"
+    if getattr(primitive, "credit", None) is not None:
+        return "generated paper art states no credit"
+    if getattr(primitive, "picture_digest", None) is not None:
+        return "generated paper art carries no picture digest"
     return None
 
 
@@ -134,6 +140,13 @@ def proves_source(src: str | None, owner_id: str | None, facts: Mapping[str, Any
     return source_picture_of(src, owner_id, facts) is not None
 
 
+def source_digest(drawn_url: str | None, measured: Picture) -> str | None:
+    """The measured content digest only when the drawn address is the measured file itself."""
+    if not drawn_url or drawn_url != measured.url:
+        return None
+    return of(measured).content_hash
+
+
 def _tail(src: str | None) -> str:
     return (src or "").rsplit("/", 1)[-1][:60]
 
@@ -148,14 +161,28 @@ def source_picture_problem(primitive: object, facts: Mapping[str, Any]) -> Reaso
     owner = getattr(primitive, "picture_item_id", None)
     src = getattr(primitive, "src", None)
     if kind == "other":
-        if getattr(primitive, "picture_placeholder", False) and (
-            not owner or not owner_pictures(owner, facts)
-        ):
-            return Reason(
-                kind="material",
-                code="picture.placeholder.owner_missing",
-                params={"owner": owner or ""},
-            )
+        if getattr(primitive, "picture_placeholder", False):
+            owned = owner_pictures(owner, facts) if owner else ()
+            if not owned:
+                return Reason(
+                    kind="material",
+                    code="picture.placeholder.owner_missing",
+                    params={"owner": owner or ""},
+                )
+            credit = getattr(primitive, "credit", None)
+            if credit is not None and not any(one.credit == credit for one in owned):
+                return Reason(
+                    kind="material",
+                    code="picture.source.credit_mismatch",
+                    params={"owner": owner or ""},
+                )
+            digest = getattr(primitive, "picture_digest", None)
+            if digest is not None and not any(of(one).content_hash == digest for one in owned):
+                return Reason(
+                    kind="material",
+                    code="picture.source.digest_mismatch",
+                    params={"owner": owner or ""},
+                )
         return None
     if not owner:
         return Reason(
@@ -191,6 +218,7 @@ __all__ = [
     "owner_pictures",
     "picture_class",
     "proves_source",
+    "source_digest",
     "source_picture_of",
     "source_picture_problem",
 ]

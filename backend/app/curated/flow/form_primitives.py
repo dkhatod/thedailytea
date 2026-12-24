@@ -1,8 +1,4 @@
-"""Measured parts for the routed watch form: typed text, pictures and ground.
-
-The reader draws these parts; it never measures or decides. Type widths come from
-the shipped font tables, so a line the composer breaks is the line the face draws.
-"""
+"""Measured parts for the routed watch form: typed text, pictures and ground."""
 
 from __future__ import annotations
 
@@ -16,6 +12,7 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, RouteSelection
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Style
 from app.curated.typeset.lines import break_lines
@@ -308,6 +305,7 @@ def _picture(
     density: float = 1.0,
 ) -> Primitive:
     """One picture a form places, with the rectangle a whole-fit picture prints in."""
+    measured = picture
     picture = negotiated(picture, Box(int(x), int(y), int(w), int(h)), density=density)
     scale = stated(
         (of(picture).capacity.px_w, of(picture).capacity.px_h),
@@ -328,7 +326,7 @@ def _picture(
         src=picture.url,
         alt=picture.label or entry.series or "",
         credit=picture.credit,
-        picture_digest=of(picture).content_hash,
+        picture_digest=source_digest(picture.url, measured),
         picture_scale=scale,
         picture_item_id=entry.entry_id,
         slot=slot,  # type: ignore[arg-type]

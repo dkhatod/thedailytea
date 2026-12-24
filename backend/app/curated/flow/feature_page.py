@@ -6,8 +6,7 @@ as `CH 03 · NAME`, and the rest of the tape as a strip of frames that runs off 
 Nothing here names a desk or a source: a desk row states a `FeatureSpec`
 (`contracts/desk_records.py`), and the same procedure prints a moodboard's key plate later.
 
-The strongest frame is chosen by picture strength and rank, weighted by the desk row.
-"""
+The strongest frame is chosen by picture strength and rank, weighted by the desk row."""
 
 from __future__ import annotations
 
@@ -20,6 +19,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -317,7 +317,7 @@ def feature_page(
             h_px=still_h,
             src=screen.src,
             credit=picture.credit,
-            picture_digest=of(picture).content_hash,
+            picture_digest=source_digest(screen.src, picture),
             alt=picture.label or chosen.title,
             picture_item_id=chosen.item_id,
             item_id=chosen.item_id,
@@ -503,7 +503,7 @@ def _strip_frame(
             h_px=frame_h,
             src=picture.url,
             credit=picture.credit,
-            picture_digest=of(picture).content_hash,
+            picture_digest=source_digest(picture.url, picture),
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
             item_id=item.item_id,

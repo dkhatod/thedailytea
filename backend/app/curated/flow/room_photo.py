@@ -1,8 +1,7 @@
 """A room's photograph (DK0554 M3, GAP-66): the one ground a photograph may take, and why not.
 
 Split from `room.py`: the room draws blocks, this decides whether a picture may stand under
-them. The gates, the duotone and the veil are the desk row's `PhotoSpec`; nothing here names a
-desk. A refusal is a structured reason that names its gate.
+them. The gates, the duotone and the veil are the desk row's `PhotoSpec`.
 """
 
 from __future__ import annotations
@@ -14,6 +13,7 @@ from app.curated.contracts.desk_records import PhotoSpec, RoomSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_draw import Filter, ShapeGeometry
 from app.curated.contracts.page_plan import Palette, Primitive
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.style import Frame
 
 from .picture_offer import PictureOffer, pictures_of_all
@@ -113,7 +113,7 @@ def photo_ground(
         picture = Primitive(
             type="picture", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
             src=offer.url, alt=offer.picture.label or "", credit=offer.picture.credit,
-            picture_digest=facts.content_hash,
+            picture_digest=source_digest(offer.url, offer.picture),
             picture_item_id=offer.item_id, picture_focal=focus,
             filter=Filter(kind="duotone", dark_hex=palette.stock, light_hex=light),
             group_id="room:photo",

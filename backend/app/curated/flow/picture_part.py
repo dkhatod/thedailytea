@@ -1,10 +1,6 @@
 """A block's picture part: its box, its scale, and whether it prints whole (SC1b/3).
 
-One responsibility, split out of `flow/block_parts.py` when the whole-fit wire pushed that file past
-its 700-line ceiling: the part a picture makes inside a block — the width the slot allows, the
-height its own proportion asks for, the scale the critic reads, and the one case where the box is
-the picture's own rectangle with the spare stated as air. The block builder calls `picture_part`;
-nothing else changed.
+One responsibility, split out of `flow/block_parts.py`: the part a picture makes inside a block.
 """
 
 from __future__ import annotations
@@ -13,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from app.curated.contracts.common import Box
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.renditions import identity
 from app.curated.contracts.shots import Ask, Choice, ask
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -71,6 +68,7 @@ def picture_part(
     # The box is solved against the largest size the picture offers, then the smallest rendition
     # that holds that box is the one printed (ADR-0116 amendment 01): a 320 px form never caps the
     # box a page gave the plate, and no page prints a larger file than its box needs.
+    measured = picture
     most = offered(picture)
     width = picture_width(
         style, primitive, ctx, w_px, shrink_for(style, primitive, most), picture=most
@@ -183,7 +181,7 @@ def picture_part(
         alt=picture.label,
         src=picture.url,
         credit=picture.credit,
-        picture_digest=of(picture).content_hash,
+        picture_digest=source_digest(picture.url, measured),
         play=is_video(ctx.item),
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,

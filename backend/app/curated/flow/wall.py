@@ -33,6 +33,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_facts import PictureCapacity, of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.wall_spec import WallSpec
@@ -121,7 +122,7 @@ def _picture(
             h_px=max(1, drawn[3]),
             src=screen.src,
             credit=picture.credit,
-            picture_digest=of(picture).content_hash,
+            picture_digest=source_digest(screen.src, picture),
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
             item_id=item.item_id,
@@ -133,12 +134,7 @@ def _picture(
 
 
 def _ceiling(spec: WallSpec, item: ItemFacts) -> float:
-    """The tallest a screen for this item may print: its largest copy's own content pixels.
-
-    The stated 320x180 still was the ceiling before, so no screen could be taller than 180 px on
-    a 1019 px page and the sheet could not fill the measure. The ceiling is what the source
-    publishes (`offered`), and a picture it states no size for is bounded by the cell alone.
-    """
+    """The tallest a screen for this item may print: its largest copy's own content pixels."""
     picture = item.picture
     if picture is None:
         return 1e6
