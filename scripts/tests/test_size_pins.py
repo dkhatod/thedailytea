@@ -233,8 +233,8 @@ def test_a_hand_edit_raise_on_an_already_reasoned_path_needs_a_fresh_why(
     first = "first recorded raise; within ceiling"
     assert size_pins.run(root, write=True, why=first) == 0
     _git_commit(root, "recorded raise with reason")
-    # A later hand edit raises the same path again and re-pins the table by hand, keeping the
-    # old reason: the pre-existing reason must not authorize this new raise.
+    # why: an earlier reason must not authorize a later raise · size-budget policy owner
+
     _write(root / "backend/tests/probe.py", _lines(110, "P"))
     table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
     table["backend/tests/probe.py"] = 110
