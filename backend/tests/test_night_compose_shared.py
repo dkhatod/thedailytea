@@ -263,7 +263,7 @@ def test_the_default_root_is_the_local_fixture_cache(
     assert root is not None and root.is_dir()
 
 
-def test_ci_or_the_pilot_flag_disables_the_store(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ci_or_the_flag_disables_the_store(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NIGHTPILOT_SHARED", "0")
     assert store._root() is None
     monkeypatch.delenv("NIGHTPILOT_SHARED")
@@ -283,15 +283,6 @@ def test_ci_or_the_pilot_flag_disables_the_store(monkeypatch: pytest.MonkeyPatch
         == _payload()
     )
     assert calls == [1, 1]
-
-
-def test_release_removes_the_run_directory_after_its_last_worker(tmp_path: Path) -> None:
-    root = tmp_path / "run"
-    workers = root / "workers"
-    workers.mkdir(parents=True)
-    (workers / f"{os.getpid()}").touch()
-    store._release(root)
-    assert not root.exists()
 
 
 def test_missing_or_reordered_frames_fail_night_validation() -> None:

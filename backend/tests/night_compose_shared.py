@@ -43,7 +43,6 @@ import hashlib
 import json
 import os
 import pickle
-import shutil
 import socket
 import sys
 import tempfile
@@ -132,33 +131,6 @@ def _disabled() -> bool:
         return True
     ci = os.environ.get("CI", "").strip().lower()
     return ci not in {"", "0", "false"}
-
-
-def _release(root: Path) -> None:
-    marker = root / "workers" / f"{os.getpid()}"
-    with contextlib.suppress(OSError):
-        marker.unlink()
-    workers = root / "workers"
-    with contextlib.suppress(OSError):
-        for one in list(workers.iterdir()):
-            if _pid_dead(one.name):
-                one.unlink(missing_ok=True)
-    if workers.is_dir() and not any(workers.iterdir()):
-        shutil.rmtree(root, ignore_errors=True)
-
-
-def _pid_dead(name: str) -> bool:
-    try:
-        pid = int(name)
-    except ValueError:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    except PermissionError:
-        return False
-    return False
 
 
 def _root() -> Path | None:
@@ -300,7 +272,7 @@ def _decode(blob: bytes, key: str, validate: Callable[[Any], bool]) -> dict[str,
             or header.get("sha256") != hashlib.sha256(body).hexdigest()
         ):
             return None
-        payload = pickle.loads(body)  # noqa: S301 - run-private file we wrote, digest bound
+        payload = pickle.loads(body)  # noqa: S301 - digest-bound fixture cache entry
     except (OSError, ValueError, TypeError, pickle.UnpicklingError):
         return None
     if not isinstance(payload, dict) or not validate(payload):
