@@ -2035,7 +2035,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 679,
+      "lines": 663,
       "callers": {
         "make": [
           "land-check",
@@ -2082,7 +2082,7 @@
     "land_corpus": {
       "role": "library",
       "owner": "landing",
-      "lines": 179,
+      "lines": 181,
       "callers": {
         "make": [],
         "scripts": [
@@ -2207,7 +2207,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 691,
+      "lines": 693,
       "callers": {
         "make": [],
         "scripts": [
@@ -2238,7 +2238,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 404,
+      "lines": 403,
       "callers": {
         "make": [],
         "scripts": [
