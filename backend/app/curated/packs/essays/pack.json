@@ -1,0 +1,35 @@
+{
+  "id": "essays",
+  "version": "1.0.0",
+  "schema_version": "14",
+  "kind": "desk",
+  "owner": "Edition/Compiler",
+  "description": "Essays prints articles of ten minutes or more on a one-page briefing desk.",
+  "base_style": "magazine",
+  "rows": [
+    "desks.json",
+    "words.json"
+  ],
+  "provides": [
+    "desk:essays"
+  ],
+  "requires": [
+    "style:magazine@14"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}

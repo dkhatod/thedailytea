@@ -58,6 +58,10 @@ faces-check:
 	$(if $(FACES_WRITE),uv run python scripts/instance_curated_fonts.py && )uv run python scripts/instance_curated_fonts.py --check
 	$(if $(FACES_WRITE),uv run python scripts/export_faces.py && )uv run python scripts/export_faces.py --check
 
+.PHONY: compose-ext
+compose-ext:
+	uv run python scripts/compose_ext.py $(if $(ARGS),$(ARGS),list)
+
 # --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
 # exits 1 on drift. It needs a migrated database and prints a skip, exit 0, without one.

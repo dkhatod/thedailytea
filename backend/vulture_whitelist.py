@@ -328,3 +328,15 @@ _ = wasGeneratedBy  # why: pydantic response field · exact-frozen-manifest
 _network_backend = None
 # why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
 _ = _network_backend
+_inside_the_pack = None
+_ = _inside_the_pack
+docs = None
+_ = docs
+licences = None
+_ = licences
+provides = None
+_ = provides
+pack_paths = None
+_ = pack_paths
+pack_style = None
+_ = pack_style
