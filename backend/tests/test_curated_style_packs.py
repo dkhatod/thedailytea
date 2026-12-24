@@ -247,7 +247,7 @@ def test_style_checks_refuse_unknown_block_role_and_upcoming_listing_claim(tmp_p
         + "\n",
         encoding="utf-8",
     )
-    from app.curated.contracts.style_checks import check_block_roles
+    from app.curated.style_pack_checks import check_block_roles
 
     with pytest.raises(ValueError) as raised:
         check_block_roles(pack_style(role))
@@ -271,7 +271,7 @@ def test_style_checks_refuse_unknown_block_role_and_upcoming_listing_claim(tmp_p
         row["claim"] = [{"path": "facts.kind", "op": "eq", "value": "upcoming"}]
 
     _rewrite_json(listing / "desks.json", claim_upcoming)
-    from app.curated.contracts.style_checks import check_listing_claims
+    from app.curated.style_pack_checks import check_listing_claims
 
     with pytest.raises(ValueError) as raised:
         check_listing_claims(pack_style(listing))

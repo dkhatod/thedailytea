@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1319,
-  "inline": 1735,
+  "shared": 1318,
+  "inline": 1736,
   "total": 3054
  },
  "concepts": [
@@ -6658,16 +6658,6 @@
    "lines": 17
   },
   {
-   "name": "check_block_roles",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/style_checks.py",
-   "symbol": "check_block_roles",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 14
-  },
-  {
    "name": "check_faces",
    "kind": "function",
    "path": "backend/app/curated/contracts/faces.py",
@@ -6676,16 +6666,6 @@
    "purpose": "Refuse a faces row that names nothing, and a movement that remaps the house hand.",
    "consumers": 2,
    "lines": 72
-  },
-  {
-   "name": "check_listing_claims",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/style_checks.py",
-   "symbol": "check_listing_claims",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 19
   },
   {
    "name": "choose_reads",
@@ -8616,6 +8596,16 @@
    "purpose": "Where the section that waits behind a notice run stands in `after`, or None.",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "walk_primitives",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/primitive_walk.py",
+   "symbol": "walk_primitives",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "wash_pages",

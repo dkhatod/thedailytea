@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .contracts import block_rows
+from .contracts.form_route import passes_predicate
+from .contracts.primitive_walk import walk_primitives
 from .contracts.rules import (
     ContractError,
     check_style_body_kinds,
@@ -17,8 +19,45 @@ from .contracts.rules import (
     check_style_sections,
 )
 from .contracts.style import Style
-from .contracts.style_checks import check_block_roles, check_listing_claims
+from .editor.coming_up import COMING_UP_KINDS
 from .flow.cut_tables import cut_table_gaps
+
+
+def check_block_roles(style: Style) -> None:
+    roles = sorted(style.types)
+    for name, block in style.blocks.items():
+        for primitive in walk_primitives(block.primitives):
+            if primitive.type != "text":
+                continue
+            role = primitive.style or "body"
+            if role in style.types:
+                continue
+            raise ValueError(
+                f"styles/magazine/blocks.json: blocks[{name!r}] text style {role!r} is not a "
+                f"type role in this style; allowed: {', '.join(roles) or 'none'}; "
+                "Fix: name a type role the style's rows state (for example body, label, meta)."
+            )
+
+
+def check_listing_claims(style: Style) -> None:
+    for row in style.desks:
+        spec = style.formats.get(row.format)
+        if spec is None or spec.listing_days is None:
+            continue
+        for predicate in row.claim:
+            if predicate.path != "facts.kind":
+                continue
+            if not any(passes_predicate(predicate, kind) for kind in COMING_UP_KINDS):
+                continue
+            raise ValueError(
+                f"styles/magazine/desks.json: desks[{row.id!r}].claim matches kind(s) "
+                f"{', '.join(COMING_UP_KINDS)} on format {row.format!r} with "
+                f"listing_days={spec.listing_days}; those kinds print in the end panel's "
+                "Coming up, not as desk listing rows; allowed: claim a dated kind such as "
+                "facts.kind == 'event', or drop listing_days/group_by; "
+                "Fix: change the desk claim to lawful listing material or remove the "
+                "listing format from this desk."
+            )
 
 
 @dataclass(frozen=True)
