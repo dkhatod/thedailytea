@@ -63,6 +63,9 @@ check_sizes_write = { role = "library", owner = "sizes" }
 check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
+compose_ext = { role = "gate", owner = "composition" }
+compose_ext_core = { role = "library", owner = "composition" }
+compose_ext_names = { role = "library", owner = "composition" }
 concept_families = { role = "library", owner = "docs" }
 concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
@@ -73,7 +76,9 @@ cost = { role = "view", owner = "lake" }
 cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
+derive_coverage = { role = "library", owner = "harness" }
 derive_manifest = { role = "library", owner = "harness" }
+derived_conflict = { role = "library", owner = "harness" }
 e2e_observation_class = { role = "library", owner = "product" }
 e2e_observation_rules = { role = "library", owner = "product" }
 evidence = { role = "view", owner = "harness" }
@@ -100,7 +105,9 @@ explain_shape_steps = { role = "library", owner = "harness" }
 explain_shapes = { role = "library", owner = "harness" }
 explain_targets = { role = "library", owner = "harness" }
 export_faces = { role = "gate", owner = "product" }
+export_style_rows = { role = "gate", owner = "product" }
 export_tokens = { role = "probe", owner = "product" }
+ext = { role = "gate", owner = "product" }
 fetch_core_models = { role = "probe", owner = "corpus" }
 fetch_models = { role = "probe", owner = "corpus" }
 flake_hunt = { role = "gate", owner = "lake" }
@@ -172,6 +179,7 @@ reachable_edges = { role = "library", owner = "harness" }
 reachable_graph = { role = "library", owner = "harness" }
 reader_floor = { role = "library", owner = "harness" }
 reap = { role = "probe", owner = "harness" }
+prepush = { role = "gate", owner = "landing" }
 rederive = { role = "gate", owner = "harness" }
 rederive_docs = { role = "library", owner = "harness" }
 refetch_predating = { role = "probe", owner = "corpus" }
@@ -212,6 +220,7 @@ tests_cmd = { role = "probe", owner = "lake" }
 tests_record = { role = "library", owner = "lake" }
 tests_reds = { role = "library", owner = "lake" }
 tip_audit = { role = "gate", owner = "landing" }
+tip_digest = { role = "library", owner = "landing" }
 tip_inputs = { role = "library", owner = "landing" }
 tip_stamps = { role = "gate", owner = "landing" }
 tip_signal = { role = "library", owner = "landing" }
@@ -235,6 +244,8 @@ view = { role = "view", owner = "harness" }
 vocab = { role = "gate", owner = "docs" }
 vulture_ratchet = { role = "gate", owner = "product" }
 wall_process = { role = "library", owner = "landing" }
+wave_materialize = { role = "probe", owner = "landing" }
+wave_source = { role = "library", owner = "landing" }
 worktree_provision = { role = "library", owner = "landing" }
 
 # Raised by the floor merge at 18fa51fe7, which landed six top-level scripts while this register

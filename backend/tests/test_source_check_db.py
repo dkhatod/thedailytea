@@ -201,7 +201,7 @@ async def test_with_no_live_worker_the_source_is_kept_unchecked_without_waiting(
 async def test_a_slow_worker_leaves_the_source_kept_and_unchecked(
     api: httpx.AsyncClient, users: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.services.sources.VERIFY_WAIT_S", 0.4)
+    monkeypatch.setattr("app.services.sources.VERIFY_WAIT_MAX_S", 0.4)
     await sign_up(api, users)
     r = await api.post("/v1/sources/feed", json={"url": "https://feeds.example/rss"})
     assert r.status_code == 201, r.text
@@ -239,7 +239,7 @@ async def test_following_something_already_followed_is_not_checked_again(
         ("timeout", "source_unreachable"),
         ("rate_limited", "source_unreachable"),
         # A refusal reached the host, so the address is right and the link is
-        # what cannot be read (docs/adr/0061).
+        # what cannot be read (docs/plugins.md).
         ("refused", "unsupported_source"),
         ("something_new", "unsupported_source"),
         (None, "unsupported_source"),

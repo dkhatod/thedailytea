@@ -6,6 +6,10 @@ inside each). The measured-pure caches (`fit_brief`, block `render`, the band fo
 the request, so no cache outlives the paper it measured and no mutable global grows across
 requests in a long-lived worker.
 
+**The stores are bounded.** Measured part stores evict by estimated retained bytes
+(`MAX_MEASURED_BYTES`), composed papers by count and estimated bytes
+(`MAX_COMPOSED`, `MAX_COMPOSED_BYTES`), and briefs by entry count (`MAX_MEASURED`).
+
 **The keys are exact.** A wrong key silently changes the page, so each key carries every
 input its function reads:
 
@@ -35,9 +39,42 @@ from typing import Any
 #: Composed papers kept for an equal input inside one request: enough for the settle's
 #: immediate retries and a frame's repeated trial, small enough to bound memory (a paper
 #: plan is the largest object the composer holds).
-MAX_COMPOSED = 8
-#: Measured-pure entries kept per request before the oldest are dropped.
+MAX_COMPOSED = 2
+MAX_COMPOSED_BYTES = 16 * 1024 * 1024
+COMPOSED_BYTES_BASE = 300_000
+PAGE_BYTES = 2_000
+PRIMITIVE_BYTES = 3_500
 MAX_MEASURED = 50_000
+MAX_MEASURED_BYTES = 16 * 1024 * 1024
+ENTRY_BYTES = 1_024
+PART_BYTES = 3_200
+LINE_BYTES = 400
+
+
+def entry_bytes(parts: Sequence[Any]) -> int:
+    total = ENTRY_BYTES
+    for part in parts:
+        total += PART_BYTES
+        for line in getattr(part, "lines", ()):
+            total += LINE_BYTES + len(getattr(line, "text", ""))
+    return total
+
+
+def answer_bytes(answer: Any) -> int:
+    parts = getattr(answer, "parts", None)
+    if parts is not None:
+        return entry_bytes(parts)
+    if isinstance(answer, str):
+        return ENTRY_BYTES + len(answer)
+    return ENTRY_BYTES
+
+
+def composed_bytes(paper: Any) -> int:
+    pages = getattr(paper, "pages", None)
+    if not isinstance(pages, Sequence) or isinstance(pages, (str, bytes)):
+        return COMPOSED_BYTES_BASE
+    primitives = sum(len(getattr(page, "primitives", ())) for page in pages)
+    return COMPOSED_BYTES_BASE + len(pages) * PAGE_BYTES + primitives * PRIMITIVE_BYTES
 
 
 class MeasureMemo:
@@ -52,6 +89,12 @@ class MeasureMemo:
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
         self._identities: dict[tuple[Any, ...], tuple[object, str]] = {}
+        self._render_weights: dict[Any, int] = {}
+        self._band_weights: dict[Any, int] = {}
+        self._composed_weights: dict[Any, int] = {}
+        self.render_bytes = 0
+        self.band_bytes = 0
+        self.compose_bytes = 0
         self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0}
         self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0}
 
@@ -136,10 +179,52 @@ class MeasureMemo:
 
     # ---- bounded stores ------------------------------------------------------
     def remember_compose(self, key: str, paper: Any) -> None:
+        weight = composed_bytes(paper)
+        if weight > MAX_COMPOSED_BYTES:
+            return
+        if key in self.composed:
+            self.compose_bytes -= self._composed_weights.pop(key, 0)
+            del self.composed[key]
         self.composed[key] = paper
-        self.composed.move_to_end(key)
-        while len(self.composed) > MAX_COMPOSED:
-            self.composed.popitem(last=False)
+        self._composed_weights[key] = weight
+        self.compose_bytes += weight
+        while len(self.composed) > MAX_COMPOSED or (
+            self.compose_bytes > MAX_COMPOSED_BYTES and self.composed
+        ):
+            old, _ = self.composed.popitem(last=False)
+            self.compose_bytes -= self._composed_weights.pop(old, 0)
+
+    def remember_render(self, key: Any, entry: Any, weight: int) -> None:
+        self.render_bytes = self._remember_measured(
+            self.renders, self._render_weights, self.render_bytes, key, entry, weight
+        )
+
+    def remember_band(self, key: Any, entry: Any, weight: int) -> None:
+        self.band_bytes = self._remember_measured(
+            self.bands, self._band_weights, self.band_bytes, key, entry, weight
+        )
+
+    @staticmethod
+    def _remember_measured(
+        store: OrderedDict[Any, Any],
+        weights: dict[Any, int],
+        current: int,
+        key: Any,
+        entry: Any,
+        weight: int,
+    ) -> int:
+        if weight > MAX_MEASURED_BYTES:
+            return current
+        if key in store:
+            current -= weights.pop(key, 0)
+            del store[key]
+        store[key] = entry
+        weights[key] = weight
+        current += weight
+        while current > MAX_MEASURED_BYTES:
+            old, _ = store.popitem(last=False)
+            current -= weights.pop(old, 0)
+        return current
 
     @staticmethod
     def _bounded(store: OrderedDict[Any, Any]) -> None:
@@ -291,6 +376,5 @@ def band_answer(
         type_scale=type_scale,
     )
     memo.misses["band"] += 1
-    memo.bands[key] = (style, cuts, facts, type_scale, shape, answer)
-    memo._bounded(memo.bands)
+    memo.remember_band(key, (style, cuts, facts, type_scale, shape, answer), answer_bytes(answer))
     return answer

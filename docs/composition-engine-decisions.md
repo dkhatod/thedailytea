@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/editor/ backend/app/curated/contracts/breaks.py backend/app/curated/facts/body_text.py backend/app/services/curated_compose.py
-verified: 2026-12-22
+verified: 2026-12-24
 ---
 
 # Composition decisions: inputs, stories, cuts and pictures
@@ -41,7 +41,7 @@ One accepted placement authority (the `flow/printed.py` projection) governs body
 
 ## What confirms the result
 
-The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and reasons. Publish also stores the deterministic `artifact_manifest` (style/source snapshot hashes, plan/wire digests and font/native-face digests; reference-only picture assets; physical font-byte pinning remains pending design). The reader draws the projected wire (`services/reader_plan.py`); the critic reads the stored plan and style and reports findings. A plan test, stored-plan API check and authenticated reader check prove different boundaries; [operating](composition-engine-operating.md) names the commands and their limits.
+The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and reasons. Publish also stores the strict v1 `artifact_manifest` (JCS digest, OCI-shaped plan/wire descriptors, pinned shipped font/CSS/licence descriptors, embedded native-face digests, reference-only picture locators, compact inclusion anchors and the retention promise). Publish verifies it inside the publication transaction and fails closed; reopen verifies owned artifacts and answers typed 503 on corruption while foreign editions stay 404. The reader draws the projected wire (`services/reader_plan.py`); the critic reads the stored plan and style and reports findings. A plan test, stored-plan API check and authenticated reader check prove different boundaries; [operating](composition-engine-operating.md) names the commands and their limits.
 
 ## Page end, crown and style rulings
 

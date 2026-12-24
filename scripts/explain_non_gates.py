@@ -73,15 +73,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="briefs-lint",
-        does="the six markers on every active brief, and the size of every read-first doc",
-        because=(
-            "it exits 1 on a real defect, but its subject is not versioned: harness-local/ is in "
-            ".gitignore, so no CI can run it and a clone without the private tree exits 2 rather "
-            "than green - a Gate entry would need a harness.toml seam_checks row nothing runs"
-        ),
-    ),
-    NonGate(
         target="check-sizes-delta",
         does=(
             "prints one `now / budget / ceiling` row per changed file, with its growth since BASE"
@@ -148,6 +139,23 @@ NON_GATES: tuple[NonGate, ...] = (
             "its subject is the measurement lake, not the tree: exit 2 means it measured nothing "
             "(no receipt row yet), which is missing bookkeeping and not a fact about the code, and "
             "`ARGS=--json` hands the same table to a consumer rather than judging anything"
+        ),
+    ),
+    NonGate(
+        target="compose-ext",
+        does=(
+            "the composition pack front door: list installed packs/example/docs with owner, "
+            "version, schema and provides; new renders the checked desk recipe into a folder; "
+            "check validates one folder or every pack offline with fix-bearing findings; "
+            "preview composes real A4 and phone pages from the fixture pool or a corpus day "
+            "and prints measured slack/foot/air/hole, badness and reasons (scripts/compose_ext.py; "
+            "docs/composition-packs.md)"
+        ),
+        because=(
+            "a dispatch over four modes: list and new decide nothing, preview's answer is the "
+            "measured page it prints, and check's exit 1/2 is its own verdict proved by "
+            "scripts/tests/test_compose_ext.py; the recipe/example/docs/schema drift answer is "
+            "that test plus the front door's own check, not this recipe line"
         ),
     ),
     NonGate(
@@ -272,6 +280,19 @@ NON_GATES: tuple[NonGate, ...] = (
         because=(
             "it is the page about the gates; its red means the catalogue itself is broken, "
             "which the tests in scripts/tests own"
+        ),
+    ),
+    NonGate(
+        target="ext",
+        does=(
+            "the source plugin front door: list every plugin with identity/settings/docs/check, "
+            "new renders the checked recipe into a folder, check checks one folder or the repo "
+            "offline with typed fix-bearing findings (scripts/ext.py; docs/extension-seams.md)"
+        ),
+        because=(
+            "a dispatch over three modes: list and new decide nothing, and check's exit 1/2 is "
+            "its own verdict proved by scripts/tests/test_ext.py; the recipe-to-example and "
+            "page drift answer is that test plus the front door's own check, not this recipe line"
         ),
     ),
     NonGate(

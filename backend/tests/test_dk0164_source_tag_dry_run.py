@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from app.services.source_tags import LEGACY_SUFFIX, plan_tag_changes
+from app.services.source_tags import LABEL_SUFFIX, plan_tag_changes
 
 A = uuid.uuid4()
 B = uuid.uuid4()
@@ -27,7 +27,7 @@ def test_a_colliding_custom_tag_becomes_a_label_that_keeps_its_word() -> None:
 
     (change,) = changes
     assert change.converted == ("video",)
-    assert change.after == (f"video{LEGACY_SUFFIX}", "article")
+    assert change.after == (f"video{LABEL_SUFFIX}", "article")
     # The declared kind is already present, so nothing is added twice.
     assert change.added == ()
 
@@ -41,12 +41,10 @@ def test_a_custom_label_that_is_not_a_kind_word_is_untouched() -> None:
 
 
 def test_a_label_collision_gets_a_distinct_name() -> None:
-    changes = plan_tag_changes(
-        [(A, "mixed", ("video", f"video{LEGACY_SUFFIX}"))], {A: ("article",)}
-    )
+    changes = plan_tag_changes([(A, "mixed", ("video", f"video{LABEL_SUFFIX}"))], {A: ("article",)})
 
     (change,) = changes
-    assert change.after == (f"video{LEGACY_SUFFIX}-1", f"video{LEGACY_SUFFIX}", "article")
+    assert change.after == (f"video{LABEL_SUFFIX}-1", f"video{LABEL_SUFFIX}", "article")
 
 
 def test_the_plan_is_deterministic_and_ordered_by_alias() -> None:

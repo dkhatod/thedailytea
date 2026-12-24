@@ -1,6 +1,6 @@
 # The reader
 
-How a reader draws and moves through a composed edition. The composer supplies immutable pages and page assignments; the reader never re-paginates. Tests under `frontend/src/lib/reader/` and `backend/tests/test_reader_prefs.py` prove the contract.
+How a reader draws and moves through a composed edition. The composer supplies immutable pages and page assignments; the reader never re-paginates. A reader feature layers over the frozen edition without changing its plan, manifest or wire bytes; see [the reader boundary](extension-seams.md#reader-extension-boundary). Tests under `frontend/src/lib/reader/` and `backend/tests/test_reader_prefs.py` prove the contract.
 
 ## Paper and ink
 
@@ -17,6 +17,12 @@ Fitted paper and overview are distinct stops (Magazine has no shelf and stops at
 ## Chrome, annotations and printing
 
 Magazine needs no all-pages overlay because the cover is its contents; Newspaper and Single offer the all-pages overview. The reader keeps visible chrome minimal over the page, supports keyboard/touch/focus/contrast/reduced-motion, and opens a valid item URL in a new tab only when the item states `open_at: "source"`. Highlights and comments are attached to the reader account, not a tab: a note is identified by its own id and a kept mark pins the exact item version; the article overlay hosts the `Aa` appearance popover (background, serif/sans, text size) and Escape closes the popover before the overlay. A comment cannot be empty.
+
+Printing is a separate output. `PrintEdition` draws the A4 page plan through `CuratedPrint` at 96 dpi, one `.curated-print-sheet` per plan page in the plan's `print_palette`; the reader's JavaScript print and the dedicated static route `/papers/<paper>/editions/<number>/print` share it. The static route loads the edition server-side and reads the A4 plan once from the internal `/plan/wire?frame=a4&encoding=identity`; an edition with no A4 plan shows the unavailable message instead of the reading-order fallback. The normal edition page keeps the print plan off its hot path, and without JavaScript the back page links to the static route.
+
+## Pictures and masks
+
+A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask image load does not yet emit a browser drawing diagnostic; that reader diagnostic and the required-asset fallback policy remain an explicit follow-up.
 
 ## Preferences: what is stored where
 

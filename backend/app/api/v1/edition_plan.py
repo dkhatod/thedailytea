@@ -5,18 +5,23 @@ prefix stays owned in one place:
 
 - `GET /editions/{id}/plan?frame=[&page=]` answers the projected plan in the API
   envelope: gzip-9 bytes with `Content-Encoding: gzip` when the client accepts gzip, or
-  canonical JSON otherwise. Each coding carries its own strong ETag over the exact bytes
-  sent, `Vary: Accept-Encoding`, a one-year private immutable cache and a bodiless 304 on
-  a matching `If-None-Match` (tag, list or `*`, compared weakly).
+  canonical JSON otherwise. The canonical page-plan bytes come from the stored
+  manifest-bound wire row (bounded inflate, plan-only manifests fall back to the verified
+  stored plan) and the envelope is spliced around them without re-serializing. Each coding
+  carries its own strong ETag over the exact bytes sent, `Vary: Accept-Encoding`, a
+  one-year private immutable cache and a bodiless 304 on a matching `If-None-Match`
+  (tag, list or `*`, compared weakly).
 - `GET /editions/{id}/plan/wire?frame=[&page=][&encoding=gzip|identity]` answers the
   `page_plan` document alone for the SvelteKit plan route: the gzip-9 bytes stored at
   publish (default, `application/gzip` so the app's gzip middleware leaves them untouched)
-  or canonical JSON, named in `X-Plan-Encoding` so the route can set `Content-Encoding`
-  itself (Node fetch decodes a gzip body but keeps the header). The route asks with
-  `Accept-Encoding: identity` so the internal hop never re-compresses the stored artifact.
+  or canonical JSON inflated from the same manifest-bound wire row, named in
+  `X-Plan-Encoding` so the route can set `Content-Encoding` itself (Node fetch decodes a
+  gzip body but keeps the header). The route asks with `Accept-Encoding: identity` so the
+  internal hop never re-compresses the stored artifact.
 
-The stored plan row stays the judge/critic view (`app.services.edition_plans.page_plan`);
-the reader never fetches it. Nothing is composed or compressed per request here.
+Ownership resolves first: another reader's edition answers 404. An owned edition whose
+stored manifest, shipped assets, renderer contract or requested plan/wire slice is missing
+or corrupt answers a typed 503; nothing is composed per request.
 """
 
 from __future__ import annotations
@@ -30,19 +35,22 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
+from app.api.v1.edition_verify import router as edition_verify_router
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.http_caching import accepts_gzip, if_none_match_matches
 from app.schemas.page_plans import ReaderEditionPlanResponse
-from app.services.edition_plans import reader_page_plan, reader_plan_wire
-from app.services.edition_readable import readable_edition
-from app.services.reader_plan import etag_for, gzip_bytes, json_bytes
+from app.services.edition_artifacts import (
+    open_edition,
+    verified_identity_plan,
+    verified_plan_envelope,
+    verified_wire,
+)
+from app.services.reader_plan import etag_for, gzip_bytes
 
-# No prefix or tag of its own: `api/v1/editions.py` includes this router under `/v1`
-# with the `editions` tag, so repeating it here emitted `["editions", "editions"]`.
 router = APIRouter(dependencies=[Depends(require_same_origin)])
+router.include_router(edition_verify_router)
 
-#: The page plan is frozen with its edition: a year, private, never revalidated by URL change.
 _PLAN_CACHE = "private, max-age=31536000, immutable"
 
 
@@ -65,13 +73,7 @@ def _plan_slice_response(
     extra: Mapping[str, str] | None = None,
     content_encoding: str | None = None,
 ) -> Response:
-    """One plan representation: strong ETag of the exact bytes, Vary, immutable cache, 304.
-
-    The validator rule is one: a strong ETag naming the exact bytes of this coding (RFC
-    9110 §8.8.3.3), so the gzip and identity tags differ. `If-None-Match` compares weakly
-    over a tag, a list or `*` (RFC 9110 §13.1.2); a matching conditional is a bodiless 304
-    that keeps ETag, Cache-Control and Vary.
-    """
+    """One plan representation: strong ETag of the exact bytes, Vary, immutable cache, 304."""
     headers = {
         "ETag": etag,
         "Cache-Control": _PLAN_CACHE,
@@ -97,31 +99,16 @@ async def get_edition_plan(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> Response:
-    """One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0197).
-
-    The wire is the reader's projection (`app.services.reader_plan`): only the fields
-    `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
-    or fit records — those stay on the stored row for the judge/critic view. `page`
-    answers one page of the plan (`1..page_count`); without it the whole projected plan
-    is answered. The plan row is the artifact, so the read is the scope: another reader's
-    edition has no plan and answers 404, exactly as an unknown frame or page does.
-    Nothing is composed here; the plan was frozen with its edition.
-    """
-    if not await readable_edition(session, user_id=user.id, edition_id=edition_id):
+    """One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0197)."""
+    opened = await open_edition(session, user_id=user.id, edition_id=edition_id)
+    if opened is None:
         raise PlanNotFound()
-    answer = await reader_page_plan(
-        session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
+    answer = await verified_plan_envelope(
+        session, opened, edition_id=edition_id, frame_id=frame, page=page
     )
     if answer is None:
         raise PlanNotFound()
-    sliced, _, _ = answer
-    envelope = {
-        "edition_id": str(edition_id),
-        "frame_id": frame,
-        "schema_version": str(sliced.get("schema_version", "")),
-        "page_plan": sliced,
-    }
-    body = json_bytes(envelope)
+    body, etag = answer
     if accepts_gzip(request.headers.get("accept-encoding")):
         sent = gzip_bytes(body)
         return _plan_slice_response(
@@ -131,7 +118,7 @@ async def get_edition_plan(
             "application/json; charset=utf-8",
             content_encoding="gzip",
         )
-    return _plan_slice_response(request, body, etag_for(body), "application/json; charset=utf-8")
+    return _plan_slice_response(request, body, etag, "application/json; charset=utf-8")
 
 
 @router.get(
@@ -156,30 +143,24 @@ async def get_edition_plan_wire(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> Response:
-    """The reader's wire slice, precompressed at publish (ADR-0197).
-
-    This is the internal hop the SvelteKit plan route reads. The body is the
-    `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-    stored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)
-    or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-    one-year private immutable cache and a 304 on a matching `If-None-Match`.
-    """
-    if not await readable_edition(session, user_id=user.id, edition_id=edition_id):
+    """The reader's wire slice, precompressed at publish (ADR-0197)."""
+    opened = await open_edition(session, user_id=user.id, edition_id=edition_id)
+    if opened is None:
         raise PlanNotFound()
     extra = {"X-Plan-Encoding": encoding}
     if encoding == "gzip":
-        wire = await reader_plan_wire(
-            session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
+        wire = await verified_wire(
+            session,
+            opened,
+            frame_id=frame,
+            page_n=0 if page is None else page,
         )
         if wire is None:
             raise PlanNotFound()
-        # `application/gzip` keeps gzip middleware from re-compressing the stored bytes;
-        # the bytes cross as stored with their own strong ETag and no Content-Encoding.
-        return _plan_slice_response(request, wire.gzip, wire.etag, "application/gzip", extra)
-    answer = await reader_page_plan(
-        session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
-    )
+        return _plan_slice_response(request, wire[0], wire[1], "application/gzip", extra)
+    answer = await verified_identity_plan(session, opened, frame_id=frame, page=page)
     if answer is None:
         raise PlanNotFound()
-    _, body, etag = answer
-    return _plan_slice_response(request, body, etag, "application/json; charset=utf-8", extra)
+    return _plan_slice_response(
+        request, answer[0], answer[1], "application/json; charset=utf-8", extra
+    )

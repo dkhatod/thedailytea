@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1250,
-  "inline": 1632,
-  "total": 2882
+  "shared": 1291,
+  "inline": 1687,
+  "total": 2978
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 177
   },
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 43,
+   "consumers": 46,
    "lines": 31
   },
   {
@@ -43,9 +43,9 @@
    "path": "backend/app/worker.py",
    "symbol": "work_tick",
    "area": "backend",
-   "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
+   "purpose": "One worker pass: reap stale jobs, schedule due papers, then serve each due user at most once in fair bounded concurrent batches, each job on its own session.",
    "consumers": 16,
-   "lines": 129
+   "lines": 99
   },
   {
    "name": "load_settings",
@@ -64,7 +64,7 @@
    "symbol": "PerformanceRecorder",
    "area": "backend",
    "purpose": "A best-effort recorder; errors and overload never escape to the caller.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 288
   },
   {
@@ -74,7 +74,7 @@
    "symbol": "_run_compose",
    "area": "backend",
    "purpose": "",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 149
   },
   {
@@ -84,7 +84,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 6
   },
   {
@@ -98,6 +98,16 @@
    "lines": 4
   },
   {
+   "name": "_run_ingest",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "_run_ingest",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 69
+  },
+  {
    "name": "TargetRefused",
    "kind": "class",
    "path": "backend/app/db_targets.py",
@@ -106,16 +116,6 @@
    "purpose": "A database target is not positively identified for the asked action.",
    "consumers": 4,
    "lines": 2
-  },
-  {
-   "name": "_run_ingest",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "_run_ingest",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 69
   },
   {
    "name": "create_sync_engine_from_settings",
@@ -218,6 +218,16 @@
    "lines": 13
   },
   {
+   "name": "DatabaseIdentity",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "DatabaseIdentity",
+   "area": "backend",
+   "purpose": "Connection identity without credentials: safe to print and store.",
+   "consumers": 2,
+   "lines": 32
+  },
+  {
    "name": "JobTelemetry",
    "kind": "class",
    "path": "backend/app/worker_telemetry.py",
@@ -266,6 +276,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "_job",
+   "kind": "function",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_job",
+   "area": "backend",
+   "purpose": "A claimed job's kind and payload: the paper, the trigger, the slot.",
+   "consumers": 2,
+   "lines": 27
   },
   {
    "name": "accepts_gzip",
@@ -464,7 +484,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 31,
+   "consumers": 32,
    "lines": 5
   },
   {
@@ -474,7 +494,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 31,
+   "consumers": 32,
    "lines": 27
   },
   {
@@ -494,7 +514,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 12
   },
   {
@@ -515,7 +535,7 @@
    "area": "backend/api",
    "purpose": "One item row, as the reader receives it.",
    "consumers": 4,
-   "lines": 55
+   "lines": 41
   },
   {
    "name": "client_address",
@@ -544,7 +564,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 32,
+   "consumers": 36,
    "lines": 5
   },
   {
@@ -564,7 +584,7 @@
    "symbol": "ProviderApp",
    "area": "backend/core",
    "purpose": "The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to.",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 11
   },
   {
@@ -578,6 +598,16 @@
    "lines": 48
   },
   {
+   "name": "SchedulerPolicy",
+   "kind": "class",
+   "path": "backend/app/core/scheduler_policy.py",
+   "symbol": "SchedulerPolicy",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 24
+  },
+  {
    "name": "ItemRef",
    "kind": "class",
    "path": "backend/app/core/item_ref.py",
@@ -586,16 +616,6 @@
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
    "consumers": 9,
    "lines": 23
-  },
-  {
-   "name": "SchedulerPolicy",
-   "kind": "class",
-   "path": "backend/app/core/scheduler_policy.py",
-   "symbol": "SchedulerPolicy",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 9,
-   "lines": 24
   },
   {
    "name": "compute_next_compose_at",
@@ -746,6 +766,16 @@
    "purpose": "One marked range on one version of one item.",
    "consumers": 4,
    "lines": 12
+  },
+  {
+   "name": "InvalidConfigError",
+   "kind": "class",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "InvalidConfigError",
+   "area": "backend/core",
+   "purpose": "A source-creation config the plugin's schema refuses.",
+   "consumers": 4,
+   "lines": 13
   },
   {
    "name": "PasswordAuthProvider",
@@ -1038,16 +1068,6 @@
    "lines": 5
   },
   {
-   "name": "facets_of",
-   "kind": "function",
-   "path": "backend/app/core/facets.py",
-   "symbol": "facets_of",
-   "area": "backend/core",
-   "purpose": "The one view of one item.",
-   "consumers": 3,
-   "lines": 19
-  },
-  {
    "name": "parse_schedule",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
@@ -1116,16 +1136,6 @@
    "purpose": "The paper's latest *due* scheduled compose job (`run_at <= now`).",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "InvalidConfigError",
-   "kind": "class",
-   "path": "backend/app/core/sources/settings.py",
-   "symbol": "InvalidConfigError",
-   "area": "backend/core",
-   "purpose": "A source-creation config the plugin's schema refuses.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "InvalidTimezoneError",
@@ -1308,6 +1318,16 @@
    "lines": 14
   },
   {
+   "name": "facets_of",
+   "kind": "function",
+   "path": "backend/app/core/facets.py",
+   "symbol": "facets_of",
+   "area": "backend/core",
+   "purpose": "The one view of one item.",
+   "consumers": 2,
+   "lines": 19
+  },
+  {
    "name": "hash_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1316,6 +1336,16 @@
    "purpose": "What is stored for a `state`.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "identity_keys",
+   "kind": "function",
+   "path": "backend/app/core/sources/identity.py",
+   "symbol": "identity_keys",
+   "area": "backend/core",
+   "purpose": "The config keys that identify a source: the schema's readOnly fields.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "is_current",
@@ -1336,6 +1366,16 @@
    "purpose": "A PKCE pair (RFC 7636, method S256): the challenge goes to the provider now, the verifier when the code is exchanged, so a stolen code is useless.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "new_session_token",
+   "kind": "function",
+   "path": "backend/app/core/auth/tokens.py",
+   "symbol": "new_session_token",
+   "area": "backend/core",
+   "purpose": "Return `(raw_token, digest)`.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "new_state",
@@ -1406,6 +1446,16 @@
    "purpose": "Whether this item's stored body is the whole post.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "read_only_fields",
+   "kind": "function",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "read_only_fields",
+   "area": "backend/core",
+   "purpose": "Top-level properties marked `\"readOnly\": true`.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "safe_return_to",
@@ -1494,8 +1544,8 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 231,
-   "lines": 310
+   "consumers": 236,
+   "lines": 290
   },
   {
    "name": "load_style",
@@ -1504,7 +1554,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 227,
+   "consumers": 235,
    "lines": 9
   },
   {
@@ -1514,7 +1564,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 220,
+   "consumers": 221,
    "lines": 32
   },
   {
@@ -1524,7 +1574,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 132,
+   "consumers": 133,
    "lines": 235
   },
   {
@@ -1534,7 +1584,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 114,
+   "consumers": 118,
    "lines": 77
   },
   {
@@ -1544,8 +1594,8 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 103,
-   "lines": 346
+   "consumers": 105,
+   "lines": 349
   },
   {
    "name": "Page",
@@ -1554,7 +1604,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 100,
+   "consumers": 101,
    "lines": 45
   },
   {
@@ -1574,7 +1624,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 60,
+   "consumers": 62,
    "lines": 4
   },
   {
@@ -1584,7 +1634,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 60,
+   "consumers": 61,
    "lines": 3
   },
   {
@@ -1664,7 +1714,7 @@
    "symbol": "make_plan",
    "area": "backend/curated",
    "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
-   "consumers": 31,
+   "consumers": 32,
    "lines": 165
   },
   {
@@ -1708,23 +1758,13 @@
    "lines": 3
   },
   {
-   "name": "style_document",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "style_document",
-   "area": "backend/curated",
-   "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 27,
-   "lines": 8
-  },
-  {
    "name": "Picture",
    "kind": "class",
    "path": "backend/app/curated/contracts/blocks.py",
    "symbol": "Picture",
    "area": "backend/curated",
    "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 26,
+   "consumers": 28,
    "lines": 174
   },
   {
@@ -1734,8 +1774,18 @@
    "symbol": "compose",
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 26,
-   "lines": 276
+   "consumers": 27,
+   "lines": 271
+  },
+  {
+   "name": "style_document",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "style_document",
+   "area": "backend/curated",
+   "purpose": "The named style as plain data, for a caller that breaks one field.",
+   "consumers": 27,
+   "lines": 8
   },
   {
    "name": "FormDirection",
@@ -1808,6 +1858,16 @@
    "lines": 11
   },
   {
+   "name": "facts_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "facts_for",
+   "area": "backend/curated",
+   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
+   "consumers": 21,
+   "lines": 49
+  },
+  {
    "name": "score",
    "kind": "function",
    "path": "backend/app/curated/critic/rhythm.py",
@@ -1816,16 +1876,6 @@
    "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
    "consumers": 21,
    "lines": 39
-  },
-  {
-   "name": "facts_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "facts_for",
-   "area": "backend/curated",
-   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
-   "consumers": 20,
-   "lines": 49
   },
   {
    "name": "StoredVersion",
@@ -1845,7 +1895,7 @@
    "area": "backend/curated",
    "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
    "consumers": 19,
-   "lines": 7
+   "lines": 12
   },
   {
    "name": "Built",
@@ -1858,6 +1908,16 @@
    "lines": 52
   },
   {
+   "name": "Candidate",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Candidate",
+   "area": "backend/curated",
+   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
+   "consumers": 18,
+   "lines": 58
+  },
+  {
    "name": "contrast_ratio",
    "kind": "function",
    "path": "backend/app/curated/contracts/common.py",
@@ -1866,16 +1926,6 @@
    "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
    "consumers": 18,
    "lines": 8
-  },
-  {
-   "name": "Candidate",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Candidate",
-   "area": "backend/curated",
-   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
-   "consumers": 17,
-   "lines": 58
   },
   {
    "name": "Length",
@@ -2008,6 +2058,16 @@
    "lines": 44
   },
   {
+   "name": "_text",
+   "kind": "function",
+   "path": "backend/app/curated/flow/form_primitives.py",
+   "symbol": "_text",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 13,
+   "lines": 44
+  },
+  {
    "name": "BodyCut",
    "kind": "class",
    "path": "backend/app/curated/contracts/body_cut.py",
@@ -2066,16 +2126,6 @@
    "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
    "consumers": 12,
    "lines": 3
-  },
-  {
-   "name": "_text",
-   "kind": "function",
-   "path": "backend/app/curated/flow/form_primitives.py",
-   "symbol": "_text",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 12,
-   "lines": 44
   },
   {
    "name": "block_item",
@@ -2156,6 +2206,16 @@
    "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
    "consumers": 10,
    "lines": 15
+  },
+  {
+   "name": "ShapeGeometry",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "ShapeGeometry",
+   "area": "backend/curated",
+   "purpose": "One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.",
+   "consumers": 10,
+   "lines": 65
   },
   {
    "name": "_real_days",
@@ -2256,16 +2316,6 @@
    "purpose": "The engine refuses this input.",
    "consumers": 9,
    "lines": 2
-  },
-  {
-   "name": "ShapeGeometry",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "ShapeGeometry",
-   "area": "backend/curated",
-   "purpose": "One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.",
-   "consumers": 9,
-   "lines": 65
   },
   {
    "name": "has_still",
@@ -2388,6 +2438,16 @@
    "lines": 39
   },
   {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 8,
+   "lines": 7
+  },
+  {
    "name": "gap",
    "kind": "function",
    "path": "backend/app/curated/flow/column_items.py",
@@ -2438,6 +2498,16 @@
    "lines": 11
   },
   {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Composed",
+   "area": "backend/curated",
+   "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
+   "consumers": 7,
+   "lines": 21
+  },
+  {
    "name": "Counts",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2456,6 +2526,16 @@
    "purpose": "The numbers the crop law trusts a subject by, and the measurement each came from.",
    "consumers": 7,
    "lines": 26
+  },
+  {
+   "name": "PictureSubject",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureSubject",
+   "area": "backend/curated",
+   "purpose": "Where the subject is: its box, its share of the frame, and the mask it came from.",
+   "consumers": 7,
+   "lines": 24
   },
   {
    "name": "TextRun",
@@ -2508,22 +2588,22 @@
    "lines": 105
   },
   {
+   "name": "face_cut",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/faces.py",
+   "symbol": "face_cut",
+   "area": "backend/curated",
+   "purpose": "The cut a role names in this scope, falling back to the house hand.",
+   "consumers": 7,
+   "lines": 10
+  },
+  {
    "name": "fixture_editions",
    "kind": "function",
    "path": "backend/app/curated/probes/fixture_inputs.py",
    "symbol": "fixture_editions",
    "area": "backend/curated",
    "purpose": "The mockup's editorial plans, prepared for a new composition.",
-   "consumers": 7,
-   "lines": 7
-  },
-  {
-   "name": "fixture_facts",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_facts",
-   "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
    "consumers": 7,
    "lines": 7
   },
@@ -2668,16 +2748,6 @@
    "lines": 88
   },
   {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Composed",
-   "area": "backend/curated",
-   "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
-   "consumers": 6,
-   "lines": 21
-  },
-  {
    "name": "EditError",
    "kind": "class",
    "path": "backend/app/curated/editor/types.py",
@@ -2738,16 +2808,6 @@
    "lines": 10
   },
   {
-   "name": "PictureSubject",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureSubject",
-   "area": "backend/curated",
-   "purpose": "Where the subject is: its box, its share of the frame, and the mask it came from.",
-   "consumers": 6,
-   "lines": 24
-  },
-  {
    "name": "PrintedIds",
    "kind": "class",
    "path": "backend/app/curated/flow/printed.py",
@@ -2776,6 +2836,16 @@
    "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
    "consumers": 6,
    "lines": 19
+  },
+  {
+   "name": "WallSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/wall_spec.py",
+   "symbol": "WallSpec",
+   "area": "backend/curated",
+   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
+   "consumers": 6,
+   "lines": 38
   },
   {
    "name": "blocks_of",
@@ -2816,16 +2886,6 @@
    "purpose": "The contents: the features in reading order, then the rundown, in the form that fits.",
    "consumers": 6,
    "lines": 109
-  },
-  {
-   "name": "face_cut",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/faces.py",
-   "symbol": "face_cut",
-   "area": "backend/curated",
-   "purpose": "The cut a role names in this scope, falling back to the house hand.",
-   "consumers": 6,
-   "lines": 10
   },
   {
    "name": "floor_family",
@@ -2938,6 +2998,36 @@
    "lines": 18
   },
   {
+   "name": "Clip",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "Clip",
+   "area": "backend/curated",
+   "purpose": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.",
+   "consumers": 5,
+   "lines": 44
+  },
+  {
+   "name": "ClipRow",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "ClipRow",
+   "area": "backend/curated",
+   "purpose": "A style row's clip: what to cut by, and the shape when the row states one.",
+   "consumers": 5,
+   "lines": 15
+  },
+  {
+   "name": "ContractError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "ContractError",
+   "area": "backend/curated",
+   "purpose": "A cross-contract claim does not hold.",
+   "consumers": 5,
+   "lines": 2
+  },
+  {
    "name": "CrownedFiller",
    "kind": "class",
    "path": "backend/app/curated/flow/crown.py",
@@ -2998,6 +3088,16 @@
    "lines": 62
   },
   {
+   "name": "NativeFace",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "NativeFace",
+   "area": "backend/curated",
+   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
+   "consumers": 5,
+   "lines": 44
+  },
+  {
    "name": "PaletteCluster",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -3048,6 +3148,16 @@
    "lines": 73
   },
   {
+   "name": "check_style_fonts",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "check_style_fonts",
+   "area": "backend/curated",
+   "purpose": "Every cut the style draws must have a metrics table (§2.6).",
+   "consumers": 5,
+   "lines": 20
+  },
+  {
    "name": "column_primitives",
    "kind": "function",
    "path": "backend/app/curated/flow/page_primitives.py",
@@ -3056,6 +3166,16 @@
    "purpose": "One column's primitives, and the deepest y they reach.",
    "consumers": 5,
    "lines": 37
+  },
+  {
+   "name": "cut_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/screen_furniture.py",
+   "symbol": "cut_of",
+   "area": "backend/curated",
+   "purpose": "The cut a type row names, or the fallback row's: a face is never written in code here.",
+   "consumers": 5,
+   "lines": 4
   },
   {
    "name": "edition_words",
@@ -3086,6 +3206,16 @@
    "purpose": "The one printed form of a minute: nearest quarter, glyphs, never a decimal.",
    "consumers": 5,
    "lines": 13
+  },
+  {
+   "name": "forms_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "forms_for",
+   "area": "backend/curated",
+   "purpose": "The sizes a rule publishes for this address, smallest first; `()` for a width host.",
+   "consumers": 5,
+   "lines": 27
   },
   {
    "name": "house_night",
@@ -3258,6 +3388,16 @@
    "lines": 3
   },
   {
+   "name": "timed",
+   "kind": "function",
+   "path": "backend/app/curated/flow/stage_timer.py",
+   "symbol": "timed",
+   "area": "backend/curated",
+   "purpose": "Report how long the wrapped work took; never changes what it did.",
+   "consumers": 5,
+   "lines": 10
+  },
+  {
    "name": "title_key",
    "kind": "function",
    "path": "backend/app/curated/contracts/title_key.py",
@@ -3318,26 +3458,6 @@
    "lines": 5
   },
   {
-   "name": "Clip",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "Clip",
-   "area": "backend/curated",
-   "purpose": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.",
-   "consumers": 4,
-   "lines": 44
-  },
-  {
-   "name": "ClipRow",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "ClipRow",
-   "area": "backend/curated",
-   "purpose": "A style row's clip: what to cut by, and the shape when the row states one.",
-   "consumers": 4,
-   "lines": 15
-  },
-  {
    "name": "ColophonInk",
    "kind": "class",
    "path": "backend/app/curated/flow/colophon_facts.py",
@@ -3346,16 +3466,6 @@
    "purpose": "One page's ink: the colour it prints and, when it left the house, why.",
    "consumers": 4,
    "lines": 16
-  },
-  {
-   "name": "ContractError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "ContractError",
-   "area": "backend/curated",
-   "purpose": "A cross-contract claim does not hold.",
-   "consumers": 4,
-   "lines": 2
   },
   {
    "name": "CoverFamily",
@@ -3458,16 +3568,6 @@
    "lines": 10
   },
   {
-   "name": "NativeFace",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "NativeFace",
-   "area": "backend/curated",
-   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
-   "consumers": 4,
-   "lines": 44
-  },
-  {
    "name": "Note",
    "kind": "class",
    "path": "backend/app/curated/flow/leadhead.py",
@@ -3476,16 +3576,6 @@
    "purpose": "One reason, as the paper prints it: its number, its sentence, and its control.",
    "consumers": 4,
    "lines": 7
-  },
-  {
-   "name": "PictureQuietRegion",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureQuietRegion",
-   "area": "backend/curated",
-   "purpose": "The largest quiet rectangle: where type can stand, measured.",
-   "consumers": 4,
-   "lines": 19
   },
   {
    "name": "PictureShape",
@@ -3525,7 +3615,7 @@
    "area": "backend/curated",
    "purpose": "The camera operator's numbers, and the measurement each came from.",
    "consumers": 4,
-   "lines": 43
+   "lines": 42
   },
   {
    "name": "TokenSheet",
@@ -3546,16 +3636,6 @@
    "purpose": "The editor-internal variant, seen through the fields the flow needs.",
    "consumers": 4,
    "lines": 14
-  },
-  {
-   "name": "WallSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "WallSpec",
-   "area": "backend/curated",
-   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
-   "consumers": 4,
-   "lines": 56
   },
   {
    "name": "_PageState",
@@ -3628,6 +3708,26 @@
    "lines": 13
   },
   {
+   "name": "check_style_body_kinds",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "check_style_body_kinds",
+   "area": "backend/curated",
+   "purpose": "A style maps every body block kind, and each mapping names a real block.",
+   "consumers": 4,
+   "lines": 8
+  },
+  {
+   "name": "check_style_sections",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "check_style_sections",
+   "area": "backend/curated",
+   "purpose": "Every section and rule the style declares must name things that exist.",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
    "name": "choose_cut",
    "kind": "function",
    "path": "backend/app/curated/editor/cut.py",
@@ -3668,16 +3768,6 @@
    "lines": 12
   },
   {
-   "name": "cut_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/screen_furniture.py",
-   "symbol": "cut_of",
-   "area": "backend/curated",
-   "purpose": "The cut a type row names, or the fallback row's: a face is never written in code here.",
-   "consumers": 4,
-   "lines": 4
-  },
-  {
    "name": "deepest_ink",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -3706,16 +3796,6 @@
    "purpose": "Fill one column from `items[start]` within `height_px`, first fit.",
    "consumers": 4,
    "lines": 64
-  },
-  {
-   "name": "forms_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/renditions.py",
-   "symbol": "forms_for",
-   "area": "backend/curated",
-   "purpose": "The sizes a rule publishes for this address, smallest first; `()` for a width host.",
-   "consumers": 4,
-   "lines": 27
   },
   {
    "name": "furnish_run",
@@ -3998,16 +4078,6 @@
    "lines": 4
   },
   {
-   "name": "timed",
-   "kind": "function",
-   "path": "backend/app/curated/flow/stage_timer.py",
-   "symbol": "timed",
-   "area": "backend/curated",
-   "purpose": "Report how long the wrapped work took; never changes what it did.",
-   "consumers": 4,
-   "lines": 10
-  },
-  {
    "name": "trim_title",
    "kind": "function",
    "path": "backend/app/curated/facts/titles.py",
@@ -4026,6 +4096,16 @@
    "purpose": "A video's still, with every size YouTube offers for it.",
    "consumers": 4,
    "lines": 43
+  },
+  {
+   "name": "wall",
+   "kind": "function",
+   "path": "backend/app/curated/flow/wall.py",
+   "symbol": "wall",
+   "area": "backend/curated",
+   "purpose": "The wall: every item that earns a screen, sized by the spec's weight fact.",
+   "consumers": 4,
+   "lines": 249
   },
   {
    "name": "whole_fit_scale",
@@ -4228,6 +4308,16 @@
    "lines": 213
   },
   {
+   "name": "PackError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/pack.py",
+   "symbol": "PackError",
+   "area": "backend/curated",
+   "purpose": "A pack row or manifest the loader cannot honour, with a code and a fix.",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
    "name": "PageBox",
    "kind": "class",
    "path": "backend/app/curated/flow/furniture/head.py",
@@ -4256,6 +4346,16 @@
    "purpose": "A picture's band: the one word every reader uses for its shape.",
    "consumers": 3,
    "lines": 8
+  },
+  {
+   "name": "PictureQuietRegion",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureQuietRegion",
+   "area": "backend/curated",
+   "purpose": "The largest quiet rectangle: where type can stand, measured.",
+   "consumers": 3,
+   "lines": 19
   },
   {
    "name": "PlanSet",
@@ -4378,6 +4478,16 @@
    "lines": 24
   },
   {
+   "name": "StageTotals",
+   "kind": "class",
+   "path": "backend/app/curated/flow/stage_timer.py",
+   "symbol": "StageTotals",
+   "area": "backend/curated",
+   "purpose": "Sum one compose job's family timings across calls and frames, then report each once.",
+   "consumers": 3,
+   "lines": 23
+  },
+  {
    "name": "StampStep",
    "kind": "class",
    "path": "backend/app/curated/contracts/effect_recipe.py",
@@ -4456,6 +4566,16 @@
    "purpose": "The session state a pour carries between sections, declared once.",
    "consumers": 3,
    "lines": 82
+  },
+  {
+   "name": "_Unit",
+   "kind": "class",
+   "path": "backend/app/curated/flow/furniture/more_fit.py",
+   "symbol": "_Unit",
+   "area": "backend/curated",
+   "purpose": "One measured part of the back page: a head, a kicker or a row, and who it names.",
+   "consumers": 3,
+   "lines": 16
   },
   {
    "name": "_body_pages",
@@ -4658,16 +4778,6 @@
    "lines": 20
   },
   {
-   "name": "check_style_fonts",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "check_style_fonts",
-   "area": "backend/curated",
-   "purpose": "Every cut the style draws must have a metrics table (§2.6).",
-   "consumers": 3,
-   "lines": 20
-  },
-  {
    "name": "chrome_kind",
    "kind": "function",
    "path": "backend/app/curated/facts/clean.py",
@@ -4676,6 +4786,16 @@
    "purpose": "Whether a whole paragraph is a feed's link label, and what kind it is.",
    "consumers": 3,
    "lines": 4
+  },
+  {
+   "name": "clip_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/draw.py",
+   "symbol": "clip_of",
+   "area": "backend/curated",
+   "purpose": "The clip the row states, resolved from the picture's own offers, or a stated refusal.",
+   "consumers": 3,
+   "lines": 41
   },
   {
    "name": "column_bottoms",
@@ -4746,16 +4866,6 @@
    "purpose": "The desk a primitive's group names, or empty when it names none.",
    "consumers": 3,
    "lines": 7
-  },
-  {
-   "name": "drawn_box",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "drawn_box",
-   "area": "backend/curated",
-   "purpose": "The box a primitive draws in: its transform's stated bounds, else its own box.",
-   "consumers": 3,
-   "lines": 10
   },
   {
    "name": "earn_breathing_page",
@@ -4988,16 +5098,6 @@
    "lines": 43
   },
   {
-   "name": "merge_fragment",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "merge_fragment",
-   "area": "backend/curated",
-   "purpose": "Merge one fragment into the document, extending lists and adding named entries.",
-   "consumers": 3,
-   "lines": 27
-  },
-  {
    "name": "meta_words",
    "kind": "function",
    "path": "backend/app/curated/flow/makeup_row.py",
@@ -5118,6 +5218,16 @@
    "lines": 64
   },
   {
+   "name": "pack_style",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_style",
+   "area": "backend/curated",
+   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
+   "consumers": 3,
+   "lines": 3
+  },
+  {
    "name": "page_badness",
    "kind": "function",
    "path": "backend/app/curated/critic/badness.py",
@@ -5186,6 +5296,16 @@
    "purpose": "The printed items, and their typed entries in source order.",
    "consumers": 3,
    "lines": 28
+  },
+  {
+   "name": "provable",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "provable",
+   "area": "backend/curated",
+   "purpose": "Whether `url` is one the reader's route can prove from `stated`, so the page may print it.",
+   "consumers": 3,
+   "lines": 22
   },
   {
    "name": "readable",
@@ -5278,6 +5398,16 @@
    "lines": 11
   },
   {
+   "name": "size_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/screen_furniture.py",
+   "symbol": "size_of",
+   "area": "backend/curated",
+   "purpose": "The size a type row states for this frame: the page sets the words at the designer's row.",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
    "name": "stated_at",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -5336,16 +5466,6 @@
    "purpose": "The plane token the route names: one style-owned home for composition values.",
    "consumers": 3,
    "lines": 3
-  },
-  {
-   "name": "wall",
-   "kind": "function",
-   "path": "backend/app/curated/flow/wall.py",
-   "symbol": "wall",
-   "area": "backend/curated",
-   "purpose": "The wall: every item that earns a screen, sized by the spec's weight fact.",
-   "consumers": 3,
-   "lines": 247
   },
   {
    "name": "weights_for",
@@ -5848,16 +5968,6 @@
    "lines": 9
   },
   {
-   "name": "StageTotals",
-   "kind": "class",
-   "path": "backend/app/curated/flow/stage_timer.py",
-   "symbol": "StageTotals",
-   "area": "backend/curated",
-   "purpose": "Sum one compose job's family timings across calls and frames, then report each once.",
-   "consumers": 2,
-   "lines": 23
-  },
-  {
    "name": "Story",
    "kind": "class",
    "path": "backend/app/curated/editor/stories.py",
@@ -5905,7 +6015,7 @@
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
    "consumers": 2,
-   "lines": 462
+   "lines": 460
   },
   {
    "name": "_Taken",
@@ -5916,16 +6026,6 @@
    "purpose": "What one page's columns took: the items, where the pour stands, and how many.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "_Unit",
-   "kind": "class",
-   "path": "backend/app/curated/flow/furniture/more_fit.py",
-   "symbol": "_Unit",
-   "area": "backend/curated",
-   "purpose": "One measured part of the back page: a head, a kicker or a row, and who it names.",
-   "consumers": 2,
-   "lines": 12
   },
   {
    "name": "_bars",
@@ -5945,7 +6045,7 @@
    "area": "backend/curated",
    "purpose": "The sheet: screens at their pictures' own shapes, filled to the page, one lead if it earns.",
    "consumers": 2,
-   "lines": 83
+   "lines": 85
   },
   {
    "name": "_card_of",
@@ -6428,26 +6528,6 @@
    "lines": 72
   },
   {
-   "name": "check_style_body_kinds",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "check_style_body_kinds",
-   "area": "backend/curated",
-   "purpose": "A style maps every body block kind, and each mapping names a real block.",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
-   "name": "check_style_sections",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/rules.py",
-   "symbol": "check_style_sections",
-   "area": "backend/curated",
-   "purpose": "Every section and rule the style declares must name things that exist.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "choose_reads",
    "kind": "function",
    "path": "backend/app/curated/contracts/reads.py",
@@ -6486,16 +6566,6 @@
    "purpose": "A plate that bleeds off the foot owns the foot where it stands: a folio part under it goes.",
    "consumers": 2,
    "lines": 27
-  },
-  {
-   "name": "clip_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/draw.py",
-   "symbol": "clip_of",
-   "area": "backend/curated",
-   "purpose": "The clip the row states, resolved from the picture's own offers, or a stated refusal.",
-   "consumers": 2,
-   "lines": 41
   },
   {
    "name": "clock_text",
@@ -6758,6 +6828,16 @@
    "lines": 4
   },
   {
+   "name": "drawn_box",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/page_boxes.py",
+   "symbol": "drawn_box",
+   "area": "backend/curated",
+   "purpose": "The box a primitive draws in: its transform's stated bounds, else its own box.",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "dropped_together",
    "kind": "function",
    "path": "backend/app/curated/editor/batches.py",
@@ -6956,6 +7036,16 @@
    "purpose": "Run the chain in the law's order; the first refusal is the answer.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "generated_art_problem",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "generated_art_problem",
+   "area": "backend/curated",
+   "purpose": "Why a data or generated picture primitive breaks the generated-art contract, or None.",
+   "consumers": 2,
+   "lines": 21
   },
   {
    "name": "geometry_for",
@@ -7378,16 +7468,6 @@
    "lines": 11
   },
   {
-   "name": "native_face",
-   "kind": "function",
-   "path": "backend/app/curated/typeset/native_face.py",
-   "symbol": "native_face",
-   "area": "backend/curated",
-   "purpose": "The cut to this edition's native titles, or `None` when every title is kana.",
-   "consumers": 2,
-   "lines": 58
-  },
-  {
    "name": "need",
    "kind": "function",
    "path": "backend/app/curated/flow/columns.py",
@@ -7528,6 +7608,16 @@
    "lines": 3
   },
   {
+   "name": "pack_paths",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_paths",
+   "area": "backend/curated",
+   "purpose": "Every pack folder under a packs directory, in id order.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "pairings",
    "kind": "function",
    "path": "backend/app/curated/editor/order.py",
@@ -7605,7 +7695,7 @@
    "area": "backend/curated",
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 2,
-   "lines": 157
+   "lines": 156
   },
   {
    "name": "picture_record",
@@ -7786,16 +7876,6 @@
    "purpose": "One desk's remainder as a proof sheet, from `top` down to the page's `foot`.",
    "consumers": 2,
    "lines": 169
-  },
-  {
-   "name": "provable",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/renditions.py",
-   "symbol": "provable",
-   "area": "backend/curated",
-   "purpose": "Whether `url` is one the reader's route can prove from `stated`, so the page may print it.",
-   "consumers": 2,
-   "lines": 22
   },
   {
    "name": "quiet",
@@ -8168,16 +8248,6 @@
    "lines": 22
   },
   {
-   "name": "size_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/screen_furniture.py",
-   "symbol": "size_of",
-   "area": "backend/curated",
-   "purpose": "The size a type row states for this frame: the page sets the words at the designer's row.",
-   "consumers": 2,
-   "lines": 11
-  },
-  {
    "name": "smallest_that_holds",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -8488,24 +8558,14 @@
    "lines": 6
   },
   {
-   "name": "build_client",
-   "kind": "function",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "build_client",
-   "area": "backend/fetch",
-   "purpose": "The client handed to plugins as `ctx.http`.",
-   "consumers": 15,
-   "lines": 20
-  },
-  {
    "name": "RenderService",
    "kind": "class",
    "path": "backend/app/fetch/render.py",
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 10,
-   "lines": 33
+   "consumers": 12,
+   "lines": 35
   },
   {
    "name": "RenderError",
@@ -8514,18 +8574,8 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "ResponseTooLargeError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "ResponseTooLargeError",
-   "area": "backend/fetch",
-   "purpose": "The response body exceeded the size cap.",
-   "consumers": 4,
-   "lines": 2
   },
   {
    "name": "ScrapeError",
@@ -8568,16 +8618,6 @@
    "lines": 40
   },
   {
-   "name": "BlockedDestinationError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "BlockedDestinationError",
-   "area": "backend/fetch",
-   "purpose": "The destination resolves to an address the fetch layer refuses to reach.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
    "name": "BudgetTransport",
    "kind": "class",
    "path": "backend/app/fetch/budget.py",
@@ -8608,6 +8648,16 @@
    "lines": 79
   },
   {
+   "name": "is_public_address",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "is_public_address",
+   "area": "backend/fetch",
+   "purpose": "True only for globally routable unicast addresses.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "next_check_after",
    "kind": "function",
    "path": "backend/app/fetch/budget.py",
@@ -8616,6 +8666,16 @@
    "purpose": "The longer of the response's own next-check signals, or `None`.",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "system_resolver",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "system_resolver",
+   "area": "backend/fetch",
+   "purpose": "Every address `host` resolves to, through the OS resolver.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "append_guard_trigger_name",
@@ -8734,7 +8794,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 32,
+   "consumers": 35,
    "lines": 7
   },
   {
@@ -8744,7 +8804,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 13
   },
   {
@@ -8754,7 +8814,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 74
   },
   {
@@ -8784,8 +8844,28 @@
    "symbol": "PluginManifest",
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 15
+  },
+  {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 10,
+   "lines": 22
+  },
+  {
+   "name": "parse_feed",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "parse_feed",
+   "area": "backend/plugins",
+   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
+   "consumers": 10,
+   "lines": 65
   },
   {
    "name": "html_to_blocks",
@@ -8798,26 +8878,6 @@
    "lines": 9
   },
   {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 9,
-   "lines": 22
-  },
-  {
-   "name": "parse_feed",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "parse_feed",
-   "area": "backend/plugins",
-   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 9,
-   "lines": 65
-  },
-  {
    "name": "ScrapeRecipe",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8826,6 +8886,16 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 7,
    "lines": 12
+  },
+  {
+   "name": "load_manifest",
+   "kind": "function",
+   "path": "backend/app/plugins/manifest.py",
+   "symbol": "load_manifest",
+   "area": "backend/plugins",
+   "purpose": "Parse and validate `plugin.toml`.",
+   "consumers": 7,
+   "lines": 55
   },
   {
    "name": "ScrapedPage",
@@ -8858,14 +8928,14 @@
    "lines": 45
   },
   {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
+   "name": "ManifestError",
+   "kind": "class",
+   "path": "backend/app/plugins/errors.py",
+   "symbol": "ManifestError",
    "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 4,
-   "lines": 55
+   "purpose": "Why a manifest failed validation.",
+   "consumers": 3,
+   "lines": 14
   },
   {
    "name": "ScrapeField",
@@ -8886,16 +8956,6 @@
    "purpose": "The fields one item selector matched.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "ManifestError",
-   "kind": "class",
-   "path": "backend/app/plugins/errors.py",
-   "symbol": "ManifestError",
-   "area": "backend/plugins",
-   "purpose": "Why a manifest failed validation.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "SkippedPlugin",
@@ -8944,8 +9004,18 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 467
+  },
+  {
+   "name": "EditionPagePlanRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/page_plans.py",
+   "symbol": "EditionPagePlanRepo",
+   "area": "backend/repositories",
+   "purpose": "The page plans of one reader's curated editions.",
+   "consumers": 14,
+   "lines": 32
   },
   {
    "name": "rowcount",
@@ -8958,16 +9028,6 @@
    "lines": 10
   },
   {
-   "name": "EditionPagePlanRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/page_plans.py",
-   "symbol": "EditionPagePlanRepo",
-   "area": "backend/repositories",
-   "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 11,
-   "lines": 32
-  },
-  {
    "name": "EditionReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -8976,6 +9036,16 @@
    "purpose": "",
    "consumers": 11,
    "lines": 117
+  },
+  {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 105
   },
   {
    "name": "PoolRepository",
@@ -8988,16 +9058,6 @@
    "lines": 203
   },
   {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 105
-  },
-  {
    "name": "Profile",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -9008,6 +9068,16 @@
    "lines": 7
   },
   {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 218
+  },
+  {
    "name": "DeskChoice",
    "kind": "class",
    "path": "backend/app/repositories/profile_desks.py",
@@ -9016,16 +9086,6 @@
    "purpose": "",
    "consumers": 5,
    "lines": 5
-  },
-  {
-   "name": "EditionWriteRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_writes.py",
-   "symbol": "EditionWriteRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 218
   },
   {
    "name": "Source",
@@ -9185,7 +9245,7 @@
    "area": "backend/repositories",
    "purpose": "The two reads the curated editor's history is made of.",
    "consumers": 2,
-   "lines": 41
+   "lines": 40
   },
   {
    "name": "EditionDetailReadRepo",
@@ -9268,6 +9328,16 @@
    "lines": 12
   },
   {
+   "name": "get_manifest",
+   "kind": "function",
+   "path": "backend/app/repositories/plugins.py",
+   "symbol": "get_manifest",
+   "area": "backend/repositories",
+   "purpose": "A loaded plugin's recorded manifest; `None` when unknown or not loaded.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "EditionSummary",
    "kind": "class",
    "path": "backend/app/schemas/edition_summary.py",
@@ -9325,7 +9395,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 44
+   "lines": 20
   },
   {
    "name": "EditionListResponse",
@@ -9415,7 +9485,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 23
+   "lines": 22
   },
   {
    "name": "compose_plans",
@@ -9424,8 +9494,8 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 37,
-   "lines": 88
+   "consumers": 40,
+   "lines": 82
   },
   {
    "name": "ComposeService",
@@ -9434,7 +9504,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 21,
+   "consumers": 23,
    "lines": 82
   },
   {
@@ -9494,7 +9564,7 @@
    "symbol": "enqueue_compose",
    "area": "backend/services",
    "purpose": "Enqueue a manual compose job, or return the active one for this key.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 18
   },
   {
@@ -9504,7 +9574,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 8,
+   "consumers": 10,
    "lines": 9
   },
   {
@@ -9516,6 +9586,16 @@
    "purpose": "The caller's captured instant, or the system clock when none was passed.",
    "consumers": 8,
    "lines": 3
+  },
+  {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "consumers": 7,
+   "lines": 92
   },
   {
    "name": "erase_owned_rows",
@@ -9548,6 +9628,16 @@
    "lines": 54
   },
   {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ManifestInvalid",
+   "area": "backend/services",
+   "purpose": "The manifest fails its v1 shape or digest contract.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "record_quality",
    "kind": "function",
    "path": "backend/app/services/picture_sizes.py",
@@ -9556,6 +9646,46 @@
    "purpose": "The payload with each picture measured from its own pixels, and how many it filled.",
    "consumers": 6,
    "lines": 72
+  },
+  {
+   "name": "validate_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "validate_manifest",
+   "area": "backend/services",
+   "purpose": "Validate a stored or freshly built manifest; raise ManifestInvalid on any breach.",
+   "consumers": 6,
+   "lines": 25
+  },
+  {
+   "name": "CanonicalizationError",
+   "kind": "class",
+   "path": "backend/app/services/jcs.py",
+   "symbol": "CanonicalizationError",
+   "area": "backend/services",
+   "purpose": "A value outside the I-JSON subset this contract can serialize.",
+   "consumers": 5,
+   "lines": 2
+  },
+  {
+   "name": "finish_job",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "finish_job",
+   "area": "backend/services",
+   "purpose": "Finish only the specific, still-running claim.",
+   "consumers": 5,
+   "lines": 34
+  },
+  {
+   "name": "jcs_bytes",
+   "kind": "function",
+   "path": "backend/app/services/jcs.py",
+   "symbol": "jcs_bytes",
+   "area": "backend/services",
+   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
+   "consumers": 5,
+   "lines": 5
   },
   {
    "name": "provenance",
@@ -9568,6 +9698,16 @@
    "lines": 30
   },
   {
+   "name": "sha256_digest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "sha256_digest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 2
+  },
+  {
    "name": "version_row",
    "kind": "function",
    "path": "backend/app/services/ingest_store.py",
@@ -9576,6 +9716,16 @@
    "purpose": "One version row from a fetched item.",
    "consumers": 5,
    "lines": 28
+  },
+  {
+   "name": "ArtifactMissing",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ArtifactMissing",
+   "area": "backend/services",
+   "purpose": "A required shipped or pinned artifact is absent or does not match.",
+   "consumers": 4,
+   "lines": 19
   },
   {
    "name": "Clock",
@@ -9595,7 +9745,7 @@
    "area": "backend/services",
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 4,
-   "lines": 51
+   "lines": 57
   },
   {
    "name": "OwedStateStore",
@@ -9608,6 +9758,26 @@
    "lines": 124
   },
   {
+   "name": "SettingsUnavailableError",
+   "kind": "class",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "SettingsUnavailableError",
+   "area": "backend/services",
+   "purpose": "The source's plugin has no recorded config schema.",
+   "consumers": 4,
+   "lines": 12
+  },
+  {
+   "name": "ShippedAssets",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ShippedAssets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
    "name": "cap_source_pool",
    "kind": "function",
    "path": "backend/app/services/source_cap.py",
@@ -9618,6 +9788,26 @@
    "lines": 27
   },
   {
+   "name": "claim_batch",
+   "kind": "function",
+   "path": "backend/app/services/job_claims.py",
+   "symbol": "claim_batch",
+   "area": "backend/services",
+   "purpose": "Claim up to `limit` due jobs fairly across users, bounding each user's in-flight set.",
+   "consumers": 4,
+   "lines": 89
+  },
+  {
+   "name": "error_json",
+   "kind": "function",
+   "path": "backend/app/services/job_failures.py",
+   "symbol": "error_json",
+   "area": "backend/services",
+   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
+   "consumers": 4,
+   "lines": 10
+  },
+  {
    "name": "from_settings",
    "kind": "function",
    "path": "backend/app/services/instance_app.py",
@@ -9626,6 +9816,26 @@
    "purpose": "The environment's values, as an app.",
    "consumers": 4,
    "lines": 8
+  },
+  {
+   "name": "frozen_style",
+   "kind": "function",
+   "path": "backend/app/services/curated_frozen.py",
+   "symbol": "frozen_style",
+   "area": "backend/services",
+   "purpose": "The frozen layout snapshot a curated edition stores: style, pack identity and frames.",
+   "consumers": 4,
+   "lines": 15
+  },
+  {
+   "name": "json_digest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "json_digest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 3
   },
   {
    "name": "load_provider_apps",
@@ -9738,16 +9948,6 @@
    "lines": 18
   },
   {
-   "name": "SettingsUnavailableError",
-   "kind": "class",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "SettingsUnavailableError",
-   "area": "backend/services",
-   "purpose": "The source's plugin has no recorded config schema.",
-   "consumers": 3,
-   "lines": 12
-  },
-  {
    "name": "Store",
    "kind": "class",
    "path": "backend/app/services/derived_pictures.py",
@@ -9793,19 +9993,19 @@
    "path": "backend/app/services/composer_record.py",
    "symbol": "check_binding",
    "area": "backend/services",
-   "purpose": "Refuse a version that does not name the engine whose work is stored.",
+   "purpose": "Refuse a version or plan that does not match the one current engine.",
    "consumers": 3,
-   "lines": 30
+   "lines": 23
   },
   {
-   "name": "claim_next",
+   "name": "compute_manifest_digest",
    "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "claim_next",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "compute_manifest_digest",
    "area": "backend/services",
-   "purpose": "Claim this user's oldest due pending job, or `None`.",
+   "purpose": "",
    "consumers": 3,
-   "lines": 46
+   "lines": 7
   },
   {
    "name": "cutout_params",
@@ -9818,14 +10018,34 @@
    "lines": 5
   },
   {
-   "name": "error_json",
+   "name": "ensure_renderer_supported",
    "kind": "function",
-   "path": "backend/app/services/job_failures.py",
-   "symbol": "error_json",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ensure_renderer_supported",
    "area": "backend/services",
-   "purpose": "The JSONB text for `jobs.error`, optionally carrying the structured reason.",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
+   "name": "erase_account",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_account",
+   "area": "backend/services",
+   "purpose": "",
    "consumers": 3,
    "lines": 10
+  },
+  {
+   "name": "export_account",
+   "kind": "function",
+   "path": "backend/app/services/account_export.py",
+   "symbol": "export_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 203
   },
   {
    "name": "fetch_source_now",
@@ -9848,16 +10068,6 @@
    "lines": 36
   },
   {
-   "name": "finish_job",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "finish_job",
-   "area": "backend/services",
-   "purpose": "Finish only the specific, still-running claim.",
-   "consumers": 3,
-   "lines": 34
-  },
-  {
    "name": "followed_style",
    "kind": "function",
    "path": "backend/app/services/paper_desks.py",
@@ -9868,14 +10078,14 @@
    "lines": 13
   },
   {
-   "name": "frozen_style",
+   "name": "font_records",
    "kind": "function",
-   "path": "backend/app/services/curated_record.py",
-   "symbol": "frozen_style",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "font_records",
    "area": "backend/services",
-   "purpose": "What `editions.frozen_layout` holds for a curated edition: the style it was cut on.",
+   "purpose": "",
    "consumers": 3,
-   "lines": 14
+   "lines": 13
   },
   {
    "name": "owed_addresses",
@@ -9928,6 +10138,26 @@
    "lines": 34
   },
   {
+   "name": "reap_stale_running",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "reap_stale_running",
+   "area": "backend/services",
+   "purpose": "Re-queue (or kill) jobs whose worker died.",
+   "consumers": 3,
+   "lines": 25
+  },
+  {
+   "name": "shipped_assets",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "shipped_assets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "squeeze",
    "kind": "function",
    "path": "backend/app/services/text.py",
@@ -9936,6 +10166,56 @@
    "purpose": "One line of text, with every run of whitespace collapsed to one space.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "verify_inclusions",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_inclusions",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
+   "name": "verify_pinned_assets",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_pinned_assets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 32
+  },
+  {
+   "name": "verify_shipped_assets",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_shipped_assets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 43
+  },
+  {
+   "name": "wire_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "wire_artifacts",
+   "area": "backend/services",
+   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
+   "consumers": 3,
+   "lines": 13
+  },
+  {
+   "name": "write_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_publish.py",
+   "symbol": "write_edition",
+   "area": "backend/services",
+   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "consumers": 3,
+   "lines": 88
   },
   {
    "name": "ComposerBindingError",
@@ -9958,6 +10238,16 @@
    "lines": 193
   },
   {
+   "name": "CuratedPlans",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedPlans",
+   "area": "backend/services",
+   "purpose": "One edition's curated plans: the editorial plan, one page plan per frame, the judge.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
    "name": "CuratedRun",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
@@ -9968,16 +10258,6 @@
    "lines": 28
   },
   {
-   "name": "FollowResult",
-   "kind": "class",
-   "path": "backend/app/services/sources.py",
-   "symbol": "FollowResult",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "HostContext",
    "kind": "class",
    "path": "backend/app/services/ingest_context.py",
@@ -9986,6 +10266,16 @@
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "InvalidCapabilityError",
+   "kind": "class",
+   "path": "backend/app/services/extension_catalog.py",
+   "symbol": "InvalidCapabilityError",
+   "area": "backend/services",
+   "purpose": "A capability declares a shape or permission its kind does not allow.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "JobState",
@@ -10068,6 +10358,16 @@
    "lines": 7
   },
   {
+   "name": "RendererUnsupported",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "RendererUnsupported",
+   "area": "backend/services",
+   "purpose": "The stored renderer or plan contract is not installed.",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
    "name": "ScopedPictures",
    "kind": "class",
    "path": "backend/app/services/picture_scope.py",
@@ -10086,6 +10386,16 @@
    "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
    "consumers": 2,
    "lines": 29
+  },
+  {
+   "name": "UnsupportedCapabilityError",
+   "kind": "class",
+   "path": "backend/app/services/extension_catalog.py",
+   "symbol": "UnsupportedCapabilityError",
+   "area": "backend/services",
+   "purpose": "A package names a capability kind or contract this app does not implement.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "_left_out",
@@ -10115,7 +10425,7 @@
    "area": "backend/services",
    "purpose": "Follow a plugin source whose identity lives in its config document.",
    "consumers": 2,
-   "lines": 54
+   "lines": 55
   },
   {
    "name": "add_substack",
@@ -10125,7 +10435,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 34
+   "lines": 36
   },
   {
    "name": "admit_peak",
@@ -10148,16 +10458,6 @@
    "lines": 3
   },
   {
-   "name": "build_artifact_manifest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 74
-  },
-  {
    "name": "capture_inputs",
    "kind": "function",
    "path": "backend/app/services/curated_inputs.py",
@@ -10166,6 +10466,26 @@
    "purpose": "",
    "consumers": 2,
    "lines": 44
+  },
+  {
+   "name": "check_edition_binding",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "check_edition_binding",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
+   "name": "check_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "check_manifest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "clean_recipe_name",
@@ -10185,7 +10505,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 62
+   "lines": 72
   },
   {
    "name": "count_login_attempt",
@@ -10218,16 +10538,6 @@
    "lines": 13
   },
   {
-   "name": "erase_account",
-   "kind": "function",
-   "path": "backend/app/services/account_erase.py",
-   "symbol": "erase_account",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 10
-  },
-  {
    "name": "etag_for",
    "kind": "function",
    "path": "backend/app/services/reader_plan.py",
@@ -10246,16 +10556,6 @@
    "purpose": "Fingerprint of the inputs this decision was made under (slice B3).",
    "consumers": 2,
    "lines": 23
-  },
-  {
-   "name": "export_account",
-   "kind": "function",
-   "path": "backend/app/services/account_export.py",
-   "symbol": "export_account",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 203
   },
   {
    "name": "facts_params",
@@ -10358,16 +10658,6 @@
    "lines": 37
   },
   {
-   "name": "json_bytes",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "json_bytes",
-   "area": "backend/services",
-   "purpose": "Canonical JSON bytes: sorted keys, compact separators, UTF-8.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "kind_tags",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -10408,6 +10698,16 @@
    "lines": 12
   },
   {
+   "name": "open_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_artifacts.py",
+   "symbol": "open_edition",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 40
+  },
+  {
    "name": "owed_lead",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -10445,7 +10745,7 @@
    "area": "backend/services",
    "purpose": "The full stored plan (judge/critic view), or `None` when this reader has none.",
    "consumers": 2,
-   "lines": 13
+   "lines": 7
   },
   {
    "name": "paper_out",
@@ -10466,6 +10766,16 @@
    "purpose": "The wire shape of one evaluated status.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "part_lookup",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "part_lookup",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 13
   },
   {
    "name": "pay_background",
@@ -10558,26 +10868,6 @@
    "lines": 60
   },
   {
-   "name": "readable_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_readable.py",
-   "symbol": "readable_edition",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
-   "name": "reap_stale_running",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "reap_stale_running",
-   "area": "backend/services",
-   "purpose": "Re-queue (or kill) jobs whose worker died.",
-   "consumers": 2,
-   "lines": 25
-  },
-  {
    "name": "remember_facts",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -10598,6 +10888,16 @@
    "lines": 6
   },
   {
+   "name": "require_plugin_config_schema",
+   "kind": "function",
+   "path": "backend/app/services/plugin_schema.py",
+   "symbol": "require_plugin_config_schema",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "resize",
    "kind": "function",
    "path": "backend/app/services/pictures.py",
@@ -10616,16 +10916,6 @@
    "purpose": "`(pending stories, owed pictures)` by source alias, only nonzero entries.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "starter_catalog",
-   "kind": "function",
-   "path": "backend/app/services/onboarding_setup.py",
-   "symbol": "starter_catalog",
-   "area": "backend/services",
-   "purpose": "Return the immutable catalog entries used for the onboarding preview.",
-   "consumers": 2,
-   "lines": 3
   },
   {
    "name": "store_batch",
@@ -10658,6 +10948,36 @@
    "lines": 8
   },
   {
+   "name": "verify_plan_bytes",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_plan_bytes",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
+   "name": "verify_publish_parts",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_publish_parts",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 42
+  },
+  {
+   "name": "verify_wire_bytes",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_wire_bytes",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 14
+  },
+  {
    "name": "wait_for_sources",
    "kind": "function",
    "path": "backend/app/services/refresh_wait.py",
@@ -10686,16 +11006,6 @@
    "purpose": "Whether a worker has beaten recently at the captured instant.",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "write_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_publish.py",
-   "symbol": "write_edition",
-   "area": "backend/services",
-   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
-   "consumers": 2,
-   "lines": 52
   },
   {
    "name": "AtlasChart",
@@ -10865,7 +11175,7 @@
    "area": "frontend/notes",
    "purpose": "The notebook, as the study designed it (ADR-0025).",
    "consumers": 2,
-   "lines": 1027
+   "lines": 1024
   },
   {
    "name": "PopOutReader",
@@ -10933,7 +11243,7 @@
    "path": "frontend/src/lib/reader/ArticleReader.svelte",
    "symbol": "ArticleReader",
    "area": "frontend/reader",
-   "purpose": "The article reader (docs/reader-rebuild-design.md (Stories and annotations)).",
+   "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
    "lines": 788
   },
@@ -10963,7 +11273,7 @@
    "path": "frontend/src/lib/reader/CoverPage.svelte",
    "symbol": "CoverPage",
    "area": "frontend/reader",
-   "purpose": "The Magazine front cover (docs/reader-rebuild-design.md (Layout and opening)).",
+   "purpose": "The Magazine front cover (docs/reader.md (Layout and opening)).",
    "consumers": 2,
    "lines": 246
   },
@@ -10993,7 +11303,7 @@
    "path": "frontend/src/lib/reader/ReaderBar.svelte",
    "symbol": "ReaderBar",
    "area": "frontend/reader",
-   "purpose": "The reader's only chrome (docs/reader-rebuild-design.md (Orientation and chrome)).",
+   "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
    "lines": 551
   },
@@ -11328,6 +11638,26 @@
    "lines": 10
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 84
+  },
+  {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 68
+  },
+  {
    "name": "Escalated",
    "kind": "class",
    "path": "scripts/verdict_answer.py",
@@ -11386,16 +11716,6 @@
    "purpose": "A timestamp as UTC, from an ISO string, an epoch number or a datetime.",
    "consumers": 2,
    "lines": 22
-  },
-  {
-   "name": "backup_database",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "backup_database",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 66
   },
   {
    "name": "corpus_present",
@@ -11475,7 +11795,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 62
+   "lines": 80
   },
   {
    "name": "modules",
@@ -11548,16 +11868,6 @@
    "lines": 33
   },
   {
-   "name": "restore_drill",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "restore_drill",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 50
-  },
-  {
    "name": "suite_workers",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -11595,7 +11905,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 31
+   "lines": 34
   },
   {
    "name": "wall_paths",
@@ -11608,13 +11918,93 @@
    "lines": 8
   },
   {
+   "name": "BackupAsset",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupAsset",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
+   "name": "EditionReopenFailed",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "EditionReopenFailed",
+   "area": "scripts/backup",
+   "purpose": "A restored owned edition could not be reopened from its stored artifacts.",
+   "consumers": 4,
+   "lines": 2
+  },
+  {
+   "name": "file_sha256",
+   "kind": "function",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "file_sha256",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
+   "name": "AssetChecksumMismatch",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "AssetChecksumMismatch",
+   "area": "scripts/backup",
+   "purpose": "A pinned asset does not match its manifest digest or size.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "AssetMissing",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "AssetMissing",
+   "area": "scripts/backup",
+   "purpose": "A pinned asset named by the backup manifest is absent.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "BackupManifest",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupManifest",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 102
+  },
+  {
+   "name": "BackupRefused",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupRefused",
+   "area": "scripts/backup",
+   "purpose": "A backup, verification or restore drill was refused safely.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ManifestInvalid",
+   "area": "scripts/backup",
+   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "slow",
    "kind": "spec",
    "path": "tools/test_visibility/reports_sql/windows.py",
    "symbol": "REPORTS_WINDOWS",
    "area": "tools/test_visibility",
    "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 17,
+   "consumers": 20,
    "lines": 18
   },
   {
@@ -12068,6 +12458,16 @@
    "lines": 2
   },
   {
+   "name": "DataEdge",
+   "kind": "class",
+   "path": "tools/test_visibility/selector_closure.py",
+   "symbol": "DataEdge",
+   "area": "tools/test_visibility",
+   "purpose": "A file a test opens or launches by path: declared in `[[visibility.data_edges]]`.",
+   "consumers": 2,
+   "lines": 18
+  },
+  {
    "name": "DiscoveryUnit",
    "kind": "class",
    "path": "tools/test_visibility/vitest.py",
@@ -12146,6 +12546,16 @@
    "purpose": "Score a recorded selection against the truth run at its sha.",
    "consumers": 2,
    "lines": 132
+  },
+  {
+   "name": "data_edges",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_closure.py",
+   "symbol": "data_edges",
+   "area": "tools/test_visibility",
+   "purpose": "The checkout's `[visibility] data_edges` rows, or `()` when it declares none.",
+   "consumers": 2,
+   "lines": 20
   },
   {
    "name": "delete_sql",

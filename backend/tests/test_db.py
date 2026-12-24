@@ -46,11 +46,6 @@ def test_plain_postgresql_url_selects_psycopg() -> None:
     assert to_async_url(URL) == f"{ASYNC_SCHEME}user:pw@localhost:5432/dailytea"
 
 
-def test_legacy_postgres_scheme_is_accepted() -> None:
-    """Some providers still hand out `postgres://`."""
-    assert to_async_url("postgres://u:p@h:5432/d") == f"{ASYNC_SCHEME}u:p@h:5432/d"
-
-
 def test_explicit_psycopg_url_is_unchanged() -> None:
     """Translation must be idempotent, or double-driver URLs appear."""
     already = f"{ASYNC_SCHEME}u:p@h:5432/d"
@@ -76,6 +71,7 @@ def test_sync_and_async_urls_use_psycopg() -> None:
         "mysql://u:p@h/d",
         "sqlite:///tmp/db.sqlite",
         "postgresql+asyncpg://u:p@h/d",
+        "postgres://u:p@h:5432/d",
         "not-a-url",
     ],
 )
@@ -145,8 +141,8 @@ def test_sync_engine_uses_the_direct_url_by_default() -> None:
         database_direct_url=DIRECT_URL,
     )
     engine = create_sync_engine_from_settings(settings)
-    assert "db.example.com" in str(engine.url)
-    assert "6543" not in str(engine.url)
+    assert engine.url.host == "db.example.com"
+    assert engine.url.port == 5432
     engine.dispose()
 
 
@@ -159,7 +155,7 @@ def test_sync_engine_is_not_async() -> None:
 def test_sync_engine_url_override_is_honoured() -> None:
     """Alembic passes its own URL; the override must win."""
     engine = create_sync_engine_from_settings(make_settings(), url=DIRECT_URL)
-    assert "db.example.com" in str(engine.url)
+    assert engine.url.host == "db.example.com"
     engine.dispose()
 
 
@@ -173,8 +169,8 @@ def test_supabase_shaped_urls_are_accepted() -> None:
     )
     pooled = create_async_engine_from_settings(settings)
     direct = create_sync_engine_from_settings(settings)
-    assert "6543" in str(pooled.url)
-    assert "6543" not in str(direct.url)
+    assert pooled.sync_engine.url.port == 6543
+    assert direct.url.port == 5432
     pooled.sync_engine.dispose()
     direct.dispose()
 

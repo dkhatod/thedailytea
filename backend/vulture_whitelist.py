@@ -309,6 +309,50 @@ _ = _unexpected
 request_id_middleware = None
 _ = request_id_middleware
 
+get_edition_verify = None
+_ = get_edition_verify  # why: FastAPI route handler · exact-frozen-manifest
+get_edition_provenance = None
+_ = get_edition_provenance  # why: FastAPI route handler · exact-frozen-manifest
+item_version = None
+_ = item_version  # why: pydantic response field · exact-frozen-manifest
+manifest_digest = None
+_ = manifest_digest  # why: pydantic response field · exact-frozen-manifest
+source_run = None
+_ = source_run  # why: pydantic response field · exact-frozen-manifest
+verified = None
+_ = verified  # why: pydantic response field · exact-frozen-manifest
+wasAttributedTo = None
+_ = wasAttributedTo  # why: pydantic response field · exact-frozen-manifest
+wasGeneratedBy = None
+_ = wasGeneratedBy  # why: pydantic response field · exact-frozen-manifest
+
+
+get_extensions = None
+_ = get_extensions  # why: FastAPI route handler · extensions-catalog
+compatibility = None
+_ = compatibility  # why: pydantic response field · extensions-catalog
+license = None
+_ = license  # why: pydantic response field · extensions-catalog
+used_by = None
+_ = used_by  # why: pydantic response field · extensions-catalog
+toggle_capability = None
+_ = toggle_capability  # why: test-facing catalog operation · extensions-catalog
+_network_backend = None
+# why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
+_ = _network_backend
+_inside_the_pack = None
+_ = _inside_the_pack
+docs = None
+_ = docs
+licences = None
+_ = licences
+provides = None
+_ = provides
+pack_paths = None
+_ = pack_paths
+pack_style = None
+_ = pack_style
+
 # why: retention policy constants are test-facing outside the scan set · vulture
 # why: dataclass fields are test-facing outside the scan set · vulture
 DEFAULT_RETENTION_MODE = None

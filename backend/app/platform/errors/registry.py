@@ -134,14 +134,6 @@ SPECS = (
         "papers",
         "appearance session token is missing or invalid",
     ),
-    ErrorSpec(
-        "appearance_already_saved",
-        _C.PRECONDITION,
-        412,
-        False,
-        "papers",
-        "appearance preference already exists",
-    ),
     ErrorSpec("invalid_cursor", _C.VALIDATION, 400, False, "reading", "cursor is not valid"),
     ErrorSpec(
         "validation_error", _C.VALIDATION, 422, False, "platform", "request data is not valid"
@@ -168,6 +160,25 @@ SPECS = (
     ErrorSpec("preview_failed", _C.VALIDATION, 422, False, "plugins", "preview failed"),
     ErrorSpec("page_expired", _C.GONE, 410, False, "plugins", "page is no longer available"),
     ErrorSpec("plugin_unknown", _C.NOT_FOUND, 404, False, "plugins", "plugin is not known"),
+    ErrorSpec(
+        "plugin_identity_missing",
+        _C.VALIDATION,
+        422,
+        False,
+        "plugins",
+        "plugin config schema declares no readOnly identity field",
+    ),
+    ErrorSpec(
+        "unsupported_capability",
+        _C.VALIDATION,
+        422,
+        False,
+        "plugins",
+        "capability is not supported",
+    ),
+    ErrorSpec(
+        "invalid_capability", _C.VALIDATION, 422, False, "plugins", "capability is not valid"
+    ),
     ErrorSpec(
         "preview_layout_unsupported",
         _C.VALIDATION,
@@ -202,6 +213,30 @@ SPECS = (
         False,
         "editions",
         "edition date is unavailable",
+    ),
+    ErrorSpec(
+        "edition_manifest_invalid",
+        _C.DEPENDENCY,
+        503,
+        True,
+        "editions",
+        "edition manifest is not valid",
+    ),
+    ErrorSpec(
+        "edition_artifact_unavailable",
+        _C.DEPENDENCY,
+        503,
+        True,
+        "editions",
+        "edition artifact is unavailable",
+    ),
+    ErrorSpec(
+        "edition_renderer_unavailable",
+        _C.DEPENDENCY,
+        503,
+        True,
+        "editions",
+        "edition renderer is unavailable",
     ),
 )
 

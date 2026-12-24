@@ -35,6 +35,7 @@ from app.platform.errors import (
 from app.platform.errors.fields import MAX_FIELD_ERRORS as CAP
 from app.platform.errors.spec import ALLOWED_STATUSES, RETRYABLE
 from app.request_ids import install_request_ids
+from app.services.extension_catalog import InvalidCapabilityError, UnsupportedCapabilityError
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "backend" / "app"
@@ -82,7 +83,6 @@ def test_registry_specs_respect_the_closed_matrix() -> None:
         "invalid_desk_choice",
         "weather_session_mismatch",
         "appearance_session_mismatch",
-        "appearance_already_saved",
         "invalid_paper_name",
         "paper_limit",
         "invalid_channel",
@@ -92,6 +92,8 @@ def test_registry_specs_respect_the_closed_matrix() -> None:
         "source_not_found",
         "source_unreachable",
         "source_empty",
+        "unsupported_capability",
+        "invalid_capability",
         "internal_error",
     }
 
@@ -241,6 +243,36 @@ class _DynamicError(AppError):
         self.code = code
         if code == "rate_limited":
             self.retry_after = 7
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (UnsupportedCapabilityError("CANARY-package", "CANARY-reason"), "unsupported_capability"),
+        (InvalidCapabilityError("CANARY-package", "CANARY-reason"), "invalid_capability"),
+    ],
+)
+async def test_capability_errors_reach_the_problem_contract(error: AppError, code: str) -> None:
+    app = _bare_app()
+
+    @app.get("/capability")
+    async def capability_failure() -> None:
+        raise error
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.get("/capability", headers={"X-Request-ID": "cap-1"})
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["code"] == code
+    assert body["category"] == "validation"
+    assert body["retryable"] is False
+    assert body["detail"] == REGISTRY.spec_for(code).detail
+    assert body["request_id"] == "cap-1"
+    assert response.headers["x-request-id"] == "cap-1"
+    assert "CANARY" not in response.text
 
 
 @pytest.mark.parametrize("spec", list(REGISTRY), ids=lambda spec: spec.code)

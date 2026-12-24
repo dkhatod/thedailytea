@@ -9,11 +9,11 @@
 	 * Decorative by construction: the plan states no words here, so the element is `aria-hidden`
 	 * and a screen reader reads the page's type, never a groove (D217).
 	 */
-	import type { Palette, Primitive, ShapeGeometry } from '../page-plan';
+	import type { Palette, ReaderPrimitive, ShapeGeometry } from '../page-plan';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 	}
 

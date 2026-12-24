@@ -2,7 +2,7 @@
 
 `TDT_TELEMETRY_DIR` on the API writes every request into the worker's store, so
 "what is slow in the product?" is `observe report product-latency`. On by
-default; `TDT_TELEMETRY=false` turns it off: no dir, recorder, middleware or listener.
+default; `TDT_LOCAL_TELEMETRY=false` turns it off: no dir, recorder, middleware or listener.
 
 The span is what a reader of `product-latency` feels: which route (the
 *template*, never the raw path or an id), how long it took, how many queries it
@@ -21,6 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from tests.db_server import db_url
 
 DEAD_URL = "postgresql://user:pass@localhost:1/nodb"  # port 1: connection refused
 VALID_KEY = "k" * 32
@@ -32,20 +33,6 @@ def make_settings(**overrides: object) -> Settings:
     base: dict = {"database_url": DEAD_URL, "secrets_key": VALID_KEY, "test_database_url": None}
     base.update(overrides)
     return Settings(**base)
-
-
-def _db_url() -> str | None:
-    """Only the disposable local Postgres test database, never .env DATABASE_URL."""
-    url = os.environ.get("TEST_DATABASE_URL")
-    if url:
-        return url
-    env = Path(__file__).resolve().parents[2] / ".env"
-    if not env.exists():
-        return None
-    for line in env.read_text(encoding="utf-8").splitlines():
-        if line.startswith("TEST_DATABASE_URL="):
-            return line.split("=", 1)[1].strip()
-    return None
 
 
 def span_files(directory: Path) -> list[Path]:
@@ -129,9 +116,7 @@ def test_path_ids_collapse_to_the_template(perf_dir: Path) -> None:
 @pytest.mark.slow
 def test_readyz_counts_the_queries_the_request_ran(perf_dir: Path) -> None:
     """slow: needs a live Postgres. A real request must count its own queries."""
-    url = _db_url()
-    if not url:
-        pytest.skip("no TEST_DATABASE_URL in .env or the environment")
+    url = db_url()
     from app.main import create_app
 
     app = create_app(make_settings(database_url=url, telemetry_dir=str(perf_dir)))

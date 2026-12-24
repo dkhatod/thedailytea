@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py backend/app/services/jobs.py backend/app/core/job_keys.py backend/app/worker.py
-verified: 2026-12-22
+verified: 2026-12-23
 ---
 
 # Request flows
@@ -17,7 +17,7 @@ Adding a source writes configuration only: `POST /v1/sources` takes one discrimi
 
 ## Read an edition
 
-The reader route `/papers/{slug}/editions/{number}` loads the edition and its projected plan. `GET /v1/editions/{id}/plan?frame=a4[&page=n]` and `/plan/wire` serve the reader projection of the stored plan; the frontend streams the stored gzip bytes with ETag/304. The stored plan row is the judge's record; the reader never draws judge fields.
+The reader route `/papers/{slug}/editions/{number}` loads the edition and its projected plan. `GET /v1/editions/{id}/plan?frame=a4[&page=n]` and `/plan/wire` serve the reader projection from the stored manifest-bound wire slice for both gzip and identity, and the frontend streams those bytes with ETag/304. The stored plan row is the judge's record; the reader never draws judge fields.
 
 ## Scope and errors
 

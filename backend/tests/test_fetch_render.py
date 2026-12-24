@@ -30,7 +30,7 @@ def _service(
     table: dict[str, list[str]] | None = None,
     timeout_ms: int = 200,
 ) -> RenderService:
-    async def solver(url: str, timeout_ms: int) -> tuple[str, str, int]:
+    async def solver(url: str, timeout_ms: int, check=None) -> tuple[str, str, int]:
         if slow_s:
             await asyncio.sleep(slow_s)
         return result
@@ -54,7 +54,7 @@ async def test_render_timeout_is_typed_timeout() -> None:
 
 
 async def test_solver_exception_is_typed_unreachable() -> None:
-    async def boom(url: str, timeout_ms: int) -> tuple[str, str, int]:
+    async def boom(url: str, timeout_ms: int, check=None) -> tuple[str, str, int]:
         raise RuntimeError("browser exploded")
 
     service = RenderService(

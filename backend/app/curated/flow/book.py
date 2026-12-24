@@ -104,14 +104,15 @@ def compose(
     `cut_ends` is the words the print frame already decided (`printed_cut_ends`): a later frame
     prints those words over the pages they take and re-decides none of them (ruling D134).
     """
-    require_current_inputs(style, plan, facts)
-    withdrawal = withdraw(facts, cannot_serve)
-    facts = withdrawal.items
-    frame = next((f for f in style.frames if f.frame_id == frame_id), None)
-    if frame is None:
-        raise FlowError(f"the style has no frame `{frame_id}`")
-    tables = dict(cuts) if cuts is not None else cuts_for(style)
-    steps = list(style.fit.scale_steps) or [0.0]
+    with timed(on_stage, "compose.setup"):
+        require_current_inputs(style, plan, facts)
+        withdrawal = withdraw(facts, cannot_serve)
+        facts = withdrawal.items
+        frame = next((f for f in style.frames if f.frame_id == frame_id), None)
+        if frame is None:
+            raise FlowError(f"the style has no frame `{frame_id}`")
+        tables = dict(cuts) if cuts is not None else cuts_for(style)
+        steps = list(style.fit.scale_steps) or [0.0]
 
     def _with_axis_findings(paper, judge, frame):
         """The critic states failed checks on the plan before the judge reads it."""
@@ -120,12 +121,10 @@ def compose(
             return paper
         return paper.model_copy(update={"findings": [*paper.findings, *reader(paper, frame)]})
 
-    # One blurb cache per request: the page end asks the same questions on every candidate of the
-    # scale walk and every settling re-compose, and the answers depend only on the items' own words
-    # (`page_end.MoreWords`). Nothing outlives this call.
-    more_words = page_end.MoreWords(
-        min_chars=style.pages.shape(plan.inputs.preset.time).blurb_min_chars
-    )
+    with timed(on_stage, "compose.setup"):
+        more_words = page_end.MoreWords(
+            min_chars=style.pages.shape(plan.inputs.preset.time).blurb_min_chars
+        )
 
     memo = memo_mod.active()
     if memo is None:  # pragma: no cover - @scoped always sets one
@@ -133,14 +132,7 @@ def compose(
     workers = executor if executor is not None else fanout.SerialExecutor()
 
     def critique(paper: PagePlan) -> PagePlan:
-        """The critic's findings on the one paper that prints (C2, the single carrier).
-
-        Every candidate is ranked without them (the judge reads pages, never these reasons),
-        so they are computed on the survivor `settle_winner` hands back rather than on every
-        trial the walk discards: the same findings, in the same place on the same paper.
-        """
-        with timed(on_stage, "compose.critic"):
-            return _with_axis_findings(paper, judge, frame)
+        return _with_axis_findings(paper, judge, frame)
 
     def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
         """The callback the walk calls: one candidate, at one scale, in this edition's frame.
@@ -220,6 +212,7 @@ def compose(
         caps: Mapping[str, int] | None = None,
         variants: tuple[Variant, ...] = (),
     ) -> Composed:
+        stage = on_stage if not already_settled else None
         if candidate.desks:
             from . import settle
 
@@ -235,43 +228,47 @@ def compose(
                 judge=judge,
                 variants=variants,
                 sequence_reason=sequence_reason,
-                on_stage=on_stage,
+                on_stage=stage,
                 executor=workers,
             )
-            winner_paper = (
-                with_critique(walked.paper, walked.trace, critique)
-                if judge is not None
-                else walked.paper
-            )
+            with timed(stage, "compose.critic"):
+                winner_paper = (
+                    with_critique(walked.paper, walked.trace, critique)
+                    if judge is not None
+                    else walked.paper
+                )
             walked = replace(walked, paper=winner_paper)
-            paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
+            with timed(stage, "compose.finish"):
+                paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
             return replace(walked, paper=paper)
         from . import settle
 
         editorial = variants[0].plan if variants else candidate
         reasons = settle.arrange.variant_reasons(variants[0], facts, style) if variants else ()
         best: tuple[float, float, PagePlan] | None = None
-        for step in steps:
-            composed = _compose_at(
-                style,
-                editorial,
-                facts,
-                tables,
-                frame,
-                step,
-                goodbye=goodbye,
-                already_settled=already_settled,
-                cut_ends=caps,
-                candidate=Candidate({}, {}, {}, editorial, reasons=reasons),
-                words=more_words,
-            )
-            cost = _cost(composed, step, style, frame)
-            if best is None or cost < best[0]:
-                best = (cost, step, composed)
+        with timed(stage, "compose.scales"):
+            for step in steps:
+                composed = _compose_at(
+                    style,
+                    editorial,
+                    facts,
+                    tables,
+                    frame,
+                    step,
+                    goodbye=goodbye,
+                    already_settled=already_settled,
+                    cut_ends=caps,
+                    candidate=Candidate({}, {}, {}, editorial, reasons=reasons),
+                    words=more_words,
+                )
+                cost = _cost(composed, step, style, frame)
+                if best is None or cost < best[0]:
+                    best = (cost, step, composed)
         if best is None:  # pragma: no cover - `steps` is never empty
             raise FlowError("the style names no scale to compose the edition at")
         cost, step, composed = best
-        paper = _with_colophon(style, candidate, facts, tables, frame, composed)
+        with timed(stage, "compose.finish"):
+            paper = _with_colophon(style, candidate, facts, tables, frame, composed)
         return Composed(paper=paper, candidate=None, step=step)
 
     def pinned(settled: EditorialPlan, first: Composed, caps: Mapping[str, int] | None) -> PagePlan:
@@ -338,15 +335,13 @@ def compose(
             executor=workers,
             finish=finish_paper,
         )
-    # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
-    paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
-    if not withdrawal.reasons:
-        return paper
-    # What the material could not give, in the material's own kind of reason: one per picture this
-    # run could not serve, so the colophon can say why the page it printed is text-led (ADR-0121
-    # amendment 01). Stated once, on the paper that prints, after every search and settle: a finding
-    # added earlier would be recomposed away by a later pass.
-    return paper.model_copy(update={"findings": [*paper.findings, *withdrawal.reasons]})
+    with timed(on_stage, "compose.finish"):
+        paper = printed_paper(
+            settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict
+        )
+        if not withdrawal.reasons:
+            return paper
+        return paper.model_copy(update={"findings": [*paper.findings, *withdrawal.reasons]})
 
 
 def _compose_at(

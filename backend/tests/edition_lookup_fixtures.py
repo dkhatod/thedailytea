@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.auth import tokens
 from tests.compose_fixtures import seed_item, seed_source
+from tests.manifest_rows import manifest_json
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 COOKIE = "tdt_session"
@@ -86,7 +87,7 @@ async def seed_edition(
             " plan_schema_version, renderer_version, artifact_manifest, page_count,"
             " cut_window_count, cut_seen_count)"
             " VALUES (:e, :p, :u, :n, :d, :c, 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1, :cw, :cs)"
+            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1, :cw, :cs)"
         ),
         {
             "e": edition_id,
@@ -97,6 +98,16 @@ async def seed_edition(
             "cw": cut_window_count,
             "cs": cut_seen_count,
             "u": user_id,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile_id,
+                number=number,
+                local_date=composed_at.date(),
+                composed_at=composed_at,
+                composition_version="curated/13",
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+            ),
         },
     )
     return edition_id

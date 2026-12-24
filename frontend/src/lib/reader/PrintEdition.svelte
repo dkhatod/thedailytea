@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { EditionPageData } from '../layout/types';
 	import CuratedPrint from '../curated/Print.svelte';
- import type { PagePlan } from '../curated/page-plan';
+ import type { ReaderPagePlan } from '../curated/page-plan';
 
 	interface Props {
 		data: EditionPageData;
-        printPlan?: PagePlan | null;
+        printPlan?: ReaderPagePlan | null;
 	}
 
 	let { data, printPlan = null }: Props = $props();
@@ -16,5 +16,5 @@
 {#if plan}
 	<CuratedPrint {plan} />
 {:else}
- <p>The A4 print edition is unavailable. Please retry before printing.</p>
+ <p>The A4 print edition is unavailable for this edition.</p>
 {/if}

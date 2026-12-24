@@ -112,7 +112,7 @@ async def test_a_failed_fetch_reports_its_error_and_keeps_the_last_success(
     assert source["health"] == "degraded"
     assert source["last_run_status"] == "failed"
     # The kind says whose problem it is; the detail says what the host answered,
-    # so the card can name it instead of guessing (docs/adr/0061).
+    # so the card can name it instead of guessing (docs/plugins.md).
     assert (source["last_run_error"], source["last_run_error_detail"]) == (
         "unreachable",
         "http 500",

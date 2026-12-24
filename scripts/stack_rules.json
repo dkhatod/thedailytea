@@ -24,7 +24,6 @@
   "rules": [
     ["harness/**", "harness"],
     [".github/**", "harness"],
-    [".agents/**", "harness"],
     ["Makefile", "harness"],
     ["AGENTS.md", "harness"],
     ["CONTRIBUTING.md", "harness"],
@@ -144,6 +143,7 @@
     ["scripts/curated_store.py", "art"],
     ["scripts/probes/engine_ab*", "art"],
     ["scripts/export_faces.py", "art"],
+    ["scripts/export_style_rows.py", "art"],
     ["scripts/export_tokens.py", "art"],
     ["scripts/fetch_*", "art"],
     ["scripts/fit_*", "art"],

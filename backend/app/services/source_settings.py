@@ -1,4 +1,4 @@
-"""A source's settings: read, edit, and remove (docs/adr/0013, 0014)."""
+"""A source's settings: read, edit, and remove (docs/plugins.md)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from app.services.plugins import SettingsUnavailableError
 @dataclass(frozen=True)
 class SourceSettings:
     """A source's settings as the API shows them. Secrets appear only as
-    "stored or not", never as values (docs/adr/0014)."""
+    "stored or not", never as values (docs/plugins.md)."""
 
     source: Source
     schema: dict[str, Any]
@@ -53,7 +53,7 @@ async def update_source_settings(
     """Validate and save a settings edit. Takes effect on the next fetch.
 
     Nothing already fetched is rewritten, and `config_hash` is never part of
-    the write, so the source stays the same row (docs/adr/0013, 0014). The
+    the write, so the source stays the same row (docs/plugins.md). The
     caller commits.
     """
     sources = SourceRepository(session, user_id=user_id)

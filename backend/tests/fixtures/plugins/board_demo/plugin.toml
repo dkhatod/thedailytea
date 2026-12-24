@@ -1,0 +1,8 @@
+id = "board_demo"
+name = "Board demo (tests only)"
+version = "1.0.0"
+sdk = ">=1.0,<2.0"
+produces = ["article@1"]
+
+[config]
+schema = "config.schema.json"

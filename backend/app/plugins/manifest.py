@@ -8,14 +8,11 @@ than `ManifestError`, so the host can record "skipped, reason X" verbatim.
 
 from __future__ import annotations
 
-import json
 import re
 import tomllib
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-from jsonschema.exceptions import SchemaError
-
+from app.plugins.config_schema import load_config_schema
 from app.plugins.errors import ManifestError
 from app.plugins.manifest_auth import read_auth_provider
 from app.plugins.sdk import SDK_VERSION, PluginManifest
@@ -82,32 +79,6 @@ def check_sdk_range(spec: str, version: str = SDK_VERSION) -> None:
             break
         else:
             raise ManifestError("bad_sdk_range", f"unparseable clause {clause!r}")
-
-
-def load_config_schema(path: Path) -> dict[str, object]:
-    """Parse and check a plugin's `config.schema.json` (docs/adr/0014).
-
-    The schema drives the settings form and validates every config a user
-    saves, so a broken one skips the plugin at load rather than failing later
-    in front of a user. Rules beyond "valid JSON Schema": the root is an
-    object schema, and every `"secret": true` property is a top-level string,
-    because secrets are stored apart from the config, one value per name.
-    """
-    try:
-        schema = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise ManifestError("bad_config_schema", f"{path.name}: {e}") from e
-    if not isinstance(schema, dict) or schema.get("type") != "object":
-        raise ManifestError("bad_config_schema", "root must be an object schema")
-    try:
-        Draft202012Validator.check_schema(schema)
-    except SchemaError as e:
-        raise ManifestError("bad_config_schema", f"not a valid JSON Schema: {e.message}") from e
-    properties = schema.get("properties", {})
-    for name, prop in properties.items():
-        if isinstance(prop, dict) and prop.get("secret") is True and prop.get("type") != "string":
-            raise ManifestError("bad_config_schema", f"secret field {name!r} must be a string")
-    return schema
 
 
 def load_manifest(path: Path) -> PluginManifest:

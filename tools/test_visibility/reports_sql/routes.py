@@ -22,7 +22,7 @@ reproduce the join by hand.
   back here by pruning the only run that covered it.
 
 Both are read-only, and both are empty when the API never ran with telemetry
-on (`TDT_TELEMETRY` off or `TDT_TELEMETRY_DIR` empty): an empty table means
+on (`TDT_LOCAL_TELEMETRY` off or `TDT_TELEMETRY_DIR` empty): an empty table means
 "not measured", never "fast" and never "tested". Thresholds are SQL constants
 (`thresholds` below), changed by a reviewed edit to this file, not a parameter.
 """

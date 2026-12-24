@@ -162,11 +162,23 @@ no network.
   every UPDATE; `item_versions`, `edition_cuts` and `qualifications` permit
   only the documented null-pointer transition while every other column is
   identical.
-- `artifact_manifest`: deterministic JSON envelope stored with each edition
-  (manifest version, composition/renderer/plan identity, snapshot hashes,
-  frame plan/wire digests, font and native-face digests, reference-only picture
-  assets). It carries no credentials, signed URLs or secrets. Durable CAS and
-  exact frozen-artifact format remain pending owner design (B3/B6 directions).
+- `artifact_manifest`: strict frozen-edition v1 envelope stored with each edition:
+  an RFC 8785 JCS `manifest_digest`, OCI-shaped descriptors for plan and gzip
+  wire parts, pinned shipped font, CSS and licence descriptors checked against
+  `frontend/static/fonts/curated/shipped-assets-pins.json`, embedded native-face
+  digests, reference-only picture locators (no userinfo, credential or signed
+  query; origin plus locator hash only), compact `inclusions` provenance anchors
+  and the publication-time `retention` promise (`smart_clean` default; the
+  `permanent` variant requires pinned descriptors and fails closed without a
+  pinned-byte store). Publish fails closed on missing or changed shipped bytes,
+  part mismatch or invalid manifest and writes no edition row. Owned reopen
+  failures are typed 503 (`edition_manifest_invalid`,
+  `edition_artifact_unavailable`, `edition_renderer_unavailable`); foreign
+  editions stay 404. `GET /v1/editions/{id}/verify` reports verified/failed
+  counts and failure classes with safe ids, and `GET /v1/editions/{id}/provenance`
+  derives links from exact inclusion ids, marking missing links unknown. Any
+  non-v1 manifest fails closed as an owned typed error; no manifest member carries
+  credentials, signed URLs, item bodies or secrets.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API
@@ -320,8 +332,5 @@ no network.
   (B5) and exact frozen-artifact format/renderer retirement policy (B6) remain
   pending owner design; the baseline only stores reference-only assets and
   font/digest metadata in the manifest.
-- Screens and APIs still expose pre-rename wire field names in this slice where
-  required to preserve callers; the schema, SQL and model catalog use the clean
-  names.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.
