@@ -274,7 +274,7 @@
   "backend/app/curated/flow/columns.py": 207,
   "backend/app/curated/flow/compile_form_marks.py": 341,
   "backend/app/curated/flow/compose_page.py": 651,
-  "backend/app/curated/flow/compose_settle.py": 313,
+  "backend/app/curated/flow/compose_settle.py": 307,
   "backend/app/curated/flow/composition.py": 595,
   "backend/app/curated/flow/composition_checks.py": 72,
   "backend/app/curated/flow/composition_effects.py": 372,

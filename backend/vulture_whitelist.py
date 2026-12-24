@@ -358,6 +358,14 @@ _ = pack_paths
 pack_style = None
 _ = pack_style
 
+# why: measured-store byte totals read by memo tests and the profile probe · vulture
+render_bytes = None
+_ = render_bytes
+band_bytes = None
+_ = band_bytes
+compose_bytes = None
+_ = compose_bytes
+
 # why: retention policy constants are test-facing outside the scan set · vulture
 # why: dataclass fields are test-facing outside the scan set · vulture
 DEFAULT_RETENTION_MODE = None
