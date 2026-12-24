@@ -3,7 +3,7 @@
 - `POST /v1/sources/substack` — follow a Substack in a paper.
 - `POST /v1/sources/feed` — follow any RSS or Atom feed by its link.
 - `GET /v1/sources/{id}/settings` — a source's config, its plugin's config
-  schema, and which secrets are stored (never their values; docs/adr/0014).
+  schema, and which secrets are stored (never their values; docs/plugins.md).
 - `PUT /v1/sources/{id}/settings` — replace the config; set, keep or clear
   secrets.
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.

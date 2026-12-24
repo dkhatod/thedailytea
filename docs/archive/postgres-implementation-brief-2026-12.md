@@ -13,7 +13,7 @@
 1. Read [root rules](../../AGENTS.md), the affected directory’s rules and the [topic map](../README.md). Locate the real caller and all alternate writes on **your checkout**. Paths below are starting points, not permanent public interfaces. Compare [today’s invariants](../data-model.md) and [generated catalog](../schema.md) to the target. Look for an existing implementation before creating a second writer.
 2. Select the smallest slice with a reader-visible payoff. For a UI-only change with sufficient evidence, use the existing read path. If evidence is missing, display unknown or label a mock; do not infer a fact from a name, timestamp or nearby item. A feature lacking approval is not permission to build its storage.
 3. Check [seams](../extension-seams.md) and [trigger rules](../../harness/harness.toml) **before editing**. Resolve approval for changed intent, public contracts, retention, dependencies or security. A `spec` trigger stops work until accepted ADR and human review. Proposed ADRs are not approval. Coordinate a single migration head across parallel work. Check it before writing and before integration with `uv run pytest -q --durations=10 backend/tests/test_migration_graph.py`.
-4. Name the command, writer, transaction, retry identity, output and forbidden neighbour. Compare the [key proof](../postgres-architecture.md#executable-key-proof) if changing relationship keys. For a new capability use the [four design questions](../postgres-design.md#adding-a-capability). Keep rationale in its topic owner, not a new task log.
+4. Name the command, writer, transaction, retry identity, output and forbidden neighbour. Compare the [key proof](../postgres-architecture.md#executable-key-proof) if changing relationship keys. For a new capability use the [four design questions](postgres-design-2026-12.md#adding-a-capability). Keep rationale in its topic owner, not a new task log.
 
 ## Choose the slice
 
@@ -75,7 +75,7 @@ uv run pytest -q --durations=10 backend/tests/test_source_check_db.py backend/te
 
 ## F. Derived work
 
-- [ ] Capture the baseline query plan and expected ordered IDs before optimizing. Run the relevant [workload pair](../postgres-design.md#qualification-and-adoption) with identical recent candidates, cold and warm. Compare database work, application memory and wall time, including ingestion cost. No new index just because it appears in the design.
+- [ ] Capture the baseline query plan and expected ordered IDs before optimizing. Run the relevant [workload pair](postgres-design-2026-12.md#qualification-and-adoption) with identical recent candidates, cold and warm. Compare database work, application memory and wall time, including ingestion cost. No new index just because it appears in the design.
 - [ ] For projections, replay a duplicate and an out-of-order update, then rebuild with one missing input. Check visible gaps, watermark, privacy scope and unchanged authoritative records. A changed headline must not recompute unchanged image dimensions.
 - [ ] For future reuse or delegation, require separate review. Test same URL with private and public responses, cache disabled, permission revoked after enqueue, and crash after a committed action. No unapproved cross-account cache, telemetry, external processing or agent authority.
 

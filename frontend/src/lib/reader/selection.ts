@@ -1,5 +1,5 @@
 /**
- * Reading a window selection as a mark (ADR-0014, docs/reader-rebuild-design.md
+ * Reading a window selection as a mark (ADR-0014, docs/reader.md
  * (Stories and annotations)).
  *
  * A mark anchors to a *stored block index* and two offsets inside that block,

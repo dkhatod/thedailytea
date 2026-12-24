@@ -54,18 +54,22 @@ def _class_fields(
                     and annotation.value.id == "ClassVar"
                 ):
                     continue
-                fields.add(stmt.target.id)
+                field_aliases: set[str] = set()
                 if isinstance(stmt.value, ast.Call):
                     for keyword in stmt.value.keywords:
                         if keyword.arg != "validation_alias":
                             continue
-                        aliases.update(
+                        field_aliases.update(
                             child.value.upper()
                             for child in ast.walk(keyword.value)
                             if isinstance(child, ast.Constant)
                             and isinstance(child.value, str)
                             and child.value.startswith("TDT_")
                         )
+                if field_aliases:
+                    aliases.update(field_aliases)
+                else:
+                    fields.add(stmt.target.id)
             bases = {base.id for base in node.bases if isinstance(base, ast.Name)}
             found[node.name] = (fields, bases, aliases)
     return found

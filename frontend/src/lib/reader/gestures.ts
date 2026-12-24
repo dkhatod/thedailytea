@@ -1,5 +1,5 @@
 /**
- * Input runs (docs/reader-rebuild-design.md (Camera and movement)).
+ * Input runs (docs/reader.md (Camera and movement)).
  *
  * A gesture is a run of events that ends when the input quiets, or a distinct
  * new wheel push follows a fading tail. A run may turn one page; the rule is

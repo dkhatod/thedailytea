@@ -15,7 +15,7 @@ How to see, probe and extend a composed paper. Commands listed here are the engi
 
 ## Corpus day resolution
 
-`scripts/page_png.py`, `reel.py` and `engine_ab.py` resolve `--day` against the corpus cache (a real day, fixture or `live-*`). A missing bundle or absent picture is named rather than silently empty; `reel warm` is the network step and `run` is the offline proof. Freeze the pool for comparisons before claiming a speed difference.
+One owner, `scripts/edition_reel/day_input.py::select_day`, resolves every `--day`/`--days` for `page_png.py`, `reel.py`, `loop.py`, `engine_ab.py` and `refetch_predating.py`. Name an exact eligible stem (`live-2026-11-16`, `day-2026-12-02@<hash>`), or a bare date/unique shorthand; an exact stem wins in declared root order, a bare date must match exactly one eligible day in scope, and ambiguity lists the choices and exits nonzero. Resolution reads directories only and writes, warms, fetches or renders nothing. A missing bundle or absent picture is named rather than silently empty, and the missing-picture message prints the exact recovery command `reel.py warm --corpus <dir> --measured <dir> --days <stem>`; `reel warm` is the network step and `run` is the offline proof. Freeze the pool for comparisons before claiming a speed difference.
 
 ## Workers, retry and stale publication
 

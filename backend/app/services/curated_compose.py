@@ -1,7 +1,7 @@
 """The curated engine: a paper's pool in, one edition's plans out.
 
 `compose_plans` is pure; `CuratedComposeService` reads the paper's scoped inputs and
-refuses in one typed shape. Row values belong to `edition_writer` and statements to the
+refuses in one typed shape. Row values belong to `edition_publish` and statements to the
 repositories; nothing here commits.
 """
 

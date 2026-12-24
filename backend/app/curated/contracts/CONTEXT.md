@@ -6,7 +6,7 @@ Relevant code: `backend/app/curated/contracts/`
 ## Key contract/invariants
 - This stage owns the shared shapes; the enforceable boundary is `pyproject.toml` `[tool.importlinter]` (`The curated contracts stand alone`), read there.
 - A choice's reason type is `backend/app/curated/contracts/common.py::Reason`; a failure is `backend/app/curated/errors.py::Refusal`.
-- The live stage contract is `docs/composition-engine.md`; `docs/curated-edition-design.md` is a November proposal, not a contract.
+- The live stage contract is `docs/composition-engine.md`; earlier design records live in the archive.
 - Style rows are designer data under `backend/app/curated/styles/`, not code (`AGENTS.md`).
 
 ## Call/data flow

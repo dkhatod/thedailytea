@@ -131,28 +131,6 @@ test('accounts in one browser do not share appearance or remembered panes', asyn
 	expect(keys.sort()).toEqual(['tdt-notebook-device:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'tdt-notebook-device:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']);
 });
 
-test('legacy appearance needs explicit import and cannot replace saved account choices', async ({ page, baseURL }) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.context().addCookies([{ name: 'tdt_session', value: session(), url: baseURL! }]);
-	await page.addInitScript(() => localStorage.setItem('tdt-notebook-view', JSON.stringify({ theme: 'night', font: 'mono', libraryOpen: false, marginWidth: 540 })));
-	await page.goto('/notes', { waitUntil: 'networkidle' });
-	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'light');
-	await expect(libraryPanel(page)).toBeVisible();
-	await page.getByLabel('Settings', { exact: true }).click();
-	await page.getByRole('button', { name: 'Use previous appearance', exact: true }).click();
-	await expect(page.locator('[data-preference-status]')).toHaveAttribute('data-preference-status', 'saved');
-	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
-	await expect(page.locator('.notebook-study')).toHaveAttribute('data-font', 'mono');
-	await expect(page.getByRole('slider', { name: 'Resize the margin' })).toHaveAttribute('aria-valuenow', '380');
-	await expect(page.getByRole('button', { name: 'Use previous appearance', exact: true })).toHaveCount(0);
-	// Leave the legacy key intact: it may belong to someone else on this device.
-	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tdt-notebook-view')!).marginWidth)).toBe(540);
-	await page.reload({ waitUntil: 'networkidle' });
-	await expect(page.locator('.notebook-study')).toHaveAttribute('data-theme', 'night');
-	await page.getByLabel('Settings', { exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Use previous appearance', exact: true })).toHaveCount(0);
-});
-
 test('a failed appearance load neither overwrites saved choices nor blocks writing', async ({ page, baseURL, request }) => {
 	const headers = { cookie: `tdt_session=${session()}` };
 	const appearance = { theme: 'night', font: 'sans', accent: 'sage', size: 22, width: 'full', density: 'compact', source_mode: false };

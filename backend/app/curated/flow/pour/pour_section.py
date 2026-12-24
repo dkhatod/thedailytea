@@ -197,8 +197,6 @@ class _PourSection(_PourState):
                 self._write(filled)
                 index = filled.end
                 if index < len(items):
-                    # A body's page ends where its piece's run ends; the next page opens
-                    # with the block it could not take (curated-edition-design §13).
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
                     fresh = True

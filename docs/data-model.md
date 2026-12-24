@@ -174,11 +174,11 @@ no network.
   part mismatch or invalid manifest and writes no edition row. Owned reopen
   failures are typed 503 (`edition_manifest_invalid`,
   `edition_artifact_unavailable`, `edition_renderer_unavailable`); foreign
-  editions stay 404. `GET /v1/editions/{id}/verify` reports verified/failed/legacy
+  editions stay 404. `GET /v1/editions/{id}/verify` reports verified/failed
   counts and failure classes with safe ids, and `GET /v1/editions/{id}/provenance`
-  derives links from exact inclusion ids, marking missing links unknown. Legacy
-  pre-cutover manifests draw stored rows but verify as unverified; no manifest
-  member carries credentials, signed URLs, item bodies or secrets.
+  derives links from exact inclusion ids, marking missing links unknown. Any
+  non-v1 manifest fails closed as an owned typed error; no manifest member carries
+  credentials, signed URLs, item bodies or secrets.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API
@@ -303,8 +303,5 @@ no network.
   (B5) and exact frozen-artifact format/renderer retirement policy (B6) remain
   pending owner design; the baseline only stores reference-only assets and
   font/digest metadata in the manifest.
-- Screens and APIs still expose pre-rename wire field names in this slice where
-  required to preserve callers; the schema, SQL and model catalog use the clean
-  names.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.

@@ -23,7 +23,6 @@ from app.schemas.editions import EditionPreviewResponse, QuietSection, SectionFi
 from app.services.clock import resolve_now
 from app.services.compose import ComposeService
 from app.services.paper_desks import followed_style
-from app.services.preview_wire import LEGACY_ROW_FIELDS as LEGACY_ROW_FIELDS
 from app.services.preview_wire import desks_filled, entries
 
 
@@ -107,6 +106,6 @@ async def preview(
         page_plans={frame_id: plan} if plan is not None else None,
     )
     return JSONResponse(
-        body.model_dump(mode="json", exclude={"items": {"__all__": LEGACY_ROW_FIELDS}}),
+        body.model_dump(mode="json"),
         headers={"Cache-Control": "no-store"},
     )

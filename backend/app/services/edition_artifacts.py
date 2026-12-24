@@ -1,17 +1,16 @@
 """Opening and verifying a stored edition's frozen artifacts.
 
-Ownership comes first in one scoped query. A strict v1 manifest is checked
-against stored JSONB, wire bytes and shipped files; owned failures are typed
-503, never a silent recompose or a 404. Verification reports a legacy manifest
-as a strict v1 failure.
+Ownership comes first in one scoped query. A strict v1 manifest is bound to its
+stored edition row and checked against stored JSONB, wire bytes and shipped
+files; owned failures are typed 503, never a silent recompose or a 404.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import NoReturn
+from typing import NoReturn, cast
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +27,7 @@ from app.services.artifact_contract import (
 from app.services.artifact_verify import (
     Failure,
     check_contracts,
+    check_edition_binding,
     check_manifest,
     part_lookup,
     verify_inclusions,
@@ -36,11 +36,12 @@ from app.services.artifact_verify import (
     verify_plan_bytes,
     verify_shipped_assets,
     verify_wire_bytes,
+    verify_wire_plan_correspondence,
 )
 from app.services.reader_plan import etag_for, json_bytes, reader_plan, slice_plan
 
 _ROW_QUERY = text(
-    "SELECT id, renderer_version, plan_schema_version, artifact_manifest, page_count"
+    "SELECT id, paper_id, renderer_version, plan_schema_version, artifact_manifest, page_count"
     " FROM editions WHERE id = :id AND user_id = :u"
 )
 
@@ -66,8 +67,7 @@ class OpenedEdition:
     user_id: uuid.UUID
     renderer_version: str
     plan_schema_version: int
-    manifest: Mapping[str, object] | None
-    legacy: bool
+    manifest: Mapping[str, object]
 
 
 def _row_int(value: object) -> int:
@@ -82,15 +82,6 @@ async def _read_row(
     result = await session.execute(_ROW_QUERY, {"id": edition_id, "u": user_id})
     row = result.mappings().one_or_none()
     return dict(row) if row is not None else None
-
-
-def is_legacy_manifest(manifest: object) -> bool:
-    if not isinstance(manifest, Mapping) or not manifest:
-        return True
-    if "manifest_digest" in manifest:
-        return False
-    markers = ("contracts", "retention", "parts", "inclusions", "style_assets")
-    return not any(marker in manifest for marker in markers)
 
 
 def _raise_failure(failure: Failure) -> NoReturn:
@@ -118,30 +109,13 @@ async def open_edition(
         ensure_renderer_supported(renderer, schema)
     except RendererUnsupported as error:
         raise EditionRendererUnavailable() from error
-    manifest = row["artifact_manifest"]
-    if not isinstance(manifest, Mapping):
-        manifest = {}
-    opened = OpenedEdition(
-        edition_id=edition_id,
-        user_id=user_id,
-        renderer_version=renderer,
-        plan_schema_version=schema,
-        manifest=None,
-        legacy=is_legacy_manifest(manifest),
-    )
-    if opened.legacy:
-        return OpenedEdition(
-            edition_id=edition_id,
-            user_id=user_id,
-            renderer_version=renderer,
-            plan_schema_version=schema,
-            manifest=dict(manifest),
-            legacy=True,
-        )
-    validated, failures = check_manifest(manifest)
+    validated, failures = check_manifest(row["artifact_manifest"])
     if validated is None:
         _raise_failure(failures[0])
     failures = check_contracts(validated, renderer_version=renderer, plan_schema_version=schema)
+    if failures:
+        _raise_failure(failures[0])
+    failures = check_edition_binding(validated, edition_id=row["id"], paper_id=row["paper_id"])
     if failures:
         _raise_failure(failures[0])
     assets = assets_root or shipped_assets()
@@ -157,7 +131,6 @@ async def open_edition(
         renderer_version=renderer,
         plan_schema_version=schema,
         manifest=validated,
-        legacy=False,
     )
 
 
@@ -167,8 +140,6 @@ async def verified_plan(
     plan = await EditionPagePlanRepo(session, user_id=opened.user_id).read(
         edition_id=opened.edition_id, frame_id=frame_id
     )
-    if opened.legacy or opened.manifest is None:
-        return plan
     lookup = part_lookup(opened.manifest)
     part = lookup.get(("plan", frame_id, -1))
     if plan is None:
@@ -210,8 +181,6 @@ async def verified_wire(
     stored = await EditionPlanWireRepo(session, user_id=opened.user_id).read_wire(
         edition_id=opened.edition_id, frame_id=frame_id, page_n=page_n
     )
-    if opened.legacy or opened.manifest is None:
-        return stored
     lookup = part_lookup(opened.manifest)
     part = lookup.get(("wire", frame_id, page_n))
     if stored is None:
@@ -239,7 +208,6 @@ async def verify_edition_artifacts(
         return None
     renderer = str(row["renderer_version"])
     schema = _row_int(row["plan_schema_version"])
-    manifest = row["artifact_manifest"]
     report: dict[str, object] = {
         "edition_id": str(edition_id),
         "status": "failed",
@@ -249,7 +217,7 @@ async def verify_edition_artifacts(
         "counts": {},
         "failures": [],
     }
-    validated, failures = check_manifest(manifest)
+    validated, failures = check_manifest(row["artifact_manifest"])
     if validated is None:
         report["failures"] = [failure.as_dict() for failure in failures]
         return report
@@ -260,6 +228,9 @@ async def verify_edition_artifacts(
     all_failures: list[Failure] = []
     all_failures.extend(
         check_contracts(validated, renderer_version=renderer, plan_schema_version=schema)
+    )
+    all_failures.extend(
+        check_edition_binding(validated, edition_id=row["id"], paper_id=row["paper_id"])
     )
     parts = validated.get("parts")
     part_list = (
@@ -285,9 +256,10 @@ async def verify_edition_artifacts(
         ),
         {"e": edition_id, "u": user_id},
     )
+    stored_wires = [dict(r) for r in wire_rows.mappings()]
     wires = {
         (str(r["frame_id"]), int(r["page_n"])): (bytes(r["gzip"]), str(r["etag"]))
-        for r in wire_rows.mappings()
+        for r in stored_wires
     }
     for part in part_list:
         role = part.get("role")
@@ -314,6 +286,9 @@ async def verify_edition_artifacts(
     for frame, page_n in wires:
         if ("wire", frame, page_n) not in lookup:
             all_failures.append(Failure("part", "extra_wire", frame=frame, page_n=page_n))
+    all_failures.extend(
+        verify_wire_plan_correspondence(plans, cast("Sequence[Mapping[str, object]]", stored_wires))
+    )
     assets = assets_root or shipped_assets()
     all_failures.extend(verify_shipped_assets(validated, assets.root))
     all_failures.extend(verify_native_fonts(validated, plans))
@@ -368,6 +343,9 @@ async def provenance_view(
         validated,
         renderer_version=row["renderer_version"],
         plan_schema_version=row["plan_schema_version"],
+    )
+    failures.extend(
+        check_edition_binding(validated, edition_id=row["id"], paper_id=row["paper_id"])
     )
     if failures:
         _raise_failure(failures[0])
