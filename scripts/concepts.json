@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1290,
-  "inline": 1675,
-  "total": 2965
+  "shared": 1289,
+  "inline": 1678,
+  "total": 2967
  },
  "concepts": [
   {
@@ -8994,7 +8994,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 13,
+   "consumers": 14,
    "lines": 32
   },
   {
@@ -10636,16 +10636,6 @@
    "purpose": "One placement-less row per printed item, so reads and the article reader work.",
    "consumers": 2,
    "lines": 37
-  },
-  {
-   "name": "json_bytes",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "json_bytes",
-   "area": "backend/services",
-   "purpose": "Canonical JSON bytes: sorted keys, compact separators, UTF-8.",
-   "consumers": 2,
-   "lines": 9
   },
   {
    "name": "kind_tags",
