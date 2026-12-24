@@ -10,6 +10,8 @@ A->B->A paper order with the cap moving once, and must not call it the same cycl
 
 from __future__ import annotations
 
+import gc
+import weakref
 from types import SimpleNamespace
 from typing import Any
 
@@ -128,6 +130,98 @@ def test_a_stationary_paper_settles_without_a_cycle_reason() -> None:
     assert len(kept.printed_bodies) == 2
     assert len(calls) == 1, "the A->A control is stable on its first pass"
     assert not _cycle_codes(kept)
+
+
+def test_settle_drops_a_leaner_pass_paper_instead_of_retaining_every_visited_plan() -> None:
+    plan, fact_map = _plan()
+    rich = _paper(ITEM, OTHER)
+    lean = _paper(ITEM)
+    references: list[Any] = []
+    checked: list[bool] = []
+
+    def pinned(_plan: Any, _winner: Any, _caps: Any) -> Any:
+        paper = rich if len(references) in (0, 2) else _paper(ITEM)
+        references.append(weakref.ref(paper))
+        return paper
+
+    def critique(paper: Any) -> Any:
+        gc.collect()
+        checked.append(references[1]() is None)
+        return paper
+
+    kept = compose_settle.settle_winner(
+        plan=plan,
+        variants=(),
+        facts=fact_map,
+        style=STYLE,
+        winner=_winner(plan, lean),
+        compose=lambda *_a, **_k: _winner(plan, rich),
+        pinned=pinned,
+        cut_ends={ITEM: 13},
+        critique=critique,
+    )
+    assert checked == [True], "the settle retained a leaner full PagePlan after a richer pass"
+    assert len(kept.printed_bodies) == 2
+    assert len(_cycle_codes(kept)) == 1
+
+
+def test_a_cycle_tie_keeps_the_first_richest_paper() -> None:
+    plan, fact_map = _plan()
+    first = _paper(ITEM, OTHER)
+    second = _paper(ITEM, "a2")
+    lean = _paper(ITEM)
+    script = [first, second, lean, second]
+    seen: list[Any] = []
+
+    def pinned(_plan: Any, _winner: Any, _caps: Any) -> Any:
+        paper = script[len(seen)]
+        seen.append(paper)
+        return paper
+
+    kept = compose_settle.settle_winner(
+        plan=plan,
+        variants=(),
+        facts=fact_map,
+        style=STYLE,
+        winner=_winner(plan, lean),
+        compose=lambda *_a, **_k: _winner(plan, first),
+        pinned=pinned,
+        cut_ends={ITEM: 13},
+    )
+    assert set(kept.printed_bodies) == {ITEM, OTHER}, (
+        "a richness tie must keep the first paper in visit order"
+    )
+    assert len(_cycle_codes(kept)) == 1
+
+
+def test_a_cycle_after_caps_return_recomposes_the_archived_richest_paper() -> None:
+    plan, fact_map = _plan()
+    rich12 = _paper(ITEM, OTHER, end_block=12)
+    lean13 = _paper(ITEM, end_block=13)
+    other13 = _paper(ITEM, "a2", end_block=13)
+    script = [rich12, lean13, other13, lean13, other13]
+    seen: list[Any] = []
+
+    def pinned(_plan: Any, _winner: Any, caps: Any) -> Any:
+        if len(seen) == len(script):
+            return rich12
+        paper = script[len(seen)]
+        seen.append((dict(caps), paper))
+        return paper
+
+    kept = compose_settle.settle_winner(
+        plan=plan,
+        variants=(),
+        facts=fact_map,
+        style=STYLE,
+        winner=_winner(plan, lean13),
+        compose=lambda *_a, **_k: _winner(plan, rich12),
+        pinned=pinned,
+        cut_ends={ITEM: 13},
+    )
+    assert set(kept.printed_bodies) == {ITEM, OTHER}
+    assert kept.printed_bodies[ITEM].end_block == 12
+    assert len(_cycle_codes(kept)) == 1
 
 
 def test_changed_caps_are_not_classified_as_the_same_cycle() -> None:
