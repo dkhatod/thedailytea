@@ -16,16 +16,6 @@ class AppearancePrefsReadRepository(BaseRepository):
 
 
 class AppearancePrefsWriteRepository(AppearancePrefsReadRepository):
-    async def create_if_absent(self, prefs: AppearancePrefs) -> bool:
-        statement = (
-            insert(table)
-            .values(user_id=self.user_id, time_preference=prefs.time_preference)
-            .on_conflict_do_nothing(index_elements=[table.c.user_id])
-            .returning(table.c.user_id)
-        )
-        result = await self.session.execute(statement)
-        return result.scalar_one_or_none() is not None
-
     async def save(self, prefs: AppearancePrefs) -> AppearancePrefs:
         values = {"time_preference": prefs.time_preference}
         statement = insert(table).values(user_id=self.user_id, **values)

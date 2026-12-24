@@ -15,6 +15,7 @@ from app.models.triggers import (
     append_guard_trigger_name,
     set_updated_at_trigger_name,
 )
+from tests.manifest_rows import insert_edition_row
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -73,16 +74,8 @@ async def _seed(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uuid.UUI
         ),
         {"u": user_id, "i": item_id, "h": b"\x00" + suffix.encode(), "r": run_id},
     )
-    edition_id = await session.scalar(
-        text(
-            "INSERT INTO editions (paper_id, user_id, number, local_date, composed_at, trigger,"
-            " style_snapshot, source_snapshot, composition_plan, composition_version,"
-            " plan_schema_version, renderer_version, artifact_manifest, page_count)"
-            " VALUES (:p, :u, 1, current_date, now(), 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1) RETURNING id"
-        ),
-        {"p": paper_id, "u": user_id},
-    )
+    edition_id = uuid.uuid4()
+    await insert_edition_row(session, edition_id=edition_id, paper_id=paper_id, user_id=user_id)
     assert all((paper_id, source_id, run_id, item_id, version_id, edition_id))
     return {
         "paper_id": paper_id,

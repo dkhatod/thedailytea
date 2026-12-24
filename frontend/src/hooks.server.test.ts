@@ -11,14 +11,12 @@ let dir = '';
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), 'tdt-web-span-'));
 	process.env.TDT_TELEMETRY_DIR = dir;
-	delete process.env.TDT_TELEMETRY;
 	delete process.env.TDT_LOCAL_TELEMETRY;
 	delete process.env.ENVIRONMENT;
 });
 
 afterEach(async () => {
 	delete process.env.TDT_TELEMETRY_DIR;
-	delete process.env.TDT_TELEMETRY;
 	delete process.env.TDT_LOCAL_TELEMETRY;
 	delete process.env.ENVIRONMENT;
 	if (dir) await rm(dir, { recursive: true, force: true });
@@ -234,36 +232,26 @@ describe('SvelteKit web span (open-edition eval row)', () => {
 		expect(await spanWritten()).toBe(true);
 	});
 
-	it('lets TDT_LOCAL_TELEMETRY win over the legacy TDT_TELEMETRY', async () => {
-		process.env.ENVIRONMENT = 'production';
-		process.env.TDT_LOCAL_TELEMETRY = 'false';
-		process.env.TDT_TELEMETRY = 'true';
-		await requestOnce();
-		expect(await spanWritten()).toBe(false);
-	});
-
 	const OFF_TOKENS = ['false', 'False', 'FALSE', '0', 'off', 'OFF', 'no', 'f', 'n'];
 	const ON_TOKENS = ['true', 'True', 'TRUE', '1', 'on', 'ON', 'yes', 't', 'y'];
 
-	it.each(
-		['TDT_LOCAL_TELEMETRY', 'TDT_TELEMETRY'].flatMap((name) =>
-			OFF_TOKENS.map((token) => [name, token] as const)
-		)
-	)('writes nothing when %s=%s turns telemetry off', async (name, token) => {
-		process.env[name] = token;
-		await requestOnce();
-		expect(await spanWritten()).toBe(false);
-	});
+	it.each(OFF_TOKENS.map((token) => [token] as const))(
+		'writes nothing when TDT_LOCAL_TELEMETRY=%s turns telemetry off',
+		async (token) => {
+			process.env.TDT_LOCAL_TELEMETRY = token;
+			await requestOnce();
+			expect(await spanWritten()).toBe(false);
+		}
+	);
 
-	it.each(
-		['TDT_LOCAL_TELEMETRY', 'TDT_TELEMETRY'].flatMap((name) =>
-			ON_TOKENS.map((token) => [name, token] as const)
-		)
-	)('writes spans when %s=%s opts in under production', async (name, token) => {
-		process.env.ENVIRONMENT = 'production';
-		process.env[name] = token;
-		await requestOnce();
-		expect(await spanWritten()).toBe(true);
-	});
+	it.each(ON_TOKENS.map((token) => [token] as const))(
+		'writes spans when TDT_LOCAL_TELEMETRY=%s opts in under production',
+		async (token) => {
+			process.env.ENVIRONMENT = 'production';
+			process.env.TDT_LOCAL_TELEMETRY = token;
+			await requestOnce();
+			expect(await spanWritten()).toBe(true);
+		}
+	);
 });
 

@@ -29,7 +29,7 @@ class TelemetryConfig(BaseModel):
 
     telemetry: bool = Field(
         default=True,
-        validation_alias=AliasChoices("TDT_LOCAL_TELEMETRY", "TDT_TELEMETRY"),
+        validation_alias=AliasChoices("TDT_LOCAL_TELEMETRY"),
         description=(
             "Local telemetry recorder. Unset means on in development/test and off in "
             "production; explicit true/false overrides the profile."

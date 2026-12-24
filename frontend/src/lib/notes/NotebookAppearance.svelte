@@ -2,7 +2,7 @@
 	import { accentColor, accountAppearance, defaultView, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
 
-	let { preferences, legacy = null }: { preferences: NotebookPreferences; legacy?: AccountAppearance | null } = $props();
+	let { preferences }: { preferences: NotebookPreferences } = $props();
 	const view = $derived(preferences.appearance);
 
 	/** The paper each theme paints, so the choice is a colour and not a word. */
@@ -26,12 +26,6 @@
 			<button onclick={() => preferences.retry()}>Retry appearance</button>
 		{/if}
 	</p>
-	{#if legacy && !preferences.hasSaved && preferences.userId}
-		<div class="legacy-import">
-			<p>Earlier appearance is available on this browser. Use it for this account?</p>
-			<button disabled={!preferences.ready || preferences.status === 'saving'} onclick={() => legacy && preferences.importLegacy(legacy)}>Use previous appearance</button>
-		</div>
-	{/if}
 	<fieldset class="appearance-controls" disabled={!preferences.ready}>
 		<legend class="sr-only">Account appearance</legend>
 		<fieldset>
@@ -113,11 +107,9 @@
 	header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; }
 	header strong { font-size: 13px; font-weight: 600; }
 	header span { font-size: 10px; color: var(--n-muted); }
-	.preference-status, .legacy-import, footer p { margin: 0 0 14px; color: var(--n-muted); font-size: 11px; line-height: 1.5; }
+	.preference-status, footer p { margin: 0 0 14px; color: var(--n-muted); font-size: 11px; line-height: 1.5; }
 	.preference-status button { display: block; margin-top: 6px; }
-	.legacy-import { padding: 10px; border: 1px solid var(--n-line); border-radius: 7px; }
-	.legacy-import p { margin: 0 0 8px; }
-	.preference-status button, .legacy-import button { padding: 5px 8px; background: var(--n-bg); color: var(--n-fg); border: 1px solid var(--n-line); border-radius: 7px; font-size: 11px; }
+	.preference-status button { padding: 5px 8px; background: var(--n-bg); color: var(--n-fg); border: 1px solid var(--n-line); border-radius: 7px; font-size: 11px; }
 	fieldset { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
 	.appearance-controls { margin: 0; }
 	.appearance-controls:disabled { opacity: 0.5; }
