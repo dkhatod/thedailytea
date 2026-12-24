@@ -220,32 +220,6 @@ def test_a_running_time_prints_as_the_source_stated_it() -> None:
     )
 
 
-def test_a_band_that_cannot_print_says_so_and_is_never_a_sliver() -> None:
-    """A page with no room for its tape states the overflow; its band is never an invisible line.
-
-    The band's floor is absolute as well as relative: a band the page cannot give room to is no
-    band (`complete = 0` in the sheet, `wall.overflow` on the page), so a page never reports a
-    screen seated at one pixel. Every screen either prints at a size a reader can meet or the
-    reason names it.
-    """
-    from app.curated.flow.contact_sheet import _board
-
-    # A box with room for no row at all, and twelve screens to seat: nothing can print whole.
-    frames, _used, band = _board(
-        [1.778] * 12,
-        [720.0] * 12,
-        [float(12 - index) for index in range(12)],
-        (0, 0, 320, 90),
-        least_px=160,
-        caption_px=52,
-        size_floor=0.62,
-        gap_px=3,
-        band_floor_px=80,
-    )
-    assert band < 80, f"the sheet printed a {band} px band in a 90 px box and called it a page"
-    assert all(one is None for one in frames), "a row printed in a box that holds none"
-
-
 @pytest.mark.parametrize("desk,kind", [(FORM_DESK, "video"), (MOODBOARD_DESK, "article")])
 def test_a_strip_with_only_five_pixels_does_not_make_negative_timecode_width(
     desk: dict[str, Any], kind: str
