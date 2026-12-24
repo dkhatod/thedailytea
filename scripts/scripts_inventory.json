@@ -554,7 +554,7 @@
     "compose_ext": {
       "role": "gate",
       "owner": "composition",
-      "lines": 641,
+      "lines": 672,
       "callers": {
         "make": [
           "compose-ext"
@@ -578,7 +578,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 678,
+      "lines": 656,
       "callers": {
         "make": [],
         "scripts": [

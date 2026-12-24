@@ -26,17 +26,11 @@ for _p in (str(ROOT), str(ROOT / "backend")):
 import compose_ext_names  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError
 
-from app.curated.contracts import block_rows
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.pack import DEFAULT_CHECKS, PackError
-from app.curated.contracts.rules import (
-    ContractError,
-    check_style_body_kinds,
-    check_style_fonts,
-    check_style_sections,
-)
 from app.curated.contracts.style import Style
 from app.curated.editor import PRESETS
+from app.curated.style_pack_checks import style_issues
 from app.curated.style_packs import (
     STYLES,
     check_house_ids,
@@ -69,6 +63,7 @@ DOC_CODES = (
     "schema_version_mismatch",
     "docs_drift",
     "example_drift",
+    "font_metrics_missing",
     "forbidden_core_name",
     "hand_mirror",
     "id_house_vocabulary",
@@ -297,29 +292,12 @@ def _check_style(pack_dir: Path, manifest: Any, shown: str) -> tuple[Style | Non
                 "Fix the pack row or base style named above; see docs/style-authoring.md.",
             )
         ]
-    for check in (check_style_fonts, check_style_body_kinds, check_style_sections):
-        try:
-            check(style)
-        except ContractError as error:
-            findings.append(
-                finding(
-                    "style_invalid",
-                    shown,
-                    str(error),
-                    "Fix the pack row or face/block/section it names; "
-                    "the house loaders own the shape.",
-                )
-            )
-    for reason in block_rows.check(style):
-        findings.append(
-            finding(
-                "block_contract",
-                shown,
-                f"{reason.kind} {reason.code} {dict(reason.params)}",
-                "Fix the block row named in the pack; the reader draws only declared primitives.",
-            )
-        )
+    findings.extend(style_findings(style, shown))
     return style, findings
+
+
+def style_findings(style: Style, shown: str) -> list[Finding]:
+    return [finding(one.code, shown, one.message, one.fix) for one in style_issues(style)]
 
 
 def _check_assets(

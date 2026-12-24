@@ -208,6 +208,29 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
     return manifest, row_bytes, rows
 
 
+ID_FIELDS: tuple[str, ...] = (
+    "id",
+    "look_id",
+    "family_id",
+    "route_id",
+    "option_id",
+    "treatment",
+    "opener_id",
+    "picture_kind",
+)
+
+
+def _entry_identity(entry: object) -> tuple[str, str] | None:
+    """One list row's identity key and value, or None when the row states none."""
+    if not isinstance(entry, dict):
+        return None
+    for field in ID_FIELDS:
+        value = entry.get(field)
+        if isinstance(value, str) and value:
+            return field, value
+    return None
+
+
 def merge_pack_fragment(
     document: dict[str, Any], part: str, fragment: dict[str, Any]
 ) -> dict[str, Any]:
@@ -241,15 +264,21 @@ def merge_pack_fragment(
             document[key] = {**earlier, **value}
         elif isinstance(value, list) and isinstance(earlier, list):
             ids = {
-                entry.get("id") for entry in earlier if isinstance(entry, dict) and "id" in entry
+                identity for entry in earlier if (identity := _entry_identity(entry)) is not None
             }
             for entry in value:
-                if isinstance(entry, dict) and entry.get("id") in ids:
+                identity = _entry_identity(entry)
+                if identity is None:
+                    continue
+                field, name = identity
+                if identity in ids:
                     raise PackError(
                         "row_restates_base",
-                        f"{part}.json states id {entry['id']!r} twice",
-                        f"Give the new row in {part}.json a unique id.",
+                        f"{part}.json states {field} {name!r} twice; the base style or this "
+                        "row already states it",
+                        f"Give the new row in {part}.json a unique {field}.",
                     )
+                ids.add(identity)
             document[key] = [*earlier, *value]
         elif isinstance(value, list) and isinstance(earlier, dict):
             entries = dict(earlier)

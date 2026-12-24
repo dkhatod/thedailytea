@@ -42,17 +42,18 @@ from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     fixture_file_ok,
     read_preview,
     scaffold,
+    style_findings,
 )
 from engine_ab_space import measure as page_space  # noqa: E402  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError  # noqa: E402
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
 from app.curated.contracts.pack import PackError  # noqa: E402
-from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
+from app.curated.editor import PRESETS, EditError, Edition, edit  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import PACKS, pack_paths, pack_style, read_pack  # noqa: E402
-from app.services.curated_compose import compose_plans  # noqa: E402
+from app.services.curated_compose import CuratedFailure, compose_plans  # noqa: E402
 
 
 def _target_dir(target: str | None) -> Path:
@@ -98,16 +99,19 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             preset=PRESETS[str(fixture["preset"])],
             source_desks={},
         )
-        plan = edit(edition, cut_rule=style.body_cut, style=style)
+        plan = _edit(edition, style)
         source = f"curated_fixture:{fixture['preset']}:{fixture['date']}"
     edited = time.perf_counter() - started
     composed_started = time.perf_counter()
-    plans = compose_plans(
-        style=style,
-        editorial=plan,
-        facts=facts,
-        frames=tuple(str(one) for one in fixture["frames"]),
-    )
+    try:
+        plans = compose_plans(
+            style=style,
+            editorial=plan,
+            facts=facts,
+            frames=tuple(str(one) for one in fixture["frames"]),
+        )
+    except (CuratedFailure, ValidationError) as error:
+        raise _preview_refused("composer", error) from error
     composed = time.perf_counter() - composed_started
     frames = {frame.frame_id: frame for frame in style.frames}
     measures: dict[str, Any] = {}
@@ -174,6 +178,29 @@ def _bundle_name(pack_id: str, day: str | None) -> str:
     return cleaned.strip("-")
 
 
+def _style_refusal(error: ValidationError) -> ExtError:
+    first = error.errors()[0]
+    where = ".".join(str(one) for one in first.get("loc", ())) or "style"
+    return ExtError("style_invalid", f"{where}: {first.get('msg')}", 1)
+
+
+def _preview_refused(stage: str, error: Exception) -> ExtError:
+    detail = str(error)
+    if isinstance(error, ValidationError):
+        first = error.errors()[0]
+        detail = (
+            f"{'.'.join(str(one) for one in first.get('loc', ())) or stage}: {first.get('msg')}"
+        )
+    return ExtError("preview_refused", f"the {stage} refused the pack preview: {detail}", 1)
+
+
+def _edit(edition: Edition, style: Any) -> Any:
+    try:
+        return edit(edition, cut_rule=style.body_cut, style=style)
+    except (EditError, ValidationError) as error:
+        raise _preview_refused("editor", error) from error
+
+
 def _read_validated(pack_dir: Path) -> tuple[Any, Any, dict[str, Any]]:
     try:
         manifest, _row_bytes, _rows = read_pack(pack_dir)
@@ -181,7 +208,11 @@ def _read_validated(pack_dir: Path) -> tuple[Any, Any, dict[str, Any]]:
     except PackError as error:
         raise ExtError(error.code, f"{error.message} Fix: {error.fix}", 1) from error
     except ValidationError as error:
-        raise ExtError("style_invalid", str(error), 1) from error
+        raise _style_refusal(error) from error
+    findings = style_findings(style, pack_dir.name)
+    if findings:
+        first = findings[0]
+        raise ExtError(first.code, f"{first.path}: {first.message} Fix: {first.fix}", 1)
     fixture, why = read_preview(pack_dir, manifest, style)
     if why:
         raise ExtError("preview_invalid", why, 1)
@@ -220,7 +251,7 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             preset=PRESETS[str(fixture["preset"])],
             source_desks={},
         )
-        plan = edit(edition, cut_rule=style.body_cut, style=style)
+        plan = _edit(edition, style)
         kind = "fixture"
     bundle = review.bundle_of(
         kind=kind,

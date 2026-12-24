@@ -206,6 +206,78 @@ def test_invalid_pack_rows_refuse_with_code_message_and_fix(tmp_path: Path) -> N
     assert raised.value.code == "manifest_owns_identity"
     assert "pack.json" in raised.value.fix
 
+    look = _copy_pack(tmp_path, "look")
+    _rewrite_json(
+        look / "pack.json", lambda document: document.update(rows=[*document["rows"], "looks.json"])
+    )
+    (look / "looks.json").write_text(
+        json.dumps({"schema_version": SCHEMA_VERSION, "looks": [{"look_id": "paper"}]}, indent=2)
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(PackError) as raised:
+        pack_style(look)
+    assert raised.value.code == "row_restates_base"
+    assert "looks.json" in raised.value.message
+    assert "paper" in raised.value.message
+    assert "unique look_id" in raised.value.fix
+
+
+def test_style_checks_refuse_unknown_block_role_and_upcoming_listing_claim(tmp_path: Path) -> None:
+    role = _copy_pack(tmp_path, "role")
+    _rewrite_json(
+        role / "pack.json",
+        lambda document: document.update(rows=[*document["rows"], "blocks.json"]),
+    )
+    (role / "blocks.json").write_text(
+        json.dumps(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "blocks": {
+                    "witness-row": {
+                        "needs": ["title"],
+                        "primitives": [
+                            {"type": "text", "style": "no-such-role", "text": "{item.title}"}
+                        ],
+                    }
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    from app.curated.contracts.style_checks import check_block_roles
+
+    with pytest.raises(ValueError) as raised:
+        check_block_roles(pack_style(role))
+    message = str(raised.value)
+    assert "witness-row" in message and "no-such-role" in message
+    assert "type role" in message
+
+    listing = _copy_pack(tmp_path, "listing")
+    base = json.loads((PACKS.parent / "styles" / "magazine" / "desks.json").read_text())
+    _rewrite_json(
+        listing / "desks.json",
+        lambda document: document.update(
+            formats={"witness_listing": dict(base["formats"]["agenda"])}
+        ),
+    )
+
+    def claim_upcoming(document: dict) -> None:
+        row = document["desks"][0]
+        row.pop("length_min_minutes", None)
+        row["format"] = "witness_listing"
+        row["claim"] = [{"path": "facts.kind", "op": "eq", "value": "upcoming"}]
+
+    _rewrite_json(listing / "desks.json", claim_upcoming)
+    from app.curated.contracts.style_checks import check_listing_claims
+
+    with pytest.raises(ValueError) as raised:
+        check_listing_claims(pack_style(listing))
+    assert "upcoming" in str(raised.value)
+    assert "event" in str(raised.value)
+
 
 def test_provided_base_desk_and_added_colliding_row_refuse(tmp_path: Path) -> None:
     provided = _copy_pack(tmp_path, "news_alias")

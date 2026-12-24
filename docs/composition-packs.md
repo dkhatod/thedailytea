@@ -22,7 +22,7 @@ refusal · 2 not measured):
 |---|---|
 | `make compose-ext ARGS="list"` | Every pack/example/docs with owner, version, schema, provides and paths. |
 | `make compose-ext ARGS="new desk <id> --dir <packs-dir>"` | Render the checked recipe at `scripts/compose_ext_recipe/desk` atomically into `<packs-dir>/<id>`. Refuses a bad id, existing folder or wrong kind; never overwrites. |
-| `make compose-ext ARGS="check [<pack-or-id>]"` | Validate manifest, style rows, capabilities, assets/fonts/licences, self-doc, preview fixture, recipe/example drift, docs drift, core-name edits and hand mirrors offline. Fix-bearing findings. |
+| `make compose-ext ARGS="check [<pack-or-id>]"` | Validate manifest, style rows (including block type roles and listing claims), capabilities, font metrics tables, assets/fonts/licences, self-doc, preview fixture, recipe/example drift, docs drift, core-name edits and hand mirrors offline. Fix-bearing findings. |
 | `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. |
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's own pages: present on both frames and fitted (nonnegative slack/foot/air/hole). |
 | `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the pack's own A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
@@ -38,7 +38,9 @@ provided `desk:<id>` must be names the base style rows do not state: a colliding
 refused as `id_house_vocabulary` with the base role/key and a fix to choose a unique id.
 Accepted ids are unique to the pack, so the core/frontend name scan is exact. A pack row is
 additive: a map extends, a list extends, and restating a base row or a duplicate id is
-refused with a fix. The manifest owns the pack's id and version; the loader writes them onto
+refused with a fix. Each row list uses its own identity key (`look_id` for `looks`, `id`
+for `desks`, and so on), so a base look or a repeated pack look is refused as
+`row_restates_base` instead of silently shadowing the base row. The manifest owns the pack's id and version; the loader writes them onto
 the composed `Style`
 together with a deterministic pack digest (`pack_digest` over manifest and row bytes).
 
@@ -77,6 +79,7 @@ and pins stay with their owners.
 - `id_house_vocabulary` — a pack id or provided desk id appears in the base style vocabulary; the finding names the base role/key and asks for a unique id.
 - `forbidden_core_name` — engine or service code quotes a pack or provided desk id; accepted ids are unique to the pack, so any quoted mention is a dependency on it.
 - `hand_mirror` — frontend code quotes a pack or provided desk id or the pack ships code files.
+- `font_metrics_missing` — a style face cut names a `metrics_id` with no usable width table under `backend/app/curated/typeset/metrics/`; check and preview read the same `load_cut` table, so a pack cannot pass check and then crash compose. G2 pack-shipped font metrics still resolve through that one table owner.
 - `pack_frame_absent` — `--bundle` or `--render` found a frame with no page for the pack's desks.
 - `pack_page_unfit` — a pack page's measured slack, foot, air or hole is negative or missing.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
@@ -86,6 +89,12 @@ and pins stay with their owners.
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+`style_invalid` also refuses a block whose text names a type role the style does not state and a
+listing desk whose claim collects `upcoming` material: upcoming items print in the end panel's
+Coming up, not as dated listing rows, so a listing desk must claim lawful dated material such as
+`facts.kind == 'event'`. `preview` runs the same style checks before composing and wraps any
+editor or composer refusal as a structured code+fix error (no traceback), so check and preview
+agree.
 
 ## Limits
 

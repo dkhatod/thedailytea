@@ -27,6 +27,8 @@ _ = _every_quote_stands_once  # unused method (backend/app/curated/contracts/quo
 # `law_share` / `unstated_air` — the air law's owner exposes them to the air tests
 # (`backend/tests/page_air.py` re-exports both); vulture scans `backend/app` only, so a
 # test-facing API has no caller in its scan set. Import-boundary false positive.
+style_issues = None
+_ = style_issues  # why: pack front door imports this entry · vulture
 law_share = None
 _ = law_share  # unused function (backend/app/curated/flow/page_air.py:64)
 unstated_air = None

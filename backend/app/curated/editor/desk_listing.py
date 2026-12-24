@@ -15,14 +15,23 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import datetime
 
 from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import RundownGroup
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.form_route import resolve_fact, stated_instant
+from app.curated.contracts.form_route import stated_instant
 from app.curated.contracts.style import Style
 
+from .constants import COMING_UP_KINDS
+from .desk_listing_clock import (
+    listing_window,
+    rank_claim,
+    states_no_clock,
+)
+from .desk_listing_clock import (
+    untimed_listings as untimed_listings,
+)
 from .types import Edition
 
 
@@ -61,17 +70,19 @@ def listing_rows(
         if spec is not None and spec.prints_all:
             claimed = [item for item in pool if membership.get(item.item_id) == desk]
             if spec.rank_by is not None:
-                claimed.sort(key=lambda item: _rank(spec.rank_by or "", item), reverse=True)
+                claimed.sort(key=lambda item: rank_claim(spec.rank_by or "", item), reverse=True)
             if claimed:
                 printed[desk] = [item.item_id for item in claimed]
             continue
         if spec is None or spec.listing_days is None or spec.group_by is None:
             continue
-        first, after = _listing_window(edition.date, spec.listing_days)
-        _, end = _listing_window(edition.date, max(spec.listing_days, spec.listing_reach_days or 0))
+        first, after = listing_window(edition.date, spec.listing_days)
+        _, end = listing_window(edition.date, max(spec.listing_days, spec.listing_reach_days or 0))
         timed: list[tuple[datetime, str]] = []
         for item in pool:
             if membership.get(item.item_id) != desk:
+                continue
+            if item.kind in COMING_UP_KINDS:
                 continue
             moment = stated_instant(spec.group_by, item)
             if moment is None or not first <= moment.date() < end:
@@ -83,7 +94,7 @@ def listing_rows(
                 # feature and its row), which `EditorialPlan` refuses at `editorial.py:658`.
                 # The story keeps its place: its desk prints it as a row (`with_listing`).
                 continue
-            if _states_no_clock(moment):
+            if states_no_clock(moment):
                 # The source stated a day and no clock, and its midnight is not a time the
                 # reader can stand in a queue: the listing keeps its line in More instead of
                 # printing "00:00 FAQs" as if a room opened then (1 Dec, Royal Albert Hall).
@@ -96,28 +107,6 @@ def listing_rows(
             if len(inside) < len(timed):
                 offered[desk] = [item_id for moment, item_id in timed if moment.date() >= after]
     return printed, offered
-
-
-def _rank(path: str, item: ItemFacts) -> float:
-    """The number a desk ranks one claimed item by; an item that states none ranks last."""
-    value = resolve_fact(path, [item], ())
-    return float(value) if isinstance(value, int | float) else float("-inf")
-
-
-def _states_no_clock(moment: datetime) -> bool:
-    """Whether a listing's own clock reads midnight, which is how a date-only listing arrives."""
-    return moment.hour == 0 and moment.minute == 0
-
-
-def untimed_listings(spec: FormatSpec, items: Sequence[ItemFacts]) -> int:
-    """How many of one desk's listings state a day and no clock, so the desk can say so."""
-    if spec.group_by is None:
-        return 0
-    return sum(
-        1
-        for item in items
-        if (moment := stated_instant(spec.group_by, item)) is not None and _states_no_clock(moment)
-    )
 
 
 def listing_spec(style: Style, meta: tuple[str, str]) -> FormatSpec | None:
@@ -160,8 +149,3 @@ def with_listing(
         RundownGroup(group_id=group_id, item_ids=ids) for group_id, ids in added.items() if ids
     )
     return out
-
-
-def _listing_window(day: date, days: int) -> tuple[date, date]:
-    """The days a listing reaches: the edition's own day, and the day it stops before."""
-    return day, day + timedelta(days=days)
