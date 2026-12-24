@@ -1032,6 +1032,7 @@
           "scripts/tests/test_explain_provenance.py",
           "scripts/tests/test_explain_setup_steps.py",
           "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_revamp_ci_audit.py",
           "scripts/tests/test_view.py"
         ],
         "docs": [
@@ -1133,7 +1134,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 426,
+      "lines": 427,
       "callers": {
         "make": [],
         "scripts": [
@@ -1253,7 +1254,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 281,
+      "lines": 282,
       "callers": {
         "make": [],
         "scripts": [
@@ -3055,14 +3056,15 @@
     "prepush": {
       "role": "gate",
       "owner": "landing",
-      "lines": 230,
+      "lines": 434,
       "callers": {
         "make": [
           "prepush"
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_prepush.py"
+          "scripts/tests/test_prepush.py",
+          "scripts/tests/test_revamp_ci_audit.py"
         ],
         "docs": [],
         "ci": []
@@ -3073,7 +3075,7 @@
       "test": "scripts/tests/test_prepush.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_prepush.py"
+        "via": "import from scripts/tests/test_revamp_ci_audit.py"
       }
     },
     "pytest_counts": {
@@ -4333,7 +4335,8 @@
           "scripts/tip_stamps.py"
         ],
         "tests": [
-          "scripts/tests/test_wall_doc_metadata.py"
+          "scripts/tests/test_wall_doc_metadata.py",
+          "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
         "ci": []
@@ -4342,7 +4345,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_wall_doc_metadata.py"
+        "via": "import from scripts/tests/test_wall_signal.py"
       }
     },
     "tip_inputs": {
