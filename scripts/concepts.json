@@ -1745,7 +1745,7 @@
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 27,
-   "lines": 276
+   "lines": 271
   },
   {
    "name": "style_document",
@@ -3358,6 +3358,16 @@
    "lines": 3
   },
   {
+   "name": "timed",
+   "kind": "function",
+   "path": "backend/app/curated/flow/stage_timer.py",
+   "symbol": "timed",
+   "area": "backend/curated",
+   "purpose": "Report how long the wrapped work took; never changes what it did.",
+   "consumers": 5,
+   "lines": 10
+  },
+  {
    "name": "title_key",
    "kind": "function",
    "path": "backend/app/curated/contracts/title_key.py",
@@ -4038,16 +4048,6 @@
    "lines": 4
   },
   {
-   "name": "timed",
-   "kind": "function",
-   "path": "backend/app/curated/flow/stage_timer.py",
-   "symbol": "timed",
-   "area": "backend/curated",
-   "purpose": "Report how long the wrapped work took; never changes what it did.",
-   "consumers": 4,
-   "lines": 10
-  },
-  {
    "name": "trim_title",
    "kind": "function",
    "path": "backend/app/curated/facts/titles.py",
@@ -4448,6 +4448,16 @@
    "lines": 24
   },
   {
+   "name": "StageTotals",
+   "kind": "class",
+   "path": "backend/app/curated/flow/stage_timer.py",
+   "symbol": "StageTotals",
+   "area": "backend/curated",
+   "purpose": "Sum one compose job's family timings across calls and frames, then report each once.",
+   "consumers": 3,
+   "lines": 23
+  },
+  {
    "name": "StampStep",
    "kind": "class",
    "path": "backend/app/curated/contracts/effect_recipe.py",
@@ -4526,6 +4536,16 @@
    "purpose": "The session state a pour carries between sections, declared once.",
    "consumers": 3,
    "lines": 82
+  },
+  {
+   "name": "_Unit",
+   "kind": "class",
+   "path": "backend/app/curated/flow/furniture/more_fit.py",
+   "symbol": "_Unit",
+   "area": "backend/curated",
+   "purpose": "One measured part of the back page: a head, a kicker or a row, and who it names.",
+   "consumers": 3,
+   "lines": 16
   },
   {
    "name": "_body_pages",
@@ -5918,16 +5938,6 @@
    "lines": 9
   },
   {
-   "name": "StageTotals",
-   "kind": "class",
-   "path": "backend/app/curated/flow/stage_timer.py",
-   "symbol": "StageTotals",
-   "area": "backend/curated",
-   "purpose": "Sum one compose job's family timings across calls and frames, then report each once.",
-   "consumers": 2,
-   "lines": 23
-  },
-  {
    "name": "Story",
    "kind": "class",
    "path": "backend/app/curated/editor/stories.py",
@@ -5986,16 +5996,6 @@
    "purpose": "What one page's columns took: the items, where the pour stands, and how many.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "_Unit",
-   "kind": "class",
-   "path": "backend/app/curated/flow/furniture/more_fit.py",
-   "symbol": "_Unit",
-   "area": "backend/curated",
-   "purpose": "One measured part of the back page: a head, a kicker or a row, and who it names.",
-   "consumers": 2,
-   "lines": 12
   },
   {
    "name": "_bars",
@@ -9455,7 +9455,7 @@
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
    "consumers": 40,
-   "lines": 88
+   "lines": 82
   },
   {
    "name": "ComposeService",
@@ -10465,7 +10465,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 62
+   "lines": 72
   },
   {
    "name": "count_login_attempt",
