@@ -288,8 +288,8 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
 
     assert rederive.main(["--commit"], root=root) == 0
     out = capsys.readouterr().out
-    assert "committed 2 derived refresh commit(s) in one run" in out
-    assert len(_log(root)) == 3
+    assert "committed 3 derived refresh commit(s) in one run" in out
+    assert len(_log(root)) == 4
     assert tip_audit.git("status", "--porcelain", root=root) == ""
 
     monkeypatch.setattr(rederive, "_reachable", lambda root: 0)

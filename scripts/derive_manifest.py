@@ -1,20 +1,10 @@
 """One ownership manifest for derived artifacts: classes, writers, check and atomic commit modes.
 
-Every generated path carries one class (tree, line, codegen, commit, section, hand), owner/writer:
-
-* tree -- derived from working-tree content/source hashes; refreshed by its writer.
-* line -- mixed hand test content plus integration-owned pinned lines (line_patterns).
-* codegen -- OpenAPI spec and TS client, written by `make docs-openapi`; check `make docs-drift`.
-* commit -- report page and wall certificates naming a clean commit.
-* section -- a generated block between markers inside a hand document; prose stays source-owned.
-* hand -- source-owned path with no auto writer (conflicts route to the owner, never `--ours`).
-
---manifest prints writers plus ownership, --ownership prints the ownership JSON callers consume,
---check names drift without writing, and --commit runs the canonical writer order and commits only
-manifest-owned paths: one tree-derived commit, then a clean-tree commit for report/wall stamps.
-Coverage is fail-closed: an owned path missing a writer/check, an unowned artifact path, a missing
-section marker or a documented generated path absent from the manifest refuses with exit 2.
-"""
+Classes (tree, line, codegen, commit, section, hand) carry owner, writer/check/refresh and conflict
+rule; --manifest/--ownership print facts callers consume, --check names drift without writing, and
+--commit writes and commits manifest-owned paths in canonical order (tree-derived, report page,
+wall certificates) with one commit per clean-tree phase. Coverage is fail-closed: a missing owned
+path, writer/check, section marker, artifact owner or documented generated path refuses exit 2."""
 
 from __future__ import annotations
 
@@ -648,19 +638,23 @@ def commit(root: Path = ROOT) -> int:
         if code != 0:
             return code
         commits += 1
-    clean = rederive._clean(root)
-    worst = max([rederive._report(root, clean), rederive._stamps(root, clean)])
-    if worst != 0:
-        rederive._say("commit", "commit-pinned writers did not finish green -- see above")
-        return worst
-    paths, why = _status(root)
-    if paths is None:
-        return rederive.REFUSED
-    if paths:
-        code = _commit_paths(root, "chore(derived): refresh report and wall certificates", paths)
-        if code != 0:
-            return code
-        commits += 1
+    for name, writer in (
+        ("report page", rederive._report),
+        ("wall certificates", rederive._stamps),
+    ):
+        clean = rederive._clean(root)
+        worst = writer(root, clean)
+        if worst != 0:
+            rederive._say("commit", "commit-pinned writers did not finish green -- see above")
+            return worst
+        paths, why = _status(root)
+        if paths is None:
+            return rederive.REFUSED
+        if paths:
+            code = _commit_paths(root, f"chore(derived): refresh {name}", paths)
+            if code != 0:
+                return code
+            commits += 1
     if commits == 0:
         rederive._say("commit", "nothing to commit -- every derived artifact matches this tree")
     else:
