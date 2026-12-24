@@ -107,7 +107,7 @@ def _owner_series(owner_id: str, facts: Mapping[str, Any]) -> set[str]:
     series: set[str] = set()
     for item in facts.values():
         item_series = getattr(item, "series_id", None)
-        if item_series == owner_id:
+        if item_series == owner_id and item_series:
             series.add(item_series)
         if item.item_id == owner_id and item_series:
             series.add(item_series)
