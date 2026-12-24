@@ -25,6 +25,19 @@ Day names in `page_png.py`, `reel.py`, `loop.py` and `refetch_predating.py` go t
 
 `uv run python scripts/wave_materialize.py --base <frozen-sha> --pr N=<head> ... --preflight <merge_train queue JSON> --review-dir <reviews> --receipt <path>` builds a local source-only wave branch from the frozen base and PR heads, verifies the live base remotely, prechecks source equivalence on the source-only tip before creating a branch/worktree or running codegen, materializes codegen once and runs `rederive --commit` once in a temporary worktree, rechecks source equivalence at the wave tip, then writes a receipt mapping every reviewed head source blob to the wave-tip blob (byte-identical, `base_merge_exact` when the tip equals the clean base+PR merge preserving PR hunks with base-only changes, line hand-lines exact, section hand text exact, or declared delta metadata covering the merge-tip blob). Any refusal removes a newly created wave branch, worktree and receipt while preserving pre-existing refs. A source PR that changes the generated schema block is refused rather than silently dropped, because the materializer cannot regenerate it offline. Per-PR exact-SHA review JSON, `review_currency` exit 0, required PR CI, mergeability, owner holds and revamp criteria disposition `PASS` stay required; a missing or non-PASS disposition refuses. Codegen failure or offline **exit 2 NOT MEASURED** and writes no receipt; the materializer never pushes or merges and leaves normal merge, review and CI authority unchanged.
 
+## Size budgets and justified raises
+
+`scripts/check_sizes.py` owns the scope ceilings: 700 lines for scoped Python files and 1900 for `frontend/src` Svelte files. Every scoped file at or above 50 lines has a recorded budget in `scripts/size_budgets.json`; a recorded budget equals its measured line count, so 100 % is the normal state, not leftover headroom. Split a file by responsibility when it outgrows its role; never compress code to pass, never raise a ceiling, and never hand-edit `scripts/size_budgets.json`.
+
+```bash
+uv run python scripts/check_sizes.py --write <path>     # record a split or shrink; refuses a raise
+uv run python scripts/size_pins.py --check               # drift: stale/unrecorded rows or pin mismatch
+uv run python scripts/size_pins.py --write               # lower stale rows, record unrecorded >= 50 files
+uv run python scripts/size_pins.py --write --why "<reason>"
+```
+
+A recorded row may rise only within its scope ceiling and only with a fresh written reason: every raise needs `--why` when written, including a path that already carries a reason, and the reason must be absent or changed against the base ref. `scripts/size_pins.py --write --why "<reason>"` records the raise and overwrites the reason in `scripts/size_debt_reasons.json`; without `--why` the raise refuses with split guidance, above-ceiling raises refuse even with `--why`, and `--check` names an unreasoned or stale-reason hand edit as drift against `PINNED_BUDGETS` and `HEAD`. Every new or recorded row over its ceiling keeps a written reason in the same file (`{path: reason}`); `check_sizes.py --changed <base> --base <base>` refuses a branch that raises a budget without a reason that is fresh against the base. `scripts/size_pins.py` re-pins `PINNED_ROWS_50`, `PINNED_WRITTEN_50` and `PINNED_BUDGETS` in `scripts/tests/test_check_sizes_write_tree.py`; never edit those constants or the budget/reasons JSON by hand.
+
 ## Check a change
 
 | Command | Use |

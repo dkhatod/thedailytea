@@ -602,12 +602,13 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: Scratch
     with scratch_pool.case("owning") as (tree, base):
         # why: leaf probe selects one 4 s test instead of a 5-file 79 s set · r12-ci-time
         module = tree / "scripts" / "land_floor.py"
-        module.write_text(module.read_text(encoding="utf-8") + "\n# probe: a moved module\n")
+        module.write_text(module.read_text(encoding="utf-8").replace("landing", "land1ng", 1))
         owner = tree / "scripts" / "tests" / "test_land_floor.py"
-        owner.write_text(
-            owner.read_text(encoding="utf-8")
-            + '\n\ndef test_probe_fails() -> None:\n    assert 1 == 2, "probe red"\n'
+        text = owner.read_text(encoding="utf-8").replace(
+            "def test_", 'def test_probe_fails():\n    assert 1 == 2, "probe red"\n\n\ndef test_', 1
         )
+        lines = text.splitlines()
+        owner.write_text("\n".join(lines[:2] + lines[6:]) + "\n", encoding="utf-8")
         _commit(tree, "probe: a failing test in a file that owns a touched module")
         ran, took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
@@ -621,8 +622,9 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
     with scratch_pool.case("clean") as (tree, base):
         # why: leaf probe keeps clean_tree under the 300 s CI timeout · r12-ci-time
         module = tree / "scripts" / "land_floor.py"
-        module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
-        _commit(tree, "docs(pin): a comment-only change to one module")
+        lines = module.read_text(encoding="utf-8").splitlines()
+        module.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
+        _commit(tree, "docs(pin): shrink one module by a docstring line")
         # The lander's order, and the order is the point: the resolution is committed first, then
         # the pins are re-derived from the committed tree (a pin derived from an uncommitted edit
         # records the day before the commit and drifts the moment it lands), then that is committed.
@@ -652,7 +654,7 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(
     with scratch_pool.case("depth") as (tree, base):
         probe = tree / "scripts" / "tests" / "test_land_precheck.py"
         probe.write_text(
-            probe.read_text(encoding="utf-8") + "\n\n# probe: a moved test file\n", encoding="utf-8"
+            probe.read_text(encoding="utf-8").replace("Red-first", "Red-f1rst", 1), encoding="utf-8"
         )
         _commit(tree, "probe: a test file the selector runs itself")
         ran, _took = _precheck(tree, base)

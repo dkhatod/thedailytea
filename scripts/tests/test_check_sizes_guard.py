@@ -47,6 +47,26 @@ def name_reason(repo: Path, rel: str, reason: str) -> None:
     (repo / "scripts" / REASONS).write_text(json.dumps({rel: reason}), encoding="utf-8")
 
 
+def test_write_and_gate_refuse_an_over_ceiling_row_with_no_written_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path, monkeypatch)
+    rel = "backend/tests/debt.py"
+    write(repo, rel, 705)
+    check_sizes.BUDGETS.write_text(json.dumps({rel: 705}), encoding="utf-8")
+    before = check_sizes.BUDGETS.read_text()
+    with pytest.raises(SystemExit) as exit_info:
+        check_sizes.main(["--write", rel])
+    assert exit_info.value.code != 0
+    assert "reason" in capsys.readouterr().err.lower()
+    assert check_sizes.BUDGETS.read_text() == before
+    assert check_sizes.main([]) == 1
+    assert "no written reason" in capsys.readouterr().out
+    name_reason(repo, rel, "existing named debt; split when next changed")
+    assert check_sizes.main([]) == 0
+    assert check_sizes.main(["--write", rel]) == 0
+
+
 def test_write_refuses_a_new_file_over_its_ceiling_with_no_named_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
