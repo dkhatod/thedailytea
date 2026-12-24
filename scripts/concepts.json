@@ -1504,7 +1504,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 233,
+   "consumers": 234,
    "lines": 310
   },
   {
@@ -1514,7 +1514,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 233,
+   "consumers": 234,
    "lines": 9
   },
   {
@@ -1728,6 +1728,16 @@
    "lines": 174
   },
   {
+   "name": "style_document",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "style_document",
+   "area": "backend/curated",
+   "purpose": "The named style as plain data, for a caller that breaks one field.",
+   "consumers": 28,
+   "lines": 8
+  },
+  {
    "name": "compose",
    "kind": "function",
    "path": "backend/app/curated/flow/book.py",
@@ -1736,16 +1746,6 @@
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 27,
    "lines": 276
-  },
-  {
-   "name": "style_document",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "style_document",
-   "area": "backend/curated",
-   "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 27,
-   "lines": 8
   },
   {
    "name": "FormDirection",
