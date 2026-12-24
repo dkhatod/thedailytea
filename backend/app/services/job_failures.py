@@ -25,7 +25,7 @@ from app.services.job_lifecycle import JobState
 COMPOSE_FAILED = "compose_failed"
 
 # why: reader sees only allowlisted failure codes · docs/composition-engine-operating.md
-_READER_ERRORS = frozenset(
+READER_ERRORS = frozenset(
     {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
 )
 
@@ -86,7 +86,7 @@ async def recent_failed_paper_jobs(
     for row in rows.mappings():
         raw = row["error"]
         raw_code = raw.get("code") if isinstance(raw, Mapping) else raw
-        error = normalize_job_error(raw) if raw_code in _READER_ERRORS else None
+        error = normalize_job_error(raw) if raw_code in READER_ERRORS else None
         items.append(
             FailedPaperJob(
                 id=row["id"],
