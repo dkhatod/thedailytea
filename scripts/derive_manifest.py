@@ -1,21 +1,25 @@
-"""The one manifest for every generated derived artifact, plus check and atomic-commit modes.
+"""One ownership manifest for derived artifacts: classes, writers, check and atomic commit modes.
 
-Artifact rows name the writer, the outputs it owns, its mode, timeout, check and refresh verbs:
+Every generated path carries one class (tree, line, codegen, commit, hand), owner and writer:
 
-* worktree -- derived from working-tree content/source hashes; checkable on any tree, refreshed
-  in place by its writer.
-* commit -- the report page and wall certificates name a commit; checked and refreshed only on a
-  clean tree, with wall input digests read from the tree's content.
+* tree -- derived from working-tree content/source hashes; refreshed by its writer.
+* line -- mixed hand test content plus integration-owned pinned lines (line_patterns).
+* codegen -- OpenAPI spec and TS client, written by `make docs-openapi`, checked by `make docs-drift`.
+* commit -- report page and wall certificates naming a clean commit.
+* hand -- source-owned path with no auto writer (conflicts route to the owner, never `--ours`).
 
---manifest prints this table, --check names drift without writing, and --commit runs the same
-canonical order and commits only derived paths: one tree-derived commit, then a clean-tree commit
-for report/wall certificates when they moved. A fresh tree is a no-op.
+--manifest prints writers plus ownership, --ownership prints the ownership JSON callers consume,
+--check names drift without writing, and --commit runs the canonical writer order and commits only
+manifest-owned paths: one tree-derived commit, then a clean-tree commit for report/wall stamps.
+A fresh tree is a no-op.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -32,17 +36,24 @@ REPORT_DIR = "harness/report"
 REPORT_MD = f"{REPORT_DIR}/report.md"
 REPORT_HTML = f"{REPORT_DIR}/report.html"
 STAMP_FILE = "scripts/tip_stamps.json"
-WORKTREE, COMMIT = "worktree", "commit"
-DERIVED_PATHS = frozenset(
-    {
-        *rederive.DOC_PINS,
-        rederive.CLI_IMPORTS,
-        rederive.PINS,
-        REPORT_MD,
-        REPORT_HTML,
-        STAMP_FILE,
-    }
-)
+OPENAPI_JSON = "openapi.json"
+API_CLIENT = "frontend/src/lib/api/generated/client.ts"
+SIZE_PINS_TEST = rederive_docs.SIZE_PINS_TEST
+CLI_IMPORTS_TEST = rederive.CLI_IMPORTS
+VIEW_SCRIPT = "scripts/view.py"
+VULTURE_BASELINE = "backend/vulture_baseline.txt"
+WORKTREE, COMMIT, HAND = "worktree", "commit", "hand"
+TREE, LINE, CODEGEN, COMMIT_CLASS, HAND_CLASS = "tree", "line", "codegen", "commit", "hand"
+CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, HAND_CLASS)
+DERIVED_CLASSES = frozenset({TREE, LINE, CODEGEN, COMMIT_CLASS})
+WHOLE_DERIVED_CLASSES = frozenset({TREE, CODEGEN, COMMIT_CLASS})
+LINE_PIN_PATTERNS: dict[str, tuple[str, ...]] = {
+    SIZE_PINS_TEST: (
+        r'^PINNED_ROWS_50 = "[0-9a-f]{64}"$',
+        r'^PINNED_WRITTEN_50 = "[0-9a-f]{64}"$',
+    ),
+    CLI_IMPORTS_TEST: (r"^EXPECTED = \d+$",),
+}
 
 
 class WallRow(NamedTuple):
@@ -60,6 +71,19 @@ class Artifact(NamedTuple):
     check: str
     refresh: str
     walls: tuple[WallRow, ...] = ()
+
+
+class Owner(NamedTuple):
+    path: str
+    artifact: str
+    ownership_class: str
+    owner: str
+    writer: str
+    pr_may_edit: bool
+    mode: str
+    check: str
+    refresh: str
+    line_patterns: tuple[str, ...] = ()
 
 
 def _base_rows() -> tuple[Artifact, ...]:
@@ -94,6 +118,15 @@ def _base_rows() -> tuple[Artifact, ...]:
             120.0,
             "python scripts/rederive.py --check",
             "python scripts/rederive.py",
+        ),
+        Artifact(
+            "openapi codegen",
+            "make docs-openapi",
+            (OPENAPI_JSON, API_CLIENT),
+            WORKTREE,
+            300.0,
+            "make docs-drift",
+            "make docs-openapi",
         ),
         Artifact(
             "report page",
@@ -135,6 +168,185 @@ def manifest() -> tuple[Artifact, ...]:
     return (*rows[:-1], rows[-1]._replace(walls=_wall_rows()))
 
 
+def _owners() -> tuple[Owner, ...]:
+    rows = {row.name: row for row in _base_rows()}
+
+    def derived(
+        path: str,
+        artifact: str,
+        ownership_class: str,
+        pr_may_edit: bool = False,
+        patterns: tuple[str, ...] = (),
+    ) -> Owner:
+        row = rows[artifact]
+        return Owner(
+            path,
+            artifact,
+            ownership_class,
+            "integration/wave",
+            row.writer,
+            pr_may_edit,
+            row.mode,
+            row.check,
+            row.refresh,
+            patterns,
+        )
+
+    return (
+        derived("docs/concepts.md", "concepts", TREE),
+        derived("scripts/concepts.json", "concepts", TREE),
+        derived("scripts/size_budgets.json", "size pins", TREE),
+        derived(
+            SIZE_PINS_TEST, "size pins", LINE, True, LINE_PIN_PATTERNS[SIZE_PINS_TEST]
+        ),
+        derived("scripts/scripts_inventory.json", "scripts inventory", TREE),
+        derived(
+            CLI_IMPORTS_TEST, "script count", LINE, True, LINE_PIN_PATTERNS[CLI_IMPORTS_TEST]
+        ),
+        derived(rederive.PINS, "reachable", TREE),
+        derived(OPENAPI_JSON, "openapi codegen", CODEGEN),
+        derived(API_CLIENT, "openapi codegen", CODEGEN),
+        derived(REPORT_MD, "report page", COMMIT_CLASS),
+        derived(REPORT_HTML, "report page", COMMIT_CLASS),
+        derived(STAMP_FILE, "wall stamps", COMMIT_CLASS),
+        Owner(
+            VIEW_SCRIPT, "hand view", HAND_CLASS, "source/scripts", "source", True, HAND, "", ""
+        ),
+        Owner(
+            VULTURE_BASELINE,
+            "hand vulture baseline",
+            HAND_CLASS,
+            "source/backend-tooling",
+            "source",
+            True,
+            HAND,
+            "",
+            "",
+        ),
+    )
+
+
+OWNERSHIP = _owners()
+DERIVED_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class in DERIVED_CLASSES)
+WHOLE_DERIVED_PATHS = frozenset(
+    row.path for row in OWNERSHIP if row.ownership_class in WHOLE_DERIVED_CLASSES
+)
+HAND_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == HAND_CLASS)
+LINE_PATTERNS: dict[str, tuple[str, ...]] = {
+    row.path: row.line_patterns for row in OWNERSHIP if row.ownership_class == LINE
+}
+
+
+def owner_for(path: str) -> Owner | None:
+    return next((row for row in OWNERSHIP if row.path == path), None)
+
+
+def ownership_class(path: str) -> str | None:
+    found = owner_for(path)
+    return found.ownership_class if found else None
+
+
+def is_derived_path(path: str) -> bool:
+    return path in DERIVED_PATHS
+
+
+def is_whole_derived(path: str) -> bool:
+    return path in WHOLE_DERIVED_PATHS
+
+
+def line_patterns(path: str) -> tuple[re.Pattern[str], ...]:
+    return tuple(re.compile(pattern) for pattern in LINE_PATTERNS.get(path, ()))
+
+
+def line_is_pinned(path: str, line: str) -> bool:
+    return any(pattern.match(line) for pattern in line_patterns(path))
+
+
+def changed_lines_are_pinned(path: str, lines: list[str] | tuple[str, ...]) -> bool:
+    patterns = line_patterns(path)
+    changed = [line for line in lines if line.strip()]
+    return bool(patterns) and bool(changed) and all(
+        any(pattern.match(line) for pattern in patterns) for line in changed
+    )
+
+
+def conflict_text_is_pinned(path: str, text: str) -> bool:
+    """True only when every non-empty line inside every conflict block is a pinned line."""
+    patterns = line_patterns(path)
+    if not patterns:
+        return False
+    inside, saw = False, False
+    for line in text.splitlines():
+        if line.startswith("<<<<<<<"):
+            if inside:
+                return False
+            inside, saw = True, True
+        elif line.startswith(">>>>>>>"):
+            if not inside:
+                return False
+            inside = False
+        elif line.startswith(("|||||||", "=======")):
+            if not inside:
+                return False
+        elif inside and line.strip() and not any(pattern.match(line) for pattern in patterns):
+            return False
+    return saw and not inside
+
+
+def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> bool:
+    """True only when the git 3-way conflict text for a line path contains pinned lines alone."""
+    base_done = proc.run(("git", "merge-base", ours, theirs), cwd=root, timeout=60)
+    if base_done.code != 0 or not str(base_done.stdout).strip():
+        return False
+    shas = {
+        "ours": ours,
+        "base": str(base_done.stdout).splitlines()[0].strip(),
+        "theirs": theirs,
+    }
+    texts: dict[str, str] = {}
+    for label, sha in shas.items():
+        shown = proc.run(("git", "show", f"{sha}:{path}"), cwd=root, timeout=60)
+        if shown.code != 0:
+            return False
+        texts[label] = str(shown.stdout)
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {}
+        for label, text in texts.items():
+            target = Path(tmp) / label
+            target.write_text(text, encoding="utf-8")
+            files[label] = str(target)
+        merged = proc.run(
+            ("git", "merge-file", "-p", "--diff3", files["ours"], files["base"], files["theirs"]),
+            cwd=root, timeout=60,
+        )
+    return merged.code == 1 and conflict_text_is_pinned(path, str(merged.stdout))
+
+
+def ownership_view() -> dict[str, Any]:
+    return {
+        "classes": list(CLASSES),
+        "paths": [
+            {
+                "path": row.path,
+                "artifact": row.artifact,
+                "class": row.ownership_class,
+                "owner": row.owner,
+                "writer": row.writer,
+                "pr_may_edit": row.pr_may_edit,
+                "mode": row.mode,
+                "check": row.check,
+                "refresh": row.refresh,
+                "line_patterns": list(row.line_patterns),
+            }
+            for row in OWNERSHIP
+        ],
+        "derived_paths": sorted(DERIVED_PATHS),
+        "whole_derived_paths": sorted(WHOLE_DERIVED_PATHS),
+        "hand_paths": sorted(HAND_PATHS),
+        "line_patterns": {path: list(patterns) for path, patterns in LINE_PATTERNS.items()},
+    }
+
+
 def as_dict() -> dict[str, Any]:
     return {
         "artifacts": [
@@ -152,7 +364,8 @@ def as_dict() -> dict[str, Any]:
                 ],
             }
             for row in manifest()
-        ]
+        ],
+        "ownership": ownership_view(),
     }
 
 
@@ -391,6 +604,9 @@ def commit(root: Path = ROOT) -> int:
 def dispatch(mode: str, root: Path = ROOT) -> int:
     if mode == "--manifest":
         print(json.dumps(as_dict(), indent=2, sort_keys=True))
+        return 0
+    if mode == "--ownership":
+        print(json.dumps(ownership_view(), indent=2, sort_keys=True))
         return 0
     if mode == "--check":
         return check(root)

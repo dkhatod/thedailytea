@@ -37,10 +37,9 @@ verification is rolled back -- a `SystemExit` from `check_sizes.lines` (an unrea
 file) too: both files return to their original bytes and the exit is 2.
 
 **What it cannot see.** No base ref: it cannot tell a new file from a pre-existing unrecorded file
-and never invents a budget row. `scripts/tests/test_check_sizes_write_tree.py` is in
-`rederive.DOC_PINS` / `land_train.DERIVED`, so a conflict on it resolves to `--ours` and this
-writer re-pins its hashes; hand edits a lane made there (new tests, a comment) are dropped by
-`--ours` -- a lane changing budgets *and* that test belongs in a pass-2 lane or elsewhere. Exit:
+and never invents a budget row. `scripts/tests/test_check_sizes_write_tree.py` is a manifest `line` path: only
+`PINNED_ROWS_50` / `PINNED_WRITTEN_50` lines are writer-owned, and a conflict on hand test
+content stops naming the owner instead of resolving whole-file. Exit:
 0 green/unchanged · 1 drift (`--check`) · 2 refused.
 """
 

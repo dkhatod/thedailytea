@@ -15,6 +15,8 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _path)
 
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
+import merge_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_tip_stamps as ts  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -33,6 +35,7 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "scripts inventory",
         "script count",
         "reachable",
+        "openapi codegen",
         "report page",
         "wall stamps",
     ]
@@ -45,6 +48,8 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "scripts/scripts_inventory.json",
         "scripts/tests/test_script_cli_imports.py",
         "scripts/reachable_pins.json",
+        "openapi.json",
+        "frontend/src/lib/api/generated/client.ts",
         "harness/report/report.md",
         "harness/report/report.html",
         "scripts/tip_stamps.json",
@@ -52,6 +57,47 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     walls = rows[-1].walls
     assert {wall.name for wall in walls} == {wall.name for wall in tip_audit.WALLS}
     assert all(wall.refresh.endswith(f"--wall {wall.name}") for wall in walls)
+    names = [row.name for row in rows]
+    assert names.index("openapi codegen") < names.index("wall stamps")
+    classes = {row.path: row.ownership_class for row in derive_manifest.OWNERSHIP}
+    assert set(classes.values()) == {"tree", "line", "codegen", "commit", "hand"}
+    assert classes["openapi.json"] == classes["frontend/src/lib/api/generated/client.ts"] == "codegen"
+    assert classes["scripts/view.py"] == classes["backend/vulture_baseline.txt"] == "hand"
+    assert "docs/projection-layer-design.md" not in classes
+    view = derive_manifest.owner_for("scripts/view.py")
+    assert view is not None and view.owner == "source/scripts" and view.writer == "source"
+    assert view.refresh == "" and view.check == ""
+    codegen = derive_manifest.owner_for("openapi.json")
+    assert codegen is not None and codegen.writer == "make docs-openapi"
+    assert codegen.check == "make docs-drift" and codegen.refresh == "make docs-openapi"
+    assert derive_manifest.HAND_PATHS == {
+        "scripts/view.py", "backend/vulture_baseline.txt",
+    }
+    assert not (derive_manifest.HAND_PATHS & derive_manifest.DERIVED_PATHS)
+    assert derive_manifest.changed_lines_are_pinned(
+        "scripts/tests/test_script_cli_imports.py", ["EXPECTED = 199"]
+    )
+    assert not derive_manifest.changed_lines_are_pinned(
+        "scripts/tests/test_script_cli_imports.py", ["def test_hand(): pass"]
+    )
+    assert derive_manifest.conflict_text_is_pinned(
+        "scripts/tests/test_script_cli_imports.py",
+        "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\n>>>>>>> theirs\n",
+    )
+    assert not derive_manifest.conflict_text_is_pinned(
+        "scripts/tests/test_script_cli_imports.py",
+        "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\ndef test_hand(): pass\n"
+        ">>>>>>> theirs\n",
+    )
+
+
+def test_the_drifted_derived_lists_are_gone() -> None:
+    assert not hasattr(land_train, "DERIVED")
+    assert not hasattr(merge_audit, "DERIVED")
+    assert not hasattr(merge_audit, "DERIVED_LINES")
+    assert "scripts/view.py" not in derive_manifest.DERIVED_PATHS
+    assert "backend/vulture_baseline.txt" not in derive_manifest.DERIVED_PATHS
+    assert "docs/projection-layer-design.md" not in derive_manifest.DERIVED_PATHS
 
 
 def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
@@ -60,6 +106,14 @@ def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
     stamps = data["artifacts"][-1]
     assert stamps["name"] == "wall stamps"
     assert {wall["name"] for wall in stamps["walls"]} == {wall.name for wall in tip_audit.WALLS}
+    assert data["ownership"]["classes"] == ["tree", "line", "codegen", "commit", "hand"]
+    assert "scripts/view.py" in data["ownership"]["hand_paths"]
+    assert rederive.main(["--ownership"]) == 0
+    ownership = json.loads(capsys.readouterr().out)
+    assert ownership["derived_paths"] == sorted(derive_manifest.DERIVED_PATHS)
+    assert ownership["line_patterns"] == {
+        path: list(patterns) for path, patterns in derive_manifest.LINE_PATTERNS.items()
+    }
 
 
 def test_check_runs_in_order_and_never_calls_a_refresh_writer(

@@ -1,6 +1,6 @@
 ---
-governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
-verified: 2026-12-23
+governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py scripts/derive_manifest.py scripts/wave_materialize.py
+verified: 2026-12-24
 ---
 
 # Documentation
@@ -30,4 +30,4 @@ One row per task; start at the owner and follow only the next question.
 | Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |
 | Report a vulnerability | [SECURITY](../SECURITY.md) | — |
 
-Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); `scripts/rederive.py` refreshes generated pins.
+Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); `scripts/derive_manifest.py` owns every generated path's class, writer and conflict rule; `scripts/rederive.py` refreshes pins and `scripts/wave_materialize.py` materializes one source-only wave with a source-equivalence receipt ([tooling](tooling.md#derived-ownership-and-source-only-waves)).

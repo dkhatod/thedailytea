@@ -1,6 +1,6 @@
 ---
-governs: Makefile scripts/verify_changed.py
-verified: 2026-12-23
+governs: Makefile scripts/verify_changed.py scripts/derive_manifest.py scripts/rederive.py scripts/wave_materialize.py
+verified: 2026-12-24
 ---
 
 # Tooling and checks
@@ -18,6 +18,12 @@ Tests marked `heavy` — `backend/tests/test_picture_slice.py` (1332 MB; down fr
 ## Day names
 
 Day names in `page_png.py`, `reel.py`, `loop.py` and `refetch_predating.py` go through `scripts/edition_reel/day_input.py::select_day`: pass an exact eligible stem (`--day live-2026-11-16`, `--days day-2026-12-02@<hash>`) or a bare date/unique shorthand; an ambiguous name prints its choices. A missing picture prints the exact `reel warm --corpus … --measured … --days <stem>` recovery command.
+
+## Derived ownership and source-only waves
+
+`scripts/derive_manifest.py` is the one owner of generated paths: `uv run python scripts/rederive.py --ownership` prints each path's class, owner, writer and check/refresh command. `tree` paths (concepts, inventory, reachable pins, size budgets), `line` paths (only the pinned `PINNED_*` / `EXPECTED` lines inside the two pin tests are integration-owned; hand test content stays source-owned), `codegen` (`openapi.json` and `frontend/src/lib/api/generated/client.ts`, written by `make docs-openapi` and checked by `make docs-drift`), and `commit` paths (report page, wall stamps) refresh through their writers and re-derive; `hand` paths such as `scripts/view.py` and `backend/vulture_baseline.txt` have source owners and never resolve to `--ours`. A hand-owned conflict and a line-class hand-line conflict stop the train naming the owner; only whole-derived or pinned-line-only conflicts resolve mechanically.
+
+`uv run python scripts/wave_materialize.py --base <frozen-sha> --pr N=<head> ... --preflight <merge_train queue JSON> --review-dir <reviews> --receipt <path>` builds a local source-only wave branch from the frozen base and PR heads, verifies the live base remotely, materializes codegen once and runs `rederive --commit` once in a temporary worktree, then writes a source-equivalence receipt mapping every reviewed head source blob to the wave-tip blob (byte-identical, line hand-lines exact, or declared delta metadata). Per-PR exact-SHA review JSON, `review_currency` exit 0, required PR CI, mergeability, owner holds and revamp criteria disposition `PASS` stay required; a missing or non-PASS disposition refuses. Codegen failure or offline **exit 2 NOT MEASURED** and writes no receipt; the materializer never pushes or merges and leaves normal merge, review and CI authority unchanged.
 
 ## Check a change
 

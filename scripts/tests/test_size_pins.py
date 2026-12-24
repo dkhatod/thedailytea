@@ -1,9 +1,8 @@
 """`size_pins.py`: the merged tree's size budgets and both `>= 50` name pins are mechanical.
 
-Every claim on the same fixture tree: a shrink lowers only its row; a raise refuses (exit 2) and
-writes nothing; a new `>= 50` file moves both pin hashes and removing it restores them; a
-synthetic train conflict on each budget path resolves mechanically, while one on a path kept out of
-DERIVED (`harness/harness.toml`, `docs/guide.md`) still stops the train.
+Every claim on one fixture tree: a shrink lowers only its row; a raise refuses (exit 2) and
+writes nothing; a new `>= 50` file moves both pins; budget-path conflicts resolve while hand docs
+(`harness/harness.toml`, `docs/guide.md`) stop the train.
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -126,9 +126,9 @@ def test_the_real_tree_is_green_and_a_write_is_byte_identical() -> None:
 def test_the_two_budget_paths_are_in_the_trains_derived_set_and_kept_out_stays_out() -> None:
     assert {BUDGETS, TEST_REL} <= rederive_docs.PATHS
     assert rederive_docs.PATHS == rederive.DOC_PINS
-    assert {BUDGETS, TEST_REL} <= land_train.DERIVED
-    assert "harness/harness.toml" not in land_train.DERIVED
-    assert "docs/guide.md" not in land_train.DERIVED
+    assert {BUDGETS, TEST_REL} <= derive_manifest.DERIVED_PATHS
+    assert "harness/harness.toml" not in derive_manifest.DERIVED_PATHS
+    assert "docs/guide.md" not in derive_manifest.DERIVED_PATHS
 
 
 def test_a_shrink_lowers_the_row_and_leaves_every_other_row_alone(

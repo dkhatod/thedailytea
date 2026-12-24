@@ -17,7 +17,7 @@ for _path in (str(SCRIPTS), str(REPO)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -54,7 +54,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/scripts_inventory.json",
     }
     assert owned == rederive_docs.PATHS
-    assert rederive_docs.PATHS <= land_train.DERIVED, "the train must resolve each owned path"
+    assert rederive_docs.PATHS <= derive_manifest.DERIVED_PATHS, "the train must resolve each owned path"
     assert rederive.DOC_PINS == rederive_docs.PATHS
 
 

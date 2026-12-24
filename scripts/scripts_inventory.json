@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 199,
+  "count": 201,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -821,23 +821,55 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 397,
+      "lines": 613,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/rederive.py"
+          "scripts/derived_conflict.py",
+          "scripts/land_train.py",
+          "scripts/merge_audit.py",
+          "scripts/rederive.py",
+          "scripts/wave_materialize.py"
         ],
         "tests": [
-          "scripts/tests/test_derive_manifest.py"
+          "scripts/tests/test_derive_manifest.py",
+          "scripts/tests/test_land_train_derived_docs.py",
+          "scripts/tests/test_rederive_docs.py",
+          "scripts/tests/test_size_pins.py"
         ],
-        "docs": [],
+        "docs": [
+          "CONTRIBUTING.md",
+          "docs/README.md",
+          "docs/agent-context/composition-landing.md",
+          "docs/tooling.md"
+        ],
         "ci": []
       },
       "selftest": [],
       "test": "scripts/tests/test_derive_manifest.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/rederive.py"
+        "via": "import from scripts/wave_materialize.py"
+      }
+    },
+    "derived_conflict": {
+      "role": null,
+      "owner": null,
+      "lines": 88,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_train.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_train.py"
       }
     },
     "e2e_observation_class": {
@@ -1148,7 +1180,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/verdict_answer.py"
+        "via": "import from scripts/check_examples.py"
       }
     },
     "explain_non_gates": {
@@ -1292,7 +1324,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/explain_targets.py"
+        "via": "import from scripts/reachable_graph.py"
       }
     },
     "explain_setup_prerequisites": {
@@ -2090,8 +2122,6 @@
         "tests": [
           "scripts/tests/test_land_check_sizes.py",
           "scripts/tests/test_land_train.py",
-          "scripts/tests/test_land_train_derived_docs.py",
-          "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_size_pins.py"
         ],
         "docs": [
@@ -2340,7 +2370,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/explain_targets.py"
+        "via": "import from scripts/reachable_graph.py"
       }
     },
     "measure": {
@@ -2421,7 +2451,7 @@
     "merge_audit": {
       "role": "gate",
       "owner": "landing",
-      "lines": 665,
+      "lines": 643,
       "callers": {
         "make": [],
         "scripts": [
@@ -3257,7 +3287,7 @@
     "rederive": {
       "role": "gate",
       "owner": "harness",
-      "lines": 170,
+      "lines": 168,
       "callers": {
         "make": [],
         "scripts": [
@@ -3275,6 +3305,7 @@
           "CONTRIBUTING.md",
           "docs/README.md",
           "docs/agent-context/composition-landing.md",
+          "docs/tooling.md",
           "scripts/CONTEXT.md"
         ],
         "ci": []
@@ -3283,7 +3314,7 @@
       "test": "scripts/tests/test_rederive.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/land_precheck.py"
+        "via": "import from scripts/derive_manifest.py"
       }
     },
     "rederive_docs": {
@@ -3308,7 +3339,7 @@
       "test": "scripts/tests/test_rederive_docs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/rederive.py"
+        "via": "import from scripts/derive_manifest.py"
       }
     },
     "refetch_predating": {
@@ -3364,7 +3395,6 @@
         "scripts": [
           "harness/scorecard/__init__.py",
           "scripts/derive_manifest.py",
-          "scripts/land_train.py",
           "scripts/rederive.py"
         ],
         "tests": [
@@ -3382,7 +3412,7 @@
       "test": "scripts/tests/test_report.py",
       "reached": {
         "state": "live",
-        "via": "argv from scripts/rederive.py"
+        "via": "argv from scripts/derive_manifest.py"
       }
     },
     "report_facts": {
@@ -3780,7 +3810,7 @@
     "size_pins": {
       "role": "library",
       "owner": "sizes",
-      "lines": 261,
+      "lines": 260,
       "callers": {
         "make": [],
         "scripts": [],
@@ -4322,7 +4352,6 @@
         ],
         "scripts": [
           "scripts/derive_manifest.py",
-          "scripts/land_train.py",
           "scripts/rederive.py",
           "scripts/tip_audit.py",
           "scripts/tip_signal.py"
@@ -4806,6 +4835,8 @@
           "scripts/tests/test_view.py"
         ],
         "docs": [
+          "CONTRIBUTING.md",
+          "docs/tooling.md",
           "scripts/CONTEXT.md"
         ],
         "ci": []
@@ -4893,6 +4924,31 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/sabotage.py"
+      }
+    },
+    "wave_materialize": {
+      "role": null,
+      "owner": null,
+      "lines": 693,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_wave_materialize.py"
+        ],
+        "docs": [
+          "CONTRIBUTING.md",
+          "docs/README.md",
+          "docs/agent-context/composition-landing.md",
+          "docs/tooling.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_wave_materialize.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_wave_materialize.py"
       }
     },
     "worktree_provision": {

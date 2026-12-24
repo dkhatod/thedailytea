@@ -1,8 +1,8 @@
-"""The train absorbs the generated docs: a conflict on each resolves, a non-derived doc stops.
+"""The train absorbs manifest tree classes and pinned line conflicts; hand paths and unknown stop.
 
-Synthetic repo: every path `rederive_docs.PATHS` owns conflicts when two lanes edit it, resolves
-with `--ours` and the re-derive seam rewrites it; a conflict on a hand-written doc still stops
-the train naming the lane and the file.
+Synthetic repo: tree-class conflicts resolve mechanically and the re-derive seam rewrites them; a
+line-class conflict whose block is only pinned lines resolves while merged hand content stays; a
+hand-owned path (scripts/view.py) or hand line conflict stops naming lane, path and owner.
 """
 
 from __future__ import annotations
@@ -18,18 +18,30 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_land_train as lt  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TRUNK = lt.TRUNK
+TREE_PATHS = sorted(
+    path for path in rederive_docs.PATHS
+    if derive_manifest.ownership_class(path) == derive_manifest.TREE
+)
+LINE_FILE = "scripts/tests/test_check_sizes_write_tree.py"
+LINE_BASE = (
+    "def test_floor():\n"
+    "    assert True\n\n"
+    'PINNED_ROWS_50 = "' + "a" * 64 + '"\n'
+    'PINNED_WRITTEN_50 = "' + "b" * 64 + '"\n'
+)
 DOCS = {
     "docs/concepts.md": "# Concepts\n\nfloor ledger\n",
     "scripts/concepts.json": "{}\n",
     "scripts/size_budgets.json": "{}\n",
-    "scripts/tests/test_check_sizes_write_tree.py": "def test_x():\n    pass\n",
+    LINE_FILE: LINE_BASE,
     "scripts/scripts_inventory.json": "{}\n",
     "docs/ARCHITECTURE.md": "# Architecture\n\nfloor architecture\n",
+    "scripts/view.py": '"""hand source view.\n"""\n\nVALUE = 1\n',
 }
 
 
@@ -61,8 +73,8 @@ def _doc_repo(tmp_path: Path) -> Path:
     return root
 
 
-@pytest.mark.parametrize("rel", sorted(rederive_docs.PATHS))
-def test_a_conflict_on_each_generated_doc_resolves_and_rederives(
+@pytest.mark.parametrize("rel", TREE_PATHS)
+def test_a_conflict_on_each_tree_path_resolves_and_rederives(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], rel: str
 ) -> None:
     root = _doc_repo(tmp_path)
@@ -80,10 +92,65 @@ def test_a_conflict_on_each_generated_doc_resolves_and_rederives(
     assert lt._remote(root) == lt._git(tree, "rev-parse", "HEAD").strip()
 
 
-@pytest.mark.parametrize("rel", sorted(rederive_docs.PATHS))
-def test_each_generated_doc_is_in_the_trains_derived_set(rel: str) -> None:
-    assert rel in land_train.DERIVED
-    assert rel not in land_train.TRAIN_OWNED
+@pytest.mark.parametrize("rel", TREE_PATHS)
+def test_each_tree_path_is_in_the_manifest_derived_set(rel: str) -> None:
+    assert rel in derive_manifest.DERIVED_PATHS
+    assert rel not in lt.land_train.TRAIN_OWNED
+
+
+def test_line_class_pinned_conflict_resolves_and_keeps_merged_hand_content(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _doc_repo(tmp_path)
+    lane_a = LINE_BASE.replace("a" * 64, "c" * 64) + "\n\ndef test_lane_a():\n    assert 1\n"
+    lane_b = LINE_BASE.replace("a" * 64, "d" * 64)
+    lt._lane(root, "lane/a", {LINE_FILE: lane_a})
+    lt._lane(root, "lane/b", {LINE_FILE: lane_b})
+    lt._verdict(root, "lane/a")
+    lt._verdict(root, "lane/b")
+    rec = DocRecorder(LINE_FILE)
+    assert lt._train(root, ["lane/a", "lane/b"], rec, tmp_path) == 0
+    tree = rec.tree
+    assert tree is not None
+    assert rec.rederive_calls == 2
+    assert "lane" in capsys.readouterr().out.lower()
+
+
+def test_line_class_hand_conflict_stops_naming_lane_and_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _doc_repo(tmp_path)
+    floor = lt._floor(root)
+    lane_a = LINE_BASE.replace("    assert True\n", "    assert lane_a\n")
+    lane_b = LINE_BASE.replace("    assert True\n", "    assert lane_b\n")
+    lt._lane(root, "lane/a", {LINE_FILE: lane_a})
+    lt._lane(root, "lane/b", {LINE_FILE: lane_b})
+    lt._verdict(root, "lane/a")
+    lt._verdict(root, "lane/b")
+    rec = DocRecorder(LINE_FILE)
+    assert lt._train(root, ["lane/a", "lane/b"], rec, tmp_path) == 1
+    out = capsys.readouterr().out
+    assert LINE_FILE in out and "line hand content" in out and "STOP" in out
+    assert lt._remote(root) == floor
+
+
+def test_hand_owned_view_conflict_never_resolves_to_ours(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _doc_repo(tmp_path)
+    floor = lt._floor(root)
+    base_view = DOCS["scripts/view.py"]
+    lt._lane(root, "lane/a", {"scripts/view.py": base_view.replace("VALUE = 1", "VALUE = 2")})
+    lt._lane(root, "lane/b", {"scripts/view.py": base_view.replace("VALUE = 1", "VALUE = 3")})
+    lt._verdict(root, "lane/a")
+    lt._verdict(root, "lane/b")
+    rec = DocRecorder("scripts/view.py")
+    assert lt._train(root, ["lane/a", "lane/b"], rec, tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "scripts/view.py" in out and "hand-owned" in out and "source/scripts" in out
+    assert lt._remote(root) == floor
+    tree = rec.tree
+    assert tree is None
 
 
 def test_a_conflict_on_a_non_derived_doc_still_stops_naming_lane_and_file(

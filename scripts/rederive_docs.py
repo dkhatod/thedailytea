@@ -8,8 +8,8 @@ second `--check` catches a writer that cannot satisfy its own check; any other e
 raise before anything else rewrites a file. `adr_index`, `concepts` and `scripts_inventory`
 rewrite their own tracked outputs.
 
-`PATHS` is the files these writers own (budgets, their pin test), `rederive.DOC_PINS`:
-`land_train.DERIVED` merges it so a train resolves a conflict on one to `--ours` and re-derives.
+`PATHS` is the files these writers touch (budgets, their pin test); `scripts/derive_manifest.py`
+owns their classes, writers and conflict rules for the train and wave materializer.
 """
 
 from __future__ import annotations
