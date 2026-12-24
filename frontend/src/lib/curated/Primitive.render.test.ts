@@ -274,6 +274,43 @@ describe("a kept passage on the printed sheet", () => {
     expect(body.replace(/<[^>]+>/g, '')).toContain('The harbour board meton Tuesday.');
   });
 
+  it("draws a row's stated duration as a right-hand tail on its last line", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "rows",
+          role: "row",
+          lines: [
+            { text: "House featuring John Cale", width_px: 140, tail: "3:15", tail_w_px: 30 },
+            { text: "Wall of Sound", width_px: 90 },
+          ],
+        },
+        palette,
+      },
+    }).body;
+    expect(body).toContain("curated-line--tail");
+    expect(body).toContain(">3:15<");
+    expect(body).toContain("House featuring John Cale");
+    expect(body).toContain("Wall of Sound");
+  });
+
+  it("prints no tail element for a row without a stated duration", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "rows",
+          role: "row",
+          lines: [{ text: "Wall of Sound", width_px: 90 }],
+        },
+        palette,
+      },
+    }).body;
+    expect(body).not.toContain("curated-line--tail");
+    expect(body).not.toContain("curated-row-tail");
+  });
+
   it("marks a list row in place", () => {
     const body = render(PrimitiveView, {
       props: {

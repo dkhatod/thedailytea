@@ -283,7 +283,7 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
     from app.schemas.page_plans import ReaderEditionPlanResponse, ReaderPage, ReaderPagePlan
 
     minimal = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": "e",
         "frame_id": "a4",
         "palette": load_lead()["palette"],
@@ -294,7 +294,7 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
     envelope = {
         "edition_id": "e",
         "frame_id": "a4",
-        "schema_version": "14",
+        "schema_version": "15",
         "page_plan": projected,
     }
     model = ReaderEditionPlanResponse.model_validate(envelope)
@@ -312,7 +312,7 @@ def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
     edition_id = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
     frame = 'a"b\\c\né'
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "frame_id": "a4",
         "pages": [{"n": 1, "role": "body", "primitives": []}],
         "weird": 'quote"\n\\é',
@@ -323,19 +323,19 @@ def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
             {
                 "edition_id": edition_id,
                 "frame_id": frame,
-                "schema_version": "14",
+                "schema_version": "15",
                 "page_plan": plan,
             }
         )
     )
-    numeric = {**plan, "schema_version": 14}
+    numeric = {**plan, "schema_version": 15}
     assert reader_plan.plan_envelope_bytes(
         edition_id, frame, reader_plan.json_bytes(numeric)
     ) == reader_plan.json_bytes(
         {
             "edition_id": edition_id,
             "frame_id": frame,
-            "schema_version": "14",
+            "schema_version": "15",
             "page_plan": numeric,
         }
     )
@@ -391,7 +391,7 @@ def test_canonical_envelope_splice_reads_schema_version_without_parsing_the_plan
         "palette": {"ink": "#000"},
         "print_palette": None,
         "reading_order": None,
-        "schema_version": "14",
+        "schema_version": "15",
     }
     page_plan = reader_plan.json_bytes(plan)
     original = reader_plan.json.loads
@@ -407,7 +407,7 @@ def test_canonical_envelope_splice_reads_schema_version_without_parsing_the_plan
         {
             "edition_id": edition_id,
             "frame_id": frame,
-            "schema_version": "14",
+            "schema_version": "15",
             "page_plan": plan,
         }
     )

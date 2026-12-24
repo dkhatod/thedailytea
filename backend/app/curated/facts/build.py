@@ -237,6 +237,7 @@ def build_facts(
         generic=adapter is None,
         body=body,
         entries=draft.entries,
+        rows=draft.rows,
         relations=draft.relations,
         breaks=list(breaks),
         story=story_of(version.payload),

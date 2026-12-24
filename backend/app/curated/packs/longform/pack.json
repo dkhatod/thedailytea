@@ -1,7 +1,7 @@
 {
   "id": "longform",
   "version": "1.0.0",
-  "schema_version": "14",
+  "schema_version": "15",
   "kind": "desk",
   "owner": "Edition/Compiler",
   "description": "Longform prints articles of twenty minutes or more on a feature desk.",
@@ -14,7 +14,7 @@
     "desk:longform"
   ],
   "requires": [
-    "style:magazine@14"
+    "style:magazine@15"
   ],
   "assets": [],
   "fonts": [],

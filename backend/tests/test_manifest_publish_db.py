@@ -293,7 +293,7 @@ async def test_manifest_and_plan_survive_jsonb_roundtrip(
     paper_id = await seed_paper(session, user_id=user)
     edition_id = uuid.uuid4()
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": str(edition_id),
         "frame_id": "a4",
         "page_count": 1,
@@ -314,8 +314,8 @@ async def test_manifest_and_plan_survive_jsonb_roundtrip(
         style_snapshot={"camelKey": 1, "snake_key": "two"},
         source_snapshot={"items": ["one"]},
         composition_version="curated/14",
-        plan_schema_version=14,
-        renderer_version="page-plan/14",
+        plan_schema_version=15,
+        renderer_version="page-plan/15",
         page_plans={"a4": plan},
         wire_artifacts=[{"frame_id": "a4", "page_n": 0, "gzip": b"g", "etag": '"e"'}],
         fonts=font_records(__import__("app.curated.styles", fromlist=["load_style"]).load_style()),

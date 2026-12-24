@@ -113,7 +113,7 @@ def _inputs(tmp_path: Path) -> dict[str, Any]:
     item_id = uuid.UUID("44444444-4444-4444-4444-444444444444")
     source_id = uuid.UUID("55555555-5555-5555-5555-555555555555")
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": str(edition_id),
         "frame_id": "a4",
         "page_count": 1,

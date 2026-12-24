@@ -27,7 +27,7 @@ async def test_an_owned_edition_with_an_old_composition_version_stays_readable(
     paper = await seed_profile(session, user_id=user)
     edition_id = uuid.uuid4()
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": str(edition_id),
         "frame_id": "a4",
         "pages": [],
@@ -38,7 +38,7 @@ async def test_an_owned_edition_with_an_old_composition_version_stays_readable(
             " trigger, style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count)"
             " VALUES (:e, :p, :u, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, :v, 14, 'page-plan/14', CAST(:m AS jsonb), 1)"
+            " '{}'::jsonb, :v, 15, 'page-plan/15', CAST(:m AS jsonb), 1)"
         ),
         {
             "e": edition_id,
@@ -53,8 +53,8 @@ async def test_an_owned_edition_with_an_old_composition_version_stays_readable(
                 local_date=NOW.date(),
                 composed_at=NOW,
                 composition_version=version,
-                plan_schema_version=14,
-                renderer_version="page-plan/14",
+                plan_schema_version=15,
+                renderer_version="page-plan/15",
                 page_plans={"a4": plan},
             ),
         },
