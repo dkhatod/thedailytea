@@ -74,8 +74,7 @@ def test_local_telemetry_env_name_sets_the_master_switch(
 @pytest.mark.parametrize(
     ("name", "token", "expected"),
     [
-        (name, token, expected)
-        for name in ("TDT_LOCAL_TELEMETRY", "TDT_TELEMETRY")
+        ("TDT_LOCAL_TELEMETRY", token, expected)
         for expected, tokens in (
             (True, ("true", "True", "TRUE", "1", "on", "ON", "yes", "t", "y")),
             (False, ("false", "False", "FALSE", "0", "off", "OFF", "no", "f", "n")),
@@ -90,9 +89,16 @@ def test_local_telemetry_switch_accepts_the_shared_truth_table(
     monkeypatch.setenv("SECRETS_KEY", VALID_KEY)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("TDT_LOCAL_TELEMETRY", raising=False)
-    monkeypatch.delenv("TDT_TELEMETRY", raising=False)
     monkeypatch.setenv(name, token)
     assert Settings(_env_file=None).telemetry is expected
+
+
+def test_retired_telemetry_env_name_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", LOCAL_URL)
+    monkeypatch.setenv("SECRETS_KEY", VALID_KEY)
+    monkeypatch.setenv("TDT_TELEMETRY", "false")
+    with pytest.raises(ValidationError, match="unknown environment variable"):
+        Settings(_env_file=None)
 
 
 def _web_telemetry_source() -> str:
