@@ -4,7 +4,7 @@
 
 	/**
 	 * A directional turn in flight: the spread leaving and the spread arriving,
-	 * each drawn at its own camera. (docs/reader-rebuild-design.md (Camera and
+	 * each drawn at its own camera. (docs/reader.md (Camera and
 	 * movement)).
 	 */
 	export interface Slide {

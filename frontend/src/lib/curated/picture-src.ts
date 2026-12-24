@@ -7,11 +7,11 @@
  * pictures are proxied.
  */
 import type { PictureMode } from './picture-mode';
-import type { Primitive } from './page-plan';
+import type { ReaderPrimitive } from './page-plan';
 
 const RETINA = 2;
 
-export function pictureSrc(primitive: Primitive, mode: PictureMode = 'proxy'): string | null {
+export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
 	const raw = primitive.src ?? null;
 	if (!raw) return null;
 	// A surface with no reader session (the review station) draws the url as it stands: a proxy
@@ -38,7 +38,7 @@ export function pictureSrc(primitive: Primitive, mode: PictureMode = 'proxy'): s
  * station keeps `raw` mode, where the reference is drawn as it stands — a diagnostic, not a reader
  * path.
  */
-export function cutoutSrc(primitive: Primitive, mode: PictureMode = 'proxy'): string | null {
+export function cutoutSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
 	const raw = primitive.clip?.cutout_src ?? null;
 	if (!raw) return null;
 	if (mode === 'raw') return raw;

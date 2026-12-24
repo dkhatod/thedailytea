@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cutoutSrc, pictureSrc } from './picture-src';
 import { drawingStyle } from './drawing';
-import type { Primitive } from './page-plan';
+import type { ReaderPrimitive } from './page-plan';
 
 const DIGEST = 'c'.repeat(64);
 
-function plate(overrides: Partial<Primitive> = {}): Primitive {
+function plate(overrides: Partial<ReaderPrimitive> = {}): ReaderPrimitive {
 	return {
 		type: 'picture',
 		x_px: 74,
@@ -17,7 +17,7 @@ function plate(overrides: Partial<Primitive> = {}): Primitive {
 		src: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195516.jpg',
 		clip: { cutout_src: `/cutouts/${DIGEST}.webp`, cutout_model: 'isnet-anime', holds_px: 460 },
 		...overrides
-	} as Primitive;
+	} as ReaderPrimitive;
 }
 
 describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)", () => {
@@ -36,13 +36,13 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 	it('an absolute cut-out is not proxied: a third host learns nothing about the reader', () => {
 		const absolute = plate({
 			clip: { cutout_src: 'https://example.test/cut.png', cutout_model: 'x', holds_px: 900 }
-		} as Partial<Primitive>);
+		} as Partial<ReaderPrimitive>);
 		expect(cutoutSrc(absolute)).toBeNull();
 		expect(cutoutSrc(absolute, 'raw')).toBe('https://example.test/cut.png');
 	});
 
 	it("a cut-out no item owns is not drawn: the picture prints uncut", () => {
-		const ownerless = plate({ picture_item_id: null, item_id: null } as Partial<Primitive>);
+		const ownerless = plate({ picture_item_id: null, item_id: null } as Partial<ReaderPrimitive>);
 		expect(cutoutSrc(ownerless)).toBeNull();
 	});
 
@@ -54,7 +54,7 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 	});
 
 	it('a picture with no clip has no cut-out, and a picture keeps its own src route', () => {
-		expect(cutoutSrc(plate({ clip: null } as Partial<Primitive>))).toBeNull();
+		expect(cutoutSrc(plate({ clip: null } as Partial<ReaderPrimitive>))).toBeNull();
 		expect(pictureSrc(plate())).toMatch(/^\/api\/pictures\//);
 	});
 });

@@ -1,4 +1,4 @@
-"""Preview wire rows, desk fills and legacy-placement constants."""
+"""Preview wire rows and desk fills."""
 
 from __future__ import annotations
 
@@ -14,16 +14,6 @@ from app.curated.contracts.style import Style
 from app.schemas.editions import EditionItemEntry
 from app.services.composed import Composed
 from app.services.editions import DEFAULT_QUIET
-
-# why: legacy placement fields a curated row does not carry; detail drops them · docs/data-model.md
-LEGACY_ROW_FIELDS = {
-    "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
-    "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
-    "display", "facets",
-}  # fmt: skip
-
-# why: item_entry reads every placement field; curated rows state them null · docs/data-model.md
-_NO_PLACEMENT: dict[str, object] = dict.fromkeys(LEGACY_ROW_FIELDS | {"payload"}, None)
 
 
 def desks_filled(
@@ -105,7 +95,6 @@ async def entries(
         out.append(
             item_entry(
                 {
-                    **_NO_PLACEMENT,
                     **row,
                     **cast("Mapping[str, Any]", source),
                     "frozen_sources": composed.frozen_sources,

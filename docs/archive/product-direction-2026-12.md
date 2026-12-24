@@ -24,7 +24,7 @@ Home opens the paper. Paper Settings opens its collection. Accept a link, show w
 
 Distinguish three decisions: what to follow, where to file it, and where a particular story belongs. A film critic's essay about lettering can belong in Design while the critic stays in Watching. Show the evidence for that decision and let the reader change the next one. Related coverage can share a treatment. The reader should still be able to identify the individual works.
 
-**Essential means print every qualifying new piece.** This is a [design goal, not a current guarantee](../product-architecture.md#implementation-boundaries). Make room; vary the treatment rather than silently dropping work or promising every piece the lead. Explain the likely volume before a reader commits to a prolific source. Distinguish a failed source check from a source that published nothing.
+**Essential means print every qualifying new piece.** This is a [design goal, not a current guarantee](product-architecture-2026-12.md#implementation-boundaries). Make room; vary the treatment rather than silently dropping work or promising every piece the lead. Explain the likely volume before a reader commits to a prolific source. Distinguish a failed source check from a source that published nothing.
 
 Keep unfamiliar recommendations in a separate, clearly identified section. Say why each suggestion belongs, identify the outside source and let the reader decide whether to follow it. Discovery must not quietly change the collection or displace the reader's morning routine.
 
@@ -64,7 +64,7 @@ A reader finds a photograph they can keep on the web, clips a detail, writes bes
 
 Automate maintenance and leave curation to the reader. Atlas might show that six saved images share a subject and let the reader explore why. It should not create a shelf or retrain tomorrow’s editor by implication. Let someone ask for a forgotten quotation or enjoy an occasional photograph from their own collection without a streak, a score or an obligation to respond.
 
-Later, a reader might give an editor a standing brief, publish a private paper automatically or share one carefully chosen board with friends. Delegating a task is a choice, not the price of getting a good newspaper. See [reader memory and delegation](../product-architecture.md#reader-memory-and-delegation).
+Later, a reader might give an editor a standing brief, publish a private paper automatically or share one carefully chosen board with friends. Delegating a task is a choice, not the price of getting a good newspaper. See [reader memory and delegation](product-architecture-2026-12.md#reader-memory-and-delegation).
 
 ## What remains open
 

@@ -31,6 +31,14 @@ Floors are style data (`PictureFloors`). A page reads the rung with content pixe
 
 `of(picture).capacity.baked_text` states detected lettering boxes (PP-OCRv4 detector in `core/models/`; boxes, not OCR text); `quiet_region` states luma and worst-case WCAG contrast ratios; `BodyPicture.credit_label` is a closed set of source-stated medium words (a stated photograph uses `credit_label in ("photo", "photograph")`, not pixel inference); `ItemFacts.native_title` and `ItemFacts.studio` come from source payloads (AniList main studio, never a byline creator). Cut-out delivery is item-scoped and server-verified.
 
+## Source photographs and generated paper art
+
+`contracts/picture_provenance.py::picture_class` separates a source photograph (`http/https` address), trusted generated paper art (exactly `data:image/svg+xml;charset=utf-8,`) and other primitives. Generated paper art is ground furniture: `generated_art_problem` enforces role `ground`, no `item_id`/`picture_item_id`/`open_item_id`, non-empty `alt`, and no photographic clip or filter; `contracts/page_plan.py::Primitive` validates it, and arbitrary `data:` addresses are refused. `proves_source`/`owner_pictures` prove a source picture's exact address against its owner facts; they are reviewed helpers not yet wired into a composer check.
+
+## Clips and the reel tally
+
+A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}`; a mask or cut-out that exists but cannot hold the requested width states `clip.mask_too_small {holds_px, need_px, clip}`. The reel tally (`scripts/edition_reel/pictures.mjs`, `scripts/tests/test_picture_tally.py`) reports sources, masks and generated art separately (required, printed, broken) and counts stated masks as required; generated art is outside the remote-photo total. The browser still does not emit a drawing diagnostic for a failed CSS mask image load (see [reader](reader.md)).
+
 ## Serving measured pictures
 
 A measured picture serves its first view with the origin down: `_remember_facts` keeps the original bytes it already read in the disposable `DERIVED_PICTURE_DIR/picture-bytes` store (`PictureBytesStore`, keyed by address sha256 with a sha256 sidecar, capped by `PICTURE_BYTES_MAX_BYTES`, default 512 MB, oldest-first eviction). `served` reads, verifies and resizes stored bytes off the event loop before it asks the source host, and stores bytes it fetches on a cold miss; the item scope check still runs first, and a measurement disk failure only costs a refetch. The digest proves the on-disk file, not upstream freshness.

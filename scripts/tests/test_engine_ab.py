@@ -324,7 +324,7 @@ def test_the_control_engine_composes_without_reading_the_shared_cache(
 def test_pin_reaches_the_composer_as_a_one_step_ladder() -> None:
     """The pin is a copy with one step, never an edit of the style the caller handed in.
 
-    `Style` is frozen but its lists are not (`styles/__init__.py:117`): a pin written as
+    `Style` is frozen but its lists are not (`styles/__init__.py:47`): a pin written as
     `style.fit.scale_steps[:] = [step]` would repin every composition after it in the process,
     silently, and the day's second engine would be measured against the first engine's pin.
     """

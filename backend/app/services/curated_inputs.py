@@ -32,7 +32,7 @@ from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
 from app.repositories.profile_desks import DeskChoice
 from app.services.artifact_manifest import font_records
 from app.services.curated_facts import _left_out, _stored, facts_with_memo
-from app.services.curated_record import frozen_style
+from app.services.curated_frozen import frozen_style
 from app.services.edition_header import edition_header
 from app.services.paper_desks import topic_from_feed
 from app.services.picture_facts_resolve import with_stored_facts

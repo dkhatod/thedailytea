@@ -3,16 +3,17 @@
 A stored plan is the whole artifact: the ledger, findings, the critic's score,
 provenance and each page's fit records are read by the judge/critic and review
 station (`app.curated.critic`, `app.curated.probes.review`) off the stored row. The
-reader draws a much smaller document: only the fields `frontend/src/lib/curated/
-page-plan.ts` declares and the reader's components read (ADR-0197). This module is
-the one owner of that projection, the per-page split and the canonical bytes:
+reader draws a much smaller document: the projected wire types `ReaderPagePlan`,
+`ReaderPage` and `ReaderPrimitive` in `frontend/src/lib/curated/page-plan.ts`
+(ADR-0197). This module is the one owner of that projection, the per-page split and
+the canonical bytes:
 
 - `reader_plan(stored)` keeps the reader's fields and drops every judge field; the
   field set is pinned to `page-plan.ts` by `backend/tests/test_reader_plan.py`.
 - `slice_plan(projected, n)` returns one page's slice (metadata + that page's
   reading-order refs), so the first sheet travels alone (~1-2 kB gzip).
 - `wire_artifacts(stored)` builds the canonical JSON, its gzip-9 bytes and a strong
-  ETag per slice. `edition_writer` stores them at publish (`edition_plan_wire`);
+  ETag per slice. `edition_publish` stores them at publish (`edition_plan_wire`);
   the API answers a cached read from the stored bytes and never compresses per
   request.
 
@@ -31,7 +32,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-#: Top-level fields the reader wire carries (pinned to `PagePlan` in page-plan.ts).
 READER_PLAN_FIELDS = (
     "schema_version",
     "edition_id",
@@ -82,7 +82,6 @@ DROPPED_PAGE_FIELDS = (
     "continued_on",
 )
 
-#: Primitive fields the reader's components and drawing helpers read (`Primitive`).
 READER_PRIMITIVE_FIELDS = (
     "type",
     "x_px",
@@ -134,8 +133,6 @@ READER_PRIMITIVE_FIELDS = (
     "stroke_tone",
 )
 
-#: Primitive fields the reader never reads: four declared on its type but unused,
-#: three contract fields its type never declared, and any removed legacy field.
 DROPPED_PRIMITIVE_FIELDS = (
     "block_index",
     "initial_w_px",

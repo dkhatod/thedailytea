@@ -18,8 +18,8 @@ from app.curated.flow.placement_errors import FlowError
 from app.curated.flow.section_types import Section, Sections
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import drawn_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+from tests.curated_picture_fixtures import drawn_picture
 
 #: The seven fixture editions, by the baseline's names, in a fixed order.
 KEYS = sorted(EDITIONS)

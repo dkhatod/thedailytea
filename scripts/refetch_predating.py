@@ -33,11 +33,12 @@ from types import SimpleNamespace
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-for beside in (ROOT / "backend", ROOT / "scripts"):
+for beside in (ROOT / "backend", ROOT / "scripts", ROOT / "scripts" / "edition_reel"):
     if str(beside) not in sys.path:
         sys.path.insert(0, str(beside))
 
 from curated_store import clocks as version_clocks  # noqa: E402  # pyrefly: ignore[missing-import]
+from day_input import DaySelectionError, select_day  # noqa: E402
 
 from app.curated.facts.adapters.anilist import media_id_of  # noqa: E402
 from app.curated.facts.predates import (  # noqa: E402
@@ -72,12 +73,11 @@ MAX_REQUESTS = 40
 
 def day_file(asked: str) -> Path:
     """The frozen day `asked` names, looked up in the corpus directories in order."""
-    for part in DAY_DIRS:
-        directory = CORPUS / part
-        for candidate in (directory / f"{asked}.json", directory / f"day-{asked}.json"):
-            if candidate.is_file():
-                return candidate
-    raise SystemExit(f"refetch: no day named {asked!r} under {', '.join(DAY_DIRS)}")
+    try:
+        found = select_day(asked, roots=tuple(CORPUS / part for part in DAY_DIRS))
+    except DaySelectionError as error:
+        raise SystemExit(f"refetch: {error}") from None
+    return found.corpus_root / f"{found.stem}.json"
 
 
 def stored_of(document: dict[str, Any], fetched_at: dict[str, datetime | None]) -> list[Stored]:

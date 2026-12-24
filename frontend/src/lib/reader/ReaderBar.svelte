@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The reader's only chrome (docs/reader-rebuild-design.md (Orientation and chrome)).
+	 * The reader's only chrome (docs/reader.md (Orientation and chrome)).
 	 *
 	 * Left answers *where am I* (paper name, page strip); right answers *how am
 	 * I viewing this* (modes │ scale │ settings). The gallery is the outermost

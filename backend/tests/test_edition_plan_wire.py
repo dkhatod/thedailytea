@@ -24,6 +24,7 @@ from app.services import reader_plan
 from app.services.composer_record import CURRENT_VERSION
 from app.services.edition_plans import page_plan as stored_plan
 from tests.compose_fixtures import seed_profile
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 from tests.test_edition_plan_api import NOW, auth, composed_edition
 
@@ -481,7 +482,7 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
             " style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-            " :version, 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
+            " :version, 13, 'page-plan/13', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
@@ -490,6 +491,16 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
             "now": NOW,
             "u": user,
             "version": CURRENT_VERSION,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile_id,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version=CURRENT_VERSION,
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+                page_plans={"a4": STORED_PLAN},
+            ),
         },
     )
     await EditionPagePlanRepo(session, user_id=user).add(

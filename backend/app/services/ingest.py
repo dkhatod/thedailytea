@@ -141,13 +141,13 @@ async def run_ingest(
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
-    `secrets_key` decrypts the source's secrets for the plugin (docs/adr/0014).
+    `secrets_key` decrypts the source's secrets for the plugin (docs/plugins.md).
     A source with secrets and no key, or a key that does not fit, fails as
     `auth_required` without calling the plugin.
 
     A plugin whose manifest declares an `[auth] provider` gets a fresh
     `access_token` for the source's `connection_id`, using the instance's app
-    from `provider_apps` (docs/adr/0118). A refused token gets one retry.
+    from `provider_apps` (docs/plugins.md). A refused token gets one retry.
 
     The ingest records a picture's size from its header and writes the version; it no longer
     decodes. The decode — the whole file, the subject, the cut-out — is the worker's background

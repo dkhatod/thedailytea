@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 197,
+  "count": 201,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -489,7 +489,7 @@
     "check_tenant_scope": {
       "role": "gate",
       "owner": "product",
-      "lines": 658,
+      "lines": 661,
       "callers": {
         "make": [],
         "scripts": [],
@@ -547,6 +547,52 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_comments.py"
+      }
+    },
+    "compose_ext": {
+      "role": "gate",
+      "owner": "composition",
+      "lines": 255,
+      "callers": {
+        "make": [
+          "compose-ext"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_compose_ext.py",
+      "reached": {
+        "state": "live",
+        "via": "make compose-ext"
+      }
+    },
+    "compose_ext_core": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 686,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/compose_ext.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/compose_ext.py"
       }
     },
     "concept_families": {
@@ -773,7 +819,8 @@
         "scripts": [],
         "tests": [
           "backend/tests/test_db_backup.py",
-          "backend/tests/test_db_backup_pg.py"
+          "backend/tests/test_db_backup_pg.py",
+          "backend/tests/test_manifest_publish_db.py"
         ],
         "docs": [
           "README.md",
@@ -785,7 +832,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from backend/tests/test_db_backup_pg.py"
+        "via": "import from backend/tests/test_manifest_publish_db.py"
       }
     },
     "defect_replay": {
@@ -1147,13 +1194,13 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_view.py"
+        "via": "import from scripts/verdict_answer.py"
       }
     },
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 552,
+      "lines": 569,
       "callers": {
         "make": [],
         "scripts": [
@@ -1173,7 +1220,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 267,
+      "lines": 281,
       "callers": {
         "make": [],
         "scripts": [
@@ -1213,7 +1260,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 27,
+      "lines": 44,
       "callers": {
         "make": [],
         "scripts": [
@@ -1297,7 +1344,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 66,
+      "lines": 67,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1317,7 +1364,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 43,
+      "lines": 49,
       "callers": {
         "make": [],
         "scripts": [
@@ -1411,6 +1458,7 @@
           "scripts/tests/test_explain.py",
           "scripts/tests/test_explain_provenance.py",
           "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_prepush.py",
           "scripts/tests/test_tool_inventory.py",
           "scripts/tests/test_view.py"
         ],
@@ -1647,7 +1695,9 @@
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_land_precheck.py",
+          "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
@@ -1846,7 +1896,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 682,
+      "lines": 679,
       "callers": {
         "make": [
           "land-check",
@@ -1860,6 +1910,7 @@
           "scripts/land_precheck.py",
           "scripts/land_rows.py",
           "scripts/land_train.py",
+          "scripts/prepush.py",
           "scripts/tests_cmd.py"
         ],
         "tests": [
@@ -1991,7 +2042,7 @@
     "land_precheck": {
       "role": "gate",
       "owner": "landing",
-      "lines": 389,
+      "lines": 394,
       "callers": {
         "make": [],
         "scripts": [
@@ -2017,7 +2068,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 670,
+      "lines": 691,
       "callers": {
         "make": [],
         "scripts": [
@@ -2762,7 +2813,7 @@
     "page_png": {
       "role": "probe",
       "owner": "composition",
-      "lines": 425,
+      "lines": 394,
       "callers": {
         "make": [],
         "scripts": [
@@ -2967,6 +3018,30 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_pr_stack.py"
+      }
+    },
+    "prepush": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 230,
+      "callers": {
+        "make": [
+          "prepush"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_prepush.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/prepush.py"
+      ],
+      "test": "scripts/tests/test_prepush.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_prepush.py"
       }
     },
     "pytest_counts": {
@@ -3471,6 +3546,7 @@
           "scripts/sabotage_catalogue_perf.py",
           "scripts/sabotage_selftest.py",
           "scripts/tip_audit.py",
+          "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
         "tests": [
@@ -3489,7 +3565,7 @@
       "test": "scripts/tests/test_sabotage.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_tip_audit.py"
+        "via": "import from scripts/tip_digest.py"
       }
     },
     "sabotage_catalogue": {
@@ -3806,7 +3882,8 @@
         ],
         "scripts": [
           "scripts/import_contracts.py",
-          "scripts/land_precheck.py"
+          "scripts/land_precheck.py",
+          "scripts/prepush.py"
         ],
         "tests": [
           "scripts/tests/test_import_contracts.py",
@@ -4148,10 +4225,11 @@
     "tests_reds": {
       "role": "library",
       "owner": "lake",
-      "lines": 45,
+      "lines": 73,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/land_rows.py",
           "scripts/tests_cmd.py"
         ],
         "tests": [
@@ -4181,6 +4259,7 @@
           "scripts/derive_manifest.py",
           "scripts/land_train.py",
           "scripts/rederive.py",
+          "scripts/tip_digest.py",
           "scripts/tip_signal.py",
           "scripts/tip_stamps.py",
           "scripts/view.py"
@@ -4196,6 +4275,7 @@
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",
           "scripts/tests/test_view.py",
+          "scripts/tests/test_wall_doc_metadata.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
@@ -4210,17 +4290,41 @@
         "via": "make tip-audit"
       }
     },
+    "tip_digest": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 171,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tip_inputs.py",
+          "scripts/tip_stamps.py"
+        ],
+        "tests": [
+          "scripts/tests/test_wall_doc_metadata.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_wall_doc_metadata.py"
+      }
+    },
     "tip_inputs": {
       "role": "library",
       "owner": "landing",
-      "lines": 295,
+      "lines": 294,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/tip_audit.py"
         ],
         "tests": [
-          "scripts/tests/test_tip_inputs.py"
+          "scripts/tests/test_tip_inputs.py",
+          "scripts/tests/test_wall_doc_metadata.py"
         ],
         "docs": [],
         "ci": []
@@ -4229,7 +4333,7 @@
       "test": "scripts/tests/test_tip_inputs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_tip_inputs.py"
+        "via": "import from scripts/tests/test_wall_doc_metadata.py"
       }
     },
     "tip_signal": {
@@ -4239,6 +4343,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
         "tests": [],
@@ -4249,13 +4354,13 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tip_stamps.py"
+        "via": "import from scripts/tip_digest.py"
       }
     },
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 693,
+      "lines": 690,
       "callers": {
         "make": [
           "verify-changed",
@@ -4272,6 +4377,7 @@
           "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_stamps.py",
+          "scripts/tests/test_wall_doc_metadata.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
@@ -4311,7 +4417,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 693,
+      "lines": 695,
       "callers": {
         "make": [
           "trial-report"
@@ -4577,13 +4683,13 @@
       "test": "scripts/tests/test_verdict_sources.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/verify_commit.py"
+        "via": "import from scripts/sabotage_catalogue.py"
       }
     },
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 643,
+      "lines": 645,
       "callers": {
         "make": [
           "verify-changed"
@@ -4596,7 +4702,9 @@
           "scripts/tests/test_base_refusal.py",
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"

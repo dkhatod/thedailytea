@@ -8,11 +8,15 @@ reports typed failure classes with safe ids only.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
+import json
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.services import reader_plan
 from app.services.artifact_contract import (
     FONT_CSS_ASSET_ID,
     ArtifactUnavailable,
@@ -264,6 +268,40 @@ def inclusion_row(row: Mapping[str, object]) -> dict[str, object]:
     }
 
 
+def verify_wire_plan_correspondence(
+    plan_map: Mapping[str, Mapping[str, object]],
+    wire_rows: Sequence[Mapping[str, object]],
+) -> list[Failure]:
+    failures: list[Failure] = []
+    for artifact in wire_rows:
+        frame = str(artifact.get("frame_id"))
+        raw_page = artifact.get("page_n")
+        if not isinstance(raw_page, int) or isinstance(raw_page, bool):
+            failures.append(Failure("part", "wire_invalid", frame=frame))
+            continue
+        page_n = raw_page
+        plan = plan_map.get(frame)
+        payload = artifact.get("gzip")
+        if plan is None or not isinstance(payload, (bytes, bytearray)):
+            failures.append(Failure("part", "wire_invalid", frame=frame, page_n=page_n))
+            continue
+        try:
+            decoded = json.loads(gzip.decompress(bytes(payload)))
+        except (OSError, EOFError, ValueError, TypeError, zlib.error):
+            failures.append(Failure("part", "wire_invalid", frame=frame, page_n=page_n))
+            continue
+        expected = reader_plan.slice_plan(
+            reader_plan.reader_plan(plan), None if page_n == 0 else page_n
+        )
+        if (
+            not isinstance(decoded, Mapping)
+            or expected is None
+            or reader_plan.json_bytes(decoded) != reader_plan.json_bytes(expected)
+        ):
+            failures.append(Failure("part", "wire_mismatch", frame=frame, page_n=page_n))
+    return failures
+
+
 def verify_publish_parts(
     manifest: Mapping[str, object],
     plan_map: Mapping[str, Mapping[str, object]],
@@ -304,6 +342,21 @@ def verify_publish_parts(
                 page_n=page_n if page_n >= 0 else None,
             )
         )
+    failures.extend(verify_wire_plan_correspondence(plan_map, wire_rows))
+    return failures
+
+
+def check_edition_binding(
+    manifest: Mapping[str, object], *, edition_id: object, paper_id: object
+) -> list[Failure]:
+    edition = manifest.get("edition")
+    if not isinstance(edition, Mapping):
+        return [Failure("manifest", "edition_invalid")]
+    failures: list[Failure] = []
+    if str(edition.get("id")) != str(edition_id):
+        failures.append(Failure("manifest", "edition_mismatch"))
+    if str(edition.get("paper_id")) != str(paper_id):
+        failures.append(Failure("manifest", "paper_mismatch"))
     return failures
 
 
