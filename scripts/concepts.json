@@ -38,16 +38,6 @@
    "lines": 82
   },
   {
-   "name": "work_tick",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "work_tick",
-   "area": "backend",
-   "purpose": "One worker pass: reap stale jobs, schedule due papers, then serve each due user at most once in fair bounded concurrent batches, each job on its own session.",
-   "consumers": 16,
-   "lines": 99
-  },
-  {
    "name": "load_settings",
    "kind": "function",
    "path": "backend/app/config.py",
@@ -56,6 +46,16 @@
    "purpose": "Build settings from the environment.",
    "consumers": 15,
    "lines": 12
+  },
+  {
+   "name": "work_tick",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "work_tick",
+   "area": "backend",
+   "purpose": "One worker pass: reap stale jobs, schedule due papers, then serve each due user at most once in fair bounded concurrent batches, each job on its own session.",
+   "consumers": 15,
+   "lines": 99
   },
   {
    "name": "PerformanceRecorder",
