@@ -28,6 +28,8 @@ def predicted_label(path: str) -> str:
         return " (line-owned: pinned lines only)"
     if owner.ownership_class == derive_manifest.CODEGEN:
         return " (codegen: wave materializer)"
+    if owner.ownership_class == derive_manifest.SECTION:
+        return f" (generated section: owner {owner.owner})"
     if owner.ownership_class == derive_manifest.HAND_CLASS:
         return f" (hand-owned: {owner.owner})"
     return " (NOT derived)"
@@ -58,6 +60,8 @@ def conflict_disposition(tree: Path, path: str) -> tuple[str, str]:
         return "stop", f"line hand content (owner {owner.owner})"
     if owner.ownership_class == derive_manifest.CODEGEN:
         return "stop", f"codegen (owner {owner.owner}; materialize through wave_materialize)"
+    if owner.ownership_class == derive_manifest.SECTION:
+        return "stop", f"section (owner {owner.owner}; regenerate with {owner.refresh})"
     if owner.ownership_class == derive_manifest.HAND_CLASS:
         return "stop", f"hand-owned (owner {owner.owner})"
     return "stop", "NOT derived"

@@ -33,9 +33,12 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "size pins",
         "concepts",
         "scripts inventory",
+        "style rows",
+        "face css",
         "script count",
         "reachable",
         "openapi codegen",
+        "schema doc",
         "report page",
         "wall stamps",
     ]
@@ -48,6 +51,8 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "scripts/scripts_inventory.json",
         "scripts/tests/test_script_cli_imports.py",
         "scripts/reachable_pins.json",
+        "frontend/src/lib/settingsV5/generated/styleRows.ts",
+        "frontend/src/lib/curated/curated-fonts.css",
         "openapi.json",
         "frontend/src/lib/api/generated/client.ts",
         "harness/report/report.md",
@@ -60,7 +65,14 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     names = [row.name for row in rows]
     assert names.index("openapi codegen") < names.index("wall stamps")
     classes = {row.path: row.ownership_class for row in derive_manifest.OWNERSHIP}
-    assert set(classes.values()) == {"tree", "line", "codegen", "commit", "hand"}
+    assert set(classes.values()) == {"tree", "line", "codegen", "commit", "section", "hand"}
+    assert classes[derive_manifest.STYLE_ROWS] == "tree"
+    assert classes[derive_manifest.CURATED_FONTS] == "tree"
+    assert classes[derive_manifest.SCHEMA_DOC] == "section"
+    assert derive_manifest.SCHEMA_DOC not in derive_manifest.DERIVED_PATHS
+    assert {derive_manifest.SCHEMA_DOC} == derive_manifest.SECTION_PATHS
+    assert derive_manifest.owner_for("scripts/export_style_rows.py") is None
+    assert derive_manifest.ownership_class("frontend/src/lib/settingsV5/generated/new.ts") is None
     assert (
         classes["openapi.json"] == classes["frontend/src/lib/api/generated/client.ts"] == "codegen"
     )
@@ -94,6 +106,57 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     )
 
 
+def test_schema_section_keeps_hand_prose_and_owns_generated_block() -> None:
+    begin, end = derive_manifest.SCHEMA_BEGIN, derive_manifest.SCHEMA_END
+    schema = derive_manifest.owner_for(derive_manifest.SCHEMA_DOC)
+    assert schema is not None and schema.markers == (begin, end)
+    assert schema.pr_may_edit is True and schema.writer == "scripts/gen_schema_doc.py"
+    before = f"# Schema\n\n{begin}\nold ddl\n{end}\n\nhand tail\n"
+    after = f"# Schema\n\n{begin}\nnew ddl\n{end}\n\nhand tail\n"
+    assert derive_manifest.section_hand_text(derive_manifest.SCHEMA_DOC, before) == (
+        "# Schema\n\n\n\nhand tail\n"
+    )
+    assert (
+        derive_manifest.section_generated_changed(derive_manifest.SCHEMA_DOC, before, after) is True
+    )
+    assert (
+        derive_manifest.section_generated_changed(
+            derive_manifest.SCHEMA_DOC, after, after + "\nmore hand\n"
+        )
+        is False
+    )
+    assert derive_manifest.section_hand_text(derive_manifest.SCHEMA_DOC, "no markers") is None
+
+
+def test_documented_generated_paths_are_owned() -> None:
+    documented = derive_manifest.documented_generated_paths(REPO)
+    assert {
+        "docs/concepts.md",
+        "docs/schema.md",
+        derive_manifest.STYLE_ROWS,
+        derive_manifest.CURATED_FONTS,
+    } <= documented
+    assert "docs/tooling.md" not in documented
+    for path in documented:
+        row = derive_manifest.owner_for(path)
+        assert row is not None and row.ownership_class != derive_manifest.HAND_CLASS, path
+    assert derive_manifest.manifest_problems(REPO) == []
+
+
+def test_section_conflict_stops_and_unlisted_generated_path_stops(tmp_path: Path) -> None:
+    import derived_conflict
+
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "schema.md").write_text(
+        f"{derive_manifest.SCHEMA_BEGIN}\nold\n{derive_manifest.SCHEMA_END}\n",
+        encoding="utf-8",
+    )
+    assert derived_conflict.conflict_disposition(tmp_path, derive_manifest.SCHEMA_DOC)[0] == "stop"
+    assert "section" in derived_conflict.predicted_label(derive_manifest.SCHEMA_DOC)
+    unlisted = "frontend/src/lib/settingsV5/generated/newRows.ts"
+    assert derived_conflict.conflict_disposition(tmp_path, unlisted) == ("stop", "NOT derived")
+
+
 def test_the_drifted_derived_lists_are_gone() -> None:
     assert not hasattr(land_train, "DERIVED")
     assert not hasattr(merge_audit, "DERIVED")
@@ -109,7 +172,15 @@ def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
     stamps = data["artifacts"][-1]
     assert stamps["name"] == "wall stamps"
     assert {wall["name"] for wall in stamps["walls"]} == {wall.name for wall in tip_audit.WALLS}
-    assert data["ownership"]["classes"] == ["tree", "line", "codegen", "commit", "hand"]
+    assert data["ownership"]["classes"] == [
+        "tree",
+        "line",
+        "codegen",
+        "commit",
+        "section",
+        "hand",
+    ]
+    assert data["ownership"]["section_paths"] == [derive_manifest.SCHEMA_DOC]
     assert "scripts/view.py" in data["ownership"]["hand_paths"]
     assert rederive.main(["--ownership"]) == 0
     ownership = json.loads(capsys.readouterr().out)
@@ -124,6 +195,7 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
 ) -> None:
     order: list[str] = []
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
     for name in (
         "_docs_check",
         "_script_count_check",
@@ -191,6 +263,7 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _git_repo(tmp_path)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
     monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
     monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
 
@@ -232,6 +305,7 @@ def test_commit_refuses_non_derived_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _git_repo(tmp_path)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
     (root / "README.md").write_text("lane edit\n", encoding="utf-8")
     monkeypatch.setattr(rederive, "_docs", _boom)
     head = _log(root)[0]

@@ -1,17 +1,19 @@
 """One ownership manifest for derived artifacts: classes, writers, check and atomic commit modes.
 
-Every generated path carries one class (tree, line, codegen, commit, hand), owner and writer:
+Every generated path carries one class (tree, line, codegen, commit, section, hand), owner/writer:
 
 * tree -- derived from working-tree content/source hashes; refreshed by its writer.
 * line -- mixed hand test content plus integration-owned pinned lines (line_patterns).
 * codegen -- OpenAPI spec and TS client, written by `make docs-openapi`; check `make docs-drift`.
 * commit -- report page and wall certificates naming a clean commit.
+* section -- a generated block between markers inside a hand document; prose stays source-owned.
 * hand -- source-owned path with no auto writer (conflicts route to the owner, never `--ours`).
 
 --manifest prints writers plus ownership, --ownership prints the ownership JSON callers consume,
 --check names drift without writing, and --commit runs the canonical writer order and commits only
 manifest-owned paths: one tree-derived commit, then a clean-tree commit for report/wall stamps.
-A fresh tree is a no-op.
+Coverage is fail-closed: an owned path missing a writer/check, an unowned artifact path, a missing
+section marker or a documented generated path absent from the manifest refuses with exit 2.
 """
 
 from __future__ import annotations
@@ -36,15 +38,27 @@ REPORT_DIR = "harness/report"
 REPORT_MD = f"{REPORT_DIR}/report.md"
 REPORT_HTML = f"{REPORT_DIR}/report.html"
 STAMP_FILE = "scripts/tip_stamps.json"
+SCHEMA_DOC = "docs/schema.md"
+SCHEMA_BEGIN = "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->"
+SCHEMA_END = "<!-- GENERATED-DDL: end -->"
 OPENAPI_JSON = "openapi.json"
 API_CLIENT = "frontend/src/lib/api/generated/client.ts"
 SIZE_PINS_TEST = rederive_docs.SIZE_PINS_TEST
 CLI_IMPORTS_TEST = rederive.CLI_IMPORTS
 VIEW_SCRIPT = "scripts/view.py"
 VULTURE_BASELINE = "backend/vulture_baseline.txt"
-WORKTREE, COMMIT, HAND = "worktree", "commit", "hand"
-TREE, LINE, CODEGEN, COMMIT_CLASS, HAND_CLASS = "tree", "line", "codegen", "commit", "hand"
-CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, HAND_CLASS)
+WORKTREE, COMMIT, HAND, DATABASE = "worktree", "commit", "hand", "database"
+TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS = (
+    "tree",
+    "line",
+    "codegen",
+    "commit",
+    "section",
+    "hand",
+)
+STYLE_ROWS = rederive_docs.STYLE_ROWS
+CURATED_FONTS = rederive_docs.CURATED_FONTS
+CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS)
 DERIVED_CLASSES = frozenset({TREE, LINE, CODEGEN, COMMIT_CLASS})
 WHOLE_DERIVED_CLASSES = frozenset({TREE, CODEGEN, COMMIT_CLASS})
 LINE_PIN_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -84,6 +98,7 @@ class Owner(NamedTuple):
     check: str
     refresh: str
     line_patterns: tuple[str, ...] = ()
+    markers: tuple[str, str] = ()
 
 
 def _base_rows() -> tuple[Artifact, ...]:
@@ -127,6 +142,15 @@ def _base_rows() -> tuple[Artifact, ...]:
             300.0,
             "make docs-drift",
             "make docs-openapi",
+        ),
+        Artifact(
+            "schema doc",
+            "scripts/gen_schema_doc.py",
+            (SCHEMA_DOC,),
+            DATABASE,
+            120.0,
+            "python scripts/gen_schema_doc.py --check",
+            "python scripts/gen_schema_doc.py",
         ),
         Artifact(
             "report page",
@@ -200,8 +224,23 @@ def _owners() -> tuple[Owner, ...]:
         derived("scripts/scripts_inventory.json", "scripts inventory", TREE),
         derived(CLI_IMPORTS_TEST, "script count", LINE, True, LINE_PIN_PATTERNS[CLI_IMPORTS_TEST]),
         derived(rederive.PINS, "reachable", TREE),
+        derived(STYLE_ROWS, "style rows", TREE),
+        derived(CURATED_FONTS, "face css", TREE),
         derived(OPENAPI_JSON, "openapi codegen", CODEGEN),
         derived(API_CLIENT, "openapi codegen", CODEGEN),
+        Owner(
+            SCHEMA_DOC,
+            "schema doc",
+            SECTION,
+            "integration/wave",
+            "scripts/gen_schema_doc.py",
+            True,
+            DATABASE,
+            "python scripts/gen_schema_doc.py --check",
+            "python scripts/gen_schema_doc.py",
+            (),
+            (SCHEMA_BEGIN, SCHEMA_END),
+        ),
         derived(REPORT_MD, "report page", COMMIT_CLASS),
         derived(REPORT_HTML, "report page", COMMIT_CLASS),
         derived(STAMP_FILE, "wall stamps", COMMIT_CLASS),
@@ -226,6 +265,10 @@ WHOLE_DERIVED_PATHS = frozenset(
     row.path for row in OWNERSHIP if row.ownership_class in WHOLE_DERIVED_CLASSES
 )
 HAND_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == HAND_CLASS)
+SECTION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == SECTION)
+SECTION_MARKERS: dict[str, tuple[str, str]] = {
+    row.path: row.markers for row in OWNERSHIP if row.ownership_class == SECTION
+}
 LINE_PATTERNS: dict[str, tuple[str, ...]] = {
     row.path: row.line_patterns for row in OWNERSHIP if row.ownership_class == LINE
 }
@@ -289,6 +332,18 @@ def conflict_text_is_pinned(path: str, text: str) -> bool:
     return saw and not inside
 
 
+def section_hand_text(path: str, text: str) -> str | None:
+    from derive_coverage import section_hand_text as _hand
+
+    return _hand(path, text)
+
+
+def section_generated_changed(path: str, before: str, after: str) -> bool:
+    from derive_coverage import section_generated_changed as _changed
+
+    return _changed(path, before, after)
+
+
 def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> bool:
     """True only when the git 3-way conflict text for a line path contains pinned lines alone."""
     base_done = proc.run(("git", "merge-base", ours, theirs), cwd=root, timeout=60)
@@ -340,6 +395,8 @@ def ownership_view() -> dict[str, Any]:
         "derived_paths": sorted(DERIVED_PATHS),
         "whole_derived_paths": sorted(WHOLE_DERIVED_PATHS),
         "hand_paths": sorted(HAND_PATHS),
+        "section_paths": sorted(SECTION_PATHS),
+        "section_markers": {path: list(markers) for path, markers in SECTION_MARKERS.items()},
         "line_patterns": {path: list(patterns) for path, patterns in LINE_PATTERNS.items()},
     }
 
@@ -496,7 +553,17 @@ def _stamps_check(root: Path, clean: bool) -> int:
     return rederive.REFUSED
 
 
+def _manifest_gate(root: Path) -> int:
+    problems = manifest_problems(root)
+    for problem in problems:
+        rederive._say("manifest", problem)
+    return rederive.REFUSED if problems else 0
+
+
 def check(root: Path = ROOT) -> int:
+    gate = _manifest_gate(root)
+    if gate:
+        return gate
     worst = max([_docs_check(root), _script_count_check(root), _reachable_check(root)])
     clean = rederive._clean(root)
     worst = max([worst, _report_check(root, clean), _stamps_check(root, clean)])
@@ -548,6 +615,9 @@ def _commit_paths(root: Path, message: str, paths: list[str]) -> int:
 
 
 def commit(root: Path = ROOT) -> int:
+    gate = _manifest_gate(root)
+    if gate:
+        return gate
     dirty, why = _status(root)
     if dirty is None:
         rederive._say("commit", f"refused: cannot read git status: {why}")
@@ -598,13 +668,32 @@ def commit(root: Path = ROOT) -> int:
     return 0
 
 
+def documented_generated_paths(root: Path = ROOT) -> set[str]:
+    from derive_coverage import documented_generated_paths as _documented
+
+    return _documented(root)
+
+
+def manifest_problems(root: Path = ROOT) -> list[str]:
+    from derive_coverage import manifest_problems as _problems
+
+    return _problems(root)
+
+
+def _report_problems(problems: list[str]) -> int:
+    for problem in problems:
+        print(f"rederive: manifest — {problem}", file=sys.stderr)
+    return rederive.REFUSED if problems else 0
+
+
 def dispatch(mode: str, root: Path = ROOT) -> int:
+    problems = manifest_problems(root)
     if mode == "--manifest":
         print(json.dumps(as_dict(), indent=2, sort_keys=True))
-        return 0
+        return _report_problems(problems)
     if mode == "--ownership":
         print(json.dumps(ownership_view(), indent=2, sort_keys=True))
-        return 0
+        return _report_problems(problems)
     if mode == "--check":
         return check(root)
     return commit(root)

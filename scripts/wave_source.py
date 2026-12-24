@@ -303,15 +303,25 @@ def source_equivalence(
                 "status": "exact" if reviewed == tip else "mismatch",
             }
             if reviewed != tip:
-                if derive_manifest.ownership_class(path) == derive_manifest.LINE:
-                    head_text = show_text(root, head, path)
-                    tip_text = show_text(root, final_tip, path)
-                    if head_text is not None and tip_text is not None:
-                        stripped_reviewed = _strip_pins(path, head_text)
-                        stripped_tip = _strip_pins(path, tip_text)
-                        if stripped_reviewed == stripped_tip:
-                            entry["status"] = "line_hand_exact"
-                            entry["note"] = "pinned lines differ; hand lines byte-identical"
+                kind = derive_manifest.ownership_class(path)
+                head_text = show_text(root, head, path)
+                tip_text = show_text(root, final_tip, path)
+                texts = head_text is not None and tip_text is not None
+                if (
+                    kind == derive_manifest.LINE
+                    and texts
+                    and (_strip_pins(path, head_text) == _strip_pins(path, tip_text))
+                ):
+                    entry["status"] = "line_hand_exact"
+                    entry["note"] = "pinned lines differ; hand lines byte-identical"
+                if kind == derive_manifest.SECTION and texts:
+                    head_hand = derive_manifest.section_hand_text(path, head_text)
+                    tip_hand = derive_manifest.section_hand_text(path, tip_text)
+                    if head_hand is not None and head_hand == tip_hand:
+                        entry["status"] = "section_hand_exact"
+                        entry["note"] = (
+                            "generated block differs; hand text outside markers byte-identical"
+                        )
                 if entry["status"] == "mismatch":
                     declared = _declared_delta(meta, path, tip)
                     if declared is not None:
@@ -369,6 +379,15 @@ def derived_changes_before(root: Path, base: str, tip: str) -> list[str]:
             base_text is None
             or tip_text is None
             or (_pinned_lines(path, base_text) != _pinned_lines(path, tip_text))
+        ):
+            bad.append(path)
+    for path in sorted(changed & derive_manifest.SECTION_PATHS):
+        base_text = show_text(root, base, path)
+        tip_text = show_text(root, tip, path)
+        if (
+            base_text is None
+            or tip_text is None
+            or derive_manifest.section_generated_changed(path, base_text, tip_text)
         ):
             bad.append(path)
     return sorted(set(bad))

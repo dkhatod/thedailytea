@@ -21,6 +21,16 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 BASE = "revamp/backend-revamp"
 LINE_FILE = "scripts/tests/test_script_cli_imports.py"
 LINE_TEXT = "def test_base():\n    assert True\n\n#: pin.\nEXPECTED = 1\n"
+STYLE_ROWS = "frontend/src/lib/settingsV5/generated/styleRows.ts"
+FACE_CSS = "frontend/src/lib/curated/curated-fonts.css"
+SCHEMA_FILE = "docs/schema.md"
+SCHEMA_BASE = (
+    "# Schema\n\n"
+    "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->\n\n"
+    "CREATE TABLE old_table (id UUID);\n\n"
+    "<!-- GENERATED-DDL: end -->\n\n"
+    "Hand prose stays source-owned.\n"
+)
 
 
 def _run(root: Path, *args: str) -> str:
@@ -45,6 +55,9 @@ def _repo(tmp_path: Path) -> tuple[Path, Path, str]:
         "scripts/view.py": '"""hand view."""\nVALUE = 1\n',
         "scripts/concepts.json": "{}\n",
         "docs/concepts.md": "base concepts\n",
+        STYLE_ROWS: "// base rows\n",
+        FACE_CSS: "/* base fonts */\n",
+        SCHEMA_FILE: SCHEMA_BASE,
         "scripts/size_budgets.json": "{}\n",
         "scripts/reachable_pins.json": "{}\n",
         "scripts/scripts_inventory.json": "{}\n",
@@ -150,6 +163,8 @@ def _commands() -> wm.Commands:
         (tree / "docs/concepts.md").write_text("derived concepts\n", encoding="utf-8")
         (tree / "scripts/size_budgets.json").write_text('{"x": 1}\n', encoding="utf-8")
         (tree / "scripts/tip_stamps.json").write_text('{"sha": "derived"}\n', encoding="utf-8")
+        (tree / STYLE_ROWS).write_text("// derived rows\n", encoding="utf-8")
+        (tree / FACE_CSS).write_text("/* derived fonts */\n", encoding="utf-8")
         _commit_paths(
             tree,
             [
@@ -158,6 +173,8 @@ def _commands() -> wm.Commands:
                 "scripts/tip_stamps.json",
                 "openapi.json",
                 "frontend/src/lib/api/generated/client.ts",
+                STYLE_ROWS,
+                FACE_CSS,
             ],
             "fake rederive",
         )
@@ -281,6 +298,84 @@ def test_source_only_resets_derived_and_pins_but_preserves_hand_source(
         "scripts/view.py",
     ]
     assert "VALUE = 2" in _run(root, "show", f"{data['wave_tip']}:scripts/view.py")
+
+
+def test_tree_style_exports_are_reset_and_rederived(tmp_path: Path) -> None:
+    root, origin, base, prs, entries, reviews, receipt = _wave(
+        tmp_path,
+        {
+            STYLE_ROWS: "// stale rows\n",
+            FACE_CSS: "/* stale fonts */\n",
+            "backend/app/source1.py": "VALUE = 2\n",
+        },
+        {"backend/app/source2.py": "VALUE = 3\n"},
+    )
+    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 0
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    source_tip = data["source_only_tip"]
+    touched = _run(root, "diff", "--name-only", f"{base}..{source_tip}").splitlines()
+    assert STYLE_ROWS not in touched and FACE_CSS not in touched
+    tip = data["wave_tip"]
+    assert _run(root, "show", f"{tip}:{STYLE_ROWS}") == "// derived rows"
+    assert _run(root, "show", f"{tip}:{FACE_CSS}") == "/* derived fonts */"
+    assert STYLE_ROWS in data["derived_changed_paths"]
+    assert FACE_CSS in data["derived_changed_paths"]
+
+
+def test_section_generated_change_in_source_pr_refuses(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, origin, base, prs, entries, reviews, receipt = _wave(
+        tmp_path,
+        {SCHEMA_FILE: SCHEMA_BASE.replace("CREATE TABLE old_table", "CREATE TABLE lane_one")},
+        {"backend/app/source2.py": "VALUE = 3\n"},
+    )
+    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 1
+    err = capsys.readouterr().err
+    assert SCHEMA_FILE in err and "derived paths" in err
+    assert not receipt.exists()
+
+
+def test_section_conflict_refuses_and_names_section_owner(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, origin, base, prs, entries, reviews, receipt = _wave(
+        tmp_path,
+        {SCHEMA_FILE: SCHEMA_BASE.replace("CREATE TABLE old_table", "CREATE TABLE lane_one")},
+        {SCHEMA_FILE: SCHEMA_BASE.replace("CREATE TABLE old_table", "CREATE TABLE lane_two")},
+    )
+    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 1
+    err = capsys.readouterr().err
+    assert SCHEMA_FILE in err and "section" in err
+    assert not receipt.exists()
+
+
+def test_section_hand_prose_preserved_when_base_generated_block_moves(tmp_path: Path) -> None:
+    root, origin, base = _repo(tmp_path)
+    old = base
+    prose = SCHEMA_BASE + "\nA lane clarifies the hand prose.\n"
+    head = _branch(root, "lane/prose", {SCHEMA_FILE: prose}, base=old)
+    _run(root, "checkout", "-q", BASE)
+    (root / SCHEMA_FILE).write_text(
+        SCHEMA_BASE.replace("CREATE TABLE old_table", "CREATE TABLE new_table"),
+        encoding="utf-8",
+    )
+    _run(root, "commit", "-aqm", "schema advance")
+    new_base = _run(root, "rev-parse", "HEAD")
+    _run(root, "push", "-q", "origin", f"{BASE}:refs/heads/{BASE}")
+    reviews = tmp_path / "reviews"
+    review = _review(reviews, 1, head)
+    prs = [{"pr": 1, "head": head}]
+    entries = [_entry(1, head, review)]
+    receipt = tmp_path / "receipt.json"
+    assert _materialize(root, origin, new_base, prs, entries, reviews, receipt, tmp_path) == 0
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    assert data["source_equivalence"]["prs"]["1"]["source_files"][SCHEMA_FILE]["status"] == (
+        "section_hand_exact"
+    )
+    tip = data["wave_tip"]
+    shown = _run(root, "show", f"{tip}:{SCHEMA_FILE}")
+    assert "CREATE TABLE new_table" in shown and "A lane clarifies" in shown
 
 
 def test_line_pinned_conflict_resolves_and_resets_to_base_pin(tmp_path: Path) -> None:

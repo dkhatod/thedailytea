@@ -20,21 +20,21 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 - a clean merge runs the diff-scoped half of the floor at the train tree -- `verify_changed.py
   --base <floor>` (owner tests) and `check_sizes.py --changed <floor> --base <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
-- a conflict whose **every** path is a manifest whole-derived class (tree/codegen/commit), a
+- a conflict whose **every** path is a manifest mechanical class (tree/commit), a
   line-class pinned-line conflict, or `TRAIN_OWNED` (`STATE.md`) resolves so mechanically: whole
   files take `--ours`, line files keep merged hand content and drop only pinned conflict markers,
   the merge commits, `scripts/rederive.py` rewrites the derived files and the train commits them;
   the train writes its own `STATE.md` at the tip;
-- a conflict on a hand-owned path, a line-class hand line, an unknown path, or codegen stops,
+- a hand path, a line hand line, an unknown path, codegen or the schema section conflict stops,
   names the lane, class/owner and files, and leaves the train at the last good merge. A train
   never resolves hand-owned `scripts/view.py` or `backend/vulture_baseline.txt` to `--ours` and
   never hand-resolves a code conflict -- that is a pass-2 lane's job or the wave materializer.
 
-**Conflict classes come from `scripts/derive_manifest.py`** (`--ownership`): whole-derived tree,
-codegen and commit paths resolve mechanically, line-class files only when their conflict block is
-pinned lines alone, and hand-owned paths such as `scripts/view.py` or backend data stop naming the
-owner. Size pins lower stale rows and refuse a raise; `harness.toml`, `census*.py` and hand
-decisions stay pass-2 or owner lanes.
+**Conflict classes come from `scripts/derive_manifest.py`** (`--ownership`): tree and commit
+paths resolve mechanically, line-class files only when their conflict block is pinned lines alone,
+and hand paths such as `scripts/view.py`, codegen, section markers and unknown paths stop. Size
+pins lower stale rows and refuse a raise; `harness.toml`, `census*.py` and hand decisions stay
+pass-2 or owner lanes.
 
 **At the tip.** `scripts/rederive.py` on the clean tree (commit what it rewrote, derived only) ->
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the
@@ -326,7 +326,7 @@ def _commit(tree: Path, message: str, run: Runner = proc.run) -> int:
 def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) -> int:
     """Resolve whole-derived paths to `--ours`, line files pinned-only, then commit the merge."""
     whole = [
-        path for path in conflicted if derive_manifest.ownership_class(path) != derive_manifest.LINE
+        path for path in conflicted if derive_manifest.ownership_class(path) in MECHANICAL_CLASSES
     ]
     line_paths = [
         path for path in conflicted if derive_manifest.ownership_class(path) == derive_manifest.LINE
