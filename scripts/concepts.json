@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1292,
-  "inline": 1688,
-  "total": 2980
+  "shared": 1294,
+  "inline": 1689,
+  "total": 2983
  },
  "concepts": [
   {
@@ -366,6 +366,16 @@
    "purpose": "The loop factory psycopg's async mode needs: a selector loop on Windows.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "if_none_match_matches",
+   "kind": "function",
+   "path": "backend/app/http_caching.py",
+   "symbol": "if_none_match_matches",
+   "area": "backend",
+   "purpose": "Weak comparison over a comma list or `*` (RFC 9110 §13.1.2).",
+   "consumers": 2,
+   "lines": 17
   },
   {
    "name": "maintenance_lock",
@@ -9524,7 +9534,7 @@
    "symbol": "PictureFactsStore",
    "area": "backend/services",
    "purpose": "A directory of one JSON record per address.",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 79
   },
   {
@@ -9736,6 +9746,16 @@
    "purpose": "A required shipped or pinned artifact is absent or does not match.",
    "consumers": 4,
    "lines": 19
+  },
+  {
+   "name": "Cache",
+   "kind": "class",
+   "path": "backend/app/services/picture_cache.py",
+   "symbol": "Cache",
+   "area": "backend/services",
+   "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
+   "consumers": 4,
+   "lines": 63
   },
   {
    "name": "Clock",
@@ -10156,6 +10176,16 @@
    "purpose": "Re-queue (or kill) jobs whose worker died.",
    "consumers": 3,
    "lines": 25
+  },
+  {
+   "name": "remember_facts",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_facts",
+   "area": "backend/services",
+   "purpose": "State one picture's facts, then keep the original bytes beside them.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "shipped_assets",
@@ -10876,16 +10906,6 @@
    "purpose": "Answer a recipe against the page the reader already has open.",
    "consumers": 2,
    "lines": 60
-  },
-  {
-   "name": "remember_facts",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "remember_facts",
-   "area": "backend/services",
-   "purpose": "State one picture's facts, then keep the original bytes beside them.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "remember_origin",
