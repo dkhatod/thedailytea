@@ -70,6 +70,7 @@ NOT_REASON_VOCABULARIES: dict[str, str] = {
     "WidgetRule": "what chrome a body block was (clean.py); a classification, never stated",
     "BlockKind": "what a body block is; content shape, not a refusal",
     "PxSource": "where a pixel size came from; provenance, not a refusal",
+    "PermissionCode": "a permission a capability may claim, not a stated refusal",
 }
 
 #: The aliases the vocabulary scan looks for, by suffix. A `Literal` whose name ends in one of

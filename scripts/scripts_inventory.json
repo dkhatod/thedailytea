@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 201,
+  "count": 203,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -489,7 +489,7 @@
     "check_tenant_scope": {
       "role": "gate",
       "owner": "product",
-      "lines": 658,
+      "lines": 661,
       "callers": {
         "make": [],
         "scripts": [],
@@ -999,6 +999,7 @@
           "scripts/tests/test_explain_provenance.py",
           "scripts/tests/test_explain_setup_steps.py",
           "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_revamp_ci_audit.py",
           "scripts/tests/test_view.py"
         ],
         "docs": [
@@ -1100,7 +1101,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 426,
+      "lines": 427,
       "callers": {
         "make": [],
         "scripts": [
@@ -1200,7 +1201,7 @@
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 569,
+      "lines": 582,
       "callers": {
         "make": [],
         "scripts": [
@@ -1220,7 +1221,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 281,
+      "lines": 282,
       "callers": {
         "make": [],
         "scripts": [
@@ -1260,7 +1261,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 44,
+      "lines": 54,
       "callers": {
         "make": [],
         "scripts": [
@@ -1482,7 +1483,35 @@
         ],
         "scripts": [],
         "tests": [],
-        "docs": [],
+        "docs": [
+          "docs/README.md",
+          "docs/style-authoring.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make faces-check"
+      }
+    },
+    "export_style_rows": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 141,
+      "callers": {
+        "make": [
+          "faces-check"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/README.md",
+          "docs/style-authoring.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -1510,6 +1539,32 @@
       "reached": {
         "state": "live",
         "via": "declared: loaded by `spec_from_file_location` on a path assembled from parts, so no import statement and no command line spells the file"
+      }
+    },
+    "ext": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 658,
+      "callers": {
+        "make": [
+          "ext"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_ext.py"
+        ],
+        "docs": [
+          "docs/extension-seams.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_ext.py",
+      "reached": {
+        "state": "live",
+        "via": "make ext"
       }
     },
     "fetch_core_models": {
@@ -3023,14 +3078,15 @@
     "prepush": {
       "role": "gate",
       "owner": "landing",
-      "lines": 230,
+      "lines": 434,
       "callers": {
         "make": [
           "prepush"
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_prepush.py"
+          "scripts/tests/test_prepush.py",
+          "scripts/tests/test_revamp_ci_audit.py"
         ],
         "docs": [],
         "ci": []
@@ -3041,7 +3097,7 @@
       "test": "scripts/tests/test_prepush.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_prepush.py"
+        "via": "import from scripts/tests/test_revamp_ci_audit.py"
       }
     },
     "pytest_counts": {
@@ -4301,7 +4357,8 @@
           "scripts/tip_stamps.py"
         ],
         "tests": [
-          "scripts/tests/test_wall_doc_metadata.py"
+          "scripts/tests/test_wall_doc_metadata.py",
+          "scripts/tests/test_wall_signal.py"
         ],
         "docs": [],
         "ci": []
@@ -4310,7 +4367,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_wall_doc_metadata.py"
+        "via": "import from scripts/tests/test_wall_signal.py"
       }
     },
     "tip_inputs": {
@@ -4417,7 +4474,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 695,
+      "lines": 696,
       "callers": {
         "make": [
           "trial-report"

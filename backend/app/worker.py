@@ -18,7 +18,6 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 import httpx
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import db
@@ -29,7 +28,7 @@ from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.clock import resolve_now
 from app.services.compose_job import publish_composed
-from app.services.jobs import INGEST
+from app.services.job_claims import CLAIM_BATCH_LIMIT, CLAIM_PER_USER_LIMIT
 from app.services.picture_owed import pay_background, pay_first_edition
 from app.services.worker_helpers import pool_is_empty
 from app.services.worker_refresh import (
@@ -92,16 +91,19 @@ async def work_tick(
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
     telemetry: PerformanceRecorder | None = None,
+    max_jobs: int = CLAIM_BATCH_LIMIT,
+    max_per_user: int = CLAIM_PER_USER_LIMIT,
 ) -> None:
-    """One worker pass: reap stale jobs, schedule due papers, then run one
-    claimable job for every user that has one.
+    """One worker pass: reap stale jobs, schedule due papers, then serve each due user at
+    most once in fair bounded concurrent batches, each job on its own session.
 
     The scheduler (`schedule_due`) turns due papers into an `ingest` job a
     `lead` before the slot and a `compose` job at the slot, and advances
     `next_compose_at` (docs/composition-engine.md §1).
 
     The claim is committed before the job runs: a crash mid-job leaves a
-    `running` row the reaper recovers, never a lost job.
+    `running` row the reaper recovers, never a lost job. No user can hold more
+    than `max_per_user` running jobs, so one reader's burst cannot starve another.
 
     - `ingest` fetches the paper's sources, skipping ones already fresh.
     - `compose` with `trigger=manual` refreshes before composing only when the
@@ -115,9 +117,12 @@ async def work_tick(
     shared fetch-layer client; one is built for the tick when it is not given.
     `secrets_key` decrypts source secrets for plugins (docs/plugins.md).
     """
-    from app.services.job_lifecycle import JobState, transition
-    from app.services.jobs import claim_next, finish_job, reap_stale_running
+    import asyncio
+
+    from app.services.job_claims import claim_batch
+    from app.services.jobs import reap_stale_running
     from app.services.scheduler import schedule_due
+    from app.worker_turn import execute_claim
 
     now = resolve_now(now)
     async with session_factory() as session:
@@ -127,88 +132,52 @@ async def work_tick(
             await session.commit()
         await schedule_due(session, now=now, policy=policy)
         await session.commit()
-        claim_edge = transition(JobState.PENDING, JobState.RUNNING)
-        users = await session.execute(
-            text(
-                "SELECT DISTINCT user_id FROM jobs"  # noqa: S608
-                f" WHERE state = {claim_edge.source_literal} AND run_at <= :now"
-                " AND user_id IS NOT NULL"
-                " ORDER BY user_id"
-            ),
-            {"now": now},
-        )
-        for (user_id,) in users.all():
-            claim = await claim_next(session, user_id=user_id, worker=wid, now=now)
-            if claim is None:
-                # claim_next may have repaired exhausted pending jobs.
-                await session.commit()
-                continue
-            job_id = claim.id
-            await session.commit()  # the claim is durable before the work starts
-            row = (
-                await session.execute(
-                    text("SELECT kind, payload FROM jobs WHERE id = :id AND user_id = :u"),
-                    {"id": job_id, "u": user_id},
-                )
-            ).one()
-            try:
-                job = _job(job_id, row.kind, row.payload)
-            except (TypeError, ValueError, KeyError):
-                logger.warning("job %s has an unparseable payload", job_id)
-                finished = await finish_job(
-                    session,
-                    job_id,
-                    ok=False,
-                    worker=wid,
-                    user_id=user_id,
-                    attempt=claim.attempt,
-                    now=now,
-                    error="bad_payload",
-                )
-                if not finished:
-                    logger.warning(
-                        "job claim lost", extra={"job_id": job_id, "attempt": claim.attempt}
-                    )
-                await session.commit()
-                continue
-            # End the read transaction before the (possibly slow) fetch.
+    served: set[uuid.UUID] = set()
+    while True:
+        async with session_factory() as session:
+            claims = await claim_batch(
+                session,
+                worker=wid,
+                now=now,
+                limit=max_jobs,
+                per_user_limit=max_per_user,
+                exclude_users=served,
+            )
             await session.commit()
-            if job.kind == INGEST:
-                await _run_ingest(
+        if not claims:
+            return
+        served.update(claim.user_id for claim in claims if claim.user_id is not None)
+        results = await asyncio.gather(
+            *(
+                execute_claim(
                     session_factory,
-                    session,
-                    job,
-                    user_id,
+                    claim,
                     wid,
                     now,
-                    plugins,
-                    http,
-                    policy.lead,
-                    secrets_key,
-                    claim.attempt,
-                    render,
-                    provider_apps,
-                    telemetry=telemetry,
-                )
-            else:
-                await _run_compose(
-                    session_factory,
-                    session,
-                    job,
-                    user_id,
-                    wid,
-                    now,
-                    plugins,
-                    http,
-                    policy.lead,
-                    secrets_key,
-                    claim.attempt,
-                    render,
-                    provider_apps,
-                    telemetry=telemetry,
+                    plugins=plugins,
+                    http=http,
                     policy=policy,
+                    secrets_key=secrets_key,
+                    render=render,
+                    provider_apps=provider_apps,
+                    telemetry=telemetry,
                 )
-            await session.commit()
+                for claim in claims
+            ),
+            return_exceptions=True,
+        )
+        for claim, result in zip(claims, results, strict=True):
+            if isinstance(result, BaseException):
+                logger.error(
+                    "job execution failed",
+                    extra={
+                        "job_id": claim.id,
+                        "attempt": claim.attempt,
+                        "exception": safe_exception(result),
+                    },
+                )
+        if len(claims) < max_jobs:
+            return
 
 
 async def _run_ingest(
@@ -444,6 +413,8 @@ def work_tick_blocking(
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
     telemetry: PerformanceRecorder | None = None,
+    max_jobs: int = CLAIM_BATCH_LIMIT,
+    max_per_user: int = CLAIM_PER_USER_LIMIT,
 ) -> None:
     import asyncio
 
@@ -458,6 +429,8 @@ def work_tick_blocking(
             render=render,
             provider_apps=provider_apps,
             telemetry=telemetry,
+            max_jobs=max_jobs,
+            max_per_user=max_per_user,
         ),
         loop_factory=db.event_loop_factory(),
     )
