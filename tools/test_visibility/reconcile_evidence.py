@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
 from . import obligations, proc
+from .land_digest import tree_digest
 from .reconcile import KNOWN_OUTCOMES, Observation, ObservedCase, plan
 
 
@@ -43,15 +43,6 @@ def plan_root(
         tree_sha=head_sha,
         dirty=is_dirty,
     )
-
-
-def _tree_digest(root: Path) -> str:
-    scripts = str(root / "scripts")
-    if scripts not in sys.path:
-        sys.path.insert(0, scripts)
-    import land_check  # pyrefly: ignore[missing-import]
-
-    return land_check.tree_digest(root)
 
 
 def _dirty_blob_map(root: Path) -> dict[str, str | None]:
@@ -125,7 +116,7 @@ def _receipt_observations(
         )
         return
     try:
-        digest = _tree_digest(root)
+        digest = tree_digest(root)
     except Exception:
         digest = ""
     if (
