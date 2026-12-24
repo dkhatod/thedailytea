@@ -1013,7 +1013,7 @@
   "backend/tests/test_recipes_api_db.py": 201,
   "backend/tests/test_refresh_defer_db.py": 119,
   "backend/tests/test_repositories.py": 112,
-  "backend/tests/test_retention.py": 144,
+  "backend/tests/test_retention.py": 142,
   "backend/tests/test_rss_body.py": 444,
   "backend/tests/test_schedule_api_db.py": 117,
   "backend/tests/test_scheduler_db.py": 428,
