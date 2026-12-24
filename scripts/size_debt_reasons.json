@@ -33,6 +33,7 @@
   "scripts/tests/test_engine_ab_evidence_dir.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tests/test_land_check_review.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tests/test_land_check_sizes.py": "policy A: justified raise within the 700-line ceiling for the size-budget policy implementation and its tests",
+  "scripts/tests/test_land_precheck.py": "land-precheck scratch probes stay line-neutral or shrink under size policy A",
   "scripts/tests/test_size_pins.py": "policy A: justified raise within the 700-line ceiling for the size-budget policy implementation and its tests",
   "scripts/tests/test_trial_report.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tests/test_wave_materialize.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
