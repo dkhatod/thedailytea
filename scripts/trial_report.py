@@ -92,6 +92,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("reachable", ("make reachable",)),
     ("fact", ("make fact", "make facts")),
     ("explain", ("make explain",)),
+    ("ext", ("make ext",)),
     ("config", ("make config",)),
     ("view", ("make view",)),
     ("escapes", ("make escapes",)),
@@ -148,6 +149,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "land-gate",
         "land-train",
         "lane-finish",
+        "prepush",
         "sabotage",
         "search-selftest",
         "tests",
@@ -187,7 +189,6 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "mttc",
         "ops",
         "pr-stack",
-        "prepush",
         "reap",
         "visibility-ingest",
     }

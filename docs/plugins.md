@@ -1,6 +1,8 @@
 # Plugins and ingestion
 
-A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus `app.plugins.feedparse`. Plugins stay behind the SDK boundary, never import each other or app internals.
+A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
+
+`make ext` is the front door for source plugins: `ARGS="list"` lists every plugin, `ARGS="new source <id> --dir plugins"` scaffolds a first-party plugin from the checked recipe (`--dir <plugins-dir>` for an operator folder), and `ARGS="check [<folder>]"` checks one folder or the whole repo offline. The full contract and finding codes live in [extension seams](extension-seams.md).
 
 The user-facing **Extensions** catalog and package/capability model are in [extensions](extensions.md). Source plugins currently appear there as source capabilities derived from their loaded manifest; the manifest itself does not declare capability packages yet.
 
@@ -23,9 +25,20 @@ schema = "config.schema.json" # fields may be "secret": true or "readOnly": true
 provider = "spotify"          # only provider so far
 ```
 
-A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. A `readOnly: true` field is identity: every field feeding `config_hash` must be read-only. `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
+A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
+`[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
 
-First-party plugins: `rss`, `substack`, `youtube`, `google_news`, `anilist`, `spotify`, `all_events` and `web_recipe` (declarative recipe; no code install). They produce `article@1`, `video@1` and `event@1` items.
+First-party plugins live in `plugins/`; `make ext ARGS="list"` prints the current ids, docs, identity and settings (the declarative recipe is data; no code install). They produce `article@1`, `video@1` and `event@1` items.
+
+### Add a configured operator plugin
+
+Copy the three files of an existing folder (for example `plugins/all_events/`) into `PLUGINS_DIR/<id>/`, rename `id` in `plugin.toml` and the module folder, and mark the fields that identify a source `"readOnly": true` in `config.schema.json`:
+
+- `plugin.toml`: `id`, `name`, `version`, `sdk`, `produces`, and `[config] schema = "config.schema.json"`.
+- `config.schema.json`: one or more `readOnly` identity properties (in `required` or with a `default`), optional settings, optional `secret` strings, `additionalProperties: false`.
+- `<id>/__init__.py`: `async fetch(ctx, config) -> FetchResult` (the SDK in `app.plugins.sdk`).
+
+Restart the worker so it records the manifest in `plugins`, then `POST /v1/sources/plugin` creates and follows the source with no edit under `backend/app`. The worked example is `backend/tests/fixtures/plugins/board_demo/` (two identity keys, one setting) exercised end-to-end by `backend/tests/test_plugin_identity_contract_db.py`. Focused rules: `uv run pytest backend/tests/test_sources_identity_rules.py backend/tests/test_plugins_manifest.py`; with the test database, `uv run pytest backend/tests/test_plugin_identity_contract_db.py`.
 
 ## Interface
 
@@ -37,7 +50,7 @@ First-party plugins: `rss`, `substack`, `youtube`, `google_news`, `anilist`, `sp
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
 - `ctx.log`, `ctx.now`.
 
-Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`).
+Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`), paged-feed addresses in `app.plugins.feedpages`, full-story fetching in `app.plugins.fullstory`, and declarative recipe parsing in `app.plugins.recipe`.
 
 
 ## Items

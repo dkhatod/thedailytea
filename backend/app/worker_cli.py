@@ -12,7 +12,6 @@ import asyncio
 import os
 import signal
 import time
-from pathlib import Path
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -20,6 +19,7 @@ from app import db
 from app.config import load_settings
 from app.core.scheduler_policy import SchedulerPolicy
 from app.fetch.render import RenderService
+from app.plugins.builtin import BUILTIN_PLUGINS_DIR
 from app.services.instance_app import load_provider_apps
 from app.telemetry_boot import start_worker_recorder
 from app.worker import (
@@ -46,8 +46,7 @@ def main() -> None:
 
     setup_logging()
     wid = worker_id()
-    # backend/app/worker.py -> parents[2] is the repository (or /app) root.
-    builtin_dir = Path(__file__).resolve().parents[2] / "plugins"
+    builtin_dir = BUILTIN_PLUGINS_DIR
     plugins_dir = settings.plugins_dir
     logger.info("worker booting: id=%s", wid)
     loaded, _ = register_plugins(builtin_dir, plugins_dir)
