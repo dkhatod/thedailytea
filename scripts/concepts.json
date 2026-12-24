@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1318,
-  "inline": 1732,
-  "total": 3050
+  "shared": 1319,
+  "inline": 1739,
+  "total": 3058
  },
  "concepts": [
   {
@@ -1644,8 +1644,18 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 244,
+   "consumers": 245,
    "lines": 207
+  },
+  {
+   "name": "Style",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/style.py",
+   "symbol": "Style",
+   "area": "backend/curated",
+   "purpose": "The top-level model of the style contract.",
+   "consumers": 239,
+   "lines": 290
   },
   {
    "name": "load_style",
@@ -1656,16 +1666,6 @@
    "purpose": "The named style, merged from its fragments and validated against the contract.",
    "consumers": 239,
    "lines": 9
-  },
-  {
-   "name": "Style",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/style.py",
-   "symbol": "Style",
-   "area": "backend/curated",
-   "purpose": "The top-level model of the style contract.",
-   "consumers": 238,
-   "lines": 290
   },
   {
    "name": "Reason",
@@ -2078,6 +2078,16 @@
    "lines": 38
   },
   {
+   "name": "passes_predicate",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "passes_predicate",
+   "area": "backend/curated",
+   "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
+   "consumers": 16,
+   "lines": 28
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -2096,16 +2106,6 @@
    "purpose": "The named values of the four reader choices this edition was cut for.",
    "consumers": 15,
    "lines": 7
-  },
-  {
-   "name": "passes_predicate",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "passes_predicate",
-   "area": "backend/curated",
-   "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
-   "consumers": 15,
-   "lines": 28
   },
   {
    "name": "PictureFacts",
@@ -2638,6 +2638,16 @@
    "lines": 5
   },
   {
+   "name": "FormatSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/desk_records.py",
+   "symbol": "FormatSpec",
+   "area": "backend/curated",
+   "purpose": "One printed form: the blocks, the words and the cost it uses.",
+   "consumers": 7,
+   "lines": 48
+  },
+  {
    "name": "PictureCropRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -2896,16 +2906,6 @@
    "purpose": "A route that cannot be honoured.",
    "consumers": 6,
    "lines": 7
-  },
-  {
-   "name": "FormatSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "FormatSpec",
-   "area": "backend/curated",
-   "purpose": "One printed form: the blocks, the words and the cost it uses.",
-   "consumers": 6,
-   "lines": 48
   },
   {
    "name": "Pairing",
@@ -5526,6 +5526,16 @@
    "purpose": "The same picture restated at one rendition: its file, its pixels and its content box.",
    "consumers": 3,
    "lines": 30
+  },
+  {
+   "name": "stated_instant",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "stated_instant",
+   "area": "backend/curated",
+   "purpose": "The instant a group fact states, on the clock the source states.",
+   "consumers": 3,
+   "lines": 12
   },
   {
    "name": "story_exhibit",
@@ -8428,16 +8438,6 @@
    "lines": 6
   },
   {
-   "name": "stated_instant",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "stated_instant",
-   "area": "backend/curated",
-   "purpose": "The instant a group fact states, on the clock the source states.",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "stated_minutes",
    "kind": "function",
    "path": "backend/app/curated/facts/words.py",
@@ -8596,6 +8596,16 @@
    "purpose": "Where the section that waits behind a notice run stands in `after`, or None.",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "walk_primitives",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/primitive_walk.py",
+   "symbol": "walk_primitives",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "wash_pages",
@@ -9958,6 +9968,16 @@
    "lines": 4
   },
   {
+   "name": "CuratedFailure",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedFailure",
+   "area": "backend/services",
+   "purpose": "The curated engine will not print this paper, and the job must say why.",
+   "consumers": 4,
+   "lines": 24
+  },
+  {
    "name": "OwedStateStore",
    "kind": "class",
    "path": "backend/app/services/picture_owed_state.py",
@@ -10106,16 +10126,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 8
-  },
-  {
-   "name": "CuratedFailure",
-   "kind": "class",
-   "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedFailure",
-   "area": "backend/services",
-   "purpose": "The curated engine will not print this paper, and the job must say why.",
-   "consumers": 3,
-   "lines": 24
   },
   {
    "name": "CuratedQuestionRefused",
