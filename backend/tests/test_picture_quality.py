@@ -3,7 +3,7 @@
 The judge is not this file's opinion: a photograph is degraded three ways (blur, downscale
 then upscale, JPEG crush) and the sharpness score must fall, monotonically; a crop must keep
 the point the measure calls the subject; and the real photographs themselves were checked by
-eye (`harness-local/agent-workflow/evidence/dk0402/crops/`, `judge.txt`).
+eye.
 
 Synthetic frames are generated with Pillow, so these tests never touch the network.
 """

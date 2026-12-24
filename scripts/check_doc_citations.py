@@ -149,14 +149,6 @@ def _targets(root: Path) -> set[str] | None:
 #: what lets `make sabotage` run in the nightly's detached worktree at all.
 HISTORICAL: dict[tuple[str, str], str] = {
     (
-        "docs/adr/0088-amendment-12-what-the-paper-printed.md",
-        "harness-local/agent-workflow/evidence/merge/probe_truth_minutes.py:48",
-    ): "a lane's private counting probe in the gitignored evidence tree",
-    (
-        "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
-        "harness-local/agent-workflow/evidence/anilist-art/render-round7.py:66-99",
-    ): "a lane's private render probe in the gitignored evidence tree",
-    (
         "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
         "test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
     ): "archived GAP-09: deleted as stale in bcba7ef7; the row records the gap it found",
