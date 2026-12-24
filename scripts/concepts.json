@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1300,
-  "inline": 1712,
-  "total": 3012
+  "shared": 1304,
+  "inline": 1710,
+  "total": 3014
  },
  "concepts": [
   {
@@ -494,7 +494,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 5
   },
   {
@@ -504,7 +504,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 27
   },
   {
@@ -524,7 +524,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 12
   },
   {
@@ -574,7 +574,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 38,
+   "consumers": 39,
    "lines": 5
   },
   {
@@ -9648,6 +9648,16 @@
    "lines": 9
   },
   {
+   "name": "jcs_bytes",
+   "kind": "function",
+   "path": "backend/app/services/jcs.py",
+   "symbol": "jcs_bytes",
+   "area": "backend/services",
+   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
+   "consumers": 8,
+   "lines": 5
+  },
+  {
    "name": "resolve_now",
    "kind": "function",
    "path": "backend/app/services/clock.py",
@@ -9728,6 +9738,16 @@
    "lines": 72
   },
   {
+   "name": "sha256_digest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "sha256_digest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 2
+  },
+  {
    "name": "validate_manifest",
    "kind": "function",
    "path": "backend/app/services/artifact_contract.py",
@@ -9758,6 +9778,16 @@
    "lines": 2
   },
   {
+   "name": "ShippedAssets",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ShippedAssets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 21
+  },
+  {
    "name": "claim_batch",
    "kind": "function",
    "path": "backend/app/services/job_claims.py",
@@ -9768,14 +9798,14 @@
    "lines": 89
   },
   {
-   "name": "jcs_bytes",
+   "name": "json_digest",
    "kind": "function",
-   "path": "backend/app/services/jcs.py",
-   "symbol": "jcs_bytes",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "json_digest",
    "area": "backend/services",
-   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
+   "purpose": "",
    "consumers": 5,
-   "lines": 5
+   "lines": 3
   },
   {
    "name": "provenance",
@@ -9798,16 +9828,6 @@
    "lines": 25
   },
   {
-   "name": "sha256_digest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "sha256_digest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 2
-  },
-  {
    "name": "transition",
    "kind": "function",
    "path": "backend/app/services/job_lifecycle.py",
@@ -9816,6 +9836,16 @@
    "purpose": "",
    "consumers": 5,
    "lines": 3
+  },
+  {
+   "name": "wire_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "wire_artifacts",
+   "area": "backend/services",
+   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
+   "consumers": 5,
+   "lines": 13
   },
   {
    "name": "ArtifactMissing",
@@ -9878,16 +9908,6 @@
    "lines": 12
   },
   {
-   "name": "ShippedAssets",
-   "kind": "class",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "ShippedAssets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
    "name": "cap_source_pool",
    "kind": "function",
    "path": "backend/app/services/source_cap.py",
@@ -9896,6 +9916,16 @@
    "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "compute_manifest_digest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "compute_manifest_digest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 7
   },
   {
    "name": "failure_error",
@@ -9926,16 +9956,6 @@
    "purpose": "The frozen layout snapshot a curated edition stores: style, pack identity and frames.",
    "consumers": 4,
    "lines": 15
-  },
-  {
-   "name": "json_digest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "json_digest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "load_provider_apps",
@@ -9988,6 +10008,16 @@
    "lines": 52
   },
   {
+   "name": "shipped_assets",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "shipped_assets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 2
+  },
+  {
    "name": "utcnow",
    "kind": "function",
    "path": "backend/app/services/clock.py",
@@ -9996,6 +10026,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 2
+  },
+  {
+   "name": "verify_inclusions",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_inclusions",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 8
   },
   {
    "name": "CuratedFailure",
@@ -10088,16 +10128,6 @@
    "lines": 23
   },
   {
-   "name": "compute_manifest_digest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "compute_manifest_digest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
    "name": "cutout_params",
    "kind": "function",
    "path": "backend/app/services/picture_owed_state.py",
@@ -10178,6 +10208,16 @@
    "lines": 13
   },
   {
+   "name": "open_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_artifacts.py",
+   "symbol": "open_edition",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 40
+  },
+  {
    "name": "owed_addresses",
    "kind": "function",
    "path": "backend/app/services/picture_owed_walk.py",
@@ -10248,16 +10288,6 @@
    "lines": 13
   },
   {
-   "name": "shipped_assets",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "shipped_assets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 2
-  },
-  {
    "name": "squeeze",
    "kind": "function",
    "path": "backend/app/services/text.py",
@@ -10278,16 +10308,6 @@
    "lines": 70
   },
   {
-   "name": "verify_inclusions",
-   "kind": "function",
-   "path": "backend/app/services/artifact_verify.py",
-   "symbol": "verify_inclusions",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 8
-  },
-  {
    "name": "verify_pinned_assets",
    "kind": "function",
    "path": "backend/app/services/artifact_verify.py",
@@ -10296,6 +10316,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 32
+  },
+  {
+   "name": "verify_publish_parts",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_publish_parts",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 42
   },
   {
    "name": "verify_shipped_assets",
@@ -10308,16 +10338,6 @@
    "lines": 43
   },
   {
-   "name": "wire_artifacts",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "wire_artifacts",
-   "area": "backend/services",
-   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
-   "consumers": 3,
-   "lines": 13
-  },
-  {
    "name": "write_edition",
    "kind": "function",
    "path": "backend/app/services/edition_publish.py",
@@ -10326,6 +10346,16 @@
    "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
    "consumers": 3,
    "lines": 88
+  },
+  {
+   "name": "ArtifactUnavailable",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ArtifactUnavailable",
+   "area": "backend/services",
+   "purpose": "An owned stored artifact is missing or corrupt on reopen.",
+   "consumers": 2,
+   "lines": 19
   },
   {
    "name": "ComposerBindingError",
@@ -10748,6 +10778,16 @@
    "lines": 37
   },
   {
+   "name": "json_bytes",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "json_bytes",
+   "area": "backend/services",
+   "purpose": "Canonical JSON bytes: sorted keys, compact separators, UTF-8.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "kind_tags",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -10786,16 +10826,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 12
-  },
-  {
-   "name": "open_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_artifacts.py",
-   "symbol": "open_edition",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 40
   },
   {
    "name": "owed_lead",
@@ -10958,6 +10988,16 @@
    "lines": 60
   },
   {
+   "name": "reader_plan",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "reader_plan",
+   "area": "backend/services",
+   "purpose": "Project one stored plan to the fields the reader draws.",
+   "consumers": 2,
+   "lines": 18
+  },
+  {
    "name": "remember_origin",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -11018,6 +11058,16 @@
    "lines": 8
   },
   {
+   "name": "verify_native_fonts",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_native_fonts",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
    "name": "verify_plan_bytes",
    "kind": "function",
    "path": "backend/app/services/artifact_verify.py",
@@ -11026,16 +11076,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "verify_publish_parts",
-   "kind": "function",
-   "path": "backend/app/services/artifact_verify.py",
-   "symbol": "verify_publish_parts",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 42
   },
   {
    "name": "verify_wire_bytes",

@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 209,
+  "count": 210,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -4915,6 +4915,31 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_verify_commit.py"
+      }
+    },
+    "verify_edition_bundle": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 635,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_edition_bundle_db.py",
+          "backend/tests/test_edition_bundle_verify.py"
+        ],
+        "docs": [
+          "docs/data-model.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "argv from backend/tests/test_edition_bundle_verify.py"
       }
     },
     "verify_shard": {

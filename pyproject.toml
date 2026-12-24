@@ -258,6 +258,16 @@ tests = [
 ]
 why = "the test runs it as a subprocess (`--help`, `--check`); no import statement names it"
 [[tool.tdt.visibility.data_edges]]
+glob = "scripts/verify_edition_bundle.py"
+tests = [
+  "backend/tests/test_edition_bundle_verify.py",
+  "backend/tests/test_edition_bundle_db.py",
+  "scripts/tests/test_script_cli_imports.py",
+  "harness/tests/test_named_paths.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the two bundle tests launch the offline verifier as a subprocess by path; the script scanners read every top-level script; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
 glob = "scripts/view.py"
 tests = [
   "scripts/tests/test_land_train_derived_docs.py",
