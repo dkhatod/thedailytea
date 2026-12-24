@@ -51,13 +51,6 @@ FIXES: dict[str, str] = {
         "add plugin.toml to the folder; copy scripts/ext_recipe/source/plugin.toml.tmpl"
     ),
     "missing_recipe": "restore scripts/ext_recipe/source from version control",
-    "missing_identity": (
-        'add a [config] schema with one top-level "readOnly": true property listed in required '
-        "(or given a default); identity is read-only config fields"
-    ),
-    "bad_identity": (
-        "make every readOnly property non-secret and either required or given a default"
-    ),
     "id_dir_mismatch": (
         "rename the folder to the manifest id, or set id in plugin.toml to the folder name"
     ),
@@ -114,8 +107,13 @@ FIXES: dict[str, str] = {
     "manifest_sdk_incompatible": (
         'widen sdk so it includes the installed SDK_VERSION (use ">=1.0,<2.0")'
     ),
+    "manifest_missing_identity": (
+        'add a [config] schema with one top-level "readOnly": true property listed in required '
+        "(or given a default); identity is read-only config fields"
+    ),
     "manifest_bad_config_schema": (
-        "fix config.schema.json to a valid Draft 2020-12 object schema with string secret fields"
+        "fix config.schema.json to a valid Draft 2020-12 object schema with string secret fields; "
+        'a "readOnly" identity field must not be secret and must be required or have a default'
     ),
     "manifest_bad_auth": ("set auth.provider to a supported provider, or remove the [auth] table"),
     "bad_kind": (
@@ -292,48 +290,15 @@ def _fetch_findings(tree: ast.Module, rel: str) -> list[Finding]:
 
 
 def _check_schema(manifest: object, folder: Path) -> list[Finding]:
-    schema = getattr(manifest, "config_schema", None)
-    rel = f"{folder.name}/config.schema.json"
-    if not isinstance(schema, dict):
-        return [
-            finding(
-                "missing_identity",
-                f"{folder.name}/plugin.toml",
-                "plugin has no [config] schema, so it declares no source identity",
-            )
-        ]
-    properties = schema.get("properties", {})
-    if not isinstance(properties, dict):
-        return [finding("missing_identity", rel, "config schema has no object properties")]
-    required = set(schema.get("required", []))
-    read_only = [
-        (key, prop)
-        for key, prop in properties.items()
-        if isinstance(prop, dict) and prop.get("readOnly") is True
+    if getattr(manifest, "config_schema", None) is not None:
+        return []
+    return [
+        finding(
+            "manifest_missing_identity",
+            f"{folder.name}/plugin.toml",
+            "plugin has no [config] schema, so it declares no source identity",
+        )
     ]
-    if not read_only:
-        return [
-            finding(
-                "missing_identity",
-                rel,
-                'no top-level property is marked "readOnly": true',
-            )
-        ]
-    findings: list[Finding] = []
-    for key, prop in read_only:
-        if prop.get("secret") is True:
-            findings.append(
-                finding("bad_identity", rel, f"readOnly property {key!r} is also secret")
-            )
-        if key not in required and "default" not in prop:
-            findings.append(
-                finding(
-                    "bad_identity",
-                    rel,
-                    f"readOnly property {key!r} is neither required nor defaulted",
-                )
-            )
-    return findings
 
 
 def _check_module(folder: Path, plugin_id: str) -> list[Finding]:

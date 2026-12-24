@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1289,
-  "inline": 1678,
-  "total": 2967
+  "shared": 1292,
+  "inline": 1679,
+  "total": 2971
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 45,
+   "consumers": 46,
    "lines": 31
   },
   {
@@ -564,7 +564,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 5
   },
   {
@@ -766,6 +766,16 @@
    "purpose": "One marked range on one version of one item.",
    "consumers": 4,
    "lines": 12
+  },
+  {
+   "name": "InvalidConfigError",
+   "kind": "class",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "InvalidConfigError",
+   "area": "backend/core",
+   "purpose": "A source-creation config the plugin's schema refuses.",
+   "consumers": 4,
+   "lines": 13
   },
   {
    "name": "PasswordAuthProvider",
@@ -1128,16 +1138,6 @@
    "lines": 7
   },
   {
-   "name": "InvalidConfigError",
-   "kind": "class",
-   "path": "backend/app/core/sources/settings.py",
-   "symbol": "InvalidConfigError",
-   "area": "backend/core",
-   "purpose": "A source-creation config the plugin's schema refuses.",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "InvalidTimezoneError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -1338,6 +1338,16 @@
    "lines": 3
   },
   {
+   "name": "identity_keys",
+   "kind": "function",
+   "path": "backend/app/core/sources/identity.py",
+   "symbol": "identity_keys",
+   "area": "backend/core",
+   "purpose": "The config keys that identify a source: the schema's readOnly fields.",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "is_current",
    "kind": "function",
    "path": "backend/app/core/itemtime.py",
@@ -1436,6 +1446,16 @@
    "purpose": "Whether this item's stored body is the whole post.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "read_only_fields",
+   "kind": "function",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "read_only_fields",
+   "area": "backend/core",
+   "purpose": "Top-level properties marked `\"readOnly\": true`.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "safe_return_to",
@@ -8774,7 +8794,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 34,
+   "consumers": 35,
    "lines": 7
   },
   {
@@ -8794,7 +8814,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 74
   },
   {
@@ -8818,6 +8838,16 @@
    "lines": 10
   },
   {
+   "name": "PluginManifest",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "PluginManifest",
+   "area": "backend/plugins",
+   "purpose": "A parsed `plugin.toml` (§1).",
+   "consumers": 10,
+   "lines": 15
+  },
+  {
    "name": "http_failure",
    "kind": "function",
    "path": "backend/app/plugins/feedparse.py",
@@ -8838,16 +8868,6 @@
    "lines": 65
   },
   {
-   "name": "PluginManifest",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "PluginManifest",
-   "area": "backend/plugins",
-   "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 9,
-   "lines": 15
-  },
-  {
    "name": "html_to_blocks",
    "kind": "function",
    "path": "backend/app/plugins/blocks.py",
@@ -8866,6 +8886,16 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 7,
    "lines": 12
+  },
+  {
+   "name": "load_manifest",
+   "kind": "function",
+   "path": "backend/app/plugins/manifest.py",
+   "symbol": "load_manifest",
+   "area": "backend/plugins",
+   "purpose": "Parse and validate `plugin.toml`.",
+   "consumers": 7,
+   "lines": 55
   },
   {
    "name": "ScrapedPage",
@@ -8898,14 +8928,14 @@
    "lines": 45
   },
   {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
+   "name": "ManifestError",
+   "kind": "class",
+   "path": "backend/app/plugins/errors.py",
+   "symbol": "ManifestError",
    "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 4,
-   "lines": 55
+   "purpose": "Why a manifest failed validation.",
+   "consumers": 3,
+   "lines": 14
   },
   {
    "name": "ScrapeField",
@@ -8926,16 +8956,6 @@
    "purpose": "The fields one item selector matched.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "ManifestError",
-   "kind": "class",
-   "path": "backend/app/plugins/errors.py",
-   "symbol": "ManifestError",
-   "area": "backend/plugins",
-   "purpose": "Why a manifest failed validation.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "SkippedPlugin",
@@ -8994,7 +9014,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 14,
+   "consumers": 13,
    "lines": 32
   },
   {
@@ -9308,6 +9328,16 @@
    "lines": 12
   },
   {
+   "name": "get_manifest",
+   "kind": "function",
+   "path": "backend/app/repositories/plugins.py",
+   "symbol": "get_manifest",
+   "area": "backend/repositories",
+   "purpose": "A loaded plugin's recorded manifest; `None` when unknown or not loaded.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "EditionSummary",
    "kind": "class",
    "path": "backend/app/schemas/edition_summary.py",
@@ -9544,7 +9574,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 9
   },
   {
@@ -9728,6 +9758,16 @@
    "lines": 124
   },
   {
+   "name": "SettingsUnavailableError",
+   "kind": "class",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "SettingsUnavailableError",
+   "area": "backend/services",
+   "purpose": "The source's plugin has no recorded config schema.",
+   "consumers": 4,
+   "lines": 12
+  },
+  {
    "name": "ShippedAssets",
    "kind": "class",
    "path": "backend/app/services/artifact_contract.py",
@@ -9906,16 +9946,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 18
-  },
-  {
-   "name": "SettingsUnavailableError",
-   "kind": "class",
-   "path": "backend/app/services/plugins.py",
-   "symbol": "SettingsUnavailableError",
-   "area": "backend/services",
-   "purpose": "The source's plugin has no recorded config schema.",
-   "consumers": 3,
-   "lines": 12
   },
   {
    "name": "Store",
@@ -10228,16 +10258,6 @@
    "lines": 28
   },
   {
-   "name": "FollowResult",
-   "kind": "class",
-   "path": "backend/app/services/sources.py",
-   "symbol": "FollowResult",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 13
-  },
-  {
    "name": "HostContext",
    "kind": "class",
    "path": "backend/app/services/ingest_context.py",
@@ -10405,7 +10425,7 @@
    "area": "backend/services",
    "purpose": "Follow a plugin source whose identity lives in its config document.",
    "consumers": 2,
-   "lines": 54
+   "lines": 55
   },
   {
    "name": "add_substack",
@@ -10415,7 +10435,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 34
+   "lines": 36
   },
   {
    "name": "admit_peak",
@@ -10636,6 +10656,16 @@
    "purpose": "One placement-less row per printed item, so reads and the article reader work.",
    "consumers": 2,
    "lines": 37
+  },
+  {
+   "name": "json_bytes",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "json_bytes",
+   "area": "backend/services",
+   "purpose": "Canonical JSON bytes: sorted keys, compact separators, UTF-8.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "kind_tags",
@@ -10868,6 +10898,16 @@
    "lines": 6
   },
   {
+   "name": "require_plugin_config_schema",
+   "kind": "function",
+   "path": "backend/app/services/plugin_schema.py",
+   "symbol": "require_plugin_config_schema",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
    "name": "resize",
    "kind": "function",
    "path": "backend/app/services/pictures.py",
@@ -10886,16 +10926,6 @@
    "purpose": "`(pending stories, owed pictures)` by source alias, only nonzero entries.",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "starter_catalog",
-   "kind": "function",
-   "path": "backend/app/services/onboarding_setup.py",
-   "symbol": "starter_catalog",
-   "area": "backend/services",
-   "purpose": "Return the immutable catalog entries used for the onboarding preview.",
-   "consumers": 2,
-   "lines": 3
   },
   {
    "name": "store_batch",
