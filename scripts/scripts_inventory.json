@@ -4396,14 +4396,16 @@
     "tip_signal": {
       "role": "library",
       "owner": "landing",
-      "lines": 246,
+      "lines": 256,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/tip_digest.py",
           "scripts/tip_stamps.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_wall_refresh_safety.py"
+        ],
         "docs": [],
         "ci": []
       },
