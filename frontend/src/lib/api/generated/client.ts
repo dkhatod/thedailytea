@@ -669,10 +669,7 @@ export interface paths {
         };
         /**
          * Get Picture
-         * @description One picture at one width, or 404 with no detail about why.
-         *
-         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
-         *     wants the largest width the paper draws, not a 422.
+         * @description One picture at one width; a bound `digest` refuses changed source bytes.
          */
         get: operations["get_picture_v1_items__item_id__picture_get"];
         put?: never;
@@ -6292,6 +6289,7 @@ export interface operations {
             query: {
                 url: string;
                 width?: number;
+                digest?: string | null;
             };
             header?: {
                 "If-None-Match"?: string | null;

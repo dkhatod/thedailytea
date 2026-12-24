@@ -113,6 +113,8 @@ READER_PRIMITIVE_FIELDS = (
     "alt",
     "credit",
     "src",
+    "picture_digest",
+    "picture_placeholder",
     "play",
     "badge",
     "marks_filled",

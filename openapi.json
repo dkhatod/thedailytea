@@ -4464,7 +4464,7 @@
           "pictures"
         ],
         "summary": "Get Picture",
-        "description": "One picture at one width, or 404 with no detail about why.\n\nAny width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px\nwants the largest width the paper draws, not a 422.",
+        "description": "One picture at one width; a bound `digest` refuses changed source bytes.",
         "operationId": "get_picture_v1_items__item_id__picture_get",
         "parameters": [
           {
@@ -4498,6 +4498,23 @@
               "minimum": 1,
               "default": 960,
               "title": "Width"
+            }
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Digest"
             }
           },
           {

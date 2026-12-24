@@ -1,9 +1,6 @@
 """The block language: the primitives a style writes, and the rules they obey.
 
-The procedure is shared code; the blocks and their numbers are style data
-(implementation plan §2.4). This module owns that vocabulary alone, so a look
-can be added without widening the style contract or the page plan.
-"""
+The procedure is shared code; the blocks and their numbers are style data."""
 
 from __future__ import annotations
 
@@ -243,8 +240,11 @@ class Primitive(CuratedModel):
     #: How strongly the part prints; the critic reads the composited ink.
     opacity: Share | None = None
     blend: Blend | None = None
-    #: A tone treatment from the picture's palette: duotone, screentone or one colour.
     filter: Filter | None = None
+    picture_placeholder: Literal["omit", "plate"] = Field(
+        default="omit",
+        description="Unavailable-source policy: omit the box or print a labelled plate.",
+    )
     #: A text part drawn as an outline: the atelier's numeral between the art and the figure.
     stroke_only: bool = False
     stroke_px: float | None = Field(default=None, ge=0.0)

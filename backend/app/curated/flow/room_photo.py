@@ -99,7 +99,6 @@ def photo_ground(
         if failed:
             last = "contrast"
             continue
-        # Blend each strip toward its neighbours so the veil reads as a gradient, never a stripe.
         blend = [
             max(need[j] - photo.falloff * abs(i - j) for j in range(count)) for i in range(count)
         ]
@@ -114,6 +113,7 @@ def photo_ground(
         picture = Primitive(
             type="picture", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
             src=offer.url, alt=offer.picture.label or "", credit=offer.picture.credit,
+            picture_digest=facts.content_hash,
             picture_item_id=offer.item_id, picture_focal=focus,
             filter=Filter(kind="duotone", dark_hex=palette.stock, light_hex=light),
             group_id="room:photo",

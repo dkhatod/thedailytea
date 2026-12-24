@@ -8,8 +8,11 @@ no item, and states the words a reader can hear in its place.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, Self
 
+from pydantic import Field, model_validator
+
+from .common import CuratedModel, Reason
 from .picture_facts import of
 from .renditions import forms_for, provable
 
@@ -19,6 +22,29 @@ if TYPE_CHECKING:
 PictureClass = Literal["generated", "source", "other"]
 
 GENERATED_ART_PREFIX = "data:image/svg+xml;charset=utf-8,"
+
+
+class PictureBinding(CuratedModel):
+    """What a picture primitive binds to its source: its frozen digest and placeholder policy."""
+
+    picture_digest: str | None = Field(
+        default=None,
+        description="The SHA-256 digest of the source bytes the edition bound, when measured.",
+    )
+    picture_placeholder: bool = Field(
+        default=False,
+        description="A labelled placeholder plate for a bound source that could not be drawn.",
+    )
+
+    @model_validator(mode="after")
+    def _placeholder_is_a_picture_plate(self) -> Self:
+        if not self.picture_placeholder:
+            return self
+        if getattr(self, "type", None) != "picture":
+            raise ValueError("only a picture primitive states a placeholder plate")
+        if getattr(self, "src", None) is not None:
+            raise ValueError("a placeholder plate draws no source address")
+        return self
 
 
 def _scheme(src: str) -> str:
@@ -91,22 +117,80 @@ def owner_pictures(owner_id: str, facts: Mapping[str, Any]) -> tuple[Picture, ..
     return tuple(found)
 
 
+def source_picture_of(
+    src: str | None, owner_id: str | None, facts: Mapping[str, Any]
+) -> Picture | None:
+    """The owner's own picture record that proves this exact asset address, or None."""
+    if not src or not owner_id:
+        return None
+    for picture in owner_pictures(owner_id, facts):
+        if any(provable(stated, src) for stated in _addresses_of(picture)):
+            return picture
+    return None
+
+
 def proves_source(src: str | None, owner_id: str | None, facts: Mapping[str, Any]) -> bool:
     """Whether the stated owner's facts prove the exact asset address a picture draws."""
-    if not src or not owner_id:
-        return False
-    return any(
-        provable(stated, src)
-        for picture in owner_pictures(owner_id, facts)
-        for stated in _addresses_of(picture)
-    )
+    return source_picture_of(src, owner_id, facts) is not None
+
+
+def _tail(src: str | None) -> str:
+    return (src or "").rsplit("/", 1)[-1][:60]
+
+
+def source_picture_problem(primitive: object, facts: Mapping[str, Any]) -> Reason | None:
+    """Why a picture primitive cannot prove its source binding, or None when it can."""
+    if getattr(primitive, "type", None) != "picture":
+        return None
+    kind = picture_class(primitive)
+    if kind == "generated":
+        return None
+    owner = getattr(primitive, "picture_item_id", None)
+    src = getattr(primitive, "src", None)
+    if kind == "other":
+        if getattr(primitive, "picture_placeholder", False) and (
+            not owner or not owner_pictures(owner, facts)
+        ):
+            return Reason(
+                kind="material",
+                code="picture.placeholder.owner_missing",
+                params={"owner": owner or ""},
+            )
+        return None
+    if not owner:
+        return Reason(
+            kind="material",
+            code="picture.source.owner_missing",
+            params={"src_tail": _tail(src)},
+        )
+    picture = source_picture_of(src, owner, facts)
+    if picture is None:
+        return Reason(
+            kind="material",
+            code="picture.source.unproven",
+            params={"owner": owner, "src_tail": _tail(src)},
+        )
+    credit = getattr(primitive, "credit", None)
+    if credit is not None and credit != picture.credit:
+        return Reason(
+            kind="material", code="picture.source.credit_mismatch", params={"owner": owner}
+        )
+    digest = getattr(primitive, "picture_digest", None)
+    if digest is not None and digest != picture.facts.content_hash:
+        return Reason(
+            kind="material", code="picture.source.digest_mismatch", params={"owner": owner}
+        )
+    return None
 
 
 __all__ = [
     "GENERATED_ART_PREFIX",
+    "PictureBinding",
     "PictureClass",
     "generated_art_problem",
     "owner_pictures",
     "picture_class",
     "proves_source",
+    "source_picture_of",
+    "source_picture_problem",
 ]

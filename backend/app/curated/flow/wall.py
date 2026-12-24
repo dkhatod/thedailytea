@@ -110,8 +110,6 @@ def _picture(
         )
         reason.append(whole.air)
         if scale.native_px is not None:
-            # A whole fit is a different mode, so its factor is its own: the picture inside the
-            # cell, both edges met, never the cover crop's larger one.
             scale = stated(scale.native_px, (drawn[2], drawn[3]), fit="whole")
     return [
         Primitive(
@@ -122,6 +120,8 @@ def _picture(
             w_px=max(1, drawn[2]),
             h_px=max(1, drawn[3]),
             src=screen.src,
+            credit=picture.credit,
+            picture_digest=of(picture).content_hash,
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
             item_id=item.item_id,

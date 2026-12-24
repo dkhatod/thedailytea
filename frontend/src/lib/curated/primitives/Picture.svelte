@@ -1,16 +1,8 @@
 <script lang="ts">
-	/**
-	 * One picture primitive, drawn exactly as the plan states it (plan §2.2, §5a).
-	 *
-	 * The plan's box is law: the picture covers it and never resizes it, and the alt box is what
-	 * stands there when there is no url or the image fails. A **ground** is architecture: its fit
-	 * comes from the plan's scale fact, its feather and its local scrim from the form's marks, and
-	 * it carries no frame. A labelled plate says who took it, once.
-	 */
 	import type { Palette, ReaderPrimitive } from '../page-plan';
 	import { pictureMode } from '../picture-mode';
-	import { pictureSrc } from '../picture-src';
-	import { watchImage } from '../picture-watch';
+	import { maskSrc, pictureSrc } from '../picture-src';
+	import { watchImage, watchMask } from '../picture-watch';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
@@ -21,17 +13,15 @@
 
 	let { primitive, palette, eager = false }: Props = $props();
 	const pictures = pictureMode();
-	const drawn = $derived(drawingStyle(primitive, pictures));
 	let broken = $state(false);
+	let maskFailed = $state(false);
+	const drawn = $derived(drawingStyle(primitive, pictures, { maskUnavailable: maskFailed }));
 	const showImage = $derived(!!primitive.src && !broken);
-	// G23b: a picture whose file does not arrive is a STATED state, never a lit empty frame.
-	// The plate is the page's own quiet tone with the plan's own words (alt, else credit), and
-	// the shooter counts it (`data-missing`), so a missing picture reads as one at a glance.
 	const missing = $derived(!showImage);
 	const missingWords = $derived(primitive.alt ?? primitive.credit ?? '');
 
 	const marks = $derived(primitive.form);
-	// A shot that prints off-centre: the plan's stated focal is the image's own centre.
+	const mask = $derived(maskSrc(primitive, pictures));
 	const focal = $derived(
 		primitive.picture_focal
 			? `${Math.round(primitive.picture_focal[0] * 100)}% ${Math.round(primitive.picture_focal[1] * 100)}%`
@@ -57,8 +47,6 @@
 		return `rgba(${channels.join(', ')}, ${share})`;
 	}
 
-	// The palette is a fact on the plan. A ground dissolves over the style's feather, and its
-	// scrim covers only the side where this part's type stands.
 	const night = $derived(marks?.night ?? palette.stock);
 	const feather = $derived(Math.max(0, marks?.feather_px ?? 0));
 	const featherAt = $derived(
@@ -68,7 +56,6 @@
 		`linear-gradient(to bottom, #000 0%, #000 ${featherAt}%, transparent 100%)`
 	);
 	const scrimSide = $derived(marks?.scrim_side ?? 'left');
-	// A top burn or a bottom band runs down the box; a side scrim across it.
 	const along_height = scrimSide === 'bottom' || scrimSide === 'top';
 	const scrimWidth = $derived(
 		Math.min(marks?.scrim_px ?? 0, along_height ? primitive.h_px : primitive.w_px)
@@ -80,7 +67,6 @@
 	const scrimStyle = $derived(
 		scrimSide === 'top'
 			? {
-					// The darkroom's burn: solid under the letters, fading down to the eye line.
 					top: '0px',
 					width: '100%',
 					height: `${scrimWidth}px`,
@@ -134,7 +120,10 @@
 	data-credit={primitive.credit ?? undefined}
 	data-hard-edge={borderWidth.includes('1px') ? hardEdges.join(' ') : undefined}
 	data-missing={missing ? 'true' : undefined}
+	data-placeholder={primitive.picture_placeholder ? 'true' : undefined}
+	data-mask-missing={maskFailed ? (primitive.clip?.cutout_src ? 'cutout' : 'mask') : undefined}
 	use:watchImage={{ src: primitive.src, set: (value) => (broken = value) }}
+	use:watchMask={{ src: mask, set: (value) => (maskFailed = value) }}
 	style={drawn}
 	style:left="{primitive.x_px}px"
 	style:top="{primitive.y_px}px"
@@ -181,11 +170,9 @@
 		<span class="curated-picture-label">{primitive.alt}</span>
 	{/if}
 	{#if missing}
-		<!-- The stated absence: a quiet plate and the plan's words, never a bright box. -->
-		<span class="curated-missing" data-missing-words>{missingWords || 'no picture'}</span>
+			<span class="curated-missing" data-missing-words>{missingWords || 'no picture'}</span>
 	{/if}
 	{#if primitive.play}
-		<!-- A video's still says so: a play mark, and its length over the corner. -->
 		<span class="curated-play" data-play aria-hidden="true"></span>
 	{/if}
 	{#if primitive.badge}

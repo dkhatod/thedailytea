@@ -164,7 +164,7 @@ def _error_code(error: Exception) -> str:
     if isinstance(error, (ExhibitPlateTooTall, PageUnsettable)):
         return error.code
     if isinstance(error, FlowError):
-        return "flow"
+        return str(getattr(error, "code", "flow"))
     if isinstance(error, FactsError):
         return "facts"
     if isinstance(error, PreviewPresetRefused):

@@ -187,6 +187,8 @@ export interface ReaderPrimitive {
   credit?: string | null;
   /** A picture's image url: the reader fits it inside the box the plan states. */
   src?: string | null;
+  picture_digest?: string | null;
+  picture_placeholder?: boolean | null;
   /** A video's still: the reader draws a play mark on its box. */
   play?: boolean;
   /** The words a picture carries over it: a still's length. */

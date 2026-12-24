@@ -30,7 +30,7 @@ Notebook returns a kept mark to its exact version, block and UTF-16 range in the
 
 ## Pictures and masks
 
-A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask image load does not yet emit a browser drawing diagnostic; that reader diagnostic and the required-asset fallback policy remain an explicit follow-up.
+A picture that did not arrive stays the reader's own state, never a lit empty box: the plan's own words (alt, else the stated credit) stand on a quiet plate with `data-missing`, and a plan placeholder also states `data-placeholder`. A picture bound to a frozen `picture_digest` requests that digest through the proxy; changed source bytes are refused rather than drawn under the old plan. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask or cut-out preload drops the mask CSS so the picture prints uncut and emits `data-mask-missing="mask|cutout"`; the plan stays frozen and the fallback is explicit.
 
 ## Preferences: what is stored where
 

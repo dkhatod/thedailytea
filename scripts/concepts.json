@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1317,
-  "inline": 1728,
-  "total": 3045
+  "inline": 1726,
+  "total": 3043
  },
  "concepts": [
   {
@@ -1644,7 +1644,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 244,
+   "consumers": 243,
    "lines": 207
   },
   {
@@ -1674,7 +1674,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 221,
+   "consumers": 222,
    "lines": 32
   },
   {
@@ -1725,7 +1725,7 @@
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
    "consumers": 69,
-   "lines": 102
+   "lines": 105
   },
   {
    "name": "CuratedModel",
@@ -1734,7 +1734,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 62,
+   "consumers": 63,
    "lines": 4
   },
   {
@@ -1955,7 +1955,7 @@
    "area": "backend/curated",
    "purpose": "One part of a block.",
    "consumers": 22,
-   "lines": 345
+   "lines": 348
   },
   {
    "name": "Keyed",
@@ -2345,7 +2345,7 @@
    "area": "backend/curated",
    "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
    "consumers": 10,
-   "lines": 105
+   "lines": 108
   },
   {
    "name": "visible_share",
@@ -4045,7 +4045,7 @@
    "area": "backend/curated",
    "purpose": "The plan around the pages: its provenance, its palette and its reading order.",
    "consumers": 4,
-   "lines": 41
+   "lines": 43
   },
   {
    "name": "parts_primitives",
@@ -7055,7 +7055,7 @@
    "area": "backend/curated",
    "purpose": "The desk's page: the strongest frame full bleed, its title, and the tape as a strip.",
    "consumers": 2,
-   "lines": 338
+   "lines": 340
   },
   {
    "name": "fill",
@@ -7825,7 +7825,7 @@
    "area": "backend/curated",
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 2,
-   "lines": 156
+   "lines": 154
   },
   {
    "name": "picture_record",
@@ -9684,7 +9684,7 @@
    "symbol": "PictureFactsStore",
    "area": "backend/services",
    "purpose": "A directory of one JSON record per address.",
-   "consumers": 15,
+   "consumers": 14,
    "lines": 79
   },
   {

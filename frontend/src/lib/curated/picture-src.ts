@@ -23,7 +23,10 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
 	if (!owner) return raw;
 	const width = Math.max(1, Math.round((primitive.w_px ?? 0) * RETINA));
 	const item = encodeURIComponent(owner);
-	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}`;
+	const bound = primitive.picture_digest
+		? `&digest=${encodeURIComponent(primitive.picture_digest)}`
+		: '';
+	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${bound}`;
 }
 
 /**
@@ -38,6 +41,13 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
  * station keeps `raw` mode, where the reference is drawn as it stands — a diagnostic, not a reader
  * path.
  */
+export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
+	const clip = primitive.clip;
+	if (!clip) return null;
+	if (clip.mask) return `data:image/png;base64,${clip.mask}`;
+	return cutoutSrc(primitive, mode);
+}
+
 export function cutoutSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
 	const raw = primitive.clip?.cutout_src ?? null;
 	if (!raw) return null;

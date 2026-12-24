@@ -544,6 +544,8 @@ def _picture_part(
         y_px=y_px,
         alt=picture.label,
         src=picture.url,
+        credit=picture.credit,
+        picture_digest=of(picture).content_hash,
         picture=picture,
         picture_item_id=item_id,
         item_id=item_id,
@@ -563,12 +565,7 @@ def _mat_part(
     desk_id: str,
     item_id: str,
 ) -> Part | None:
-    """The tint under a whole picture: furniture that takes the slack a crop would hide.
-
-    The frame is the picture's own box plus the mat's pad on every side (`picture_frame.box`),
-    drawn before the picture so the art stands on it. Only art whose marks are its meaning
-    gets a mat; a photograph fills its frame.
-    """
+    """The tint under a whole picture: only art whose marks are its meaning gets a mat."""
     if not matted(picture):
         return None
     return Part(

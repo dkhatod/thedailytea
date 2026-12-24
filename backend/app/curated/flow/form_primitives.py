@@ -307,12 +307,7 @@ def _picture(
     treatment: str = "none",
     density: float = 1.0,
 ) -> Primitive:
-    """One picture a form places, with the rectangle a whole-fit picture prints in.
-
-    A plate built from a form keeps a picture's words exactly as a plate built from a block
-    does: the same `whole_fit_scale` call the body's picture and the exhibit's plate make, so
-    no form-built cover crops a word the page could have kept (SC1b/4).
-    """
+    """One picture a form places, with the rectangle a whole-fit picture prints in."""
     picture = negotiated(picture, Box(int(x), int(y), int(w), int(h)), density=density)
     scale = stated(
         (of(picture).capacity.px_w, of(picture).capacity.px_h),
@@ -333,6 +328,7 @@ def _picture(
         src=picture.url,
         alt=picture.label or entry.series or "",
         credit=picture.credit,
+        picture_digest=of(picture).content_hash,
         picture_scale=scale,
         picture_item_id=entry.entry_id,
         slot=slot,  # type: ignore[arg-type]

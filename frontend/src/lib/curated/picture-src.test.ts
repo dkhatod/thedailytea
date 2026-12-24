@@ -57,4 +57,30 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 		expect(cutoutSrc(plate({ clip: null } as Partial<ReaderPrimitive>))).toBeNull();
 		expect(pictureSrc(plate())).toMatch(/^\/api\/pictures\//);
 	});
+
+	it('a frozen picture digest travels with the proxied source request and is absent when unstated', () => {
+		const frozen = pictureSrc(plate({ picture_digest: DIGEST } as Partial<ReaderPrimitive>));
+		expect(frozen).toContain(`&digest=${DIGEST}`);
+		expect(pictureSrc(plate({ picture_digest: null } as Partial<ReaderPrimitive>))).not.toContain('digest=');
+		expect(pictureSrc(plate({ picture_digest: DIGEST } as Partial<ReaderPrimitive>), 'raw')).toBe(
+			'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195516.jpg'
+		);
+	});
+
+	it('a source picture takes a stated duotone or one-colour filter and draws it', () => {
+		for (const one of [
+			{ kind: 'duotone' as const, dark_hex: '#111111', light_hex: '#eeeeee' },
+			{ kind: 'one_colour' as const, ink_hex: '#663311' }
+		]) {
+			const style = drawingStyle(plate({ filter: one } as Partial<ReaderPrimitive>), 'proxy');
+			expect(style).toContain('filter: url(#curated-filter-');
+		}
+	});
+
+	it('a cut-out that failed to load draws no mask and leaves the picture uncut', () => {
+		expect(drawingStyle(plate(), 'proxy')).toContain('mask-image');
+		const failed = drawingStyle(plate(), 'proxy', { maskUnavailable: true });
+		expect(failed).not.toContain('mask-image');
+		expect(drawingStyle({ ...plate(), clip: { shape: { kind: 'circle', cx: 5, cy: 5, r: 2 } } } as ReaderPrimitive, 'proxy', { maskUnavailable: true })).toContain('clip-path');
+	});
 });

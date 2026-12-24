@@ -230,6 +230,9 @@ class Part:
     play: bool = False
     badge: str | None = None
     picture_item_id: str | None = None
+    credit: str | None = None
+    picture_digest: str | None = None
+    picture_placeholder: bool = False
     picture: Picture | None = None
     """The picture this part prints, so the page can sample its ground under the type.
 
@@ -484,11 +487,6 @@ def _with_clip(
     findings: list[Reason],
 ) -> Part:
     """Resolve the row's clip against the picture's own offers, and state a refusal."""
-    # A layer child resolves its own picture (`part.picture`); the block context is the fallback.
-    # **A move states its own ink** (ADR-0121: choices are data). A block row may name a clip,
-    # and a picture's own move may too — `pictures.json`'s `on_paper` asks for the cut-out its
-    # words always meant. The move's clip is read only when the block states none, so a row that
-    # names a clip still wins, and every existing page prints exactly as it did.
     stated = primitive.clip
     if stated is None and part.picture_scale is not None and part.picture_scale.clip:
         stated = ClipRow(by=part.picture_scale.clip)
