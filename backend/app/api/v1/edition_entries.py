@@ -17,7 +17,9 @@ from datetime import datetime
 from typing import Any, cast
 
 from app.core.paywall import printable
-from app.schemas.editions import EditionItemEntry
+from app.schemas.edition_item import EditionItemEntry
+from app.services.edition_source_facts import source_id_of as source_id_of
+from app.services.edition_source_facts import source_name as source_name
 
 
 def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
@@ -30,7 +32,9 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     payload: Mapping[str, Any] = (
         cast("Mapping[str, Any]", raw_payload) if isinstance(raw_payload, Mapping) else {}
     )
-    reasons = r["reasons"] if isinstance(r["reasons"], list) else []
+    reasons: list[dict[str, object]] = (
+        cast("list[dict[str, object]]", r["reasons"]) if isinstance(r["reasons"], list) else []
+    )
     frozen_sources = r["frozen_sources"] if isinstance(r["frozen_sources"], dict) else {}
     published_at = r["published_at"] if isinstance(r["published_at"], datetime) else None
     # The last gate before a body reaches a browser: a story the pool refused
@@ -61,41 +65,3 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     entry.item_id = str(r["item_id"]) if r.get("item_id") else None
     entry.item_version_id = str(r["item_version_id"]) if r.get("item_version_id") else None
     return entry
-
-
-def _matched_alias(reasons: list[dict[str, object]]) -> str | None:
-    """The alias the matched_feed reason names, or None."""
-    for reason in reasons:
-        if reason.get("code") != "matched_feed":
-            continue
-        params = reason.get("params")
-        alias = params.get("alias") if isinstance(params, dict) else None
-        return alias if isinstance(alias, str) else None
-    return None
-
-
-def source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
-    """The source's display name via the matched_feed reason (ADR-0010)."""
-    alias = _matched_alias(reasons)
-    if alias is None:
-        return None
-    source = frozen_sources.get(alias)
-    if isinstance(source, dict) and isinstance(source.get("name"), str):
-        return source["name"]
-    return alias
-
-
-def source_id_of(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
-    """The frozen snapshot's stable source id for this item (slice D/G2).
-
-    Identity comes from the snapshot frozen at compose — never from
-    matching today's names or aliases, which a reused alias or rename
-    would silently reassign to a different outlet.
-    """
-    alias = _matched_alias(reasons)
-    if alias is None:
-        return None
-    source = frozen_sources.get(alias)
-    if isinstance(source, dict) and isinstance(source.get("source_id"), str):
-        return source["source_id"]
-    return None

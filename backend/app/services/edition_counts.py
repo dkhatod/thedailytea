@@ -58,8 +58,8 @@ def frozen_sources(
         waiting = pending.get(source.alias, 0)
         owed = owed_pictures.get(source.alias, 0)
         state, reason = persisted_state(
-            last_status=None,
-            last_error=None,
+            last_status=source.last_status,
+            last_error=source.last_error,
             next_fetch_at=source.next_fetch_at,
             pending=waiting,
             owed_pictures=owed,
@@ -69,6 +69,7 @@ def frozen_sources(
         out[source.alias] = {
             "source_id": str(source.source_id),
             "name": source.name,
+            **({"stated_name": source.stated_name} if source.stated_name else {}),
             "priority": source.priority,
             "fresh": any(
                 ref.clock >= now - FRESH_WINDOW for ref in pool_by_source.get(source.alias, [])

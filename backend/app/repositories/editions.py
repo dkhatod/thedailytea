@@ -22,6 +22,7 @@ from app.core.itemtime import is_current, parse_event_time
 from app.core.paywall import Tally, Verdict, classify, verdict
 from app.repositories.edition_pool import PoolCandidate as PoolCandidate
 from app.repositories.edition_pool import PoolRead as PoolRead
+from app.repositories.edition_source_rows import EditionSourceRepo
 from app.repositories.edition_sources import Source
 from app.repositories.edition_writes import EditionWriteRepo
 
@@ -61,33 +62,10 @@ class EditionReadRepo:
         return int(number)
 
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
-        rows = await self._session.execute(
-            text(
-                "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
-                " ps.section_key AS desk, ps.treatment, st.next_fetch_at"
-                " FROM paper_sources ps JOIN sources s ON s.id = ps.source_id"
-                " LEFT JOIN source_state st"
-                "   ON st.source_id = ps.source_id AND st.user_id = ps.user_id"
-                " WHERE ps.paper_id = :p AND ps.user_id = :u AND s.user_id = :u"
-                "   AND s.enabled AND s.removed_at IS NULL AND NOT ps.muted"
-                " ORDER BY ps.alias"
-            ),
-            {"p": profile_id, "u": user_id},
+        """The paper's live sources and their latest run, scoped to the owner."""
+        return await EditionSourceRepo(self._session).load_sources(
+            profile_id=profile_id, user_id=user_id
         )
-        return [
-            Source(
-                source_id=r["source_id"],
-                name=r["name"],
-                stated_name=r["stated_name"],
-                alias=r["alias"],
-                priority=r["priority"],
-                tags=tuple(r["tags"] or ()),
-                desk=r["desk"],
-                treatment=r["treatment"],
-                next_fetch_at=r["next_fetch_at"],
-            )
-            for r in rows.mappings()
-        ]
 
     async def load_pool(
         self,

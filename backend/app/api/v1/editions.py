@@ -23,8 +23,10 @@ from app.api.clock import NowDep
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.edition_plan import router as edition_plan_router
+from app.api.v1.edition_why import router as edition_why_router
 from app.api.v1.jobs import jobs_router
 from app.api.v1.pictures import router as pictures_router
+from app.api.v1.preview_request import PREVIEW_MODES, PreviewModeError, PreviewSectionError
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.http_caching import etag_body
@@ -40,24 +42,6 @@ from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
 
-# why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
-PREVIEW_MODES = frozenset({"today", "fullest"})
-
-
-class PreviewModeError(AppError):
-    """A preview mode the route does not answer."""
-
-    code = "invalid_preview_mode"
-    http_status = 422
-
-
-class PreviewSectionError(AppError):
-    """A question about a section, asked without naming one (TASK-DK0180)."""
-
-    code = "preview_section_required"
-    http_status = 422
-
-
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
 
 # The picture route lives in its own module (ADR-0090) and rides this router, so the
@@ -65,6 +49,7 @@ router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(requir
 router.include_router(pictures_router)
 router.include_router(edition_lookup_router)
 router.include_router(edition_plan_router)
+router.include_router(edition_why_router)
 router.include_router(jobs_router)
 
 SESSION_COOKIE = "tdt_session"

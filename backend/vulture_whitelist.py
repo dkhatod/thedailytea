@@ -133,6 +133,11 @@ _ = next_page_url  # unused function (backend/app/plugins/feedpages.py:14)
 blind_pairs = None
 _ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
 
+get_edition_why = None
+_ = get_edition_why  # why: FastAPI route handler · vulture
+words_basis = None
+_ = words_basis  # why: pydantic response field · vulture
+
 # `paper_summary` / `probe_debt` / `probe_scorecard` / `result_record` — the completeness
 # service's public readings; `scripts/probes/grab_probe.py` and the DB tests call them from
 # outside vulture's `backend/app` scan set. Script/test-facing API false positive.
