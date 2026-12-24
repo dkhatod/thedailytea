@@ -629,16 +629,16 @@ def test_authorization_bearer_and_colon_less_lines_are_redacted() -> None:
     raw = (
         "Authorization: Bearer shortbearer99\n"
         "The quick brown fox jumps over the lazy dog\n"
-        "File /tmp/private/item.txt, line 3, in <module>\n"
+        "File /private/secret/item.txt, line 3, in <module>\n"
     )
     report = "\n".join(tip_signal.failure_report("sabotage", raw))
     assert "shortbearer99" not in report, report
     assert "quick brown fox" not in report, report
-    assert "/tmp/private/item.txt" not in report, report
+    assert "/private/secret/item.txt" not in report, report
     assert "shortbearer99" not in tip_signal.last_line("Authorization: Bearer shortbearer99")
     assert "quick brown fox" not in tip_signal.last_line(raw)
     assert "shortbearer99" not in tip_signal.verdict_line(raw, r"^Authorization: ")
-    assert "/tmp/private/item.txt" not in tip_signal.last_line(raw)
+    assert "/private/secret/item.txt" not in tip_signal.last_line(raw)
 
 
 def test_a_crashing_wall_log_redacts_bearer_and_colon_less_prose(
