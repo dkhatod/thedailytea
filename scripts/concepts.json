@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1292,
-  "inline": 1687,
-  "total": 2979
+  "shared": 1290,
+  "inline": 1684,
+  "total": 2974
  },
  "concepts": [
   {
@@ -535,7 +535,7 @@
    "area": "backend/api",
    "purpose": "One item row, as the reader receives it.",
    "consumers": 4,
-   "lines": 41
+   "lines": 43
   },
   {
    "name": "client_address",
@@ -9045,7 +9045,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 11,
-   "lines": 117
+   "lines": 94
   },
   {
    "name": "PoolRepository",
@@ -9095,7 +9095,7 @@
    "area": "backend/repositories",
    "purpose": "One source of one paper: what it is, and what the reader made of it.",
    "consumers": 5,
-   "lines": 20
+   "lines": 22
   },
   {
    "name": "CuratedMemory",
@@ -9398,16 +9398,6 @@
    "lines": 33
   },
   {
-   "name": "EditionItemEntry",
-   "kind": "class",
-   "path": "backend/app/schemas/editions.py",
-   "symbol": "EditionItemEntry",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 20
-  },
-  {
    "name": "EditionListResponse",
    "kind": "class",
    "path": "backend/app/schemas/edition_summary.py",
@@ -9416,16 +9406,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 3
-  },
-  {
-   "name": "EditionPreviewResponse",
-   "kind": "class",
-   "path": "backend/app/schemas/editions.py",
-   "symbol": "EditionPreviewResponse",
-   "area": "backend/schemas",
-   "purpose": "An edition the composer has drawn but not written.",
-   "consumers": 2,
-   "lines": 22
   },
   {
    "name": "HomeObservationResponse",
