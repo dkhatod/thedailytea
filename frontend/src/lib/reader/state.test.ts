@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import { ReaderState } from './state.svelte';
 import { editionHeadHints } from './readPathHints';
-import { orderedPrimitives, type PagePlan, type Palette } from '../curated/page-plan';
+import { orderedPrimitives, type ReaderPagePlan, type Palette } from '../curated/page-plan';
 import type { FrameSelection } from '../layout/frames';
 import type { EditionPageData } from '../layout/types';
 
@@ -35,14 +35,14 @@ const PALETTE: Palette = {
 	chalk: '#f4f4f4',
 	soft: '#777777'
 };
-const PLAN: PagePlan = {
+const PLAN: ReaderPagePlan = {
 	schema_version: '1',
 	edition_id: 'placed',
 	frame_id: 'a4',
 	palette: PALETTE,
 	pages: [
-		{ n: 1, role: 'cover', slack_px: 0, primitives: [] },
-		{ n: 2, role: 'body', section: 'read', slack_px: 0, primitives: [] }
+		{ n: 1, role: 'cover', primitives: [] },
+		{ n: 2, role: 'body', section: 'read', primitives: [] }
 	]
 };
 const PLAN_URL = '/api/editions/placed/plan/a4';
@@ -443,11 +443,11 @@ it('asks before replacing the page if the reader interacts during the initial re
 
 describe('the split page plan (ADR-0197)', () => {
 	const PAGES = [
-		{ n: 1, role: 'cover' as const, slack_px: 0, primitives: [] },
-		{ n: 2, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] },
-		{ n: 3, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] }
+		{ n: 1, role: 'cover' as const, primitives: [] },
+		{ n: 2, role: 'body' as const, section: 'read', primitives: [] },
+		{ n: 3, role: 'body' as const, section: 'read', primitives: [] }
 	];
-	const THREE: PagePlan = { ...PLAN, page_count: 3, pages: PAGES };
+	const THREE: ReaderPagePlan = { ...PLAN, page_count: 3, pages: PAGES };
 	const slice = (n: number) => ({ ...THREE, pages: [PAGES[n - 1]] });
 	const pageOf = (url: string) => {
 		const parsed = new URL(url, 'https://paper.test');
@@ -506,10 +506,9 @@ describe('the split page plan (ADR-0197)', () => {
 			n: 2,
 			role: 'body' as const,
 			section: 'read',
-			slack_px: 0,
 			primitives: [text(1), text(2)]
 		};
-		const reordered: PagePlan = {
+		const reordered: ReaderPagePlan = {
 			...THREE,
 			pages: [PAGES[0], page2, PAGES[2]],
 			reading_order: [
@@ -518,7 +517,7 @@ describe('the split page plan (ADR-0197)', () => {
 			]
 		};
 		// What the server's slice_plan sends: only that page's reading-order refs.
-		const sliced = (n: number): PagePlan => ({
+		const sliced = (n: number): ReaderPagePlan => ({
 			...reordered,
 			pages: [reordered.pages[n - 1]],
 			reading_order: (reordered.reading_order ?? []).filter((ref) => ref.page_n === n)
@@ -563,7 +562,7 @@ describe('the split page plan (ADR-0197)', () => {
 	});
 
 	it('reads the whole A4 plan for print while the phone plan is split', async () => {
-		const phone: PagePlan = { ...THREE, frame_id: 'phone', page_count: 1, pages: [PAGES[0]] };
+		const phone: ReaderPagePlan = { ...THREE, frame_id: 'phone', page_count: 1, pages: [PAGES[0]] };
 		vi.stubGlobal('fetch', async (url: string) => {
 			const { value, path } = pageOf(url);
 			if (path.endsWith('/phone')) return new Response(JSON.stringify(phone));

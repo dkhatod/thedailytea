@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { mapFramePage } from "./frameContinuity";
-import type { PagePlan, Page } from "../curated/page-plan";
+import type { ReaderPagePlan, ReaderPage } from "../curated/page-plan";
 
-const page = (n: number, ids: string[]): Page => ({
+const page = (n: number, ids: string[]): ReaderPage => ({
   n,
   role: "body",
-  slack_px: 0,
   primitives: [],
   blocks: ids.map((item_id) => ({
     item_id,
@@ -14,7 +13,7 @@ const page = (n: number, ids: string[]): Page => ({
     of_parts: 1,
   })),
 });
-const plan = (...pages: Page[]) => ({ pages }) as PagePlan;
+const plan = (...pages: ReaderPage[]) => ({ pages }) as ReaderPagePlan;
 
 describe("frame continuity", () => {
   it("maps a story only when its identity identifies one destination page", () => {

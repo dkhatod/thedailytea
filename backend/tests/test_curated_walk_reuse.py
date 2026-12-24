@@ -11,8 +11,8 @@ Study curated-prune-2026-12-16 re-run on the templates-pruned tree (five warm 16
   and prints the same papers. Pruning the offer is style data (`score.desk_options.news`).
 
 Both prunes leave the editorial allowance where it was: the declined incumbent scale walk still
-counts in `composed_calls` (docs/decisions.md, 14 December 2026: a budget is an input, never a
-percentage of work performed).
+counts in `composed_calls` (docs/composition-engine-decisions.md, 14 December 2026: a budget
+is an input, never a percentage of work performed).
 """
 
 from __future__ import annotations

@@ -108,7 +108,7 @@ class EditionReadRepo:
 
         An item whose body the paper cannot prove is whole is not in the pool
         either, for the same reason: `app.core.paywall` owns that rule,
-        and this read is the one place it is applied (docs/adr/0070).
+        and this read is the one place it is applied (docs/composition-engine-decisions.md).
         """
         if not source_ids:
             return PoolRead([], [], {})
