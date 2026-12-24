@@ -1,6 +1,6 @@
 # Product architecture
 
-**Owns:** reader-facing concepts, scope and the effects of actions. **Status:** product direction, not a feature inventory or a proposed table per noun. For motivation see [A paper of your own](../product-direction.md); for storage see the [data model](../data-model.md).
+**Owns:** reader-facing concepts, scope and the effects of actions. **Status:** product direction, not a feature inventory or a proposed table per noun. For motivation see [A paper of your own](product-direction-2026-12.md); for storage see the [data model](../data-model.md).
 
 ## Ownership
 

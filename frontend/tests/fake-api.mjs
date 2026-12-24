@@ -63,7 +63,7 @@ export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
 export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
-// why: a paper saved before tags replaced item kinds carries feed.types; the preview must not send it · docs/product-architecture.md
+// why: a paper saved before tags replaced item kinds carries feed.types; the preview must not send it · docs/product.md
 export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 // Separate mutable settings for enhanced and native form submissions.

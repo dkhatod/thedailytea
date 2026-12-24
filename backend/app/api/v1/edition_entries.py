@@ -36,7 +36,7 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     # The last gate before a body reaches a browser: a story the pool refused
     # cannot be in this row, and one that somehow is must not hand over text the
     # paper cannot prove is the whole post (`app.core.paywall`,
-    # docs/adr/0070). The summary, the deck and the plate do print: they are what
+    # docs/plugins.md). The summary, the deck and the plate do print: they are what
     # the source publishes to everyone.
     body = payload.get("body") if printable(payload) else None
     # Curated detail projects this small fact without fetching the full article body;

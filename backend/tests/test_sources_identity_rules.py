@@ -1,6 +1,6 @@
 """Source identity rules: which config keys make two follows the same source.
 
-The canonical-hash test travels with the rules it guards (docs/adr/0013).
+The canonical-hash test travels with the rules it guards (docs/plugins.md).
 """
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ def test_identity_config_refuses_a_config_missing_its_identity_key() -> None:
 
 
 def test_differing_extraction_settings_do_not_change_identity() -> None:
-    """The whole point of docs/adr/0013: editing a setting must never look
+    """The whole point of docs/plugins.md: editing a setting must never look
     like a different source to the `(user_id, plugin_id, config_hash)` dedup
     index."""
     base = {"url": "https://a.example/feed"}

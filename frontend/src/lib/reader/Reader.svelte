@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The reader (docs/reader-rebuild-design.md).
+	 * The reader (docs/reader.md).
 	 *
 	 * One camera over the frozen page grid. The server-rendered edition below is
 	 * the base layer: it is what a reader gets with JavaScript off, in print and
