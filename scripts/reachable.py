@@ -6,8 +6,8 @@ The tree could answer "does anything run this module?" for a *make target* (`mak
 0 unclassified) and for a *file size*, but not for a module. `scripts/test_value.py` is the module
 that showed the gap: a make target runs it, a doc describes it, and no gate reads its answer -
 reachable, documented, unconsulted - and no guard we owned could say so. The house bar already
-asked the question (`docs/harness/MANAGER.md`, "a second reader ... and an invoker"); this module is
-the machine that answers it.
+asked the question ("a second reader ... and an invoker"); this module is the machine that answers
+it.
 
 Three states, one owner each:
 

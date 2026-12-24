@@ -64,7 +64,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "private briefs - so nothing invokes it and no code reads the refusal; the reader is the "
         "lane that typed it as its second command",
     ),
-    Provenance("briefs-lint", "none", 0, "manual"),
     Provenance(
         "bombadil-sources",
         "harness-local/scratch/bombadil-sources/run-<n>.trace",

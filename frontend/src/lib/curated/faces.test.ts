@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 import { faceVar, scopes } from "./faces";
-import type { Page, PagePlan, Palette } from "./page-plan";
+import type { ReaderPage, ReaderPagePlan, Palette } from "./page-plan";
 import PageView from "./Page.svelte";
 
 const palette: Palette = {
@@ -15,8 +15,8 @@ const palette: Palette = {
 	soft: "#807968"
 };
 
-function plan(section?: string): PagePlan {
-	const page: Page = { n: 1, role: "body", section, slack_px: 0, primitives: [] };
+function plan(section?: string): ReaderPagePlan {
+	const page: ReaderPage = { n: 1, role: "body", section, primitives: [] };
 	return {
 		schema_version: "5",
 		edition_id: "fixture",

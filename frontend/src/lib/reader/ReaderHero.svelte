@@ -19,7 +19,7 @@
 
 <script lang="ts">
 	/**
-	 * The cover-open flight, as one overlay (docs/reader-rebuild-design.md
+	 * The cover-open flight, as one overlay (docs/reader.md
 	 * (Camera and movement)).
 	 *
 	 * The joined spread — the tapped page and its partner — starts at the tapped

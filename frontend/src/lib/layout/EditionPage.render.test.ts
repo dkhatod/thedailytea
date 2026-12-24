@@ -192,8 +192,11 @@ describe('the normal edition', () => {
 		}
 	});
 
-	it('does not render a Print button without JavaScript', () => {
-		expect(page).not.toContain('Print this edition');
+	it('offers the static print link without a Print button without JavaScript', () => {
+		expect(page).toMatch(
+			/<a[^>]*href="\/papers\/paper\/editions\/42\/print"[^>]*>[\s\S]*?Print this edition[\s\S]*?<\/a>/
+		);
+		expect(page).not.toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*Print this edition/);
 		expect(page).not.toContain('>Print edition<');
 	});
 

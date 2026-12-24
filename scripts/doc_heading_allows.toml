@@ -3,6 +3,16 @@
 # never fatal. Delete a row when the heading is back or the base no longer holds it.
 
 [[allow]]
+doc = "harness/README.md"
+heading = "## The brief standard (every lane, every time)"
+why = "product-boundary-1: the owner methodology section belonged to the private workflow harness, not the product repository; it now lives outside product."
+
+[[allow]]
+doc = "harness/README.md"
+heading = "## Traps that have cost a lane real time"
+why = "product-boundary-1: retitled product-neutral as Tool traps that have cost real time; no contract lost."
+
+[[allow]]
 doc = "README.md"
 heading = "Working on it"
 why = "docs-tooling-trim-1-pass4 (21 Dec 2026): README is an index; the local-check commands and target explanation live in docs/tooling.md, so the non-routing section was removed."

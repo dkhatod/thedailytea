@@ -325,3 +325,67 @@ wasAttributedTo = None
 _ = wasAttributedTo  # why: pydantic response field · exact-frozen-manifest
 wasGeneratedBy = None
 _ = wasGeneratedBy  # why: pydantic response field · exact-frozen-manifest
+
+
+get_extensions = None
+_ = get_extensions  # why: FastAPI route handler · extensions-catalog
+compatibility = None
+_ = compatibility  # why: pydantic response field · extensions-catalog
+license = None
+_ = license  # why: pydantic response field · extensions-catalog
+used_by = None
+_ = used_by  # why: pydantic response field · extensions-catalog
+toggle_capability = None
+_ = toggle_capability  # why: test-facing catalog operation · extensions-catalog
+_network_backend = None
+# why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
+_ = _network_backend
+_inside_the_pack = None
+_ = _inside_the_pack
+docs = None
+_ = docs
+licences = None
+_ = licences
+provides = None
+_ = provides
+pack_paths = None
+_ = pack_paths
+pack_style = None
+_ = pack_style
+
+# why: retention policy constants are test-facing outside the scan set · vulture
+# why: dataclass fields are test-facing outside the scan set · vulture
+DEFAULT_RETENTION_MODE = None
+_ = DEFAULT_RETENTION_MODE
+RETENTION_CLASSES = None
+_ = RETENTION_CLASSES
+RETENTION_HORIZON_YEARS = None
+_ = RETENTION_HORIZON_YEARS
+RETENTION_MODES = None
+_ = RETENTION_MODES
+RETENTION_ROOTS = None
+_ = RETENTION_ROOTS
+VERSION_PINS = None
+_ = VERSION_PINS
+WORKING_MATERIAL = None
+_ = WORKING_MATERIAL
+version_eligible_for_cleanup = None
+_ = version_eligible_for_cleanup
+aggressive_pruning = None
+_ = aggressive_pruning
+compose_race_retry = None
+_ = compose_race_retry
+compression_and_dedupe = None
+_ = compression_and_dedupe
+document_column = None
+_ = document_column
+eligible_when = None
+_ = eligible_when
+latest_revision_protected = None
+_ = latest_revision_protected
+permanent = None
+_ = permanent
+prune_last_version_as_whole_item = None
+_ = prune_last_version_as_whole_item
+smart_clean = None
+_ = smart_clean

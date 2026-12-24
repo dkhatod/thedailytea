@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The Magazine front cover (docs/reader-rebuild-design.md (Layout and opening)).
+	 * The Magazine front cover (docs/reader.md (Layout and opening)).
 	 *
 	 * It is a leaf before page 1, not a page: it carries no number and is not in
 	 * the tab strip. Its grid is made of real miniatures drawn by the same

@@ -4,31 +4,54 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import uuid
+from collections.abc import Mapping
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
+from scripts.backup.edition import verify_edition_payload
+from scripts.backup.manifest import EditionReopenFailed
+from scripts.db_backup import backup_database, restore_drill
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import MIN_SECRETS_KEY_BYTES, Settings
+from app.db import Database
+from app.repositories.edition_writes import EditionWriteRepo
+from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import artifact_contract
 from app.services.account_export import export_account
 from app.services.artifact_contract import (
     FONT_CSS_ASSET_ID,
+    PLAN_SCHEMA_VERSION,
+    RENDERER_VERSION,
     ArtifactMissing,
+    ManifestInvalid,
     json_digest,
     sha256_digest,
     validate_manifest,
 )
 from app.services.artifact_manifest import build_artifact_manifest, font_records
 from app.services.compose import ComposeService
+from app.services.edition_publish import write_edition
 from app.services.jcs import jcs_bytes
+from tests.db_server import migrate, scratch_database
 from tests.edition_manifest_fixtures import (
     NOW,
+    capture_plan_representations,
     fixture_assets,
+    hand_plans,
+    insert_synthetic_edition,
+    raw_get,
     seed_paper,
+    simple_plan,
 )
-from tests.support import make_user
+from tests.fixtures_app import app_client
+from tests.support import app_settings, make_user
 from tests.test_edition_plan_api import auth
 
 pytestmark = pytest.mark.slow
@@ -152,7 +175,7 @@ async def test_manifest_parts_match_stored_plan_and_wire_exactly(
     await auth(client, session, user)
     healthy = await client.get(f"/v1/editions/{edition_id}/verify")
     assert healthy.status_code == 200
-    assert healthy.json()["status"] == "verified"
+    assert healthy.json()["status"] == "verified", healthy.json()["failures"]
     assert healthy.json()["verified"] is True
     await session.execute(
         text(
@@ -226,7 +249,9 @@ async def test_manifest_parts_match_stored_plan_and_wire_exactly(
         failure["kind"] == "part" and failure["code"] == "digest_mismatch"
         for failure in tampered.json()["failures"]
     )
-    assert (await client.get(f"/v1/editions/{second_edition}/plan")).status_code == 503
+    served = await client.get(f"/v1/editions/{second_edition}/plan")
+    assert served.status_code == 200
+    assert served.json()["page_plan"]["pages"]
 
 
 def _independent_canonical(value: object) -> bytes:
@@ -341,3 +366,235 @@ async def test_account_export_contains_verified_manifest_without_secrets(
     validate_manifest(manifest)
     assert str(artifacts[0]["edition_id"]) == str(edition_id)
     assert "manifest" in artifacts[0] and artifacts[0]["page_plans"]
+
+
+def _two_page_plan(edition_id: uuid.UUID) -> dict[str, object]:
+    plan = simple_plan(edition_id, "a4")
+    plan["pages"].append(
+        {
+            "n": 2,
+            "role": "continuation",
+            "primitives": [
+                {
+                    "type": "text",
+                    "role": "body",
+                    "x_px": 0,
+                    "y_px": 40,
+                    "w_px": 100,
+                    "h_px": 20,
+                    "lines": ["page two continuation"],
+                }
+            ],
+        }
+    )
+    return plan
+
+
+async def test_crossed_wire_refused_at_sealing_and_audit_while_drill_rejects(
+    session: AsyncSession, client: httpx.AsyncClient
+) -> None:
+    owner = await make_user(session)
+    paper_id = await seed_paper(session, user_id=owner)
+    planned = await ComposeService(session, user_id=owner).plan(
+        paper_id, user_id=owner, now=NOW, trigger="manual"
+    )
+    by_key: dict[tuple[str, int], Mapping[str, object]] = {}
+    for row in planned.wire_rows:
+        page_n = row["page_n"]
+        assert isinstance(page_n, int) and not isinstance(page_n, bool)
+        by_key[(str(row["frame_id"]), page_n)] = row
+    assert ("a4", 1) in by_key and ("a4", 2) in by_key
+    donor = by_key[("a4", 1)]
+    swapped = [
+        {
+            **row,
+            "gzip": donor["gzip"],
+            "etag": donor["etag"],
+        }
+        if str(row["frame_id"]) == "a4" and row["page_n"] == 2
+        else dict(row)
+        for row in planned.wire_rows
+    ]
+    manifest = build_artifact_manifest(
+        edition={
+            "id": planned.edition_id,
+            "paper_id": planned.profile_id,
+            "number": planned.number,
+            "local_date": planned.local_date,
+            "composed_at": planned.composed_at,
+            "trigger": planned.trigger,
+            "scheduled_slot": planned.scheduled_slot,
+        },
+        style_snapshot=planned.frozen_layout,
+        source_snapshot=planned.frozen_sources,
+        composition_version=planned.composer_version,
+        plan_schema_version=PLAN_SCHEMA_VERSION,
+        renderer_version=RENDERER_VERSION,
+        page_plans=planned.page_plans or {},
+        wire_artifacts=swapped,
+        fonts=planned.font_records,
+        item_rows=planned.item_rows,
+        inclusions=planned.inclusions,
+        retention=planned.retention,
+    )
+    candidate = replace(planned, wire_rows=tuple(swapped), artifact_manifest=manifest)
+    with pytest.raises(ManifestInvalid) as raised:
+        await write_edition(
+            EditionWriteRepo(session),
+            candidate,
+            page_plans=EditionPagePlanRepo(session, user_id=owner),
+        )
+    assert raised.value.failure == "parts_mismatch"
+    assert raised.value.params.get("failure") == "wire_mismatch"
+    await session.rollback()
+    assert await _counts(session, owner) == (0, 0, 0)
+
+    crossed_id = uuid.uuid4()
+    plan = _two_page_plan(crossed_id)
+    stored_id, stored_manifest = await insert_synthetic_edition(
+        session,
+        user_id=owner,
+        paper_id=paper_id,
+        plan=plan,
+        edition_id=crossed_id,
+        number=120,
+        mutate_wires=lambda wires: wires["a4"].__setitem__(2, wires["a4"][1]),
+    )
+    await session.commit()
+    await auth(client, session, owner)
+    report = await client.get(f"/v1/editions/{stored_id}/verify")
+    assert report.status_code == 200
+    body = report.json()
+    assert body["status"] == "failed" and body["verified"] is False
+    assert any(
+        failure["kind"] == "part"
+        and failure["code"] == "wire_mismatch"
+        and failure["frame"] == "a4"
+        and failure["page_n"] == 2
+        for failure in body["failures"]
+    ), body
+    wire_rows = [
+        dict(row)
+        for row in (
+            await session.execute(
+                text(
+                    "SELECT frame_id, page_n, gzip, etag FROM edition_plan_wire"
+                    " WHERE edition_id = :e AND user_id = :u"
+                ),
+                {"e": stored_id, "u": owner},
+            )
+        ).mappings()
+    ]
+    stored_wires = {
+        (str(row["frame_id"]), int(row["page_n"])): (bytes(row["gzip"]), str(row["etag"]))
+        for row in wire_rows
+    }
+    with pytest.raises(EditionReopenFailed):
+        verify_edition_payload(
+            manifest=stored_manifest,
+            plans={"a4": plan},
+            wires=stored_wires,
+            assets={},
+            edition_id=str(stored_id),
+            paper_id=str(paper_id),
+        )
+
+
+async def test_restored_plan_representations_match_raw_bytes_etags_and_route(
+    session: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not (shutil.which("pg_dump") and shutil.which("pg_restore")):
+        pytest.skip("pg_dump/pg_restore not installed")
+    suffix = uuid.uuid4().hex[:12]
+    edition_id = uuid.uuid4()
+    plans, expected = hand_plans(edition_id)
+    before: dict[tuple[str, int | None, str, str], dict[str, Any]] = {}
+    with scratch_database(f"tt_edition_proof_src_{suffix}") as source_url:
+        migrated = migrate(source_url, "upgrade", "head")
+        assert migrated.returncode == 0, migrated.stderr
+        source_str = source_url.render_as_string(hide_password=False)
+        monkeypatch.setenv("TEST_DATABASE_URL", source_str)
+        source_db = Database(app_settings())
+        try:
+            async with app_client(source_db) as source_client:
+                async with source_db.session_factory() as source_session:
+                    owner = await make_user(source_session)
+                    paper_id = await seed_paper(source_session, user_id=owner)
+                    await insert_synthetic_edition(
+                        source_session,
+                        user_id=owner,
+                        paper_id=paper_id,
+                        plan=plans["a4"],
+                        extra_plans={"phone": plans["phone"]},
+                        edition_id=edition_id,
+                        number=130,
+                    )
+                    await source_session.commit()
+                    await auth(source_client, source_session, owner)
+                before = await capture_plan_representations(source_client, edition_id, expected)
+                source_verify = await source_client.get(f"/v1/editions/{edition_id}/verify")
+                assert source_verify.json()["status"] == "verified", source_verify.json()[
+                    "failures"
+                ]
+        finally:
+            await source_db.dispose()
+        settings = Settings(
+            database_url=source_str,
+            secrets_key="k" * MIN_SECRETS_KEY_BYTES,
+            environment="development",
+            db_backup_dir=tmp_path / "backups",
+            db_backup_verify_after_dump=True,
+            test_database_url=None,
+        )
+        backup = backup_database(settings)
+        with scratch_database(f"tdt_restore_{suffix}") as restore_url:
+            restore_str = restore_url.render_as_string(hide_password=False)
+            restored_drill = restore_drill(backup.manifest_path, settings, scratch_url=restore_str)
+            assert restored_drill.readback.edition is not None
+            assert restored_drill.readback.edition.edition_id == str(edition_id)
+            assert restored_drill.readback.edition.frames == 2
+            assert restored_drill.readback.edition.pages == 6
+
+            def impossible(*_args: object, **_kwargs: object) -> object:
+                raise AssertionError("restore must not compose")
+
+            monkeypatch.setattr("app.services.compose_publication.compose_once", impossible)
+            monkeypatch.setattr("app.services.edition_publish.write_edition", impossible)
+            monkeypatch.setattr(
+                "app.services.artifact_manifest.build_artifact_manifest", impossible
+            )
+            monkeypatch.setenv("TEST_DATABASE_URL", restore_str)
+            restored_db = Database(app_settings())
+            try:
+                async with app_client(restored_db) as restored_client:
+                    async with restored_db.session_factory() as restored_session:
+                        await auth(restored_client, restored_session, owner)
+                    after = await capture_plan_representations(
+                        restored_client, edition_id, expected
+                    )
+                    for key, prior in before.items():
+                        current = after[key]
+                        assert current["body"] == prior["body"]
+                        assert current["etag"] == prior["etag"]
+                        status, response_headers, body = await raw_get(
+                            restored_client,
+                            str(prior["path"]),
+                            params=prior["params"],
+                            headers={**prior["headers"], "if-none-match": str(prior["etag"])},
+                        )
+                        assert status == 304
+                        assert body == b""
+                        assert response_headers["etag"] == prior["etag"]
+                    for path in (
+                        f"/v1/editions/{edition_id}/plan",
+                        f"/v1/editions/{edition_id}/plan/wire",
+                    ):
+                        missing = await restored_client.get(
+                            path, params={"frame": "tall", "page": 1}
+                        )
+                        assert missing.status_code == 404
+                        assert missing.json()["code"] == "not_found"
+                    restored_verify = await restored_client.get(f"/v1/editions/{edition_id}/verify")
+                    assert restored_verify.json()["status"] == "verified", restored_verify.json()
+            finally:
+                await restored_db.dispose()

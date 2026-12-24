@@ -1,4 +1,4 @@
-"""AniList plugin: first-party, operator-trusted (docs/plugins.md, docs/adr/0045).
+"""AniList plugin: first-party, operator-trusted (docs/plugins.md, docs/plugins.md).
 
 Follows one public AniList user (`config["username"]`) through AniList's
 public GraphQL API, `POST https://graphql.anilist.co`, which needs no key.

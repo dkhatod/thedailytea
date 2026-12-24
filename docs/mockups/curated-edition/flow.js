@@ -5,7 +5,7 @@
  * cards, notes, rows. The stream fills the first column to the foot, then the second,
  * then the next page. Where a stream ends, its two columns are made level and the next
  * section starts under them. Text breaks between any two lines, so a page can only fall
- * short where an unbreakable box does not fit (docs/curated-edition-page-kit.md §7).
+ * short where an unbreakable box does not fit (docs/archive/curated-edition-page-kit-2026-11.md §7).
  *
  * This file names no item, creator, day or preset. `layout(edition, kit)` measures real
  * text in a hidden frame and returns the pages. The kit supplies the block markup.

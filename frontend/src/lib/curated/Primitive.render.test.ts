@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
-import type { Palette, Primitive } from "./page-plan";
+import type { Palette, ReaderPrimitive } from "./page-plan";
 import PrimitiveView from "./Primitive.svelte";
 
 const palette: Palette = {
@@ -306,7 +306,7 @@ describe("the room's one moment is keyed by the plan's own group id", () => {
           h_px: 20,
           group_id: "room:gauge",
           shape: [{ kind: "circle", cx: 5, cy: 5, r: 3, fill: "accent" }],
-        } as unknown as Primitive,
+        } as unknown as ReaderPrimitive,
         palette,
       },
     }).body;

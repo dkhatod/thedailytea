@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const preference of ['day', 'night'] as const) {
 	test(`restores the ${preference} preference on a non-profile page`, async ({ page }) => {
-		await page.addInitScript((value) => localStorage.setItem('dailytea-time-preference', value), preference);
+		await page.addInitScript((value) => localStorage.setItem('dailytea-appearance-last-v1', JSON.stringify({ version: 1, value })), preference);
 		await page.goto('/login');
 		await expect(page.locator('body')).toHaveAttribute('data-time', preference);
 		await page.reload();

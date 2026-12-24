@@ -1,6 +1,6 @@
 """The refresh's safety edges: no orphan wall, one refresh at a time, no stamp on a moved tree.
 
-The defect this file guards (SELF-IMPROVE rot #2, worklog eval-loop-followups-2 and
+The defect this file guards (rotation lesson #2, worklog eval-loop-followups-2 and
 scoped-static-citations-1): a foreground `make walls-refresh` killed at the tool cap left its
 `make sabotage` child mutating tracked files, and a concurrent refresh signed a **false 59/60
 WRONG REASON** reading. Each test here is a falsifier on one sentence -- *a killed refresh leaves
@@ -14,6 +14,7 @@ about the process table, not a mocked call.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import signal
@@ -28,6 +29,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_signal  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
 VERDICT = r"{name}: \d+ verdict"
@@ -469,3 +471,190 @@ def test_detach_is_refresh_only_and_prints_where_the_log_went(tmp_path, monkeypa
     log = launched["log"]
     assert isinstance(log, Path) and log.parent == root / ".git" and log.suffix == ".log"
     assert str(log) in out and "detached refresh pid 4242" in out, out
+
+
+def _speaker(root: Path, name: str, said: str, *, code: int = 1) -> str:
+    """A wall command that prints the exact output the test built and exits `code`."""
+    script = root.parent / f"{name}_failure_log.py"
+    script.write_text(
+        f"import sys\nsys.stdout.write({said!r})\nsys.stdout.flush()\nsys.exit({code})\n",
+        encoding="utf-8",
+    )
+    return f"{sys.executable} {script}"
+
+
+def _sabotage_wall(declared: tuple[str, ...], command: str) -> tip_audit.Wall:
+    return tip_audit.Wall(
+        "sabotage",
+        "guards that bit",
+        declared,
+        command,
+        command,
+        r"\bsabotage: \d+/\d+ guards bit",
+    )
+
+
+def test_a_red_wall_log_keeps_the_failing_row_and_output_hash(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """A WRONG REASON row is named with the digest of the wall output, not its secret detail."""
+    root = _stale(_repo(tmp_path, monkeypatch))
+    raw = (
+        "BITE           good-guard        red  0.10s  green 0.10s  files 1  1 mutation(s)\n"
+        "WRONG REASON   flaky-guard       red  0.55s  green 0.00s  files 1  "
+        "red, but not for 'needle': item body and password=hunter2\n"
+        "sabotage: 1/2 guards bit (1 BITE, 1 WRONG REASON); 2 file(s) touched and restored; "
+        "tree unchanged (0 -> 0 paths); 1.0s; exit 1\n"
+    )
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (_sabotage_wall(("wall_dep.py",), _speaker(root, "sabotage", raw)),),
+    )
+    assert tip_stamps.refresh(root) == 0
+    out = capsys.readouterr().out
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    assert "WRONG REASON flaky-guard" in out, out
+    assert f"sha256:{digest}" in out, out
+    assert "hunter2" not in out, out
+    assert "good-guard" not in out, out
+
+
+def test_a_failing_wall_log_is_bounded_and_drops_secret_content(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """Twenty failing rows keep twelve safe identifiers, never assertion text or a token."""
+    root = _stale(_repo(tmp_path, monkeypatch))
+    rows = "\n".join(
+        f"WRONG REASON   guard-{one:02d}  red  0.20s  green 0.10s  files 1  "
+        f"red, but not for 'needle': token=tok{one:02d} The quick brown fox"
+        for one in range(20)
+    )
+    raw = (
+        rows + "\nsabotage: 0/20 guards bit (20 WRONG REASON); 20 file(s) touched and restored; "
+        "tree unchanged (0 -> 0 paths); 9.9s; exit 1\n"
+    )
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (_sabotage_wall(("wall_dep.py",), _speaker(root, "sabotage", raw)),),
+    )
+    assert tip_stamps.refresh(root) == 0
+    out = capsys.readouterr().out
+    assert out.count("row: WRONG REASON guard-") == 12, out
+    assert "guard-00" in out and "guard-11" in out and "guard-12" not in out
+    assert "tok00" not in out and "The quick brown fox" not in out, out
+    bounded = [line for line in out.splitlines() if "failure sha256:" in line or "    row:" in line]
+    assert bounded and max(len(line) for line in bounded) <= 220, bounded
+
+
+def test_a_wall_that_never_reported_keeps_a_sanitized_tail_and_digest(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """A crash still names its wall, its output digest and a bounded sanitized last line."""
+    root = _stale(_repo(tmp_path, monkeypatch))
+    raw = (
+        "Traceback (most recent call last):\n"
+        "RuntimeError: The quick brown fox token=abc123 password=hunter2\n"
+    )
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (_sabotage_wall(("wall_dep.py",), _speaker(root, "sabotage", raw, code=3)),),
+    )
+    assert tip_stamps.refresh(root) == 2
+    captured = capsys.readouterr()
+    log = captured.out + captured.err
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    assert f"sha256:{digest}" in log, log
+    assert "abc123" not in log and "hunter2" not in log, log
+    assert "The quick brown fox" not in log, log
+    assert "sabotage" in captured.err, "the refusal still names the wall"
+
+
+def test_two_failed_walls_log_their_own_rows_and_digests(tmp_path, monkeypatch, capsys) -> None:
+    """Per-wall output: two red walls each keep their own row and digest, not one merged tail."""
+    root = _repo(tmp_path, monkeypatch)
+    _table(
+        monkeypatch,
+        ("sabotage", ("wall_dep.py",), ""),
+        ("parity", ("other.py",), ""),
+    )
+    (root / "other.py").write_text("Y = 1\n", encoding="utf-8")
+    _commit(root, "the other wall's subject")
+    assert _sign(root) == 0
+    (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    (root / "other.py").write_text("Y = 2\n", encoding="utf-8")
+    _commit(root, "both subjects moved")
+    said = {
+        "sabotage": (
+            "WRONG REASON   flaky-guard  red 0.1s green 0.0s files 1 detail=alpha\n"
+            "sabotage: 0/1 guards bit (1 WRONG REASON); exit 1\n"
+        ),
+        "parity": (
+            "FAILED scripts/tests/test_wall.py::test_one - AssertionError\n"
+            "1 failed, 0 passed in 0.1s\n"
+        ),
+    }
+    commands = {
+        "sabotage": _speaker(root, "sabotage_multi", said["sabotage"]),
+        "parity": _speaker(root, "parity_multi", said["parity"]),
+    }
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (
+            _sabotage_wall(("wall_dep.py",), commands["sabotage"]),
+            tip_audit.Wall(
+                "parity",
+                "make targets",
+                ("other.py",),
+                commands["parity"],
+                commands["parity"],
+                r"\b\d+ (?:passed|failed)",
+            ),
+        ),
+    )
+    assert tip_stamps.refresh(root) == 0
+    out = capsys.readouterr().out
+    for name in ("sabotage", "parity"):
+        digest = hashlib.sha256(said[name].encode("utf-8")).hexdigest()[:16]
+        assert f"{name} failure sha256:{digest}" in out, out
+    assert "WRONG REASON flaky-guard" in out, out
+    assert "FAILED scripts/tests/test_wall.py::test_one" in out, out
+
+
+def test_authorization_bearer_and_colon_less_lines_are_redacted() -> None:
+    """A short Bearer token, colon-less prose and unquoted traceback paths never reach the log."""
+    raw = (
+        "Authorization: Bearer shortbearer99\n"
+        "The quick brown fox jumps over the lazy dog\n"
+        "File /private/secret/item.txt, line 3, in <module>\n"
+    )
+    report = "\n".join(tip_signal.failure_report("sabotage", raw))
+    assert "shortbearer99" not in report, report
+    assert "quick brown fox" not in report, report
+    assert "/private/secret/item.txt" not in report, report
+    assert "shortbearer99" not in tip_signal.last_line("Authorization: Bearer shortbearer99")
+    assert "quick brown fox" not in tip_signal.last_line(raw)
+    assert "shortbearer99" not in tip_signal.verdict_line(raw, r"^Authorization: ")
+    assert "/private/secret/item.txt" not in tip_signal.last_line(raw)
+
+
+def test_a_crashing_wall_log_redacts_bearer_and_colon_less_prose(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """The real refresh crash path keeps the digest but no Bearer token or colon-less item prose."""
+    root = _stale(_repo(tmp_path, monkeypatch))
+    raw = "Authorization: Bearer shortbearer99\nThe quick brown fox jumps over the lazy dog\n"
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (_sabotage_wall(("wall_dep.py",), _speaker(root, "sabotage", raw, code=3)),),
+    )
+    assert tip_stamps.refresh(root) == 2
+    captured = capsys.readouterr()
+    log = captured.out + captured.err
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    assert f"sha256:{digest}" in log, log
+    assert "shortbearer99" not in log and "quick brown fox" not in log, log

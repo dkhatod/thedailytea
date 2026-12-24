@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 import { PLACED } from "../server/fixtures";
 import type { EditionPageData } from "../layout/types";
-import type { PagePlan } from "../curated/page-plan";
+import type { ReaderPagePlan } from "../curated/page-plan";
 import PrintEdition from "./PrintEdition.svelte";
 
 const palette = {
@@ -13,12 +13,12 @@ const palette = {
   chalk: "#fff",
   soft: "#777",
 };
-const plan = (frame_id: string): PagePlan => ({
+const plan = (frame_id: string): ReaderPagePlan => ({
   schema_version: "1",
   edition_id: "test",
   frame_id,
   palette,
-  pages: [{ n: 1, role: "body", slack_px: 0, primitives: [] }],
+  pages: [{ n: 1, role: "body", primitives: [] }],
 });
 const data = {
   slug: "placed",
@@ -63,4 +63,26 @@ it("refuses a phone plan passed as print output", () => {
   }).body;
   expect(html).toContain("A4 print edition is unavailable");
   expect(html).not.toContain("390px");
+});
+
+it("renders one sheet per plan page in the print palette", () => {
+  const screen = { ...palette, stock: "#f5efe3", paper: "#f5efe3", ink: "#111" };
+  const printed = { ...palette, stock: "#fff", paper: "#fff", ink: "#000" };
+  const multi: ReaderPagePlan = {
+    ...plan("a4"),
+    palette: screen,
+    print_palette: printed,
+    pages: [
+      { n: 1, role: "body", primitives: [] },
+      { n: 2, role: "body", primitives: [] },
+      { n: 3, role: "body", primitives: [] },
+    ],
+  };
+  const html = render(PrintEdition, {
+    props: { data, printPlan: multi },
+  }).body;
+  expect([...html.matchAll(/class="[^"]*\bcurated-print-sheet\b/g)]).toHaveLength(3);
+  expect(html).toContain('aria-label="Page 1"');
+  expect(html).toContain("#fff");
+  expect(html).not.toContain("#f5efe3");
 });

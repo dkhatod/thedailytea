@@ -28,7 +28,7 @@ value in `.env` or an injected `Settings` reaches the executor through
 `Settings.compose_workers` when the process environment is unset.
 
 **Memory is accounted per worker.** Each child is a copy-on-write fork that only writes its
-own measure memo (bounded at `memo.MAX_MEASURED` entries) and one composed paper; the parent
+own measure memo (bounded at `memo.MAX_MEASURED_BYTES`) and bounded composed papers; the parent
 pays one page-table copy per child. Peak RSS per worker was measured on the frozen bench pool
 (`pool_sha 3227f638`, 17 Dec 2026, `TDT_COMPOSE_WORKERS` 1/2/4/8, n=1 warm issue, 50 ms poll):
 the parent peaks at 428-469 MB, a fan-out child at 297-302 MB at widths 2/4/8 (the 8-worker

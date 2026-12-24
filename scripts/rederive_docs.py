@@ -1,16 +1,4 @@
-"""The generated pins `scripts/rederive.py` rewrites: sizes, ADRs, concepts, inventory.
-
-Each writer owns one file (or pair) and answers `--check` first: exit 0 means the committed copy
-matches the tree and nothing is written; exit 1 means drift, so `--write` rewrites it and a
-second `--check` catches a writer that cannot satisfy its own check; any other exit names it, 2.
-
-**Order.** `size_pins` runs first: it compares the merged budget table with the tree and refuses a
-raise before anything else rewrites a file. `adr_index`, `concepts` and `scripts_inventory`
-rewrite their own tracked outputs.
-
-`PATHS` is the files these writers own (budgets, their pin test), `rederive.DOC_PINS`:
-`land_train.DERIVED` merges it so a train resolves a conflict on one to `--ours` and re-derives.
-"""
+"""The generated pins `scripts/rederive.py` rewrites: check, write on drift, verify; 2 refuses."""
 
 from __future__ import annotations
 
@@ -33,6 +21,14 @@ SIZE_WRITER = "scripts/size_pins.py"
 SIZE_BUDGETS = "scripts/size_budgets.json"
 SIZE_PINS_TEST = "scripts/tests/test_check_sizes_write_tree.py"
 INVENTORY_WRITER = "scripts/scripts_inventory.py"
+STYLE_ROWS_WRITER, STYLE_ROWS = (
+    "scripts/export_style_rows.py",
+    "frontend/src/lib/settingsV5/generated/styleRows.ts",
+)
+CURATED_FONTS_WRITER, CURATED_FONTS = (
+    "scripts/export_faces.py",
+    "frontend/src/lib/curated/curated-fonts.css",
+)
 
 #: Every path these writers own; the train treats a conflict on one as mechanical.
 PATHS = frozenset(
@@ -42,6 +38,8 @@ PATHS = frozenset(
         SIZE_BUDGETS,
         SIZE_PINS_TEST,
         INVENTORY,
+        STYLE_ROWS,
+        CURATED_FONTS,
     }
 )
 
@@ -50,6 +48,8 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
+    ("style rows", STYLE_ROWS_WRITER, (STYLE_ROWS,), ()),
+    ("face css", CURATED_FONTS_WRITER, (CURATED_FONTS,), ()),
 )
 
 

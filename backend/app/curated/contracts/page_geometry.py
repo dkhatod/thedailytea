@@ -2,14 +2,15 @@
 
 The flow that records a page's foot and the critic that judges it read the same inset box and
 the same flow foot. The folio prints in its own band and is never flow; a drawn box's
-transform bounds are the rectangle the reader paints into (`contracts.page_plan.drawn_box`).
+transform bounds are the rectangle the reader paints into (`contracts.page_boxes.drawn_box`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .page_plan import Page, Primitive, drawn_box
+from .page_boxes import drawn_box
+from .page_plan import Page, Primitive
 from .style import Frame
 
 INSET_KEY = "insets"

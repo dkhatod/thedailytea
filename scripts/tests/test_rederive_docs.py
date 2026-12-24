@@ -1,8 +1,4 @@
-"""`rederive_docs`: check first, write only on drift, verify, and refuse loudly.
-
-The seam is `_step(root, say, name, script, paths, flags)` with a fake writer recording its argv:
-green check runs nothing else; drift runs write then a verify check; refusals and drift return 2.
-"""
+"""`rederive_docs`: check first, write only on drift, verify, and refuse loudly."""
 
 from __future__ import annotations
 
@@ -17,7 +13,7 @@ for _path in (str(SCRIPTS), str(REPO)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -52,9 +48,11 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/size_budgets.json",
         "scripts/tests/test_check_sizes_write_tree.py",
         "scripts/scripts_inventory.json",
+        "frontend/src/lib/settingsV5/generated/styleRows.ts",
+        "frontend/src/lib/curated/curated-fonts.css",
     }
     assert owned == rederive_docs.PATHS
-    assert rederive_docs.PATHS <= land_train.DERIVED, "the train must resolve each owned path"
+    assert rederive_docs.PATHS <= derive_manifest.DERIVED_PATHS
     assert rederive.DOC_PINS == rederive_docs.PATHS
 
 
@@ -103,12 +101,13 @@ def test_a_failed_writer_or_a_still_drifted_file_returns_refused(tmp_path: Path)
     assert "still drifted" in said[0][1]
 
 
-def test_the_steps_are_size_pins_then_adr_then_concepts_then_inventory() -> None:
-    names = [step[0] for step in rederive_docs.STEPS]
-    assert names == [
+def test_the_steps_are_the_canonical_writer_order() -> None:
+    assert [step[0] for step in rederive_docs.STEPS] == [
         "size pins",
         "concepts",
         "scripts inventory",
+        "style rows",
+        "face css",
     ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
     assert concepts[3] == ("--worktree",), "concepts measures the working index in every mode"

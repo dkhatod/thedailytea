@@ -37,7 +37,7 @@
 	import type { ReadingContext } from './readingContext';
 	import PopOutReader from './PopOutReader.svelte';
 	import type { SourceIdentity } from '../api/itemVersions';
-	import { accentColor, defaultView, deviceLayout, deviceStorageKey, legacyAppearance, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
+	import { accentColor, defaultView, deviceLayout, deviceStorageKey, readDeviceLayout, writingFonts, type AccountAppearance } from './preferences';
 	import type { NotebookPreferences } from './preferencesStore.svelte';
 	interface Props {
 		preferences: NotebookPreferences;
@@ -106,7 +106,6 @@
 	let contextMenu = $state<{ x: number; y: number; key: string } | null>(null);
 	let sortBy = $state<'edited' | 'created' | 'title'>('edited');
 	const view = $derived({ ...preferences.appearance, ...remembered });
-	let legacy = $state<AccountAppearance | null>(null);
 	const theme = $derived(view.theme);
 	const density = $derived(view.density);
 	const sourceMode = $derived(view.sourceMode);
@@ -130,12 +129,10 @@
 		const userId = preferences.userId;
 		untrack(() => {
 			remembered = deviceLayout(defaultView());
-			legacy = null;
 			preferencesLoaded = false;
 			if (userId) {
 				try {
 					remembered = readDeviceLayout(localStorage.getItem(deviceStorageKey(userId)));
-					legacy = legacyAppearance(localStorage.getItem('tdt-notebook-view'));
 				} catch {
 				}
 			}
@@ -663,7 +660,7 @@
 						/></svg
 					>
 				</summary>
-				<NotebookAppearance {preferences} {legacy} />
+				<NotebookAppearance {preferences} />
 			</details>
 		</div>
 	</header>

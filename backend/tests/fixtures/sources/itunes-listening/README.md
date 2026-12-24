@@ -21,7 +21,7 @@ the page draws its grooves, its side split, its catalogue line and its stock fro
 owner's decision (D191) sends those three facts to an enrichment; this fixture is that
 enrichment's output shape, so a form can be built before the enrichment lands. A form
 reads this record by field, so swapping the enrichment for the plugin's own fetch later
-changes offers, never layouts (PIONEER-STANDARD §2.5).
+changes offers, never layouts.
 
 ## Schema
 

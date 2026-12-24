@@ -1,4 +1,4 @@
-"""Source settings, against a real Postgres (docs/adr/0014).
+"""Source settings, against a real Postgres (docs/plugins.md).
 
 Drives the real API, the real ingest service and the real RSS plugin. Only
 the network is faked (`tests.feeds.FakeWeb`). Secrets are proven with the
@@ -324,7 +324,7 @@ async def test_changed_setting_affects_only_the_next_fetch(
         )
     await session.commit()
     # The setting changed what is extracted, so both re-fetched items get a
-    # new version (docs/adr/0013).
+    # new version (docs/plugins.md).
     assert (result.items_seen, result.items_new) == (2, 2)
 
     rows = (await session.execute(versions, {"u": user_id})).mappings().all()

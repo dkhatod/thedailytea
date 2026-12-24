@@ -16,7 +16,7 @@
 	import Shape from './primitives/Shape.svelte';
 	import Text from './primitives/Text.svelte';
 	import './primitives/primitive.css';
-	import type { Palette, Primitive as One } from './page-plan';
+	import type { Palette, ReaderPrimitive as One } from './page-plan';
 	import type { PrintedLineRange } from '../reader/printedPassage';
 	interface Props {
 		primitive: One;

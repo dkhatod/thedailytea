@@ -546,7 +546,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=main.__doc__)
     default_out = (
         review.ROOT
-        / "harness-local/agent-workflow/evidence/r11-judge"
+        / "harness-local/review/editors-read"
         / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     )
     parser.add_argument("--out", type=Path, default=default_out)

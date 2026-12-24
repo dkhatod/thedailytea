@@ -8,7 +8,7 @@
 	import { formatShortDate, formatWeekday } from './format';
 	import { assignColumns, buildPagePlan, pageIdFor, sheetLetter } from './plan';
 	import type { PlacedSection } from './plan';
-	import { readerBase, readerPath, settingsPath } from '../paper/routes';
+	import { printPath, readerBase, readerPath, settingsPath } from '../paper/routes';
 	import SectionBlock from './SectionBlock.svelte';
 	import Sheet from './Sheet.svelte';
 	import { popoverOwnsEscape } from './why';
@@ -75,7 +75,6 @@
 		location.hash = heading ?? '';
 	}
 
-	// Printing needs JavaScript, so print buttons only exist once it can work.
 	let canPrint = $state(false);
 	onMount(() => {
 		canPrint = true;
@@ -110,6 +109,7 @@
 					weekday={formatWeekday(edition.localDate)}
 					finishAction="{here}/finish"
 					{canPrint}
+					printHref={printPath(slug, edition.number)}
 					{nextEdition}
 					settingsHref={settingsPath(slug)}
 				/>

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { headingLevel, textTone, type Palette, type Primitive } from '../page-plan';
+	import { headingLevel, textTone, type Palette, type ReaderPrimitive } from '../page-plan';
 	import { highlightLineRuns, type PrintedLineRange } from '../../reader/printedPassage';
 	import { drawingStyle, outlineStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 		interactive?: boolean;
 		highlight?: PrintedLineRange[] | null;

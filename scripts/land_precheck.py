@@ -1,7 +1,7 @@
 """land-precheck — the fast merged-tree precheck a lander runs BEFORE the 430 s land-suite.
 
-Rot #4 (`harness-local/agent-workflow/SELF-IMPROVE.md`): after merging N lanes the lander ran the
-whole suite and met cheap, local problems only there — ruff/format/E501, doc-freshness dates, the
+Rotation lesson #4: after merging N lanes the lander ran the whole suite and met cheap, local
+problems only there — ruff/format/E501, doc-freshness dates, the
 static delta, a size delta, a duplicate derived row, the owning tests of files a resolution
 touched, a stale pin. Each of those cost a 430 s run to discover.
 
@@ -221,7 +221,11 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
     the change it hands back the *whole* suite on purpose, and this stage runs nothing: a partial
     selection run under the name "owning tests" is exactly the lie `route()`'s docstring refuses.
     """
-    from land_check import DIST_FLAGS  # pyrefly: ignore[missing-import] - a sibling script
+    from land_check import (  # pyrefly: ignore[missing-import] - a sibling script
+        DIST_FLAGS,
+        clamped_workers,
+        worker_flags,
+    )
 
     from scripts import impact, verify_changed  # pyrefly: ignore[missing-import]
 
@@ -239,7 +243,8 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
             f"{SKIP}the selection is {len(found.tests)} of {found.universe} test file(s) — more "
             f"than this precheck's {MAX_TEST_FILES}; `make land-suite` owns a selection that big"
         )
-    argv = (sys.executable, "-m", "pytest", *found.tests, "-q", "-x", *DIST_FLAGS)
+    parallel = worker_flags(clamped_workers()) if len(found.tests) > 1 else DIST_FLAGS
+    argv = (sys.executable, "-m", "pytest", *found.tests, "-q", "-x", *parallel)
     ran = run(argv, cwd=root, env=_child_env(), timeout=STAGE_TIMEOUT)
     if ran.code == TIMEOUT:
         return 0, (

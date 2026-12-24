@@ -31,6 +31,7 @@ from .choices import Composed, Variant
 from .pages.page_keep import keeps_pages
 from .placement_errors import FlowError
 from .settle.settle_caps import _written_back
+from .settle.settle_cycle import SettleVisits
 from .settle.settle_ends import _depth, _fill_settled, _lower_to_paragraphs, _section_ends
 from .settle.settle_guard import FloorGuard
 from .settle.settle_measure import (
@@ -94,10 +95,7 @@ def settle_winner(
     floor_refused: set[str] = set()
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
-    #: Each paper this settle composed, by its caps and cut fingerprint, with the plan it was
-    #: composed under: a paper the walk returns to is a cycle, not a settle (see below).
-    visited: dict[tuple[frozenset[tuple[str, int]], object], list[tuple[EditorialPlan, PagePlan]]]
-    visited = {}
+    visits = SettleVisits()
     cycled = False
     if plan.ledger is not None and plan.ledger.numbers:
         # The bound includes each body's possible cap moves and final stable passes.
@@ -139,16 +137,16 @@ def settle_winner(
             # the walk used to run out its bound and raise. The page negotiates with its
             # material (ADR-0121): when a paper comes round again under the same caps, the
             # paper that prints the most of what the editor offered wins, and it says so.
-            seen = visited.setdefault((frozenset(caps.items()), after), [])
-            seen.append((plan, paper))
-            if len(seen) > 1 and not stable:
-                rounds = [
-                    one
-                    for key, ones in visited.items()
-                    if key[0] == frozenset(caps.items())
-                    for one in ones
-                ]
-                plan, paper = max(rounds, key=lambda one: len(one[1].printed_bodies))
+            revisited = visits.record(caps, after, plan, paper)
+            if revisited is not None and not stable:
+                plan, chosen = revisited
+                if chosen is None:
+                    chosen = (
+                        pinned(plan, winner, caps)
+                        if winner.candidate is not None
+                        else compose(plan, True, caps, variants).paper
+                    )
+                paper = chosen
                 cycled = True
                 break
             excess = _over_patience(plan, style, paper.printed_bodies)
