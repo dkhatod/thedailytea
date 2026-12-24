@@ -54,7 +54,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/scripts_inventory.json",
     }
     assert owned == rederive_docs.PATHS
-    assert rederive_docs.PATHS <= derive_manifest.DERIVED_PATHS, "the train must resolve each owned path"
+    assert rederive_docs.PATHS <= derive_manifest.DERIVED_PATHS
     assert rederive.DOC_PINS == rederive_docs.PATHS
 
 

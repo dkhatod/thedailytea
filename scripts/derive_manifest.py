@@ -4,7 +4,7 @@ Every generated path carries one class (tree, line, codegen, commit, hand), owne
 
 * tree -- derived from working-tree content/source hashes; refreshed by its writer.
 * line -- mixed hand test content plus integration-owned pinned lines (line_patterns).
-* codegen -- OpenAPI spec and TS client, written by `make docs-openapi`, checked by `make docs-drift`.
+* codegen -- OpenAPI spec and TS client, written by `make docs-openapi`; check `make docs-drift`.
 * commit -- report page and wall certificates naming a clean commit.
 * hand -- source-owned path with no auto writer (conflicts route to the owner, never `--ours`).
 
@@ -196,22 +196,16 @@ def _owners() -> tuple[Owner, ...]:
         derived("docs/concepts.md", "concepts", TREE),
         derived("scripts/concepts.json", "concepts", TREE),
         derived("scripts/size_budgets.json", "size pins", TREE),
-        derived(
-            SIZE_PINS_TEST, "size pins", LINE, True, LINE_PIN_PATTERNS[SIZE_PINS_TEST]
-        ),
+        derived(SIZE_PINS_TEST, "size pins", LINE, True, LINE_PIN_PATTERNS[SIZE_PINS_TEST]),
         derived("scripts/scripts_inventory.json", "scripts inventory", TREE),
-        derived(
-            CLI_IMPORTS_TEST, "script count", LINE, True, LINE_PIN_PATTERNS[CLI_IMPORTS_TEST]
-        ),
+        derived(CLI_IMPORTS_TEST, "script count", LINE, True, LINE_PIN_PATTERNS[CLI_IMPORTS_TEST]),
         derived(rederive.PINS, "reachable", TREE),
         derived(OPENAPI_JSON, "openapi codegen", CODEGEN),
         derived(API_CLIENT, "openapi codegen", CODEGEN),
         derived(REPORT_MD, "report page", COMMIT_CLASS),
         derived(REPORT_HTML, "report page", COMMIT_CLASS),
         derived(STAMP_FILE, "wall stamps", COMMIT_CLASS),
-        Owner(
-            VIEW_SCRIPT, "hand view", HAND_CLASS, "source/scripts", "source", True, HAND, "", ""
-        ),
+        Owner(VIEW_SCRIPT, "hand view", HAND_CLASS, "source/scripts", "source", True, HAND, "", ""),
         Owner(
             VULTURE_BASELINE,
             "hand vulture baseline",
@@ -265,8 +259,10 @@ def line_is_pinned(path: str, line: str) -> bool:
 def changed_lines_are_pinned(path: str, lines: list[str] | tuple[str, ...]) -> bool:
     patterns = line_patterns(path)
     changed = [line for line in lines if line.strip()]
-    return bool(patterns) and bool(changed) and all(
-        any(pattern.match(line) for pattern in patterns) for line in changed
+    return (
+        bool(patterns)
+        and bool(changed)
+        and all(any(pattern.match(line) for pattern in patterns) for line in changed)
     )
 
 
@@ -317,7 +313,8 @@ def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> b
             files[label] = str(target)
         merged = proc.run(
             ("git", "merge-file", "-p", "--diff3", files["ours"], files["base"], files["theirs"]),
-            cwd=root, timeout=60,
+            cwd=root,
+            timeout=60,
         )
     return merged.code == 1 and conflict_text_is_pinned(path, str(merged.stdout))
 

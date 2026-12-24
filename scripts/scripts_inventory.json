@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 201,
+  "count": 202,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -821,7 +821,7 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 613,
+      "lines": 610,
       "callers": {
         "make": [],
         "scripts": [
@@ -829,7 +829,8 @@
           "scripts/land_train.py",
           "scripts/merge_audit.py",
           "scripts/rederive.py",
-          "scripts/wave_materialize.py"
+          "scripts/wave_materialize.py",
+          "scripts/wave_source.py"
         ],
         "tests": [
           "scripts/tests/test_derive_manifest.py",
@@ -2113,16 +2114,16 @@
     "land_train": {
       "role": "gate",
       "owner": "landing",
-      "lines": 662,
+      "lines": 658,
       "callers": {
         "make": [
           "land-train"
         ],
         "scripts": [],
         "tests": [
+          "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_land_check_sizes.py",
-          "scripts/tests/test_land_train.py",
-          "scripts/tests/test_size_pins.py"
+          "scripts/tests/test_land_train.py"
         ],
         "docs": [
           "docs/archive/README.md"
@@ -2135,7 +2136,7 @@
       "test": "scripts/tests/test_land_train.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_size_pins.py"
+        "via": "import from scripts/tests/test_land_train.py"
       }
     },
     "lanes": {
@@ -2458,6 +2459,7 @@
           "scripts/land_precheck.py"
         ],
         "tests": [
+          "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_merge_resolution_audit.py"
         ],
         "docs": [],
@@ -4929,7 +4931,7 @@
     "wave_materialize": {
       "role": null,
       "owner": null,
-      "lines": 693,
+      "lines": 487,
       "callers": {
         "make": [],
         "scripts": [],
@@ -4949,6 +4951,26 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests/test_wave_materialize.py"
+      }
+    },
+    "wave_source": {
+      "role": null,
+      "owner": null,
+      "lines": 342,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/wave_materialize.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/wave_materialize.py"
       }
     },
     "worktree_provision": {

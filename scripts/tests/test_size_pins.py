@@ -22,7 +22,6 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _path)
 
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
-import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
 import size_pins  # noqa: E402  # pyrefly: ignore[missing-import]

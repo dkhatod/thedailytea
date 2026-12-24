@@ -1,11 +1,11 @@
-"""Wave materializer: source-only convergence, receipt, and gate/conflict refusals on temp git repos."""
+"""Wave materializer: source-only convergence, receipt and gate/conflict refusals on temp repos."""
 
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,23 +16,17 @@ for _path in (str(SCRIPTS), str(REPO)):
         sys.path.insert(0, _path)
 
 import wave_materialize as wm  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BASE = "revamp/backend-revamp"
 LINE_FILE = "scripts/tests/test_script_cli_imports.py"
-LINE_TEXT = (
-    "def test_base():\n"
-    "    assert True\n\n"
-    "#: pin.\n"
-    "EXPECTED = 1\n"
-)
+LINE_TEXT = "def test_base():\n    assert True\n\n#: pin.\nEXPECTED = 1\n"
 
 
 def _run(root: Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", *args], cwd=root, capture_output=True, text=True, timeout=60
-    )
-    assert done.returncode == 0, (args, done.stdout, done.stderr)
-    return done.stdout.strip()
+    done = proc.run(("git", *args), cwd=root, timeout=60)
+    assert done.code == 0, (args, done.stdout, done.stderr)
+    return str(done.stdout).strip()
 
 
 def _repo(tmp_path: Path) -> tuple[Path, Path, str]:
@@ -98,8 +92,12 @@ def _branch(root: Path, name: str, files: dict[str, str], *, base: str | None = 
 def _review(review_dir: Path, pr: int, head: str, **extra: object) -> str:
     name = f"review-pr{pr}.json"
     data: dict[str, object] = {
-        "lane": f"lane/pr{pr}", "sha": head, "verdict": "trustworthy",
-        "blockers": [], "followups": [], "could_not_check": [],
+        "lane": f"lane/pr{pr}",
+        "sha": head,
+        "verdict": "trustworthy",
+        "blockers": [],
+        "followups": [],
+        "could_not_check": [],
         "revamp_criteria_gate": {"disposition": "PASS", "rationale": "test"},
     }
     data.update(extra)
@@ -110,16 +108,26 @@ def _review(review_dir: Path, pr: int, head: str, **extra: object) -> str:
 
 def _entry(pr: int, head: str, review_file: str, **over: object) -> dict[str, object]:
     row: dict[str, object] = {
-        "pr": pr, "head": head, "state": "OPEN", "draft": False,
-        "owner_hold": False, "unknown": [], "ready": True, "blockers": [],
+        "pr": pr,
+        "head": head,
+        "state": "OPEN",
+        "draft": False,
+        "owner_hold": False,
+        "unknown": [],
+        "ready": True,
+        "blockers": [],
         "wave_ownership": {"eligible": False, "owned_blockers": [], "remaining_blockers": []},
-        "review": {"file": review_file, "match_live_head": True, "blockers_count": 0,
-                   "sha": head},
+        "review": {"file": review_file, "match_live_head": True, "blockers_count": 0, "sha": head},
         "review_currency": {"exit": 0, "status": "ok", "detail": "CURRENCY OK"},
         "required_pr_ci": {"state": "success", "runs": [], "detail": "success"},
-        "merge_tree": {"status": "clean", "conflict_kind": "none", "semantic_conflicts": [],
-                       "derived_conflicts": []},
-        "mergeable": "MERGEABLE", "merge_state": "CLEAN",
+        "merge_tree": {
+            "status": "clean",
+            "conflict_kind": "none",
+            "semantic_conflicts": [],
+            "derived_conflicts": [],
+        },
+        "mergeable": "MERGEABLE",
+        "merge_state": "CLEAN",
     }
     row.update(over)
     return row
@@ -144,8 +152,13 @@ def _commands() -> wm.Commands:
         (tree / "scripts/tip_stamps.json").write_text('{"sha": "derived"}\n', encoding="utf-8")
         _commit_paths(
             tree,
-            ["docs/concepts.md", "scripts/size_budgets.json", "scripts/tip_stamps.json",
-             "openapi.json", "frontend/src/lib/api/generated/client.ts"],
+            [
+                "docs/concepts.md",
+                "scripts/size_budgets.json",
+                "scripts/tip_stamps.json",
+                "openapi.json",
+                "frontend/src/lib/api/generated/client.ts",
+            ],
             "fake rederive",
         )
         return 0, "fake rederive"
@@ -159,23 +172,38 @@ def _commands() -> wm.Commands:
 
 
 def _materialize(
-    root: Path, origin: Path, base: str, prs: list[dict[str, object]],
-    entries: list[dict[str, object]], review_dir: Path, receipt: Path,
-    tmp_path: Path, **over: object,
+    root: Path,
+    origin: Path,
+    base: str,
+    prs: list[dict[str, object]],
+    entries: list[dict[str, object]],
+    review_dir: Path,
+    receipt: Path,
+    tmp_path: Path,
+    **over: object,
 ) -> int:
     return wm.materialize(
-        root, base, prs, {"entries": entries}, review_dir, receipt,
+        root,
+        base,
+        prs,
+        {"entries": entries},
+        review_dir,
+        receipt,
         branch=over.pop("branch", "wave/test"),
-        remote="origin", base_ref=BASE,
+        remote="origin",
+        base_ref=BASE,
         commands=over.pop("commands", _commands()),
         **over,
     )
 
 
-def _wave(tmp_path: Path, head1_files: dict[str, str], head2_files: dict[str, str],
-          *, review_over: dict[int, dict[str, object]] | None = None) -> tuple[
-    Path, Path, str, list[dict[str, object]], list[dict[str, object]], Path, Path
-]:
+def _wave(
+    tmp_path: Path,
+    head1_files: dict[str, str],
+    head2_files: dict[str, str],
+    *,
+    review_over: dict[int, dict[str, object]] | None = None,
+) -> tuple[Path, Path, str, list[dict[str, Any]], list[dict[str, Any]], Path, Path]:
     root, origin, base = _repo(tmp_path)
     h1 = _branch(root, "lane/one", head1_files, base=base)
     h2 = _branch(root, "lane/two", head2_files, base=base)
@@ -212,7 +240,10 @@ def test_source_only_wave_materializes_codegen_once_and_emits_receipt(
     assert data["derived_before_materialize"] == []
     assert data["source_only_tip"] != data["wave_tip"]
     assert [c["name"] for c in data["commands"]] == [
-        "codegen docs-openapi", "rederive --commit", "rederive --check", "docs-drift",
+        "codegen docs-openapi",
+        "rederive --commit",
+        "rederive --check",
+        "docs-drift",
     ]
     assert all(c["exit"] == 0 for c in data["commands"])
     eq = data["source_equivalence"]
@@ -246,7 +277,8 @@ def test_source_only_resets_derived_and_pins_but_preserves_hand_source(
     data = json.loads(receipt.read_text(encoding="utf-8"))
     source_tip = data["source_only_tip"]
     assert _run(root, "diff", "--name-only", f"{base}..{source_tip}").splitlines() == [
-        "backend/app/source2.py", "scripts/view.py",
+        "backend/app/source2.py",
+        "scripts/view.py",
     ]
     assert "VALUE = 2" in _run(root, "show", f"{data['wave_tip']}:scripts/view.py")
 
@@ -254,8 +286,10 @@ def test_source_only_resets_derived_and_pins_but_preserves_hand_source(
 def test_line_pinned_change_is_reset_and_hand_line_preserved(tmp_path: Path) -> None:
     root, origin, base, prs, entries, reviews, receipt = _wave(
         tmp_path,
-        {LINE_FILE: LINE_TEXT.replace("EXPECTED = 1", "EXPECTED = 9")
-         + "\ndef test_one():\n    assert 1\n"},
+        {
+            LINE_FILE: LINE_TEXT.replace("EXPECTED = 1", "EXPECTED = 9")
+            + "\ndef test_one():\n    assert 1\n"
+        },
         {"backend/app/source2.py": "VALUE = 3\n"},
     )
     assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 0
@@ -293,18 +327,34 @@ def test_preflight_refuses_missing_or_non_pass_criteria(
     ("entry_change", "needle"),
     [
         ({"owner_hold": True}, "owner hold"),
-        ({"review_currency": {"exit": 1, "status": "refused", "detail": "stale"}},
-         "review_currency exit 1"),
-        ({"required_pr_ci": {"state": "failure", "runs": [], "detail": "red"}},
-         "required PR CI state failure"),
-        ({"merge_tree": {"status": "conflicts", "conflict_kind": "semantic",
-                         "semantic_conflicts": ["a.py"], "derived_conflicts": []},
-          "blockers": ["merge:semantic_conflicts"],
-          "mergeable": "CONFLICTING", "merge_state": "DIRTY"}, "semantic conflicts"),
+        (
+            {"review_currency": {"exit": 1, "status": "refused", "detail": "stale"}},
+            "review_currency exit 1",
+        ),
+        (
+            {"required_pr_ci": {"state": "failure", "runs": [], "detail": "red"}},
+            "required PR CI state failure",
+        ),
+        (
+            {
+                "merge_tree": {
+                    "status": "conflicts",
+                    "conflict_kind": "semantic",
+                    "semantic_conflicts": ["a.py"],
+                    "derived_conflicts": [],
+                },
+                "blockers": ["merge:semantic_conflicts"],
+                "mergeable": "CONFLICTING",
+                "merge_state": "DIRTY",
+            },
+            "semantic conflicts",
+        ),
     ],
 )
 def test_preflight_refuses_each_gate(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], entry_change: dict[str, object],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    entry_change: dict[str, object],
     needle: str,
 ) -> None:
     root, origin, base, prs, entries, reviews, receipt = _wave(
@@ -322,18 +372,27 @@ def test_wave_owned_derived_conflict_blockers_are_accepted(tmp_path: Path) -> No
         {"backend/app/source1.py": "VALUE = 2\n", "scripts/tip_stamps.json": "one\n"},
         {"backend/app/source2.py": "VALUE = 3\n", "scripts/tip_stamps.json": "two\n"},
     )
-    owned = ["merge:derived_conflicts", "mergeable:CONFLICTING", "merge_state:DIRTY",
-             "sync:needed"]
+    owned = ["merge:derived_conflicts", "mergeable:CONFLICTING", "merge_state:DIRTY", "sync:needed"]
     for entry in entries:
-        entry.update({
-            "ready": False, "blockers": owned, "mergeable": "CONFLICTING",
-            "merge_state": "DIRTY",
-            "wave_ownership": {"eligible": True, "owned_blockers": owned,
-                               "remaining_blockers": []},
-            "merge_tree": {"status": "conflicts", "conflict_kind": "derived",
-                           "semantic_conflicts": [], "derived_conflicts": [
-                               "scripts/tip_stamps.json"]},
-        })
+        entry.update(
+            {
+                "ready": False,
+                "blockers": owned,
+                "mergeable": "CONFLICTING",
+                "merge_state": "DIRTY",
+                "wave_ownership": {
+                    "eligible": True,
+                    "owned_blockers": owned,
+                    "remaining_blockers": [],
+                },
+                "merge_tree": {
+                    "status": "conflicts",
+                    "conflict_kind": "derived",
+                    "semantic_conflicts": [],
+                    "derived_conflicts": ["scripts/tip_stamps.json"],
+                },
+            }
+        )
     assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 0
     data = json.loads(receipt.read_text())
     assert data["source_equivalence"]["all_preserved"] is True
@@ -378,10 +437,21 @@ def test_codegen_failure_is_exit_2_not_measured_and_writes_no_receipt(
         rederive_check=lambda tree: (0, "never"),
         docs_drift=lambda tree: (0, "never"),
     )
-    assert _materialize(
-        root, origin, base, prs, entries, reviews, receipt, tmp_path,
-        commands=commands, branch="wave/offline",
-    ) == 2
+    assert (
+        _materialize(
+            root,
+            origin,
+            base,
+            prs,
+            entries,
+            reviews,
+            receipt,
+            tmp_path,
+            commands=commands,
+            branch="wave/offline",
+        )
+        == 2
+    )
     assert "NOT MEASURED" in capsys.readouterr().err
     assert not receipt.exists()
     assert _run(root, "branch", "--list", "wave/offline") == ""
@@ -405,20 +475,30 @@ def test_source_equivalence_mismatch_refuses_and_declared_delta_passes(
         {"shared.py": "A = 2\nX1 = 1\nX2 = 1\nX3 = 1\nX4 = 1\nZ = 1\n"},
         {"shared.py": "A = 1\nX1 = 1\nX2 = 1\nX3 = 1\nX4 = 1\nZ = 2\n"},
     )
-    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path,
-                        branch="wave/mismatch") == 1
+    assert (
+        _materialize(
+            root, origin, base, prs, entries, reviews, receipt, tmp_path, branch="wave/mismatch"
+        )
+        == 1
+    )
     assert "source-equivalence mismatch" in capsys.readouterr().err
     assert not receipt.exists()
-    for pr, head_file in ((1, "review-pr1.json"), (2, "review-pr2.json")):
+    for _pr, head_file in ((1, "review-pr1.json"), (2, "review-pr2.json")):
         data = json.loads((reviews / head_file).read_text())
-        data.update({
-            "delta_files": ["shared.py"],
-            "delta_evidence": "disjoint lines merged on current base",
-            "delta_kind": "declared-sync",
-        })
+        data.update(
+            {
+                "delta_files": ["shared.py"],
+                "delta_evidence": "disjoint lines merged on current base",
+                "delta_kind": "declared-sync",
+            }
+        )
         (reviews / head_file).write_text(json.dumps(data))
-    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path,
-                        branch="wave/declared") == 0
+    assert (
+        _materialize(
+            root, origin, base, prs, entries, reviews, receipt, tmp_path, branch="wave/declared"
+        )
+        == 0
+    )
     eq = json.loads(receipt.read_text())["source_equivalence"]
     assert eq["prs"]["1"]["source_files"]["shared.py"]["status"] == "declared_delta"
     assert eq["prs"]["2"]["source_files"]["shared.py"]["status"] == "declared_delta"

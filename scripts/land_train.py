@@ -82,7 +82,6 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import derived_conflict as conflict  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
-import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 import worktree_provision  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -327,8 +326,7 @@ def _commit(tree: Path, message: str, run: Runner = proc.run) -> int:
 def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) -> int:
     """Resolve whole-derived paths to `--ours`, line files pinned-only, then commit the merge."""
     whole = [
-        path for path in conflicted
-        if derive_manifest.ownership_class(path) != derive_manifest.LINE
+        path for path in conflicted if derive_manifest.ownership_class(path) != derive_manifest.LINE
     ]
     line_paths = [
         path for path in conflicted if derive_manifest.ownership_class(path) == derive_manifest.LINE
@@ -460,9 +458,7 @@ def run(
                 ).stdout.splitlines()
                 if line.strip()
             ]
-            dispositions = {
-                path: conflict.conflict_disposition(tree, path) for path in conflicted
-            }
+            dispositions = {path: conflict.conflict_disposition(tree, path) for path in conflicted}
             foreign = [
                 f"{path} [{why}]"
                 for path, (kind, why) in dispositions.items()

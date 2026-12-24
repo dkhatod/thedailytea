@@ -24,7 +24,8 @@ import test_land_train as lt  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TRUNK = lt.TRUNK
 TREE_PATHS = sorted(
-    path for path in rederive_docs.PATHS
+    path
+    for path in rederive_docs.PATHS
     if derive_manifest.ownership_class(path) == derive_manifest.TREE
 )
 LINE_FILE = "scripts/tests/test_check_sizes_write_tree.py"

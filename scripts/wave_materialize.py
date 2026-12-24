@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
-import os
 import re
 import shlex
 import shutil
@@ -32,22 +31,16 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import wave_source as ws  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from wave_source import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    NOT_MEASURED,
+    REFUSED,
+    Refusal,
+)
 
-REFUSED, NOT_MEASURED = 1, 2
 CRITERIA_ALLOWED = frozenset({"PASS", "FIX-IN-PR", "SPLIT", "PARK-REBUILD"})
-DELTA_EXPLICIT_KINDS = frozenset({"declared-sync", "explicit"})
-BLOB_RE = re.compile(r"^[0-9a-f]{7,40}$")
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
-PIN_KEY_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=")
-
-
-class Refusal(Exception):
-    def __init__(self, code: int, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,174 +81,17 @@ def default_commands() -> Commands:
     )
 
 
-def _git(root: Path, *args: str, timeout: float = 120.0) -> Ran:
-    return proc.run(("git", *args), cwd=root, timeout=timeout)
-
-
-def _git_ok(root: Path, *args: str, what: str, code: int = REFUSED) -> str:
-    done = _git(root, *args)
-    if done.code != 0:
-        raise Refusal(code, f"{what}: {(done.stderr or done.stdout).strip()[-300:]}")
-    return str(done.stdout)
-
-
-def _blob(root: Path, commit: str, path: str) -> str | None:
-    done = _git(root, "rev-parse", "--verify", "--quiet", f"{commit}:{path}")
-    value = done.stdout.strip() if done.code == 0 else ""
-    return value or None
-
-
-def _show_text(root: Path, commit: str, path: str) -> str | None:
-    done = _git(root, "show", f"{commit}:{path}")
-    return str(done.stdout) if done.code == 0 else None
-
-
-def _parse_tree_list(stdout: str) -> tuple[str, list[str]]:
-    lines = stdout.splitlines()
-    tree = lines[0].strip() if lines else ""
-    conflicts: list[str] = []
-    for line in lines[1:]:
-        if not line.strip():
-            break
-        name = line.split("\t", 1)[1] if "\t" in line else line
-        conflicts.append(name.strip())
-    return tree, sorted(set(conflicts))
-
-
-def _merge_tree(root: Path, ours: str, theirs: str) -> tuple[str, list[str]]:
-    done = _git(root, "merge-tree", "--write-tree", "--name-only", ours, theirs)
-    if done.code not in (0, 1):
-        raise Refusal(
-            REFUSED, f"git merge-tree failed for {ours[:9]} + {theirs[:9]}: {done.stderr.strip()[:200]}"
-        )
-    return _parse_tree_list(str(done.stdout))
-
-
-def _conflict_mechanical(root: Path, ours: str, theirs: str, path: str) -> tuple[bool, str]:
-    cls = derive_manifest.ownership_class(path)
-    if cls in derive_manifest.WHOLE_DERIVED_CLASSES:
-        return True, f"derived:{cls}"
-    if cls == derive_manifest.LINE and derive_manifest.line_conflict_pinned_git(root, ours, theirs, path):
-        return True, "line:pinned"
-    owner = derive_manifest.owner_for(path)
-    return False, f"{cls or 'unknown'} owner={owner.owner if owner else 'unknown'}"
-
-
-def _tree_entry(root: Path, tree: str, path: str) -> tuple[str, str] | None:
-    done = _git(root, "ls-tree", "-z", tree, "--", path)
-    record = str(done.stdout).split("\0")[0] if done.code == 0 and done.stdout else ""
-    meta, _, actual = record.partition("\t")
-    parts = meta.split()
-    return (parts[0], parts[2]) if len(parts) >= 3 and actual == path else None
-
-
-def _reset_pinned_text(path: str, merged: str, base: str) -> str | None:
-    patterns = derive_manifest.line_patterns(path)
-    if not patterns:
-        return merged
-    base_pins: dict[str, str] = {}
-    for line in base.splitlines(keepends=True):
-        if any(pattern.match(line.rstrip("\r\n")) for pattern in patterns):
-            match = PIN_KEY_RE.match(line)
-            if match:
-                base_pins[match.group(1)] = line
-    out: list[str] = []
-    for line in merged.splitlines(keepends=True):
-        if any(pattern.match(line.rstrip("\r\n")) for pattern in patterns):
-            match = PIN_KEY_RE.match(line)
-            if not match or match.group(1) not in base_pins:
-                return None
-            out.append(base_pins[match.group(1)])
-        else:
-            out.append(line)
-    return "".join(out)
-
-
-def _reset_derived_tree(root: Path, tree: str, ours: str) -> str:
-    with tempfile.TemporaryDirectory() as tmp:
-        index = str(Path(tmp) / "index")
-        env = dict(os.environ, GIT_INDEX_FILE=index)
-        ran = proc.run(("git", "read-tree", tree), cwd=root, timeout=60, env=env)
-        if ran.code != 0:
-            raise Refusal(REFUSED, "read-tree failed while resetting derived paths")
-        for path in sorted(derive_manifest.WHOLE_DERIVED_PATHS):
-            entry = _tree_entry(root, ours, path)
-            if entry is not None:
-                mode, blob = entry
-                cmd = ("git", "update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}")
-            else:
-                cmd = ("git", "update-index", "--force-remove", "--", path)
-            done = proc.run(cmd, cwd=root, timeout=30, env=env)
-            if done.code != 0:
-                raise Refusal(REFUSED, f"update-index failed for {path}")
-        for path in sorted(derive_manifest.LINE_PATTERNS):
-            merged_text = _show_text(root, tree, path)
-            base_text = _show_text(root, ours, path)
-            if merged_text is None or base_text is None:
-                if merged_text != base_text:
-                    raise Refusal(REFUSED, f"line-owned {path} missing on one side of the wave")
-                continue
-            reset = _reset_pinned_text(path, merged_text, base_text)
-            if reset is None:
-                raise Refusal(REFUSED, f"line-owned {path} changed an unpinned or unknown pin line")
-            entry = _tree_entry(root, tree, path) or ("100644", "")
-            blobfile = Path(tmp) / "blob"
-            blobfile.write_text(reset, encoding="utf-8")
-            hashed = proc.run(("git", "hash-object", "-w", str(blobfile)), cwd=root, timeout=30)
-            if hashed.code != 0:
-                raise Refusal(REFUSED, f"hash-object failed for {path}")
-            blob = str(hashed.stdout).strip()
-            done = proc.run(
-                ("git", "update-index", "--add", "--cacheinfo", f"{entry[0]},{blob},{path}"),
-                cwd=root, timeout=30, env=env,
-            )
-            if done.code != 0:
-                raise Refusal(REFUSED, f"update-index failed for {path}")
-        written = proc.run(("git", "write-tree"), cwd=root, timeout=60, env=env)
-        if written.code != 0 or not str(written.stdout).strip():
-            raise Refusal(REFUSED, "write-tree failed while resetting derived paths")
-        return str(written.stdout).splitlines()[0].strip()
-
-
-def _commit_tree(root: Path, tree: str, parent: str, message: str) -> str:
-    done = _git(root, "commit-tree", tree, "-p", parent, "-m", message)
-    if done.code != 0 or not str(done.stdout).strip():
-        raise Refusal(REFUSED, f"commit-tree failed: {done.stderr.strip()[:200]}")
-    return str(done.stdout).splitlines()[0].strip()
-
-
-def build_source_only(root: Path, base: str, prs: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
-    current = base
-    steps: list[dict[str, Any]] = []
-    for item in prs:
-        head = item["head"]
-        tree, conflicts = _merge_tree(root, current, head)
-        semantic: list[dict[str, str]] = []
-        for path in conflicts:
-            ok, why = _conflict_mechanical(root, current, head, path)
-            if not ok:
-                semantic.append({"path": path, "reason": why})
-        if semantic:
-            raise Refusal(REFUSED, f"PR #{item['pr']} has non-mechanical conflict: {semantic}")
-        fixed = _reset_derived_tree(root, tree, current)
-        commit = _commit_tree(
-            root, fixed, current,
-            f"wave source-only: PR #{item['pr']} @ {head[:10]}",
-        )
-        steps.append({
-            "pr": item["pr"], "head": head, "conflicts": conflicts,
-            "commit": commit, "tree": fixed,
-        })
-        current = commit
-    return current, steps
-
-
 def _delta_meta(data: dict[str, Any]) -> dict[str, Any]:
     nested = data.get("delta") if isinstance(data.get("delta"), dict) else {}
     meta: dict[str, Any] = {}
     for key in (
-        "reviewed_parent", "delta_of", "delta_files", "delta_derived_files",
-        "delta_semantic_blobs", "delta_evidence", "delta_kind",
+        "reviewed_parent",
+        "delta_of",
+        "delta_files",
+        "delta_derived_files",
+        "delta_semantic_blobs",
+        "delta_evidence",
+        "delta_kind",
     ):
         value = data.get(key)
         if value is None:
@@ -266,7 +102,9 @@ def _delta_meta(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _review_for(pr: dict[str, Any], review_dir: Path) -> tuple[Path, dict[str, Any]]:
-    file_name = ((pr.get("review") or {}).get("file")) if isinstance(pr.get("review"), dict) else None
+    file_name = (
+        ((pr.get("review") or {}).get("file")) if isinstance(pr.get("review"), dict) else None
+    )
     if not isinstance(file_name, str) or not file_name:
         raise Refusal(REFUSED, f"PR #{pr.get('pr')} preflight has no exact-head review file")
     path = review_dir / Path(file_name).name
@@ -312,11 +150,16 @@ def _criteria(data: dict[str, Any], pr_num: object) -> str:
 
 
 def validate_preflight(
-    root: Path, base: str, prs: list[dict[str, Any]], preflight: dict[str, Any],
-    review_dir: Path, run_verdict: bool,
+    root: Path,
+    base: str,
+    prs: list[dict[str, Any]],
+    preflight: dict[str, Any],
+    review_dir: Path,
+    run_verdict: bool,
 ) -> dict[int, dict[str, Any]]:
     entries = {
-        int(entry["pr"]): entry for entry in preflight.get("entries", [])
+        int(entry["pr"]): entry
+        for entry in preflight.get("entries", [])
         if isinstance(entry, dict) and isinstance(entry.get("pr"), int)
     }
     results: dict[int, dict[str, Any]] = {}
@@ -338,8 +181,12 @@ def validate_preflight(
         if merge_tree.get("status") == "unknown":
             raise Refusal(REFUSED, f"PR #{num} merge-tree unknown")
         if merge_tree.get("semantic_conflicts"):
-            raise Refusal(REFUSED, f"PR #{num} has semantic conflicts: {merge_tree['semantic_conflicts']}")
-        ownership = entry.get("wave_ownership") if isinstance(entry.get("wave_ownership"), dict) else {}
+            raise Refusal(
+                REFUSED, f"PR #{num} has semantic conflicts: {merge_tree['semantic_conflicts']}"
+            )
+        ownership = (
+            entry.get("wave_ownership") if isinstance(entry.get("wave_ownership"), dict) else {}
+        )
         owned = set(ownership.get("owned_blockers") or [])
         remaining = [b for b in (entry.get("blockers") or []) if b not in owned]
         if remaining:
@@ -349,15 +196,18 @@ def validate_preflight(
         review = entry.get("review") if isinstance(entry.get("review"), dict) else {}
         if not review.get("match_live_head") or review.get("blockers_count") not in (0, None):
             raise Refusal(REFUSED, f"PR #{num} review is not exact-head with no blockers")
-        currency = entry.get("review_currency") if isinstance(entry.get("review_currency"), dict) else {}
+        currency = (
+            entry.get("review_currency") if isinstance(entry.get("review_currency"), dict) else {}
+        )
         if currency.get("exit") != 0:
-            raise Refusal(
-                REFUSED, f"PR #{num} review_currency exit {currency.get('exit')} != 0"
-            )
+            raise Refusal(REFUSED, f"PR #{num} review_currency exit {currency.get('exit')} != 0")
         ci = entry.get("required_pr_ci") if isinstance(entry.get("required_pr_ci"), dict) else {}
         if ci.get("state") != "success":
             raise Refusal(REFUSED, f"PR #{num} required PR CI state {ci.get('state')} != success")
-        mergeable, merge_state = str(entry.get("mergeable") or ""), str(entry.get("merge_state") or "")
+        mergeable, merge_state = (
+            str(entry.get("mergeable") or ""),
+            str(entry.get("merge_state") or ""),
+        )
         derived_only = (
             merge_tree.get("status") == "conflicts"
             and merge_tree.get("conflict_kind") == "derived"
@@ -370,169 +220,80 @@ def validate_preflight(
         if merge_state == "DIRTY" and not derived_only:
             raise Refusal(REFUSED, f"PR #{num} merge_state DIRTY is not derived-only")
         if merge_state not in ("CLEAN", "BEHIND", "DIRTY"):
-            raise Refusal(REFUSED, f"PR #{num} merge_state {merge_state or 'unknown'} is not usable")
+            raise Refusal(
+                REFUSED, f"PR #{num} merge_state {merge_state or 'unknown'} is not usable"
+            )
         review_path, data = _review_for({"pr": num, "head": head, "review": review}, review_dir)
         verdict_line = _check_review_verdict(root, review_path) if run_verdict else "skipped"
         disposition = _criteria(data, num)
         results[num] = {
-            "pr": num, "head": head, "review_file": review_path.name,
-            "review_verdict": verdict_line, "review_sha": data.get("sha"),
+            "pr": num,
+            "head": head,
+            "review_file": review_path.name,
+            "review_verdict": verdict_line,
+            "review_sha": data.get("sha"),
             "criteria_disposition": disposition,
             "review_currency_exit": currency.get("exit"),
-            "required_pr_ci": ci.get("state"), "mergeable": mergeable,
-            "merge_state": merge_state, "wave_owned_blockers": sorted(owned),
+            "required_pr_ci": ci.get("state"),
+            "mergeable": mergeable,
+            "merge_state": merge_state,
+            "wave_owned_blockers": sorted(owned),
             "delta": _delta_meta(data),
         }
     return results
 
 
-def _strip_pins(path: str, text: str) -> str:
-    patterns = derive_manifest.line_patterns(path)
-    return "".join(
-        line for line in text.splitlines(keepends=True)
-        if not any(pattern.match(line.rstrip("\r\n")) for pattern in patterns)
-    )
-
-
-def _declared_delta(meta: dict[str, Any], path: str, tip_blob: str | None) -> dict[str, Any] | None:
-    semantic = meta.get("delta_semantic_blobs")
-    declared = meta.get("delta_files")
-    evidence = meta.get("delta_evidence")
-    kind = str(meta.get("delta_kind") or "").strip()
-    if isinstance(semantic, dict) and path in semantic and tip_blob:
-        value = str(semantic[path]).strip().lower()
-        if BLOB_RE.match(value) and (
-            tip_blob.lower() == value
-            or (len(value) >= 7 and tip_blob.lower().startswith(value))
-        ):
-            return {"kind": "semantic_blob", "declared_blob": value, "delta_kind": kind or None}
-    if (
-        isinstance(declared, list) and path in {str(x).strip() for x in declared}
-        and isinstance(evidence, str) and evidence.strip()
-        and kind in DELTA_EXPLICIT_KINDS
-    ):
-        return {"kind": kind, "evidence": evidence.strip()[:200]}
-    return None
-
-
-def source_equivalence(
-    root: Path, base: str, final_tip: str, prs: list[dict[str, Any]],
-    gates: dict[int, dict[str, Any]],
-) -> dict[str, Any]:
-    report: dict[str, Any] = {"all_preserved": True, "prs": {}}
-    for item in prs:
-        num, head = int(item["pr"]), str(item["head"])
-        merge_base = _git_ok(root, "merge-base", base, head, what=f"PR #{num} merge-base").strip()
-        changed = _git_ok(
-            root, "diff", "--name-only", f"{merge_base}..{head}", what=f"PR #{num} diff"
-        )
-        paths = sorted({
-            line.strip() for line in changed.splitlines()
-            if line.strip()
-            and line.strip() not in derive_manifest.WHOLE_DERIVED_PATHS
-        })
-        meta = gates[num].get("delta") or {}
-        files: dict[str, Any] = {}
-        preserved = True
-        for path in paths:
-            reviewed = _blob(root, head, path)
-            tip = _blob(root, final_tip, path)
-            entry: dict[str, Any] = {
-                "reviewed_head_blob": reviewed, "wave_tip_blob": tip,
-                "status": "exact" if reviewed == tip else "mismatch",
-            }
-            if reviewed != tip:
-                if derive_manifest.ownership_class(path) == derive_manifest.LINE:
-                    head_text = _show_text(root, head, path)
-                    tip_text = _show_text(root, final_tip, path)
-                    if head_text is not None and tip_text is not None:
-                        stripped_reviewed = _strip_pins(path, head_text)
-                        stripped_tip = _strip_pins(path, tip_text)
-                        if stripped_reviewed == stripped_tip:
-                            entry["status"] = "line_hand_exact"
-                            entry["note"] = "pinned lines differ; hand lines byte-identical"
-                if entry["status"] == "mismatch":
-                    declared = _declared_delta(meta, path, tip)
-                    if declared is not None:
-                        entry["status"] = "declared_delta"
-                        entry["declaration"] = declared
-                    else:
-                        preserved = False
-            files[path] = entry
-        report["prs"][str(num)] = {
-            **{k: gates[num][k] for k in (
-                "head", "review_file", "review_sha", "review_verdict",
-                "criteria_disposition", "review_currency_exit", "required_pr_ci",
-                "mergeable", "merge_state", "wave_owned_blockers",
-            )},
-            "source_files": files, "all_preserved": preserved,
-        }
-        if not preserved:
-            report["all_preserved"] = False
-    return report
-
-
 def _check_live_base(root: Path, remote: str, base_ref: str, base: str) -> str:
-    done = _git(root, "ls-remote", remote, f"refs/heads/{base_ref}")
+    done = ws.git(root, "ls-remote", remote, f"refs/heads/{base_ref}")
     if done.code != 0:
         raise Refusal(NOT_MEASURED, f"live base NOT MEASURED: ls-remote {remote} failed")
     parts = str(done.stdout).split()
     live = parts[0] if parts else ""
     if live.lower() != base.lower():
         raise Refusal(
-            REFUSED, f"stale frozen base {base[:9]} != live {remote}/{base_ref} {live[:9] or 'absent'}"
+            REFUSED,
+            f"stale frozen base {base[:9]} != live {remote}/{base_ref} {live[:9] or 'absent'}",
         )
     return live
 
 
 def _record_command(
-    records: list[dict[str, Any]], name: str, fn: Callable[[Path], tuple[int, str]], tree: Path,
+    records: list[dict[str, Any]],
+    name: str,
+    fn: Callable[[Path], tuple[int, str]],
+    tree: Path,
 ) -> int:
     started = time.monotonic()
     code, detail = fn(tree)
-    records.append({
-        "name": name, "exit": code, "seconds": round(time.monotonic() - started, 2),
-        "detail": detail,
-    })
+    records.append(
+        {
+            "name": name,
+            "exit": code,
+            "seconds": round(time.monotonic() - started, 2),
+            "detail": detail,
+        }
+    )
     return code
 
 
 def _clean_worktree(root: Path, wt: Path) -> bool:
-    done = _git(root, "worktree", "remove", str(wt))
+    done = ws.git(root, "worktree", "remove", str(wt))
     return done.code == 0
 
 
-def _pinned_lines(path: str, text: str) -> list[str]:
-    patterns = derive_manifest.line_patterns(path)
-    return [
-        line.rstrip("\r\n") for line in text.splitlines()
-        if any(pattern.match(line.rstrip("\r\n")) for pattern in patterns)
-    ]
-
-
-def _derived_changes_before(root: Path, base: str, tip: str) -> list[str]:
-    changed = {
-        line.strip()
-        for line in _git_ok(root, "diff", "--name-only", f"{base}..{tip}",
-                            what="source-only diff").splitlines()
-        if line.strip()
-    }
-    bad = sorted(changed & derive_manifest.WHOLE_DERIVED_PATHS)
-    for path in sorted(changed & set(derive_manifest.LINE_PATTERNS)):
-        base_text = _show_text(root, base, path)
-        tip_text = _show_text(root, tip, path)
-        if base_text is None or tip_text is None or (
-            _pinned_lines(path, base_text) != _pinned_lines(path, tip_text)
-        ):
-            bad.append(path)
-    return sorted(set(bad))
-
-
 def materialize(
-    root: Path, base: str, prs: list[dict[str, Any]], preflight: dict[str, Any],
-    review_dir: Path, receipt_path: Path, *, branch: str | None = None,
-    remote: str = "origin", base_ref: str = "revamp/backend-revamp",
-    commands: Commands | None = None, run_verdict: bool = True,
+    root: Path,
+    base: str,
+    prs: list[dict[str, Any]],
+    preflight: dict[str, Any],
+    review_dir: Path,
+    receipt_path: Path,
+    *,
+    branch: str | None = None,
+    remote: str = "origin",
+    base_ref: str = "revamp/backend-revamp",
+    commands: Commands | None = None,
+    run_verdict: bool = True,
 ) -> int:
     try:
         if not FULL_SHA.match(base):
@@ -540,26 +301,28 @@ def materialize(
         for item in prs:
             if not FULL_SHA.match(str(item.get("head") or "")):
                 raise Refusal(REFUSED, f"PR #{item.get('pr')} head must be a full sha")
-            if _git(root, "cat-file", "-e", f"{item['head']}^{{commit}}").code != 0:
+            if ws.git(root, "cat-file", "-e", f"{item['head']}^{{commit}}").code != 0:
                 raise Refusal(REFUSED, f"PR #{item['pr']} head {item['head'][:9]} not in repo")
-        if _git(root, "cat-file", "-e", f"{base}^{{commit}}").code != 0:
+        if ws.git(root, "cat-file", "-e", f"{base}^{{commit}}").code != 0:
             raise Refusal(REFUSED, f"base {base[:9]} not in repo")
         live = _check_live_base(root, remote, base_ref, base)
         gates = validate_preflight(root, base, prs, preflight, review_dir, run_verdict)
-        source_tip, steps = build_source_only(root, base, prs)
-        derived_before = _derived_changes_before(root, base, source_tip)
+        source_tip, steps = ws.build_source_only(root, base, prs)
+        derived_before = ws.derived_changes_before(root, base, source_tip)
         if derived_before:
-            raise Refusal(REFUSED, f"source-only view still changes derived paths: {derived_before}")
+            raise Refusal(
+                REFUSED, f"source-only view still changes derived paths: {derived_before}"
+            )
         branch_name = branch or f"wave/source-only-{base[:9]}"
-        if _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch_name}").code == 0:
+        if ws.git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch_name}").code == 0:
             raise Refusal(REFUSED, f"branch {branch_name} already exists; refusing to move it")
-        _git_ok(root, "branch", branch_name, source_tip, what="branch create")
+        ws.git_ok(root, "branch", branch_name, source_tip, what="branch create")
         parent = root.parent if root.parent.is_dir() else Path(tempfile.gettempdir())
         wt = Path(tempfile.mkdtemp(prefix="wave-materialize-", dir=str(parent)))
         succeeded = False
         try:
             wt.rmdir()
-            added = _git(root, "worktree", "add", str(wt), branch_name)
+            added = ws.git(root, "worktree", "add", str(wt), branch_name)
             if added.code != 0:
                 raise Refusal(REFUSED, f"worktree add failed: {added.stderr.strip()[:200]}")
             cmds = commands or default_commands()
@@ -570,7 +333,7 @@ def materialize(
             code = _record_command(records, "rederive --commit", cmds.rederive_commit, wt)
             if code != 0:
                 raise Refusal(REFUSED, f"canonical rederive --commit exited {code}")
-            if _git(wt, "status", "--porcelain").stdout.strip():
+            if ws.git(wt, "status", "--porcelain").stdout.strip():
                 raise Refusal(REFUSED, "rederive --commit left a dirty worktree")
             code = _record_command(records, "rederive --check", cmds.rederive_check, wt)
             if code != 0:
@@ -578,32 +341,41 @@ def materialize(
             code = _record_command(records, "docs-drift", cmds.docs_drift, wt)
             if code != 0:
                 raise Refusal(REFUSED, f"make docs-drift exited {code} at wave tip")
-            final_tip = _git_ok(wt, "rev-parse", "HEAD", what="wave tip").strip()
+            final_tip = ws.git_ok(wt, "rev-parse", "HEAD", what="wave tip").strip()
             succeeded = True
         finally:
             removed = _clean_worktree(root, wt) if wt.exists() else True
             if not succeeded:
-                _git(root, "update-ref", "-d", f"refs/heads/{branch_name}")
-        equivalence = source_equivalence(root, base, final_tip, prs, gates)
+                ws.git(root, "update-ref", "-d", f"refs/heads/{branch_name}")
+        equivalence = ws.source_equivalence(root, base, final_tip, prs, gates)
         if not equivalence["all_preserved"]:
             missing = {
                 pr: [p for p, row in body["source_files"].items() if row["status"] == "mismatch"]
                 for pr, body in equivalence["prs"].items()
             }
             raise Refusal(REFUSED, f"source-equivalence mismatch: {missing}")
-        derived_changed = sorted({
-            line.strip()
-            for line in _git_ok(
-                root, "diff", "--name-only", f"{base}..{final_tip}", what="wave tip diff"
-            ).splitlines()
-            if line.strip() in derive_manifest.DERIVED_PATHS
-        })
+        derived_changed = sorted(
+            {
+                line.strip()
+                for line in ws.git_ok(
+                    root, "diff", "--name-only", f"{base}..{final_tip}", what="wave tip diff"
+                ).splitlines()
+                if line.strip() in derive_manifest.DERIVED_PATHS
+            }
+        )
         receipt = {
-            "tool": "wave_materialize", "version": 1,
-            "base": {"sha": base, "ref": base_ref, "remote": remote, "live_sha": live,
-                     "live_checked": True},
+            "tool": "wave_materialize",
+            "version": 1,
+            "base": {
+                "sha": base,
+                "ref": base_ref,
+                "remote": remote,
+                "live_sha": live,
+                "live_checked": True,
+            },
             "branch": branch_name,
-            "source_only_tip": source_tip, "wave_tip": final_tip,
+            "source_only_tip": source_tip,
+            "wave_tip": final_tip,
             "steps": steps,
             "preflight": {
                 "criteria_gate": "PASS required per PR",
@@ -614,7 +386,8 @@ def materialize(
             "derived_changed_paths": derived_changed,
             "derived_before_materialize": derived_before,
             "worktree_removed": removed,
-            "no_push": True, "no_merge": True,
+            "no_push": True,
+            "no_merge": True,
             "merge_authority": (
                 "unchanged: exact-SHA review JSON, review_currency exit 0, required PR CI, "
                 "mergeability, owner gates and revamp criteria PASS disposition; normal merge only"
@@ -625,7 +398,9 @@ def materialize(
             ],
         }
         receipt_path.parent.mkdir(parents=True, exist_ok=True)
-        receipt_path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        receipt_path.write_text(
+            json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
     except Refusal as bad:
         label = "NOT MEASURED" if bad.code == NOT_MEASURED else "REFUSED"
         print(f"wave-materialize: exit {bad.code} — {label}: {bad.message}", file=sys.stderr)
@@ -661,14 +436,25 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=str(ROOT), help="product repository root")
     parser.add_argument("--base", required=True, help="frozen base commit sha")
-    parser.add_argument("--pr", action="append", required=True, metavar="N=SHA",
-                        help="PR number and exact head sha, in wave order")
-    parser.add_argument("--preflight", required=True, metavar="PATH",
-                        help="merge_train.py queue --json output for this wave")
-    parser.add_argument("--review-dir", required=True, metavar="DIR",
-                        help="exact-SHA review JSON directory")
-    parser.add_argument("--receipt", required=True, metavar="PATH",
-                        help="source-equivalence receipt output path")
+    parser.add_argument(
+        "--pr",
+        action="append",
+        required=True,
+        metavar="N=SHA",
+        help="PR number and exact head sha, in wave order",
+    )
+    parser.add_argument(
+        "--preflight",
+        required=True,
+        metavar="PATH",
+        help="merge_train.py queue --json output for this wave",
+    )
+    parser.add_argument(
+        "--review-dir", required=True, metavar="DIR", help="exact-SHA review JSON directory"
+    )
+    parser.add_argument(
+        "--receipt", required=True, metavar="PATH", help="source-equivalence receipt output path"
+    )
     parser.add_argument("--branch", help="local wave branch name")
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--base-ref", default="revamp/backend-revamp")
@@ -678,14 +464,22 @@ def main(argv: list[str] | None = None) -> int:
         preflight = json.loads(Path(args.preflight).read_text(encoding="utf-8"))
         if not isinstance(preflight, dict):
             raise Refusal(REFUSED, "preflight JSON must be an object")
-    except (Refusal, OSError, json.JSONDecodeError) as bad:
-        code = bad.code if isinstance(bad, Refusal) else NOT_MEASURED
-        print(f"wave-materialize: exit {code} — {bad}", file=sys.stderr)
-        return code
+    except Refusal as bad:
+        print(f"wave-materialize: exit {bad.code} — {bad}", file=sys.stderr)
+        return bad.code
+    except (OSError, json.JSONDecodeError) as bad:
+        print(f"wave-materialize: exit {NOT_MEASURED} — {bad}", file=sys.stderr)
+        return NOT_MEASURED
     return materialize(
-        Path(args.repo).expanduser().resolve(), args.base, prs, preflight,
-        Path(args.review_dir).expanduser().resolve(), Path(args.receipt).expanduser(),
-        branch=args.branch, remote=args.remote, base_ref=args.base_ref,
+        Path(args.repo).expanduser().resolve(),
+        args.base,
+        prs,
+        preflight,
+        Path(args.review_dir).expanduser().resolve(),
+        Path(args.receipt).expanduser(),
+        branch=args.branch,
+        remote=args.remote,
+        base_ref=args.base_ref,
     )
 
 

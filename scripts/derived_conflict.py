@@ -1,4 +1,4 @@
-"""Conflict disposition for the one ownership manifest: whole-derived, line-pinned, or owner stop."""
+"""Conflict disposition for the manifest: whole-derived, line-pinned, or owner stop."""
 
 from __future__ import annotations
 

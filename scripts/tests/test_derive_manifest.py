@@ -61,7 +61,9 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     assert names.index("openapi codegen") < names.index("wall stamps")
     classes = {row.path: row.ownership_class for row in derive_manifest.OWNERSHIP}
     assert set(classes.values()) == {"tree", "line", "codegen", "commit", "hand"}
-    assert classes["openapi.json"] == classes["frontend/src/lib/api/generated/client.ts"] == "codegen"
+    assert (
+        classes["openapi.json"] == classes["frontend/src/lib/api/generated/client.ts"] == "codegen"
+    )
     assert classes["scripts/view.py"] == classes["backend/vulture_baseline.txt"] == "hand"
     assert "docs/projection-layer-design.md" not in classes
     view = derive_manifest.owner_for("scripts/view.py")
@@ -70,9 +72,10 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     codegen = derive_manifest.owner_for("openapi.json")
     assert codegen is not None and codegen.writer == "make docs-openapi"
     assert codegen.check == "make docs-drift" and codegen.refresh == "make docs-openapi"
-    assert derive_manifest.HAND_PATHS == {
-        "scripts/view.py", "backend/vulture_baseline.txt",
-    }
+    assert {
+        "scripts/view.py",
+        "backend/vulture_baseline.txt",
+    } == derive_manifest.HAND_PATHS
     assert not (derive_manifest.HAND_PATHS & derive_manifest.DERIVED_PATHS)
     assert derive_manifest.changed_lines_are_pinned(
         "scripts/tests/test_script_cli_imports.py", ["EXPECTED = 199"]
