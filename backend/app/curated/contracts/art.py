@@ -1,7 +1,7 @@
 """The art judge's limits, as a style row: the numbers `docs/art-direction.md` states.
 
 The law names the checks and, for several of them, the number: a page is never more than
-25 % empty (`curated-edition-design.md` §13), one dominant per spread is 1.8 times the next
+25 % empty (`docs/art-direction.md` §13), one dominant per spread is 1.8 times the next
 piece (art-direction §6), a title reaches 4.5 to 1 and display type 3 to 1 (§2), the numeral
 is rationed to one per spread (§3), one native title per page (§8). Those are style values,
 not code: the paper's art director changes them by editing `art.json`.

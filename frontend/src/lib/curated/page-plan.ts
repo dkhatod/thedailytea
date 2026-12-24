@@ -121,7 +121,7 @@ export interface FormPrimitiveMarks {
 }
 
 /** One positioned thing on a page. */
-export interface Primitive {
+export interface ReaderPrimitive {
   type: PrimitiveType;
   x_px: number;
   y_px: number;
@@ -139,8 +139,6 @@ export interface Primitive {
   initial_lines?: number | null;
   /** The drop cap's letter, carved out of `lines`: it takes its own box. */
   initial_text?: string | null;
-  /** The cap's measured width at its drawn size; the first lines indent past it. */
-  initial_w_px?: number | null;
   /** The cap's drawn size, from the face's cap-height metric (NR1d item 0b). */
   initial_font_px?: number | null;
   /** The story's end mark after this primitive's last line (owner, D138/D162). */
@@ -183,9 +181,6 @@ export interface Primitive {
   anchor?: "top" | "fill";
   /** The item whose picture this is: a furniture still names the feature it stands beside. */
   picture_item_id?: string | null;
-  block_index?: number | null;
-  line_index?: number | null;
-  note_n?: number | null;
   group_id?: string | null;
   alt?: string | null;
   /** The stated picture credit; absent means no credit is printed. */
@@ -223,6 +218,48 @@ export interface Primitive {
   stroke_only?: boolean;
   stroke_px?: number | null;
   stroke_tone?: Tone;
+}
+
+export type BlockKind =
+  | "paragraph"
+  | "heading"
+  | "quote"
+  | "list"
+  | "image"
+  | "code"
+  | "divider"
+  | "table";
+
+export interface LedgerNumber {
+  key: string;
+  value: number;
+  unit: "minutes" | "items";
+  sitting_minutes: number;
+  item_ids?: string[];
+  destination?: string | null;
+}
+
+export interface PictureRendition {
+  w_px: number;
+  h_px: number;
+  box_px: [number, number];
+  content_box?: [number, number, number, number] | null;
+}
+
+export interface Primitive extends ReaderPrimitive {
+  initial_w_px?: number | null;
+  block_index?: number | null;
+  line_index?: number | null;
+  note_n?: number | null;
+  kind?: BlockKind | null;
+  numbers?: LedgerNumber[];
+  picture_rendition?: PictureRendition | null;
+}
+
+export interface StructuredReason {
+  kind: string;
+  code: string;
+  params: Record<string, unknown>;
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */
@@ -286,33 +323,34 @@ export interface PrimitiveRef {
   index: number;
 }
 
-export interface Page {
+export interface ReaderPage {
   n: number;
   role: PageRole;
   section?: string;
   stock?: boolean;
   /** A department's own Look; absent means the edition's palette. */
   palette?: Palette | null;
+  primitives: ReaderPrimitive[];
+  blocks?: BlockRef[];
+  refs?: Record<string, number>;
+}
+
+export interface Page extends ReaderPage {
+  desk?: string;
+  shape?: string | null;
   slack_px: number;
   primitives: Primitive[];
   fit?: FitCode[];
-  blocks?: BlockRef[];
   feats?: string[];
   rids?: string[];
-  refs?: Record<string, number>;
   continued_from?: number | null;
-  continued_on?: number | null;
-  /** A page that may breathe: the cover and the lead opener (`check.mjs`'s data-air). */
+  continued_on?: number | string | null;
   air?: boolean;
-  /** A page that shows a rule's limit, named as a structured reason (§2.10). */
-  finding?: {
-    kind: string;
-    code: string;
-    params: Record<string, unknown>;
-  } | null;
+  finding?: StructuredReason | null;
+  reasons?: StructuredReason[];
 }
 
-export interface PagePlan {
+export interface ReaderPagePlan {
   schema_version: string;
   edition_id: string;
   frame_id: string;
@@ -322,7 +360,7 @@ export interface PagePlan {
    * reach the page.
    */
   print_palette?: Palette;
-  pages: Page[];
+  pages: ReaderPage[];
   reading_order?: PrimitiveRef[];
   /**
    * How many pages the whole plan has. The reader fetches one page at a time and
@@ -337,6 +375,23 @@ export interface PagePlan {
    * data, when a page draws the movement's own cut.
    */
   native_face?: NativeFace | null;
+}
+
+export interface PagePlan extends ReaderPagePlan {
+  provenance?: {
+    engine: string;
+    engine_version: string;
+    style_name: string;
+    style_version: string;
+    contract_versions: Record<string, string>;
+  };
+  pages: Page[];
+  badness?: number | null;
+  scale_step?: number;
+  ledger?: Record<string, unknown>;
+  printed_bodies?: Record<string, unknown>;
+  findings?: StructuredReason[];
+  score?: Record<string, unknown> | null;
 }
 
 /**
@@ -373,7 +428,7 @@ const FRAMES: Record<string, Frame> = {
   phone: { width_px: 390, height_px: 844 },
 };
 
-export function frameOf(plan: PagePlan): Frame {
+export function frameOf(plan: ReaderPagePlan): Frame {
   const known = FRAMES[plan.frame_id.toLowerCase()];
   if (known) return known;
   let width = 0;
@@ -391,7 +446,7 @@ export function frameOf(plan: PagePlan): Frame {
  * A page's primitives in document order: the plan's `reading_order` when it
  * states one, and the composer's own order otherwise (it appends as it pours).
  */
-export function orderedPrimitives(plan: PagePlan, page: Page): Primitive[] {
+export function orderedPrimitives(plan: ReaderPagePlan, page: ReaderPage): ReaderPrimitive[] {
   const order = plan.reading_order ?? [];
   if (order.length === 0) return page.primitives;
   const rank = new Map<number, number>();
@@ -409,7 +464,7 @@ export function orderedPrimitives(plan: PagePlan, page: Page): Primitive[] {
 }
 
 /** Every text line in the plan, in document order — what the parity rig measures. */
-export function textLines(plan: PagePlan): Array<{
+export function textLines(plan: ReaderPagePlan): Array<{
   page_n: number;
   role: PrimitiveRole;
   cut: string;
@@ -443,7 +498,7 @@ export function textLines(plan: PagePlan): Array<{
  * one its role takes. `chalk` reads as ink because the page has already resolved
  * which ink reads on its ground (`textColourOn`); `soft` is the muted ink.
  */
-export function textTone(primitive: Primitive): Tone {
+export function textTone(primitive: ReaderPrimitive): Tone {
   // The plan's stated slot wins. `chalk` is the palette's *light* ink on a page that
   // resolved a dark ground (page kit §6: "the paper colour on dark stock"), so type over a
   // cover's art prints chalk — the tone is the composer's decision about the ground, and a
@@ -528,7 +583,7 @@ const RULE_TONES = new Set<Tone>([
   "chalk",
 ]);
 
-export function ruleTone(primitive: Primitive): Tone {
+export function ruleTone(primitive: ReaderPrimitive): Tone {
   const tone = primitive.tone;
   return tone && RULE_TONES.has(tone) ? tone : "ink";
 }

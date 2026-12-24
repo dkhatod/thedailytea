@@ -6,7 +6,7 @@
  * nothing else — no measurement, no choice. A primitive that states none yields `{}`, which is
  * what keeps a plan composed before the vocabulary drawing byte-identically.
  */
-import type { Clip, Filter, Primitive, Transform } from './page-plan';
+import type { Clip, Filter, ReaderPrimitive, Transform } from './page-plan';
 import type { PictureMode } from './picture-mode';
 import { cutoutSrc } from './picture-src';
 
@@ -82,7 +82,7 @@ export function css(declarations: Record<string, string | number | null | undefi
 }
 
 /** The CSS a primitive's stated drawing adds to its own root element. */
-export function drawingStyle(primitive: Primitive, mode?: PictureMode): string {
+export function drawingStyle(primitive: ReaderPrimitive, mode?: PictureMode): string {
 	const style: Record<string, string> = {};
 	if (primitive.z !== null && primitive.z !== undefined) style['z-index'] = String(primitive.z);
 	if (primitive.opacity !== null && primitive.opacity !== undefined) {
@@ -102,7 +102,7 @@ export function drawingStyle(primitive: Primitive, mode?: PictureMode): string {
 
 /** An outlined run draws its stroke in the stated tone and no fill at all. */
 export function outlineStyle(
-	primitive: Primitive,
+	primitive: ReaderPrimitive,
 	colour: string
 ): Record<string, string> {
 	if (!primitive.stroke_only) return {};

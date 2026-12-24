@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The article reader (docs/reader-rebuild-design.md (Stories and annotations)).
+	 * The article reader (docs/reader.md (Stories and annotations)).
 	 *
 	 * A distraction-free reading surface with its own palette, type and notes.
 	 * It is not paper: the edition's grain and pressed ink stop at the overlay

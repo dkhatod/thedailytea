@@ -1,4 +1,4 @@
-"""Substack plugin — first-party, operator-trusted (docs/plugins.md, docs/adr/0043).
+"""Substack plugin — first-party, operator-trusted (docs/plugins.md, docs/plugins.md).
 
 Reads one publication's RSS feed (`config["url"]`, `https://<host>/feed`)
 through `ctx.http` and returns one `article@1` item per post, parsed by the
@@ -12,7 +12,7 @@ returns each recent post's `slug` and `audience`.
 
 The plugin does not decide what prints. It **classifies** every post it returns
 and stores the classification on the item, under `payload.paywall`
-(`app.composition.paywall`, docs/adr/0070): what the archive says the post costs
+(`app.composition.paywall`, docs/plugins.md): what the archive says the post costs
 (`state`), whether the stored text is the whole post (`body`), and the archive's
 own word as evidence (`audience`). The paper then prints only a body it can
 prove is complete — so a preview, which is half a story, never reaches an
@@ -21,7 +21,7 @@ edition, and neither does a post whose proof was lost.
 Silence proves nothing, so a post the archive does not list, and every post in a
 run whose archive could not be read, is stored as `unverified` with an
 `unknown` body. The run is `ok`: a lookup that fails is never a failed source
-(docs/adr/0061). An archive that answers a status or a body we cannot read is a
+(docs/plugins.md). An archive that answers a status or a body we cannot read is a
 proof lost for one run, and the edition's frozen source snapshot counts those
 posts (`refused_unverified`). A feed that Substack did not generate (no
 `<generator>Substack`) has no Substack paywall, and its items carry no
@@ -31,7 +31,7 @@ classification at all.
 the default drops. Their preview is still not printable; the setting is what
 turns on the signed-in read below.
 
-**Signed in (docs/adr/0044).** With `include_paid` on and the reader's own
+**Signed in (docs/plugins.md).** With `include_paid` on and the reader's own
 `session_cookie` (their `substack.sid`, a write-only secret, ADR-0014), each
 paid post is read again from `GET https://<host>/api/v1/posts/<slug>`, which
 serves a subscriber the whole post, and the preview is replaced. The cookie
@@ -42,7 +42,7 @@ login quietly answers with the preview: a login Substack refuses (401/403)
 fails the run as `auth_required`, so the source shows it needs a new one.
 Any other problem with one post keeps that post's preview.
 
-**A writer's profile (docs/adr/0077).** A source may follow
+**A writer's profile (docs/plugins.md).** A source may follow
 `https://substack.com/@<name>` instead of a feed. A profile handle is not
 always the publication's address, and the API that stores the source never
 fetches, so each fetch first asks Substack which publication the profile
@@ -51,7 +51,7 @@ writes (`GET https://substack.com/api/v1/user/<name>/public_profile`, its
 profile, or one with no publication, is `not_found`.
 
 Settings: `include_paid` (default `false`), `session_cookie` (optional,
-secret), and `full_text` / `include_images` as for RSS (docs/adr/0013).
+secret), and `full_text` / `include_images` as for RSS (docs/plugins.md).
 
 This module may import `app.plugins.sdk*` and the standard library, nothing
 else (AGENTS.md hard invariant: plugin boundary).
@@ -157,7 +157,7 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
 def _state_accounting(ctx, items: list[Item], audiences: dict[str, str] | None) -> None:
     """State how many kept posts the archive could not name (`unverified`, owed a proof).
 
-    An unverified post is stored and classified `unknown` (docs/adr/0070); the run's
+    An unverified post is stored and classified `unknown` (docs/plugins.md); the run's
     accounting counts it as skipped_by_budget so the probe and the ingest state word name
     the omission instead of an unqualified `ok`.
     """
@@ -176,7 +176,7 @@ async def _audiences(ctx, base: str, items: list[Item]) -> dict[str, str] | None
 
     `None` means the lookup told us nothing — the request failed, or its body is
     not the list we expect. That is a proof lost, not a source failed
-    (docs/adr/0061), so the caller keeps the feed and classifies every post in
+    (docs/plugins.md), so the caller keeps the feed and classifies every post in
     it `unverified`: the run succeeds, and the paper refuses the unproven posts.
     """
     wanted = {slug for item in items if (slug := post_slug(item)) is not None}
@@ -195,7 +195,7 @@ async def _audiences(ctx, base: str, items: list[Item]) -> dict[str, str] | None
             )
         except httpx.HTTPError as exc:
             # A network failure is the same proof lost as an error status: the feed
-            # is readable and the run must not become `unreachable` (docs/adr/0061).
+            # is readable and the run must not become `unreachable` (docs/plugins.md).
             # `CancelledError` is a BaseException, so a cancelled fetch still stops.
             ctx.log(
                 "warning",
@@ -250,10 +250,10 @@ async def _signed_in(
     Also returns the slugs whose body is now the whole post. A post counts only
     when the signed-in read returned **more of it than the feed did**: the
     endpoint serves one of two shapes, the anonymous preview or the whole post
-    (docs/adr/0044), and a valid login that is not entitled to this publication
+    (docs/plugins.md), and a valid login that is not entitled to this publication
     is answered with the same preview the feed already carries. A response that
     repeats the feed, or is shorter, bought nothing, so the claim stays
-    `preview` and the paper does not print it (docs/adr/0070).
+    `preview` and the paper does not print it (docs/plugins.md).
     """
     gate = asyncio.Semaphore(POST_CONCURRENCY)
 
@@ -343,7 +343,7 @@ def state_of(item: Item, audiences: dict[str, str] | None) -> str:
     Only an audience the archive lists decides anything. No archive, no post
     slug, or no entry for that slug is `unverified`: the post is kept and
     classified, and the paper refuses it until something proves it readable
-    (docs/adr/0070).
+    (docs/plugins.md).
     """
     if not audiences:
         return UNVERIFIED_STATE

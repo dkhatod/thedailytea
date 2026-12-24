@@ -174,7 +174,7 @@ def crowns(
     before this one chose it by walking every step of the ladder on this very candidate, so
     `best_at` would compose the same `(frame, candidate, step)` keys a second time. `reused`
     reports the walks this call declined, so the caller's allowance denominator keeps its bound
-    (`arrange.walked`; docs/decisions.md, 14 December 2026).
+    (`arrange.walked`; docs/composition-engine-decisions.md, 14 December 2026).
     """
     candidate, composed, candidate_rank = incumbent
     searchable = tuple(template_desks) if template_desks is not None else tuple(templates_for(plan))
