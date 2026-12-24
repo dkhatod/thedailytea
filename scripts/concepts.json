@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1318,
-  "inline": 1712,
-  "total": 3030
+  "inline": 1713,
+  "total": 3031
  },
  "concepts": [
   {
@@ -1654,7 +1654,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 239,
+   "consumers": 240,
    "lines": 9
   },
   {
@@ -9358,6 +9358,16 @@
    "lines": 60
   },
   {
+   "name": "verify_range",
+   "kind": "function",
+   "path": "backend/app/repositories/highlight_marks.py",
+   "symbol": "verify_range",
+   "area": "backend/repositories",
+   "purpose": "Refuse a mark whose range/quote the version's own text contradicts.",
+   "consumers": 3,
+   "lines": 29
+  },
+  {
    "name": "Account",
    "kind": "class",
    "path": "backend/app/repositories/users.py",
@@ -9486,16 +9496,6 @@
    "purpose": "A loaded plugin's recorded manifest; `None` when unknown or not loaded.",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "verify_range",
-   "kind": "function",
-   "path": "backend/app/repositories/highlight_marks.py",
-   "symbol": "verify_range",
-   "area": "backend/repositories",
-   "purpose": "Refuse a mark whose range/quote the version's own text contradicts.",
-   "consumers": 2,
-   "lines": 29
   },
   {
    "name": "EditionSummary",
@@ -10058,6 +10058,16 @@
    "lines": 78
   },
   {
+   "name": "reader_plan",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "reader_plan",
+   "area": "backend/services",
+   "purpose": "Project one stored plan to the fields the reader draws.",
+   "consumers": 4,
+   "lines": 18
+  },
+  {
    "name": "root_from_env",
    "kind": "function",
    "path": "backend/app/services/derived_pictures.py",
@@ -10346,16 +10356,6 @@
    "purpose": "This user's job state and typed error, or `None` for a foreign/absent job.",
    "consumers": 3,
    "lines": 12
-  },
-  {
-   "name": "reader_plan",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "reader_plan",
-   "area": "backend/services",
-   "purpose": "Project one stored plan to the fields the reader draws.",
-   "consumers": 3,
-   "lines": 18
   },
   {
    "name": "remember_facts",
