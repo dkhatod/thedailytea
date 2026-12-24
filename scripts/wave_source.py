@@ -266,6 +266,30 @@ def _line_diff_is_pinned(root: Path, base: str, head: str, path: str) -> bool:
     return derive_manifest.changed_lines_are_pinned(path, lines)
 
 
+def _base_merge_blob(
+    root: Path,
+    base: str,
+    head: str,
+    path: str,
+    cache: dict[tuple[str, str], tuple[str, list[str]] | None],
+) -> str | None:
+    key = (base, head)
+    if key not in cache:
+        done = git(root, "merge-tree", "--write-tree", "--name-only", base, head)
+        if done.code not in (0, 1):
+            cache[key] = None
+        else:
+            tree, conflicts = _parse_tree_list(str(done.stdout))
+            cache[key] = (tree, conflicts) if tree else None
+    entry = cache[key]
+    if entry is None:
+        return None
+    tree, conflicts = entry
+    if path in conflicts:
+        return None
+    return blob(root, tree, path)
+
+
 def source_equivalence(
     root: Path,
     base: str,
@@ -274,6 +298,7 @@ def source_equivalence(
     gates: dict[int, dict[str, Any]],
 ) -> dict[str, Any]:
     report: dict[str, Any] = {"all_preserved": True, "prs": {}}
+    merge_cache: dict[tuple[str, str], tuple[str, list[str]] | None] = {}
     for item in prs:
         num, head = int(item["pr"]), str(item["head"])
         merge_base = git_ok(root, "merge-base", base, head, what=f"PR #{num} merge-base").strip()
@@ -328,7 +353,16 @@ def source_equivalence(
                         entry["status"] = "declared_delta"
                         entry["declaration"] = declared
                     else:
-                        preserved = False
+                        merged = _base_merge_blob(root, base, head, path, merge_cache)
+                        if merged is not None and merged == tip:
+                            entry["status"] = "base_merge_exact"
+                            entry["base_merge_blob"] = merged
+                            entry["note"] = (
+                                "merge-tip blob equals clean base+PR merge; "
+                                "PR hunks preserved with base-only changes"
+                            )
+                        else:
+                            preserved = False
             files[path] = entry
         report["prs"][str(num)] = {
             **{
