@@ -20,12 +20,14 @@ describe('account weather preferences', () => {
 		await expect(loadPreferences(unauthorized)).rejects.toBeInstanceOf(WeatherSessionExpired);
 		await expect(loadPreferences(unavailable)).rejects.not.toBeInstanceOf(WeatherSessionExpired);
 	});
-	it('defaults legacy mode to manual and rejects unavailable or malformed reads', async () => {
-		const data = { ...envelope(), preferences: { location: place, unit: 'C' } };
+	it('requires mode and rejects unavailable or malformed reads', async () => {
 		const device = { ...envelope(), preferences: { ...prefs, mode: 'device' } };
 		await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(device))))).resolves.toMatchObject({ mode: 'device' });
-		await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(data))))).resolves.toEqual({ ...prefs, userId: 'reader-a', writeToken: 'token-a' });
-		for (const response of [new Response('', { status: 503 }), new Response(JSON.stringify({ ...envelope(), preferences: { unit: 'F' } }))]) {
+		for (const response of [
+			new Response('', { status: 503 }),
+			new Response(JSON.stringify({ ...envelope(), preferences: { location: place, unit: 'C' } })),
+			new Response(JSON.stringify({ ...envelope(), preferences: { unit: 'F' } }))
+		]) {
 			await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(response))).rejects.toThrow();
 		}
 	});

@@ -29,13 +29,10 @@ async def read_prefs(
 async def save_prefs(
     payload: NotebookPrefsPayload,
     request: Request,
-    only_if_unset: bool = False,
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NotebookPrefsResponse:
-    prefs = await service.save_prefs(
-        session, user_id=user.id, prefs=payload.to_prefs(), only_if_unset=only_if_unset
-    )
+    prefs = await service.save_prefs(session, user_id=user.id, prefs=payload.to_prefs())
     await session.commit()
     return NotebookPrefsResponse(
         user_id=user.id, saved=True, preferences=NotebookPrefsPayload.from_prefs(prefs)

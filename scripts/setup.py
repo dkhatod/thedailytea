@@ -113,7 +113,7 @@ def postgres_url_problem(url: str) -> str | None:
         port = parts.port  # touches the port: raises ValueError on a bad authority
     except ValueError:
         return "unparsable port (typo?)"
-    if not parts.scheme.startswith("postgres"):
+    if not parts.scheme.startswith("postgresql"):
         return f"not a postgresql:// URL (scheme {parts.scheme!r})"
     if not parts.hostname:
         return "no host"
