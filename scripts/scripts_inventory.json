@@ -865,8 +865,8 @@
       }
     },
     "derive_coverage": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 96,
       "callers": {
         "make": [],
@@ -923,8 +923,8 @@
       }
     },
     "derived_conflict": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 92,
       "callers": {
         "make": [],
@@ -5062,8 +5062,8 @@
       }
     },
     "wave_materialize": {
-      "role": null,
-      "owner": null,
+      "role": "probe",
+      "owner": "landing",
       "lines": 487,
       "callers": {
         "make": [],
@@ -5087,8 +5087,8 @@
       }
     },
     "wave_source": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "landing",
       "lines": 393,
       "callers": {
         "make": [],
