@@ -63,6 +63,15 @@ faces-check:
 compose-ext:
 	uv run python scripts/compose_ext.py $(if $(ARGS),$(ARGS),list)
 
+# --- Source plugin front door: list, new from the checked recipe, check offline (scripts/ext.py) ---
+# One route for a human and an agent: `make ext` lists, `make ext ARGS="new source <id> --dir <dir>"`
+# renders scripts/ext_recipe/source atomically, `make ext ARGS="check [<folder>]"` checks one plugin
+# or the whole repo (docs/extension-seams.md). Run scripts/ext.py directly for exit 0/1/2; make maps
+# any failure to 2. The shared example and drift tests live under scripts/tests/test_ext.py.
+.PHONY: ext
+ext:
+	uv run python scripts/ext.py $(if $(ARGS),$(ARGS),list)
+
 # --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
 # exits 1 on drift. It needs a migrated database and prints a skip, exit 0, without one.
