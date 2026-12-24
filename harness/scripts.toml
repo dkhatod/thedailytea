@@ -103,6 +103,7 @@ explain_shape_steps = { role = "library", owner = "harness" }
 explain_shapes = { role = "library", owner = "harness" }
 explain_targets = { role = "library", owner = "harness" }
 export_faces = { role = "gate", owner = "product" }
+export_style_rows = { role = "gate", owner = "product" }
 export_tokens = { role = "probe", owner = "product" }
 fetch_core_models = { role = "probe", owner = "corpus" }
 fetch_models = { role = "probe", owner = "corpus" }
