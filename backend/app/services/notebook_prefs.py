@@ -17,8 +17,6 @@ async def read_prefs(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[bool
 
 
 async def save_prefs(
-    session: AsyncSession, *, user_id: uuid.UUID, prefs: NotebookPrefs, only_if_unset: bool = False
+    session: AsyncSession, *, user_id: uuid.UUID, prefs: NotebookPrefs
 ) -> NotebookPrefs:
-    return await NotebookPrefsWriteRepository(session, user_id=user_id).save(
-        prefs, only_if_unset=only_if_unset
-    )
+    return await NotebookPrefsWriteRepository(session, user_id=user_id).save(prefs)

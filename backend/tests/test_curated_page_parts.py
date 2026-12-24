@@ -192,7 +192,7 @@ def test_each_frame_reads_its_own_type_cell_and_keeps_the_vertical_leading(
     item = _item("e1", "静かな朝", series_id="shelf-a:1")
     wide = {"a4": (700, 107, 74, 909), "phone": (300, 60, 40, 909)}
     style = _style(_desk("shelf.a", prefix="shelf-a:", page_parts=(_part(wide),)))
-    plans, _ = _compose_frames(style, item, sources={"src1": "shelf.a"})
+    plans, _ = _compose_frames(style, item, sources={"src1": "shelf.a"}, frames=(frame,))
     _assert_non_overlapping(plans[frame])
     spine = _spines(plans[frame])[0]
     assert (spine.size_px, spine.line_px) == (size, line)
@@ -222,7 +222,11 @@ def test_phone_and_a4_boxes_place_the_spine_in_the_margin_without_overlap(frame:
         )
     )
     plans, by_id = _compose_frames(
-        style, first, second, sources={"src1": "shelf.mixed", "src2": "shelf.mixed"}
+        style,
+        first,
+        second,
+        sources={"src1": "shelf.mixed", "src2": "shelf.mixed"},
+        frames=(frame,),
     )
     plan = plans[frame]
     _assert_non_overlapping(plan)
@@ -287,8 +291,8 @@ def test_disabling_the_part_in_style_data_removes_the_native_title(frame: str) -
     with_part = _style(_desk("shelf.a", prefix="shelf-a:", page_parts=(_part(BOX),)))
     without = _style(_desk("shelf.a", prefix="shelf-a:"))
     sources: dict[str, str | None] = {"src1": "shelf.a"}
-    printed_plans, _facts = _compose_frames(with_part, item, sources=sources)
-    bare_plans, bare_facts = _compose_frames(without, item, sources=sources)
+    printed_plans, _facts = _compose_frames(with_part, item, sources=sources, frames=(frame,))
+    bare_plans, bare_facts = _compose_frames(without, item, sources=sources, frames=(frame,))
     printed, bare = printed_plans[frame], bare_plans[frame]
     assert _vertical(printed), "the part did not print with its style row"
     _assert_non_overlapping(printed)
@@ -319,8 +323,8 @@ def test_changing_style_data_alone_moves_the_part_to_another_section(frame: str)
         _desk("shelf.b", prefix="shelf-b:", page_parts=(_part(BOX),)),
     )
     sources: dict[str, str | None] = {"src1": "shelf.a", "src2": "shelf.b"}
-    plans_a, _ = _compose_frames(arm_a, first, second, sources=sources)
-    plans_b, _ = _compose_frames(arm_b, first, second, sources=sources)
+    plans_a, _ = _compose_frames(arm_a, first, second, sources=sources, frames=(frame,))
+    plans_b, _ = _compose_frames(arm_b, first, second, sources=sources, frames=(frame,))
     plan_a, plan_b = plans_a[frame], plans_b[frame]
     _assert_non_overlapping(plan_a)
     _assert_non_overlapping(plan_b)
@@ -351,7 +355,11 @@ def test_a_second_desk_and_source_use_the_part_mechanism_with_data_alone(frame: 
         _desk("shelf.b", prefix="shelf-b:", page_parts=(_part(BOX),)),
     )
     plans, by_id = _compose_frames(
-        style, article, video, sources={"src1": "shelf.a", "src2": "shelf.b"}
+        style,
+        article,
+        video,
+        sources={"src1": "shelf.a", "src2": "shelf.b"},
+        frames=(frame,),
     )
     plan = plans[frame]
     _assert_non_overlapping(plan)
@@ -390,6 +398,7 @@ def test_future_custom_section_and_subsection_ids_print_with_data_alone(frame: s
         episode,
         video,
         sources={"src1": "reader.shelf", "src2": "reader.shelf.notes"},
+        frames=(frame,),
     )
     plan = plans[frame]
     _assert_non_overlapping(plan)
@@ -424,7 +433,11 @@ def test_two_show_bands_print_distinct_native_titles_by_item_index(frame: str) -
         )
     )
     plans, by_id = _compose_frames(
-        style, first, second, sources={"src1": "shelf.mixed", "src2": "shelf.mixed"}
+        style,
+        first,
+        second,
+        sources={"src1": "shelf.mixed", "src2": "shelf.mixed"},
+        frames=(frame,),
     )
     plan = plans[frame]
     _assert_non_overlapping(plan)

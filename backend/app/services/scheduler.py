@@ -33,7 +33,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import DEFAULT_POLICY, SchedulerPolicy
-from app.services.jobs import COMPOSE, INGEST, enqueue
+from app.services.job_enqueue import enqueue
+from app.services.jobs import COMPOSE, INGEST
 
 logger = logging.getLogger("app.services.scheduler")
 

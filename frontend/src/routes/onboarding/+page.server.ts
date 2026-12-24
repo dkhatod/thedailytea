@@ -10,7 +10,7 @@ import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
 import { readerPath } from '../../lib/paper/routes';
 import { sceneFor } from '../../lib/onboarding/work';
-import type { PluginOut, Source, StarterSource } from '../../lib/paper/types';
+import type { JobStatus, PluginOut, Source, StarterSource } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
 interface SetupPaper {
@@ -21,17 +21,6 @@ interface SetupPaper {
 interface OnboardingCreated {
 	profile_id: string;
 	job_id: number;
-}
-
-interface JobError {
-	code: string;
-	category: string;
-	retryable: boolean;
-}
-
-interface JobStatus {
-	status: string;
-	error: JobError | null;
 }
 
 interface EditionList {

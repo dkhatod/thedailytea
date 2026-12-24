@@ -101,7 +101,7 @@ _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # --- the receipts ---------------------------------------------------------------------------
 def receipts_path() -> Path:
     """`<runs>/receipts.jsonl`, from the seam that already owns that path — never a literal."""
-    from tdt_test_visibility.home import run_root
+    from tools.test_visibility.home import run_root
 
     return run_root() / RECEIPTS_NAME
 
@@ -145,19 +145,23 @@ def _cell(
     """One receipt-derived cell: measured when there are rows, else NOT MEASURED with the path."""
     if rows:
         return Cell(text=build(), source=source, live=True)
-    absent = f"no {RECEIPTS_NAME} at {path}" if path else f"no {RECEIPTS_NAME} to read"
+    absent = f"no {RECEIPTS_NAME} at {display(path)}" if path else f"no {RECEIPTS_NAME} to read"
     return Cell(text="", source=source, measured=False, why=absent, live=True)
 
 
 # --- 1. guarded runs, and the cost in the owner's unit --------------------------------------
 def display(path: Path, root: Path | None = None) -> str:
-    """A path a reader can find: relative to the tree when it lives under it, else absolute."""
+    """A path a reader can find: tree-relative, else home-relative as `~/…`, else absolute."""
     if root is not None:
         try:
             return str(path.relative_to(root))
         except ValueError:
             pass
-    return str(path)
+    try:
+        rel = path.relative_to(Path.home())
+    except ValueError:
+        return str(path)
+    return "~" if rel == Path(".") else f"~/{rel}"
 
 
 def guarded_runs(rows: list[dict[str, Any]], path: Path, root: Path | None = None) -> Cell:

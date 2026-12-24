@@ -22,14 +22,13 @@ resolves unchanged.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from typing import (  # noqa: F401 - Annotated re-exported for existing callers
+from typing import (
     Annotated,
     Literal,
     Self,
 )
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from .art import ArtRules
 from .beat import BeatStyle
@@ -59,9 +58,9 @@ from .cover_families import CoverFamily
 from .desk_records import DeskRecord, FormatSpec
 from .edition_shape import EditionShape  # noqa: F401 - re-exported for existing callers
 from .editorial import QUOTE_DISPLAY_SHOWN
-from .effect_recipe import EffectRecipe, EffectRecipeSheet
+from .effect_recipe import EffectRecipe
 from .eligibility import EligibilityRules
-from .faces import Faces, Font, check_faces
+from .faces import Faces, Font
 from .fit import (  # noqa: F401 - FitStep re-exported for existing callers
     Fit,
     FitMove,
@@ -75,11 +74,13 @@ from .frame import (  # noqa: F401 - Inset, TypeScale, PAGE_ROLES re-exported
     Inset,
     Tokens,
     TypeScale,
+    check_frame_selection,
 )
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .looks import Look, TopicLook
 from .main_opener import MainOpener
 from .mood import Mood
+from .pack import PackIdentity
 from .pages import (  # noqa: F401 - Contents, EndPanel re-exported for existing callers
     Contents,
     CoverRules,
@@ -101,17 +102,11 @@ from .release_batches import ReleaseRules
 from .score import ScoreSpec
 from .sections import ColumnItem, Notices, SectionDef, SectionRule
 from .shots import ShotRules
+from .style_checks import check_board_presets, check_effects, check_faces_hold
 from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
 from .table_rules import TableRules
 from .type_spec import TypeSpec
-
-
-def _primitives(primitives: Sequence[Primitive]) -> Iterator[Primitive]:
-    """Every primitive in a block tree, depth first, so one rule reads a whole composition."""
-    for primitive in primitives:
-        yield primitive
-        yield from _primitives(primitive.children)
 
 
 class Style(CuratedModel):
@@ -120,7 +115,8 @@ class Style(CuratedModel):
     schema_version: SchemaVersion
     name: str = Field(min_length=1)
     version: str = Field(min_length=1)
-    frames: list[Frame] = Field(min_length=1)
+    pack: PackIdentity | None = None
+    frames: Annotated[list[Frame], AfterValidator(check_frame_selection)] = Field(min_length=1)
     fonts: dict[str, Font] = Field(min_length=1)
     #: How a face role becomes a cut, in the house hand and in a movement's own scope
     #: (`contracts/faces.py`). A style that states no row keeps a house hand of nothing,
@@ -273,28 +269,7 @@ class Style(CuratedModel):
     @model_validator(mode="after")
     def _board_presets_exist(self) -> Self:
         """A block that names a board preset must find it: the style is the whole address book."""
-        known = set(self.board_presets)
-        for row in self.topic_looks:
-            if row.look not in {one.look_id for one in self.looks}:
-                raise ValueError(
-                    f"styles/magazine/looks.json: `topic_looks` gives {row.topic!r} a Look "
-                    f"`{row.look}` the file does not state; Fix: name a Look id, or add that row."
-                )
-        for look in self.looks:
-            if look.board_preset not in (None, *known):
-                raise ValueError(
-                    f"looks.json: `{look.look_id}` names a board preset "
-                    f"`{look.board_preset}` that forms.json `board_presets` does not state; "
-                    f"allowed: {', '.join(sorted(known)) or 'none'}"
-                )
-        for name, block in self.blocks.items():
-            for primitive in _primitives(block.primitives):
-                if primitive.type == "board" and primitive.preset not in (None, *known):
-                    raise ValueError(
-                        f"blocks.json: `{name}` names a board preset `{primitive.preset}` that "
-                        f"forms.json `board_presets` does not state; allowed: "
-                        f"{', '.join(sorted(known)) or 'none'}"
-                    )
+        check_board_presets(self)
         return self
 
     @model_validator(mode="after")
@@ -348,13 +323,13 @@ class Style(CuratedModel):
     @model_validator(mode="after")
     def _every_effect_is_a_recipe(self) -> Self:
         """One rule: an effect a block names is a recipe this style ships, or the style refuses."""
-        EffectRecipeSheet(effect_recipes=dict(self.effect_recipes)).check_blocks(dict(self.blocks))
+        check_effects(self)
         return self
 
     @model_validator(mode="after")
     def _faces_hold(self) -> Self:
         """A role names a stated face, and a movement never remaps the house hand."""
-        check_faces(self.fonts, self.faces)
+        check_faces_hold(self)
         return self
 
     def look(self, look_id: str) -> Look | None:

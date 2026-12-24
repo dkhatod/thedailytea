@@ -724,6 +724,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Verify */
+        get: operations["get_edition_verify_v1_editions__edition_id__verify_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/provenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Provenance */
+        get: operations["get_edition_provenance_v1_editions__edition_id__provenance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions/{edition_id}/plan": {
         parameters: {
             query?: never;
@@ -734,14 +768,6 @@ export interface paths {
         /**
          * Get Edition Plan
          * @description One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0197).
-         *
-         *     The wire is the reader's projection (`app.services.reader_plan`): only the fields
-         *     `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
-         *     or fit records — those stay on the stored row for the judge/critic view. `page`
-         *     answers one page of the plan (`1..page_count`); without it the whole projected plan
-         *     is answered. The plan row is the artifact, so the read is the scope: another reader's
-         *     edition has no plan and answers 404, exactly as an unknown frame or page does.
-         *     Nothing is composed here; the plan was frozen with its edition.
          */
         get: operations["get_edition_plan_v1_editions__edition_id__plan_get"];
         put?: never;
@@ -762,12 +788,6 @@ export interface paths {
         /**
          * Get Edition Plan Wire
          * @description The reader's wire slice, precompressed at publish (ADR-0197).
-         *
-         *     This is the internal hop the SvelteKit plan route reads. The body is the
-         *     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-         *     stored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)
-         *     or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-         *     one-year private immutable cache and a 304 on a matching `If-None-Match`.
          */
         get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
         put?: never;
@@ -984,6 +1004,26 @@ export interface paths {
          * @description Every loaded plugin. An empty list is a startup state, not an error.
          */
         get: operations["get_plugins_v1_plugins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extensions
+         * @description One catalog of extension packages and their capabilities, scoped to this user.
+         */
+        get: operations["get_extensions_v1_extensions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1920,39 +1960,6 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
-            /** Page */
-            page?: string | null;
-            /** Row */
-            row?: number | null;
-            /** Col */
-            col?: number | null;
-            /** Col Span */
-            col_span?: number | null;
-            /** Row Span */
-            row_span?: number | null;
-            /** Block Key */
-            block_key?: string | null;
-            /** Role */
-            role?: string | null;
-            /** Part */
-            part?: number | null;
-            /** Parts */
-            parts?: number | null;
-            /** Continues On Page */
-            continues_on_page?: string | null;
-            /** Continued From Page */
-            continued_from_page?: string | null;
-            /** Block Start */
-            block_start?: number | null;
-            /** Block End */
-            block_end?: number | null;
-            /** Lines */
-            lines?: number | null;
-            /** Display */
-            display?: {
-                [key: string]: unknown;
-            } | null;
-            facets?: components["schemas"]["FacetView"] | null;
         };
         /** EditionListResponse */
         EditionListResponse: {
@@ -2089,6 +2096,15 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** EditionProvenanceResponse */
+        EditionProvenanceResponse: {
+            /** Edition Id */
+            edition_id: string;
+            /** Manifest Digest */
+            manifest_digest: string | null;
+            /** Items */
+            items: components["schemas"]["ProvenanceItemOut"][];
+        };
         /** EditionSummary */
         EditionSummary: {
             /** Id */
@@ -2116,44 +2132,84 @@ export interface components {
             /** Cut Count */
             cut_count: number;
         };
-        /**
-         * FacetArt
-         * @description A picture and the box it reserves, as `[width, height]`.
-         */
-        FacetArt: {
-            /** Url */
-            url: string;
-            /** Aspect */
-            aspect: [
-                number,
-                number
-            ];
-        };
-        /**
-         * FacetView
-         * @description The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`).
-         */
-        FacetView: {
-            /** Title */
-            title: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            art?: components["schemas"]["FacetArt"] | null;
-            /** When */
-            when?: string | null;
+        /** EditionVerifyResponse */
+        EditionVerifyResponse: {
+            /** Edition Id */
+            edition_id: string;
             /**
-             * When Kind
-             * @default published
+             * Status
+             * @enum {string}
              */
-            when_kind: string;
-            /** Duration S */
-            duration_s?: number | null;
-            /** Place */
-            place?: string | null;
-            /** Badge */
-            badge?: string | null;
-            /** Summary */
-            summary?: string | null;
+            status: "verified" | "failed";
+            /** Verified */
+            verified: boolean;
+            /** Manifest Digest */
+            manifest_digest: string | null;
+            /** Retention Mode */
+            retention_mode: string | null;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Failures */
+            failures: components["schemas"]["VerifyFailureOut"][];
+        };
+        /** ExtensionCapability */
+        ExtensionCapability: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "source" | "style";
+            /** Contract */
+            contract: string;
+            /** Entry */
+            entry: string;
+            /** Assets */
+            assets?: string[];
+            /** Permissions */
+            permissions?: ("network" | "secrets" | "layout")[];
+            /**
+             * Trust Tier
+             * @enum {string}
+             */
+            trust_tier: "operator_code" | "data_only";
+            /**
+             * Install Policy
+             * @enum {string}
+             */
+            install_policy: "operator_only" | "user_safe";
+            /**
+             * Status
+             * @default enabled
+             * @enum {string}
+             */
+            status: "enabled" | "disabled";
+            /** Used By */
+            used_by?: string[];
+        };
+        /** ExtensionPackage */
+        ExtensionPackage: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Owner */
+            owner: string;
+            /** License */
+            license: string;
+            /** Compatibility */
+            compatibility: string;
+            /** Description */
+            description?: string | null;
+            /** Preview */
+            preview?: string | null;
+            /** Capabilities */
+            capabilities: components["schemas"]["ExtensionCapability"][];
         };
         /** FailedPaperJobResponse */
         FailedPaperJobResponse: {
@@ -2216,11 +2272,6 @@ export interface components {
             matched: number;
             /** Total */
             total: number;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
         };
         HexColour: string;
         /** HighlightCreate */
@@ -2932,6 +2983,39 @@ export interface components {
             page_n: number;
             index: components["schemas"]["Index"];
         };
+        /** ProvenanceItemOut */
+        ProvenanceItemOut: {
+            /** Item Version Id */
+            item_version_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Group */
+            group: string;
+            /** Position */
+            position: number;
+            /** Reasons Digest */
+            reasons_digest: string;
+            links: components["schemas"]["ProvenanceLinksOut"];
+            /** Wasattributedto */
+            wasAttributedTo: string;
+            /** Wasgeneratedby */
+            wasGeneratedBy: string;
+            /** Unknown */
+            unknown: string[];
+        };
+        /** ProvenanceLinksOut */
+        ProvenanceLinksOut: {
+            /** Item Version */
+            item_version: boolean;
+            /** Item */
+            item: boolean;
+            /** Source */
+            source: boolean;
+            /** Source Run */
+            source_run: boolean;
+        };
         /** ProviderOut */
         ProviderOut: {
             /** Provider */
@@ -3367,8 +3451,8 @@ export interface components {
          *
          *     `source` is the profile's alias (stable across a rename, and unique per
          *     paper); `name` is what the reader sees. The count is scoped to this section:
-         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
-         *     the question the fill line asks beside it.
+         *     its feed, its window and the paper's seen set (docs/composition-engine-decisions.md),
+         *     so it answers the question the fill line asks beside it.
          */
         SectionHeldBack: {
             /** Source */
@@ -3598,18 +3682,18 @@ export interface components {
                 [key: string]: string | null;
             };
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
+        /** VerifyFailureOut */
+        VerifyFailureOut: {
+            /** Kind */
+            kind: string;
+            /** Code */
+            code: string;
+            /** Frame */
+            frame?: string | null;
+            /** Page N */
+            page_n?: number | null;
+            /** Asset */
+            asset?: string | null;
         };
         /** WeatherLocationPayload */
         WeatherLocationPayload: {
@@ -3635,8 +3719,7 @@ export interface components {
             unit: "F" | "C";
             /**
              * Mode
-             * @description Location source; omitted by older clients defaults to manual.
-             * @default manual
+             * @description Location source: manual or device.
              * @enum {string}
              */
             mode: "manual" | "device";
@@ -3660,6 +3743,8 @@ export interface components {
             field: string;
             /** Code */
             code: string;
+            /** Pointer */
+            pointer: string | null;
         };
         /** Problem */
         Problem: {
@@ -3671,10 +3756,21 @@ export interface components {
             status: number;
             /** Code */
             code: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "validation" | "auth" | "forbidden" | "not_found" | "conflict" | "precondition" | "gone" | "rate_limit" | "dependency" | "internal" | "cancelled" | "unavailable";
             /** Detail */
             detail: string;
+            /** Request Id */
+            request_id: string;
+            /** Retryable */
+            retryable: boolean;
             /** Errors */
             errors?: components["schemas"]["ProblemFieldError"][] | null;
+            /** Errors Truncated */
+            errors_truncated?: boolean | null;
         };
     };
     responses: never;
@@ -3710,10 +3806,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3745,10 +3858,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3774,10 +3904,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3805,10 +3952,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3840,10 +4004,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3871,10 +4052,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3904,10 +4102,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3933,10 +4148,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3966,10 +4198,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3997,10 +4246,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4009,7 +4275,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "if-none-match"?: "*" | null;
                 /** @description Write token returned by an appearance GET for this session. */
                 "X-Appearance-Token": string;
             };
@@ -4036,24 +4301,40 @@ export interface operations {
             /** @description Missing or invalid appearance session token */
             409: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-            /** @description An appearance preference already exists */
-            412: {
-                headers: {
-                    [name: string]: unknown;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4081,10 +4362,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4119,17 +4417,40 @@ export interface operations {
             /** @description Missing or invalid weather session token */
             409: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4161,10 +4482,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4196,10 +4534,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4231,10 +4586,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4266,10 +4638,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4303,10 +4692,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4338,10 +4744,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4371,10 +4794,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4408,10 +4848,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4439,10 +4896,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4472,10 +4946,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4503,10 +4994,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4538,10 +5046,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4569,10 +5094,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4602,10 +5144,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4639,10 +5198,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4676,10 +5252,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4713,10 +5306,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4750,10 +5360,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4783,10 +5410,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4828,10 +5472,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4866,10 +5527,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4898,10 +5576,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4931,10 +5626,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4962,10 +5674,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4993,10 +5722,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5024,10 +5770,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5061,10 +5824,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5098,10 +5878,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5131,10 +5928,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5164,10 +5978,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5193,10 +6024,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5229,10 +6077,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5264,10 +6129,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5317,6 +6199,12 @@ export interface operations {
             /** @description Authentication is missing or invalid */
             401: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    /** @description Authentication challenge */
+                    "WWW-Authenticate"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5326,6 +6214,10 @@ export interface operations {
             /** @description No such edition for this reader */
             404: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5335,6 +6227,123 @@ export interface operations {
             /** @description Invalid path or query parameter */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_verify_v1_editions__edition_id__verify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_provenance_v1_editions__edition_id__provenance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionProvenanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5371,10 +6380,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5409,10 +6435,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5445,10 +6488,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5478,10 +6538,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5511,10 +6588,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5547,10 +6641,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5580,10 +6691,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5613,10 +6741,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5646,10 +6791,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5679,10 +6841,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5710,10 +6889,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5741,10 +6937,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5785,10 +6998,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5816,10 +7046,75 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_extensions_v1_extensions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackage"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5847,10 +7142,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5882,10 +7194,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5917,10 +7246,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5952,10 +7298,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5987,10 +7350,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6018,10 +7398,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6055,10 +7452,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6086,10 +7500,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6121,10 +7552,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6152,19 +7600,34 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
     save_prefs_v1_notebook_prefs_put: {
         parameters: {
-            query?: {
-                only_if_unset?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: {
@@ -6189,10 +7652,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6222,10 +7702,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6257,10 +7754,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6288,10 +7802,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6325,10 +7856,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6358,10 +7906,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6391,10 +7956,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6426,10 +8008,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6457,10 +8056,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6492,10 +8108,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6525,10 +8158,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6556,10 +8206,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6593,10 +8260,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6626,10 +8310,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6658,10 +8359,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6690,10 +8408,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6722,10 +8457,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6754,10 +8506,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6786,10 +8555,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6818,10 +8604,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6851,10 +8654,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6886,10 +8706,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6922,10 +8759,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6954,10 +8808,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6983,10 +8854,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7016,10 +8904,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7053,10 +8958,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7086,10 +9008,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7119,10 +9058,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7152,10 +9108,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7189,10 +9162,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

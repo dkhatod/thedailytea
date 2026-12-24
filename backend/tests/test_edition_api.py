@@ -126,7 +126,7 @@ async def test_post_editions_requires_authentication(
 async def test_recent_failed_jobs_are_bounded_and_scoped(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    from app.services.jobs import enqueue_compose
+    from app.services.job_enqueue import enqueue_compose
 
     user = await make_user(session)
     other = await make_user(session)
@@ -159,7 +159,7 @@ async def test_recent_failed_jobs_are_bounded_and_scoped(
 async def test_unresolved_page_limit_failures_are_scoped_and_clear_after_success(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    from app.services.jobs import enqueue_compose
+    from app.services.job_enqueue import enqueue_compose
 
     user = await make_user(session)
     other = await make_user(session)

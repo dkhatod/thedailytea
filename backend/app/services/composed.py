@@ -47,6 +47,16 @@ class Composed:
     page_plans: Mapping[str, Mapping[str, object]] | None = None
     # why: qualification evidence input fingerprint · proof3
     evaluation_key: str = ""
+    # why: precompressed wire rows computed outside the publication transaction · S2-D
+    wire_rows: tuple[Mapping[str, object], ...] = ()
+    # why: artifact manifest built with the wire slices before the paper lock · S2-D
+    artifact_manifest: Mapping[str, object] | None = None
+    # why: intended-slot evidence copied into the frozen manifest · EX-3
+    scheduled_slot: datetime | None = None
+    # why: manifest inclusions anchor derived provenance by exact ids · EX-3
+    inclusions: tuple[Mapping[str, object], ...] = ()
+    # why: custody promise in force at publication · owner direction 2026-12-23
+    retention: Mapping[str, object] | None = None
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:

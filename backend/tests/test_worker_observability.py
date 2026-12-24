@@ -37,7 +37,7 @@ async def test_worker_commits_repairs_even_when_no_job_is_claimed(
     context.__aexit__ = AsyncMock(return_value=None)
     monkeypatch.setattr("app.services.jobs.reap_stale_running", AsyncMock(return_value=[]))
     monkeypatch.setattr("app.services.scheduler.schedule_due", AsyncMock())
-    monkeypatch.setattr("app.services.jobs.claim_next", AsyncMock(return_value=None))
+    monkeypatch.setattr("app.services.job_claims.claim_batch", AsyncMock(return_value=[]))
 
     await work_tick(MagicMock(return_value=context), "worker", now=datetime.now(UTC))
 

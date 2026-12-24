@@ -59,7 +59,8 @@ if str(_TOOL_DIR) not in sys.path:
 
 from harness.core import proc  # noqa: E402 - after ROOT
 from static_delta_env import tool_env, uv_prefix  # noqa: E402  # pyrefly: ignore[missing-import]
-from tdt_test_visibility.selector_closure import module_file_candidates  # noqa: E402
+from tools.test_visibility.config import path_roots as configured_path_roots  # noqa: E402
+from tools.test_visibility.selector_closure import module_file_candidates  # noqa: E402
 
 #: `uv run lint-imports`, as CI's backend job spells it; the one place this file names it.
 LINT = ("lint-imports", "--no-logo")
@@ -166,9 +167,8 @@ def contracted_modules(root: Path = ROOT) -> tuple[list[str], bool]:
 
 
 def path_roots(root: Path = ROOT) -> tuple[str, ...]:
-    """Where python lives in this checkout: `harness/harness.toml` `[visibility] path_roots`."""
-    raw = (root / "harness" / "harness.toml").read_text(encoding="utf-8")
-    return tuple(tomllib.loads(raw)["visibility"]["path_roots"])
+    """Where python lives in this checkout: `pyproject.toml` `[tool.tdt.visibility] path_roots`."""
+    return configured_path_roots(root)
 
 
 def contracted_paths(root: Path = ROOT) -> tuple[tuple[str, ...], bool]:

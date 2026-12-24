@@ -24,9 +24,9 @@ from app.services.curated_compose import (
     CuratedFailure,
     compose_plans,
     composer_plan,
-    frozen_style,
     stored_plans,
 )
+from app.services.curated_frozen import frozen_style
 from tests.curated_fixture import load_editions, load_facts
 
 

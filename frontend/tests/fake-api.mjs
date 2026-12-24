@@ -63,7 +63,7 @@ export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
 export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
-// why: a paper saved before tags replaced item kinds carries feed.types; the preview must not send it · docs/product-architecture.md
+// why: a paper saved before tags replaced item kinds carries feed.types; the preview must not send it · docs/product.md
 export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 // Separate mutable settings for enhanced and native form submissions.
@@ -319,6 +319,10 @@ const reason = (alias) => [
 const layout = {
 	schema: 1,
 	name: 'Front page',
+	frames: [
+		{ frame_id: 'a4', min_width_px: 700 },
+		{ frame_id: 'phone', min_width_px: 0 }
+	],
 	sections: [
 		{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
 		{ key: 'more', title: 'Also today', span: 12, style: 'list' }
@@ -559,6 +563,7 @@ DETAILS[CURATED_ID] = {
 	page_count: CURATED_PLAN.pages.length,
 	plan_index_rows: null
 };
+export const CURATED_DETAIL = DETAILS[CURATED_ID];
 
 /**
  * A session-scoped fixture for the pinned-article browser proof (DK0477).
@@ -684,7 +689,17 @@ export function fixtureDetail(slug, edition) {
 		number: edition.number,
 		composed_at: edition.composedAt ?? `${edition.localDate}T10:00:00Z`,
 		status: edition.status,
-		frozen_layout: edition.layout,
+		frozen_layout: {
+			...edition.layout,
+			...(edition.frames
+				? {
+						frames: edition.frames.map((frame) => ({
+							frame_id: frame.frameId,
+							min_width_px: frame.minWidthPx
+						}))
+					}
+				: {})
+		},
 		frozen_sources: {},
 		cut_window_count: 0,
 		cut_seen_count: 0,
@@ -982,7 +997,6 @@ const server = http.createServer(async (req, res) => {
 		const write_token = `appearance-${session}`;
 		if (req.method === 'PUT') {
 			if (req.headers['x-appearance-token'] !== write_token) return send(res, 409, { code: 'appearance_session_mismatch' });
-			if (req.headers['if-none-match'] === '*' && db.appearancePreferences.has(account)) return send(res, 412, { code: 'appearance_already_saved' });
 			const body = await readJson(req);
 			if (!body || !['auto', 'day', 'night'].includes(body.time_preference)) return send(res, 422, { code: 'validation_error' });
 			db.appearancePreferences.set(account, body);
@@ -999,13 +1013,13 @@ const server = http.createServer(async (req, res) => {
 		if (req.method === 'PUT') {
 			if (req.headers['x-weather-token'] !== write_token) return send(res, 409, { code: 'weather_session_mismatch' });
 			const body = await readJson(req);
-			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit)) return send(res, 422, { code: 'validation_error' });
+			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit) || !['manual', 'device'].includes(body.mode) || (body.location === null && body.mode !== 'manual')) return send(res, 422, { code: 'validation_error' });
 			db.weatherPreferences.set(account, body);
 		}
 		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
 			user_id: account, write_token,
 			saved: db.weatherPreferences.has(account),
-			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F' }
+			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F', mode: 'manual' }
 		});
 	}
 	if (url.pathname === '/v1/notebook/prefs') {
@@ -1021,7 +1035,7 @@ const server = http.createServer(async (req, res) => {
 		if (req.method === 'PUT') {
 			const body = await readJson(req);
 			if (!body || !Object.keys(defaultNotebookPreferences).every((key) => key in body)) return send(res, 422, { code: 'validation_error' });
-			if (url.searchParams.get('only_if_unset') !== 'true' || !db.preferences.has(user_id)) db.preferences.set(user_id, body);
+			db.preferences.set(user_id, body);
 			return send(res, 200, { user_id, saved: true, preferences: db.preferences.get(user_id) });
 		}
 	}

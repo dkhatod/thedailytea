@@ -74,13 +74,8 @@ DOC_GLOB = "docs/**/*.md"
 DOC_SKIP = ("docs/archive/",)
 #: The tool page the project's own `AGENTS.md` points at for tools and private feedback.
 TOOL_PAGES = ("harness/README.md",)
-#: The three live harness pages a lane is told to read before it types anything. `HEAD.md` is
-#: gitignored, so a fresh clone sweeps the ones present and the count says which it missed.
-#: The root `README.md` is deliberately absent: its recipes are heredocs and `docker compose`
-#: lines, so sweeping it would demand a heredoc parser to produce rows that are all refused.
 LIVE_HARNESS = (
     "docs/harness/HEAD.md",
-    "harness-local/agent-workflow/briefs/STANDARD.md",
     "docs/harness/TEMPLATE.md",
 )
 
@@ -90,7 +85,7 @@ LIVE_HARNESS = (
 RUNNABLE: tuple[re.Pattern[str], ...] = (
     re.compile(r"^make (?:search|explain|verdict|lanes|mttc|concepts|visibility-report)\b"),
     re.compile(r"^make cost\b.*--cap\b"),
-    re.compile(r"^(?:uv run python )?(?:harness/bin/)?observe (?:report|show|sql|resume|brief)\b"),
+    re.compile(r"^(?:uv run python )?(?:tools/)?observe (?:report|show|sql|resume|brief)\b"),
     re.compile(r"^(?:uv run python )?scripts/(?:check_\w+|static_delta)\.py\b"),
     re.compile(r"^(?:uv run )?harness/bin/harness\.py check\b"),
     re.compile(r"^(?:uv run python )?scripts/page_hashes\.py\b.*--check\b"),
@@ -129,7 +124,7 @@ RUNS_THEN_FAILS: dict[str, str] = {
 #: Placeholders the docs use as readably as a literal. Substituted, never dropped; anything left
 #: holding `<…>`, `[…]`, `…` or `$VAR` is `skipped (placeholder: <token>)`.
 FILLERS: dict[str, str] = {
-    "$OBS": "harness/bin/observe",
+    "$OBS": "tools/observe",
     "<gate>": "verify-fast",
     "<gate-id>": "verify-fast",
     "<id>": "verify-fast",
@@ -159,7 +154,7 @@ EXPECTED: tuple[tuple[str, frozenset[int], str], ...] = (
     ),
     (r"^make concepts\b", frozenset({0, 1}), "scripts/concepts.py — 1 the index is stale"),
     (
-        r"^(?:uv run python )?(?:harness/bin/)?observe\b",
+        r"^(?:uv run python )?(?:tools/)?observe\b",
         frozenset({0, 1, 2}),
         "docs/testing-visibility.md:18 — 0 green, 1 failed, 2 no evidence",
     ),
@@ -591,7 +586,7 @@ def isolated_env(root: Path) -> tuple[dict[str, str], Path]:
     # skipped. Give the children the state that line leaves behind — an empty lake *with a
     # schema* — or a dependent example reports a lake that is absent, not empty, as a failure.
     proc.run(
-        [sys.executable, str(root / "harness" / "bin" / "observe"), "ingest"],
+        [sys.executable, str(root / "tools" / "observe"), "ingest"],
         cwd=root,
         env=env,
         timeout=180,

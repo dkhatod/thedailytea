@@ -4,7 +4,7 @@
 `check_sizes.SMALL_FILE_LINES` (50), and `scripts/tests/test_check_sizes_write_tree.py` pins the
 sorted `>= 50` name sets of the recorded table and of a whole-tree `--write` dry run
 (`PINNED_ROWS_50`, `PINNED_WRITTEN_50`). Two lanes editing code files both touch those two files,
-so a train conflict on them is re-derivable from the merged tree alone:
+so a conflict on them is re-derivable from the merged tree alone:
 
     uv run python scripts/size_pins.py --check   # exit 1 and name what drifted
     uv run python scripts/size_pins.py --write   # lower stale rows, re-pin both hashes
@@ -12,40 +12,35 @@ so a train conflict on them is re-derivable from the merged tree alone:
 **What it does, in order.**
 
 1. Measures the tree with `check_sizes.tracked_files(root)` and reads the merged budget table.
-2. Classifies every recorded row: a row naming a file with no measured size (dead) or one whose
-   file shrank below 50 lines is dropped; a row whose file shrank (or a stale sub-50 row whose
-   file is now `>= 50`) is a lowered/stale path; a recorded `>= 50` row whose merged actual is
-   **above** the recorded budget is a raise (below).
-3. Applies the drop and then runs the **filtered** `scripts/check_sizes.py --write <paths>` for
-   the stale paths only. Never the bare whole-tree form: that replaces the table with only the
-   files at or above 50 lines and drops the 247 recorded sub-50 rows in one write.
+2. Classifies every recorded row: dead rows (no measured file) and rows whose file shrank below
+   50 lines are dropped; shrunk rows (or stale sub-50 rows now `>= 50`) are lowered/stale paths;
+   a recorded `>= 50` row whose merged actual is **above** its budget is a raise (below).
+3. Applies the drop, then runs the **filtered** `scripts/check_sizes.py --write <paths>` for the
+   stale paths only -- never the bare whole-tree form, which drops the 247 recorded sub-50 rows
+   in one write.
 4. Recomputes both pins with `names_50` and `pin` -- the functions the test uses -- and rewrites
    only the two hash constants in `scripts/tests/test_check_sizes_write_tree.py`.
 
 **Which side wins when both sides recorded a budget for the same path.** The merged table is the
-`--ours` side of the train's conflict resolution (the train's current HEAD table). A filtered
-`--write` then lowers a row to the merged actual when the merged actual is lower. A merged actual
-*above* the recorded budget is never written: it refuses. A new path's recorded row from the
-_conflicting_ side is lost with the rest of `--ours`; the file still gets its scope ceiling as its
-budget (the 349 unrecorded `>= 50` files at the tip are the same state) and `PINNED_WRITTEN_50`
-still moves with it.
+`--ours` side (current HEAD); filtered `--write` lowers rows to the merged actual when lower, and a
+merged actual *above* its budget refuses. A new path's _conflicting_-side row is lost with
+`--ours`; the file gets its ceiling as budget (349 unrecorded files) and `PINNED_WRITTEN_50` moves.
 
-**Safety rule -- never raise on its own.** If any recorded `>= 50` row's merged actual line count
-exceeds the budget the merged table records, this writer exits **2** naming each file and writes
-nothing (neither the table nor the pin file): a then-legit raise is a hand decision for a
-single-lander or pass-2 lane, never a train step. It also exits 2, writing nothing, when the
-whole-tree dry run the pin test makes would refuse (an unrecorded new file over its ceiling with
-no `scripts/size_debt_reasons.json` row, or a pin constant it cannot parse). Any write that fails
-verification is rolled back — a `SystemExit` from `check_sizes.lines` (an unreadable measured
+**Safety rule -- never raise on its own.** If any recorded `>= 50` row's merged actual exceeds
+its recorded budget, this writer exits **2** naming each file and writes nothing (table nor pin
+file): a then-legit raise is a hand decision for a single-lander or pass-2 lane, never a train
+step. Conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) in either input file also exit 2,
+writing nothing: a conflicted pin file must never read as pinned. It also exits 2, writing
+nothing, when the whole-tree dry run would refuse (an unrecorded new file over its ceiling with
+no `scripts/size_debt_reasons.json` row, or a pin constant it cannot parse). Any failed
+verification is rolled back -- a `SystemExit` from `check_sizes.lines` (an unreadable measured
 file) too: both files return to their original bytes and the exit is 2.
 
-**What it cannot see.** It compares the tree to the table; there is no base ref in the re-derive,
-so it cannot tell a new file from one of the pre-existing unrecorded files and never invents a
-budget row for an unrecorded path. `scripts/tests/test_check_sizes_write_tree.py` is in
-`rederive.DOC_PINS` / `land_train.DERIVED`, so a conflict on it resolves to `--ours` and this
-writer re-pins its two hashes: hand edits a lane made in that file (new test functions, a comment)
-are dropped by `--ours` -- a lane that changes budgets *and* edits that test belongs in a pass-2
-lane or should put its test elsewhere. Exit: 0 green/unchanged · 1 drift (`--check`) · 2 refused.
+**What it cannot see.** No base ref: it cannot tell a new file from a pre-existing unrecorded file
+and never invents a budget row. `scripts/tests/test_check_sizes_write_tree.py` is a manifest
+`line` path: only `PINNED_ROWS_50` / `PINNED_WRITTEN_50` lines are writer-owned, and a conflict
+on hand test content stops naming the owner instead of resolving whole-file. Exit:
+0 green/unchanged · 1 drift (`--check`) · 2 refused.
 """
 
 from __future__ import annotations
@@ -164,8 +159,12 @@ def run(root: Path, write: bool) -> int:
     """Check or rewrite the budgets and both pins: 0 green/unchanged · 1 drift · 2 refused."""
     budgets_file, test_file = root / BUDGETS, root / TEST
     try:
-        budgets = json.loads(budgets_file.read_text(encoding="utf-8"))
+        budgets_text = budgets_file.read_text(encoding="utf-8")
         test_text = test_file.read_text(encoding="utf-8")
+        for path, text in ((BUDGETS, budgets_text), (TEST, test_text)):
+            if re.search(r"^(?:<{7}|={7}\r?$|>{7}|\|{7})", text, re.M):
+                return _refuse(f"{path}: conflict markers — resolve the merge conflict first")
+        budgets = json.loads(budgets_text)
     except (OSError, json.JSONDecodeError) as exc:
         return _refuse(f"cannot read the budget table or the pin test: {exc}")
     old_pins = _read_pins(test_text)

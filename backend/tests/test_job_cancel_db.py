@@ -15,8 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import Database
 from app.repositories.pool import PoolRepository
 from app.services.ingest_store import store_batch, version_row
+from app.services.job_claims import claim_batch
 from app.services.job_failures import error_json
-from app.services.jobs import claim_next, enqueue_compose, finish_job
+from app.services.job_enqueue import enqueue_compose
+from app.services.jobs import finish_job
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import seed_source
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
@@ -31,6 +33,13 @@ from tests.support import make_user
 pytestmark = pytest.mark.slow
 
 CANCELLED = {"code": "cancelled", "category": "cancelled", "retryable": False}
+
+
+async def _claim(session: AsyncSession, *, user: uuid.UUID, worker: str, now: datetime) -> Any:
+    claims = await claim_batch(session, worker=worker, now=now, limit=1, per_user_limit=1)
+    claimed = claims[0] if claims else None
+    assert claimed is not None and claimed.user_id == user
+    return claimed
 
 
 async def _job_row(session: AsyncSession, job_id: int) -> dict[str, object]:
@@ -85,8 +94,9 @@ async def test_cancel_running_job_fences_the_old_worker_finish(
     user = await make_user(session)
     profile = await paper_with_item(session, user)
     job_id = await _enqueue_pending(session, client, user, profile)
-    claimed = await claim_next(session, user_id=user, worker="w1", now=datetime.now(UTC))
-    assert claimed is not None and claimed.id == job_id and claimed.attempt == 1
+    now = datetime.now(UTC)
+    claimed = await _claim(session, user=user, worker="w1", now=now)
+    assert claimed.id == job_id and claimed.attempt == 1
     await session.commit()
 
     response = await client.post(f"/v1/jobs/{job_id}/cancel")
@@ -160,7 +170,7 @@ async def test_cancel_foreign_or_missing_is_404_and_unauthenticated_is_401(
     assert (await _job_row(session, job_id))["state"] == "pending"
 
 
-async def test_cancelling_while_compose_holds_uncommitted_edition_writes_nothing(
+async def test_cancelling_a_running_job_before_publication_writes_nothing(
     client: httpx.AsyncClient,
     session: AsyncSession,
     database: Database,
@@ -176,19 +186,18 @@ async def test_cancelling_while_compose_holds_uncommitted_edition_writes_nothing
         session, user_id=user, profile_id=profile, slot="manual", now=now
     )
     await session.commit()
-    claimed = await claim_next(session, user_id=user, worker="worker-c", now=now)
-    assert claimed is not None and claimed.id == job_id
+    claimed = await _claim(session, user=user, worker="worker-c", now=now)
+    assert claimed.id == job_id
     await session.commit()
     cancel_statuses: list[int] = []
     real = ComposeService.compose
 
-    async def compose_then_cancel(self: ComposeService, profile_id: uuid.UUID, **kwargs: Any):
-        edition = await real(self, profile_id, **kwargs)
+    async def cancel_then_compose(self: ComposeService, profile_id: uuid.UUID, **kwargs: Any):
         response = await client.post(f"/v1/jobs/{job_id}/cancel")
         cancel_statuses.append(response.status_code)
-        return edition
+        return await real(self, profile_id, **kwargs)
 
-    monkeypatch.setattr(ComposeService, "compose", compose_then_cancel)
+    monkeypatch.setattr(ComposeService, "compose", cancel_then_compose)
     job = _Job(job_id, "compose", profile, "manual", None)
     async with database.session_factory() as worker_session:
         await _run_compose(
@@ -227,6 +236,53 @@ async def test_cancelling_while_compose_holds_uncommitted_edition_writes_nothing
         assert row["result"] is None
 
 
+async def test_cancel_waits_for_an_uncommitted_publication_and_then_refuses(
+    client: httpx.AsyncClient,
+    session: AsyncSession,
+    database: Database,
+) -> None:
+    from app.services.compose import ComposeService
+
+    user = await make_user(session)
+    profile = await paper_with_item(session, user)
+    await auth_cookie(client, session, user)
+    now = datetime.now(UTC)
+    job_id = await enqueue_compose(
+        session, user_id=user, profile_id=profile, slot="manual", now=now
+    )
+    await session.commit()
+    claimed = await _claim(session, user=user, worker="worker-u", now=now)
+    assert claimed.id == job_id
+    await session.commit()
+    async with database.session_factory() as publisher:
+        edition = await ComposeService(publisher).compose(
+            profile,
+            user_id=user,
+            now=now,
+            trigger="manual",
+            request_key=f"job:{job_id}",
+            fence=(job_id, "worker-u", claimed.attempt),
+        )
+        task = asyncio.create_task(client.post(f"/v1/jobs/{job_id}/cancel"))
+        await asyncio.sleep(0.2)
+        assert not task.done()
+        await publisher.commit()
+    response = await asyncio.wait_for(task, timeout=5)
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "job_not_cancellable"
+    async with database.session_factory() as check:
+        assert (
+            await check.scalar(
+                text(
+                    "SELECT edition_id FROM publication_requests"
+                    " WHERE user_id = :u AND request_key = :k"
+                ),
+                {"u": user, "k": f"job:{job_id}"},
+            )
+        ) == edition
+        assert (await _job_row(check, job_id))["state"] == "running"
+
+
 async def test_cancel_refuses_a_job_whose_publication_committed(
     client: httpx.AsyncClient,
     session: AsyncSession,
@@ -243,8 +299,8 @@ async def test_cancel_refuses_a_job_whose_publication_committed(
         session, user_id=user, profile_id=profile, slot="manual", now=now
     )
     await session.commit()
-    claimed = await claim_next(session, user_id=user, worker="worker-p", now=now)
-    assert claimed is not None and claimed.id == job_id
+    claimed = await _claim(session, user=user, worker="worker-p", now=now)
+    assert claimed.id == job_id
     await session.commit()
 
     async def lose_finish(*_args: object, **_kwargs: object) -> bool:
@@ -298,8 +354,8 @@ async def test_cancel_refuses_a_reaped_pending_job_whose_publication_committed(
         session, user_id=user, profile_id=profile, slot="manual", now=now
     )
     await session.commit()
-    claimed = await claim_next(session, user_id=user, worker="worker-r", now=now)
-    assert claimed is not None and claimed.id == job_id
+    claimed = await _claim(session, user=user, worker="worker-r", now=now)
+    assert claimed.id == job_id
     await session.commit()
 
     async def lose_finish(*_args: object, **_kwargs: object) -> bool:

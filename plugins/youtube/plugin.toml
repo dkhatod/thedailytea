@@ -1,4 +1,4 @@
-# plugins/youtube/plugin.toml: first-party YouTube plugin (docs/adr/0046).
+# plugins/youtube/plugin.toml: first-party YouTube plugin (docs/plugins.md).
 #
 # Follows one YouTube channel or playlist (a video link follows its channel)
 # and returns one `video@1` item per video, with everything YouTube says about

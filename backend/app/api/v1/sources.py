@@ -3,7 +3,7 @@
 - `POST /v1/sources/substack` — follow a Substack in a paper.
 - `POST /v1/sources/feed` — follow any RSS or Atom feed by its link.
 - `GET /v1/sources/{id}/settings` — a source's config, its plugin's config
-  schema, and which secrets are stored (never their values; docs/adr/0014).
+  schema, and which secrets are stored (never their values; docs/plugins.md).
 - `PUT /v1/sources/{id}/settings` — replace the config; set, keep or clear
   secrets.
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
@@ -12,8 +12,7 @@
 - `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper,
   created on first call.
 - `GET /v1/profiles/{id}/sources` — the paper's sources with fetch health.
-
-Edition and job routes belong to TASK-DK0003.
+- Edition and job routes belong to TASK-DK0003.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.clock import NowDep
@@ -50,6 +49,7 @@ from app.api.v1.source_shapes import (
 from app.api.v1.source_tags import router as source_tags_router
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
+from app.services.paper_errors import SettingsCursorError
 from app.services.paper_settings_search import (
     DraftSection,
     draft_coverage,
@@ -380,7 +380,7 @@ async def get_settings_sources(
             session, user_id=user.id, profile_id=profile_id, query=q, cursor=cursor, limit=limit
         )
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="Invalid cursor") from exc
+        raise SettingsCursorError() from exc
     return SettingsSourcePage(
         items=[
             SettingsSourceChoice(
@@ -406,7 +406,7 @@ async def get_settings_tags(
             session, user_id=user.id, profile_id=profile_id, query=q, cursor=cursor, limit=limit
         )
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="Invalid cursor") from exc
+        raise SettingsCursorError() from exc
     return SettingsTagPage(items=page.items, next_cursor=page.next_cursor)
 
 

@@ -15,13 +15,15 @@ from sqlalchemy import text
 from app.core.schedule import next_slot, parse_schedule
 from app.core.scheduler_policy import DEFAULT_POLICY
 from app.db import Database
-from app.services.jobs import COMPOSE, INGEST, enqueue, enqueue_compose
+from app.services.job_enqueue import enqueue, enqueue_compose
+from app.services.jobs import COMPOSE, INGEST
 from app.services.scheduler import schedule_due
 from app.worker import work_tick
 from tests.clock_fakes import FixedClock
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
 from tests.fixtures_app import app_client
+from tests.manifest_rows import manifest_json
 from tests.scheduler_park import park_due_profiles, unpark_profiles
 
 pytestmark = pytest.mark.slow
@@ -130,21 +132,34 @@ async def _seed_printable(database: Database, paper: str, *, at: datetime) -> No
 async def _insert_old_edition(database: Database, paper: str, *, local_date: date) -> uuid.UUID:
     user_id = await _user_id(database, paper)
     async with database.session_factory() as s:
-        edition = await s.scalar(
+        edition = uuid.uuid4()
+        at = datetime(2026, 10, 12, 11, 0, tzinfo=UTC)
+        await s.execute(
             text(
-                "INSERT INTO editions (paper_id, number, local_date, composed_at, trigger,"
+                "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
                 " style_snapshot, source_snapshot, composition_plan, composition_version,"
                 " plan_schema_version, renderer_version, artifact_manifest, page_count,"
                 " cut_window_count, cut_seen_count, user_id)"
-                " VALUES (:p, 1, :d, :at, 'schedule', CAST('{}' AS jsonb),"
+                " VALUES (:e, :p, 1, :d, :at, 'schedule', CAST('{}' AS jsonb),"
                 " CAST('{}' AS jsonb), CAST('{}' AS jsonb), 'curated/13', 13,"
-                " 'page-plan/13', CAST('{}' AS jsonb), 1, 0, 0, :u) RETURNING id"
+                " 'page-plan/13', CAST(:m AS jsonb), 1, 0, 0, :u)"
             ),
             {
+                "e": edition,
                 "p": paper,
                 "d": local_date,
-                "at": datetime(2026, 10, 12, 11, 0, tzinfo=UTC),
+                "at": at,
                 "u": user_id,
+                "m": manifest_json(
+                    edition_id=edition,
+                    paper_id=uuid.UUID(paper),
+                    local_date=local_date,
+                    composed_at=at,
+                    trigger="schedule",
+                    composition_version="curated/13",
+                    plan_schema_version=13,
+                    renderer_version="page-plan/13",
+                ),
             },
         )
         await s.commit()

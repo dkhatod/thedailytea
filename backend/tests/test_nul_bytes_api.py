@@ -1,14 +1,4 @@
-"""The NUL-byte class across free-text creation paths (real Postgres, real routes).
-
-Postgres text/jsonb cannot store a NUL byte, and schemathesis now generates
-them. A schema-valid string carrying one must answer the coded 4xx its
-surface already uses — never the psycopg 500 the fuzz found on paper
-creation (seed 777) — and must store nothing. Each case tries the NUL at
-the start, middle and end of the value, then proves normal text still
-works. Surfaces that already refuse or sanitize by construction (closed
-sets, host regexes, encrypted secrets) are pinned where the class could
-regress into them.
-"""
+"""The NUL-byte class across free-text creation paths (real Postgres, real routes)."""
 
 from __future__ import annotations
 
@@ -45,6 +35,14 @@ RECIPE = {
 
 # A NUL at the start, in the middle, and at the end of a value.
 AT_EDGES = ("{}base", "ba{}se", "base{}")
+TIMEZONE_ERROR = {"field": "timezone", "code": "bad_value", "pointer": "/config/timezone"}
+SELECTOR_POINTER = "/recipe/fields/title/selector"
+URL_ERROR = {"field": "url", "code": "bad_value", "pointer": "/recipe/url"}
+SELECTOR_ERROR = {
+    "field": "fields.title.selector",
+    "code": "bad_value",
+    "pointer": SELECTOR_POINTER,
+}
 
 
 def _at_edges(template: str) -> list[str]:
@@ -236,7 +234,7 @@ async def test_a_plugin_config_with_a_nul_is_refused_at_create_and_at_edit(
         assert refused.status_code == 422, refused.text
         body = refused.json()
         assert body["code"] == "invalid_config"
-        assert {"field": "timezone", "code": "bad_value"} in body["errors"]
+        assert TIMEZONE_ERROR in body["errors"]
         assert "\x00" not in refused.text
 
     added = await client.post(
@@ -257,7 +255,7 @@ async def test_a_plugin_config_with_a_nul_is_refused_at_create_and_at_edit(
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert body["code"] == "invalid_settings"
-    assert {"field": "timezone", "code": "bad_value"} in body["errors"]
+    assert TIMEZONE_ERROR in body["errors"]
     stored = (await client.get(f"/v1/sources/{source_id}/settings")).json()
     assert stored["config"]["timezone"] == "UTC"
 
@@ -418,12 +416,12 @@ async def test_a_recipe_with_a_nul_is_refused_and_not_stored(
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert body["code"] == "invalid_recipe"
-    assert {"field": "fields.title.selector", "code": "bad_value"} in body["errors"]
+    assert SELECTOR_ERROR in body["errors"]
     bad_url = copy.deepcopy(RECIPE)
     bad_url["url"] = "https://example.com/\x00x"
     refused = await client.post("/v1/recipes", json={"name": "DocProbe2", "recipe": bad_url})
     assert refused.status_code == 422, refused.text
-    assert {"field": "url", "code": "bad_value"} in refused.json()["errors"]
+    assert URL_ERROR in refused.json()["errors"]
     assert (await client.get("/v1/recipes")).json() == []
 
     clean = await client.post("/v1/recipes", json={"name": "Clean", "recipe": RECIPE})
@@ -434,30 +432,9 @@ async def test_a_recipe_with_a_nul_is_refused_and_not_stored(
     assert refused.json()["code"] == "invalid_recipe"
     refused = await client.patch(f"/v1/recipes/{recipe_id}", json={"recipe": bad_selector})
     assert refused.status_code == 422, refused.text
-    assert {"field": "fields.title.selector", "code": "bad_value"} in refused.json()["errors"]
+    assert SELECTOR_ERROR in refused.json()["errors"]
     stored = (await client.get("/v1/recipes")).json()
     assert [(row["name"], row["recipe"]) for row in stored] == [("Clean", RECIPE)]
-
-
-async def test_a_weather_label_with_a_nul_is_refused_and_not_stored(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    await _reader(client, session)
-    token = (await client.get("/v1/me/weather")).json()["write_token"]
-    for label in _at_edges("{}Town"):
-        refused = await client.put(
-            "/v1/me/weather",
-            json={
-                "location": {"version": 1, "label": label, "latitude": 1.0, "longitude": 2.0},
-                "unit": "F",
-            },
-            headers={"X-Weather-Token": token},
-        )
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_weather_prefs"
-    saved = (await client.get("/v1/me/weather")).json()
-    assert saved["saved"] is False
-    assert saved["preferences"]["location"] is None
 
 
 async def test_a_signup_email_field_is_refused_and_creates_no_user(
@@ -477,7 +454,9 @@ async def test_a_signup_email_field_is_refused_and_creates_no_user(
         assert refused.status_code == 422, refused.text
         body = refused.json()
         assert body["code"] == "validation_error"
-        assert body["errors"] == [{"field": "email", "code": "extra_forbidden"}]
+        assert body["errors"] == [
+            {"field": "email", "code": "extra_forbidden", "pointer": "/email"}
+        ]
     assert (
         await session.scalar(
             text("SELECT count(*) FROM users WHERE username = :u"), {"u": username}

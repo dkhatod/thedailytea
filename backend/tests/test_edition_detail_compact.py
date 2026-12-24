@@ -20,6 +20,7 @@ from app.services.picture_facts_store import PictureFactsStore
 from app.services.picture_page_need import printed_owed
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -128,10 +129,20 @@ async def seed_edition(
             " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
             " VALUES (:e, :p, :n, :d, :now, 'manual',"
             " CAST(:layout AS jsonb), CAST(:sources AS jsonb), CAST(:plan AS jsonb), :version,"
-            " 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
+            " 13, 'page-plan/13', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile_id,
+                number=number,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version=CURRENT_VERSION,
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+            ),
             "p": profile_id,
             "n": number,
             "d": NOW.date(),
@@ -253,7 +264,7 @@ async def test_detail_owed_semantics_and_compact_queries(
     assert body["plan_index_rows"] == plan_index_rows(composer) == 12
     assert body["read_generation"] == 4
     assert body["paper_generation"] == 9
-    assert len(statements) == 3, [s[:80] for s in statements]
+    assert len(statements) == 4, [s[:80] for s in statements]
 
     store = PictureFactsStore.at()
     store.write(A, {"capacity": {"px_w": 10, "px_h": 10}})
@@ -414,4 +425,4 @@ async def test_detail_compact_reads_stay_constant_as_plan_filler_grows(
             event.remove(sync_engine, "before_cursor_execute", capture)
         assert response.status_code == 200, response.text
         assert response.json()["owed_pictures"] == 1
-        assert len(statements) == 3
+        assert len(statements) == 4

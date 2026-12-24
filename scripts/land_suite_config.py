@@ -37,6 +37,7 @@ SUITE_PATHS: tuple[str, ...] = (
     "scripts/tests",
     "backend/tests",
     "harness/tests",
+    "tools/test_visibility/tests",
     "scripts/edition_reel/tests",
     "harness/devx/tests",
 )
@@ -52,6 +53,7 @@ CORPUS_QUALITY_FILES: tuple[str, ...] = (
     "backend/tests/test_corpus_compose_cache_guard.py",
     "backend/tests/test_corpus_env_parameter.py",
     "backend/tests/test_curated_anilist_facts.py",
+    "backend/tests/test_curated_anime_look.py",
     "backend/tests/test_curated_back_page_geometry.py",
     "backend/tests/test_curated_body_cut.py",
     "backend/tests/test_curated_boxes_corpus.py",

@@ -73,8 +73,11 @@ def render(
     parts = _render_block(style, block_name, ctx, w_px, cuts)
     if memo is not None and key is not None:
         memo.misses["render"] += 1
-        memo.renders[key] = (style, cuts, ctx.item, ctx.type_scale, tuple(parts))
-        memo._bounded(memo.renders)
+        memo.remember_render(
+            key,
+            (style, cuts, ctx.item, ctx.type_scale, tuple(parts)),
+            memo_mod.entry_bytes(parts),
+        )
     return parts
 
 
@@ -93,6 +96,7 @@ def _render_key(
         or ctx.focal is not None
         or ctx.entry_scope is not None
         or ctx.cell_scope is not None
+        or ctx.coverage is not None
         or ctx.board_preset is not None
         or not isinstance(ctx.values, Mapping)
         or box is not None

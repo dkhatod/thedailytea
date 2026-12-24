@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { Source, StarterSource } from '../../lib/paper/types';
+import type { JobStatus, Source, StarterSource } from '../../lib/paper/types';
 import Home from './+page.svelte';
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
@@ -38,7 +38,7 @@ function html(
 	latest: { id: string; number: number; item_count: number } | null,
 	sources: Source[] = [],
 	form: object | null = null,
-	job: { status: string; error: { code: string; category: string; retryable: boolean } | null } | null = null,
+	job: JobStatus | null = null,
 	pageLimitFailure = false
 ): string {
 	return render(Home, {

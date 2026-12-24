@@ -83,9 +83,7 @@ command. Same word (premise), one home each.
 `brief-check: exit <code> -- <the two strengths> -- <refused>, <prose>`, and that is where the code
 is read, the same idiom `make denominator` uses.
 
-Not `make briefs-lint`: that is the linter over every brief's markers and claims (and its own skip
-list reds at `870136f90`: it still names `HEAD.md` and six other files that moved to
-`docs/harness/`). This is one brief's premises, as the lane's second command.
+This checks one brief's premises; it does not lint every brief's markers and claims.
 """
 
 from __future__ import annotations

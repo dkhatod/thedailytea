@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import { ReaderState } from './state.svelte';
 import { editionHeadHints } from './readPathHints';
-import { orderedPrimitives, type PagePlan, type Palette } from '../curated/page-plan';
+import { orderedPrimitives, type ReaderPagePlan, type Palette } from '../curated/page-plan';
+import type { FrameSelection } from '../layout/frames';
 import type { EditionPageData } from '../layout/types';
 
 const DATA: EditionPageData = {
@@ -34,14 +35,14 @@ const PALETTE: Palette = {
 	chalk: '#f4f4f4',
 	soft: '#777777'
 };
-const PLAN: PagePlan = {
+const PLAN: ReaderPagePlan = {
 	schema_version: '1',
 	edition_id: 'placed',
 	frame_id: 'a4',
 	palette: PALETTE,
 	pages: [
-		{ n: 1, role: 'cover', slack_px: 0, primitives: [] },
-		{ n: 2, role: 'body', section: 'read', slack_px: 0, primitives: [] }
+		{ n: 1, role: 'cover', primitives: [] },
+		{ n: 2, role: 'body', section: 'read', primitives: [] }
 	]
 };
 const PLAN_URL = '/api/editions/placed/plan/a4';
@@ -131,9 +132,12 @@ describe('the reader model', () => {
 		await r.planRead;
 		expect(asked).toEqual([`${PLAN_URL}?page=1`]);
 		// The request is the one the edition head preloaded: same URL, same credentials mode.
-		const preload = editionHeadHints({ slug: 'placed', planUrl: PLAN_URL, previous: null }).preloads.find(
-			(hint) => hint.as === 'fetch'
-		);
+		const preload = editionHeadHints({
+			slug: 'placed',
+			planUrl: PLAN_URL,
+			frames: PLACED.frames ?? null,
+			previous: null
+		}).preloads.find((hint) => hint.as === 'fetch' && hint.media === '(min-width: 700px)');
 		expect(asked[0]).toBe(preload?.href);
 		expect(preload?.crossorigin).toBe('use-credentials');
 		expect(inits[0]).toMatchObject({ credentials: 'include' });
@@ -191,6 +195,118 @@ describe('responsive plans', () => {
   expect(r.plan?.frame_id).toBe('phone');
   expect(asked).toContain(`${PLAN_URL.replace('/a4', '/phone')}?page=1`);
   expect(asked).toContain(PLAN_URL);
+  const phonePreload = editionHeadHints({
+   slug: 'placed',
+   planUrl: PLAN_URL,
+   frames: PLACED.frames ?? null,
+   previous: null
+  }).preloads.find((hint) => hint.as === 'fetch' && hint.media === '(width < 700px)');
+  expect(asked[0]).toBe(phonePreload?.href);
+  vi.unstubAllGlobals();
+ });
+ it('selects 699 phone and 700/701 a4 from the edition declaration', async () => {
+  for (const [width, frame] of [[699, 'phone'], [700, 'a4'], [701, 'a4']] as const) {
+   const asked: string[] = [];
+   vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).split('/').pop() }));
+   });
+   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+   r.load({ matches: false }, width);
+   await r.planRead;
+   expect(r.plan?.frame_id).toBe(frame);
+   expect(asked[0]).toBe(`${PLAN_URL.replace('/a4', `/${frame}`)}?page=1`);
+  }
+  vi.unstubAllGlobals();
+ });
+ it('switches frame when only the declaration thresholds change', async () => {
+  for (const [width, frame] of [[750, 'phone'], [800, 'a4']] as const) {
+   const asked: string[] = [];
+   const frames: FrameSelection = [
+    { frameId: 'a4', minWidthPx: 800 },
+    { frameId: 'phone', minWidthPx: 0 }
+   ];
+   vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).split('/').pop() }));
+   });
+   const r = new ReaderState(
+    { ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames } } as EditionPageData,
+    null
+   );
+   r.load({ matches: false }, width);
+   await r.planRead;
+   expect(r.plan?.frame_id).toBe(frame);
+   expect(asked[0]).toBe(`${PLAN_URL.replace('/a4', `/${frame}`)}?page=1`);
+  }
+  vi.unstubAllGlobals();
+ });
+ it('selects a third declared frame and reads its plan', async () => {
+  const asked: string[] = [];
+  const frames: FrameSelection = [
+   { frameId: 'phone', minWidthPx: 0 },
+   { frameId: 'a4', minWidthPx: 700 },
+   { frameId: 'tablet', minWidthPx: 1000 }
+  ];
+  vi.stubGlobal('fetch', async (url: string) => {
+   asked.push(url);
+   return new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).split('/').pop() }));
+  });
+  const r = new ReaderState(
+   { ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames } } as EditionPageData,
+   null
+  );
+  r.load({ matches: false }, 1100);
+  await r.planRead;
+  expect(r.plan?.frame_id).toBe('tablet');
+  expect(asked[0]).toBe(`${PLAN_URL.replace('/a4', '/tablet')}?page=1`);
+  expect(asked).toContain(PLAN_URL);
+  vi.unstubAllGlobals();
+ });
+ it('falls back to the print frame when another declared frame is unavailable', async () => {
+  const asked: string[] = [];
+  const frames: FrameSelection = [
+   { frameId: 'phone', minWidthPx: 0 },
+   { frameId: 'a4', minWidthPx: 700 },
+   { frameId: 'tablet', minWidthPx: 1000 }
+  ];
+  vi.stubGlobal('fetch', async (url: string) => {
+   asked.push(url);
+   return urlPath(url).endsWith('/tablet')
+    ? new Response('', { status: 404 })
+    : new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).split('/').pop() }));
+  });
+  const r = new ReaderState(
+   { ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames } } as EditionPageData,
+   null
+  );
+  r.load({ matches: false }, 1100);
+  await r.planRead;
+  expect(r.plan?.frame_id).toBe('a4');
+  expect(r.frameNotice).toContain('tablet edition is not available');
+  expect(asked[0]).toBe(`${PLAN_URL.replace('/a4', '/tablet')}?page=1`);
+  vi.unstubAllGlobals();
+ });
+ it('refuses to load a plan when the declaration is missing or invalid', async () => {
+  for (const frames of [
+   undefined,
+   [{ frameId: 'a4', minWidthPx: 700 }, { frameId: 'phone', minWidthPx: 700 }]
+  ] as (FrameSelection | undefined)[]) {
+   const asked: string[] = [];
+   vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify(PLAN));
+   });
+   const r = new ReaderState(
+    { ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames } } as EditionPageData,
+    null
+   );
+   r.load({ matches: false }, 1440);
+   await r.planRead;
+   expect(asked).toEqual([]);
+   expect(r.plan).toBeNull();
+   expect(r.frameNotice).toContain('could not be loaded');
+  }
   vi.unstubAllGlobals();
  });
  it('does not replace an unanchored page on resize without consent', async () => {
@@ -327,11 +443,11 @@ it('asks before replacing the page if the reader interacts during the initial re
 
 describe('the split page plan (ADR-0197)', () => {
 	const PAGES = [
-		{ n: 1, role: 'cover' as const, slack_px: 0, primitives: [] },
-		{ n: 2, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] },
-		{ n: 3, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] }
+		{ n: 1, role: 'cover' as const, primitives: [] },
+		{ n: 2, role: 'body' as const, section: 'read', primitives: [] },
+		{ n: 3, role: 'body' as const, section: 'read', primitives: [] }
 	];
-	const THREE: PagePlan = { ...PLAN, page_count: 3, pages: PAGES };
+	const THREE: ReaderPagePlan = { ...PLAN, page_count: 3, pages: PAGES };
 	const slice = (n: number) => ({ ...THREE, pages: [PAGES[n - 1]] });
 	const pageOf = (url: string) => {
 		const parsed = new URL(url, 'https://paper.test');
@@ -390,10 +506,9 @@ describe('the split page plan (ADR-0197)', () => {
 			n: 2,
 			role: 'body' as const,
 			section: 'read',
-			slack_px: 0,
 			primitives: [text(1), text(2)]
 		};
-		const reordered: PagePlan = {
+		const reordered: ReaderPagePlan = {
 			...THREE,
 			pages: [PAGES[0], page2, PAGES[2]],
 			reading_order: [
@@ -402,7 +517,7 @@ describe('the split page plan (ADR-0197)', () => {
 			]
 		};
 		// What the server's slice_plan sends: only that page's reading-order refs.
-		const sliced = (n: number): PagePlan => ({
+		const sliced = (n: number): ReaderPagePlan => ({
 			...reordered,
 			pages: [reordered.pages[n - 1]],
 			reading_order: (reordered.reading_order ?? []).filter((ref) => ref.page_n === n)
@@ -447,7 +562,7 @@ describe('the split page plan (ADR-0197)', () => {
 	});
 
 	it('reads the whole A4 plan for print while the phone plan is split', async () => {
-		const phone: PagePlan = { ...THREE, frame_id: 'phone', page_count: 1, pages: [PAGES[0]] };
+		const phone: ReaderPagePlan = { ...THREE, frame_id: 'phone', page_count: 1, pages: [PAGES[0]] };
 		vi.stubGlobal('fetch', async (url: string) => {
 			const { value, path } = pageOf(url);
 			if (path.endsWith('/phone')) return new Response(JSON.stringify(phone));

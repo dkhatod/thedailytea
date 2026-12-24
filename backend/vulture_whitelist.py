@@ -35,10 +35,50 @@ _ = unstated_air  # unused function (backend/app/curated/flow/page_air.py:112)
 # Framework callbacks: pydantic's `@model_validator(mode="after")` and `@field_validator`
 # register these methods and call them on model construction/validation; nothing in the module
 # body names them. Same mechanism as `_every_quote_stands_once`.
+_columns_fill_the_content_width = None
+_ = _columns_fill_the_content_width  # why: pydantic model validator · vulture
 _reject_typoed_env_vars = None
 _ = _reject_typoed_env_vars  # unused method (backend/app/config_env.py:55)
+_api_host_is_a_bind_address = None
+_ = _api_host_is_a_bind_address  # why: pydantic field validator decorator · vulture
+_validate_policy = None
+_ = _validate_policy  # why: pydantic model validator decorator · vulture
+msg = None
+_ = msg  # why: logging.LogRecord.msg is read by logging, not by a Python attribute load · vulture
 _kinds_are_known = None
 _ = _kinds_are_known  # unused method (backend/app/config_telemetry.py:58)
+_local_filesystem_path = None
+_ = _local_filesystem_path  # why: pydantic field validator decorator · vulture
+_tool_name_not_blank = None
+_ = _tool_name_not_blank  # why: pydantic field validator decorator · vulture
+db_backup_dir = None
+_ = db_backup_dir  # why: settings field read by scripts/db_backup.py · vulture
+db_backup_enabled = None
+_ = db_backup_enabled  # why: settings field read by scripts/db_backup.py · vulture
+db_backup_pg_dump = None
+_ = db_backup_pg_dump  # why: settings field read by scripts/db_backup.py · vulture
+db_backup_pg_restore = None
+_ = db_backup_pg_restore  # why: settings field read by scripts/db_backup.py · vulture
+db_backup_retention_days = None
+_ = db_backup_retention_days  # why: settings field read by scripts/db_backup.py · vulture
+db_backup_verify_after_dump = None
+_ = db_backup_verify_after_dump  # why: settings field read by scripts/db_backup.py · vulture
+preflight_reset_target = None
+_ = preflight_reset_target  # why: guard API read by scripts/db_backup.py · vulture
+require_backup_target = None
+_ = require_backup_target  # why: guard API read by scripts/db_backup.py · vulture
+require_restore_scratch_target = None
+_ = require_restore_scratch_target  # why: guard API read by scripts/db_backup.py · vulture
+validate_reset_target = None
+_ = validate_reset_target  # why: guard API read by scripts/db_backup.py · vulture
+to_manifest = None
+_ = to_manifest  # why: manifest writer read by scripts/db_backup.py · vulture
+from_manifest = None
+_ = from_manifest  # why: manifest reader read by scripts/db_backup.py · vulture
+other_sessions = None
+_ = other_sessions  # why: preflight field read by scripts/db_backup.py · vulture
+table_count = None
+_ = table_count  # why: preflight field read by scripts/db_backup.py · vulture
 _measure_opens_upward = None
 _ = _measure_opens_upward  # unused method (backend/app/curated/contracts/tokens_space.py:46)
 _the_hierarchy_is_a_hierarchy = None
@@ -256,11 +296,69 @@ _ = OMITTED_SECRET_FIELDS
 CURRENT_VERSION = None
 _ = CURRENT_VERSION
 
-# why: FastAPI route handlers registered by decorator · vulture
+# why: exception handlers and request-id middleware are registered by FastAPI · backend error kernel
+# why: decorators register them, never Python code naming them · backend error kernel
+_app_error = None
+_ = _app_error
+_validation_error = None
+_ = _validation_error
+_http_error = None
+_ = _http_error
+_unexpected = None
+_ = _unexpected
+request_id_middleware = None
+_ = request_id_middleware
+
+get_edition_verify = None
+_ = get_edition_verify  # why: FastAPI route handler · exact-frozen-manifest
+get_edition_provenance = None
+_ = get_edition_provenance  # why: FastAPI route handler · exact-frozen-manifest
+item_version = None
+_ = item_version  # why: pydantic response field · exact-frozen-manifest
+manifest_digest = None
+_ = manifest_digest  # why: pydantic response field · exact-frozen-manifest
+source_run = None
+_ = source_run  # why: pydantic response field · exact-frozen-manifest
+verified = None
+_ = verified  # why: pydantic response field · exact-frozen-manifest
+wasAttributedTo = None
+_ = wasAttributedTo  # why: pydantic response field · exact-frozen-manifest
+wasGeneratedBy = None
+_ = wasGeneratedBy  # why: pydantic response field · exact-frozen-manifest
+
+
+get_extensions = None
+_ = get_extensions  # why: FastAPI route handler · extensions-catalog
+compatibility = None
+_ = compatibility  # why: pydantic response field · extensions-catalog
+license = None
+_ = license  # why: pydantic response field · extensions-catalog
+used_by = None
+_ = used_by  # why: pydantic response field · extensions-catalog
+toggle_capability = None
+_ = toggle_capability  # why: test-facing catalog operation · extensions-catalog
+_network_backend = None
+# why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
+_ = _network_backend
+_inside_the_pack = None
+_ = _inside_the_pack
+docs = None
+_ = docs
+licences = None
+_ = licences
+provides = None
+_ = provides
+pack_paths = None
+_ = pack_paths
+pack_style = None
+_ = pack_style
+
 get_job = None
-_ = get_job  # why: FastAPI route handler · vulture
+_ = get_job  # why: FastAPI route handler · jobs
 list_failed_paper_jobs = None
-_ = list_failed_paper_jobs  # why: FastAPI route handler · vulture
+_ = list_failed_paper_jobs  # why: FastAPI route handler · jobs
+cancel_job = None
+_ = cancel_job  # why: FastAPI route handler · jobs
 
 # why: pydantic model serializer and typed Job.error wire fields · vulture
 _omit_absent_reason = None

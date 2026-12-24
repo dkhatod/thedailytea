@@ -89,12 +89,14 @@ from land_corpus import corpus_step, run_corpus  # noqa: E402  # pyrefly: ignore
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     EVIDENCE,
     _summary,
+    code_summary,
     corpus_receipt_refusal,
     corpus_skipped,
     failed_nodeids,
     junit_failed,
     published_run_id,
     record_selection,
+    red_detail,
     red_nodeids,
     run_row,
     skip_refusal,
@@ -134,9 +136,9 @@ CHECK_STAGES: tuple[str, ...] = (
     "tip-audit",
     "corpus-quality",
 )
-#: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
+#: This tree's observer CLI (`tools/observe`): the one owner of `observe run` and
 #: `observe affected --record`.
-OBSERVE = ROOT / "harness" / "bin" / "observe"
+OBSERVE = ROOT / "tools" / "observe"
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
@@ -298,8 +300,7 @@ def _step(
     ran = run(tuple(argv), cwd=root, timeout=timeout, **extra)
     detail = f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
     if ran.code != 0:
-        ids = red_nodeids(ran.stdout + "\n" + ran.stderr)
-        detail += "".join(f"\n  red: {one}" for one in ids)
+        detail += red_detail(ran.stdout + "\n" + ran.stderr)
     return ran, detail
 
 
@@ -394,6 +395,7 @@ def run_checks(
     root: Path = ROOT,
     run: Runner = proc.run,
     lane: str | None = None,
+    include_corpus: bool = True,
 ) -> int:
     """Sequence the existing verbs, print one line per step, and return the verdict."""
     if not base:
@@ -415,13 +417,13 @@ def run_checks(
     steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
         (
             "wall-signal",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step("wall-signal", (python, "scripts/tip_stamps.py", "--signal"), root, run)
             ),
         ),
         (
             "owner-tests",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step(
                     "owner-tests",
                     (python, "scripts/verify_changed.py", "--base", base),
@@ -434,7 +436,7 @@ def run_checks(
         ),
         (
             "parity trio",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step(
                     "parity",
                     (
@@ -454,11 +456,11 @@ def run_checks(
         ),
         (
             "sizes",
-            lambda: _code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
+            lambda: code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
         ),
         (
             "static delta",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step(
                     "static-delta",
                     (python, "scripts/static_delta.py", "--base", base),
@@ -470,14 +472,14 @@ def run_checks(
         ),
         (
             "comments",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step("comments", (python, "scripts/check_comments.py"), root, run)
             ),
         ),
         ("pins", lambda: pins(root, run)),
         (
             "tip-audit",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step(
                     "tip-audit",
                     ("make", "tip-audit", "ARGS=--require-tip"),
@@ -487,7 +489,7 @@ def run_checks(
                 )
             ),
         ),
-        ("corpus-quality", lambda: corpus_step(root, run, python)),
+        *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
     rows: list[tuple[str, int, str]] = []
     for name, action in steps:
@@ -495,11 +497,6 @@ def run_checks(
         rows.append((name, code, detail))
         print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
     return land_rows.finish_floor(rows, base, root)
-
-
-def _code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
-    ran, detail = step
-    return ran.code, detail
 
 
 def run_suite(

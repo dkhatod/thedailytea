@@ -24,6 +24,7 @@ from tests.edition_lookup_fixtures import (
     seed_versions,
 )
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -48,6 +49,7 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
 
     def publish() -> None:
         with sync_engine.begin() as connection:
+            composed_at = NOW + timedelta(minutes=10)
             connection.execute(
                 text(
                     "INSERT INTO editions (id, paper_id, user_id, number, local_date,"
@@ -55,14 +57,24 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
                     " composition_plan, composition_version, plan_schema_version,"
                     " renderer_version, artifact_manifest, page_count) VALUES (:e, :p, :u,"
                     " 4, :d, :c, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-                    " 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1)"
+                    " 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1)"
                 ),
                 {
                     "e": new_id,
                     "p": profile,
                     "d": NOW.date(),
-                    "c": NOW + timedelta(minutes=10),
+                    "c": composed_at,
                     "u": user,
+                    "m": manifest_json(
+                        edition_id=new_id,
+                        paper_id=profile,
+                        number=4,
+                        local_date=NOW.date(),
+                        composed_at=composed_at,
+                        composition_version="curated/13",
+                        plan_schema_version=13,
+                        renderer_version="page-plan/13",
+                    ),
                 },
             )
 
@@ -101,10 +113,24 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
             " artifact_manifest, page_count, cut_window_count, cut_seen_count)"
             " SELECT :p, :u, n, :d, :now - (1600 - n) * interval '1 minute', 'manual',"
             " '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, 'curated/13', 13, 'page-plan/13',"
-            " '{}'::jsonb, 1, n, n"
+            " CAST(:m AS jsonb), 1, n, n"
             " FROM generate_series(1, 1500) AS n"
         ),
-        {"p": profile, "d": NOW.date(), "now": NOW, "u": user},
+        {
+            "p": profile,
+            "d": NOW.date(),
+            "now": NOW,
+            "u": user,
+            "m": manifest_json(
+                edition_id=uuid.uuid4(),
+                paper_id=profile,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version="curated/13",
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+            ),
+        },
     )
     for position, version in enumerate(versions):
         await session.execute(
@@ -168,7 +194,7 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
     indexes = {node.get("Index Name") for node in nodes if node.get("Index Name")}
     assert "editions_paper_id_number_key" in indexes
     assert "editions_list_idx" in indexes
-    assert "editions_id_user_id_key" in indexes
+    assert "editions_id_paper_id_user_id_key" in indexes
     assert "edition_items_edition_id_rundown_group_position_key" in indexes
     assert "edition_cuts_edition_user_idx" in indexes
     scanned = {node.get("Relation Name") for node in nodes if node.get("Node Type") == "Seq Scan"}

@@ -124,6 +124,10 @@ def test_job_error_codes_map_to_kernel_categories_and_retryable() -> None:
         "cancelled": ("cancelled", False),
     }
     assert frozenset({"rate_limit", "dependency", "unavailable"}) == RETRYABLE_CATEGORIES
+    from app.platform.errors.spec import RETRYABLE, Category
+
+    assert set(JOB_ERROR_CATEGORIES) == {category.value for category in Category}
+    assert {category.value for category, flag in RETRYABLE.items() if flag} == RETRYABLE_CATEGORIES
     for code, (category, retryable) in expected.items():
         assert category in JOB_ERROR_CATEGORIES
         payload = job_error(code)

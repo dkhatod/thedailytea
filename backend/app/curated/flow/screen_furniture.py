@@ -14,10 +14,10 @@ here knows where a screen sits: the caller passes the boxes.
 from __future__ import annotations
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.desk_records import WallSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.style import Style
+from app.curated.contracts.wall_spec import WallSpec
 
 from .film_words import weight_word
 from .form_primitives import _lines, _text

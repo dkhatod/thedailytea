@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.account_export import OMITTED_SECRET_FIELDS, export_account
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -51,20 +53,43 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
         ),
         {"u": owner, "i": item, "h": b"x"},
     )
-    edition = await session.scalar(
+    edition = uuid.uuid4()
+    await session.execute(
         text(
-            "INSERT INTO editions (paper_id, user_id, number, local_date, composed_at, trigger,"
+            "INSERT INTO editions (id, paper_id, user_id, number, local_date, composed_at, trigger,"
             " style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count)"
-            " VALUES (:p, :u, 1, current_date, now(), 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1) RETURNING id"
+            " VALUES (:e, :p, :u, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
+            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1)"
+        ),
+        {
+            "e": edition,
+            "p": paper,
+            "u": owner,
+            "d": date.today(),
+            "now": datetime.now(UTC),
+            "m": manifest_json(
+                edition_id=edition,
+                paper_id=paper,
+                local_date=date.today(),
+                composed_at=datetime.now(UTC),
+                composition_version="curated/13",
+                plan_schema_version=13,
+                renderer_version="page-plan/13",
+            ),
+        },
+    )
+    await session.execute(
+        text(
+            "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden, position)"
+            " VALUES (:p, 'news', :u, 'more', true, 2)"
         ),
         {"p": paper, "u": owner},
     )
     await session.execute(
         text(
             "INSERT INTO paper_sections (paper_id, section_key, user_id, room, hidden, position)"
-            " VALUES (:p, 'news', :u, 'more', true, 2)"
+            " VALUES (:p, 'arts', :u, 'less', false, 1)"
         ),
         {"p": paper, "u": owner},
     )
@@ -160,7 +185,10 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
     assert [
         (row["paper_id"], row["section_key"], row["room"], row["hidden"], row["position"])
         for row in packet["paper_sections"]
-    ] == [(paper, "news", "more", True, 2)]
+    ] == [
+        (paper, "arts", "less", False, 1),
+        (paper, "news", "more", True, 2),
+    ]
     assert packet["notes"][0]["title"] == "N"
     assert packet["recipes"][0]["name"] == "R"
     assert packet["editions"][0]["id"] == edition

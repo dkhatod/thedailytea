@@ -91,6 +91,7 @@ def schemathesis_settings(database_url: str) -> Settings:
     return Settings(
         database_url=PostgresDsn(database_url),
         database_direct_url=PostgresDsn(database_url),
+        test_database_url=None,
         secrets_key=SecretStr("k" * 32),
         environment="development",
         allowed_origins="",

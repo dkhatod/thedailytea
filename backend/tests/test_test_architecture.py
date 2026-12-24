@@ -45,8 +45,6 @@ DB_OWNER = "fixtures_db.py"
 DB_FIXTURES = frozenset({"database", "session", "cleanup"})
 
 # --- 2. a local `client` is an exception with a published reason -------------
-#
-# Module -> what its fixture adds that `fixtures_app.api` cannot.
 CLIENT_EXCEPTIONS = {
     "test_account.py": "mounts one router on a bare FastAPI with a mocked session",
     "test_login_db.py": "a factory that builds an app per patched settings",
@@ -66,8 +64,6 @@ CLIENT_EXCEPTIONS = {
 CLIENT_REASON = re.compile(r"#\s*Local, not `api`:\s*(\S.*)")
 
 # --- 3. one owner for the app mount -----------------------------------------
-
-# Module -> why it builds a second app of its own.
 MOUNT_EXCEPTIONS = {
     "connect_support.py": "one client per simulated browser, each with its own cookie jar",
     "test_account.py": "one router on a bare FastAPI, no `create_app`",
@@ -75,8 +71,11 @@ MOUNT_EXCEPTIONS = {
     "test_login_db.py": "a second app so the test can watch its background tasks",
     "test_login_origin.py": "a two-route probe app for the origin allow-list",
     "test_signup_db.py": "a patched signup throttle budget per client address",
+    "test_appearance_activity.py": "overrides the session and prefs service to pin the token",
+    "test_error_contract.py": "bare FastAPI apps probe the error kernel without a database",
     "test_signup_review.py": "a patched signup budget to observe x-forwarded-for bucketing",
     "test_weather_mode_contract.py": "overrides the session and weather prefs to pin the token",
+    "test_weather_session.py": "overrides the session and weather prefs to pin the token",
 }
 
 # --- 5. fixtures arrive through conftest, not through a sibling --------------

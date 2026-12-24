@@ -1,0 +1,33 @@
+# The reader
+
+How a reader draws and moves through a composed edition. The composer supplies immutable pages and page assignments; the reader never re-paginates. A reader feature layers over the frozen edition without changing its plan, manifest or wire bytes; see [the reader boundary](extension-seams.md#reader-extension-boundary). Tests under `frontend/src/lib/reader/` and `backend/tests/test_reader_prefs.py` prove the contract.
+
+## Paper and ink
+
+The paper is generated, not photographed: an SVG fractal-noise tile multiplied under the page and wide radial gradients for pulp cloudiness; type sinks into the sheet with a restrained shadow/halo; solids use the token rule colour. Two token-driven paper presets (`newsprint` default, `bright`) change paper, ink, rules, art and grain together; a free tint slider is refused. The article overlay is not paper and keeps its own reading surface palette.
+
+## Modes and opening
+
+Three modes: **Newspaper** (compact row-major shelf of spreads), **Magazine** (open spread, with a front cover leaf before page 1 that is not counted or numbered and shows a miniature of every page), and **Single page** (continuous vertical stack). Newspaper and Single open on page 1; Magazine opens on its first spread; a saved default zoom may enlarge the opening view but page 1 stays anchored. Navigation follows edition order; a lone last page is left-aligned on a shelf and centered when focused; in Magazine it sits in the left half with a blank facing sheet, never repaired with page 1. Left/Right move one page and settle on its top edge; Up/Down scroll freely. A scroll or drag ending near a boundary snaps; a stop mid-page does not. Reduced motion skips eases.
+
+## Camera, zoom and movement
+
+Fitted paper and overview are distinct stops (Magazine has no shelf and stops at fit). Pinch/zoom into an overview or selecting a page frames it at fit, never magnifying a corner in the old desk; a gesture begun at overview ends at fit. Only a fresh zoom-out gesture after release from fit reveals the overview. Zoom and pan are continuous and page-locked within focus; Newspaper pans the whole spread before a deliberate outward gesture advances; Single scrolls vertically like a document. A magnified page change retains apparent scale; a fitted change stays fitted. At a magnified edge, an outward gesture gives resistance, then a fresh outward gesture turns exactly one spread fitted in full; reaching an edge while magnified never turns during the same gesture. Changing pages never resets magnification.
+
+## Chrome, annotations and printing
+
+Magazine needs no all-pages overlay because the cover is its contents; Newspaper and Single offer the all-pages overview. The reader keeps visible chrome minimal over the page, supports keyboard/touch/focus/contrast/reduced-motion, and opens a valid item URL in a new tab only when the item states `open_at: "source"`. Highlights and comments are attached to the reader account, not a tab: a note is identified by its own id and a kept mark pins the exact item version; the article overlay hosts the `Aa` appearance popover (background, serif/sans, text size) and Escape closes the popover before the overlay. A comment cannot be empty.
+
+Printing is a separate output. `PrintEdition` draws the A4 page plan through `CuratedPrint` at 96 dpi, one `.curated-print-sheet` per plan page in the plan's `print_palette`; the reader's JavaScript print and the dedicated static route `/papers/<paper>/editions/<number>/print` share it. The static route loads the edition server-side and reads the A4 plan once from the internal `/plan/wire?frame=a4&encoding=identity`; an edition with no A4 plan shows the unavailable message instead of the reading-order fallback. The normal edition page keeps the print plan off its hot path, and without JavaScript the back page links to the static route.
+
+## Pictures and masks
+
+A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask image load does not yet emit a browser drawing diagnostic; that reader diagnostic and the required-asset fallback policy remain an explicit follow-up.
+
+## Preferences: what is stored where
+
+- **Server** (`GET/PUT /v1/reader/prefs`, `backend/app/schemas/reader.py`): `pace` (`paper|magazine`), `pages` (1|2), `text_size_px`, `turn` (`none|slide`), `motion` (`auto|reduce`). This is the full `ReaderPrefsPayload`.
+- **Browser-local** (`frontend/src/lib/reader/settings.ts`, `VIEW_STORAGE_KEY`): reading mode, default zoom, article font and article theme, and the paper tone. They persist on the device, not the account; server persistence for these has not shipped.
+- **Account** (`/v1/me/appearance`, `/v1/notebook/prefs`, `/v1/me/weather`): time preference, notebook appearance fields and optional weather preferences; see [auth and API](auth-and-api.md) and [notebook](notebook.md). Pane visibility and margin width stay local keyed by account id.
+
+Accessibility boundaries: pages and articles stay reachable without JavaScript or by keyboard; motion can be reduced; overlays never cover article text; changing pages keeps magnification; historical editions never reflow.

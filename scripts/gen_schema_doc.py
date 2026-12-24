@@ -42,12 +42,12 @@ RowDict = dict[str, Any]
 TableMeta = dict[str, list[RowDict]]
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "backend") not in sys.path:
-    sys.path.insert(0, str(ROOT / "backend"))
+for _path in (ROOT / "backend", ROOT / "scripts"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 DOC = ROOT / "docs" / "schema.md"
-BEGIN = "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->"
-END = "<!-- GENERATED-DDL: end -->"
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # Tables the application owns, in the order the document presents them, grouped
 # by the file's existing sections. Excluded: `alembic_version` (tooling) and
@@ -108,11 +108,13 @@ evidence are written once and cascaded by explicit erase order.""",
     ),
     (
         "3.5 Platform and plugins",
-        """Instance-level rows: the job queue, worker heartbeat, instance settings
-and encrypted secrets, and the installed plugin inventory.""",
+        """Instance-level rows: the job queue and its idempotent replay baseline,
+worker heartbeat, instance settings and encrypted secrets, and the installed
+plugin inventory.""",
         [
             "plugins",
             "jobs",
+            "job_requests",
             "worker_heartbeat",
             "instance_settings",
             "instance_secrets",
@@ -298,7 +300,7 @@ def _render_table(name: str, meta: TableMeta) -> list[str]:
 
 def render(data: dict[str, TableMeta]) -> str:
     """Build the generated section-3 text."""
-    out: list[str] = [BEGIN, ""]
+    out: list[str] = [derive_manifest.SCHEMA_BEGIN, ""]
     known = {t for _, _, tables in GROUPS for t in tables}
 
     groups = list(GROUPS)
@@ -343,7 +345,7 @@ def render(data: dict[str, TableMeta]) -> str:
             out.append("```")
             out.append("")
 
-    out.append(END)
+    out.append(derive_manifest.SCHEMA_END)
     return "\n".join(out)
 
 
@@ -373,12 +375,12 @@ def main(argv: list[str] | None = None) -> int:
         engine.dispose()
 
     text = DOC.read_text(encoding="utf-8")
-    if BEGIN not in text or END not in text:
+    if derive_manifest.SCHEMA_BEGIN not in text or derive_manifest.SCHEMA_END not in text:
         print(f"[schema-doc] {DOC} is missing the generated markers", file=sys.stderr)
         return 1
 
-    prefix, rest = text.split(BEGIN, 1)
-    _, suffix = rest.split(END, 1)
+    prefix, rest = text.split(derive_manifest.SCHEMA_BEGIN, 1)
+    _, suffix = rest.split(derive_manifest.SCHEMA_END, 1)
     updated = prefix + generated + suffix
 
     if updated == text:

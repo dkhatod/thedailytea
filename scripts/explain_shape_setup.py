@@ -45,9 +45,7 @@ SETUP_RULES: tuple[StepRule, ...] = (
         SETUP,
         "gh CLI housekeeping/dispatch: lake artifacts, the trial's nightly; judges nothing",
     ),
-    StepRule(
-        r"PYTHONPATH=harness/bin", SETUP, "computes the selector shadow escapes; writes a row"
-    ),
+    StepRule(r"PYTHONPATH=\.", SETUP, "computes the selector shadow escapes; writes a row"),
     StepRule(r"^if \[", SETUP, "conditional housekeeping: exits 0 with nothing to do"),
     # The verdict steps used to start `gate_rc=0`; since 13 Dec they start by reading an env var
     # that may be unset, so the old anchor stopped matching and the census named them -- which is

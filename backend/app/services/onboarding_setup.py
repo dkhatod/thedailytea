@@ -9,18 +9,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sources import config_hash, identity_config
-from app.onboarding.catalog import STARTER_SOURCES, StarterSource
 from app.onboarding.configured_defaults import CONFIGURED_DEFAULTS
 from app.repositories.errors import NotFoundError
 from app.repositories.library import LibraryRepository
 from app.repositories.sources import SourceRepository
+from app.services.onboarding_starter_catalog import starter_catalog as starter_catalog
 from app.services.papers import list_paper_sources
+from app.services.plugin_schema import require_plugin_config_schema
 from app.services.sources import _follow
-
-
-def starter_catalog() -> tuple[StarterSource, ...]:
-    """Return the immutable catalog entries used for the onboarding preview."""
-    return STARTER_SOURCES + CONFIGURED_DEFAULTS
 
 
 async def follow_configured_defaults(
@@ -36,8 +32,9 @@ async def follow_configured_defaults(
     for source in CONFIGURED_DEFAULTS:
         if source.config is None:
             raise ValueError(f"configured default {source.alias} has no config")
-        digest = config_hash(identity_config(source.plugin_id, source.config))
-        entries.append((source, digest, source.config))
+        schema = await require_plugin_config_schema(session, source.plugin_id)
+        digest = config_hash(identity_config(source.plugin_id, schema, source.config))
+        entries.append((source, digest, source.config, schema))
     rows = await session.execute(
         text(
             "SELECT s.id, s.plugin_id, s.config_hash, s.removed_at AS archived_at,"
@@ -49,7 +46,7 @@ async def follow_configured_defaults(
     )
     existing = {(row["plugin_id"], row["config_hash"]): row for row in rows.mappings()}
     repository = SourceRepository(session, user_id=user_id)
-    for source, digest, config in entries:
+    for source, digest, config, schema in entries:
         row = existing.get((source.plugin_id, digest))
         if row is not None:
             if row["archived_at"] is None and not row["linked"]:
@@ -63,6 +60,7 @@ async def follow_configured_defaults(
             now=now,
             profile_id=profile_id,
             plugin_id=source.plugin_id,
+            schema=schema,
             config=config,
             name=source.name,
             alias=source.alias,
@@ -84,8 +82,6 @@ async def apply_initial_source_selection(
     available = {entry.source.id for entry in current}
     if not selected <= shown or not shown <= available:
         raise NotFoundError("source")
-    # One unlink writer (library.remove_links): it also closes follow
-    # episodes in the same transaction (slice B2).
     await LibraryRepository(session, user_id=user_id).remove_links(
         profile_id=profile_id, source_ids=sorted(shown - selected)
     )

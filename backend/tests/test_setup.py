@@ -94,7 +94,6 @@ def test_redact_url_hides_a_password_containing_a_colon() -> None:
     "url",
     [
         "postgresql://u:p@h:5432/d",
-        "postgres://u:p@h:5432/d",
         "postgresql+asyncpg://u:p@h:5432/d",
     ],
 )

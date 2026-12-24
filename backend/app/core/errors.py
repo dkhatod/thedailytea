@@ -39,5 +39,5 @@ class JobError(TypedDict):
 class AppError(Exception):
     """Base for every error the API turns into a problem+json response."""
 
-    code = "error"
+    code = "internal_error"
     http_status = 500

@@ -1,6 +1,6 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Seven jobs:
+# Eight jobs:
 #   backend      the landing floor (`make land-check BASE=<base>`: one verb instead of a
 #                re-spelled check list — owner tests by the diff, parity trio, `check_sizes
 #                --changed`, static delta, whole-tree `check_comments.py`, pins re-derived,
@@ -22,6 +22,8 @@
 #                test database (backend DB tests), frontend node_modules (harness vitest tests
 #                and the edition_reel page shots), Chromium (`scripts/edition_reel/tests`
 #                launch Playwright) and ripgrep (`test_check_search_truth`).
+#   static       the two whole-tree checks the landing floor does not own: vulture at 100%
+#                confidence and the PII scrub (no services, 5-minute ceiling).
 #   frontend     svelte-check, then Vitest through `observe run` so the run
 #                lands in the visibility lake (deferred verdict: tests failing
 #                or observation untrustworthy both fail the job). Unit tests only:
@@ -43,14 +45,20 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    # A lane and a land branch get the real gate. Before this, the only CI signal on a
-    # lane push was a zero-job `nightly` run that GitHub could not plan — a red that no
-    # change could cause, which is the same defect as a green that no test measured.
-    branches: [main, "lane/**", "land/**"]
+    # A lane's PR is its one full verify run: pull_request above is unfiltered, so every
+    # lane PR gets a run, while a lane push is not a second full run of the same SHA.
+    # Before this, lane/** was also in the push list, so each head ran verify twice with
+    # different floor bases (PR base vs a stale land-suite receipt): 12,272 backend
+    # job-seconds on pushes vs 5,109 on PRs across nine heads, and #154/#157 inverted
+    # verdicts for one SHA. main and land/** keep their push gate; a lane with no PR yet
+    # can still dispatch this workflow by hand.
+    branches: [main, "land/**"]
 
-# Re-runs supersede older ones on the same branch/PR.
+# One group per event and ref: pull_request's ref is refs/pull/<N>/merge (a new commit
+# supersedes that PR's older run), a push/manual run keys by branch ref, and the event
+# name keeps runs with different compare bases from cancelling each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Least privilege: the only write access is the backend job's scoped
@@ -83,8 +91,8 @@ env:
   # for pushes. The seam gate reads this expression directly (and skips only a zero-before
   # new-branch push, where there is no parent commit to diff). The landing floor passes it to
   # `scripts/land_floor.py` as `--compare-base`; a PR's floor compares with PR_BASE (its own base),
-  # a push's with the last landed land-suite receipt below the checked-out head, falling back to
-  # this before sha only when no receipt exists.
+  # a push's with this before sha (a landed land-suite receipt at or after it replaces it; a stale
+  # receipt behind it is ignored) and an unknown before sha refuses exit 2.
   COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
   # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
   # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every
@@ -237,8 +245,8 @@ jobs:
       # BASE is `scripts/land_floor.py`'s one answer, printed as `land-check base: <sha> (why)`:
       # on a pull request it is PR_BASE (the PR's own base commit, so a stacked PR diffs its own
       # work -- PR #142 was based on 856180c, not the older 8d4259bc receipt CI picked); on a
-      # push it is the last landed floor (the nearest land-suite receipt below the checked-out
-      # head), falling back to COMPARE_BASE (its `before` sha) when no receipt exists. The seam
+      # push it is its `before` sha as the same bounded base; a landed land-suite receipt at or
+      # after that before sha replaces it and a stale receipt behind it is ignored. The seam
       # gate below and the selector shadow row keep the PR base: they ask what *this* diff
       # changed. A base not in this checkout is refused exit 2 NOT MEASURED, never guessed; a
       # brand-new branch push (`before` = 0000...) has no seam base to measure and skips the seam
@@ -302,7 +310,7 @@ jobs:
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe ingest
+        run: uv run python tools/observe ingest
       # Record what the selector would have run for this PR as
       # shadow-only measurement (selection_runs in the lake), beside the
       # observed verify-changed selection from the floor. Never gates,
@@ -319,7 +327,7 @@ jobs:
       - name: Record selector shadow selection
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true
-        run: uv run python harness/bin/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
+        run: uv run python tools/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
       # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
       # but budgets are shadow data until they earn gating trust, so this
       # step must never fail the job. continue-on-error keeps its rc out of
@@ -331,13 +339,13 @@ jobs:
       - name: Error budget (warn-only)
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe report error-budget --strict --runs-window 20
+        run: uv run python tools/observe report error-budget --strict --runs-window 20
       - name: Post visibility PR comment
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run python harness/bin/observe pr-comment --post
+        run: uv run python tools/observe pr-comment --post
       # Federation step 3: the per-run set is digest-complete -- raw_digest
       # binds events + manifest + native/pytest.xml + logs/*.log, and the
       # observer scrubs the native/log files at finalize before publish,
@@ -360,6 +368,24 @@ jobs:
             .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 14
+
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Dead code at 100% confidence (vulture)
+        run: uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+      - name: PII scrub (harness scrub)
+        run: uv run harness/bin/harness.py scrub
 
   frontend:
     runs-on: ubuntu-latest
@@ -404,7 +430,7 @@ jobs:
       - name: Vitest (observed)
         run: |
           ci_frontend_rc=0
-          uv run --locked python ../harness/bin/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
+          uv run --locked python ../tools/observe run ci-frontend --runner vitest --vitest-mode execute -- npx vitest --run || ci_frontend_rc=$?
           echo "CI_FRONTEND_RC=$ci_frontend_rc" >> "$GITHUB_ENV"
           if [ "$ci_frontend_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
@@ -415,7 +441,7 @@ jobs:
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
-        run: uv run --locked python ../harness/bin/observe ingest
+        run: uv run --locked python ../tools/observe ingest
       # The run dir is digest-complete (manifest binds events + native reports
       # + logs), but only the scrubbed-safe half is uploaded:
       # `scrub_run_evidence` runs for pytest today, so a vitest run's

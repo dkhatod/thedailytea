@@ -1,10 +1,7 @@
 {
-  "pinned": 7,
-  "note": "One row per python file no selector rung reaches: no static importer, not a conftest, not a test helper in a test directory, not a declared load site, not matched by a [[visibility.data_edges]] row. scripts/tests/test_blind_inventory.py walks the selector's own graph and fails on a new blind file (declare its real consumer in harness/harness.toml [[visibility.data_edges]], or pin it here with a reason) and on a stale row (delete it and lower `pinned`). The list may only shrink: a row is a named gap, never a place to park a new module.",
+  "pinned": 6,
+  "note": "One row per python file no selector rung reaches: no static importer, not a conftest, not a test helper in a test directory, not a declared load site, not matched by a [[tool.tdt.visibility.data_edges]] row. scripts/tests/test_blind_inventory.py walks the selector's own graph and fails on a new blind file (declare its real consumer in pyproject.toml [[tool.tdt.visibility.data_edges]], or pin it here with a reason) and on a stale row (delete it and lower `pinned`). The list may only shrink: a row is a named gap, never a place to park a new module.",
   "reasons": {
-    ".agents/skills/blank-page/scripts/find_refs.py": {
-      "why": "a skill's helper script; no repo recipe, workflow or test names or runs it"
-    },
     "backend/app/ops.py": {
       "why": "the operator CLI `python -m app.ops spotify-app set|show|clear` (ADR 0128); no test invokes it"
     },

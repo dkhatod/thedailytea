@@ -65,10 +65,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility.home import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.home import (  # noqa: E402  # pyrefly: ignore[missing-import]
     run_root,
 )
-from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import]
     receipts_path,
 )
 
@@ -92,6 +92,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("reachable", ("make reachable",)),
     ("fact", ("make fact", "make facts")),
     ("explain", ("make explain",)),
+    ("ext", ("make ext",)),
     ("config", ("make config",)),
     ("view", ("make view",)),
     ("escapes", ("make escapes",)),
@@ -148,6 +149,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "land-gate",
         "land-train",
         "lane-finish",
+        "prepush",
         "sabotage",
         "search-selftest",
         "tests",
@@ -160,6 +162,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "walls-refresh",
         # Setup, rendering and experiment harnesses.
         "bench",
+        "compose-ext",
         "cover",
         "engine-ab",
         "eval",

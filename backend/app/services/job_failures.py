@@ -24,7 +24,7 @@ from app.services.job_lifecycle import JobState
 
 COMPOSE_FAILED = "compose_failed"
 
-# why: reader sees only allowlisted failure codes · docs/job-failure-observability-design.md
+# why: reader sees only allowlisted failure codes · docs/composition-engine-operating.md
 _READER_ERRORS = frozenset(
     {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
 )

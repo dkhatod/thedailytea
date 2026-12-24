@@ -23,7 +23,7 @@ from types import SimpleNamespace
 from typing import Any, ClassVar, get_args
 
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from pydantic_core import PydanticUndefined
 
 REPO = Path(__file__).resolve().parents[2]
@@ -58,7 +58,7 @@ def test_a_known_key_row_carries_the_fields_own_default_type_and_description() -
     assert row.default == "100"
     assert row.type == "int"
     assert row.description == field.description
-    assert row.source == "backend/app/config.py:edition_pages_max"
+    assert row.source == "backend/app/config_caps.py:edition_pages_max"
     assert row.description and "page ceiling" in row.description
 
 
@@ -110,7 +110,7 @@ def test_table_prints_every_column_for_every_key() -> None:
         assert key in out
     assert "MISSING" in out
     assert "edition_pages_max" in out
-    assert "backend/app/config.py:edition_pages_max" in out
+    assert "backend/app/config_caps.py:edition_pages_max" in out
 
 
 def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
@@ -120,7 +120,7 @@ def test_one_key_prints_env_var_default_type_source_and_sentence() -> None:
     assert "TDT_EDITION_PAGES_MAX" not in out, "only the name pydantic really reads is printed"
     assert "default: 100" in out
     assert "type: int" in out
-    assert "source: backend/app/config.py:edition_pages_max" in out
+    assert "source: backend/app/config_caps.py:edition_pages_max" in out
     assert "page ceiling" in out
 
 
@@ -138,9 +138,9 @@ def test_env_names_are_the_alias_choices_plus_the_field_name_only() -> None:
 def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
     """A valid env value for the field that differs from its default."""
     explicit: dict[str, str] = {
-        "database_url": "postgresql://u:p@localhost/moved",
+        "database_url": "postgresql://moved:p@localhost/db",
         "secrets_key": "y" * 40,
-        "database_direct_url": "postgresql://u:p@localhost/moved-direct",
+        "database_direct_url": "postgresql://moved:p@localhost:5433/db",
         "test_database_url": "postgresql://u:p@localhost/moved-test",
         "signup_mode": "invite",
         "allowed_origins": "https://tea.example.com",
@@ -189,6 +189,7 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
     required = {
         "DATABASE_URL": "postgresql://u:p@localhost/db",
         "SECRETS_KEY": "x" * 32,
+        "ENVIRONMENT": "development",
     }
 
     def restore(name: str) -> None:
@@ -236,12 +237,16 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
         if unprinted not in printed:
             monkeypatch.setenv(unprinted, moved)
             try:
-                ignored = Settings(_env_file=None)
+                try:
+                    ignored = Settings(_env_file=None)
+                except ValidationError:
+                    assert unprinted not in Settings.tdt_env_names()
+                else:
+                    assert _value_of(ignored, key) == _value_of(baseline, key), (
+                        f"{key}: unprinted {unprinted} changed the field"
+                    )
             finally:
                 restore(unprinted)
-            assert _value_of(ignored, key) == _value_of(baseline, key), (
-                f"{key}: unprinted {unprinted} changed the field"
-            )
     assert checked + len(skipped) == len(Settings.model_fields)
     assert checked > 0
 
@@ -260,6 +265,43 @@ def test_running_does_not_construct_settings_or_need_credentials() -> None:
     assert code == 0, err
     assert "default: (required)" in out
     assert "NOT MEASURED" not in err
+
+
+def test_profile_view_shows_the_effective_profile_default() -> None:
+    dev_code, dev_out, dev_err = _run("--profile", "development", "--key", "telemetry")
+    assert dev_code == 0, dev_err
+    assert "profile: development" in dev_out
+    assert "default: True" in dev_out
+
+    prod_code, prod_out, prod_err = _run("--profile", "production", "--key", "telemetry")
+    assert prod_code == 0, prod_err
+    assert "profile: production" in prod_out
+    assert "default: False" in prod_out
+
+
+def test_an_unknown_profile_exits_two_as_not_measured() -> None:
+    code, out, err = _run("--profile", "staging")
+    assert code == 2
+    assert "NOT MEASURED" in err
+    assert out == ""
+
+
+def test_env_example_parity_check_accepts_the_repository_template() -> None:
+    code, out, err = _run("--check-env-example")
+    assert code == 0, out + err
+    assert "env example" in out.lower()
+
+
+def test_env_example_parity_check_reports_a_dead_key_and_a_missing_field(
+    tmp_path: Path,
+) -> None:
+    template = tmp_path / ".env.example"
+    template.write_text("DATABASE_URL=postgresql://u:p@localhost/db\nDEAD_SETTING=1\n")
+    code, out, err = _run("--check-env-example", str(template))
+    assert code == 1
+    problem = out + err
+    assert "DEAD_SETTING" in problem
+    assert "SECRETS_KEY" in problem
 
 
 def test_an_unreadable_model_is_not_measured_and_exits_two(tmp_path: Path) -> None:

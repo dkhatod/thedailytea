@@ -19,13 +19,23 @@ from typing import TYPE_CHECKING
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.plan_wire import EditionPlanWireRepo
-from app.services.artifact_manifest import (
+from app.services.artifact_contract import (
     PLAN_SCHEMA_VERSION,
     RENDERER_VERSION,
-    build_artifact_manifest,
+    ArtifactMissing,
+    ManifestInvalid,
+    ensure_renderer_supported,
+    shipped_assets,
+    validate_manifest,
+)
+from app.services.artifact_manifest import edition_identity
+from app.services.artifact_verify import (
+    verify_inclusions,
+    verify_pinned_assets,
+    verify_publish_parts,
+    verify_shipped_assets,
 )
 from app.services.composer_record import check_binding
-from app.services.reader_plan import wire_artifacts
 
 if TYPE_CHECKING:
     from app.services.composed import Composed
@@ -43,26 +53,46 @@ async def write_edition(
     """
     check_binding(composed.composer_version, composed.composer_plan, composed.page_plans)
     plans = composed.page_plans or {}
-    wire_rows = [
-        {
-            "frame_id": frame_id,
-            "page_n": page_n,
-            "gzip": artifact.gzip,
-            "etag": artifact.etag,
-        }
-        for frame_id, plan in plans.items()
-        for page_n, artifact in wire_artifacts(plan).items()
-    ]
-    manifest = build_artifact_manifest(
-        style_snapshot=composed.frozen_layout,
-        source_snapshot=composed.frozen_sources,
-        composition_version=composed.composer_version,
-        plan_schema_version=PLAN_SCHEMA_VERSION,
-        renderer_version=RENDERER_VERSION,
-        page_plans=plans,
-        wire_artifacts=wire_rows,
-        fonts=composed.font_records,
+    wire_rows = list(composed.wire_rows)
+    manifest = composed.artifact_manifest
+    if manifest is None:
+        raise ValueError("artifact manifest must be built before publication")
+    validate_manifest(manifest)
+    expected_edition = edition_identity(
+        edition_id=composed.edition_id,
+        paper_id=composed.profile_id,
+        number=composed.number,
+        local_date=composed.local_date,
+        composed_at=composed.composed_at,
+        trigger=composed.trigger,
+        scheduled_slot=composed.scheduled_slot,
     )
+    if manifest.get("edition") != expected_edition:
+        raise ManifestInvalid("edition_mismatch", {})
+    ensure_renderer_supported(RENDERER_VERSION, PLAN_SCHEMA_VERSION)
+    contracts = manifest.get("contracts")
+    if not isinstance(contracts, dict) or (
+        contracts.get("renderer_version") != RENDERER_VERSION
+        or contracts.get("plan_schema_version") != PLAN_SCHEMA_VERSION
+        or contracts.get("composition_version") != composed.composer_version
+    ):
+        raise ManifestInvalid("contracts_mismatch", {})
+    parts_failures = verify_publish_parts(manifest, plans, wire_rows)
+    if parts_failures:
+        raise ManifestInvalid("parts_mismatch", {"failure": parts_failures[0].code})
+    inclusion_failures = verify_inclusions(manifest, composed.inclusions)
+    if inclusion_failures:
+        raise ManifestInvalid("inclusions_mismatch", {})
+    shipped_failures = verify_shipped_assets(manifest, shipped_assets().root)
+    if shipped_failures:
+        raise ArtifactMissing(
+            "shipped_asset_mismatch", {"asset": shipped_failures[0].asset or "asset"}
+        )
+    pinned_failures = verify_pinned_assets(manifest, None)
+    if pinned_failures:
+        raise ArtifactMissing(
+            "pinned_asset_unavailable", {"asset": pinned_failures[0].asset or "asset"}
+        )
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,

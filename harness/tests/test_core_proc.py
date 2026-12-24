@@ -31,7 +31,7 @@ def _load(name: str):
     `harness/bin` on sys.path -- `import harness` then finds that file, not the package
     (13 Dec: a full `pytest harness/tests` could not import `harness.core`). Loading by
     path keeps the primitive testable without depending on sys.path order. The structural
-    fix is to move `tdt_test_visibility` out of `bin/` so `bin/` never needs the path.
+    fix is to move `tools.test_visibility` out of `bin/` so `bin/` never needs the path.
     """
     import importlib.util as _ilu
 

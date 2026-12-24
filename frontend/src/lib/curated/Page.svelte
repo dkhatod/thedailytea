@@ -15,14 +15,14 @@
 		orderedPrimitives,
 		textColourOn,
 		type Frame,
-		type Page,
-		type PagePlan,
-		type Primitive as Planned
+		type ReaderPage,
+		type ReaderPagePlan,
+		type ReaderPrimitive as Planned
 	} from './page-plan';
 
 	interface Props {
-		page: Page;
-		plan: PagePlan;
+		page: ReaderPage;
+		plan: ReaderPagePlan;
 		frame: Frame;
 		/** The first sheet: its pictures load eagerly, so a reader never sees an empty frame. */
 		first?: boolean;

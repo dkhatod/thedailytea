@@ -1,353 +1,873 @@
-# A heading that a doc legitimately lost, recorded with its reason.
-#
-# `scripts/check_doc_headings.py` reads this file on every run — `make verify-static` (both forms),
-# `make verify-static-changed` (both branches), `make quick`, `make verify-docs` and CI — so a
-# correction survives the invocation that made it, and a fresh clone reads the same decisions as
-# the runner. It is a file and not a `--allow` flag for a measured reason: on 16 Dec a lane
-# corrected ADR-0095's heading, ran the sweep with `--allow`, went green, and left the tip red for
-# everyone else, because the gate calls the script bare.
-#
-# A row is a *decision*, not a suppression. The heading's identity is its words — the text after
-# the hashes, whitespace-collapsed and case-folded, at any level — so write the words, not the
-# `#`s. Every row this run honours is printed with its `why`; a row that matches nothing is named
-# on the last lines and does not fail, because a correction can land before or after the doc edit
-# that needs it, and making the merge order a red would be a new defect. Delete a row when the
-# heading is back or when the base no longer holds it.
+# Headings a doc lost with no replacement in the same file, each with its why.
+# Read on every run by scripts/check_doc_headings.py; a row that matches nothing is named,
+# never fatal. Delete a row when the heading is back or the base no longer holds it.
 
 [[allow]]
-doc = "docs/concepts.md"
-heading = "backend"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+doc = "harness/README.md"
+heading = "## The brief standard (every lane, every time)"
+why = "product-boundary-1: the owner methodology section belonged to the private workflow harness, not the product repository; it now lives outside product."
 
 [[allow]]
-doc = "docs/concepts.md"
-heading = "backend/api"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+doc = "harness/README.md"
+heading = "## Traps that have cost a lane real time"
+why = "product-boundary-1: retitled product-neutral as Tool traps that have cost real time; no contract lost."
 
 [[allow]]
-doc = "docs/concepts.md"
-heading = "backend/composition"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/core"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/curated"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/fetch"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/onboarding"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/plugins"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/rankers"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/repositories"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/schemas"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/services"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/atlas"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/curated"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/layout"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/looks"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/nav"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/notes"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/onboarding"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/paper"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/reader"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/renderers"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/settings"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "frontend/studies"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "harness"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "harness/tdt_test_visibility"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "scripts"
-why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
-  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
-  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "What this index cannot see"
-why = """the generated index retitled this section `## What the ledger cannot see`; the
-  limitations and counting rules are unchanged, only the heading words moved with the ledger."""
-
-[[allow]]
-doc = "backend/app/core/CONTEXT.md"
-heading = "Subsystem: core — pure helpers, preference rules and the ONNX picture models"
-why = """pass2's L2 trim (f1548fc1b) shortened this heading to fit the 1,536 B per-page CONTEXT
-  budget; the section content stayed, the longer heading words went with the trim."""
-
-[[allow]]
-doc = "docs/concepts.md"
-heading = "backend/rankers"
-why = "the S2 backend cutover deletes app.rankers (legacy ranker module, no importers after the curated-only cutover); the generated concept ledger drops the section with the module."
-
-[[allow]]
-doc = "docs/user-flows.md"
-heading = "2. Scheduled compose"
-why = """approved docs-rot cleanup (20 Dec 2026): sections 2 and 3 described the retired legacy
-  composer (frozen layout, edition_cuts, page contract) and restated docs/composition-engine.md;
-  the current flows stay (1, 2a, 4, 5)."""
-
-[[allow]]
-doc = "docs/user-flows.md"
-heading = "3. Reading an edition"
-why = """approved docs-rot cleanup (20 Dec 2026): the reading path is owned by
-  docs/composition-engine.md §14; the retired frozen-layout sequence went with the legacy engine."""
-
-[[allow]]
-doc = "docs/user-flows.md"
-heading = "3a. Browsing past editions"
-why = """approved docs-rot cleanup (20 Dec 2026): nested under the removed historical §3; the reader
-  contract is owned by docs/composition-engine.md §14."""
-
-
-[[allow]]
-doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
-heading = "The curated edition: implementation plan"
-why = """approved docs-rot cleanup (20 Dec 2026): the current implementation plan was merged into
-  docs/curated-edition-design.md (Edition 1 milestone §16) and the retired file deleted; the
-  archived §§1–10 copy is titled as an archive."""
-
-[[allow]]
-doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
-heading = "0. The Edition 1 milestone (owner, 1 December 2026)"
-why = """approved docs-rot cleanup (20 Dec 2026): §0 moved into docs/curated-edition-design.md §16;
-  the archived file keeps §§1–10 only."""
-
-
-[[allow]]
-doc = "docs/agent-context/README.md"
-heading = "Reading the map: `make where REL=…`"
-why = """`make where` and scripts/context_map.py were removed with the tracked evidence/context-map.json;
-  the section documented that retired route."""
-
-[[allow]]
-doc = "docs/CONTEXT.md"
-heading = "Subsystem: docs — intent, contracts, decisions and the harness standard"
-why = """the ADR records and docs/harness process pages were removed by the 21 Dec owner directive; the
-  page now covers live product docs and the old heading is retired."""
+doc = "README.md"
+heading = "Working on it"
+why = "docs-tooling-trim-1-pass4 (21 Dec 2026): README is an index; the local-check commands and target explanation live in docs/tooling.md, so the non-routing section was removed."
 
 [[allow]]
 doc = "docs/README.md"
-heading = "Architecture decision records"
-why = """the ADR directory and decision log were removed by the 21 Dec owner directive; the task map no
-  longer has an ADR section."""
+heading = "Read in this order"
+why = "hub rewrite: reading order moved into the task-table instruction line; the task table is the order."
+
+[[allow]]
+doc = "docs/README.md"
+heading = "Current direction"
+why = "hub rewrite: the curated-edition links became task rows (design/print edition, explain printed page); no product narrative in the hub."
+
+[[allow]]
+doc = "docs/README.md"
+heading = "The drawing vocabulary"
+why = "hub rewrite: style and drawing-vocabulary links moved into the page style/artwork task row."
+
+[[allow]]
+doc = "docs/README.md"
+heading = "The engine as built"
+why = "hub rewrite: composition engine, decisions, operating guide and gaps are reached from the composition and printed-page rows."
+
+[[allow]]
+doc = "docs/README.md"
+heading = "Reference"
+why = "hub rewrite: reader, notebook, integrations, concepts, search and denominator links became task rows in the single table."
+
+[[allow]]
+doc = "docs/README.md"
+heading = "Expired documents"
+why = "hub rewrite: expired/archive material is reached from the history row; the rule stays in scripts/check_doc_freshness.py."
+
+[[allow]]
+doc = "docs/README.md"
+heading = "Conventions"
+why = "hub rewrite: docs contracts moved to the gate scripts and ADR-0196; the docs-only workflow page was deleted in the docs cut."
+
+[[allow]]
+doc = "docs/development-setup.md"
+heading = "# Optional, for the slow suite: a disposable test database."
+why = "setup split: manual test-database steps moved to docs/development-setup-manual.md; database choices live in docs/development-databases.md."
+
+[[allow]]
+doc = "docs/development-setup.md"
+heading = "### Choosing a database"
+why = "setup split: database choices moved to docs/development-databases.md and are linked from setup."
+
+[[allow]]
+doc = "docs/development-setup.md"
+heading = "## Development"
+why = "setup split: one-worker-per-database and worker guard moved to docs/development-databases.md (Workers and shared databases)."
+
+[[allow]]
+doc = "docs/development-setup.md"
+heading = "## Anti-patterns"
+why = "setup split: the non-negotiable contracts are owned by AGENTS.md; closed stage/style lists by docs/extension-seams.md, plugin network by docs/plugins.md, schema rules by docs/schema.md. Setup links AGENTS.md."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 1. Purpose and principles"
+why = "purpose and product framing owned by docs/product.md; principles kept in docs/ARCHITECTURE.md Principles."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 2. Glossary (core terms)"
+why = "canonical terms moved to docs/terminology.md."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 3. Scope"
+why = "scope owned by docs/product.md; system shape and boundaries stay in docs/ARCHITECTURE.md."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 4. Tech stack"
+why = "stack list dropped; runtime boundaries live in docs/ARCHITECTURE.md System shape and Flow and verified facts in docs/product.md."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 5. System overview"
+why = "rewritten as docs/ARCHITECTURE.md System shape and Boundaries and invariants."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 6. Doc map"
+why = "routing owned by the task hub docs/README.md; no second doc map."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 7. MVP map and delivery shape"
+why = "shipped product overview owned by docs/product.md; delivery history is not a live contract."
+
+[[allow]]
+doc = "docs/ARCHITECTURE.md"
+heading = "## 8. Open items and assumptions"
+why = "stale open-items list dropped; current limits and proposals live in docs/product.md, docs/postgres-architecture.md and ADRs."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 1. The house hand and the material's voice"
+why = "numbering dropped; current rule remains under docs/art-direction.md The house hand and the material's voice."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 2. The picture lends its colour; the type keeps its own"
+why = "colour and type rules folded into docs/art-direction.md Pictures and frames and style token data."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 3. One signature: the numeral"
+why = "numeral/signature rule folded into docs/art-direction.md The house hand and the material's voice; style data owns values."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 4. The edition is in movements"
+why = "movement rules folded into docs/art-direction.md The house hand and the material's voice and docs/style-authoring.md Worked extensions."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 5. Every picture earns its size"
+why = "picture sizing owned by docs/picture-facts.md Sizes and the ladder and docs/art-direction.md Pictures and frames."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 6. The page is a structure"
+why = "page structure owned by docs/composition-engine.md Pipeline and docs/drawing-vocabulary.md."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 7. Borrowed forms"
+why = "borrowed forms folded into docs/art-direction.md The house hand and the material's voice; style rows own the forms."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 8. Frames, type, mood, voice and the author (owner, 1 December 2026)"
+why = "frame/type/mood/voice rules folded into docs/art-direction.md Pictures and frames and Process and checks; extension how-to in docs/style-authoring.md."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "### What the poster study proved (1 December 2026)"
+why = "dated poster-study argument moved out of live docs; current rules remain in docs/art-direction.md The house hand and the material's voice and Git history holds the study."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 9. The picture is material, not a rectangle (owner, 1 December 2026)"
+why = "picture law owned by docs/picture-facts.md and docs/art-direction.md Pictures and frames."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 10. How we design: the artist's process"
+why = "artist process folded into docs/art-direction.md Process and checks."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 11. The bar"
+why = "bar folded into docs/art-direction.md Process and checks and AGENTS.md composition rules."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "## 12. How this becomes the engine"
+why = "engine handoff owned by docs/composition-engine.md and docs/style-authoring.md."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 0. Instance configuration"
+why = "duplicate instance-configuration section merged into docs/auth-and-api.md Account settings; env values owned by backend/app/config.py and README self-host."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 1. Auth"
+why = "numbering dropped; content under docs/auth-and-api.md Auth."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 2. Roles"
+why = "content under docs/auth-and-api.md Roles and admin scope; admin content reads and audit log do not exist."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 3. API conventions"
+why = "content under docs/auth-and-api.md API conventions."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 4. Endpoints (MVP)"
+why = "endpoint catalogue cut; live routes owned by backend/app/api/v1 and openapi.json, conventions in docs/auth-and-api.md API conventions."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 5. SvelteKit side"
+why = "folded into docs/auth-and-api.md Auth and Roles and admin scope; browser to SvelteKit to FastAPI boundary owned by docs/ARCHITECTURE.md."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "## 6. Instance configuration"
+why = "duplicate instance-configuration section merged into docs/auth-and-api.md Account settings; env values owned by backend/app/config.py and README self-host."
+
+[[allow]]
+doc = "docs/composition-engine-decisions.md"
+heading = "## Duplicate, story, desk and pairing are different relationships"
+why = "folded into docs/composition-engine-decisions.md Signals, stories, desks, pairing."
+
+[[allow]]
+doc = "docs/composition-engine-decisions.md"
+heading = "## How pictures inform the page"
+why = "folded into docs/composition-engine-decisions.md Pictures; picture facts owned by docs/picture-facts.md."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "# Operating the engine: commands, proofs and the tests that keep it extensible"
+why = "retitled docs/composition-engine-operating.md Operating the engine; commands and proofs live in its The ways to see a paper and docs/tooling.md."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "### `page_png.py`"
+why = "command entry folded into docs/composition-engine-operating.md The ways to see a paper; shared commands in docs/tooling.md."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "### The reel"
+why = "reel coverage folded into docs/composition-engine-operating.md Extending and checking and docs/tooling.md."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "### The edition route and the plan API"
+why = "reader wire and plan API owner is docs/composition-engine.md What the reader receives; auth/API conventions in docs/auth-and-api.md."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "## Corpus day resolution: the trap"
+why = "kept under docs/composition-engine-operating.md Corpus day resolution."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "## The tests that keep the engine extensible"
+why = "folded into docs/composition-engine-operating.md Extending and checking."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "## Extending the engine without code"
+why = "folded into docs/composition-engine-operating.md Extending and checking; authoring how-to in docs/style-authoring.md."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "## What \"green\" means here"
+why = "gate meanings owned by docs/tooling.md and docs/testing-visibility.md; local checks named in docs/composition-engine-operating.md Extending and checking."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "# The composition engine as built"
+why = "retitled docs/composition-engine.md The composition engine; current law under The one law and stages under Pipeline."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## The words this file uses"
+why = "terms moved to docs/terminology.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## The pipeline in one table"
+why = "rewritten as docs/composition-engine.md Pipeline."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 1. Facts"
+why = "stage row owned by docs/composition-engine.md Pipeline; fact building in docs/composition-engine-decisions.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 2. The editorial plan"
+why = "stage row owned by docs/composition-engine.md Pipeline; editorial inputs in docs/composition-engine-decisions.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 3. The plan set and the walk"
+why = "stage row owned by docs/composition-engine.md Pipeline; one law and measured fit in ADR-0121."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 4. The pour"
+why = "stage row owned by docs/composition-engine.md Pipeline."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 5. Desks"
+why = "folded into docs/composition-engine.md Pipeline row Desks and forms; desk terms in docs/terminology.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 6. Desk forms and page compositions"
+why = "folded into docs/composition-engine.md Pipeline row Desks and forms; style rows owned by docs/style-authoring.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 7. Exhibits"
+why = "folded into docs/composition-engine.md Pipeline and docs/composition-engine-decisions.md pairing and exhibits."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 8. The front"
+why = "folded into docs/composition-engine.md Pipeline row Front, body, end, More."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 9. The body: forms, marks, continuation"
+why = "folded into docs/composition-engine.md Pipeline row Front, body, end, More; cut rules owned by docs/composition-engine-decisions.md How an article ends."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 10. The page's end"
+why = "folded into docs/composition-engine.md Pipeline row Front, body, end, More; page-end and band values owned by backend/app/curated/contracts/edition_shape.py and docs/decisions.md (From More band)."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 11. More and the close"
+why = "folded into docs/composition-engine.md Pipeline row Front, body, end, More; More term in docs/terminology.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 12. The ledger, the reasons and the critic"
+why = "folded into docs/composition-engine.md Pipeline row Ledger, reasons, critic; confirmation in docs/composition-engine-decisions.md What confirms the result."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 13. The `PagePlan` contract"
+why = "moved into docs/composition-engine.md What the reader receives; stored contract in backend/app/curated/contracts/page_plan.py."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## 14. The reader"
+why = "moved into docs/composition-engine.md What the reader receives."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## Contracts: what gates the writer, and what the reader trusts"
+why = "contracts and gates owned by docs/composition-engine-decisions.md What confirms the result and docs/tooling.md."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## The style as data"
+why = "style parts and values owned by backend/app/curated/styles/ and docs/style-authoring.md; choices-as-data in AGENTS.md and ADR-0121."
+
+[[allow]]
+doc = "docs/composition-engine.md"
+heading = "## How to check this document"
+why = "checks described in docs/composition-engine-operating.md The ways to see a paper and docs/tooling.md."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "## Who does what"
+why = "folded into docs/connect-spotify.md sections 1 Register the Spotify app and 3 Store the app's credentials."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "# All three set: Connect is offered. Unset and no stored row: it is not."
+why = "diagnostic status case folded into docs/connect-spotify.md section 5 Try it and troubleshoot."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "# then browse to:  http://127.0.0.1:5173"
+why = "local URL step folded into docs/connect-spotify.md section 4 Local development: use 127.0.0.1, not localhost."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "### Docker (`docker compose --profile app`)"
+why = "docker profile setup folded into README self-host and docs/connect-spotify.md section 4 Local development."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "## 5. Try it"
+why = "retitled docs/connect-spotify.md section 5 Try it and troubleshoot."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "## Troubleshooting"
+why = "folded into docs/connect-spotify.md section 5 Try it and troubleshoot."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "## Security notes"
+why = "folded into docs/connect-spotify.md Security and terms."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "## Spotify's terms (for the operator)"
+why = "folded into docs/connect-spotify.md Security and terms."
+
+[[allow]]
+doc = "docs/connect-spotify.md"
+heading = "## Fallbacks if Spotify's limits block this"
+why = "folded into docs/connect-spotify.md Security and terms and section 5 Try it and troubleshoot."
+
+[[allow]]
+doc = "docs/drawing-vocabulary.md"
+heading = "# The drawing vocabulary — a specimen book (ADR-0122)"
+why = "title shortened to docs/drawing-vocabulary.md Drawing vocabulary; table content remains the page's owner fact."
+
+[[allow]]
+doc = "docs/drawing-vocabulary.md"
+heading = "## The vocabulary in one table"
+why = "folded into the table in docs/drawing-vocabulary.md; move rows owned by backend/app/curated/contracts/shots.py and style data."
+
+[[allow]]
+doc = "docs/drawing-vocabulary.md"
+heading = "## How a row becomes a page"
+why = "page pipeline owned by docs/composition-engine.md Pipeline; drawing rows remain in docs/drawing-vocabulary.md."
+
+[[allow]]
+doc = "docs/drawing-vocabulary.md"
+heading = "## Gaps, named (never hidden)"
+why = "dated gap register moved to docs/archive/composition-engine-gaps-2026-12.md and Git history; live limits owned by docs/composition-engine-decisions.md."
+
+[[allow]]
+doc = "docs/drawing-vocabulary.md"
+heading = "## What a designer can do today"
+why = "folded into docs/style-authoring.md and docs/art-direction.md."
+
+[[allow]]
+doc = "docs/extension-seams.md"
+heading = "## 1. Seam table"
+why = "renamed docs/extension-seams.md Live seams; same owner table."
+
+[[allow]]
+doc = "docs/extension-seams.md"
+heading = "## 2. Reserved now (all cheap)"
+why = "folded into docs/extension-seams.md Live seams (reserved seams named inline)."
+
+[[allow]]
+doc = "docs/extension-seams.md"
+heading = "## 3. Deliberately not reserved"
+why = "numbering dropped; content under docs/extension-seams.md Deliberately not reserved."
+
+[[allow]]
+doc = "docs/extension-seams.md"
+heading = "## 4. Decisions recorded"
+why = "accepted choices owned by docs/decisions.md and ADRs; history in Git."
+
+[[allow]]
+doc = "docs/onboarding.md"
+heading = "## 1. Steps"
+why = "numbering dropped; steps remain docs/onboarding.md Steps."
+
+[[allow]]
+doc = "docs/onboarding.md"
+heading = "## 2. Creation"
+why = "numbering dropped; content under docs/onboarding.md Creation."
+
+[[allow]]
+doc = "docs/onboarding.md"
+heading = "## 3. First edition"
+why = "numbering dropped; content under docs/onboarding.md First edition."
+
+[[allow]]
+doc = "docs/onboarding.md"
+heading = "## 4. Interests and transparency"
+why = "no interests step or stored interests exists; removal stated in docs/onboarding.md Steps, transparency in docs/product.md."
+
+[[allow]]
+doc = "docs/onboarding.md"
+heading = "## 5. The catalog"
+why = "renamed docs/onboarding.md Starter catalog; starter list owned by backend/app/onboarding/catalog.py and configured_defaults.py."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 1. The lead picture"
+why = "folded into docs/picture-facts.md Lead and in-body pictures."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 2. The in-body picture"
+why = "folded into docs/picture-facts.md Lead and in-body pictures."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 3. The reasons a body picture does not print"
+why = "renamed docs/picture-facts.md Why a body picture does not print."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 4. Sizes and the ladder"
+why = "renamed docs/picture-facts.md Sizes and the ladder."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 5. Where the facts come from"
+why = "folded into docs/picture-facts.md Consumers and More picture facts; builders owned by backend/app/curated/facts/."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 6. What a consumer may read"
+why = "renamed docs/picture-facts.md Consumers."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 6a. The crop law (SC1)"
+why = "folded into docs/picture-facts.md Consumers and More picture facts; crop law owned by backend/app/curated/facts/picture_crop.py and contracts/windows.py."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 7. The poster's facts (build 9)"
+why = "folded into docs/picture-facts.md More picture facts; poster facts owned by backend/app/curated/contracts/shots.py."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "## 8. The cut-out offer (MK1, ADR-0094 amendment 07)"
+why = "folded into docs/picture-facts.md More picture facts; cut-out path owned by backend/app/core/subject_mask.py and matte.py."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 1. Manifest"
+why = "numbering dropped; content under docs/plugins.md Manifest; manifest loading owned by backend/app/plugins/."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 2. Interface"
+why = "numbering dropped; content under docs/plugins.md Interface."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 3. Items"
+why = "numbering dropped; content under docs/plugins.md Items."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "### 3.2 A paywall claim"
+why = "folded into docs/plugins.md Items; paywall rule owned by ADR-0070."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "### 3.3 An AniList episode's numbers"
+why = "folded into docs/plugins.md Items (payload fields); parsing owned by the plugin adapter."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "### 3.4 The credits AniList states"
+why = "folded into docs/plugins.md Items (source_name and credits, ADR-0095); parsing owned by the plugin adapter."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "### 3.1 Body extraction"
+why = "folded into docs/plugins.md Items; body extraction owned by the item body contract."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 4. Sources"
+why = "renamed docs/plugins.md Sources and configuration."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "### 4.1 Adding a configured source"
+why = "folded into docs/plugins.md Sources and configuration; UI steps are not a doc contract."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 5. Shared fetch layer"
+why = "renamed docs/plugins.md Fetch layer and failures."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 6. Failure handling"
+why = "folded into docs/plugins.md Fetch layer and failures (source_runs and error codes)."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 7. Loading"
+why = "renamed docs/plugins.md Loading and trust."
+
+[[allow]]
+doc = "docs/plugins.md"
+heading = "## 8. Installation and trust"
+why = "folded into docs/plugins.md Loading and trust."
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "## 2. ER diagram"
+why = "renamed docs/schema.md section 2 ER overview; generated DDL section 3 remains the owner."
+
+[[allow]]
+doc = "docs/schema.md"
+heading = "## 4. How team members use this file"
+why = "renamed docs/schema.md section 4 Changing the schema; migration writer commands owned by docs/migrations.md."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "# Style authoring: add a section, a subsection, a cover family, a bid term, a face or a mood"
+why = "title shortened to docs/style-authoring.md Style authoring; worked extensions under Worked extensions."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "# one real morning, both frames, then look at the pages at 100%"
+why = "procedural example heading removed; see-your-work steps owned by docs/style-authoring.md See your work and docs/tooling.md."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "# the typed error, printed beside the spread it stopped"
+why = "example heading removed with the prose cut; error and refusal owners are docs/composition-engine-decisions.md and docs/picture-facts.md."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## 1. A subsection: YouTube inside Watching"
+why = "folded into docs/style-authoring.md Worked extensions; style rows own data."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## 2. A new section: Podcasts"
+why = "folded into docs/style-authoring.md Worked extensions; sections are data rows in style files."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## 3. A cover family: a briefing that leads"
+why = "folded into docs/style-authoring.md Worked extensions; frame and style rows own values."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## 4. A bid term: price a measured quality"
+why = "folded into docs/style-authoring.md Worked extensions; bid terms owned by backend/app/curated/editor/signals.py and docs/composition-engine-decisions.md."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## 5. A face: a movement brings its own display type"
+why = "folded into docs/style-authoring.md Worked extensions; faces owned by style data and backend/app/curated/contracts/faces.py."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## 6. The mood: three numbers the day states"
+why = "folded into docs/style-authoring.md Worked extensions; mood contract owned by backend/app/curated/contracts/mood.py."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## What you may not do"
+why = "rules owned by AGENTS.md (one law) and docs/composition-engine.md The one law; folded into docs/style-authoring.md Files and Worked extensions."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "## Where these examples are proved"
+why = "proof lives in tests named by docs/composition-engine-operating.md and docs/testing-visibility.md."
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "# User flows"
+why = "retitled docs/user-flows.md Request flows; scope and errors remain."
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "## 1. Signup and onboarding"
+why = "renamed docs/user-flows.md Onboarding; signup/auth owned by docs/auth-and-api.md and onboarding flow by docs/onboarding.md."
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "## 2a. Add a Substack, then generate now"
+why = "folded into docs/user-flows.md Add a source and press; fetch and plugin owners in docs/plugins.md."
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "## 4. Admin content read"
+why = "admin content reads do not exist; admin scope owned by docs/auth-and-api.md Roles and admin scope."
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "## 5. Account deletion"
+why = "account deletion is planned, not dispatched; ownership and retention in docs/data-model.md sections 3 and 8."
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "## 6. How to use this file"
+why = "file-use note cut; documentation style owned by CONTRIBUTING.md."
+
+[[allow]]
+doc = "CONTRIBUTING.md"
+heading = "Contributing"
+why = "CONTRIBUTING 21 Dec style revamp: H1 renamed Contributing to The Daily Tea; sections rewritten in direct OMLX style."
+
+[[allow]]
+doc = "docs/auth-and-api.md"
+heading = "### Account settings"
+why = "auth-and-api 21 Dec style revamp: endpoint walkthroughs replaced by one contracts table; account settings are a table row."
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "### Connected accounts (ADR-0118; migration 000000000022)"
+why = "21 Dec docs style pass: migration number removed from the heading; the ADR and every connected-account rule remain."
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "### 9.2 The notebook (schema, API and product UI built)"
+why = "21 Dec docs style pass: build-status parenthetical dropped from the heading; the notebook tables and rules remain."
+
+[[allow]]
+doc = "docs/data-model.md"
+heading = "### 9.3 Notebook appearance (ADR-0026; migration 000000000013)"
+why = "21 Dec docs style pass: migration number removed from the heading; the ADR and appearance contract remain."
+
+[[allow]]
+doc = "docs/agent-context/README.md"
+heading = "Deferred until later lanes"
+why = "docs revamp: context map/where section removed; contexts point at governing docs directly."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "What is machine-measurable now, and what needs a human or a judge"
+why = "docs revamp: quality rubric moved to its owner/archived detail; art direction keeps one direction and checks."
+
+[[allow]]
+doc = "docs/art-direction.md"
+heading = "Recording a score, and the guard that is not an objective"
+why = "docs revamp: quality rubric moved to its owner/archived detail; art direction keeps one direction and checks."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "`engine_ab.py` — the same day, twice"
+why = "docs revamp: bench/engine_ab prose trimmed to operating commands and owners."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "`compose_bench.py` — the bench (`make bench`)"
+why = "docs revamp: bench/engine_ab prose trimmed to operating commands and owners."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "The walk's speed levers (compose-walk-speed-1, 17 Dec 2026)"
+why = "docs revamp: bench/engine_ab prose trimmed to operating commands and owners."
+
+[[allow]]
+doc = "docs/composition-engine-operating.md"
+heading = "Set 11, reconciled"
+why = "docs revamp: bench/engine_ab prose trimmed to operating commands and owners."
+
+[[allow]]
+doc = "docs/picture-facts.md"
+heading = "9. How a first edition pays for its pictures (2026-12-17)"
+why = "docs revamp: dated first-edition picture cost narrative moved out of live reference."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Decisions and what would change them"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Key conventions"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Target keys and writes"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Executable key proof"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Concurrency and failure boundaries"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Read paths to earn with measurements"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/postgres-architecture.md"
+heading = "Adoption boundary"
+why = "docs revamp: long design sections slimmed to proposed status, landed/proposed boundary and design rules; archived postgres design/brief keep detail."
+
+[[allow]]
+doc = "docs/style-authoring.md"
+heading = "7. A page part: a native-title spine on any section"
+why = "docs revamp: worked extension example verbose headings folded into Worked extensions."
+
+[[allow]]
+doc = "AGENTS.md"
+heading = "The Daily Tea — personal newspapers from reader-chosen sources"
+why = "docs revamp: AGENTS title changed to Instructions for The Daily Tea in the revamp contributor/agent style."
+
+[[allow]]
+doc = "AGENTS.md"
+heading = "Load only what the change needs"
+why = "docs revamp: folded into Where to read and Commands; task map remains the router."
+
+[[allow]]
+doc = "AGENTS.md"
+heading = "Decide and build"
+why = "docs revamp: folded into Before you write code; owner-reset contracts remain in Non-negotiable contracts."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "2. Identity and instance"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
-
-[[allow]]
-doc = "docs/data-model.md"
-heading = "Connected accounts (ADR-0118; migration 000000000022)"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline/revamp rewrite regrouped identity and instance tables under Accounts and instance."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "4. Sources and the pool"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline/revamp rewrite groups source configuration and ingest tables."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "5. Editions"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline/revamp rewrite retitles the section Editions and publication evidence."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "6. Seen-once"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "profile_item_seen was dropped by the clean baseline; printed membership and search moved to section 6."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "7. Instance-level"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "instance-level tables folded into Accounts/instance; no separate section."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "8. Invariants"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline retitles invariants as Invariants and retention."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "9. Reading marks and the notebook"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean baseline groups reading and Notebook material under section 7."
 
 [[allow]]
 doc = "docs/data-model.md"
 heading = "9.1 Marks (built)"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "marks moved into the grouped Reading and Notebook section."
 
 [[allow]]
-doc = "docs/data-model.md"
-heading = "9.2 The notebook (schema, API and product UI built)"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
-
-[[allow]]
-doc = "docs/data-model.md"
-heading = "9.3 Notebook appearance (ADR-0026; migration 000000000013)"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+doc = "docs/schema.md"
+heading = "3. DDL"
+why = "revamp schema page removes the extra DDL wrapper heading; generated section 3 headings remain."
 
 [[allow]]
 doc = "docs/schema.md"
 heading = "3.1 Identity"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline generator groups Accounts first."
 
 [[allow]]
 doc = "docs/schema.md"
 heading = "3.3 Sources and the pool"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline generator groups Sources and ingest."
 
 [[allow]]
 doc = "docs/schema.md"
 heading = "3.5 Instance-level"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean baseline folds instance tables into Station/platform groups."
 
 [[allow]]
 doc = "docs/schema.md"
 heading = "3.6 Reading and writing"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean baseline groups Reading tables under section 3.6."
 
 [[allow]]
 doc = "docs/schema.md"
 heading = "3.7 Ungrouped tables"
-why = """the clean 38-table baseline rewrite replaced legacy grouping headings; the new sections carry the live tables and invariants."""
+why = "clean 38-table baseline assigns every table to a context group; ungrouped section dropped."

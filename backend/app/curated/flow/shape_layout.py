@@ -10,7 +10,7 @@ rule or repeat.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.block_language import RegionHeight
@@ -21,6 +21,7 @@ from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
 
+from .accepted_coverage import CoverageSink, emitted_items
 from .block_parts import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
@@ -39,6 +40,7 @@ from .measure.type_column import (
 from .measure.type_ink import Backdrop, backdrop_under, readable
 from .placement_errors import FlowError
 from .plan_assemble import palette_for_look
+from .shape_result import Row, ShapeResult
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).
 CREDIT_ROOM_PX = 46
@@ -47,35 +49,6 @@ FOLIO_ROOM_PX = 26
 #: A shape's own fit is measured to the pixel; the one pixel of rounding a row takes is not
 #: an overflow (`_half_up` and the odd measure), two pixels is a shape that does not fit.
 FIT_TOLERANCE_PX = 1
-
-
-@dataclass(frozen=True)
-class Row:
-    """One solved row: the region, its box, and the room it took."""
-
-    region: StylePrimitive
-    x_px: int
-    y_px: int
-    w_px: int
-    h_px: int
-
-
-@dataclass(frozen=True)
-class ShapeResult:
-    """A shape's plan primitives, the list rows it could not place, and its reasons."""
-
-    primitives: list[Primitive] = field(default_factory=list)
-    unplaced: int = 0
-    findings: tuple[Reason, ...] = ()
-    rows: tuple[Row, ...] = ()
-    """The solved rows, so a design-time read-out (the shape sheet) prints what was placed."""
-    refused: Reason | None = None
-    """`fit.shape_refused` when the measured shape does not fit its box, and nothing prints.
-
-    A shape that does not fit is refused BEFORE it is drawn: the page falls to its route's
-    next rung that does fit, and the reason states the box, the room and what needed it.
-    A shape that printed past the page and a reason afterwards would be a page that lies.
-    """
 
 
 def box_of(frame: Frame, kind: str | None) -> tuple[int, int, int, int]:
@@ -231,6 +204,7 @@ def render_shape(
     left, top, width, height = box_of(scene.frame, root.box)
     box = (left, top, width, height)
     primitives: list[Primitive] = []
+    coverage = CoverageSink()
     if root.tone is not None:
         # A shape that states a tone stands on its own field: the whole frame, behind
         # every row, carrying the show's chord and the one bleed mark (it is a page
@@ -260,7 +234,7 @@ def render_shape(
     for row in rows:
         inner = _row_box(row, frame_id)
         for part, source, picture, focal in _region_parts(
-            scene, row.region, *inner, cuts, values_for, findings
+            scene, row.region, *inner, cuts, values_for, findings, coverage=coverage
         ):
             drawn = _compiled(scene, part, source)[0]
             if drawn.y_px + drawn.h_px > inner[1] + inner[3] + FIT_TOLERANCE_PX:
@@ -324,6 +298,7 @@ def render_shape(
             height,
             cuts,
             values_for,
+            coverage=coverage,
         ):
             drawn = _compiled(scene, part, source)[0]
             if _leaves(drawn, page_room, scene.frame.width_px):
@@ -343,12 +318,16 @@ def render_shape(
                     if reason is not None:
                         findings.append(reason)
     refused = None if overrun is None else overrun.reason()
+    accepted = tuple(coverage.accepted) if coverage.reported else emitted_items(primitives)
+    coverage_refused = coverage.refused[0] if coverage.refused else None
     return ShapeResult(
         primitives=[] if refused is not None else primitives,
         unplaced=unplaced,
         findings=(*findings, refused) if refused is not None else tuple(findings),
         rows=tuple(rows),
         refused=refused,
+        accepted=() if refused is not None else accepted,
+        coverage_refused=None if refused is not None else coverage_refused,
     )
 
 
@@ -427,13 +406,15 @@ def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitiv
         desk_id=scene.route.desk_id,
     )
     changes: dict[str, object] = {}
-    if scene.items:
-        item = scene.items[min(part.entry, len(scene.items) - 1)]
-        changes["item_id"] = item.item_id
+    bound = part.item_id
+    if bound is None and scene.items:
+        bound = scene.items[min(part.entry, len(scene.items) - 1)].item_id
+    if bound is not None:
+        changes["item_id"] = bound
         if drawn.type == "picture":
-            changes["picture_item_id"] = item.item_id
+            changes["picture_item_id"] = bound
         if drawn.group_id and "{entry}" in drawn.group_id:
-            changes["group_id"] = drawn.group_id.replace("{entry}", item.item_id)
+            changes["group_id"] = drawn.group_id.replace("{entry}", bound)
     if entry is not None:
         if drawn.picture_item_id is None and drawn.type == "picture":
             # The row's own entry owns the picture it draws, so the desk's list knows this
@@ -491,6 +472,7 @@ def _region_parts(
     cuts: Mapping[str, Cut],
     values_for: Callable[[int], Slots],
     findings: list[Reason] | None = None,
+    coverage: CoverageSink | None = None,
 ) -> list[tuple[Part, StylePrimitive, Picture | None, tuple[float, float] | None]]:
     """One row's parts, measured in its box, each with the row, its art and the crop focal."""
     results: list[tuple[Part, StylePrimitive, Picture | None, tuple[float, float] | None]] = []
@@ -543,6 +525,7 @@ def _region_parts(
             focal=focal,
             hold_w_px=hold[0] if hold else 0,
             hold_h_px=hold[1] if hold else 0,
+            coverage=coverage,
             entry_scope=lambda index, source=child.source: scoped(scene, values_for, index, source)[
                 :2
             ],

@@ -16,11 +16,13 @@ that one source (docs/plugins.md §6).
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Any
 
-from app.fetch import Resolver, system_resolver
+import httpx
+
+from app.fetch import BlockedDestinationError, Resolver, check_destination, system_resolver
 from app.plugins.sdk import FailureKind, RenderedPage
 
 logger = logging.getLogger("app.fetch.render")
@@ -28,8 +30,8 @@ logger = logging.getLogger("app.fetch.render")
 DEFAULT_TIMEOUT_MS = 120_000
 MAX_HTML_CHARS = 10 * 1024 * 1024
 
-# Test seam: a callable that replaces the StealthyFetcher for unit tests.
-Solver = Callable[[str, int], Awaitable[tuple[str, str, int]]]  # url, timeout_ms
+Check = Callable[[str], Awaitable[None]]
+Solver = Callable[[str, int, Check], Awaitable[tuple[str, str, int]]]
 
 
 class RenderError(Exception):
@@ -41,33 +43,28 @@ class RenderError(Exception):
         self.detail = detail
 
 
-async def _assert_public(url: str, resolver: Resolver) -> None:
-    """The browser fetches what the site redirects to; at minimum the entry
-    point must be http(s) on a public name, like GuardedTransport enforces."""
-    if "://" not in url:
-        raise RenderError("unreachable", "not an http(s) url")
-    scheme, rest = url.split("://", 1)
-    if scheme not in ("http", "https"):
-        raise RenderError("unreachable", f"scheme not allowed: {scheme}")
-    host = rest.split("/", 1)[0].split("@")[-1].split(":", 1)[0].strip("[]")
-    if not host:
-        raise RenderError("unreachable", "no host")
+async def _check_public(url: str, resolver: Resolver) -> None:
     try:
-        addresses = await resolver(host, 443)
-    except OSError as exc:
-        raise RenderError("unreachable", f"cannot resolve {host}") from exc
-    if not addresses or not all(_is_global(a) for a in addresses):
-        raise RenderError("unreachable", "destination not allowed")
+        await check_destination(url, resolver)
+    except BlockedDestinationError as exc:
+        raise RenderError("unreachable", str(exc)) from exc
+    except httpx.ConnectError as exc:
+        raise RenderError("unreachable", str(exc)) from exc
 
 
-def _is_global(address: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(address.split("%", 1)[0])
-    except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    return ip.is_global and not ip.is_multicast
+def _page_setup(check: Check) -> Callable[[Any], Awaitable[None]]:
+    async def setup(page: Any) -> None:
+        async def handler(route: Any) -> None:
+            try:
+                await check(route.request.url)
+            except Exception:
+                await route.abort()
+                return
+            await route.fallback()
+
+        await page.route("**/*", handler)
+
+    return setup
 
 
 class RenderService:
@@ -84,28 +81,30 @@ class RenderService:
         self._solver = solver
         self._resolver = resolver
 
+    async def _check(self, url: str) -> None:
+        await _check_public(url, self._resolver)
+
     async def render(self, url: str) -> RenderedPage:
-        await _assert_public(url, self._resolver)
+        await self._check(url)
         solver = self._solver or _scrapling_solver
         try:
-            # The outer wait_for is the strict budget; the solver gets the
-            # budget minus browser-start overhead, so it yields first.
             inner_ms = max(self._timeout_ms - 10_000, 1_000)
             html, final_url, status = await asyncio.wait_for(
-                solver(url, inner_ms), timeout=self._timeout_ms / 1000
+                solver(url, inner_ms, self._check), timeout=self._timeout_ms / 1000
             )
         except TimeoutError:
             raise RenderError("timeout", "render timed out") from None
         except RenderError:
             raise
-        except Exception as exc:  # fail small: one source, one typed failure
+        except Exception as exc:
             raise RenderError("unreachable", type(exc).__name__) from exc
+        await self._check(final_url)
         if len(html) > MAX_HTML_CHARS:
             raise RenderError("unreachable", "page over size cap")
         return RenderedPage(html=html, final_url=final_url, status=status)
 
 
-async def _scrapling_solver(url: str, timeout_ms: int) -> tuple[str, str, int]:
+async def _scrapling_solver(url: str, timeout_ms: int, check: Check) -> tuple[str, str, int]:
     """The production solver. Imported per call so the API process pays nothing
     for Scrapling unless a render preview is requested.
 
@@ -123,5 +122,6 @@ async def _scrapling_solver(url: str, timeout_ms: int) -> tuple[str, str, int]:
         disable_resources=True,
         block_ads=True,
         timeout=timeout_ms,
+        page_setup=_page_setup(check),
     )
     return page.html_content or "", str(page.url), int(page.status)

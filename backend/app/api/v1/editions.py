@@ -39,7 +39,6 @@ from app.services import curated_preview, job_replay
 from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
-from app.services.preview_wire import LEGACY_ROW_FIELDS
 
 # why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
 PREVIEW_MODES = frozenset({"today", "fullest"})
@@ -208,10 +207,7 @@ async def get_edition(
     body = await read_edition_detail(session, user_id=user.id, edition_id=edition_id)
     if body is None:
         raise NotFoundError("edition")
-    # The plan places every curated item, so its rows carry no legacy placement and no facets
-    # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
-    drop = {"items": {"__all__": LEGACY_ROW_FIELDS}}
-    return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
+    return await etag_body(request, body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
 
 @router.get("/editions/{edition_id}/cuts")

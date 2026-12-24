@@ -302,9 +302,9 @@ invalid = { args = [], expect = "refuses" }
 def _impact_fixture() -> tuple[Path, str]:
     """A checkout small enough to read: one module, one importer, one test that reaches it.
 
-    `impact` reads its topology from the checkout's own `harness/harness.toml` `[visibility]`
-    table, so a fixture has to declare one — and the trap this fixture walks around is worth
-    knowing: pointed at a checkout that declares nothing, `impact` prints
+    `impact` reads its topology from the checkout's own `pyproject.toml`
+    `[tool.tdt.visibility]` table, so a fixture has to declare one. Pointed at a checkout that
+    declares nothing, `impact` prints
     `fan-in 0 — nothing imports this; a change here cannot reach a consumer` and exits 0, which is
     tonight's wrong sentence with no way to tell "no importer" from "I read no files".
     """
@@ -312,8 +312,8 @@ def _impact_fixture() -> tuple[Path, str]:
     (root / "pkg").mkdir()
     (root / "tests").mkdir()
     (root / "harness").mkdir()
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["", "pkg", "tests"]\nscan_roots = ["pkg", "tests"]\n',
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "pkg", "tests"]\nscan_roots = ["pkg", "tests"]\n',
         encoding="utf-8",
     )
     (root / "pkg" / "core.py").write_text("VALUE = 1\n", encoding="utf-8")

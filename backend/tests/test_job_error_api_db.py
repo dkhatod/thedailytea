@@ -9,8 +9,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.job_claims import claim_batch
 from app.services.job_failures import error_json
-from app.services.jobs import claim_next, reap_stale_running
+from app.services.jobs import reap_stale_running
 from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
@@ -149,8 +150,9 @@ async def test_claim_repair_and_reaper_store_the_typed_error(
     )
     await session.commit()
 
-    await claim_next(session, user_id=user, worker="w2", now=datetime.now(UTC))
-    await reap_stale_running(session, now=datetime.now(UTC))
+    now = datetime.now(UTC)
+    await claim_batch(session, worker="w2", now=now, limit=4, per_user_limit=1)
+    await reap_stale_running(session, now=now)
     await session.commit()
 
     repaired = await session.scalar(

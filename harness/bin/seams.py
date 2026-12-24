@@ -3,7 +3,7 @@ mode -- whether the executable contract for that seam passes on this tree.
 
 Task-independent by construction: no task file, recall record, or promoted
 rule can satisfy the gate. A touched seam passes only when the command(s)
-configured for it in harness.toml `[seam_checks]` pass. A touched seam with
+configured for it in pyproject.toml `[tool.tdt.seam_checks]` pass. A touched seam with
 no configured check, or no domain mapping, fails closed.
 
 Gate mode requires an explicit `--base` commit: the diff is the merge-base
@@ -54,7 +54,7 @@ def show_guidance(paths: list[str]) -> None:
 def seam_checks_for(path: str) -> list[str]:
     """Configured executable checks for a seam hit.
 
-    The longest `[seam_checks]` key that prefixes the path wins; its value
+    The longest `[tool.tdt.seam_checks]` key that prefixes the path wins; its value
     must be a list of command strings. Empty means no check is configured.
     """
     cfg = env.CFG.get("seam_checks", {})
@@ -82,7 +82,7 @@ class SeamTouch:
     `domain` is `None` when no `[domain_paths]` prefix matches; `tier` is
     the strongest matching `doc_triggers` tier (or `None`), with every
     matching tier kept in `tiers`; `seam_warn` marks a `[seam_warn]` hit;
-    `checks` are the configured `[seam_checks]` commands for the path.
+    `checks` are the configured `[tool.tdt.seam_checks]` commands for the path.
     Unknown paths are represented, not dropped: all-empty fields.
     """
 
@@ -280,7 +280,7 @@ def cmd_check(a) -> int:
         if not commands:
             failures.append(
                 f"[error] no executable seam check configured for touched seam: "
-                f"{touch.path} [{domain}] (add [seam_checks] in harness/harness.toml)"
+                f"{touch.path} [{domain}] (add [tool.tdt.seam_checks] in pyproject.toml)"
             )
             continue
         checked_domains.add(domain)

@@ -1,4 +1,5 @@
-import type { PagePlan } from "../curated/page-plan";
+import type { ReaderPagePlan } from "../curated/page-plan";
+import type { FrameSelection } from "./frames";
 
 /**
  * The shape the edition page renders (docs/schema.md §3.4,
@@ -433,13 +434,14 @@ export interface Edition {
    * `null`/absent: the edition draws from its placements, as it always has. One field
    * decides which page source the reader draws, and it is read once.
    */
-  pagePlan?: PagePlan | null;
+  pagePlan?: ReaderPagePlan | null;
   /**
    * Where the reader fetches that plan, when the server kept it out of the payload (ADR-0089 §7).
    * The plan is 1.36 MB; a real edition names a url and the reader reads it after it mounts.
    * A fixture may still carry `pagePlan` inline, and then there is no url.
    */
   planUrl?: string | null;
+  frames?: FrameSelection;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
   /**

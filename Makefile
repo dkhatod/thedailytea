@@ -20,6 +20,9 @@ KIT_TIMEOUT ?= 300
 KIT_GUARD = MEMGUARD_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
 verify-fast: KIT_CAP := 6144
 verify-fast: KIT_TIMEOUT := 2400
+# Local smoke keeps fail-fast; verify-changed's whole-suite fallback exports 0 so every failure
+# is reported in one run (scripts/verify_changed.py::_run_stage).
+VERIFY_FAIL_FAST ?= 1
 
 # --- Setup (README.md, Setup) ---
 # setup.sh bootstraps uv if missing, then runs scripts/setup.py.
@@ -47,13 +50,27 @@ dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
-# A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
+# A build step, not a hand run: the cuts and their width tables, the reader's sheet, then the settings rows.
 # `faces-check` proves the committed files are the ones the style's rows state, offline;
 # `FACES_WRITE=1 make faces-check` rebuilds them first, then checks them.
 .PHONY: faces-check
 faces-check:
 	$(if $(FACES_WRITE),uv run python scripts/instance_curated_fonts.py && )uv run python scripts/instance_curated_fonts.py --check
 	$(if $(FACES_WRITE),uv run python scripts/export_faces.py && )uv run python scripts/export_faces.py --check
+	$(if $(FACES_WRITE),uv run python scripts/export_style_rows.py && )uv run python scripts/export_style_rows.py --check
+
+.PHONY: compose-ext
+compose-ext:
+	uv run python scripts/compose_ext.py $(if $(ARGS),$(ARGS),list)
+
+# --- Source plugin front door: list, new from the checked recipe, check offline (scripts/ext.py) ---
+# One route for a human and an agent: `make ext` lists, `make ext ARGS="new source <id> --dir <dir>"`
+# renders scripts/ext_recipe/source atomically, `make ext ARGS="check [<folder>]"` checks one plugin
+# or the whole repo (docs/extension-seams.md). Run scripts/ext.py directly for exit 0/1/2; make maps
+# any failure to 2. The shared example and drift tests live under scripts/tests/test_ext.py.
+.PHONY: ext
+ext:
+	uv run python scripts/ext.py $(if $(ARGS),$(ARGS),list)
 
 # --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
@@ -397,7 +414,7 @@ verify-static-changed:
 .PHONY: verify-changed
 verify-changed:
 	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
-	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
@@ -414,7 +431,7 @@ verify-fast:
 	  --advisory "faces-check=$(MK) --no-print-directory faces-check" \
 	  --stage "static=$(MK) --no-print-directory verify-static" \
 	  --stage "imports=uv run lint-imports" \
-	  --stage "suite=$(KIT_GUARD) uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "suite=$(KIT_GUARD) uv run python tools/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) $(if $(filter 0,$(VERIFY_FAIL_FAST)),,-x) -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
 	  --stage "frontend=cd frontend && npm run check"
 
 # The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
@@ -561,9 +578,8 @@ reel-loop:
 	uv run python scripts/edition_reel/loop.py $(ARGS)
 
 # --- One showcase page, poured from a definition and shot by the real reader (scripts/showcase_png.py; docs/drawing-vocabulary.md) ---
-# `ARGS="--showcase atelier"` names a definition under
-# harness-local/agent-workflow/evidence/foundation/showcases/. Frames, port and output directory are
-# its own flags (`--frames a4,phone`, `--port 0`, `--out`).
+# `ARGS="--showcase atelier"` names a local showcase definition. Frames, port and output
+# directory are its own flags (`--frames a4,phone`, `--port 0`, `--out`).
 showcase-png:
 	uv run python scripts/showcase_png.py $(ARGS)
 
@@ -603,7 +619,7 @@ verify-commit:
 # `$(CURDIR)` wrote a worktree's runs into a lake nobody reads.
 .PHONY: test-visible
 test-visible:
-	uv run python harness/bin/observe run test-visible -- \
+	uv run python tools/observe run test-visible -- \
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
@@ -809,10 +825,10 @@ impact-base:
 REPORT ?= slow
 .PHONY: visibility-ingest visibility-report
 visibility-ingest:
-	uv run python harness/bin/observe ingest
+	uv run python tools/observe ingest
 
 visibility-report:
-	uv run python harness/bin/observe report $(REPORT)
+	uv run python tools/observe report $(REPORT)
 
 # MTTC: the harness's own number — a test file's first red to the run that attributed it
 # (docs/testing-visibility.md §1). The tool has four states and four codes; make returns 2 for
@@ -820,7 +836,7 @@ visibility-report:
 MTTC_LEGEND ?= 0 = measured report; 3 = UNKNOWN, insufficient history; 2 = measured nothing; 1 = broken lake
 .PHONY: mttc
 mttc:
-	@uv run python harness/bin/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
+	@uv run python tools/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
 
 # Fault-injection drills: prove stated fallbacks under injected faults
 # (absent corpus, absent models, shrunk ceiling parameter, drifted DB) — env-level
@@ -953,13 +969,14 @@ walls-refresh:
 # parity trio, `check_sizes --changed`, the static delta, `check_comments.py` whole tree (the
 # unmarked-comment pins; 2 s, and the only place CI ran no whole-tree pin gate), the pins
 # re-derived and `tip-audit --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
-# exit 2 NOT MEASURED when BASE is not a sha. This is the single local pre-PR/pre-push gate too:
-# bare, it resolves the branch's own base through `scripts/static_changed.py --print-base`
+# exit 2 NOT MEASURED when BASE is not a sha. `verify.yml`'s backend job runs it; the lane's
+# local pre-push route is `make prepush`. Bare, it resolves the branch base through
+# `scripts/static_changed.py --print-base`
 # (claim sha, else upstream merge-base; `BASE=<sha>` overrides), so a stacked PR diffs its own
 # PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
-# pull requests and the last landed floor for pushes. `LANE=<lane>` (or
+# pull requests and the bounded push before sha (or a landed floor at/after it) for pushes. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
-# touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
+# touching code needs a landable review verdict in the local review ledger
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
 # GNU Make 3.81 exports a command-line override into the recipe environment as well as
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
@@ -977,6 +994,18 @@ walls-refresh:
 # every corpus-referencing test file
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
+# --- The local prepush gate (scripts/prepush.py) ---
+# `make prepush [BASE=<sha>] [ARGS=--dry-run]` is the one local pre-push route: `git diff --check`,
+# the static docs-example layer and the CI floor with read-only pins (`scripts/rederive.py
+# --check`, never rewriting the tree) with one line per stage. It labels CI work not reproduced
+# locally; `--dry-run` audits nightly/verify triggers and prints the plan, CI jobs and aggregator
+# note. Exit 0 green, 1 red, 2 NOT MEASURED, and red outranks NOT MEASURED; `scripts/prepush.py`
+# owns the contract. Bounded: skips corpus-quality and never runs land-suite or verify-full. CI
+# remains the gate; this is its local preflight.
+.PHONY: prepush
+prepush:
+	uv run python scripts/prepush.py $(CALLER_BASE_ARG) $(ARGS)
+
 .PHONY: land-check land-suite land-corpus
 land-check:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
@@ -1177,7 +1206,7 @@ worktrees:
 # names no field · 2 NOT MEASURED the model could not be imported or read.
 .PHONY: config
 config:
-	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
+	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),) $(if $(PROFILE),--profile $(PROFILE),)
 
 # --- The door: `make help` is six static lines pointing at the four agent verbs and the routers ---
 # A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`
@@ -1198,7 +1227,7 @@ help:
 	@echo "The task map: docs/README.md"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
-# The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
+# The instrument maintenance bar says an instrument is maintained when it is
 # invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and
 # on 14 Dec it was a person: a blind reviewer spent 75 minutes finding a `capacity-report` that
 # printed `—` in every cpu_s column of a real receipts file and exited 0. This runs one malformed
@@ -1307,16 +1336,11 @@ measure:
 	uv run python scripts/measure.py "$(TERM)" $(ARGS)
 
 # --- Search truth: is a search's silence an answer, or a blind spot? ---------------------------
-# On 15 Dec a blind lane searched for a phrase, got nothing, and spent five minutes re-running with
-# different flags: an empty result and a broken search print the same nothing. Two facts made that
-# undecidable — `.gitignore:12` hides `harness-local/` (so a root search cannot see the standard or
-# the briefs, and said so nowhere), and an `rg` exit code of 1 (searched, absent) and 2 (never ran)
-# arrive with the same empty stdout. This page proves both halves on a phrase known to be in a known
-# file and a phrase known not to exist, then prints the paths a search does *not* look at. It also
-# fails when the `.ignore` whitelist widens back onto corpus/cache/review (the whitelist used to
-# re-include all of `harness-local/`: 5709 files, 3.4 GB per root search) and when the `.ignore` is
-# missing from a worktree (prose invisible: 442 files, 373 of them briefs). Exit 0 every half held ·
-# 1 a half is blind, named on the page · 2 nothing could be measured — never green.
+# An empty result and a broken search print the same nothing. This page proves both halves on a
+# phrase known to be in a known file and one known not to exist, then prints the paths a search
+# does *not* look at. It fails when a default search walks per-developer local material or hides
+# product docs. Exit 0 every half held · 1 a half is blind, named on the page · 2 nothing could be
+# measured — never green.
 .PHONY: search-selftest
 search-selftest:
 	$(KIT_GUARD) uv run python scripts/check_search_truth.py $(ARGS); rc=$$?; echo "search-selftest: exit $$rc — 0 every half held · 1 a half is blind · 2 not measured" >&2; exit $$rc
@@ -1327,7 +1351,7 @@ search-selftest:
 # re-derived after it had landed, "25/26 guards bit" over two unmeasurable gates, a dedupe key
 # that collapses six runs. The premise index above answers the tree; this answers ONE brief's own
 # `| premise | command |` rows, before the lane reads four files, and refuses rather than warns.
-# The lane's second command: `make brief-check BRIEF=harness-local/agent-workflow/briefs/x.md`.
+# The lane's second command: `make brief-check BRIEF=<path>`.
 # Exit 0 every verifiable row OK · 1 a row ABSENT/DRIFTED (named, with its exit code) · 2 nothing
 # was verifiable (no table, or a table of prose). BRIEF= empty sweeps the active set and counts.
 BRIEF ?=
@@ -1651,16 +1675,6 @@ ops:
 	@$(or $(wildcard .venv/bin/python),uv run python) scripts/ops.py $(ARGS); rc=$$?; echo "ops: exit $$rc — $(OPS_LEGEND)" >&2; exit $$rc
 
 
-
-# --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
-# `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
-# no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
-# when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
-# markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
-# read-first doc at or above 4 096 B, 2 when it measured nothing.
-.PHONY: briefs-lint
-briefs-lint:
-	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py
 
 # --- Review stacks: one PR, three questions (scripts/pr_stack.py) ---
 # Hundreds of commits in one diff is a submission, not a review. scripts/stack_rules.json says which

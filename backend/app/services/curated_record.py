@@ -17,8 +17,8 @@ if TYPE_CHECKING:  # the composed result names this module's inputs, so it canno
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.contracts.style import Style
 from app.curated.editor import GROUP_ORDER, RUNDOWN_GROUPS
+from app.curated.flow.printed import printed_order
 
 
 def stored_plans(plans: CuratedPlans) -> dict[str, dict[str, object]]:
@@ -46,22 +46,6 @@ def composer_plan(
             frame_id: {**summary, "left_out": refused} for frame_id, summary in plans.critic.items()
         },
         "left_out": [dict(entry) for entry in left_out],
-    }
-
-
-def frozen_style(style: Style) -> dict[str, object]:
-    """What `editions.frozen_layout` holds for a curated edition: the style it was cut on.
-
-    The field keeps its legacy name; its content is the curated style and the frames that
-    drew it, never a placed layout.
-    """
-    return {
-        "engine": _terms().CURATED,
-        "style": {"name": style.name, "version": style.version},
-        "frames": [
-            {"frame_id": frame.frame_id, "width_px": frame.width_px, "height_px": frame.height_px}
-            for frame in style.frames
-        ],
     }
 
 
@@ -134,13 +118,8 @@ def _sections(facts: Mapping[str, ItemFacts]) -> dict[str, str]:
 
 
 def _printed_items(plan: PagePlan) -> list[str]:
-    """The items a page plan prints, in document order, once each."""
-    printed: dict[str, None] = {}
-    for page in plan.pages:
-        for primitive in page.primitives:
-            if primitive.item_id is not None:
-                printed.setdefault(primitive.item_id, None)
-    return list(printed)
+    """The items the lead frame accepts as placements, in reading order, once each."""
+    return list(printed_order(plan.pages))
 
 
 def _stored_reason(reason: Any) -> dict[str, object]:

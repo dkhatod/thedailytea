@@ -35,13 +35,9 @@ __all__ = [
 ]
 
 
-_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM papers WHERE id = :p"
-_PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
-
-
 @dataclass(frozen=True)
 class Profile:
-    """The profile row as the composer needs it, locked."""
+    """The profile row as the composer needs it."""
 
     id: uuid.UUID
     user_id: uuid.UUID
@@ -53,29 +49,14 @@ class EditionReadRepo:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def lock_profile(self, profile_id: uuid.UUID) -> Profile:
-        """The profile row, locked (`FOR UPDATE`): serialises composes of one
-        paper, so edition numbers stay sequential and never reused."""
-        return await self._profile(profile_id, for_update=True)
-
-    async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
-        statement = _PROFILE_SQL_LOCKED if for_update else _PROFILE_SQL
-        row = await self._session.execute(text(statement), {"p": profile_id})
-        record = row.mappings().first()
-        if record is None:
-            raise KeyError(f"profile not found: {profile_id}")
-        return Profile(
-            id=record["id"],
-            user_id=record["user_id"],
-            name=record["name"],
-            schedule=record["schedule"],
-        )
-
-    async def next_edition_number(self, profile_id: uuid.UUID) -> int:
+    async def next_edition_number(self, profile_id: uuid.UUID, *, user_id: uuid.UUID) -> int:
         """The next sequential edition number (rule E: never reused)."""
         number = await self._session.scalar(
-            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE paper_id = :p"),
-            {"p": profile_id},
+            text(
+                "SELECT COALESCE(MAX(number), 0) + 1 FROM editions"
+                " WHERE paper_id = :p AND user_id = :u"
+            ),
+            {"p": profile_id, "u": user_id},
         )
         return int(number)
 
@@ -127,7 +108,7 @@ class EditionReadRepo:
 
         An item whose body the paper cannot prove is whole is not in the pool
         either, for the same reason: `app.core.paywall` owns that rule,
-        and this read is the one place it is applied (docs/adr/0070).
+        and this read is the one place it is applied (docs/composition-engine-decisions.md).
         """
         if not source_ids:
             return PoolRead([], [], {})
@@ -140,7 +121,7 @@ class EditionReadRepo:
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
                 " JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p"
-                " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
+                " WHERE i.user_id = :u AND ps.user_id = :u AND ps.source_id = ANY(:ids)"
                 " ORDER BY i.id, v.revision DESC"
             ),
             {"p": profile_id, "u": user_id, "ids": source_ids},

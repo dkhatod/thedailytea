@@ -5,7 +5,7 @@ the real fetch-layer guard. Only the network is faked: see `tests.feeds`.
 Fixtures (`api`, `users`, `web`, `plugins`) are in `conftest.py`.
 
 Marked `slow`: composite foreign keys, the total config-hash index and
-`ON CONFLICT` are Postgres behaviour (docs/testing-and-deployment.md §1).
+`ON CONFLICT` are Postgres behaviour (docs/development-databases.md#test-database).
 """
 
 from __future__ import annotations

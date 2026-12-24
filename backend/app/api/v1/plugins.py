@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
+from app.services.extension_catalog import ExtensionPackage, extension_catalog
 from app.services.plugins import plugin_detail
 
 router = APIRouter(prefix="/v1", tags=["plugins"], dependencies=[Depends(require_same_origin)])
@@ -45,3 +46,12 @@ async def get_plugins(
 ) -> list[PluginOut]:
     """Every loaded plugin. An empty list is a startup state, not an error."""
     return [PluginOut(**row) for row in await plugin_detail(session)]
+
+
+@router.get("/extensions", response_model=list[ExtensionPackage])
+async def get_extensions(
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[ExtensionPackage]:
+    """One catalog of extension packages and their capabilities, scoped to this user."""
+    return await extension_catalog(session, user_id=user.id)
