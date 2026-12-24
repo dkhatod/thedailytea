@@ -133,8 +133,8 @@ def signal(root: Path | None = None) -> int:
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _SECRET = re.compile(
-    r"(?i)\b(?:bearer|token|password|passwd|secret|api[_-]?key|authorization|credential)\b"
-    r"(?:\s*[:=]\s*|\s+)\S+"
+    r"(?i)\b(?:authorization|bearer|basic|token|password|passwd|secret|api[_-]?key|credential)"
+    r"\b(?:\s*[:=]\s*|\s+)(?:(?:bearer|basic|digest|negotiate)\s+)?\S+"
 )
 _LONG = re.compile(
     r"\b(?:[0-9a-fA-F]{24,}|sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_.-]{16,})\b"
@@ -182,10 +182,20 @@ def verdict_line(out: str, pattern: str) -> str:
     return redact(clean(text))
 
 
+_SAFE_HEAD = re.compile(
+    r"^(?:Traceback \(most recent call last\):|File\b|"
+    r"[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Warning|Exit|Interrupt)\b)"
+)
+
+
 def _mask_message(text: str) -> str:
-    """Keep a line's diagnostic head; arbitrary text after its first message colon is dropped."""
-    head, separator, _rest = text.partition(": ")
-    return f"{head}: [redacted]" if separator else text
+    """Keep an allowlisted diagnostic head; every other message line becomes [redacted]."""
+    if text.startswith("Traceback (most recent call last):"):
+        return "Traceback (most recent call last):"
+    match = _SAFE_HEAD.match(text)
+    if match:
+        return f"{match.group(0).rstrip(':')}: [redacted]"
+    return "[redacted]"
 
 
 def last_line(out: str, limit: int = 120) -> str:

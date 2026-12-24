@@ -29,6 +29,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_signal  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
 VERDICT = r"{name}: \d+ verdict"
@@ -621,3 +622,39 @@ def test_two_failed_walls_log_their_own_rows_and_digests(tmp_path, monkeypatch, 
         assert f"{name} failure sha256:{digest}" in out, out
     assert "WRONG REASON flaky-guard" in out, out
     assert "FAILED scripts/tests/test_wall.py::test_one" in out, out
+
+
+def test_authorization_bearer_and_colon_less_lines_are_redacted() -> None:
+    """A short Bearer token, colon-less prose and unquoted traceback paths never reach the log."""
+    raw = (
+        "Authorization: Bearer shortbearer99\n"
+        "The quick brown fox jumps over the lazy dog\n"
+        "File /tmp/private/item.txt, line 3, in <module>\n"
+    )
+    report = "\n".join(tip_signal.failure_report("sabotage", raw))
+    assert "shortbearer99" not in report, report
+    assert "quick brown fox" not in report, report
+    assert "/tmp/private/item.txt" not in report, report
+    assert "shortbearer99" not in tip_signal.last_line("Authorization: Bearer shortbearer99")
+    assert "quick brown fox" not in tip_signal.last_line(raw)
+    assert "shortbearer99" not in tip_signal.verdict_line(raw, r"^Authorization: ")
+    assert "/tmp/private/item.txt" not in tip_signal.last_line(raw)
+
+
+def test_a_crashing_wall_log_redacts_bearer_and_colon_less_prose(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """The real refresh crash path keeps the digest but no Bearer token or colon-less item prose."""
+    root = _stale(_repo(tmp_path, monkeypatch))
+    raw = "Authorization: Bearer shortbearer99\nThe quick brown fox jumps over the lazy dog\n"
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (_sabotage_wall(("wall_dep.py",), _speaker(root, "sabotage", raw, code=3)),),
+    )
+    assert tip_stamps.refresh(root) == 2
+    captured = capsys.readouterr()
+    log = captured.out + captured.err
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    assert f"sha256:{digest}" in log, log
+    assert "shortbearer99" not in log and "quick brown fox" not in log, log
