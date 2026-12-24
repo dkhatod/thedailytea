@@ -68,18 +68,6 @@ export function readDeviceLayout(raw: string | null): DeviceLayout {
 	return deviceLayout(readView(raw));
 }
 
-/** The old unscoped key is offered for explicit import, never silently adopted. */
-export function legacyAppearance(raw: string | null): AccountAppearance | null {
-	try {
-		const value: unknown = JSON.parse(raw ?? 'null');
-		if (!isRecord(value)) return null;
-		const appearance = accountAppearance(readView(raw));
-		return Object.entries(appearance).some(([key, valid]) => value[key] === valid) ? appearance : null;
-	} catch {
-		return null;
-	}
-}
-
 export function toPayload(view: AccountAppearance): Record<string, unknown> {
 	const { sourceMode, ...appearance } = accountAppearance(view);
 	return { ...appearance, source_mode: sourceMode };

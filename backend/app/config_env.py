@@ -35,13 +35,17 @@ class EnvNamespaceConfig(BaseModel):
     @classmethod
     def tdt_env_names(cls) -> frozenset[str]:
         """Every `TDT_` name this model accepts: its fields plus declared aliases."""
-        known = {f"TDT_{name.upper()}" for name in cls.model_fields}
-        for field in cls.model_fields.values():
-            alias = field.validation_alias
-            for choice in getattr(alias, "choices", ()) or ():
-                name = str(choice).upper()
-                if name.startswith("TDT_"):
-                    known.add(name)
+        known: set[str] = set()
+        for name, field in cls.model_fields.items():
+            choices = [
+                str(choice).upper()
+                for choice in (getattr(field.validation_alias, "choices", ()) or ())
+                if str(choice).upper().startswith("TDT_")
+            ]
+            if choices:
+                known.update(choices)
+            else:
+                known.add(f"TDT_{name.upper()}")
         return frozenset(known)
 
     def _env_file_paths(self) -> list[Path]:

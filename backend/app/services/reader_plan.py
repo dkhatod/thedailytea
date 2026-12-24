@@ -12,7 +12,7 @@ the one owner of that projection, the per-page split and the canonical bytes:
 - `slice_plan(projected, n)` returns one page's slice (metadata + that page's
   reading-order refs), so the first sheet travels alone (~1-2 kB gzip).
 - `wire_artifacts(stored)` builds the canonical JSON, its gzip-9 bytes and a strong
-  ETag per slice. `edition_writer` stores them at publish (`edition_plan_wire`);
+  ETag per slice. `edition_publish` stores them at publish (`edition_plan_wire`);
   the API answers a cached read from the stored bytes and never compresses per
   request.
 

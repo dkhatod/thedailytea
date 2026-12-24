@@ -10,7 +10,7 @@ Relevant code: `backend/app/services/` · `backend/app/worker.py` · `backend/ap
 
 ## Call/data flow
 - `backend/app/worker.py` -> `scheduler.schedule_due` enqueues `ingest` and `compose`; missed slots collapse to one catchup; `jobs.py` executes them.
-- Compose: pool read -> engine -> `edition_writer.py` stores rows through repositories. `docs/user-flows.md` owns the sequence; `docs/auth-and-api.md` owns auth.
+- Compose: pool read -> engine -> `edition_publish.py` stores rows through repositories. `docs/user-flows.md` owns the sequence; `docs/auth-and-api.md` owns auth.
 
 ## Tests and commands
 - `uv run lint-imports`
