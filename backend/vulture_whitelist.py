@@ -389,3 +389,16 @@ prune_last_version_as_whole_item = None
 _ = prune_last_version_as_whole_item
 smart_clean = None
 _ = smart_clean
+
+get_job = None
+_ = get_job  # why: FastAPI route handler · jobs
+list_failed_paper_jobs = None
+_ = list_failed_paper_jobs  # why: FastAPI route handler · jobs
+cancel_job = None
+_ = cancel_job  # why: FastAPI route handler · jobs
+
+# why: pydantic model serializer and typed Job.error wire fields · vulture
+_omit_absent_reason = None
+_ = _omit_absent_reason  # why: pydantic model serializer · vulture
+retryable = None
+_ = retryable  # why: JobError typed/model field serialized by API · vulture

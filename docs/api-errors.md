@@ -29,7 +29,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 - Every problem response carries `Cache-Control: private, no-store` and `X-Request-ID`.
 - `X-Request-ID` accepts 1–64 characters from `[A-Za-z0-9._-]`; any other or missing value is replaced by a generated 32-hex id. The header and body `request_id` always match, including unhandled 500s and structured logs.
 - 401 responses carry `WWW-Authenticate: Cookie realm="thedailytea"`.
-- 429 and 503 responses carry `Retry-After` when a wait is known; 405 preserves `Allow`.
+- 429, 503 and 409 `job_in_flight` responses carry `Retry-After` when a wait is known; 405 preserves `Allow`.
 
 ## Status mappings
 
@@ -41,7 +41,8 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Framework 413 / 415 | 413 `payload_too_large` / 415 `unsupported_media_type`; synthetic handler-test coverage only, no route emits 415 today |
 | Unexpected exception | 500 `internal_error` with no exception detail |
 | Extension capability unknown or mismatched contract, or shape/permission outside its kind | 422 `unsupported_capability` / `invalid_capability`; [Extensions](extensions.md) owns the rules |
+| Job conflicts | 409 `job_not_cancellable` (terminal job or committed publication), `idempotency_key_mismatch` (same key, different request) or `job_in_flight` (active job for the same key; carries `Retry-After`) |
 | Owned frozen edition manifest, artifact or renderer failure | 503 `edition_manifest_invalid`, `edition_artifact_unavailable` or `edition_renderer_unavailable`; foreign or absent edition stays 404 `not_found` |
 | `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 
-Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; job-conflict 409 codes and `Retry-After` for in-flight job requests belong to the future replay slice and are not implemented yet. No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.
+Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; the job-conflict 409 codes above are registered kernel codes. No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.
