@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -45,18 +46,18 @@ REQUESTS = (
 )
 
 
-def _app() -> object:
+def _app() -> FastAPI:
     return create_app(Settings(database_url=DEAD_URL, secrets_key="k" * 32))
 
 
 def test_the_retired_paths_are_not_in_openapi_and_live_neighbours_remain() -> None:
-    paths = set(_app().openapi()["paths"])  # type: ignore[attr-defined]
+    paths = set(_app().openapi()["paths"])
     assert set(RETIRED_PATHS).isdisjoint(paths)
     assert set(LIVE_PATHS) <= paths
 
 
 def test_the_retired_urls_answer_404_or_405_never_an_auth_or_validation_door() -> None:
-    with TestClient(_app()) as client:  # type: ignore[arg-type]
+    with TestClient(_app()) as client:
         for method, path in REQUESTS:
             response = client.request(method, path.format(profile=uuid.uuid4()), json={})
             assert response.status_code in (404, 405), (
