@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1313,
-  "inline": 1721,
-  "total": 3034
+  "shared": 1319,
+  "inline": 1729,
+  "total": 3048
  },
  "concepts": [
   {
@@ -1604,7 +1604,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 244,
+   "consumers": 248,
    "lines": 207
   },
   {
@@ -1644,7 +1644,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 133,
+   "consumers": 138,
    "lines": 235
   },
   {
@@ -1794,7 +1794,7 @@
    "symbol": "Feature",
    "area": "backend/curated",
    "purpose": "An item the edition gives room to, with at least one reason.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 39
   },
   {
@@ -1818,6 +1818,16 @@
    "lines": 119
   },
   {
+   "name": "Picture",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "Picture",
+   "area": "backend/curated",
+   "purpose": "A picture's identity and the one fact record measured from its own pixels.",
+   "consumers": 29,
+   "lines": 174
+  },
+  {
    "name": "height_of",
    "kind": "function",
    "path": "backend/app/curated/flow/measure/block_layout.py",
@@ -1826,16 +1836,6 @@
    "purpose": "A block's height: the deepest bottom any of its parts reaches.",
    "consumers": 29,
    "lines": 3
-  },
-  {
-   "name": "Picture",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "Picture",
-   "area": "backend/curated",
-   "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 28,
-   "lines": 174
   },
   {
    "name": "compose",
@@ -2028,6 +2028,16 @@
    "lines": 15
   },
   {
+   "name": "Preset",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Preset",
+   "area": "backend/curated",
+   "purpose": "The named values of the four reader choices this edition was cut for.",
+   "consumers": 16,
+   "lines": 7
+  },
+  {
    "name": "lead_picture",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -2046,16 +2056,6 @@
    "purpose": "A rectangle in the paper's pixels: the one convention every geometry caller uses.",
    "consumers": 15,
    "lines": 31
-  },
-  {
-   "name": "Preset",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Preset",
-   "area": "backend/curated",
-   "purpose": "The named values of the four reader choices this edition was cut for.",
-   "consumers": 15,
-   "lines": 7
   },
   {
    "name": "passes_predicate",
@@ -2388,6 +2388,16 @@
    "lines": 2
   },
   {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 9,
+   "lines": 7
+  },
+  {
    "name": "has_still",
    "kind": "function",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2426,6 +2436,16 @@
    "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
    "consumers": 9,
    "lines": 5
+  },
+  {
+   "name": "BodyBlock",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "BodyBlock",
+   "area": "backend/curated",
+   "purpose": "One block of a source's body, in the source's order.",
+   "consumers": 8,
+   "lines": 88
   },
   {
    "name": "DeskRecord",
@@ -2508,12 +2528,12 @@
    "lines": 39
   },
   {
-   "name": "fixture_facts",
+   "name": "fixture_editions",
    "kind": "function",
    "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_facts",
+   "symbol": "fixture_editions",
    "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "purpose": "The mockup's editorial plans, prepared for a new composition.",
    "consumers": 8,
    "lines": 7
   },
@@ -2586,6 +2606,16 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "Pairing",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Pairing",
+   "area": "backend/curated",
+   "purpose": "Items printed as one line beside the feature they belong to (design §12.7).",
+   "consumers": 7,
+   "lines": 10
   },
   {
    "name": "PictureCropRules",
@@ -2666,16 +2696,6 @@
    "purpose": "The cut a role names in this scope, falling back to the house hand.",
    "consumers": 7,
    "lines": 10
-  },
-  {
-   "name": "fixture_editions",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_editions",
-   "area": "backend/curated",
-   "purpose": "The mockup's editorial plans, prepared for a new composition.",
-   "consumers": 7,
-   "lines": 7
   },
   {
    "name": "floor_quarter",
@@ -2808,16 +2828,6 @@
    "lines": 101
   },
   {
-   "name": "BodyBlock",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "BodyBlock",
-   "area": "backend/curated",
-   "purpose": "One block of a source's body, in the source's order.",
-   "consumers": 6,
-   "lines": 88
-  },
-  {
    "name": "EditError",
    "kind": "class",
    "path": "backend/app/curated/editor/types.py",
@@ -2866,16 +2876,6 @@
    "purpose": "One printed form: the blocks, the words and the cost it uses.",
    "consumers": 6,
    "lines": 48
-  },
-  {
-   "name": "Pairing",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Pairing",
-   "area": "backend/curated",
-   "purpose": "Items printed as one line beside the feature they belong to (design §12.7).",
-   "consumers": 6,
-   "lines": 10
   },
   {
    "name": "PrintedIds",
@@ -3976,6 +3976,16 @@
    "purpose": "The back page and its continuation; a day that owes nothing prints nothing.",
    "consumers": 4,
    "lines": 154
+  },
+  {
+   "name": "names_by_host",
+   "kind": "function",
+   "path": "backend/app/curated/facts/source_names.py",
+   "symbol": "names_by_host",
+   "area": "backend/curated",
+   "purpose": "One stated name per address on this day, from any item that states one.",
+   "consumers": 4,
+   "lines": 20
   },
   {
    "name": "offered",
@@ -5208,16 +5218,6 @@
    "lines": 12
   },
   {
-   "name": "names_by_host",
-   "kind": "function",
-   "path": "backend/app/curated/facts/source_names.py",
-   "symbol": "names_by_host",
-   "area": "backend/curated",
-   "purpose": "One stated name per address on this day, from any item that states one.",
-   "consumers": 3,
-   "lines": 20
-  },
-  {
    "name": "need_px",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -5368,6 +5368,16 @@
    "lines": 28
   },
   {
+   "name": "printed_source_name",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "printed_source_name",
+   "area": "backend/curated",
+   "purpose": "The source name a printed line states, from facts alone (ADR-0088 a10 §8, ADR-0095).",
+   "consumers": 3,
+   "lines": 12
+  },
+  {
    "name": "provable",
    "kind": "function",
    "path": "backend/app/curated/contracts/renditions.py",
@@ -5476,6 +5486,16 @@
    "purpose": "The size a type row states for this frame: the page sets the words at the designer's row.",
    "consumers": 3,
    "lines": 11
+  },
+  {
+   "name": "source_picture_posts",
+   "kind": "function",
+   "path": "backend/app/curated/facts/dividers.py",
+   "symbol": "source_picture_posts",
+   "area": "backend/curated",
+   "purpose": "The furniture counts: source id to picture key to distinct posts that carry it.",
+   "consumers": 3,
+   "lines": 35
   },
   {
    "name": "stated_at",
@@ -6056,6 +6076,16 @@
    "purpose": "One story: its members, the principal among them, and why the others joined.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "TableRow",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "TableRow",
+   "area": "backend/curated",
+   "purpose": "One grid row of a table block: its cells, and whether it is a band.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "TextLine",
@@ -7948,16 +7978,6 @@
    "lines": 18
   },
   {
-   "name": "printed_source_name",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "printed_source_name",
-   "area": "backend/curated",
-   "purpose": "The source name a printed line states, from facts alone (ADR-0088 a10 §8, ADR-0095).",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "proof_sheet",
    "kind": "function",
    "path": "backend/app/curated/flow/proof_sheet.py",
@@ -8346,16 +8366,6 @@
    "purpose": "The picture at the smallest rendition whose own pixels hold the printed box (D148, D160).",
    "consumers": 2,
    "lines": 39
-  },
-  {
-   "name": "source_picture_posts",
-   "kind": "function",
-   "path": "backend/app/curated/facts/dividers.py",
-   "symbol": "source_picture_posts",
-   "area": "backend/curated",
-   "purpose": "The furniture counts: source id to picture key to distinct posts that carry it.",
-   "consumers": 2,
-   "lines": 35
   },
   {
    "name": "spans_columns",
@@ -9888,6 +9898,16 @@
    "lines": 3
   },
   {
+   "name": "verify_inclusions",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_inclusions",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 8
+  },
+  {
    "name": "wire_artifacts",
    "kind": "function",
    "path": "backend/app/services/reader_plan.py",
@@ -10028,6 +10048,16 @@
    "lines": 78
   },
   {
+   "name": "open_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_artifacts.py",
+   "symbol": "open_edition",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 40
+  },
+  {
    "name": "root_from_env",
    "kind": "function",
    "path": "backend/app/services/derived_pictures.py",
@@ -10066,16 +10096,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 2
-  },
-  {
-   "name": "verify_inclusions",
-   "kind": "function",
-   "path": "backend/app/services/artifact_verify.py",
-   "symbol": "verify_inclusions",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 8
   },
   {
    "name": "CuratedFailure",
@@ -10126,6 +10146,16 @@
    "purpose": "A directory of derived plates, keyed by source and transform, with no database.",
    "consumers": 3,
    "lines": 42
+  },
+  {
+   "name": "TwinProvenance",
+   "kind": "class",
+   "path": "backend/app/services/accessible_twin.py",
+   "symbol": "TwinProvenance",
+   "area": "backend/services",
+   "purpose": "Stable edition metadata printed in the colophon and the package document.",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "_state_cutout",
@@ -10246,16 +10276,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 13
-  },
-  {
-   "name": "open_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_artifacts.py",
-   "symbol": "open_edition",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 40
   },
   {
    "name": "owed_addresses",
@@ -10438,6 +10458,16 @@
    "lines": 28
   },
   {
+   "name": "EditionArtifactUnavailable",
+   "kind": "class",
+   "path": "backend/app/services/edition_artifacts.py",
+   "symbol": "EditionArtifactUnavailable",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
+  },
+  {
    "name": "HostContext",
    "kind": "class",
    "path": "backend/app/services/ingest_context.py",
@@ -10566,6 +10596,16 @@
    "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
    "consumers": 2,
    "lines": 29
+  },
+  {
+   "name": "TwinExportError",
+   "kind": "class",
+   "path": "backend/app/services/accessible_twin.py",
+   "symbol": "TwinExportError",
+   "area": "backend/services",
+   "purpose": "The plan or facts cannot be exported honestly as one linear twin.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "UnsupportedCapabilityError",
@@ -10856,6 +10896,26 @@
    "purpose": "The item kinds a plugin emits, as tags a section can route by.",
    "consumers": 2,
    "lines": 14
+  },
+  {
+   "name": "linear_edition_epub",
+   "kind": "function",
+   "path": "backend/app/services/accessible_twin_epub.py",
+   "symbol": "linear_edition_epub",
+   "area": "backend/services",
+   "purpose": "One edition as a minimal deterministic EPUB 3 container, without stored state.",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
+   "name": "linear_item_order",
+   "kind": "function",
+   "path": "backend/app/services/accessible_twin.py",
+   "symbol": "linear_item_order",
+   "area": "backend/services",
+   "purpose": "Every item id the plan accounts for, in the order the twin prints them.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "list_paper_sources",
