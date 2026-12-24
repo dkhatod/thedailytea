@@ -2,6 +2,8 @@
 
 A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus `app.plugins.feedparse`. Plugins stay behind the SDK boundary, never import each other or app internals.
 
+The user-facing **Extensions** catalog and package/capability model are in [extensions](extensions.md). Source plugins currently appear there as source capabilities derived from their loaded manifest; the manifest itself does not declare capability packages yet.
+
 ## Manifest
 
 ```toml
