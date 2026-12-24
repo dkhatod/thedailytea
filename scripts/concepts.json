@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1294,
-  "inline": 1689,
-  "total": 2983
+  "shared": 1295,
+  "inline": 1702,
+  "total": 2997
  },
  "concepts": [
   {
@@ -12526,6 +12526,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "Observation",
+   "kind": "class",
+   "path": "tools/test_visibility/reconcile.py",
+   "symbol": "Observation",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 15
   },
   {
    "name": "PAIR_LINES",
