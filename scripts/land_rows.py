@@ -32,11 +32,13 @@ import tests_reds  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling s
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
-    CORPUS_RECEIPT,
     corpus_present,
 )
+from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_RECEIPT,
+    EVIDENCE,
+)
 
-EVIDENCE = ".cache/land/precheck_obligations.json"
 EVIDENCE_WRITER = "scripts/land_precheck.py"
 PRECHECK_PREFIX = "land-precheck:"
 

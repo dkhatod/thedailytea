@@ -28,12 +28,14 @@ from land_rows import junit_failed, red_nodeids  # noqa: E402  # pyrefly: ignore
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
     CORPUS_QUALITY_FILES,
-    CORPUS_RECEIPT,
     SuiteConfigError,
     corpus_argv,
     corpus_coverage_gaps,
     corpus_present,
     suite_workers,
+)
+from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_RECEIPT,
 )
 
 NOT_MEASURED = 2
