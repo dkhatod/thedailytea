@@ -526,7 +526,7 @@ def _lines(
             line_px=printed.line_px,
             tone=printed.tone,
             item_id=facts.item_id,
-            group_id=f"body:{index}",
+            group_id=facts.body[index].source_group(index),
             glyphs=printed.glyphs,
         )
         for number, line in enumerate(printed.lines)
@@ -615,7 +615,7 @@ def _divider_item(
     return box_of(
         parts,
         item_id=facts.item_id,
-        group_id=f"body:{index}",
+        group_id=facts.body[index].source_group(index),
         block_index=index,
     )
 
@@ -650,11 +650,11 @@ def _block_item(
         item=facts,
         keep_with=rule.keep_with,
         item_id=facts.item_id,
-        group_id=group or f"body:{index}",
+        group_id=group or block.source_group(index),
         block_index=index,
         block_kind=block.kind,
         type_scale=type_scale,
-        part_group=group or f"body:{index}",
+        part_group=group or block.source_group(index),
         credit_group=f"quote-by:{index}" if block.kind == "quote" else None,
     )
 

@@ -89,6 +89,29 @@ describe('resolvePrintedPassage', () => {
 		}
 	});
 
+	it('maps a chrome-heavy stored block 29 to its printed body:29, not an earlier stored block', () => {
+		const chromeHeavy = Array.from({ length: 30 }, (_, index) =>
+			index === 29
+				? { kind: 'paragraph', text: 'The lighthouse keeper logged the tide at dawn.' }
+				: { kind: 'paragraph', text: `Page furniture ${index}.` }
+		);
+		const plan = {
+			pages: [
+				page(1, [
+					text('story', 'body:0', ['Page furniture 0.']),
+					text('story', 'body:29', ['The lighthouse keeper logged the', 'tide at dawn.'])
+				])
+			]
+		};
+		const result = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 29, startOffset: 4, endOffset: 14 }), chromeHeavy);
+		expect(result.status).toBe('exact');
+		if (result.status !== 'exact') return;
+		expect(result.pageN).toBe(1);
+		expect(result.fragments).toEqual([{ pageN: 1, primitiveIndex: 1, lineIndex: 0, start: 4, end: 14 }]);
+		expect(highlightLineRuns('The lighthouse keeper logged the', result.fragments.filter((f) => f.primitiveIndex === 1 && f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('lighthouse');
+		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 21, startOffset: 0, endOffset: 4 }), chromeHeavy)).toEqual({ status: 'unavailable', reason: 'not-in-frame' });
+	});
+
 	it('refuses a corrected version, an omitted frame, unverifiable whitespace and out-of-range offsets', () => {
 		const plan = { pages: [page(1, [text('story', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board', 'met again.'])])] };
 		expect(resolvePrintedPassage(plan, editionItems, target({ versionId: 'v-new' }), sourceBody)).toEqual({ status: 'unavailable', reason: 'version-not-in-edition' });
