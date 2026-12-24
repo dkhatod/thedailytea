@@ -1765,7 +1765,7 @@
   "scripts/claim_kit.py": 577,
   "scripts/comment_git.py": 117,
   "scripts/compose_ext.py": 346,
-  "scripts/compose_ext_core.py": 515,
+  "scripts/compose_ext_core.py": 510,
   "scripts/compose_ext_preview.py": 472,
   "scripts/compose_ext_scaffold.py": 298,
   "scripts/concept_families.py": 91,

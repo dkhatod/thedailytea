@@ -582,7 +582,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 515,
+      "lines": 510,
       "callers": {
         "make": [],
         "scripts": [
