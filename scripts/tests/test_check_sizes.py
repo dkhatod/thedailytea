@@ -87,6 +87,7 @@ def test_changed_is_green_when_the_lane_files_fit(
     write(repo, "backend/tests/other_lane.py", CEILING + 5)
     commit(repo, "someone else's red")
     write(repo, "backend/tests/mine.py", CEILING)
+    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/mine.py": CEILING}), encoding="utf-8")
 
     assert check_sizes.main(["--changed"]) == 0
     out = capsys.readouterr().out
@@ -162,6 +163,10 @@ def test_recorded_over_ceiling_file_is_named_debt_not_a_failure(
     (repo / "scripts" / "size_budgets.json").write_text(
         json.dumps({"backend/tests/debt.py": CEILING + 40}), encoding="utf-8"
     )
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/debt.py": "existing named debt; split when next changed"}),
+        encoding="utf-8",
+    )
 
     assert check_sizes.main([]) == 0
     out = capsys.readouterr().out
@@ -185,6 +190,10 @@ def test_base_treats_debt_that_predates_the_change_as_standing(
     (repo / "scripts" / "size_budgets.json").write_text(
         json.dumps({"backend/tests/big.py": CEILING}), encoding="utf-8"
     )
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/big.py": "existing named debt; split when next changed"}),
+        encoding="utf-8",
+    )
     out, _err = capsys.readouterr()
     assert check_sizes.main(["--base", "HEAD"]) == 0
     out, _err = capsys.readouterr()
@@ -201,6 +210,10 @@ def test_base_fails_when_a_file_grows_past_its_size_at_base(
     commit(repo, "base: already over its budget")
     (repo / "scripts" / "size_budgets.json").write_text(
         json.dumps({"backend/tests/big.py": CEILING}), encoding="utf-8"
+    )
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/big.py": "existing named debt; split when next changed"}),
+        encoding="utf-8",
     )
     write(repo, "backend/tests/big.py", CEILING + 51)
     assert check_sizes.main(["--base", "HEAD"]) == 1
@@ -237,6 +250,14 @@ def test_a_clean_lane_on_a_dirty_branch_prints_your_line_then_the_branch_line(
     commit(repo, "a neighbour's file, over budget")
     write(repo, "backend/tests/mine.py", 60)
     commit(repo, "mine, under budget")
+    (repo / "scripts" / "size_budgets.json").write_text(
+        json.dumps({"backend/tests/theirs.py": CEILING, "backend/tests/mine.py": 60}),
+        encoding="utf-8",
+    )
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/theirs.py": "existing named debt"}),
+        encoding="utf-8",
+    )
 
     assert check_sizes.main(["--changed", "HEAD~2", "--base", "HEAD~1"]) == 0
     out = capsys.readouterr().out
@@ -258,6 +279,14 @@ def test_a_red_of_your_own_still_reds_and_your_line_names_it(
     commit(repo, "a neighbour's file, over budget")
     write(repo, "backend/tests/mine.py", 60)
     commit(repo, "mine, under budget")
+    (repo / "scripts" / "size_budgets.json").write_text(
+        json.dumps({"backend/tests/theirs.py": CEILING, "backend/tests/mine.py": CEILING}),
+        encoding="utf-8",
+    )
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/theirs.py": "existing named debt"}),
+        encoding="utf-8",
+    )
     write(repo, "backend/tests/mine.py", CEILING + 1)  # grown past the budget it sat at
 
     assert check_sizes.main(["--changed", "HEAD~2", "--base", "HEAD~1"]) == 1
@@ -275,6 +304,9 @@ def test_your_own_debt_unchanged_is_named_and_does_not_red(
     repo = make_repo(tmp_path, monkeypatch)
     (repo / "scripts" / "size_budgets.json").write_text(
         json.dumps({"backend/tests/debt.py": 700}), encoding="utf-8"
+    )
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/debt.py": "existing named debt"}), encoding="utf-8"
     )
     write(repo, "backend/tests/debt.py", CEILING + 5)
     write(repo, "backend/tests/theirs.py", CEILING + 5)
@@ -303,6 +335,7 @@ def test_a_claimed_base_splits_without_a_base_flag(
         "ledger_base",
         lambda: ("HEAD~1", 'recorded when lane "split" claimed these paths, just now'),
     )
+    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/mine.py": 60}), encoding="utf-8")
     write(repo, "backend/tests/mine.py", CEILING + 1)
 
     assert check_sizes.main(["--changed", "HEAD~2"]) == 1
@@ -330,6 +363,39 @@ def test_it_says_it_cannot_split_instead_of_guessing(
     assert "changed file(s) of yours" not in out, out
 
 
+def test_an_unrecorded_ge_50_file_fails_the_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path, monkeypatch)
+    write(repo, "backend/tests/fresh.py", 60)
+    assert check_sizes.main([]) == 1
+    out = capsys.readouterr().out
+    assert "backend/tests/fresh.py: 60 lines, no recorded budget row" in out
+    check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/fresh.py": 60}), encoding="utf-8")
+    assert check_sizes.main([]) == 0
+
+
+def test_an_unreasoned_budget_raise_against_the_base_fails_the_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path, monkeypatch)
+    rel = "backend/tests/mine.py"
+    write(repo, rel, 60)
+    check_sizes.BUDGETS.write_text(json.dumps({rel: 60}), encoding="utf-8")
+    commit(repo, "base: recorded 60")
+    write(repo, rel, 70)
+    check_sizes.BUDGETS.write_text(json.dumps({rel: 70}), encoding="utf-8")
+    with pytest.raises(SystemExit) as exit_info:
+        check_sizes.main(["--changed", "HEAD", "--base", "HEAD"])
+    assert exit_info.value.code != 0
+    err = capsys.readouterr().err
+    assert rel in err and "no written reason" in err
+    (repo / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({rel: "measured row grew ten; within ceiling"}), encoding="utf-8"
+    )
+    assert check_sizes.main(["--changed", "HEAD", "--base", "HEAD"]) == 0
+
+
 def test_files_under_fifty_lines_are_exempt_and_say_so_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -353,11 +419,11 @@ def test_files_under_fifty_lines_are_exempt_and_say_so_once(
     assert check_sizes.main([]) == 1
     assert "budget 50" in capsys.readouterr().out
 
-    # A number recorded while the file was tiny is stale, not a ceiling.
     write(repo, "backend/tests/stale.py", 60)
     check_sizes.BUDGETS.write_text(json.dumps({"backend/tests/stale.py": 20}), encoding="utf-8")
-    assert check_sizes.main([]) == 0
-    assert "over budget, 0 over ceiling" in capsys.readouterr().out
+    assert check_sizes.main([]) == 1
+    out = capsys.readouterr().out
+    assert "backend/tests/stale.py: 60 lines, no recorded budget row" in out
 
 
 def test_scripts_is_a_scope_so_a_giant_script_is_measured(

@@ -322,7 +322,7 @@
     "check_sizes": {
       "role": "gate",
       "owner": "sizes",
-      "lines": 423,
+      "lines": 421,
       "callers": {
         "make": [
           "check-sizes",
@@ -350,12 +350,14 @@
           "scripts/tests/test_check_sizes_write_tree.py",
           "scripts/tests/test_size_debt_reasons.py",
           "scripts/tests/test_size_near_budget.py",
+          "scripts/tests/test_size_pins.py",
           "scripts/tests/test_verdict_end_to_end.py"
         ],
         "docs": [
           "AGENTS.md",
           "docs/ARCHITECTURE.md",
           "docs/agent-context/README.md",
+          "docs/tooling.md",
           "harness/report/report.md",
           "scripts/CONTEXT.md"
         ],
@@ -373,11 +375,12 @@
     "check_sizes_base": {
       "role": "library",
       "owner": "sizes",
-      "lines": 94,
+      "lines": 161,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/check_sizes.py"
+          "scripts/check_sizes.py",
+          "scripts/size_pins.py"
         ],
         "tests": [],
         "docs": [],
@@ -389,7 +392,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/check_sizes.py"
+        "via": "import from scripts/size_pins.py"
       }
     },
     "check_sizes_delta": {
@@ -420,10 +423,11 @@
     "check_sizes_guard": {
       "role": "library",
       "owner": "sizes",
-      "lines": 88,
+      "lines": 167,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/check_sizes.py",
           "scripts/check_sizes_write.py",
           "scripts/size_pins.py"
         ],
@@ -467,7 +471,7 @@
     "check_sizes_write": {
       "role": "library",
       "owner": "sizes",
-      "lines": 70,
+      "lines": 74,
       "callers": {
         "make": [],
         "scripts": [
@@ -911,7 +915,7 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 675,
+      "lines": 676,
       "callers": {
         "make": [],
         "scripts": [
@@ -3966,7 +3970,7 @@
     "size_pins": {
       "role": "library",
       "owner": "sizes",
-      "lines": 260,
+      "lines": 367,
       "callers": {
         "make": [],
         "scripts": [],
@@ -3976,7 +3980,12 @@
           "scripts/tests/test_size_pins.py",
           "scripts/tests/test_size_pins_conflict.py"
         ],
-        "docs": [],
+        "docs": [
+          "AGENTS.md",
+          "CONTRIBUTING.md",
+          "docs/tooling.md",
+          "scripts/CONTEXT.md"
+        ],
         "ci": []
       },
       "selftest": [],
