@@ -1,7 +1,7 @@
 """A curated paper's preview: the plan its run decided, its rows, and each desk's fill.
 
 One endpoint, one engine (ADR-0088 am.09; ADR-0089 §1). A curated paper has no layout to
-draft — the style and the day decide the paper — so its preview runs the same
+draft - the style and the day decide the paper - so its preview runs the same
 `CuratedComposeService.run` a compose runs and answers with what that run decided. Nothing
 is written: the run is reads-only.
 """
@@ -11,7 +11,6 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from time import perf_counter
-from typing import Any, cast
 
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,10 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.curated.contracts.style import Style
-from app.schemas.editions import EditionPreviewResponse, QuietSection, SectionFill
 from app.services.clock import resolve_now
 from app.services.compose import ComposeService
 from app.services.paper_desks import followed_style
+from app.services.preview_response import build_preview_response
 from app.services.preview_wire import desks_filled, entries
 
 
@@ -79,31 +78,18 @@ async def preview(
     frame_id = next(iter(plans), "")
     plan = plans.get(frame_id)
     fill, quiet = desks_filled(style, composed, plan) if plan is not None else ([], [])
-    body = EditionPreviewResponse(
-        id="",
-        profile_id=str(profile_id),
-        number=0,
-        local_date=composed.local_date,
-        composed_at=composed.composed_at,
-        status="preview",
-        frozen_layout=cast("dict[str, Any]", composed.frozen_layout),
-        frozen_sources=cast("dict[str, Any]", composed.frozen_sources),
-        cut_window_count=composed.window_cuts,
-        cut_seen_count=composed.seen_cuts,
-        items=await entries(session, user.id, composed),
-        quiet_sections=cast("list[QuietSection]", quiet),
-        notes=[],
-        page_count=composed.page_count,
-        geometry=cast("dict[str, Any]", composed.geometry),
-        type_spec=cast("dict[str, Any]", composed.type_spec),
-        composer_version=composed.composer_version,
-        plan_index_rows=None,
-        ms=ms,
+    rows = await entries(session, user.id, composed)
+    body = build_preview_response(
+        style=style,
+        composed=composed,
+        profile_id=profile_id,
         mode=mode,
-        fill=cast("list[SectionFill]", fill),
-        page_ceiling=composed.page_count,
-        ceiling_cuts=composed.ceiling_cuts,
-        page_plans={frame_id: plan} if plan is not None else None,
+        ms=ms,
+        frame_id=frame_id,
+        plan=plan,
+        fill=fill,
+        quiet=quiet,
+        rows=rows,
     )
     return JSONResponse(
         body.model_dump(mode="json"),

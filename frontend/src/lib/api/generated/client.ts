@@ -798,6 +798,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/why": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Why
+         * @description Project stored reasons and frozen metadata into reader words; write nothing.
+         */
+        get: operations["get_edition_why_v1_editions__edition_id__why_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/editions": {
         parameters: {
             query?: never;
@@ -2078,6 +2098,7 @@ export interface components {
             page_plans?: {
                 [key: string]: unknown;
             } | null;
+            why: components["schemas"]["WhyLedger"];
         };
         /** EditionProvenanceResponse */
         EditionProvenanceResponse: {
@@ -2136,6 +2157,36 @@ export interface components {
             };
             /** Failures */
             failures: components["schemas"]["VerifyFailureOut"][];
+        };
+        /**
+         * EditionWhyResponse
+         * @description One frozen edition's read-only decision ledger.
+         */
+        EditionWhyResponse: {
+            style: components["schemas"]["WhyStyle"];
+            rules: components["schemas"]["WhyRules"];
+            /** Items */
+            items?: components["schemas"]["WhyItem"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+            /** Edition Id */
+            edition_id: string;
+            /** Profile Id */
+            profile_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
         };
         /** ExtensionCapability */
         ExtensionCapability: {
@@ -3713,6 +3764,176 @@ export interface components {
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
+        };
+        /**
+         * WhyControl
+         * @description One control the stored reasons name, and whether a reader or a style author owns it.
+         */
+        WhyControl: {
+            /** Control */
+            control: string;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "reader" | "author";
+            /** Codes */
+            codes?: string[];
+        };
+        /**
+         * WhyFact
+         * @description One named fact about a source, with the party that stated it and whether Tea verified it.
+         */
+        WhyFact: {
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "reader" | "publisher" | "tea";
+            /** Field */
+            field: string;
+            /** Value */
+            value: unknown;
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * WhyGap
+         * @description One stated limit of the ledger entry, as a closed code and its params.
+         */
+        WhyGap: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "edition" | "style" | "source" | "item" | "reason";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * WhyItem
+         * @description One printed story's stored reasons, source facts and gaps.
+         */
+        WhyItem: {
+            /** Item Id */
+            item_id: string | null;
+            /** Item Version Id */
+            item_version_id: string | null;
+            /** Section Key */
+            section_key: string;
+            /** Position */
+            position: number;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string | null;
+            source?: components["schemas"]["WhySource"] | null;
+            /** Reasons */
+            reasons?: components["schemas"]["WhyReason"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyLedger
+         * @description The decision ledger built from stored reasons and frozen metadata.
+         */
+        WhyLedger: {
+            style: components["schemas"]["WhyStyle"];
+            rules: components["schemas"]["WhyRules"];
+            /** Items */
+            items?: components["schemas"]["WhyItem"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyOption
+         * @description One choice the installed style offers the reader.
+         */
+        WhyOption: {
+            /** Option Id */
+            option_id: string;
+            /** Default */
+            default: unknown;
+            /** Values */
+            values?: unknown[];
+            /** Sentence */
+            sentence: string;
+        };
+        /**
+         * WhyReason
+         * @description One stored `{kind, code, params}` reason in the paper's words, or its typed gap.
+         */
+        WhyReason: {
+            /** Kind */
+            kind?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Sentence */
+            sentence?: string | null;
+            /** Control */
+            control?: string | null;
+            /**
+             * Control Owner
+             * @default unstated
+             * @enum {string}
+             */
+            control_owner: "reader" | "author" | "unstated";
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyRules
+         * @description The concise read-only rules explanation: controls that fired and options on offer.
+         */
+        WhyRules: {
+            /** Controls */
+            controls?: components["schemas"]["WhyControl"][];
+            /** Options */
+            options?: components["schemas"]["WhyOption"][];
+        };
+        /**
+         * WhySource
+         * @description The source a story printed from, as the frozen snapshot recorded it.
+         */
+        WhySource: {
+            /** Alias */
+            alias?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Facts */
+            facts?: components["schemas"]["WhyFact"][];
+        };
+        /**
+         * WhyStyle
+         * @description Which style words resolved, and what the frozen metadata says about that match.
+         */
+        WhyStyle: {
+            /** Engine */
+            engine?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Pack */
+            pack?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Words Basis
+             * @default unstated
+             * @enum {string}
+             */
+            words_basis: "frozen_style" | "other_style_words" | "unstated";
         };
         /** ProblemFieldError */
         ProblemFieldError: {
@@ -6407,6 +6628,56 @@ export interface operations {
                 content: {
                     "application/gzip": string;
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_why_v1_editions__edition_id__why_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionWhyResponse"];
                 };
             };
             /** @description Validation Error */

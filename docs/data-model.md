@@ -123,7 +123,10 @@ no network.
   `plan_schema_version`, `renderer_version`, `artifact_manifest`,
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
-  page plans hold layout.
+  page plans hold layout. `source_snapshot` records per alias the stable
+  `source_id`, reader `name`, publisher `stated_name` when stated, freshness,
+  state/reason and owed counts; the [decision ledger](decision-ledger.md) reads
+  that frozen snapshot rather than today's source rows.
 - `edition_items`: printed membership only: one row per printed version per
   edition (`UNIQUE(edition_id, item_version_id)`), `rundown_group`, `position`
   and structured `reasons`. Display/placement columns are dropped; placements,
