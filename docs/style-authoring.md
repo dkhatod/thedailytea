@@ -31,8 +31,9 @@ A net-new desk or style variation can live as a data-first pack under
 `make compose-ext ARGS="new desk <id> --dir <packs-dir>"`, edit the pack's rows, then
 `make compose-ext ARGS="check <id>"` and `preview <id>`. Packs merge through this loader,
 carry a frozen identity and a preview fixture, and never hand-mirror rows; see
-[composition packs](composition-packs.md). The installed example is
-`backend/app/curated/packs/essays`.
+[composition packs](composition-packs.md). The installed packs are
+`backend/app/curated/packs/essays` (articles from ten minutes on a briefing desk) and
+`backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk).
 
 ## Worked extensions
 

@@ -1,10 +1,10 @@
 """Edition routes (docs/auth-and-api.md §4; TASK-DK0003).
 
 - `POST /v1/profiles/{id}/editions` enqueues a compose: 202 with a `job_id`,
-  200 with the same id while one is already active (idempotent).
-- `GET /v1/jobs/{job_id}` — `{status, error}` for the caller's own jobs.
+  200 with the same id while one is already active, and replays the stored
+  safe response for a 24h `Idempotency-Key`.
 - Edition reads are immutable: long-lived `private` cache + ETag.
-- Repo scoping: another user's profile, edition or job is 404, never 403.
+- Job routes live in `app.api.v1.jobs`; repo scoping is 404, never 403.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ import base64
 import json
 import uuid
 from datetime import datetime
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -25,11 +24,11 @@ from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.edition_plan import router as edition_plan_router
 from app.api.v1.edition_why import router as edition_why_router
+from app.api.v1.jobs import jobs_router
 from app.api.v1.pictures import router as pictures_router
 from app.api.v1.preview_request import PREVIEW_MODES, PreviewModeError, PreviewSectionError
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
-from app.core.job_keys import dedupe_key
 from app.http_caching import etag_body
 from app.schemas.edition_summary import EditionListResponse, EditionSummary
 from app.schemas.editions import (
@@ -38,18 +37,10 @@ from app.schemas.editions import (
     EditionDetailResponse,
     EditionPreviewResponse,
 )
-from app.schemas.jobs import (
-    FailedPaperJobResponse,
-    FailedPaperJobsResponse,
-    JobStatusResponse,
-)
-from app.services import curated_preview
+from app.services import curated_preview, job_replay
 from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
-from app.services.job_failures import recent_failed_paper_jobs
-from app.services.job_lifecycle import active_state_literals
-from app.services.jobs import COMPOSE, enqueue_compose, read_job_status
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
 
@@ -59,6 +50,7 @@ router.include_router(pictures_router)
 router.include_router(edition_lookup_router)
 router.include_router(edition_plan_router)
 router.include_router(edition_why_router)
+router.include_router(jobs_router)
 
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"
@@ -107,22 +99,15 @@ async def post_editions(
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
     await _own_profile_id(session, user.id, profile_id)
-    key = dedupe_key(COMPOSE, user.id, profile_id, "manual")
-    existing = await session.scalar(
-        text(
-            "SELECT id FROM jobs"  # noqa: S608
-            f" WHERE user_id = :u AND dedupe_key = :k AND state IN ({active_state_literals()})"
-        ),
-        {"u": user.id, "k": key},
-    )
-    if existing is not None:
-        # Idempotent: a compose for this paper is already in flight.
-        return JSONResponse({"job_id": int(existing)}, status_code=200)
-    job_id = await enqueue_compose(
-        session, user_id=user.id, profile_id=profile_id, slot="manual", now=now
+    outcome = await job_replay.submit_compose(
+        session,
+        user_id=user.id,
+        profile_id=profile_id,
+        idempotency_key=request.headers.get("Idempotency-Key"),
+        now=now,
     )
     await session.commit()
-    return JSONResponse({"job_id": job_id}, status_code=202)
+    return JSONResponse(outcome.body, status_code=outcome.status_code)
 
 
 @router.post(
@@ -168,40 +153,6 @@ async def post_edition_preview(
         section=section,
         now=now,
     )
-
-
-@router.get("/jobs/failures")
-async def list_failed_paper_jobs(
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-    limit: int = Query(default=20, ge=1, le=100),
-    profile_id: uuid.UUID | None = None,
-    unresolved: bool = False,
-    error_code: Literal["edition_page_limit"] | None = None,
-) -> FailedPaperJobsResponse:
-    if profile_id is not None:
-        await _own_profile_id(session, user.id, profile_id)
-    jobs = await recent_failed_paper_jobs(
-        session,
-        user_id=user.id,
-        limit=limit,
-        profile_id=profile_id,
-        unresolved=unresolved,
-        error_code=error_code,
-    )
-    return FailedPaperJobsResponse(items=[FailedPaperJobResponse(**job) for job in jobs])
-
-
-@router.get("/jobs/{job_id}")
-async def get_job(
-    job_id: int,
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JobStatusResponse:
-    job = await read_job_status(session, job_id=job_id, user_id=user.id)
-    if job is None:
-        raise NotFoundError("job")
-    return JobStatusResponse(status=job.state, error=job.error, reason=job.reason)
 
 
 @router.get("/profiles/{profile_id}/editions", response_model=EditionListResponse)

@@ -61,8 +61,13 @@ async def test_a_failed_job_reports_its_structured_reason(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["status"] == "failed"
-    assert body["error"] == "curated-failed"
-    assert body["reason"] == reason
+    assert body["error"] == {
+        "code": "curated-failed",
+        "category": "validation",
+        "retryable": False,
+        "reason": reason,
+    }
+    assert "reason" not in body
 
 
 async def test_a_job_that_states_no_reason_reports_none(
@@ -86,5 +91,9 @@ async def test_a_job_that_states_no_reason_reports_none(
     )
     await session.commit()
     body = (await client.get(f"/v1/jobs/{job_id}")).json()
-    assert body["error"] == "compose_failed"
-    assert body["reason"] is None
+    assert body["error"] == {
+        "code": "compose_failed",
+        "category": "internal",
+        "retryable": False,
+    }
+    assert "reason" not in body
