@@ -356,17 +356,6 @@ class SourceRepository(BaseRepository):
         )
         return rowcount(result) == 1
 
-    async def ever_linked(self, profile_id: uuid.UUID) -> bool:
-        """Whether the paper has ever had a source, a removed one included."""
-        row = await self._session.execute(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM paper_sources"
-                " WHERE paper_id = :paper_id AND user_id = :user_id)"
-            ),
-            {"paper_id": profile_id, "user_id": self.user_id},
-        )
-        return bool(row.scalar_one())
-
     async def paper_of(self, source_id: uuid.UUID) -> uuid.UUID:
         """A paper this live source is linked to (the one an on-demand fetch is queued for)."""
         row = await self._session.execute(
