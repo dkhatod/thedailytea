@@ -18,7 +18,7 @@ Each reader names the one owner it reads, and what that owner cannot say:
   say nothing about intent, and a detached tree has no branch to be ahead.
 - **trust** — `harness/scorecard/sources/studies.json`, captured from `STUDIES.md`. It cannot say
   more than the clause each study's `today` cell opens with.
-- **interviews** — `harness-local/agent-workflow/records/worklogs/interviews.jsonl`. It cannot
+- **interviews** — `harness-local/evidence/worklogs/interviews.jsonl`. It cannot
   corroborate itself: an interview is a report, not a proof.
 - **lane attribution** — the receipt's `lane` field. It does not exist yet (#170), so no split is
   printed at all.
@@ -63,6 +63,7 @@ from scripts.report_facts import (  # noqa: E402 - after ROOT  # pyrefly: ignore
 )
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
 
 Ran = proc.Ran
 #: How one git question is answered. A test passes its own, so no fixture needs a repository.
@@ -72,11 +73,9 @@ PAGE_DIR = Path("harness") / "scorecard"
 SOURCES = PAGE_DIR / "sources"
 STUDIES = SOURCES / "studies.json"
 RECEIPTS_NAME = "receipts.jsonl"
-WORKFLOW = Path("harness-local/agent-workflow")
-#: The standard is tracked, so it is not under `WORKFLOW` any more (owner ruling 14 Dec):
-#: `harness-local/agent-workflow/` holds evidence and lane artefacts, never the standard's pages.
+LOCAL = Path("harness-local") / "evidence"
 STANDARD = Path("docs/harness")
-INTERVIEWS = WORKFLOW / "records/worklogs/interviews.jsonl"
+INTERVIEWS = LOCAL / "worklogs/interviews.jsonl"
 
 #: Below this, a percentile is not reported: it would be the maximum (or the median of two)
 #: wearing a percentile's clothes, and a reader cannot tell that from a real p95.
@@ -151,12 +150,14 @@ def _cell(
 
 # --- 1. guarded runs, and the cost in the owner's unit --------------------------------------
 def display(path: Path, root: Path | None = None) -> str:
-    """A path a reader can find: tree-relative, else home-relative as `~/…`, else absolute."""
-    if root is not None:
+    """A reader-findable path: tree, shared checkout, home-relative, else absolute."""
+    for base in (root, shared_checkout(root if root is not None else ROOT)):
+        if base is None:
+            continue
         try:
-            return str(path.relative_to(root))
+            return str(path.relative_to(base))
         except ValueError:
-            pass
+            continue
     try:
         rel = path.relative_to(Path.home())
     except ValueError:
@@ -529,7 +530,7 @@ def trust(root: Path) -> tuple[Row, ...]:
 
 
 def _study_cell(study: dict[str, Any]) -> Cell:
-    source = str(study.get("path") or WORKFLOW / "STUDIES.md")
+    source = str(study.get("path") or STANDARD / "STUDIES.md")
     status = str(study.get("status", ""))
     if not status or status.lower() == "unstarted":
         return Cell(

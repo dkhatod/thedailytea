@@ -143,15 +143,23 @@ def test_the_output_is_one_line_per_row_for_a_ten_row_table(tmp_path, capsys):
     assert len(lines) == 11 and len(lines) <= 20, f"{len(lines)} lines for 10 rows: {lines}"
 
 
+def test_active_briefs_live_under_the_product_neutral_local_root(tmp_path):
+    folder = tmp_path / "harness-local" / "briefs"
+    folder.mkdir(parents=True)
+    brief = folder / "example.md"
+    brief.write_text("example\n", encoding="utf-8")
+    assert brief_check._briefs(tmp_path) == [brief]
+
+
 def test_a_real_brief_checks_green():
-    brief = ROOT / "harness-local/agent-workflow/briefs/parameter-debt.md"
+    brief = ROOT / "harness-local/briefs/parameter-debt.md"
     if not brief.exists():
         pytest.skip("harness-local/ is not versioned: no real brief to check")
     assert brief_check.report(brief, ROOT)[0] == 0
 
 
 def test_a_broken_copy_of_a_real_brief_reds_and_names_the_row(tmp_path, capsys):
-    real = ROOT / "harness-local/agent-workflow/briefs/errors-view.md"
+    real = ROOT / "harness-local/briefs/errors-view.md"
     if not real.exists():
         pytest.skip("harness-local/ is not versioned: no real brief to break")
     broken = tmp_path / "errors-view.md"
@@ -174,7 +182,7 @@ def test_a_broken_copy_of_a_real_brief_reds_and_names_the_row(tmp_path, capsys):
 
 def test_a_target_green_says_it_proved_a_name_and_never_a_printed_number():
     """The 2026-12-15 dangerous green: `errors-view.md` row 13 read OK over a drifted premise."""
-    brief = ROOT / "harness-local/agent-workflow/briefs/errors-view.md"
+    brief = ROOT / "harness-local/briefs/errors-view.md"
     if not brief.exists():
         pytest.skip("harness-local/ is not versioned: no real brief to check")
     outcome = brief_check.report(brief, ROOT)

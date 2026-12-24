@@ -29,7 +29,7 @@ removes anyway.
 **What it cannot see.** A detached worktree has no branch and is always kept, never pruned; an
 unmerged branch is kept whether or not its worktree is dirty; remote branches are never touched;
 a missing worktree directory is named and left for `git worktree prune`; review verdict files are
-read from the freshest `harness-local/agent-workflow/reviews` among the worktrees (or
+read from the freshest `harness-local/review/verdicts` among the worktrees (or
 `--reviews DIR`), and a malformed
 JSON row there is silently skipped; ignored content inside the allowed shared copies is removed
 with the worktree, so held material belongs in a protected root or tracked paths; and a worktree
@@ -240,11 +240,11 @@ def load_review_lanes(reviews_dir: Path | None) -> frozenset[str]:
 
 def default_reviews_dir(main_path: str) -> Path:
     """The clone-shared verdict folder under the main worktree."""
-    return Path(main_path) / "harness-local" / "agent-workflow" / "reviews"
+    return Path(main_path) / "harness-local" / "review" / "verdicts"
 
 
 def resolve_reviews_dir(worktrees: Sequence[Worktree], repo: Path, main_path: str) -> Path:
-    """Pick the freshest `harness-local/agent-workflow/reviews` among the worktrees.
+    """Pick the freshest `harness-local/review/verdicts` among the worktrees.
 
     `git coworktree add` copies the private tree into each worktree, so the main checkout's copy
     can be days behind the clone a reviewer actually wrote in (measured 16 Dec: main's copy had
@@ -255,7 +255,7 @@ def resolve_reviews_dir(worktrees: Sequence[Worktree], repo: Path, main_path: st
     candidates: list[Path] = []
     seen: set[str] = set()
     for base in ordered:
-        folder = Path(base) / "harness-local" / "agent-workflow" / "reviews"
+        folder = Path(base) / "harness-local" / "review" / "verdicts"
         key = str(folder)
         if key not in seen and folder.is_dir():
             seen.add(key)

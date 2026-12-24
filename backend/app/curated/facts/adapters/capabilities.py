@@ -1,7 +1,7 @@
 """What a source can state, told to the engine as data instead of a name.
 
-The engine must not learn a source's name (`harness-local/agent-workflow/EXTENSIBILITY-GAPS.md`,
-G6, G7, G10): a rule that reads `plugin_id == "youtube"` or `platform == "anilist"` makes every new
+The engine must not learn a source's name (G6, G7, G10): a rule that reads
+`plugin_id == "youtube"` or `platform == "anilist"` makes every new
 source an engine change. A source's adapter declares the behaviours it has here, and the engine
 reads the declaration. A new source that states its own channel adds one line in its own module and
 no engine line at all (`tests/test_facts_capabilities_10.py` holds that promise).

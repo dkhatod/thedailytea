@@ -90,7 +90,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
 INTEGRATION = "land/final5"
-REVIEWS = "harness-local/agent-workflow/reviews"
+REVIEWS = "harness-local/review/verdicts"
 REFUSED, NOT_MEASURED = 1, 2
 Runner = Callable[..., Ran]
 

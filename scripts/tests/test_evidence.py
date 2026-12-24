@@ -23,7 +23,7 @@ def test_the_evidence_cli_prints_the_shared_checkout_scratch_from_repo_root() ->
     ran = proc.run([sys.executable, "scripts/evidence.py", "--print-root"], cwd=REPO, env=_env())
     assert ran.code == 0, ran.stderr
     root = Path(str(ran.stdout).strip())
-    assert root.parts[-3:] == ("harness-local", "agent-workflow", "scratch")
+    assert root.parts[-2:] == ("harness-local", "evidence")
 
 
 def test_the_evidence_cli_touches_a_path_under_its_override(tmp_path: Path) -> None:

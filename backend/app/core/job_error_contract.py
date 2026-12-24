@@ -6,8 +6,12 @@ import json
 from collections.abc import Mapping
 
 from app.core.errors import JOB_ERROR_CATEGORIES, JobError
+from app.platform.errors.registry import REGISTRY
+from app.platform.errors.spec import RETRYABLE
 
-RETRYABLE_CATEGORIES = frozenset({"rate_limit", "dependency", "unavailable"})
+RETRYABLE_CATEGORIES = frozenset(
+    category.value for category, retryable in RETRYABLE.items() if retryable
+)
 _CATEGORIES = frozenset(JOB_ERROR_CATEGORIES)
 _CODE_CATEGORY: dict[str, str] = {
     "compose_failed": "internal",
@@ -17,6 +21,7 @@ _CODE_CATEGORY: dict[str, str] = {
     "stale_publish": "conflict",
     "stale_running": "dependency",
     "attempts_exhausted": "dependency",
+    "deadline_exceeded": "dependency",
     "cancelled": "cancelled",
 }
 _FALLBACK_CODE = "compose_failed"
@@ -42,8 +47,13 @@ def sanitize_reason(raw: object) -> dict[str, object] | None:
 
 
 def job_error(code: str | None, *, reason: object = None) -> JobError:
-    resolved = code if isinstance(code, str) and code in _CODE_CATEGORY else _FALLBACK_CODE
-    category = _CODE_CATEGORY[resolved]
+    resolved: str | None = code if isinstance(code, str) and code else None
+    if resolved in _CODE_CATEGORY:
+        category = _CODE_CATEGORY[resolved]
+    elif resolved is not None and (spec := REGISTRY.get(resolved)) is not None:
+        category = spec.category.value
+    else:
+        resolved, category = _FALLBACK_CODE, _CODE_CATEGORY[_FALLBACK_CODE]
     if category not in _CATEGORIES:
         resolved, category = _FALLBACK_CODE, _CODE_CATEGORY[_FALLBACK_CODE]
     payload: JobError = {

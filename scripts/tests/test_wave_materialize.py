@@ -53,6 +53,8 @@ def _repo(tmp_path: Path) -> tuple[Path, Path, str]:
         "backend/app/source2.py": "VALUE = 1\n",
         "shared.py": "A = 1\nX1 = 1\nX2 = 1\nX3 = 1\nX4 = 1\nZ = 1\n",
         "scripts/view.py": '"""hand view."""\nVALUE = 1\n',
+        "harness/scripts.toml": ("header = 1\nbody1 = 1\nbody2 = 1\nbody3 = 1\nfooter = 1\n"),
+        "pyproject.toml": "header = 1\nbody1 = 1\nbody2 = 1\nbody3 = 1\nfooter = 1\n",
         "scripts/concepts.json": "{}\n",
         "docs/concepts.md": "base concepts\n",
         STYLE_ROWS: "// base rows\n",
