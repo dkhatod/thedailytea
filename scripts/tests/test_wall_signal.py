@@ -23,6 +23,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_digest  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = SCRIPTS.parent / "Makefile"
@@ -397,7 +398,12 @@ def test_a_real_wall_with_a_moved_input_reds_naming_the_wall_and_the_input(
         older = tip_audit.git("rev-parse", "--verify", "--quiet", f"{touched}^")
         diff = tip_audit.git("diff", "--name-only", older, "HEAD", "--", *paths)
         moved = [one for one in diff.splitlines() if one]
-        if older and moved:
+        if (
+            older
+            and moved
+            and tip_digest.digest(paths, tip_audit.ROOT, older)
+            != tip_digest.digest(paths, tip_audit.ROOT)
+        ):
             chosen = (wall, paths, older, moved)
             break
     assert chosen is not None, "no real wall's history has a moved input to test"
