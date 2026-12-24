@@ -758,6 +758,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Bundle */
+        get: operations["get_edition_bundle_v1_editions__edition_id__bundle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions/{edition_id}/plan": {
         parameters: {
             query?: never;
@@ -792,6 +809,77 @@ export interface paths {
         get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/why": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Why
+         * @description Project stored reasons and frozen metadata into reader words; write nothing.
+         */
+        get: operations["get_edition_why_v1_editions__edition_id__why_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Failed Paper Jobs */
+        get: operations["list_failed_paper_jobs_v1_jobs_failures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Job */
+        post: operations["cancel_job_v1_jobs__job_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -840,40 +928,6 @@ export interface paths {
          *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
          */
         post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/jobs/failures": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Failed Paper Jobs */
-        get: operations["list_failed_paper_jobs_v1_jobs_failures_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Job */
-        get: operations["get_job_v1_jobs__job_id__get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2078,6 +2132,7 @@ export interface components {
             page_plans?: {
                 [key: string]: unknown;
             } | null;
+            why: components["schemas"]["WhyLedger"];
         };
         /** EditionProvenanceResponse */
         EditionProvenanceResponse: {
@@ -2136,6 +2191,36 @@ export interface components {
             };
             /** Failures */
             failures: components["schemas"]["VerifyFailureOut"][];
+        };
+        /**
+         * EditionWhyResponse
+         * @description One frozen edition's read-only decision ledger.
+         */
+        EditionWhyResponse: {
+            style: components["schemas"]["WhyStyle"];
+            rules: components["schemas"]["WhyRules"];
+            /** Items */
+            items?: components["schemas"]["WhyItem"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+            /** Edition Id */
+            edition_id: string;
+            /** Profile Id */
+            profile_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
         };
         /** ExtensionCapability */
         ExtensionCapability: {
@@ -2205,8 +2290,7 @@ export interface components {
             profile_id: string;
             /** Status */
             status: string;
-            /** Error */
-            error: string | null;
+            error: components["schemas"]["JobErrorResponse"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -2438,12 +2522,21 @@ export interface components {
             };
         };
         /**
+         * JobErrorResponse
+         * @description The typed `Job.error`: code, kernel category, retryable flag and optional reason.
+         */
+        JobErrorResponse: {
+            /** Code */
+            code: string;
+            /** Category */
+            category: string;
+            /** Retryable */
+            retryable: boolean;
+            reason?: components["schemas"]["JobFailureReason"] | null;
+        };
+        /**
          * JobFailureReason
          * @description Why a job failed, in the shape every reason takes: `{kind, code, params}`.
-         *
-         *     `error` on the status is the code a caller can branch on (`curated_failed`,
-         *     `edition_page_limit`). This is the record behind it: the stage a curated paper failed
-         *     at and a short code for the error, never a sentence (AGENTS.md, structured reasons).
          */
         JobFailureReason: {
             /** Kind */
@@ -2459,9 +2552,7 @@ export interface components {
         JobStatusResponse: {
             /** Status */
             status: string;
-            /** Error */
-            error?: string | null;
-            reason?: components["schemas"]["JobFailureReason"] | null;
+            error?: components["schemas"]["JobErrorResponse"] | null;
         };
         /**
          * KeptMarkOut
@@ -3713,6 +3804,176 @@ export interface components {
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
+        };
+        /**
+         * WhyControl
+         * @description One control the stored reasons name, and whether a reader or a style author owns it.
+         */
+        WhyControl: {
+            /** Control */
+            control: string;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "reader" | "author";
+            /** Codes */
+            codes?: string[];
+        };
+        /**
+         * WhyFact
+         * @description One named fact about a source, with the party that stated it and whether Tea verified it.
+         */
+        WhyFact: {
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "reader" | "publisher" | "tea";
+            /** Field */
+            field: string;
+            /** Value */
+            value: unknown;
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * WhyGap
+         * @description One stated limit of the ledger entry, as a closed code and its params.
+         */
+        WhyGap: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "edition" | "style" | "source" | "item" | "reason";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * WhyItem
+         * @description One printed story's stored reasons, source facts and gaps.
+         */
+        WhyItem: {
+            /** Item Id */
+            item_id: string | null;
+            /** Item Version Id */
+            item_version_id: string | null;
+            /** Section Key */
+            section_key: string;
+            /** Position */
+            position: number;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string | null;
+            source?: components["schemas"]["WhySource"] | null;
+            /** Reasons */
+            reasons?: components["schemas"]["WhyReason"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyLedger
+         * @description The decision ledger built from stored reasons and frozen metadata.
+         */
+        WhyLedger: {
+            style: components["schemas"]["WhyStyle"];
+            rules: components["schemas"]["WhyRules"];
+            /** Items */
+            items?: components["schemas"]["WhyItem"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyOption
+         * @description One choice the installed style offers the reader.
+         */
+        WhyOption: {
+            /** Option Id */
+            option_id: string;
+            /** Default */
+            default: unknown;
+            /** Values */
+            values?: unknown[];
+            /** Sentence */
+            sentence: string;
+        };
+        /**
+         * WhyReason
+         * @description One stored `{kind, code, params}` reason in the paper's words, or its typed gap.
+         */
+        WhyReason: {
+            /** Kind */
+            kind?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Sentence */
+            sentence?: string | null;
+            /** Control */
+            control?: string | null;
+            /**
+             * Control Owner
+             * @default unstated
+             * @enum {string}
+             */
+            control_owner: "reader" | "author" | "unstated";
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyRules
+         * @description The concise read-only rules explanation: controls that fired and options on offer.
+         */
+        WhyRules: {
+            /** Controls */
+            controls?: components["schemas"]["WhyControl"][];
+            /** Options */
+            options?: components["schemas"]["WhyOption"][];
+        };
+        /**
+         * WhySource
+         * @description The source a story printed from, as the frozen snapshot recorded it.
+         */
+        WhySource: {
+            /** Alias */
+            alias?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Facts */
+            facts?: components["schemas"]["WhyFact"][];
+        };
+        /**
+         * WhyStyle
+         * @description Which style words resolved, and what the frozen metadata says about that match.
+         */
+        WhyStyle: {
+            /** Engine */
+            engine?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Pack */
+            pack?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Words Basis
+             * @default unstated
+             * @enum {string}
+             */
+            words_basis: "frozen_style" | "other_style_words" | "unstated";
         };
         /** ProblemFieldError */
         ProblemFieldError: {
@@ -6032,7 +6293,9 @@ export interface operations {
                 url: string;
                 width?: number;
             };
-            header?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
             path: {
                 item_id: string;
             };
@@ -6329,6 +6592,56 @@ export interface operations {
             };
         };
     };
+    get_edition_bundle_v1_editions__edition_id__bundle_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A self-contained offline reading bundle for one frozen edition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_edition_plan_v1_editions__edition_id__plan_get: {
         parameters: {
             query?: {
@@ -6407,6 +6720,209 @@ export interface operations {
                 content: {
                     "application/gzip": string;
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_why_v1_editions__edition_id__why_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionWhyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_failed_paper_jobs_v1_jobs_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                profile_id?: string | null;
+                unresolved?: boolean;
+                error_code?: "edition_page_limit" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPaperJobsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_job_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_job_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6560,109 +7076,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditionPreviewResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    list_failed_paper_jobs_v1_jobs_failures_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                profile_id?: string | null;
-                unresolved?: boolean;
-                error_code?: "edition_page_limit" | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FailedPaperJobsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_job_v1_jobs__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobStatusResponse"];
                 };
             };
             /** @description Validation Error */

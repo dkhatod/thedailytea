@@ -76,7 +76,7 @@ class IngestAttemptRepository(BaseRepository):
         found = await self._session.scalar(
             text(
                 "SELECT 1 FROM jobs WHERE id = :id AND user_id = :user_id"
-                " AND state = 'running' AND locked_by = :worker AND attempts = :attempt"
+                " AND state = 'running' AND locked_by = :worker AND attempts = :attempt FOR UPDATE"
             ),
             {"id": job_id, "user_id": self.user_id, "worker": worker, "attempt": attempt},
         )

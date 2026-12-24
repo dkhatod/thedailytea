@@ -38,19 +38,19 @@ def test_failure_error_builds_the_typed_job_error() -> None:
 
     assert failure_error(Refusal()) == {
         "code": "curated-failed",
-        "category": "internal",
+        "category": "validation",
         "retryable": False,
         "reason": {"kind": "composer", "code": "curated-failed", "params": {"stage": "compose"}},
     }
     assert error_payload("stale_running") == {
         "code": "stale_running",
-        "category": "internal",
-        "retryable": False,
+        "category": "dependency",
+        "retryable": True,
     }
     assert error_payload({"code": "compose_failed", "category": "internal", "retryable": True}) == {
         "code": "compose_failed",
         "category": "internal",
-        "retryable": True,
+        "retryable": False,
     }
     assert error_payload(None) is None
 

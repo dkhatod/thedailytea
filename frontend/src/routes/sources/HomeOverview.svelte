@@ -57,7 +57,7 @@
 					{#if working}
 						<p role="status">Fetching your sources and composing. This page updates by itself.</p>
 					{:else if jobFailed}
-						<p role="alert" class="err">{pageLimitMessage(data.job?.error) ?? 'Your paper could not be composed. Try again.'}</p>
+						<p role="alert" class="err">{pageLimitMessage(data.job?.error?.code) ?? 'Your paper could not be composed. Try again.'}</p>
 					{:else if generateError}
 						<p role="alert" class="err">{generateError.message}</p>
 					{:else if data.pageLimitFailure}

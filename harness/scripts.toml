@@ -238,6 +238,7 @@ verdict_lake = { role = "library", owner = "landing" }
 verdict_sources = { role = "library", owner = "landing" }
 verify_changed = { role = "gate", owner = "landing" }
 verify_commit = { role = "gate", owner = "landing" }
+verify_edition_bundle = { role = "probe", owner = "product" }
 verify_shard = { role = "probe", owner = "lake" }
 verify_stages = { role = "gate", owner = "landing" }
 verify_tally = { role = "gate", owner = "landing" }

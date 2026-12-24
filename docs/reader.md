@@ -24,6 +24,10 @@ Printing is a separate output. `PrintEdition` draws the A4 page plan through `Cu
 
 Notebook returns a kept mark to its exact version, block and UTF-16 range in the session reading context (`frontend/src/lib/notes/readingContext.ts`; no quote or note content). On the paper route `frontend/src/lib/reader/printedPassage.ts` resolves the current frame's frozen wire plan against that exact version body: only when the printed lines reconstruct the block text exactly does the reader land on that page, highlight the exact range and move keyboard focus there. An omitted frame, a substituted non-BMP glyph, changed whitespace or any other unverifiable mapping opens the exact article with an explicit unavailable-location notice and focuses the passage there; it never guesses a page or asks for a newer version. Frame and page are presentation, not identity, and the plan, manifest, wire bytes and ETags stay unchanged. The adapter is read-time only with no storage, table, anchor id or runtime; removing it restores the prior article return. Without JavaScript the reading-order fallback remains.
 
+## Why this story
+
+`GET /v1/editions/{id}/why` explains a printed story from its stored reasons and frozen edition metadata without composing or writing: the style-owned sentence and control, the source facts separated by who stated them, and a typed gap wherever the record is missing. The preview response carries the same read-only ledger as `why`. Contracts, gap codes and limits live in [the decision ledger](decision-ledger.md).
+
 ## Pictures and masks
 
 A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask image load does not yet emit a browser drawing diagnostic; that reader diagnostic and the required-asset fallback policy remain an explicit follow-up.
