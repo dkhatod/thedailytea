@@ -7,10 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.onboarding.catalog import STARTER_SOURCES
 from app.repositories.profiles import Profile, ProfileRepository
-from app.repositories.sources import SourceRepository
 from app.services.clock import resolve_now
 from app.services.onboarding_account import lock_account
-from app.services.onboarding_repair import restore_default_paper_schedule
 from app.services.onboarding_setup import follow_configured_defaults
 from app.services.papers import get_or_create_default
 from app.services.sources import add_substack
@@ -21,41 +19,28 @@ async def prepare_first_paper(
 ) -> Profile:
     """The paper onboarding works on, with the starter sources already followed.
 
-    Safe to call again and again. Locking the user serializes repeated calls.
-    The starter set is followed once, when the paper has never had a source:
-    a source the user later removes stays removed, and a user who already
-    follows something is not given defaults on top. The caller commits.
+    Only a genuinely new account (no live paper) gets a paper and its starter
+    defaults. An existing paper is returned untouched: removed sources stay
+    removed, a restored or cleared paper keeps its sources and schedule, and a
+    user who already has a paper is never seeded on top. Locking the user
+    serializes repeated calls. The caller commits.
     """
-    account = await lock_account(session, user_id)
+    await lock_account(session, user_id)
     captured = resolve_now(now)
     profiles = ProfileRepository(session, user_id=user_id)
-    profile = await profiles.first()
-    if profile is None:
-        profile = await get_or_create_default(session, user_id=user_id, now=captured)
-    elif account["onboarded_at"] is None:
-        # why: bring a pre-onboarding paper onto the default schedule · docs/onboarding.md
-        await restore_default_paper_schedule(
+    existing = await profiles.first()
+    if existing is not None:
+        return existing
+    profile = await get_or_create_default(session, user_id=user_id, now=captured)
+    for source in STARTER_SOURCES:
+        await add_substack(
             session,
-            profile_id=profile.id,
             user_id=user_id,
-            timezone=account["timezone"],
             now=captured,
+            profile_id=profile.id,
+            handle_or_url=source.publication_url,
+            alias=source.alias,
+            name=source.name,
         )
-
-    sources = SourceRepository(session, user_id=user_id)
-    if account["onboarded_at"] is None and not await sources.ever_linked(profile.id):
-        for source in STARTER_SOURCES:
-            await add_substack(
-                session,
-                user_id=user_id,
-                now=captured,
-                profile_id=profile.id,
-                handle_or_url=source.publication_url,
-                alias=source.alias,
-                name=source.name,
-            )
-    if account["onboarded_at"] is None:
-        await follow_configured_defaults(
-            session, user_id=user_id, profile_id=profile.id, now=captured
-        )
+    await follow_configured_defaults(session, user_id=user_id, profile_id=profile.id, now=captured)
     return profile
