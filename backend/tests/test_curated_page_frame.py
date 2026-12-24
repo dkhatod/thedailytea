@@ -85,11 +85,9 @@ def test_a_menu_label_is_a_short_line_with_no_sentence_and_no_function_word() ->
 
 
 def test_the_ui_verb_class_is_one_named_corpus_learned_constant() -> None:
-    # The class, not one publisher's phrase list: score.py learned the right-hand side of
-    # the weld from 322 open-corpus items (`evidence/chrome3/score.py`).
     assert isinstance(UI_VERBS, frozenset)
     assert {"expand", "close", "follow", "share", "link", "gift"} <= UI_VERBS
-    assert "score.py" in (chrome_vocab.__doc__ or "")
+    assert "learned from the corpus measure" in (chrome_vocab.__doc__ or "")
 
 
 def test_a_ui_verb_is_what_convicts_a_weld_not_any_capital() -> None:
