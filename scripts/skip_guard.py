@@ -88,7 +88,7 @@ PRIVATE_MATERIAL_MARKERS = (
     # Path-prefix shapes: a concrete asset under the untracked directory, never the bare token.
     "harness-local/corpus",
     "harness-local/review",
-    "harness-local/agent-workflow",
+    "harness-local/evidence",
     "harness-local/answer-key",
 )
 

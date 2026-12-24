@@ -1,7 +1,6 @@
 """The one vocabulary of page controls and rails (lane Chrome4).
 
-The UI verbs are a CLOSED class learned from the corpus measure in
-`harness-local/agent-workflow/evidence/chrome3/score.py` (322 open-corpus items):
+The UI verbs are a CLOSED class learned from the corpus measure (322 open-corpus items):
 the right-hand side of a weld that convicts `"FollowFollow"` and spares `"iPhone"`.
 This module states words only. `frame_signals` judges a fetched page's frame,
 `body_chrome` judges a paragraph's furniture, and both read this one table.

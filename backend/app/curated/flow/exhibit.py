@@ -2,7 +2,7 @@
 
 A reader of a paper meets a story's pictures as a group, not as bricks stacked down a
 column. Two kinds of material earn the treatment, and both are facts, never guessed themes
-(`editorial-grammar-dk0425.md` rule 4):
+(rule 4):
 
 - **a story** the plan features, when at least three of its own pictures are still undrawn;
 - **a suite**, when one desk holds three pictured items that share a creator id or a series

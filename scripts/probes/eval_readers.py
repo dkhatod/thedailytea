@@ -16,8 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE_SAMPLES = (
     ROOT
     / "harness-local"
-    / "agent-workflow"
-    / "records"
+    / "evidence"
     / "studies"
     / "data"
     / "open-edition-eval-1"

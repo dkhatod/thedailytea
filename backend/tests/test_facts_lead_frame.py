@@ -25,12 +25,7 @@ from app.curated.facts.body_summary import deck
 from app.curated.facts.pictures import is_author_portrait, same_photograph
 
 ROOT_EVIDENCE = (
-    Path(__file__).resolve().parents[2]
-    / "harness-local"
-    / "agent-workflow"
-    / "evidence"
-    / "dk0402"
-    / "corpus-refetched"
+    Path(__file__).resolve().parents[2] / "harness-local" / "evidence" / "corpus-refetched"
 )
 URL = "https://arstechnica.com/health/2026/11/millions-of-americans-are-not-taking-their-glp-1-drugs-as-prescribed/"
 TITLE = "Millions of Americans are not taking their GLP-1 drugs as prescribed"

@@ -10,7 +10,7 @@ this file names a showcase, a move or a block: it loads a definition, pours it a
     uv run python scripts/showcase_png.py --showcase atelier --frames a4,phone
     uv run python scripts/showcase_png.py --showcase cover-a --out /tmp/shot --port 4300
 
-A definition (`harness-local/.../evidence/foundation/showcases/<name>.json`) states:
+A definition (`harness-local/evidence/foundation/showcases/<name>.json`) states:
 `block` (a style block's primitives), `values` (its slots), `item` (facts, or `item_from` + an
 `entry_id` to borrow a real item's facts from a corpus day), `frame`, `role`, `base` (the day
 whose art direction seeds the page) and optional `palette` (the page's own palette, from the
@@ -50,7 +50,7 @@ from app.curated.probes.review import one_day_edition  # noqa: E402
 from app.curated.styles import style_document  # noqa: E402
 
 #: Where a showcase definition lives.
-SHOWCASES = ROOT / "harness-local" / "agent-workflow" / "evidence" / "foundation" / "showcases"
+SHOWCASES = ROOT / "harness-local" / "evidence" / "foundation" / "showcases"
 
 #: The corpus the definitions borrow real material from.
 CORPUS = ROOT / "harness-local" / "corpus"
