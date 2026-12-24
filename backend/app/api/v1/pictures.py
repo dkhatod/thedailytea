@@ -14,31 +14,19 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
+from app.api.v1.picture_errors import CutoutNotFound, PictureNotFound
 from app.core.auth.service import AuthenticatedUser
-from app.core.errors import AppError
+from app.http_caching import bytes_response
 from app.services import cutouts, pictures
+from app.services.picture_cache import CUTOUT_CACHE_CONTROL, FORMAT, PICTURE_CACHE_CONTROL
 
 # No prefix of its own: `api/v1/editions.py` includes this router under `/v1` (one place that
 # owns the version prefix, and the application's router list does not grow for one route).
 router = APIRouter(tags=["pictures"], dependencies=[Depends(require_same_origin)])
-
-
-class PictureNotFound(AppError):
-    """No such picture *for this reader*: the same 404 an unknown item gets (AGENTS.md)."""
-
-    code = "not_found"
-    http_status = 404
-
-
-class CutoutNotFound(AppError):
-    """No such cut-out *for this reader*: the same 404, and never a 403 (ADR-0125)."""
-
-    code = "not_found"
-    http_status = 404
 
 
 @router.get("/items/{item_id}/picture")
@@ -46,6 +34,7 @@ async def get_picture(
     item_id: uuid.UUID,
     url: Annotated[str, Query(min_length=1, max_length=2048)],
     width: Annotated[int, Query(ge=1, le=20_000)] = 960,
+    if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
     session: AsyncSession = Depends(get_session),
     user: AuthenticatedUser = Depends(require_user),
 ) -> Response:
@@ -60,10 +49,11 @@ async def get_picture(
         )
     except (LookupError, pictures.PictureUnavailable):
         raise PictureNotFound("picture") from None
-    return Response(
-        content=body,
-        media_type=f"image/{pictures.FORMAT}",
-        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+    return bytes_response(
+        body,
+        media_type=f"image/{FORMAT}",
+        cache_control=PICTURE_CACHE_CONTROL,
+        if_none_match=if_none_match,
     )
 
 
@@ -87,5 +77,5 @@ async def get_cutout(
     return Response(
         content=body,
         media_type="image/webp",
-        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+        headers={"Cache-Control": CUTOUT_CACHE_CONTROL},
     )

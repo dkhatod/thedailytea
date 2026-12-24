@@ -31,6 +31,21 @@ def etag_for(body: Mapping[str, object]) -> str:
     return f'W/"{digest}"'
 
 
+def bytes_response(
+    body: bytes,
+    *,
+    media_type: str,
+    cache_control: str,
+    if_none_match: str | None,
+) -> Response:
+    """The byte answer with a strong ETag and cache policy, or a bodiless 304."""
+    etag = f'"{hashlib.sha256(body).hexdigest()}"'
+    headers = {"ETag": etag, "Cache-Control": cache_control}
+    if if_none_match_matches(if_none_match, etag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type=media_type, headers=headers)
+
+
 def if_none_match_matches(header: str | None, etag: str) -> bool:
     """Weak comparison over a comma list or `*` (RFC 9110 §13.1.2).
 
