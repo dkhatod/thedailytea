@@ -11,7 +11,7 @@ import type { EditionDetailDto } from '../api/editions';
 import type { components } from '../api/generated/client';
 import { editionLink, toEdition } from '../layout/adapt';
 import type { EditionPageData, NextEdition } from '../layout/types';
-import type { PagePlan } from '../curated/page-plan';
+import type { ReaderPagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
 
 const SESSION_COOKIE = 'tdt_session';
