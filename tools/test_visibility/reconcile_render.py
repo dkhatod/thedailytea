@@ -118,9 +118,7 @@ def render_plan_lines(plan_data: dict[str, Any]) -> list[str]:
         matched = ", ".join(claim["matched_paths"])
         required = [req for req in claim["requirements"] if not req.get("reported")]
         reported = [req for req in claim["requirements"] if req.get("reported")]
-        suffix = (
-            f" + {len(reported)} reported owner call(s)" if reported else ""
-        )
+        suffix = f" + {len(reported)} reported owner call(s)" if reported else ""
         lines.append(
             f"  {claim['id']} [{claim['lane']}] <- {matched} ·"
             f" {len(required)} required witness(es){suffix}"

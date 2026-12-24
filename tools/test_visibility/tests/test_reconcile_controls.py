@@ -185,7 +185,8 @@ def test_native_parametrized_nodeids_match_required_case_family(tmp_path: Path) 
     test_file.write_text(
         "import os\n"
         "import pytest\n\n"
-        "@pytest.mark.skipif(os.environ.get('SKIP_B') == '1', reason='planted parameter omission')\n"
+        "@pytest.mark.skipif(os.environ.get('SKIP_B') == '1',"
+        " reason='planted parameter omission')\n"
         "@pytest.mark.parametrize('value', ['alpha', 'beta'])\n"
         "def test_param(value):\n"
         "    assert value\n",
@@ -270,7 +271,9 @@ def test_native_parametrized_nodeids_match_required_case_family(tmp_path: Path) 
                 outcome="skipped" if case.find("skipped") is not None else "passed",
             )
         )
-    held_result = reconcile.reconcile(plan, [_obs(plan, skipped_rows, selected_files=(file,), run_id="run-2")])
+    held_result = reconcile.reconcile(
+        plan, [_obs(plan, skipped_rows, selected_files=(file,), run_id="run-2")]
+    )
     held = next(one for one in held_result["claims"] if one["id"] == "native-param")
     assert held["disposition"] == "unknown"
     assert held["reason_code"] == "skipped"
