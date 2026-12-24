@@ -26,10 +26,20 @@ personal agent setup. For what to run on a change, use [tooling](../docs/tooling
 [the repository rules](../AGENTS.md).
 
 `harness/tests/test_product_boundary.py` keeps the repository boundary deterministic: no tracked
-personal agent skills or method docs, no forbidden personal workflow markers, no product runtime
-or control-file dependency on a local workflow harness, and no private workflow links in product
-docs. Product-owned verification harness and neutral product directories are allowed; the test
-runs in the harness suite (`make verify-docs` and `make verify-fast`).
+file may name the personal agent workflow path or token, including comments, docstrings, tests,
+reports and scripts; no tracked personal agent skills or method docs; and no product runtime,
+control-file or doc dependency on a private workflow harness. Product-owned verification harness
+and neutral product-local data directories are allowed; the test runs in the harness suite
+(`make verify-docs` and `make verify-fast`).
+
+Local data under the gitignored `harness-local/` is shared across worktrees through
+`harness/core/home.py::shared_checkout`: evidence and studies in `harness-local/evidence/`,
+review verdicts in `harness-local/review/verdicts/`, briefs in `harness-local/briefs/`, and
+scratch runs in `harness-local/scratch/`. A checkout that keeps local data from the earlier
+private workflow layout moves or symlinks those directories into these product-local roots once; a
+fresh clone needs none, and its private-material tests skip by named reason. An existing
+workflow-local writer that still uses the earlier layout needs the same one-time pointer update;
+the deferred physical split follows dec-product-harness-boundary-2026-12-24.
 
 ## Tool traps that have cost real time
 

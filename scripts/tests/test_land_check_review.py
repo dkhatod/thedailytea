@@ -37,6 +37,10 @@ def _verdict(root: Path, stem: str, **changes: object) -> Path:
     return path
 
 
+def test_reviews_live_under_the_product_neutral_local_root() -> None:
+    assert Path("harness-local") / "review" / "verdicts" == land_check.REVIEWS
+
+
 def test_review_gate_owes_no_verdict_for_a_docs_only_diff(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     base = land_check.head_sha(root)

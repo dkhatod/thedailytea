@@ -140,7 +140,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 409,
+      "lines": 401,
       "callers": {
         "make": [
           "verify-docs",
@@ -1038,7 +1038,7 @@
     "evidence": {
       "role": "view",
       "owner": "harness",
-      "lines": 113,
+      "lines": 110,
       "callers": {
         "make": [
           "evidence"
@@ -3584,7 +3584,9 @@
           "harness/scorecard/worktree.py",
           "scripts/report.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_report_studies.py"
+        ],
         "docs": [],
         "ci": []
       },
@@ -3646,7 +3648,7 @@
     "run_drills": {
       "role": "gate",
       "owner": "product",
-      "lines": 871,
+      "lines": 869,
       "callers": {
         "make": [
           "drills"
@@ -4581,7 +4583,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 696,
+      "lines": 690,
       "callers": {
         "make": [
           "trial-report"

@@ -277,8 +277,6 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: sheet (masthead/contents/folio types plus the phone grid). Pin follows the merged code;
 #: neither side's numbers are carried forward. Main heavy 9/0.44444, craft 7/0.42857;
 #: merged heavy 7/0.42857, live 58/0.43103, fullstory 53/0.4717, watching 5/0.6.
-#: Gate part 2 re-pin, measured on b6fd321f with
-#: harness-local/agent-workflow/evidence/gate-red-2/probe_variety_exact.py (numbers only).
 #: Every existing day that moved first changes at 2f5f8628 and settles at 6967ce22 inside
 #: the BodyCut merge dc340399; accepted ADR-0088 amendment 13 explains the moves: §2 lets
 #: one cut continue across pages, §3 applies one threshold, and §4 removes the preview
@@ -411,11 +409,6 @@ FIXTURE_MEAN_PAIR = 0.45149853854712824
 #: 0.489 -> 0.466, watching-fullstory 0.609 unchanged; mean 0.49525 -> 0.497. Keep2 measured
 #: 0.458/0.767/0.687/0.694 on its own base; Cover3's union changed those pages, so this is a
 #: re-measure on the merged tree, not a pin carried from either branch. See keep2.txt.
-#: Merged tree: 0.389 / 0.503 / 0.414 / 0.606, mean 0.478 (all three causes above).
-#: Gate part 2 re-pin: BodyCut dc340399 (first 2f5f8628, settled 6967ce22), accepted
-#: amendment 13 §2/§3/§4, moves the three old pairs below; quiet-nopictures holds 0.389.
-#: The new 28 November capture adds the fullstory-16 -> live-28 pair. Exact values and the
-#: mean are in gate-red-2/logs-variety-exact-b6fd321f.txt.
 # Amendment 20's shorter cuts move four of the five consecutive-day distances.
 #: Gate 21 re-pin (1 Dec): every pair moves with the cover's cast row and with the pages the
 #: 16 November days gained; the mean follows 0.4501 -> 0.4800, so the papers are LESS alike

@@ -1,7 +1,6 @@
 """D17 (1) and (4): Watching prints what aired, and the route seeds per desk.
 
-The policy is `docs/composition-engine-decisions.md` §13 "Watching prints what aired" and
-`harness-local/agent-workflow/DECISIONS-LOG.md` D17 (1 Dec 2026):
+The policy is `docs/composition-engine-decisions.md` §13 "Watching prints what aired":
 
 1. On the Watching desk an episode that aired by the morning outranks a show card.
    Several episodes of one show since the last edition group into ONE entry, and the

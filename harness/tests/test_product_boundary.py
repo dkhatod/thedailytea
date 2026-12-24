@@ -1,13 +1,10 @@
 """Product repository boundary: no personal agent workflow, skills or local workflow harness.
 
 The product repo contains product runtime, contracts, tests, product docs and product-owned
-verification harness only. Personal skills and owner methodology stay outside product; product
-runtime must not import or path into the local agent workflow directory; product docs must not
-link to private workflow documents or carry forbidden personal workflow markers.
-
-Historical citations in code comments and docstrings are not behavior and are allowed here;
-executable strings/imports and product docs are enforced. Product-owned verification harness
-(`harness/`, `scripts/`, `tools/`) and neutral product directories are allowed.
+verification harness only. Personal skills, owner methodology and the local agent workflow path
+stay outside product: no tracked file may name that workflow path or its token, including
+comments, docstrings, tests, reports and scripts. Product-owned verification harness
+(`harness/`, `scripts/`, `tools/`) and neutral product-local data directories are allowed.
 """
 
 from __future__ import annotations
@@ -46,7 +43,7 @@ PERSONAL_MARKERS = (
 
 MARKER_HISTORY_FILES = ("scripts/doc_heading_allows.toml",)
 
-WORKFLOW_DIR = "harness-local/" + "agent-workflow"
+WORKFLOW_DIR = "harness-local/" + "agent-" + "workflow"
 WORKFLOW_TOKEN = "agent-" + "workflow"
 FORBIDDEN_MODULES = (
     "flow_" + "scheduler",
@@ -151,6 +148,8 @@ def boundary_violations(root: Path) -> list[str]:
             for marker in PERSONAL_MARKERS:
                 if marker.lower() in lower:
                     found.append(f"{rel}: forbidden personal workflow marker {marker!r}")
+        if WORKFLOW_TOKEN.lower() in lower or WORKFLOW_DIR.lower() in lower:
+            found.append(f"{rel}: tracked product file references the personal agent workflow")
         in_docs = rel.startswith("docs/") or rel in DOC_FILES
         if in_docs and (WORKFLOW_DIR.lower() in lower or WORKFLOW_TOKEN.lower() in lower):
             found.append(f"{rel}: product doc links to the local workflow harness")
@@ -213,7 +212,7 @@ def test_a_clean_synthetic_product_tree_passes(tmp_path: Path) -> None:
     [
         ".agents/" + "skills/be-" + "ambitious/SKILL.md",
         ".agents/" + "skills/test-" + "driven-" + "development/SKILL.md",
-        "harness-local/" + "agent-workflow/notes.md",
+        "harness-local/" + "agent-" + "workflow/notes.md",
     ],
 )
 def test_a_tracked_personal_skill_or_workflow_path_is_red(tmp_path: Path, path: str) -> None:
@@ -239,7 +238,9 @@ def test_forbidden_personal_workflow_markers_are_red(tmp_path: Path, marker: str
 
 def test_runtime_path_into_local_workflow_harness_is_red(tmp_path: Path) -> None:
     files = {
-        "backend/app/probe.py": ('DEFAULT = "harness-local/" "agent-workflow/evidence/judge"\n')
+        "backend/app/probe.py": (
+            'DEFAULT = "harness-local/" "agent-' + 'workflow/evidence/judge"\n'
+        )
     }
     root = _repo(tmp_path, files)
     violations = boundary_violations(root)
@@ -248,28 +249,45 @@ def test_runtime_path_into_local_workflow_harness_is_red(tmp_path: Path) -> None
     )
 
 
-def test_runtime_comment_and_docstring_citations_are_not_behavior(tmp_path: Path) -> None:
+def test_runtime_comment_and_docstring_citations_are_red(tmp_path: Path) -> None:
     files = {
         "backend/app/probe.py": (
-            '"""Measured in harness-local/" "agent-workflow/evidence/study."""\n'
+            '"""Measured in harness-local/" "agent-" "workflow/evidence/study."""\n'
             "# see harness-local/"
-            "agent-workflow/evidence/study.md\n"
+            "agent-"
+            "workflow/evidence/study.md\n"
             "VALUE = 1\n"
         )
     }
     root = _repo(tmp_path, files)
-    assert boundary_violations(root) == []
+    violations = boundary_violations(root)
+    assert any("personal agent workflow" in one for one in violations), violations
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["scripts/probe.py", "scripts/tests/test_probe.py", "harness/report/report.md"],
+)
+def test_any_tracked_file_naming_the_workflow_path_is_red(tmp_path: Path, path: str) -> None:
+    root = _repo(
+        tmp_path,
+        {path: "historical note: harness-local/" + "agent-" + "workflow/evidence/study.md\n"},
+    )
+    violations = boundary_violations(root)
+    assert any("personal agent workflow" in one for one in violations), violations
 
 
 def test_control_file_depending_on_workflow_harness_is_red(tmp_path: Path) -> None:
-    files = {"Makefile": ("lint:\n\tpython harness-local/agent-workflow/briefs/lint.py\n")}
+    files = {"Makefile": ("lint:\n\tpython harness-local/agent-" + "workflow/briefs/lint.py\n")}
     root = _repo(tmp_path, files)
     violations = boundary_violations(root)
     assert any("product control file depends" in one for one in violations), violations
 
 
 def test_product_doc_linking_to_workflow_harness_is_red(tmp_path: Path) -> None:
-    files = {"docs/README.md": ("See [study](../harness-local/agent-workflow/reports/study.md).\n")}
+    files = {
+        "docs/README.md": ("See [study](../harness-local/agent-" + "workflow/reports/study.md).\n")
+    }
     root = _repo(tmp_path, files)
     violations = boundary_violations(root)
     assert any("product doc links to the local workflow harness" in one for one in violations), (

@@ -132,8 +132,6 @@ class _PourSection(_PourState):
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         fresh = self.page.y == self.top
-        # §7.2: a head the section's own first item cannot stand under prints here and the stream
-        # runs on without it; a fresh page would leave it the same room again (evidence/chrome4/).
         if self.page.y <= self.top:
             # **A pull quote is a fill, never a page.** The owner's rule (§13) is that a
             # story's own words set large stand *beside* its body; a quote that would open a
