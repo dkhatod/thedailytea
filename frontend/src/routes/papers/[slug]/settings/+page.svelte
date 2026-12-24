@@ -19,7 +19,7 @@ import SettingsPopup from '../../../../lib/settings/SettingsPopup.svelte';
 import { lastSuccessOf } from '../../../../lib/paper/sources';
 import { page } from '$app/state';
 import { changedDesks, draftsFrom, move, payload, type DeskDraft, type Room } from '../../../../lib/settingsV5/deskChoices';
-import { LOOKS } from '../../../../lib/settingsV5/looks';
+import { LOOKS } from '../../../../lib/settingsV5/generated/styleRows';
 import { arrivalLine, changeCount, memoryLine, receipt } from '../../../../lib/settingsV5/summary';
 import type { LibrarySource, PaperSettingsData, SourceChange, Treatment } from '../../../../lib/settingsV5/types';
 import type { PageProps } from './$types';
