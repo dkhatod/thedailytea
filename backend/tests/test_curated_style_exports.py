@@ -142,6 +142,13 @@ def test_an_invalid_look_colour_is_refused_with_its_field() -> None:
     assert "stock" in str(raised.value)
 
 
+def test_a_label_with_a_control_character_exports_as_an_escaped_ts_literal() -> None:
+    document = _document()
+    document["labels"]["desk.how.news"] = "Line one\nLine two 'quoted'"
+    grown = export.export(Style.model_validate(document))
+    assert "how: \"Line one\\nLine two 'quoted'\"" in grown
+
+
 def test_the_committed_rows_are_exactly_what_the_style_exports() -> None:
     expected = export.export(load_style())
     committed = GENERATED.read_text() if GENERATED.exists() else ""

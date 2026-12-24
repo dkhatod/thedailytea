@@ -57,7 +57,7 @@ LOOK_TYPE = """export interface LookChoice {
 
 
 def _quote(text: str) -> str:
-    if "'" in text:
+    if "'" in text or any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
         return json.dumps(text, ensure_ascii=False)
     return "'" + text.replace("\\", "\\\\") + "'"
 
