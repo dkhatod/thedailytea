@@ -29,7 +29,7 @@ Day names in `page_png.py`, `reel.py`, `loop.py` and `refetch_predating.py` go t
 
 | Command | Use |
 |---|---|
-| `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps and diff-owned tests; fast-suite fallback when selection cannot attribute. The run and `ARGS=--plan` print selected/skipped changed-path obligation witnesses; obligation modules stay internal to this gate and the lake. |
+| `make verify-changed BASE=<sha>` | Primary local check: scoped linters, doc sweeps, changed-path derived checks (size pins, concepts, scripts inventory, wall signal/audit; wall refresh deferred) and diff-owned tests; fast-suite fallback when selection cannot attribute. The run and `ARGS=--plan` print selected/skipped changed-path obligation witnesses and their enforced/deferred commands; obligation modules stay internal to this gate and the lake. |
 | `make prepush [BASE=<sha>]` | The one local pre-push route: `git diff --check`, documented examples, then the CI landing floor without the private-corpus stage; pins are checked read-only (`rederive.py --check`) so the tree is never rewritten; one line per stage, exit 0 green / 1 red / 2 NOT MEASURED with red outranking NOT MEASURED. Prints `not reproduced locally` for CI work (static, frontend, e2e, security, docker-boot, env-matrix and backend CI-only steps); `ARGS=--dry-run` audits nightly/verify triggers and prints the CI jobs and aggregator note. |
 | `make tests FILES="<path> [<path>]" WHY="<reason>"` | One pytest selection, recorded in the [test-visibility lake](testing-visibility.md). |
 | `make verdict BASE=<sha>` | Merge gate from the lake: every touched module has an executed owner test at this sha and no new red. |

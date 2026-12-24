@@ -735,6 +735,22 @@ tests = [
 owner = "scripts/rederive.py"
 why = "Generated pins and stamps are checkable only by their own tests, and a stale pin is a landing failure not an import failure."
 
+[[tool.tdt.obligations.entry]]
+id = "derived-checks"
+lane = "derived"
+claim = "Every changed path is checked against the derived pins, index, inventory and wall certificates it can stale."
+applies_to = ["**"]
+checks = ["make walls-refresh"]
+enforced = [
+  "uv run python scripts/size_pins.py --check",
+  "uv run python scripts/concepts.py --check --worktree",
+  "uv run python scripts/scripts_inventory.py --check",
+  "uv run python scripts/tip_stamps.py --signal",
+  "uv run python scripts/tip_audit.py --require-tip",
+]
+owner = "scripts/rederive.py"
+why = "Derived pins are not import-reachable from the files that stale them, so without their owning checks a stale pin reads green in verify-changed and reds in review or CI."
+
 [tool.tdt.seam_checks]
 "backend/app/plugins/"     = ["uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"]
 "backend/app/repositories/" = [

@@ -4829,7 +4829,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 645,
+      "lines": 686,
       "callers": {
         "make": [
           "verify-changed"
