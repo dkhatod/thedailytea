@@ -29,7 +29,7 @@ pytestmark = pytest.mark.slow
 XC = "{http://www.w3.org/1999/xhtml}"
 
 
-async def _problem(response: httpx.Response, status: int, code: str) -> None:
+async def assert_problem(response: httpx.Response, status: int, code: str) -> None:
     assert response.status_code == status, response.text
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["code"] == code
@@ -116,7 +116,7 @@ async def test_owned_edition_exports_deterministic_epub_twin(
     stranger = await make_user(session)
     await auth(client, session, stranger)
     for target in (edition_id, uuid.uuid4()):
-        await _problem(await client.get(f"/v1/editions/{target}/epub"), 404, "not_found")
+        await assert_problem(await client.get(f"/v1/editions/{target}/epub"), 404, "not_found")
 
 
 async def test_epub_refuses_missing_editorial_and_corrupt_manifest_without_foreign_leak(
@@ -134,7 +134,7 @@ async def test_epub_refuses_missing_editorial_and_corrupt_manifest_without_forei
     )
     await session.commit()
     await auth(client, session, owner)
-    await _problem(
+    await assert_problem(
         await client.get(f"/v1/editions/{synthetic_id}/epub"),
         503,
         "edition_artifact_unavailable",
@@ -149,7 +149,7 @@ async def test_epub_refuses_missing_editorial_and_corrupt_manifest_without_forei
         number=77,
         invalid_digest=True,
     )
-    await _problem(
+    await assert_problem(
         await client.get(f"/v1/editions/{tampered}/epub"),
         503,
         "edition_manifest_invalid",
@@ -158,4 +158,4 @@ async def test_epub_refuses_missing_editorial_and_corrupt_manifest_without_forei
     stranger = await make_user(session)
     await auth(client, session, stranger)
     for target in (synthetic_id, tampered):
-        await _problem(await client.get(f"/v1/editions/{target}/epub"), 404, "not_found")
+        await assert_problem(await client.get(f"/v1/editions/{target}/epub"), 404, "not_found")
