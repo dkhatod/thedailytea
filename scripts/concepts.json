@@ -7665,7 +7665,7 @@
    "area": "backend/curated",
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 2,
-   "lines": 157
+   "lines": 156
   },
   {
    "name": "picture_record",
