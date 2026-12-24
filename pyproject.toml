@@ -478,6 +478,24 @@ tests = [
 why = "harness python is scanned repo-wide for raw subprocess spawns and dangling argv script paths; a new or changed harness module can move either pin without an import edge"
 places = false
 [[tool.tdt.visibility.data_edges]]
+glob = "tools/test_visibility/**/*.py"
+tests = [
+  "tools/test_visibility/tests/test_seam_paths.py",
+  "tools/test_visibility/tests/test_visibility_config.py",
+  "tools/test_visibility/tests/test_visibility_redaction_owner.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the visibility library is read by path and AST by its seam, config and redaction-owner guards (the seam guard caught a library->scripts import no import edge named), and its raw-spawn count sits in the repo-wide primitive duplication pin; a library edit selects those unchanged guards"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/**/*.py"
+tests = [
+  "harness/tests/test_primitive_duplication.py",
+  "scripts/tests/test_skip_guard.py",
+]
+why = "the scripts tree below its top level (edition_reel and script tests) is walked by the repo-wide raw-spawn pin and the skip-guard test inventory; the top-level scripts/*.py row names the other script scanners"
+places = false
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/vulture_baseline.txt"
 tests = [
   "harness/tests/test_verification_workflow.py",
