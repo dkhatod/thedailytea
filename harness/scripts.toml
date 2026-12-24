@@ -215,6 +215,7 @@ tests_cmd = { role = "probe", owner = "lake" }
 tests_record = { role = "library", owner = "lake" }
 tests_reds = { role = "library", owner = "lake" }
 tip_audit = { role = "gate", owner = "landing" }
+tip_digest = { role = "library", owner = "landing" }
 tip_inputs = { role = "library", owner = "landing" }
 tip_stamps = { role = "gate", owner = "landing" }
 tip_signal = { role = "library", owner = "landing" }
