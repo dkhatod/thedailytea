@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-23
+verified: 2026-12-24
 ---
 
 # The composition engine
