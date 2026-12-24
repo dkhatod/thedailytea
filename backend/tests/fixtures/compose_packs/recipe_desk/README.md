@@ -9,6 +9,7 @@ A data-first desk pack generated from `scripts/compose_ext_recipe/desk`.
 - base style: magazine (schema 14)
 - rows: desks.json, words.json
 - provides: desk:recipe_desk
+- ids: the pack and desk ids must not appear in the base style vocabulary; check refuses a colliding id (id_house_vocabulary)
 - preview: preview.json (curated fixture pool, Weekend, A4 + phone)
 
 ## Use it

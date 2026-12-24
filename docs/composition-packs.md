@@ -33,9 +33,13 @@ refusal · 2 not measured):
 `kind` (`desk` today; `style` rows are additive too), `owner`, `description`, `base_style`,
 `rows` (style fragment files such as `desks.json` and `words.json`), `provides`
 (`desk:<id>`), `requires` (`style:magazine@<schema>`), `assets` (path + pinned sha256 +
-licence), `fonts`, `licences`, `docs`, `preview` and `checks`. A pack row is additive: a map
-extends, a list extends, and restating a base row or a duplicate id is refused with a fix. The
-manifest owns the pack's id and version; the loader writes them onto the composed `Style`
+licence), `fonts`, `licences`, `docs`, `preview` and `checks`. The manifest `id` and every
+provided `desk:<id>` must be names the base style rows do not state: a colliding id is
+refused as `id_house_vocabulary` with the base role/key and a fix to choose a unique id.
+Accepted ids are unique to the pack, so the core/frontend name scan is exact. A pack row is
+additive: a map extends, a list extends, and restating a base row or a duplicate id is
+refused with a fix. The manifest owns the pack's id and version; the loader writes them onto
+the composed `Style`
 together with a deterministic pack digest (`pack_digest` over manifest and row bytes).
 
 Two real packs are installed, each data-only and each its own style over the magazine rows:
@@ -70,8 +74,9 @@ and pins stay with their owners.
 - `schema_version_mismatch` — manifest or row schema does not match the style contract.
 - `docs_drift` — this page or a pack self-doc lost a required marker.
 - `example_drift` — the recipe and committed example disagree.
-- `forbidden_core_name` — engine or service code names a new pack or desk id that the base style rows do not already state; generic base vocabulary such as `briefs` is allowed.
-- `hand_mirror` — frontend code hand-mirrors a new pack row id or the pack ships code files.
+- `id_house_vocabulary` — a pack id or provided desk id appears in the base style vocabulary; the finding names the base role/key and asks for a unique id.
+- `forbidden_core_name` — engine or service code quotes a pack or provided desk id; accepted ids are unique to the pack, so any quoted mention is a dependency on it.
+- `hand_mirror` — frontend code quotes a pack or provided desk id or the pack ships code files.
 - `pack_frame_absent` — `--bundle` or `--render` found a frame with no page for the pack's desks.
 - `pack_page_unfit` — a pack page's measured slack, foot, air or hole is negative or missing.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
@@ -90,11 +95,10 @@ code. A pack that needs a new layout procedure waits for a second real need. `pr
 draws through the real SvelteKit reader with npm, Chromium/Playwright and the offline picture
 cache; it is a manual preview path, not a gate, and the geometry judge is the composer's own
 measured space plus the real reader's picture tally, not an outside human visual verdict. The
-core-name scan
-subtracts the base style's existing string vocabulary, so a pack id that reuses a generic
-base-style word (such as `briefs`) checks clean; a quoted mention of a new id in engine,
-service or frontend code still finds, while a base-vocabulary word cannot be separated from
-house vocabulary by its quoted token alone. `PackManifest.kind` accepts `style` and
+core-name scan is exact: pack and provided desk ids that appear in the base style vocabulary
+are refused, so a quoted mention of an accepted pack id in engine, service or frontend code
+is always a finding; a generic base-style word such as `briefs` is not available as a pack
+id. `PackManifest.kind` accepts `style` and
 `desk`, but the checked recipe, capability check and preview front door only support `desk`
 today; a style-only recipe and capability contract wait for a second real need. See
 [style authoring](style-authoring.md) for the house rows and

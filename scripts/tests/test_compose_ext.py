@@ -20,6 +20,7 @@ for _path in (str(SCRIPTS), str(REPO), str(REPO / "backend")):
 
 import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_ext_names  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
 from app.curated.contracts.page_plan import PagePlan  # noqa: E402
@@ -180,7 +181,9 @@ def test_check_refuses_misnamed_invalid_and_drifted_packs_with_fixes(tmp_path: P
     assert any(one.code == "asset_digest_mismatch" and one.fix for one in findings)
 
     capability = _copy_pack(tmp_path, "capability")
-    _rewrite(capability / "pack.json", lambda document: document.update(provides=["desk:ghost"]))
+    _rewrite(
+        capability / "pack.json", lambda document: document.update(provides=["desk:missing_desk"])
+    )
     findings, _style = compose_ext_core.check_pack(capability, root=REPO)
     assert any(one.code == "capability_unknown" and one.fix for one in findings)
 
@@ -200,21 +203,60 @@ def test_core_name_and_frontend_hand_mirror_scans_read_the_given_root(tmp_path: 
     assert all(one.fix for one in findings)
 
 
-def test_briefs_pack_checks_clean_and_previews_with_base_vocabulary_in_core(
+def _copy_essays_as(tmp_path: Path, pack_id: str) -> Path:
+    target = tmp_path / pack_id
+    shutil.copytree(ESSAYS, target)
+    _rewrite(target / "pack.json", lambda document: document.update(id=pack_id))
+    readme = target / "README.md"
+    readme.write_text(readme.read_text().replace("essays", pack_id), encoding="utf-8")
+    return target
+
+
+def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(
     tmp_path: Path,
 ) -> None:
-    target = compose_ext_core.scaffold(
-        "desk", "briefs", directory=tmp_path, name="Briefs", owner="Edition/Compiler"
+    with pytest.raises(compose_ext_core.ExtError) as raised:
+        compose_ext_core.scaffold("desk", "briefs", directory=tmp_path / "packs", name="Briefs")
+    assert raised.value.code == "id_house_vocabulary"
+    assert "briefs" in raised.value.message
+    assert "desks.json:formats.briefing.list_form" in raised.value.message
+    assert "unique" in raised.value.message
+    pack = _copy_essays_as(tmp_path, "briefs")
+    findings, style = compose_ext_core.check_pack(pack, root=REPO)
+    assert style is None
+    codes = [one.code for one in findings]
+    assert findings[0].code == "id_house_vocabulary"
+    assert "forbidden_core_name" in codes
+    assert "desks.json:formats.briefing.list_form" in findings[0].message
+    assert "unique" in findings[0].fix
+    alias = _copy_essays_as(tmp_path, "news_alias")
+    _rewrite(alias / "pack.json", lambda document: document.update(provides=["desk:news"]))
+    findings, style = compose_ext_core.check_pack(alias, root=REPO)
+    assert style is None
+    assert [one.code for one in findings] == ["id_house_vocabulary"]
+    assert "desk id 'news'" in findings[0].message
+    assert "desks.json:desks[1].id" in findings[0].message
+    assert "unique" in findings[0].fix
+    desk = _copy_essays_as(tmp_path, "colliding_desk")
+    _rewrite(
+        desk / "desks.json",
+        lambda document: document["desks"][0].update(id="briefs"),
     )
-    findings, style = compose_ext_core.check_pack(target, root=REPO)
-    assert findings == []
-    assert style is not None and style.desk_row("briefs") is not None
-    result = compose_ext.preview(target)
-    for frame in ("a4", "phone"):
-        assert len(result["frames"][frame]["desks"].get("briefs", [])) >= 1
+    _rewrite(
+        desk / "pack.json",
+        lambda document: document.update(provides=["desk:briefs"]),
+    )
+    findings, style = compose_ext_core.check_pack(desk, root=REPO)
+    assert style is None
+    assert [one.code for one in findings] == ["id_house_vocabulary"]
+    assert "desk id 'briefs'" in findings[0].message
+    assert "desks.json:formats.briefing.list_form" in findings[0].message
+    assert "unique" in findings[0].fix
 
 
-def test_core_name_scan_keeps_new_ids_and_ignores_base_vocabulary(tmp_path: Path) -> None:
+def test_core_name_scan_flags_any_pack_id_and_refuses_colliding_ids(
+    tmp_path: Path,
+) -> None:
     root = tmp_path / "tree"
     core = root / "backend" / "app" / "curated" / "flow" / "names.py"
     core.parent.mkdir(parents=True)
@@ -225,16 +267,23 @@ def test_core_name_scan_keeps_new_ids_and_ignores_base_vocabulary(tmp_path: Path
         "export const HOUSE = 'briefs';\nexport const NEW = 'witness_desk';\n",
         encoding="utf-8",
     )
-    packs = tmp_path / "briefs_packs"
-    briefs = compose_ext_core.scaffold("desk", "briefs", directory=packs)
+    packs = tmp_path / "packs"
+    briefs = _copy_essays_as(packs, "briefs")
     findings, _style = compose_ext_core.check_pack(briefs, root=root)
-    assert findings == []
+    assert [one.code for one in findings] == [
+        "id_house_vocabulary",
+        "forbidden_core_name",
+        "hand_mirror",
+    ]
+    assert all(one.fix for one in findings)
     witness = compose_ext_core.scaffold("desk", "witness_desk", directory=packs)
     findings, _style = compose_ext_core.check_pack(witness, root=root)
     assert [one.code for one in findings] == ["forbidden_core_name", "hand_mirror"]
     assert all(one.fix for one in findings)
-    assert "base style" in findings[0].fix
     assert "witness_desk" in findings[0].message
+    rows = tmp_path / "rows.py"
+    rows.write_text('NAME = "briefs"\n', encoding="utf-8")
+    assert compose_ext_names.mentioning([rows], ["briefs"]) == [(rows, 1, 'NAME = "briefs"')]
 
 
 def test_asset_path_and_missing_asset_findings_still_refuse(tmp_path: Path) -> None:
