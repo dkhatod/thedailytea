@@ -11,14 +11,14 @@ import copy
 import pytest
 from pydantic import ValidationError
 
+from app.curated import style_packs, styles
 from app.curated.contracts.style import Style
-from app.curated.styles import merge_fragment, style_document
 from tests.curated_form_fixtures import ROUTE
 
 
 def test_forms_fragment_merges_beside_end_panel_forms() -> None:
     """A style holds route records and the end panel's own forms at the same time."""
-    document = style_document()
+    document = styles.style_document()
     end_forms = list(document["pages"]["end"]["forms"])
     # A desk names the route it draws with, so the fragment carries every route the desks name
     # beside the card's own: the Practical desk names `procedure.board`, and a forms fragment
@@ -27,7 +27,7 @@ def test_forms_fragment_merges_beside_end_panel_forms() -> None:
     house = {row["route_id"]: row for row in document["form_routes"]}
     expected = sorted(named | {str(ROUTE["route_id"])})
     document.pop("form_routes", None)  # the loaded style already ships the same card route
-    merge_fragment(
+    style_packs.merge_fragment(
         document,
         "forms",
         {"form_routes": [copy.deepcopy(house[route_id]) for route_id in expected]},

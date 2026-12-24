@@ -63,6 +63,8 @@ check_sizes_write = { role = "library", owner = "sizes" }
 check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
+compose_ext = { role = "gate", owner = "composition" }
+compose_ext_core = { role = "library", owner = "composition" }
 concept_families = { role = "library", owner = "docs" }
 concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
@@ -100,7 +102,9 @@ explain_shape_steps = { role = "library", owner = "harness" }
 explain_shapes = { role = "library", owner = "harness" }
 explain_targets = { role = "library", owner = "harness" }
 export_faces = { role = "gate", owner = "product" }
+export_style_rows = { role = "gate", owner = "product" }
 export_tokens = { role = "probe", owner = "product" }
+ext = { role = "gate", owner = "product" }
 fetch_core_models = { role = "probe", owner = "corpus" }
 fetch_models = { role = "probe", owner = "corpus" }
 flake_hunt = { role = "gate", owner = "lake" }
@@ -213,6 +217,7 @@ tests_cmd = { role = "probe", owner = "lake" }
 tests_record = { role = "library", owner = "lake" }
 tests_reds = { role = "library", owner = "lake" }
 tip_audit = { role = "gate", owner = "landing" }
+tip_digest = { role = "library", owner = "landing" }
 tip_inputs = { role = "library", owner = "landing" }
 tip_stamps = { role = "gate", owner = "landing" }
 tip_signal = { role = "library", owner = "landing" }

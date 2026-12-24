@@ -30,6 +30,25 @@ PREPUSH = Provenance(
     declared="a lane runs it before pushing and reads its one-line-per-stage verdict; it "
     "composes land-check plus the local diff/docs checks and is never a CI invoker",
 )
-PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, LANE_FINISH, PREPUSH)
+COMPOSE_EXT = Provenance(
+    "compose-ext",
+    "none",
+    1,
+    "gate:selftest",
+    declared="harness/selftest.toml's [[instrument]] row runs `make compose-ext` and grades "
+    "a clean check (valid) and an unknown pack refusal (invalid), so `make selftest` is the "
+    "invoker and a reader; the pack authoring preview is its own answer",
+)
+EXT = Provenance(
+    "ext",
+    "the scaffolded plugin folder (`ext new`)",
+    1,
+    "gate:selftest",
+    declared="read by `harness/selftest.toml`'s `[[instrument]]` row: `make selftest` runs "
+    "`make ext` to check the shared example and refuse a missing folder; `new` writes the "
+    "plugin folder it creates and `list` prints the catalogue, while the instrument grading is "
+    "the code reader this tree counts",
+)
+PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, LANE_FINISH, PREPUSH, COMPOSE_EXT, EXT)
 
 __all__ = ["PROVENANCE", "Provenance"]
