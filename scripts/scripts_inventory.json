@@ -4399,7 +4399,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 693,
+      "lines": 694,
       "callers": {
         "make": [
           "trial-report"
