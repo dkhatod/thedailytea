@@ -758,6 +758,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Bundle */
+        get: operations["get_edition_bundle_v1_editions__edition_id__bundle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions/{edition_id}/plan": {
         parameters: {
             query?: never;
@@ -790,23 +807,6 @@ export interface paths {
          * @description The reader's wire slice, precompressed at publish (ADR-0197).
          */
         get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/editions/{edition_id}/bundle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Edition Bundle */
-        get: operations["get_edition_bundle_v1_editions__edition_id__bundle_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6346,6 +6346,56 @@ export interface operations {
             };
         };
     };
+    get_edition_bundle_v1_editions__edition_id__bundle_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A self-contained offline reading bundle for one frozen edition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_edition_plan_v1_editions__edition_id__plan_get: {
         parameters: {
             query?: {
@@ -6424,56 +6474,6 @@ export interface operations {
                 content: {
                     "application/gzip": string;
                     "application/json": Record<string, never>;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_edition_bundle_v1_editions__edition_id__bundle_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A self-contained offline reading bundle for one frozen edition. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/zip": string;
                 };
             };
             /** @description Validation Error */
