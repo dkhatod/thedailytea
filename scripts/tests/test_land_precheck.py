@@ -661,7 +661,7 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(
         assert ran.code == 0, _says(ran)
         line = _stage_line(ran, "owning-tests")
         assert line.split("·")[1].strip() == "exit 0", line
-        assert "pytest collected no tests" in line, line
+        assert "green (pytest (1 changed test file(s) run themselves) + declared (" in line, line
         seconds = _stage_seconds(ran, "owning-tests")
         assert seconds < STAGE_SECONDS, (
             f"the nested precheck tests ran inside the precheck: {seconds:.1f} s"
