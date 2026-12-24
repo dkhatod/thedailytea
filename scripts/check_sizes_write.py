@@ -48,15 +48,19 @@ def write_targets(raw_paths: list[str], files: list[tuple[str, int, int]]) -> li
 
 
 def record(raw_paths: list[str], files: list[tuple[str, int, int]], budgets: dict[str, int]) -> int:
-    """Write the budget table for `--write`, after both refusals have passed."""
+    """Write the budget table for `--write`, after the policy refusals have passed."""
     sizes = {rel: size for rel, size, _ceiling in files}
+    reasons = check_sizes_guard.debt_reasons()
     check_sizes_paths.refuse_dead_budget_keys(sizes, budgets)
     chosen = set(write_targets(raw_paths, files)) if raw_paths else set(sizes)
     check_sizes_guard.refuse_raised_budgets(chosen, sizes, budgets)
-    check_sizes_guard.refuse_unreasoned_new_debt(
-        chosen, files, budgets, check_sizes_guard.debt_reasons()
-    )
+    check_sizes_guard.refuse_unreasoned_new_debt(chosen, files, budgets, reasons)
     small = check_sizes.SMALL_FILE_LINES
+    if raw_paths:
+        prospective = {**budgets, **{rel: sizes[rel] for rel in chosen if sizes[rel] >= small}}
+    else:
+        prospective = {rel: size for rel, size, _ceiling in files if size >= small}
+    check_sizes_guard.refuse_unreasoned_over_ceiling(files, prospective, reasons)
     if raw_paths:
         budgets.update({rel: sizes[rel] for rel in chosen if sizes[rel] >= small})
         print(
@@ -64,7 +68,7 @@ def record(raw_paths: list[str], files: list[tuple[str, int, int]], budgets: dic
             f"(filtered to {len(raw_paths)} path(s); other budgets untouched)"
         )
     else:
-        budgets = {rel: size for rel, size, _ceiling in files if size >= small}
+        budgets = prospective
         print(f"size: budgets recorded for {len(budgets)} file(s)")
     check_sizes.BUDGETS.write_text(json.dumps(budgets, indent=2, sort_keys=True) + "\n")
     return 0
