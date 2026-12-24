@@ -19,7 +19,7 @@ The check loads the manifest contract owner (`backend/app/plugins/manifest.py`) 
 
 | Idea | Current owner / seam | Additive next step |
 |---|---|---|
-| Retention registry | `backend/app/core/retention.py` `RETENTION_REGISTRY` (enforced against the baseline migration and live catalog by tests) | A new kept table registers its pin or is refused; retention is policy only, no job runs. |
+| Retention registry | `backend/app/core/retention.py` `RETENTION_REGISTRY`/`PIN_RULES`/`RETENTION_CLASSES`/`RETENTION_MODES` (enforced against migrations, model metadata and live catalog by tests; see [data model](data-model.md) §8) | A new kept table registers its pin or pointer edge or is refused; Smart Clean (default) vs Permanent is policy only, no cleanup job runs until owner approval. |
 | Module import boundaries | `pyproject.toml` `[tool.importlinter]` contracts | A new module brings its own routes, services, repositories and job kinds registered at startup, and talks to the rest through IDs and jobs. |
 | Extension packages | `backend/app/services/extension_catalog.py` and `GET /v1/extensions`; one package/capability read model for sources and looks ([extensions](extensions.md)) | A new capability kind needs its contract owner, permissions, trust tier and a second-consumer proof before it enters the catalog; install/disable persistence is an owner-gated schema/API change. |
 | Source behaviour | `backend/app/curated/facts/adapters/` declares `Capabilities` | A channel/grouping/row behaviour is a flag in the adapter, never a source name in an engine file. |
