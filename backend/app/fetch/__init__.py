@@ -1,4 +1,4 @@
-"""The shared fetch layer: the only route to the network (docs/plugins.md §5).
+"""The shared fetch layer: the only route to the network (docs/plugins.md).
 
 Plugins receive the client built here as `ctx.http`. It enforces:
 
@@ -18,9 +18,9 @@ Plugins receive the client built here as `ctx.http`. It enforces:
 
 Known MVP gap: the check resolves the name, then the connection resolves it
 again (a DNS-rebinding window). Pinning the checked address needs a custom
-connection pool; recorded in docs/adr/0009.
+connection pool; recorded in docs/plugins.md.
 
-Not yet here (docs/plugins.md §5): retry with backoff and the shared response
+Not yet here (docs/plugins.md): retry with backoff and the shared response
 cache. Conditional GETs are a plugin's own `ctx.state` (ETag, If-Modified-Since).
 
 This module imports nothing from the domain layers (import-linter contract

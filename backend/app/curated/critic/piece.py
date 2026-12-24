@@ -7,7 +7,7 @@ the measure asks about them:
 
 - **Where does the eye enter?** The *entry* is the piece carrying the spread's largest still,
   else its largest block. The squint reads a still as one mass and prose as texture
-  (`docs/curated-edition-design.md` §15, "Known limits"), so a picture outranks a paragraph of
+  (`docs/art-direction.md` §15, "Known limits"), so a picture outranks a paragraph of
   twice its area, and the entry is what a reader looks at first.
 - **Does a rival claim it?** A second still at ``COMPETITOR`` of the entry's frame, or a lesser
   piece set larger than the entry's title, is a second place to start. The owner read the live

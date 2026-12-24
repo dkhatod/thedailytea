@@ -4,7 +4,7 @@
 
 **Status:** design record, November 2026 (TASK-DK0363). Not a contract and not an ADR; the
 accepted [ADR-0088 amendments](../adr/0088-amendment-12-what-the-paper-printed.md), the
-[composition engine](../composition-engine.md) and the [page kit](../curated-edition-page-kit.md) are
+[composition engine](../composition-engine.md) and the [page kit](curated-edition-page-kit-2026-11.md) are
 current rules. It records the design conversation and the owner's decisions at the time.
 
 **This design starts again on purpose.** The owner asked for a new direction that is not

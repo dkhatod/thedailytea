@@ -129,7 +129,7 @@ def test_manifest_declares_a_config_schema() -> None:
     assert schema["required"] == ["url"]
     properties = schema["properties"]
     assert isinstance(properties, dict)
-    # The feed URL is the source's identity: shown, never edited (docs/adr/0014).
+    # The feed URL is the source's identity: shown, never edited (docs/plugins.md).
     assert properties["url"]["readOnly"] is True
     assert {"full_text", "include_images"} <= properties.keys()
 
@@ -205,7 +205,7 @@ def test_atom_maps_to_article_items(rss) -> None:
 
 def test_full_text_false_emits_summary_only_items(rss) -> None:
     """ADR-0010 §2's "no body -> drop" rule is conditional on `full_text`
-    (docs/adr/0013): a source explicitly set to summary-only keeps every
+    (docs/plugins.md): a source explicitly set to summary-only keeps every
     item that has identity, including the one that used to be dropped for
     having no `content:encoded` at all."""
     items = rss.parse_feed(SUBSTACK_RSS, full_text=False)
@@ -309,7 +309,7 @@ async def test_fetch_threads_extraction_settings_from_config(rss) -> None:
         (404, "not_found"),
         # A host that answered and refused, not a host we could not reach: 400
         # is Substack refusing `offset`, 405 a blocked verb, 418 anything else
-        # unusual (docs/adr/0061).
+        # unusual (docs/plugins.md).
         (400, "refused"),
         (405, "refused"),
         (418, "refused"),

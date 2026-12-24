@@ -6,7 +6,7 @@
  *   things  names, topics and credits that recur across sources. A thing is
  *           an inference from text and says so (`basis`). Two sources that
  *           share a phrase share a phrase; the Atlas never says they share a
- *           person, a story, or an influence (docs/product-direction.md).
+ *           person, a story, or an influence (docs/product.md).
  */
 import type { Appearance, Evidence } from './types';
 

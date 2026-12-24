@@ -1,4 +1,4 @@
-# Test-only plugin with a secret config field (docs/adr/0014). No real plugin
+# Test-only plugin with a secret config field (docs/plugins.md). No real plugin
 # declares a secret yet, so this one proves the write-only path end to end.
 id = "secretdemo"
 name = "Secret demo (tests only)"

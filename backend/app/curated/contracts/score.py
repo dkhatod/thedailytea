@@ -3,7 +3,7 @@
 The score is a record, not a second judge. The editor owns the alcove item, art owns its
 treatment and the day's hue, style data declares the turns, and the one judge decides which
 paper prints. This module states those facts and the closed vocabularies they use. It never
-reads a style, calls a critic or decodes a picture (`docs/adr/0109-*`).
+reads a style, calls a critic or decodes a picture (`docs/composition-engine-decisions.md`).
 """
 
 from __future__ import annotations

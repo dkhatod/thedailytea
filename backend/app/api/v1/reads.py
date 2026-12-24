@@ -1,4 +1,4 @@
-"""Read state routes (docs/auth-and-api.md §4, reader-rebuild-design.md Persistence, ADR-0014,
+"""Read state routes (docs/auth-and-api.md §4, docs/reader.md Persistence, ADR-0014,
 ADR-0096 amendment 1 §4).
 
 `GET /v1/editions/{id}/reads` lists the items the reader opened of that edition; `POST` records

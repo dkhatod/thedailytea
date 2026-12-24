@@ -1,6 +1,6 @@
 """Source identity: which config keys decide that two follows are one source.
 
-Pure functions; services call these before writing (docs/adr/0013).
+Pure functions; services call these before writing (docs/plugins.md).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ def config_hash(config: dict[str, Any]) -> str:
 
     **Always call this with `identity_config(config)`, never the whole
     config.** `config_hash` only answers "same row or a new one"; it must
-    never see a field a user can edit later (docs/adr/0013).
+    never see a field a user can edit later (docs/plugins.md).
     """
     canonical = json.dumps(config, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -28,7 +28,7 @@ def config_hash(config: dict[str, Any]) -> str:
 
 # Which config keys identify a source, per plugin. Explicit, keyed by the
 # plugin: a rule inferred from "whatever keys happen to be present" silently
-# picks a field when a plugin renames one (docs/adr/0013).
+# picks a field when a plugin renames one (docs/plugins.md).
 IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     "rss": ("url",),
     # Same key as RSS, so a source moved from `rss` keeps its config_hash (ADR-0043).
@@ -50,7 +50,7 @@ IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
 
 def identity_config(plugin_id: str, config: dict[str, Any]) -> dict[str, Any]:
     """The subset of `config` that identifies *which source this is* — the only
-    part that should ever feed `config_hash` (docs/adr/0013).
+    part that should ever feed `config_hash` (docs/plugins.md).
 
     Everything else in `config` is a setting: a user can change it (e.g. the
     RSS extraction toggles, an events window) without that being "a different
