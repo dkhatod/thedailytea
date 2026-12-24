@@ -4,6 +4,8 @@ A plugin is a folder with `plugin.toml` and a Python module; first-party and thi
 
 `make ext` is the front door for source plugins: `ARGS="list"` lists every plugin, `ARGS="new source <id> --dir plugins"` scaffolds a first-party plugin from the checked recipe (`--dir <plugins-dir>` for an operator folder), and `ARGS="check [<folder>]"` checks one folder or the whole repo offline. The full contract and finding codes live in [extension seams](extension-seams.md).
 
+The user-facing **Extensions** catalog and package/capability model are in [extensions](extensions.md). Source plugins currently appear there as source capabilities derived from their loaded manifest; the manifest itself does not declare capability packages yet.
+
 ## Manifest
 
 ```toml

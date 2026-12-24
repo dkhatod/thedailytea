@@ -325,6 +325,30 @@ wasAttributedTo = None
 _ = wasAttributedTo  # why: pydantic response field · exact-frozen-manifest
 wasGeneratedBy = None
 _ = wasGeneratedBy  # why: pydantic response field · exact-frozen-manifest
+
+
+get_extensions = None
+_ = get_extensions  # why: FastAPI route handler · extensions-catalog
+compatibility = None
+_ = compatibility  # why: pydantic response field · extensions-catalog
+license = None
+_ = license  # why: pydantic response field · extensions-catalog
+used_by = None
+_ = used_by  # why: pydantic response field · extensions-catalog
+toggle_capability = None
+_ = toggle_capability  # why: test-facing catalog operation · extensions-catalog
 _network_backend = None
 # why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
 _ = _network_backend
+_inside_the_pack = None
+_ = _inside_the_pack
+docs = None
+_ = docs
+licences = None
+_ = licences
+provides = None
+_ = provides
+pack_paths = None
+_ = pack_paths
+pack_style = None
+_ = pack_style

@@ -50,13 +50,18 @@ dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
-# A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
+# A build step, not a hand run: the cuts and their width tables, the reader's sheet, then the settings rows.
 # `faces-check` proves the committed files are the ones the style's rows state, offline;
 # `FACES_WRITE=1 make faces-check` rebuilds them first, then checks them.
 .PHONY: faces-check
 faces-check:
 	$(if $(FACES_WRITE),uv run python scripts/instance_curated_fonts.py && )uv run python scripts/instance_curated_fonts.py --check
 	$(if $(FACES_WRITE),uv run python scripts/export_faces.py && )uv run python scripts/export_faces.py --check
+	$(if $(FACES_WRITE),uv run python scripts/export_style_rows.py && )uv run python scripts/export_style_rows.py --check
+
+.PHONY: compose-ext
+compose-ext:
+	uv run python scripts/compose_ext.py $(if $(ARGS),$(ARGS),list)
 
 # --- Source plugin front door: list, new from the checked recipe, check offline (scripts/ext.py) ---
 # One route for a human and an agent: `make ext` lists, `make ext ARGS="new source <id> --dir <dir>"`
@@ -965,8 +970,9 @@ walls-refresh:
 # parity trio, `check_sizes --changed`, the static delta, `check_comments.py` whole tree (the
 # unmarked-comment pins; 2 s, and the only place CI ran no whole-tree pin gate), the pins
 # re-derived and `tip-audit --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
-# exit 2 NOT MEASURED when BASE is not a sha. This is the single local pre-PR/pre-push gate too:
-# bare, it resolves the branch's own base through `scripts/static_changed.py --print-base`
+# exit 2 NOT MEASURED when BASE is not a sha. `verify.yml`'s backend job runs it; the lane's
+# local pre-push route is `make prepush`. Bare, it resolves the branch base through
+# `scripts/static_changed.py --print-base`
 # (claim sha, else upstream merge-base; `BASE=<sha>` overrides), so a stacked PR diffs its own
 # PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
 # pull requests and the bounded push before sha (or a landed floor at/after it) for pushes. `LANE=<lane>` (or
@@ -990,13 +996,13 @@ walls-refresh:
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
 # --- The local prepush gate (scripts/prepush.py) ---
-# `make prepush [BASE=<sha>] [ARGS=--dry-run]` runs `git diff --check`, the static docs-example
-# layer (`scripts/check_examples.py --no-run`) and the CI floor (`scripts/land_check.py`: owner
-# tests via `scripts/verify_changed.py`, static delta, sizes, comments, derived pins via
-# `scripts/rederive.py`, tip-audit) with one line per stage. Exit 0 green, 1 red, 2 NOT
-# MEASURED, and red outranks NOT MEASURED; `scripts/prepush.py` owns the full contract. Bounded:
-# it skips the slow private-corpus run (`make land-corpus` owns that) and never runs
-# `land-suite` or `verify-full`. CI remains the gate; this is its local parity check.
+# `make prepush [BASE=<sha>] [ARGS=--dry-run]` is the one local pre-push route: `git diff --check`,
+# the static docs-example layer and the CI floor with read-only pins (`scripts/rederive.py
+# --check`, never rewriting the tree) with one line per stage. It labels CI work not reproduced
+# locally; `--dry-run` audits nightly/verify triggers and prints the plan, CI jobs and aggregator
+# note. Exit 0 green, 1 red, 2 NOT MEASURED, and red outranks NOT MEASURED; `scripts/prepush.py`
+# owns the contract. Bounded: skips corpus-quality and never runs land-suite or verify-full. CI
+# remains the gate; this is its local preflight.
 .PHONY: prepush
 prepush:
 	uv run python scripts/prepush.py $(CALLER_BASE_ARG) $(ARGS)

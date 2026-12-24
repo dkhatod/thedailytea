@@ -98,6 +98,9 @@ MANIFEST: dict[str, str] = {
         "shared executor for scoped note_sources insert statements passed by keep_mark "
         "and keep_source"
     ),
+    "repositories/plugin_manifests.py::list_manifests": (
+        "instance-wide loaded plugin manifests; the plugins table has no user owner"
+    ),
     "repositories/plugins.py::get_manifest": (
         "instance-wide plugin registry; the table has no user owner"
     ),
