@@ -17,8 +17,8 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from scripts import impact, verify_changed  # noqa: E402
-from tools.test_visibility import selector  # noqa: E402
+from scripts import impact, land_suite_config, verify_changed  # noqa: E402
+from tools.test_visibility import selector, selector_data  # noqa: E402
 
 MAKEFILE = "selftest:\n\t@echo ok\n"
 MODULE = "VALUE = 1\n"
@@ -262,3 +262,95 @@ def test_the_real_tree_selects_reason_census_and_reaches_load_pool_from_sources(
         "backend/app/repositories/editions.py",
         1,
     )
+
+
+def test_this_checkout_selects_the_library_guard_tests_for_a_library_change() -> None:
+    """A library edit selects the unchanged guards that read the library by path/AST.
+
+    PR #199 edited tools/test_visibility/reconcile_evidence.py; the import closure ran its
+    reconcile tests, but the seam guard that scans the library for a product path sat in the same
+    test root and was never selected (bn-deec3260b2). The declared row is the product owner for a
+    non-import guard: it must select the seam, config and redaction-owner guards and the repo-wide
+    raw-spawn pin without placing an unimported file.
+    """
+    changed = ("tools/test_visibility/reconcile_evidence.py",)
+    edges = impact.data_edges(impact.ROOT)
+    required = {
+        "tools/test_visibility/tests/test_seam_paths.py",
+        "tools/test_visibility/tests/test_visibility_config.py",
+        "tools/test_visibility/tests/test_visibility_redaction_owner.py",
+        "harness/tests/test_primitive_duplication.py",
+    }
+    assert required <= set(impact.declared_tests(changed, edges))
+    row = next(edge for edge in edges if Path(changed[0]).full_match(edge.glob))
+    assert row.places is False
+    assert row.why.strip()
+    matched = selector_data.matching_edges(changed[0], edges)
+    assert required <= {test for edge in matched for test in edge.tests}
+    assert not impact.selector_closure.is_declared("tools/test_visibility/unimported_new.py", edges)
+
+
+def test_this_checkout_selects_script_tree_guards_below_the_top_level() -> None:
+    """edition_reel and script tests sit under scripts but not under the top-level scripts/*.py."""
+    changed = ("scripts/edition_reel/loop.py", "scripts/tests/test_skip_guard.py")
+    edges = impact.data_edges(impact.ROOT)
+    required = {
+        "harness/tests/test_primitive_duplication.py",
+        "scripts/tests/test_skip_guard.py",
+    }
+    for path in changed:
+        assert required <= set(impact.declared_tests((path,), edges)), path
+        row = next(edge for edge in edges if Path(path).full_match(edge.glob))
+        assert row.places is False
+        assert row.why.strip()
+    assert not impact.selector_closure.is_declared("scripts/edition_reel/unimported_new.py", edges)
+
+
+def test_every_pytest_root_has_a_declared_guard_edge() -> None:
+    """A pytest root whose owning source tree has no declared row has no selected guard on edit."""
+    edges = impact.data_edges(impact.ROOT)
+    for test_root in land_suite_config.SUITE_PATHS:
+        owner = test_root.removesuffix("/tests")
+        probes = (
+            f"{owner}/guard_probe.py",
+            f"{owner}/tests/test_guard_probe.py",
+        )
+        matched = [
+            edge.glob
+            for edge in edges
+            if edge.tests and any(Path(probe).full_match(edge.glob) for probe in probes)
+        ]
+        assert matched, f"{test_root} owning tree {owner!r} has no declared guard data edge"
+
+
+def test_library_guard_row_does_not_place_an_unimported_library_file(tmp_path: Path) -> None:
+    """places = false keeps the fail-closed blind fallback while still selecting the guard."""
+    layout = '[tool.tdt.visibility]\npath_roots = ["tools/", ""]\nscan_roots = ["tools"]\n'
+    edge = layout + (
+        '\n[[tool.tdt.visibility.data_edges]]\nglob = "tools/test_visibility/**/*.py"\n'
+        'tests = ["tools/test_visibility/tests/test_seam_paths.py"]\n'
+        'why = "the seam guard scans the visibility library by AST"\n'
+        "places = false\n"
+    )
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "edges@test.invalid")
+    _git(root, "config", "user.name", "Edges Test")
+    _write(root, "pyproject.toml", edge)
+    _write(root, "tools/test_visibility/__init__.py", "")
+    _write(root, "tools/test_visibility/core.py", MODULE)
+    _write(
+        root,
+        "tools/test_visibility/tests/test_seam_paths.py",
+        "def test_guard():\n    assert True\n",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    _write(root, "tools/test_visibility/core.py", MODULE + "OTHER = 2\n")
+    _write(root, "tools/test_visibility/new_blind.py", MODULE)
+    found = impact.select(root, "HEAD")
+    assert "tools/test_visibility/tests/test_seam_paths.py" in found.tests, found.tests
+    assert found.fallback.startswith("no importer:"), found.fallback
+    assert "tools/test_visibility/new_blind.py" in found.fallback, found.fallback
+    assert verify_changed.route(found) == verify_changed.WHOLE_SUITE
