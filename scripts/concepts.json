@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1313,
-  "inline": 1721,
-  "total": 3034
+  "inline": 1701,
+  "total": 3014
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 50,
+   "consumers": 51,
    "lines": 177
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 21,
+   "consumers": 22,
    "lines": 82
   },
   {
@@ -2885,7 +2885,7 @@
    "area": "backend/curated",
    "purpose": "The ids the paper will print, from real emitted material, never intent.",
    "consumers": 6,
-   "lines": 42
+   "lines": 39
   },
   {
    "name": "RoomSpec",
@@ -9084,7 +9084,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 25,
+   "consumers": 24,
    "lines": 14
   },
   {
@@ -9095,7 +9095,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 15,
-   "lines": 467
+   "lines": 443
   },
   {
    "name": "EditionPagePlanRepo",
@@ -9118,16 +9118,6 @@
    "lines": 10
   },
   {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 12,
-   "lines": 105
-  },
-  {
    "name": "EditionReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -9146,6 +9136,16 @@
    "purpose": "",
    "consumers": 11,
    "lines": 203
+  },
+  {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 105
   },
   {
    "name": "Profile",
@@ -9405,7 +9405,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 76
+   "lines": 67
   },
   {
    "name": "RecipeRepository",
@@ -9515,7 +9515,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 33
+   "lines": 31
   },
   {
    "name": "EditionListResponse",
@@ -10885,7 +10885,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 12
+   "lines": 11
   },
   {
    "name": "owed_lead",

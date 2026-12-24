@@ -30,7 +30,7 @@ def test_sections_own_head_rows_filler_features_and_pairings() -> None:
     printed = PrintedIds.of_sections(sections, plan)
     for item_id in ("a", "b", "c"):
         assert printed.includes(item_id)
-    assert printed.adding(("d",)).includes("d")
+    assert printed.includes("d")
     assert not printed.includes("missing")
 
 

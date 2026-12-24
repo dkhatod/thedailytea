@@ -18,8 +18,6 @@ export type ReadAct = {
 	passed?: boolean;
 	depth_bp?: number;
 	dismissed?: boolean;
-	/** Clearing generations this write was issued under; stale ones are dropped server-side. */
-	generation?: number;
 	paper_generation?: number;
 };
 
@@ -64,8 +62,7 @@ export async function recordRead(
 export async function markRead(
 	editionId: string,
 	itemId: string,
-	generation?: number,
 	paperGeneration?: number
 ): Promise<boolean> {
-	return recordRead(editionId, itemId, { opened: true, generation, paper_generation: paperGeneration });
+	return recordRead(editionId, itemId, { opened: true, paper_generation: paperGeneration });
 }

@@ -189,16 +189,11 @@ async def test_a_plugin_alias_with_a_nul_is_refused_and_not_stored(
 async def test_a_channel_with_a_nul_is_refused_at_every_door_and_changes_nothing(
     client: httpx.AsyncClient, session: AsyncSession, catalog: None
 ) -> None:
-    """One guard in `normalize_channels` covers adding, setting and bulk
+    """One guard in `normalize_channels` covers adding and setting
     channels — the whitespace squeeze alone lets a NUL through."""
     _user, paper, source = await _paper_and_source(client, session)
     for tag in _at_edges("{}tech"):
         refused = await client.put(f"/v1/sources/{source}/tags", json={"tags": [tag]})
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_channel"
-        refused = await client.put(
-            "/v1/sources/tags", json={"source_ids": [str(source)], "add": [tag]}
-        )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
         refused = await client.post(

@@ -15,11 +15,6 @@ class InvalidDeskChoiceError(AppError):
     http_status = 422
 
 
-class SettingsCursorError(AppError):
-    code = "validation_error"
-    http_status = 422
-
-
 class PaperCreateError(AppError):
     """A paper could not be created; `code` names why (limit, name)."""
 

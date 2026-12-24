@@ -235,7 +235,7 @@ no network.
 - `item_reads`: `PK(user_id, edition_id, item_id)` with composite edition/item
   `CASCADE` edges, read/seen/passed/dismissed instants, bounded depth, and
   checks requiring an act and depth only with a read.
-- `read_clearings`: per-reader scope generations (`user`, `paper:<paper_id>`),
+- `read_clearings`: per-reader `paper:<paper_id>` clearing generations,
   bumped in their own transaction; late stale-generation writes are dropped and
   editions are never mutated.
 - `item_highlights`: pinned to an exact version with composite `RESTRICT`;
