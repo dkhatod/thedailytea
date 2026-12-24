@@ -1080,7 +1080,6 @@
   "frontend/src/lib/curated/review/ReviewPlate.svelte": 262,
   "frontend/src/lib/layout/Colophon.svelte": 94,
   "frontend/src/lib/layout/EditionPage.svelte": 262,
-  "frontend/src/lib/layout/EndOfEdition.svelte": 55,
   "frontend/src/lib/layout/LeadStory.svelte": 46,
   "frontend/src/lib/layout/Mastbar.svelte": 165,
   "frontend/src/lib/layout/Masthead.svelte": 42,

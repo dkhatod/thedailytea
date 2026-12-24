@@ -43,7 +43,7 @@
 	const settingsWorkspace = $derived(
 		page.route.id === '/papers/[slug]/settings' || page.route.id === '/papers/[slug]/atlas' || page.route.id === '/recipes'
 	);
-	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
+	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]' || page.route.id === '/papers/[slug]/editions/[number]/print');
 	let { children }: LayoutProps = $props();
 </script>
 
