@@ -27,7 +27,7 @@ provider = "spotify"          # only provider so far
 
 A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. A `readOnly: true` field is identity: every field feeding `config_hash` must be read-only. `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
 
-First-party plugins: `rss`, `substack`, `youtube`, `google_news`, `anilist`, `spotify`, `all_events` and `web_recipe` (declarative recipe; no code install). They produce `article@1`, `video@1` and `event@1` items.
+First-party plugins live in `plugins/`; `make ext ARGS="list"` prints the current ids, docs, identity and settings (the declarative recipe is data; no code install). They produce `article@1`, `video@1` and `event@1` items.
 
 ## Interface
 
