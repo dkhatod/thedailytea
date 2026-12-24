@@ -1817,7 +1817,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 667,
+      "lines": 669,
       "callers": {
         "make": [
           "impact",
@@ -2251,6 +2251,7 @@
           "scripts/tests/test_corpus_stage_coverage.py",
           "scripts/tests/test_land_corpus.py",
           "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_skip_guard.py"
         ],
         "docs": [],
