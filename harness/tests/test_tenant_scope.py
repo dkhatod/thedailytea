@@ -136,6 +136,116 @@ SCOPED_WITH_NEW_UNSCOPED_METHOD = (
 """
 )
 
+TAUTOLOGICAL_SCOPE_SOURCE = """
+from sqlalchemy import select, text
+from app.models import papers
+
+
+class EditionReadRepo:
+    def __init__(self, session):
+        self._session = session
+
+    async def order_token(self, profile_id):
+        return await self._session.execute(
+            text("SELECT id FROM papers WHERE id = :p ORDER BY user_id"),
+            {"p": profile_id},
+        )
+
+    async def join_equality(self, profile_id):
+        return await self._session.execute(
+            text(
+                "SELECT a.id FROM papers a JOIN papers b"
+                " ON a.user_id = b.user_id WHERE a.id = :p"
+            ),
+            {"p": profile_id},
+        )
+
+    async def core_self_equality(self):
+        return await self._session.execute(
+            select(papers).where(papers.c.user_id == papers.c.user_id)
+        )
+
+    async def core_order_only(self):
+        return await self._session.execute(select(papers).order_by(papers.c.user_id))
+"""
+
+UNQUALIFIED_PAIR_SOURCE = """
+from sqlalchemy import text
+
+
+class EditionReadRepo:
+    def __init__(self, session):
+        self._session = session
+
+    async def unscoped_unqualified_pair(self, *, profile_id, user_id):
+        return await self._session.execute(
+            text(
+                "SELECT ps.source_id FROM paper_sources"
+                " JOIN items i ON i.source_id = ps.source_id"
+                " WHERE i.user_id = :u AND paper_id = :p"
+            ),
+            {"p": profile_id, "u": user_id},
+        )
+
+    async def single_table_pair_without_scope(self, profile_id):
+        return await self._session.execute(
+            text("SELECT source_id FROM paper_sources WHERE paper_id = :p"),
+            {"p": profile_id},
+        )
+"""
+
+MULTI_HOP_DELEGATION_SOURCE = """
+from sqlalchemy import text
+
+
+class ChainRepo:
+    def __init__(self, session):
+        self._session = session
+
+    async def a(self, profile_id):
+        return await self.b(profile_id)
+
+    async def b(self, profile_id):
+        return await self.c(profile_id)
+
+    async def c(self, profile_id):
+        return await self._session.execute(
+            text("SELECT id FROM papers WHERE id = :p"),
+            {"p": profile_id},
+        )
+"""
+
+SCOPED_CORE_AND_JOIN_SOURCE = """
+from sqlalchemy import insert, select, text
+from app.models import papers
+
+
+class EditionReadRepo:
+    def __init__(self, session, user_id):
+        self._session = session
+        self._user_id = user_id
+
+    async def core_scoped(self):
+        return await self._session.execute(
+            select(papers).where(papers.c.user_id == self._user_id)
+        )
+
+    async def core_insert_scoped(self):
+        await self._session.execute(
+            insert(papers).values(id=self._user_id, user_id=self._user_id)
+        )
+
+    async def joined_pair_scoped(self, *, profile_id):
+        return await self._session.execute(
+            text(
+                "SELECT s.id FROM sources s JOIN paper_sources ps"
+                " ON ps.user_id = s.user_id"
+                " WHERE s.user_id = :u AND ps.paper_id = :p"
+            ),
+            {"p": profile_id, "u": self._user_id},
+        )
+"""
+
 WITNESSES: tuple[dict[str, Any], ...] = (
     {
         "name": "known_unscoped_edition_accessors",
@@ -169,6 +279,43 @@ WITNESSES: tuple[dict[str, Any], ...] = (
         "sources": {"editions.py": SCOPED_WITH_NEW_UNSCOPED_METHOD},
         "exit_code": 1,
         "must_contain": ("EditionReadRepo.foreign_number [UNSCOPED]",),
+    },
+    {
+        "name": "tautological_scope_predicates",
+        "sources": {"editions.py": TAUTOLOGICAL_SCOPE_SOURCE},
+        "exit_code": 1,
+        "must_contain": (
+            "EditionReadRepo.order_token [UNSCOPED]",
+            "EditionReadRepo.join_equality [UNSCOPED]",
+            "EditionReadRepo.core_self_equality [UNSCOPED]",
+            "EditionReadRepo.core_order_only [UNSCOPED]",
+        ),
+    },
+    {
+        "name": "unqualified_pair_reference",
+        "sources": {"editions.py": UNQUALIFIED_PAIR_SOURCE},
+        "exit_code": 1,
+        "must_contain": (
+            "EditionReadRepo.unscoped_unqualified_pair [PAIR_GAP]",
+            "paper_sources",
+            "EditionReadRepo.single_table_pair_without_scope [PAIR_GAP]",
+        ),
+    },
+    {
+        "name": "multi_hop_delegation",
+        "sources": {"editions.py": MULTI_HOP_DELEGATION_SOURCE},
+        "exit_code": 1,
+        "must_contain": (
+            "ChainRepo.a [UNSCOPED]",
+            "ChainRepo.b [UNSCOPED]",
+            "ChainRepo.c [UNSCOPED]",
+        ),
+    },
+    {
+        "name": "scoped_core_and_join_replacement",
+        "sources": {"editions.py": SCOPED_CORE_AND_JOIN_SOURCE},
+        "exit_code": 0,
+        "must_contain": ("tenant_scope: clean",),
     },
 )
 
@@ -469,6 +616,80 @@ async def test_wrong_paper_publication_receipt_is_refused() -> None:
                 )
                 == seeded["eb1"]
             )
+            await trans.rollback()
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.slow
+async def test_two_user_runtime_exploit_is_blocked_by_scope() -> None:
+    """Postgres shows the unscoped leak, then proves the scoped paths refuse it with 404."""
+    from sqlalchemy import insert, text
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+    from app.models import notes, paper_sources
+    from app.repositories.errors import NotFoundError
+    from app.repositories.notes import NoteRepository
+    from app.repositories.profiles import ProfileRepository
+
+    engine = create_async_engine(_postgres_url())
+    try:
+        async with engine.connect() as conn:
+            trans = await conn.begin()
+            session = AsyncSession(bind=conn, expire_on_commit=False)
+            seeded = await _seed(session)
+            alice_note, bob_note = uuid.uuid4(), uuid.uuid4()
+            for note_id, user_id, title in (
+                (alice_note, seeded["alice"], "AliceNote"),
+                (bob_note, seeded["bob"], "BobNote"),
+            ):
+                await session.execute(
+                    insert(notes).values(id=note_id, user_id=user_id, title=title, body=title)
+                )
+
+            leaked_note = await session.scalar(
+                text("SELECT title FROM notes WHERE id = :id"), {"id": bob_note}
+            )
+            assert leaked_note == "BobNote"
+            assert (
+                await session.scalar(
+                    text("SELECT id FROM papers WHERE id = :p"), {"p": seeded["pb1"]}
+                )
+                == seeded["pb1"]
+            )
+            assert (
+                await session.scalar(
+                    text("SELECT source_id FROM paper_sources WHERE paper_id = :p"),
+                    {"p": seeded["pb1"]},
+                )
+                == seeded["sb"]
+            )
+
+            with pytest.raises(NotFoundError) as note_error:
+                await NoteRepository(session, user_id=seeded["alice"]).get(bob_note)
+            assert note_error.value.http_status == 404
+            bob_note_row = await NoteRepository(session, user_id=seeded["bob"]).get(bob_note)
+            assert bob_note_row.title == "BobNote"
+            alice_notes = await NoteRepository(session, user_id=seeded["alice"]).list_notes()
+            assert [note.id for note in alice_notes] == [alice_note]
+
+            with pytest.raises(NotFoundError) as paper_error:
+                await ProfileRepository(session, user_id=seeded["alice"]).get(seeded["pb1"])
+            assert paper_error.value.http_status == 404
+            own_paper = await ProfileRepository(session, user_id=seeded["bob"]).get(seeded["pb1"])
+            assert own_paper.id == seeded["pb1"]
+
+            with pytest.raises(IntegrityError):
+                async with session.begin_nested():
+                    await session.execute(
+                        insert(paper_sources).values(
+                            paper_id=seeded["pb1"],
+                            source_id=seeded["sa"],
+                            alias="wrong-parent",
+                            user_id=seeded["alice"],
+                        )
+                    )
             await trans.rollback()
     finally:
         await engine.dispose()
