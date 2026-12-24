@@ -299,7 +299,7 @@ needs its owner's call on which of the two states counts as `valid`."""
 
 # --- entry points the tracking move created: named here, not left to hide as UNREGISTERED ------
 # `land/final5` (landing lane `land-devx`) merged `lane/devx-home`, which moved the work-log lint
-# out of the gitignored `harness-local/agent-workflow/tools/` into a tracked `harness/devx/`. That
+# out of the local workflow tools into a tracked `harness/devx/`. That
 # move is what surfaced the first of these two: the scan never saw the file because it was where no
 # gate looks (LAW-QUEUE 71), and the moment it became tracked it became `UNREGISTERED (new)` — the
 # gate working, one step after the move rather than before it.
@@ -354,11 +354,10 @@ cannot run, not find nothing."""
 
 [[registered]]
 entry = "scripts/brief_check.py"
-why = """`make brief-check BRIEF=<path>` measures a **brief**, and briefs live in the gitignored
-`harness-local/agent-workflow/briefs/` — a private, mutable corpus that is absent from every clone (0 of 126 in a
-worktree made from the main checkout). A row here would prove the tool answers on one machine and refuse on none,
-which is the same defect class the tool exists to find. It is registered so its absence from `UNREGISTERED` is a
-decision, not an oversight; a lane runs it as its second command, and `make briefs-lint` covers the tracked half."""
+why = """`make brief-check BRIEF=<path>` measures a **brief**, and briefs live in a private, mutable
+corpus that is absent from every clone. A row here would prove the tool answers on one machine and
+refuse on none, which is the same defect class the tool exists to find. It is registered so its
+absence from `UNREGISTERED` is a decision, not an oversight."""
 
 [[instrument]]
 name = "measure"

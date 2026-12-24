@@ -35,7 +35,7 @@ The frozen edition is the base layer: manifest v1 (`ROLES = {"plan", "wire"}`), 
 - **Current next step.** A Notebook note or mark returns to the exact kept passage through the existing highlight version, block and range; the origin edition scopes presentation. Frame and page locators are resolved as presentation, and an absent or ambiguous location goes to the exact article with an explicit unavailable location rather than a guessed page. No new anchor id, derived index or overlay platform is needed or promised.
 - **Static fallback.** If a real consumer later earns an overlay or capability, an unknown or unavailable one must degrade to the static reader; no JS or overlay runtime is reserved here.
 - **No storage in this slice.** No table, migration, manifest schema or wire schema changes here. Any later persistent layer needs its own retention registry entry, owner-scoped queries (foreign resources are 404), erase ordering and a publication digest review.
-- **Design source.** [Reader experience extensibility](../harness-local/agent-workflow/reports/reading-experience-extensibility-1.md); reviewed in [the Astra plan review](../harness-local/agent-workflow/reports/astra-plan-review-1.md) §3.
+- **Design source.** The reader boundary above is the current contract; design history is in the repository record.
 
 ## Deliberately not reserved
 

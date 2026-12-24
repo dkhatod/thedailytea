@@ -19,6 +19,7 @@ harness-local/
 .zed/
 .cursor/
 .claude/
+.agents/
 .aider*
 .continue/
 .windsurf/

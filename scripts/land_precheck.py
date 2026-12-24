@@ -1,7 +1,7 @@
 """land-precheck — the fast merged-tree precheck a lander runs BEFORE the 430 s land-suite.
 
-Rot #4 (`harness-local/agent-workflow/SELF-IMPROVE.md`): after merging N lanes the lander ran the
-whole suite and met cheap, local problems only there — ruff/format/E501, doc-freshness dates, the
+Rotation lesson #4: after merging N lanes the lander ran the whole suite and met cheap, local
+problems only there — ruff/format/E501, doc-freshness dates, the
 static delta, a size delta, a duplicate derived row, the owning tests of files a resolution
 touched, a stale pin. Each of those cost a 430 s run to discover.
 

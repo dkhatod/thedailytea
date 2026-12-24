@@ -192,7 +192,7 @@ def score(
         source_h = (window[3] - window[1]) * (capacity.px_h or 0)
     # The density is the style's row (`picture_density`, design §13's twice-CSS target): the
     # served plate is compared against it, so the number a designer tunes is data, not a
-    # constant here (PIONEER-STANDARD §2 law 2, D187).
+    # why: the density is a style row a designer tunes, not a code constant · D187
     if ground:
         # A full-bleed ground is judged on the WIDTH it must span: the bleed is the page's width,
         # and the height beyond the file's own shape is the page's business (the plate hangs the

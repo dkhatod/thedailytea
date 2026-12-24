@@ -1,4 +1,4 @@
-"""merge-audit — did a merge resolution drop an incoming lane's hunk? (SELF-IMPROVE rot #13)
+"""merge-audit — did a merge resolution drop an incoming lane's hunk? (rotation lesson #13)
 
 Rot #13: at land-77 the merge resolution took a conflicted file from one side, and the incoming
 lane's *non-conflicting* hunk went with it — `test_receipt_lane.py`'s 30 s holder reverted to

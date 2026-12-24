@@ -57,5 +57,4 @@ permissions and `used_by`. The existing paper pickers are not rewired in this re
 There is no package install/update/remove endpoint, no persistence for a disabled capability, no
 operator allowlist/admin page and no community marketplace or untrusted code execution. The
 loaded plugin catalog is still operator-installed only; data-only style packages are the safer
-tier. The owner decision card for install/schema/API changes is in
-`harness-local/agent-workflow/reports/extension-package-catalog-1.md`.
+tier. Install, schema and API changes need their own product decision record.

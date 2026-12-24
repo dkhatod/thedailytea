@@ -1,6 +1,6 @@
 """The refresh's safety edges: no orphan wall, one refresh at a time, no stamp on a moved tree.
 
-The defect this file guards (SELF-IMPROVE rot #2, worklog eval-loop-followups-2 and
+The defect this file guards (rotation lesson #2, worklog eval-loop-followups-2 and
 scoped-static-citations-1): a foreground `make walls-refresh` killed at the tool cap left its
 `make sabotage` child mutating tracked files, and a concurrent refresh signed a **false 59/60
 WRONG REASON** reading. Each test here is a falsifier on one sentence -- *a killed refresh leaves
