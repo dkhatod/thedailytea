@@ -4,14 +4,19 @@
 	 * (§5). The composer did not break a row, so neither does the reader.
 	 */
 	import { textTone, type Palette, type ReaderPrimitive } from '../page-plan';
+	import { highlightLineRuns, type PrintedLineRange } from '../../reader/printedPassage';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
 		primitive: ReaderPrimitive;
 		palette: Palette;
+		highlight?: PrintedLineRange[] | null;
 	}
 
-	let { primitive, palette }: Props = $props();
+	let { primitive, palette, highlight = null }: Props = $props();
+	function runs(text: string, index: number) {
+		return highlightLineRuns(text, highlight?.filter((range) => range.lineIndex === index));
+	}
 	const drawn = $derived(drawingStyle(primitive));
 	const cut = $derived(primitive.cut ?? '');
 	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)]);
@@ -21,6 +26,7 @@
 	class="curated-text curated-rows"
 	data-primitive="rows"
 	data-role={primitive.role}
+	data-group={primitive.group_id ?? undefined}
 	data-align={primitive.align ?? 'left'}
 	data-item={primitive.item_id ?? undefined}
 	data-cut={cut}
@@ -39,7 +45,7 @@
 			class="curated-line"
 			data-row={index}
 			style:height="{primitive.line_px ?? 0}px"
-			style:line-height="{primitive.line_px ?? 0}px">{line.text}</span
+			style:line-height="{primitive.line_px ?? 0}px">{#each runs(line.text, index) as run, i (i)}{#if run.marked}<mark class="printed-passage" tabindex="-1">{run.text}</mark>{:else}{run.text}{/if}{/each}</span
 		>
 	{/each}
 </div>

@@ -1,4 +1,7 @@
 <script lang="ts">
+ import { setContext } from 'svelte';
+ import { PRINTED_PASSAGE_CONTEXT } from './printedPassage';
+ setContext(PRINTED_PASSAGE_CONTEXT, undefined);
  import type { EditionPageData } from '../layout/types';
  import type { ReaderPagePlan } from '../curated/page-plan';
  import PrintEdition from './PrintEdition.svelte';

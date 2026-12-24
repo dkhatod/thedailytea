@@ -261,6 +261,32 @@ describe("the first sheet's lead picture is the high-priority one (read-path-1)"
   });
 });
 
+describe("a kept passage on the printed sheet", () => {
+  it("marks only the selected line range and keeps the line text whole", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: { ...line, type: "text", role: "body", size_px: 17, line_px: 24, lines: [{ text: "The harbour board met", width_px: 180 }, { text: "on Tuesday.", width_px: 90 }] },
+        palette,
+        highlight: [{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 4, end: 11 }]
+      }
+    }).body;
+    expect(body).toMatch(/<mark[^>]*class="printed-passage"[^>]*>harbour<\/mark>/);
+    expect(body.replace(/<[^>]+>/g, '')).toContain('The harbour board meton Tuesday.');
+  });
+
+  it("marks a list row in place", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: { ...line, type: "rows", role: "row", lines: [{ text: "First step", width_px: 60 }, { text: "Second step", width_px: 70 }] },
+        palette,
+        highlight: [{ pageN: 1, primitiveIndex: 0, lineIndex: 1, start: 0, end: 6 }]
+      }
+    }).body;
+    expect(body).toMatch(/<mark[^>]*class="printed-passage"[^>]*>Second<\/mark>/);
+    expect(body.replace(/<[^>]+>/g, '')).toContain('First stepSecond step');
+  });
+});
+
 describe("the room's one moment is keyed by the plan's own group id", () => {
   const css = readFileSync(new URL("./primitives/primitive.css", import.meta.url), "utf8");
 
