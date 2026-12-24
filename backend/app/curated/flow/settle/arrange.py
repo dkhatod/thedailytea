@@ -130,20 +130,21 @@ def walked(
         len(names) for names in template_offers.templates_for(seed).values()
     ) * len(steps)
     offers = candidate_walk.template_offers(style, seed, facts, cuts, frame)
-    if offers:
-        candidate, composed, rank = candidate_walk.templates(
-            style,
-            seed,
-            facts,
-            cuts,
-            frame,
-            steps,
-            offered_compose,
-            counted_cost,
-            judge,
-            incumbent=(candidate, composed, rank),
-            offers=offers,
-        )
+    with timed(on_stage, "compose.templates"):
+        if offers:
+            candidate, composed, rank = candidate_walk.templates(
+                style,
+                seed,
+                facts,
+                cuts,
+                frame,
+                steps,
+                offered_compose,
+                counted_cost,
+                judge,
+                incumbent=(candidate, composed, rank),
+                offers=offers,
+            )
     with timed(on_stage, "compose.crowns"):
         candidate, composed, rank = candidate_walk.crowns(
             style,

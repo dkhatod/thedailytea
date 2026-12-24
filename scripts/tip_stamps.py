@@ -3,10 +3,12 @@
 `STAMPS` is `scripts/tip_stamps.json`, `{wall: {sha, inputs, seconds}}`. `record` signs only
 walls whose inputs moved or whose old red reading was at another tree; `refresh` runs exactly the
 stale walls' own commands with per-wall timeouts and signs only what reported a verdict. A crash,
-timeout or usage error signs nothing. `--refresh --wall NAME` refreshes one wall at a time under
-its own timeout; `--refresh --detach` starts the same run in a new session. Single-flight,
-cancel-safe and clean-tree only: nothing is signed when HEAD or the tracked worktree moved while
-the walls ran. `current`/`clause` grade a stamp (`sha` ancestor of `HEAD`, digest at both);
+timeout or usage error signs nothing. A failed wall's log keeps its bounded, redacted failing rows
+and output digest so the guard or nodeid is named without a rerun. `--refresh --wall NAME`
+refreshes one wall at a time under its own timeout; `--refresh --detach` starts the same run in a
+new session. Single-flight, cancel-safe and clean-tree only: nothing is signed when HEAD or the
+tracked worktree moved while the walls ran. `current`/`clause` grade a stamp (`sha` ancestor of
+`HEAD`, digest at both);
 `signal` reads HEAD's certificate for the cheap pre-push red. `tip_audit` owns `WALLS` and
 imports this module, so this module imports `tip_audit` only inside functions.
 """
@@ -29,9 +31,14 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
 import wall_process  # noqa: E402  # pyrefly: ignore[missing-import]
-from tip_signal import reachable, signal  # noqa: E402  # pyrefly: ignore[missing-import]
+from tip_signal import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    failure_report,
+    last_line,
+    reachable,
+    signal,
+    verdict_line,
+)
 
 if TYPE_CHECKING:  # the audit is imported at call time, so its name is needed only here
     import tip_audit
@@ -388,12 +395,6 @@ def _reported(wall: tip_audit.Wall, kind: str, out: str) -> bool:
     return re.search(wall.verdict, out) is not None
 
 
-def _verdict_line(out: str, pattern: str) -> str:
-    """The wall's own sentence, echoed: the ledger of *why* it is red stays where it belongs."""
-    said = [one for one in out.splitlines() if one.strip() and re.search(pattern, one)]
-    return " ".join(said[-1].split())[:160] if said else " ".join(out.split())[-160:]
-
-
 def _tree_state(root: Path) -> tuple[str, str]:
     """The pre/post reading that must match: HEAD and the tracked worktree's porcelain status."""
     import tip_audit
@@ -493,16 +494,21 @@ def _read_stale(
             kind, out, seconds = runner.run(command, cap=wall_cap(name))
             wall = by_name[name]
             if not _reported(wall, kind, out):
-                said = sabotage._last_line(out) or "it printed nothing"
+                for line in failure_report(name, out):
+                    print(line, flush=True)
+                said = last_line(out) or "it printed nothing"
                 red.append((name, f"{kind} in {_secs(seconds)} with no verdict: {said}"))
                 continue
             states[name] = "green" if kind == "green" else "red"
             read[name] = seconds
             print(
                 f"  {name:<12} {states[name]} in {_secs(seconds)} — "
-                f"{_verdict_line(out, wall.verdict)}",
+                f"{verdict_line(out, wall.verdict)}",
                 flush=True,
             )
+            if states[name] == "red":
+                for line in failure_report(name, out):
+                    print(line, flush=True)
     return read, states, red
 
 
