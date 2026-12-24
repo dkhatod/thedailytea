@@ -25,9 +25,20 @@ schema = "config.schema.json" # fields may be "secret": true or "readOnly": true
 provider = "spotify"          # only provider so far
 ```
 
-A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. A `readOnly: true` field is identity: every field feeding `config_hash` must be read-only. `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
+A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
+`[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
 
 First-party plugins live in `plugins/`; `make ext ARGS="list"` prints the current ids, docs, identity and settings (the declarative recipe is data; no code install). They produce `article@1`, `video@1` and `event@1` items.
+
+### Add a configured operator plugin
+
+Copy the three files of an existing folder (for example `plugins/all_events/`) into `PLUGINS_DIR/<id>/`, rename `id` in `plugin.toml` and the module folder, and mark the fields that identify a source `"readOnly": true` in `config.schema.json`:
+
+- `plugin.toml`: `id`, `name`, `version`, `sdk`, `produces`, and `[config] schema = "config.schema.json"`.
+- `config.schema.json`: one or more `readOnly` identity properties (in `required` or with a `default`), optional settings, optional `secret` strings, `additionalProperties: false`.
+- `<id>/__init__.py`: `async fetch(ctx, config) -> FetchResult` (the SDK in `app.plugins.sdk`).
+
+Restart the worker so it records the manifest in `plugins`, then `POST /v1/sources/plugin` creates and follows the source with no edit under `backend/app`. The worked example is `backend/tests/fixtures/plugins/board_demo/` (two identity keys, one setting) exercised end-to-end by `backend/tests/test_plugin_identity_contract_db.py`. Focused rules: `uv run pytest backend/tests/test_sources_identity_rules.py backend/tests/test_plugins_manifest.py`; with the test database, `uv run pytest backend/tests/test_plugin_identity_contract_db.py`.
 
 ## Interface
 

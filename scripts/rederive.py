@@ -2,14 +2,12 @@
 
 Order: size pins (a raise refuses before anything writes), concepts, scripts inventory, EXPECTED,
 reachable pins, report page, wall stamps. Worktree-derived artifacts run on any tree; report and
-stamps name a commit and run only on a clean tree (a dirty tree says so and skips them). A pin the
-tree cannot derive -- a reachable row with no hand reason/expiry -- is named and fails (1), never
-invented; a writer failure is 2. Exit: 0 green · 1 drift or hand decision · 2 refused.
+stamps name a commit and run only on a clean tree (a dirty tree skips them). A pin the tree cannot
+derive is named and fails (1), never invented; a writer failure is 2. Codegen is owned by the
+manifest `make docs-openapi` row, materialized by wave_materialize. Exit: 0 green · 1 drift or
+hand decision · 2 refused.
 
-    uv run python scripts/rederive.py              # refresh every stale artifact (no-op when fresh)
-    uv run python scripts/rederive.py --check      # read-only drift check, writes nothing
-    uv run python scripts/rederive.py --commit     # refresh + commit derived paths (atomic run)
-    uv run python scripts/rederive.py --manifest    # every artifact: writer, paths, mode, timeout
+    uv run python scripts/rederive.py --check|--commit|--manifest|--ownership
 """
 
 from __future__ import annotations
@@ -141,7 +139,7 @@ def _stamps(root: Path, clean: bool) -> int:
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     """Run the writers in their order; return the worst exit: 0 ok · 1 hand decision · 2 refused."""
     args = [arg for arg in (sys.argv[1:] if argv is None else argv) if arg]
-    if args and args[0] in ("--check", "--commit", "--manifest"):
+    if args and args[0] in ("--check", "--commit", "--manifest", "--ownership"):
         import derive_manifest  # pyrefly: ignore[missing-import]
 
         if len(args) > 1:
