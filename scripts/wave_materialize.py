@@ -1,12 +1,16 @@
-"""Materialize one source-only wave view: codegen + canonical rederive, receipt, no push or merge.
+"""Materialize a source-only wave: precheck, codegen, rederive, receipt; never push or merge.
 
 Reads the one ownership manifest (`scripts/derive_manifest.py`) and a preflight JSON from
 `tools/merge_train.py queue`. Refuses before changing refs when any per-PR gate is missing:
 exact-SHA review JSON, review_currency exit 0, required PR CI success, wave-owned mergeability,
 owner hold absence and revamp criteria disposition PASS. Builds source-only wave commits from the
-frozen base and PR heads, materializes codegen (`make docs-openapi`) and one canonical
-`rederive.py --commit` in a temporary worktree, then writes a source-equivalence receipt mapping
-each reviewed head source blob to the wave-tip blob. Never pushes, merges or edits PR branches.
+frozen base and PR heads, prechecks source equivalence against the source-only tip before
+creating a branch/worktree or running codegen, then materializes codegen (`make docs-openapi`)
+and one canonical `rederive.py --commit` in a temporary worktree, rechecks equivalence at the
+wave tip and writes a receipt mapping each reviewed head source blob to the wave-tip blob with
+status exact, line_hand_exact, section_hand_exact, base_merge_exact or declared_delta. Any
+refusal removes a newly created wave branch/worktree/receipt and preserves pre-existing refs.
+Never pushes, merges or edits PR branches.
 
 Exit: 0 green + receipt · 1 refused · 2 NOT MEASURED (offline codegen/live base/preflight)."""
 
@@ -276,9 +280,25 @@ def _record_command(
     return code
 
 
-def _clean_worktree(root: Path, wt: Path) -> bool:
-    done = ws.git(root, "worktree", "remove", str(wt))
-    return done.code == 0
+def _clean_worktree(root: Path, wt: Path, force: bool = False) -> bool:
+    args = ["worktree", "remove"]
+    if force:
+        args.append("--force")
+    done = ws.git(root, *args, str(wt))
+    if done.code != 0 and not force:
+        ws.git(root, "worktree", "remove", "--force", str(wt))
+    ws.git(root, "worktree", "prune")
+    if wt.exists():
+        shutil.rmtree(wt, ignore_errors=True)
+        ws.git(root, "worktree", "prune")
+    return not wt.exists()
+
+
+def _mismatch_summary(equivalence: dict[str, Any]) -> dict[str, list[str]]:
+    return {
+        pr: [p for p, row in body["source_files"].items() if row["status"] == "mismatch"]
+        for pr, body in equivalence["prs"].items()
+    }
 
 
 def materialize(
@@ -313,13 +333,19 @@ def materialize(
             raise Refusal(
                 REFUSED, f"source-only view still changes derived paths: {derived_before}"
             )
+        precheck_equivalence = ws.source_equivalence(root, base, source_tip, prs, gates)
+        if not precheck_equivalence["all_preserved"]:
+            missing = _mismatch_summary(precheck_equivalence)
+            raise Refusal(REFUSED, f"source-equivalence mismatch: {missing}")
         branch_name = branch or f"wave/source-only-{base[:9]}"
         if ws.git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch_name}").code == 0:
             raise Refusal(REFUSED, f"branch {branch_name} already exists; refusing to move it")
         ws.git_ok(root, "branch", branch_name, source_tip, what="branch create")
         parent = root.parent if root.parent.is_dir() else Path(tempfile.gettempdir())
         wt = Path(tempfile.mkdtemp(prefix="wave-materialize-", dir=str(parent)))
-        succeeded = False
+        green = False
+        removed = False
+        receipt_existed_before = receipt_path.exists()
         try:
             wt.rmdir()
             added = ws.git(root, "worktree", "add", str(wt), branch_name)
@@ -342,65 +368,71 @@ def materialize(
             if code != 0:
                 raise Refusal(REFUSED, f"make docs-drift exited {code} at wave tip")
             final_tip = ws.git_ok(wt, "rev-parse", "HEAD", what="wave tip").strip()
-            succeeded = True
-        finally:
+            equivalence = ws.source_equivalence(root, base, final_tip, prs, gates)
+            if not equivalence["all_preserved"]:
+                missing = _mismatch_summary(equivalence)
+                raise Refusal(REFUSED, f"source-equivalence mismatch: {missing}")
+            derived_changed = sorted(
+                {
+                    line.strip()
+                    for line in ws.git_ok(
+                        root, "diff", "--name-only", f"{base}..{final_tip}", what="wave tip diff"
+                    ).splitlines()
+                    if line.strip() in derive_manifest.DERIVED_PATHS
+                }
+            )
             removed = _clean_worktree(root, wt) if wt.exists() else True
-            if not succeeded:
+            receipt = {
+                "tool": "wave_materialize",
+                "version": 1,
+                "base": {
+                    "sha": base,
+                    "ref": base_ref,
+                    "remote": remote,
+                    "live_sha": live,
+                    "live_checked": True,
+                },
+                "branch": branch_name,
+                "source_only_tip": source_tip,
+                "wave_tip": final_tip,
+                "steps": steps,
+                "preflight": {
+                    "criteria_gate": "PASS required per PR",
+                    "per_pr": list(gates.values()),
+                },
+                "source_equivalence_precheck": {
+                    "all_preserved": precheck_equivalence["all_preserved"],
+                    "source_tip": source_tip,
+                },
+                "commands": records,
+                "source_equivalence": equivalence,
+                "derived_changed_paths": derived_changed,
+                "derived_before_materialize": derived_before,
+                "worktree_removed": removed,
+                "no_push": True,
+                "no_merge": True,
+                "merge_authority": (
+                    "unchanged: exact-SHA review JSON, review_currency exit 0, required PR CI, "
+                    "mergeability, owner gates and revamp criteria PASS disposition; "
+                    "normal merge only"
+                ),
+                "limits": [
+                    "materializer never pushes or merges",
+                    "full wave-tip tests/static/land-check remain the integrator's gate",
+                ],
+            }
+            receipt_path.parent.mkdir(parents=True, exist_ok=True)
+            receipt_path.write_text(
+                json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            green = True
+        finally:
+            if wt.exists():
+                removed = _clean_worktree(root, wt, force=not green)
+            if not green:
+                if not receipt_existed_before and receipt_path.exists():
+                    receipt_path.unlink()
                 ws.git(root, "update-ref", "-d", f"refs/heads/{branch_name}")
-        equivalence = ws.source_equivalence(root, base, final_tip, prs, gates)
-        if not equivalence["all_preserved"]:
-            missing = {
-                pr: [p for p, row in body["source_files"].items() if row["status"] == "mismatch"]
-                for pr, body in equivalence["prs"].items()
-            }
-            raise Refusal(REFUSED, f"source-equivalence mismatch: {missing}")
-        derived_changed = sorted(
-            {
-                line.strip()
-                for line in ws.git_ok(
-                    root, "diff", "--name-only", f"{base}..{final_tip}", what="wave tip diff"
-                ).splitlines()
-                if line.strip() in derive_manifest.DERIVED_PATHS
-            }
-        )
-        receipt = {
-            "tool": "wave_materialize",
-            "version": 1,
-            "base": {
-                "sha": base,
-                "ref": base_ref,
-                "remote": remote,
-                "live_sha": live,
-                "live_checked": True,
-            },
-            "branch": branch_name,
-            "source_only_tip": source_tip,
-            "wave_tip": final_tip,
-            "steps": steps,
-            "preflight": {
-                "criteria_gate": "PASS required per PR",
-                "per_pr": list(gates.values()),
-            },
-            "commands": records,
-            "source_equivalence": equivalence,
-            "derived_changed_paths": derived_changed,
-            "derived_before_materialize": derived_before,
-            "worktree_removed": removed,
-            "no_push": True,
-            "no_merge": True,
-            "merge_authority": (
-                "unchanged: exact-SHA review JSON, review_currency exit 0, required PR CI, "
-                "mergeability, owner gates and revamp criteria PASS disposition; normal merge only"
-            ),
-            "limits": [
-                "materializer never pushes or merges",
-                "full wave-tip tests/static/land-check remain the integrator's gate",
-            ],
-        }
-        receipt_path.parent.mkdir(parents=True, exist_ok=True)
-        receipt_path.write_text(
-            json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
     except Refusal as bad:
         label = "NOT MEASURED" if bad.code == NOT_MEASURED else "REFUSED"
         print(f"wave-materialize: exit {bad.code} — {label}: {bad.message}", file=sys.stderr)
