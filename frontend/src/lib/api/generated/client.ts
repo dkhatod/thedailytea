@@ -1923,39 +1923,6 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
-            /** Page */
-            page?: string | null;
-            /** Row */
-            row?: number | null;
-            /** Col */
-            col?: number | null;
-            /** Col Span */
-            col_span?: number | null;
-            /** Row Span */
-            row_span?: number | null;
-            /** Block Key */
-            block_key?: string | null;
-            /** Role */
-            role?: string | null;
-            /** Part */
-            part?: number | null;
-            /** Parts */
-            parts?: number | null;
-            /** Continues On Page */
-            continues_on_page?: string | null;
-            /** Continued From Page */
-            continued_from_page?: string | null;
-            /** Block Start */
-            block_start?: number | null;
-            /** Block End */
-            block_end?: number | null;
-            /** Lines */
-            lines?: number | null;
-            /** Display */
-            display?: {
-                [key: string]: unknown;
-            } | null;
-            facets?: components["schemas"]["FacetView"] | null;
         };
         /** EditionListResponse */
         EditionListResponse: {
@@ -2136,7 +2103,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "verified" | "failed" | "legacy";
+            status: "verified" | "failed";
             /** Verified */
             verified: boolean;
             /** Manifest Digest */
@@ -2149,45 +2116,6 @@ export interface components {
             };
             /** Failures */
             failures: components["schemas"]["VerifyFailureOut"][];
-        };
-        /**
-         * FacetArt
-         * @description A picture and the box it reserves, as `[width, height]`.
-         */
-        FacetArt: {
-            /** Url */
-            url: string;
-            /** Aspect */
-            aspect: [
-                number,
-                number
-            ];
-        };
-        /**
-         * FacetView
-         * @description The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`).
-         */
-        FacetView: {
-            /** Title */
-            title: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            art?: components["schemas"]["FacetArt"] | null;
-            /** When */
-            when?: string | null;
-            /**
-             * When Kind
-             * @default published
-             */
-            when_kind: string;
-            /** Duration S */
-            duration_s?: number | null;
-            /** Place */
-            place?: string | null;
-            /** Badge */
-            badge?: string | null;
-            /** Summary */
-            summary?: string | null;
         };
         /** FailedPaperJobResponse */
         FailedPaperJobResponse: {
@@ -3691,8 +3619,7 @@ export interface components {
             unit: "F" | "C";
             /**
              * Mode
-             * @description Location source; omitted by older clients defaults to manual.
-             * @default manual
+             * @description Location source: manual or device.
              * @enum {string}
              */
             mode: "manual" | "device";
@@ -4248,7 +4175,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "if-none-match"?: "*" | null;
                 /** @description Write token returned by an appearance GET for this session. */
                 "X-Appearance-Token": string;
             };
@@ -4274,19 +4200,6 @@ export interface operations {
             };
             /** @description Missing or invalid appearance session token */
             409: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description An appearance preference already exists */
-            412: {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
@@ -7516,9 +7429,7 @@ export interface operations {
     };
     save_prefs_v1_notebook_prefs_put: {
         parameters: {
-            query?: {
-                only_if_unset?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: {

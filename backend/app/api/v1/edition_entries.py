@@ -16,35 +16,8 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, cast
 
-from app.core.facets import facets_of
 from app.core.paywall import printable
-from app.schemas.editions import EditionItemEntry, FacetArt, FacetView
-
-
-def facets_view(
-    item_type: object,
-    title: object,
-    payload: Mapping[str, object],
-    published_at: datetime | None,
-) -> FacetView:
-    """The item's one typed view, derived from the stored version on read."""
-    view = facets_of(
-        item_type if isinstance(item_type, str) and item_type else "article",
-        title if isinstance(title, str) else None,
-        payload,
-        published_at=published_at,
-    )
-    return FacetView(
-        title=view.title,
-        subtitle=view.subtitle,
-        art=FacetArt(url=view.art.url, aspect=view.art.aspect) if view.art else None,
-        when=view.when,
-        when_kind=view.when_kind,
-        duration_s=view.duration_s,
-        place=view.place,
-        badge=view.badge,
-        summary=view.summary,
-    )
+from app.schemas.editions import EditionItemEntry
 
 
 def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
@@ -53,11 +26,13 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     A stored edition reads the row from a join; a preview builds the same keys
     from the plan. Both call this, so the two paths cannot drift.
     """
-    payload = r["payload"] if isinstance(r["payload"], dict) else {}
+    raw_payload = r.get("payload")
+    payload: Mapping[str, Any] = (
+        cast("Mapping[str, Any]", raw_payload) if isinstance(raw_payload, Mapping) else {}
+    )
     reasons = r["reasons"] if isinstance(r["reasons"], list) else []
     frozen_sources = r["frozen_sources"] if isinstance(r["frozen_sources"], dict) else {}
     published_at = r["published_at"] if isinstance(r["published_at"], datetime) else None
-    item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
     # The last gate before a body reaches a browser: a story the pool refused
     # cannot be in this row, and one that somehow is must not hand over text the
     # paper cannot prove is the whole post (`app.core.paywall`,
@@ -82,22 +57,6 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
         author=payload.get("author"),
         image=payload.get("image"),
         reasons=reasons,
-        page=r.get("page"),
-        row=r.get("row"),
-        col=r.get("col"),
-        col_span=r.get("col_span"),
-        row_span=r.get("row_span"),
-        block_key=r.get("block_key"),
-        role=r.get("role"),
-        part=r.get("part"),
-        parts=r.get("parts"),
-        continues_on_page=r.get("continues_on_page"),
-        continued_from_page=r.get("continued_from_page"),
-        block_start=r.get("block_start"),
-        block_end=r.get("block_end"),
-        lines=r.get("lines"),
-        display=r.get("display") if isinstance(r.get("display"), dict) else None,
-        facets=facets_view(item_type, r["title"], payload, published_at),
     )
     entry.item_id = str(r["item_id"]) if r.get("item_id") else None
     entry.item_version_id = str(r["item_version_id"]) if r.get("item_version_id") else None

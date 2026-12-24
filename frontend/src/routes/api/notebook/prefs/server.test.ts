@@ -17,15 +17,15 @@ describe('the notebook preference proxy', () => {
 	});
 
 	it('forwards PUT body, Origin and public host to the internal auth boundary', async () => {
-		const request = event('PUT', '{"theme":"night"}', '?only_if_unset=true');
+		const request = event('PUT', '{"theme":"night"}');
 		const response = await PUT(request);
 		expect(response.status).toBe(200);
-		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/notebook/prefs?only_if_unset=true'), expect.objectContaining({ method: 'PUT', body: '{"theme":"night"}', headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', cookie: 'tdt_session=session-token' }) }));
+		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/notebook/prefs'), expect.objectContaining({ method: 'PUT', body: '{"theme":"night"}', headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', cookie: 'tdt_session=session-token' }) }));
 	});
 
-	it('does not forward malformed bodies or ambiguous conditional-write flags', async () => {
-		for (const [body, query] of [['{', ''], ['[]', ''], ['null', ''], ['{}', '?only_if_unset=maybe']]) {
-			const request = event('PUT', body, query);
+	it('does not forward malformed bodies', async () => {
+		for (const body of ['{', '[]', 'null']) {
+			const request = event('PUT', body);
 			expect((await PUT(request)).status).toBe(400);
 			expect(request.fetch).not.toHaveBeenCalled();
 		}

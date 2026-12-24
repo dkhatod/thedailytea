@@ -1,7 +1,5 @@
 """Account notebook preferences contract (ADR-0026)."""
 
-import asyncio
-
 import httpx
 import pytest
 from sqlalchemy import insert, select, text
@@ -42,15 +40,12 @@ async def test_defaults_do_not_write(client: httpx.AsyncClient, session: AsyncSe
     ).scalar_one() == 0
 
 
-async def test_roundtrip_isolation_and_conditional_import(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
+async def test_roundtrip_and_isolation(client: httpx.AsyncClient, session: AsyncSession) -> None:
     user = await _reader(client, session)
     changed = {**DEFAULTS, "theme": "night", "size": 25, "source_mode": True}
-    result = await client.put(URL + "?only_if_unset=true", json=changed)
+    result = await client.put(URL, json=changed)
     assert result.status_code == 200
     assert result.json() == {"user_id": str(user), "saved": True, "preferences": changed}
-    assert (await client.put(URL + "?only_if_unset=true", json=DEFAULTS)).json() == result.json()
     assert (await client.get(URL)).json() == result.json()
     assert (await client.put(URL, json=DEFAULTS)).json()["preferences"] == DEFAULTS
     client.cookies.clear()
@@ -87,18 +82,6 @@ async def test_auth_and_origin(client: httpx.AsyncClient, session: AsyncSession)
         await client.put(URL, json=DEFAULTS, headers={"Origin": "https://evil.example"})
     ).status_code == 403
     assert (await client.put(URL, json={"theme": "light"})).status_code == 422
-
-
-async def test_concurrent_import(client: httpx.AsyncClient, session: AsyncSession) -> None:
-    await _reader(client, session)
-    results = await asyncio.gather(
-        *(
-            client.put(URL + "?only_if_unset=true", json={**DEFAULTS, "size": size})
-            for size in (15, 25)
-        )
-    )
-    assert all(r.status_code == 200 for r in results)
-    assert results[0].json() == results[1].json()
 
 
 @pytest.mark.parametrize(

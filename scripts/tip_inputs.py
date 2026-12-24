@@ -21,13 +21,11 @@ none scenarios 2 117 harness/scenarios/, tools/test_visibility/ parity 7 35
 scripts/explain_gates.py, explain_provenance.py, explain_non_gates.py
 
 Two independent mechanisms. `parity`'s three `explain_*` modules are reached through
-`harness/bin/harness.py`'s dispatch and not through an import edge, so a static graph cannot see
-them. `scenarios` is judged by two *directories*, and `_narrow` deletes a directory that is a prefix
-of any file in the same set -- so listing `harness/scenarios/run.py` narrows the corpus to one file
-and a new case file stops moving the stamp: the same class of bug this module exists to fix, one
-wall over. `wall_inputs` returns `declared | derived`, so forgetting an input is impossible *and*
-losing one is impossible, and the declared directory survives `_narrow` because it is not the only
-thing in the set.
+`harness/bin/harness.py`'s dispatch, not an import edge, so a static graph cannot see them.
+`scenarios` is judged by two *directories*, and `_narrow` deletes a directory that is a prefix
+of any file in the set -- listing `harness/scenarios/run.py` narrows the corpus to one file and
+a new case file stops moving the stamp. `wall_inputs` returns `declared | derived`, so forgetting
+an input is impossible *and* losing one is impossible; declared directories survive.
 """
 
 from __future__ import annotations
@@ -42,15 +40,14 @@ ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
-# Appended, not inserted: `harness/bin/harness.py` would shadow the `harness` package.
 _BIN = str(ROOT / "harness" / "bin")
 if _BIN not in sys.path:
     sys.path.append(_BIN)
 
+import tip_digest  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from tools.test_visibility import selector_closure  # noqa: E402  # pyrefly: ignore[missing-import]
 
-# --- what a wall reads, derived from the command it runs --------------------------------
 #: Files named on a command line, a `-m` module, and a data path. Three patterns, because a make
 #: recipe names its inputs in exactly those three ways.
 _SCRIPT = re.compile(r"[\w./-]+\.py\b")
@@ -185,7 +182,7 @@ def _literals_of(rel_file: str, root: Path) -> set[str]:
             joined = _as_path(node.value, root, directory=False)
             if joined:
                 found.add(joined)
-    return found
+    return {one for one in found if tip_digest.keeps_document(one)}
 
 
 @functools.lru_cache(maxsize=8)
@@ -194,14 +191,15 @@ def _graph(root: Path) -> selector_closure.ModuleGraph:
 
 
 @functools.lru_cache(maxsize=32)
-def inputs_for(command: str, root: Path = ROOT) -> tuple[str, ...]:
+def inputs_for(
+    command: str, root: Path = ROOT, tracked: frozenset[str] | None = None
+) -> tuple[str, ...]:
     """The files whose change can make this command's number wrong -- derived, never tabulated.
 
-    Four sources, each one something the command itself says: the scripts it spells out, the `-m`
-    module it runs, the data paths it passes, and -- from every python file in that import closure
-    -- the repo paths those files name and read. The Makefile is an input because it *is* the
-    command: a recipe that starts passing `--strict-coverage` changes what the wall measures
-    without touching a line the wall imports.
+    Four sources the command names: its scripts, `-m` module, data paths, and repo paths named by
+    every python file in its closure. The Makefile is an input because it *is* the command: a
+    recipe passing `--strict-coverage` shifts what the wall measures. With `tracked`, untracked
+    paths are removed before narrowing so ignored working-tree neighbours cannot alter the set.
     """
     text = command_text(command, root)
     graph = _graph(root)
@@ -231,6 +229,13 @@ def inputs_for(command: str, root: Path = ROOT) -> tuple[str, ...]:
             depth[reached] = depth[current] + 1
             inputs.add(reached)
             queue.append(reached)
+    if tracked is not None:
+        inputs = {
+            one
+            for one in inputs
+            if one.rstrip("/") in tracked
+            or (one.endswith("/") and any(other.startswith(one) for other in tracked))
+        }
     return tuple(sorted(_narrow(inputs)))
 
 
@@ -280,16 +285,10 @@ def wall_inputs(command: str, declared: tuple[str, ...], root: Path = ROOT) -> t
     keep a green stamp, which is the whole point, and a table that names a directory keeps that
     directory after `_narrow` has dropped the ones the derivation over-collected.
 
-    The derived half is filtered to paths `HEAD` carries: the derivation asks the working tree and a
-    certificate is about a commit, so anything `git ls-tree` cannot see would be a silent constant.
-    The declared half is kept as written -- it is a claim a reader argues with, and `inputs_digest`
-    reports an empty listing rather than a false one when every declared path has gone.
+    The derived half is filtered to paths `HEAD` carries before narrowing: an untracked narrower
+    file cannot drop a tracked directory, and anything `git ls-tree` cannot see would be a silent
+    constant. The declared half is kept as written -- a claim a reader argues with -- and
+    `inputs_digest` reports an empty listing rather than a false one when every path is gone.
     """
     tracked = _tracked(root)
-    derived = {
-        one
-        for one in inputs_for(command, root)
-        if one.rstrip("/") in tracked
-        or (one.endswith("/") and any(other.startswith(one) for other in tracked))
-    }
-    return tuple(sorted(set(declared) | derived))
+    return tuple(sorted(set(declared) | set(inputs_for(command, root, tracked))))

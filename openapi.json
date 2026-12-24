@@ -870,23 +870,6 @@
         "operationId": "save_prefs_v1_me_appearance_put",
         "parameters": [
           {
-            "name": "if-none-match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "const": "*",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "If-None-Match"
-            }
-          },
-          {
             "name": "tdt_session",
             "in": "cookie",
             "required": false,
@@ -935,30 +918,6 @@
           },
           "409": {
             "description": "Missing or invalid appearance session token",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "An appearance preference already exists",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7472,16 +7431,6 @@
         "operationId": "save_prefs_v1_notebook_prefs_put",
         "parameters": [
           {
-            "name": "only_if_unset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Only If Unset"
-            }
-          },
-          {
             "name": "tdt_session",
             "in": "cookie",
             "required": false,
@@ -11729,182 +11678,6 @@
             },
             "type": "array",
             "title": "Reasons"
-          },
-          "page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Page"
-          },
-          "row": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Row"
-          },
-          "col": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Col"
-          },
-          "col_span": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Col Span"
-          },
-          "row_span": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Row Span"
-          },
-          "block_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Block Key"
-          },
-          "role": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role"
-          },
-          "part": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Part"
-          },
-          "parts": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parts"
-          },
-          "continues_on_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Continues On Page"
-          },
-          "continued_from_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Continued From Page"
-          },
-          "block_start": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Block Start"
-          },
-          "block_end": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Block End"
-          },
-          "lines": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lines"
-          },
-          "display": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display"
-          },
-          "facets": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FacetView"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -12318,8 +12091,7 @@
             "type": "string",
             "enum": [
               "verified",
-              "failed",
-              "legacy"
+              "failed"
             ],
             "title": "Status"
           },
@@ -12375,131 +12147,6 @@
           "failures"
         ],
         "title": "EditionVerifyResponse"
-      },
-      "FacetArt": {
-        "properties": {
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "aspect": {
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Aspect"
-          }
-        },
-        "type": "object",
-        "required": [
-          "url",
-          "aspect"
-        ],
-        "title": "FacetArt",
-        "description": "A picture and the box it reserves, as `[width, height]`."
-      },
-      "FacetView": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "subtitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subtitle"
-          },
-          "art": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FacetArt"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "when": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "When"
-          },
-          "when_kind": {
-            "type": "string",
-            "title": "When Kind",
-            "default": "published"
-          },
-          "duration_s": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration S"
-          },
-          "place": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Place"
-          },
-          "badge": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Badge"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          }
-        },
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "title": "FacetView",
-        "description": "The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`)."
       },
       "FailedPaperJobResponse": {
         "properties": {
@@ -16350,15 +15997,15 @@
               "device"
             ],
             "title": "Mode",
-            "description": "Location source; omitted by older clients defaults to manual.",
-            "default": "manual"
+            "description": "Location source: manual or device."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "location",
-          "unit"
+          "unit",
+          "mode"
         ],
         "title": "WeatherPrefsPayload"
       },
