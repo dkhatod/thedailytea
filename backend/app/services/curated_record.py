@@ -17,7 +17,6 @@ if TYPE_CHECKING:  # the composed result names this module's inputs, so it canno
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.contracts.style import Style
 from app.curated.editor import GROUP_ORDER, RUNDOWN_GROUPS
 from app.curated.flow.printed import printed_order
 
@@ -47,22 +46,6 @@ def composer_plan(
             frame_id: {**summary, "left_out": refused} for frame_id, summary in plans.critic.items()
         },
         "left_out": [dict(entry) for entry in left_out],
-    }
-
-
-def frozen_style(style: Style) -> dict[str, object]:
-    """What `editions.frozen_layout` holds for a curated edition: the style it was cut on.
-
-    The field keeps its legacy name; its content is the curated style and the frames that
-    drew it, never a placed layout.
-    """
-    return {
-        "engine": _terms().CURATED,
-        "style": {"name": style.name, "version": style.version},
-        "frames": [
-            frame.model_dump(include={"frame_id", "width_px", "height_px", "min_width_px"})
-            for frame in style.frames
-        ],
     }
 
 

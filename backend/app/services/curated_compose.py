@@ -52,7 +52,6 @@ from app.repositories.source_plugins import SourcePluginRepo
 # because the service's callers (and the API) reach them through it (moved, not copied).
 from app.services.curated_record import (
     composer_plan,
-    frozen_style,
     item_rows,
     printed_reason,
     stored_plans,
@@ -72,7 +71,6 @@ __all__ = [
     "cap_source_pool",
     "compose_plans",
     "composer_plan",
-    "frozen_style",
     "item_rows",
     "printed_reason",
     "stored_plans",

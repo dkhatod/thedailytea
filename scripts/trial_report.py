@@ -160,6 +160,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "walls-refresh",
         # Setup, rendering and experiment harnesses.
         "bench",
+        "compose-ext",
         "cover",
         "engine-ab",
         "eval",
@@ -186,6 +187,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "mttc",
         "ops",
         "pr-stack",
+        "prepush",
         "reap",
         "visibility-ingest",
     }
