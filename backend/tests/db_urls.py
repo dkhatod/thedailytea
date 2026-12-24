@@ -148,7 +148,7 @@ def pytest_collection_modifyitems(items: list[object]) -> None:
     wrong = unmarked_database_items(items)
     if wrong:
         names = ", ".join(str(getattr(item, "nodeid", item)) for item in wrong)
-        pytest.fail(
+        raise pytest.UsageError(
             f"{len(wrong)} test(s) reach the database fixture without the `slow` marker: "
             f"{names}; mark them `slow` or remove the database dependency"
         )

@@ -149,3 +149,81 @@ def test_setup_verify_uses_the_chosen_test_database_not_a_stale_shell_value(
     tests_env = next(kwargs["env"] for argv, kwargs in calls if "pytest" in argv)
     assert isinstance(tests_env, dict)
     assert tests_env["TEST_DATABASE_URL"] == chosen
+
+
+def _collect_guard_probe(tmp_path: Path, name: str, source: str) -> proc.Ran:
+    (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(
+            filter(None, (str(REPO / "backend"), os.environ.get("PYTHONPATH")))
+        ),
+        "TEST_DATABASE_URL": "postgresql://u:p@localhost:5432/tdt_test",
+    }
+    return proc.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "--collect-only",
+            "-p",
+            "tests.db_urls",
+            f"--rootdir={tmp_path}",
+            "-o",
+            "addopts=",
+            str(tmp_path / name),
+        ],
+        cwd=REPO,
+        env=env,
+        timeout=60,
+    )
+
+
+def test_collection_guard_emits_a_clean_error_and_allows_the_slow_control(tmp_path: Path) -> None:
+    unmarked = _collect_guard_probe(
+        tmp_path,
+        "test_unmarked.py",
+        """
+        import pytest
+
+        @pytest.fixture()
+        def database():
+            raise AssertionError("unused")
+
+        @pytest.fixture()
+        def client(database):
+            return None
+
+        def test_unmarked_db(client):
+            pass
+        """,
+    )
+    combined = unmarked.stdout + unmarked.stderr
+    assert unmarked.code == 4, combined
+    assert "INTERNALERROR" not in combined
+    assert "test_unmarked.py::test_unmarked_db" in combined
+    assert "mark them `slow`" in combined
+
+    slow = _collect_guard_probe(
+        tmp_path,
+        "test_slow.py",
+        """
+        import pytest
+
+        pytestmark = pytest.mark.slow
+
+        @pytest.fixture()
+        def database():
+            raise AssertionError("unused")
+
+        @pytest.fixture()
+        def client(database):
+            return None
+
+        def test_slow_db(client):
+            pass
+        """,
+    )
+    assert slow.code == 0, slow.stdout + slow.stderr
+    assert "test_slow.py::test_slow_db" in slow.stdout
