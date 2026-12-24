@@ -22,6 +22,7 @@ from app.db import Database
 from app.services.account_erase import erase_owned_rows
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.fixtures_app import app_client
+from tests.manifest_rows import insert_edition_row
 from tests.support import make_user
 
 COOKIE = "tdt_session"
@@ -105,15 +106,13 @@ async def make_printed_edition(
     profile_id = await seed_profile(session, user_id=user_id)
     edition_id = uuid.uuid4()
     now = datetime.now(UTC)
-    await session.execute(
-        text(
-            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
-            " style_snapshot, source_snapshot, composition_plan, composition_version,"
-            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/13', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
-        ),
-        {"e": edition_id, "p": profile_id, "d": now.date(), "now": now, "u": user_id},
+    await insert_edition_row(
+        session,
+        edition_id=edition_id,
+        paper_id=profile_id,
+        user_id=user_id,
+        local_date=now.date(),
+        composed_at=now,
     )
     if printed:
         await session.execute(

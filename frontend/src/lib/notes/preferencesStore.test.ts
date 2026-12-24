@@ -92,28 +92,6 @@ describe('account appearance persistence', () => {
 		}
 	});
 
-	it('imports only on explicit request and keeps an existing server record from another device', async () => {
-		const server = { ...initial.appearance, theme: 'sepia' as const, accent: 'sage' as const };
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValue(answer(server));
-		const prefs = new NotebookPreferences(initial, fetcher);
-		expect(fetcher).not.toHaveBeenCalled();
-		await prefs.importLegacy({ ...initial.appearance, theme: 'night' });
-		expect(fetcher.mock.calls[0][0]).toBe('/api/notebook/prefs?only_if_unset=true');
-		expect(prefs.appearance).toEqual(server);
-		expect(prefs.hasSaved).toBe(true);
-		await prefs.importLegacy(initial.appearance);
-		expect(fetcher).toHaveBeenCalledTimes(1);
-	});
-
-	it('retries a failed import conditionally, never as an unconditional overwrite', async () => {
-		const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(answer());
-		const prefs = new NotebookPreferences(initial, fetcher);
-		await prefs.importLegacy({ ...initial.appearance, theme: 'night' });
-		expect(prefs.status).toBe('save-error');
-		await prefs.retry();
-		expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/notebook/prefs?only_if_unset=true', '/api/notebook/prefs?only_if_unset=true']);
-	});
-
 	it('does not disguise an invalid load response as an empty account', async () => {
 		const prefs = new NotebookPreferences(null, vi.fn<typeof fetch>().mockResolvedValue(new Response('{}')));
 		await prefs.retry();

@@ -76,8 +76,8 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
   of a valid remembered location. Device mode requests location once per
   authenticated session in the current app entry; a full reload starts a new
   entry. Revalidation and panel remounts use the saved location without another
-  device request. Explicit device requests remain available. Manual and legacy
-  preferences never request geolocation automatically.
+  device request. Explicit device requests remain available. Manual preferences
+  never request geolocation automatically.
 - Provider requests go directly to fixed Open-Meteo origins without credentials.
   They contain the city query or rounded coordinates, as explained before opt-in.
   After an explicit device-location choice, a separate request sends rounded
@@ -91,8 +91,7 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
     `manual` or `device` mode, not
   observations or forecasts. Coordinates are rounded to two decimals; rounding
   does not anonymize a location, and the label and approximate coordinates are
-  visible to the server operator. Legacy browser-storage preferences are not
-  automatically imported into an account.
+  visible to the server operator.
 - Reads return an opaque session-bound write token. Every write carries the
   token from the reader's load; a missing, expired or changed session cannot
   receive queued choices. A layout-scoped queue orders writes and panel reloads
@@ -140,8 +139,7 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
 `weather.ts` exports pure location validation/rounding, WMO mapping, observation
 validation, freshness helpers, and shared types. `preferences.ts` loads account
 preferences and serializes writes. `panel-preferences.ts` manages one panel's
-load, save and invalidation lifecycle. `storage.ts` retains the legacy storage adapter;
-the account preference path does not import it. `provider.ts` exports provider
+load, save and invalidation lifecycle. `provider.ts` exports provider
 calls (injectable fetch) and pure city-result validation.
 
 ## Checks
