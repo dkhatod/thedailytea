@@ -167,6 +167,9 @@ async def test_invalid_idempotency_keys_are_422_and_store_nothing(
         assert response.status_code == 422, (key, response.text)
         body = response.json()
         assert body["code"] == "validation_error"
+        assert body["errors"] == [
+            {"field": "Idempotency-Key", "code": "invalid_idempotency_key", "pointer": None}
+        ]
         if key:
             assert key not in response.text
         assert await counts(session, user) == (0, 0)
