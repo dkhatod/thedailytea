@@ -15,6 +15,7 @@ from app.core.retention import (
     version_eligible_for_cleanup,
 )
 from app.models import Base
+from app.services.artifact_contract import RETENTION_MODES as MANIFEST_RETENTION_MODES
 
 
 def test_policy_tables_and_roots_exist_in_schema() -> None:
@@ -49,6 +50,7 @@ def test_modes_match_owner_policy_and_ten_year_horizon() -> None:
     assert modes["permanent"].aggressive_pruning is False
     assert all(mode.compression_and_dedupe for mode in RETENTION_MODES)
     assert RETENTION_HORIZON_YEARS == 10
+    assert MANIFEST_RETENTION_MODES == set(modes)
 
 
 def test_retention_classes_keep_roots_and_bound_smart_clean() -> None:

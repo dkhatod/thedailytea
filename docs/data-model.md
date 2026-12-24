@@ -276,14 +276,16 @@ no network.
   required operational expiry. Editions and keepsakes are never deleted by
   either mode. The **10-year horizon** is a sustainability and reopen target,
   not a TTL. Choices live in `app.core.retention` and tests enforce them
-  against the baseline migrations, model metadata, live catalog and schema.
+  against the baseline migrations, model metadata, live catalog and schema;
+  manifest v1 records the publication-time `retention.mode` in that same mode
+  vocabulary and tests hold the manifest contract to the registry.
 
 | Retention class | Baseline objects | Smart Clean | Permanent |
 |---|---|---|---|
 | Keepsake root | `editions` (+ `artifact_manifest`, `edition_page_plans`, `edition_plan_wire`), `publication_requests` receipts, `edition_items` printed inclusions, `edition_cuts` records, `qualifications`/`qualification_matches` evidence, `item_highlights` clippings, `notes`/`note_marks`/`note_aside_marks`, `note_sources` | never prune; pinned versions stay | same |
 | Pinned provenance | `items`, `sources`, `source_runs` reachable from a kept version or manifest inclusion | keep while referenced | same |
 | Working material | unpinned `item_versions` and unprinted pool rows, including one-version feeds | eligible only when unreferenced, unpinned, outside the compose floor and past grace (proposed 14 days, owner-gated); **the latest revision has no privilege**; pruning the last version removes the whole empty item | no aggressive pruning of reader-owned rows; compress/dedupe bytes only |
-| Pinned/derived bytes (B3 future) | manifest picture/cutout renditions, fonts, CSS, licence texts | reference-only locators stay; unpinned and zero-ref cache bytes go after grace | pin only drawn renditions; exact-byte dedupe; never prune referenced; zero-ref GC after grace |
+| Pinned/derived bytes (manifest v1; B3 future) | manifest v1 pins shipped font, CSS and licence descriptors and stores reference-only picture locators; B3 adds picture/cutout renditions and a pinned-byte CAS | reference-only locators stay; unpinned and zero-ref cache bytes go after grace | manifest v1 fails closed (`permanent_pin_unavailable`) when pictures need pinned bytes; B3 pins only drawn renditions with exact-byte dedupe and zero-ref GC after grace |
 | Operational ephemera | `sessions`, `auth_throttle`, expired `connection_states`, `job_requests` past 24 h, finished jobs/scratch, `worker_heartbeat`, temporary exports | expire per feature window | same (security/operational TTL, not reader content) |
 | Reading state | `item_reads`, `read_clearings` | not a pin; dies with edition/paper/erase | same |
 
@@ -299,8 +301,9 @@ no network.
   `shared` flag/table; a keepsake is only a registered root above. A future
   saved/bookmark/library/sharing feature must register its pin edge in
   `PIN_RULES`/`RETENTION_REGISTRY` or the fast migration and live-catalog
-  tests refuse it. `edition_items` is the printed inclusion set today; manifest
-  v1 inclusions join the same root when they land.
+  tests refuse it. Manifest v1 `inclusions` are stored inside the edition's
+  `artifact_manifest` root and derive from the same printed `edition_items`;
+  a new root or inclusion source registers here first.
 - **Cleanup eligibility and races:** the old stub rule "never prune an item's
   latest version" deadlocked one-version feeds. A version survives because it
   is pinned, referenced by a root, or inside the compose floor; the cleanup job
@@ -329,8 +332,8 @@ no network.
 ## 10. Known limits and pending owner design
 
 - Durable content-addressed asset/font pinning (B3), backup/RPO/RTO commitments
-  (B5) and exact frozen-artifact format/renderer retirement policy (B6) remain
-  pending owner design; the baseline only stores reference-only assets and
-  font/digest metadata in the manifest.
+  (B5) and renderer retirement policy (B6) remain pending owner design; manifest
+  v1 pins shipped asset descriptors and reference-only picture locators, while
+  pinned picture bytes and CAS remain B3.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.
