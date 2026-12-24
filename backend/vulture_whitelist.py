@@ -389,3 +389,5 @@ prune_last_version_as_whole_item = None
 _ = prune_last_version_as_whole_item
 smart_clean = None
 _ = smart_clean
+get_edition_bundle = None
+_ = get_edition_bundle  # why: FastAPI route decorator · vulture

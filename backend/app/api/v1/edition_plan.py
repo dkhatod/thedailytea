@@ -35,6 +35,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
+from app.api.v1.edition_bundle import router as edition_bundle_router
 from app.api.v1.edition_verify import router as edition_verify_router
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
@@ -50,6 +51,7 @@ from app.services.reader_plan import etag_for, gzip_bytes
 
 router = APIRouter(dependencies=[Depends(require_same_origin)])
 router.include_router(edition_verify_router)
+router.include_router(edition_bundle_router)
 
 _PLAN_CACHE = "private, max-age=31536000, immutable"
 
