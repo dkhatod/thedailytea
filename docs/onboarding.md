@@ -11,10 +11,10 @@ Onboarding has no interests step and no schedule step: there is no interests fie
 
 ## Creation
 
-1. **Prepare** (`GET /v1/onboarding/paper`, called when the welcome screen opens): create or reuse the user's first paper, save the default schedule, follow the six publication starters once if the paper never had a source, and reconcile the eight configured defaults while onboarding is incomplete. Removed sources stay removed; existing links are kept. `GET /v1/onboarding/catalog` supplies Add-field entries.
+1. **Prepare** (`GET /v1/onboarding/paper`, called when the welcome screen opens): when the account has no live paper, create the default paper, save the default schedule, and follow the six publication starters plus the eight configured defaults. An existing paper is returned untouched: a restored or cleared paper keeps its sources and schedule, removed sources never return, and no defaults are seeded on top. `GET /v1/onboarding/catalog` supplies Add-field entries.
 2. **Build** (`POST /v1/onboarding`, one transaction): unlink only displayed unticked sources from this paper (never archive sources or touch other papers), set `users.onboarded_at`, and reuse an active or successful onboarding compose or queue one whose worker refreshes sources and builds the first edition.
 
-Retries are serialized per user and idempotent; a failed job can be retried. Until `onboarded_at` is set, login redirects into onboarding. Leaving before **Create my paper** builds no edition; the prepared paper remains.
+Retries are serialized per user and idempotent; a failed job can be retried. Login sends an account with no live paper to onboarding; once a live paper exists — including a restored or cleared one — login opens Home. Leaving before **Create my paper** builds no edition; the prepared paper remains.
 
 ## First edition
 

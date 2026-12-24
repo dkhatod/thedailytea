@@ -9,7 +9,7 @@ How a reader action moves through SvelteKit, FastAPI, the worker and the databas
 
 ## Onboarding
 
-Opening `/onboarding` calls the idempotent `GET /v1/onboarding/paper`, which prepares the first paper and its starter sources. Each call captures one UTC instant from `app.services.clock` for the schedule restore (`services/onboarding_repair.py::restore_default_paper_schedule`), next slot and compose enqueue ([Time and the press clock](composition-engine.md#time-and-the-press-clock)). `POST /v1/onboarding` saves the reader's selection, sets `users.onboarded_at` and reuses or queues the first compose with dedupe key `compose:{user}:{profile}:onboarding` and `first_edition: true`. A selected id outside `shown`, or a shown id not on the paper, is 404. Until `onboarded_at` is set, login redirects into onboarding. Full contract: [onboarding](onboarding.md).
+Opening `/onboarding` calls the idempotent `GET /v1/onboarding/paper`, which creates the default paper and its starter sources only when the account has no live paper; an existing, restored or cleared paper is returned untouched. Each creating call captures one UTC instant from `app.services.clock` for the schedule, next slot and source follows ([Time and the press clock](composition-engine.md#time-and-the-press-clock)). `POST /v1/onboarding` saves the reader's selection, sets `users.onboarded_at` and reuses or queues the first compose with dedupe key `compose:{user}:{profile}:onboarding` and `first_edition: true`. A selected id outside `shown`, or a shown id not on the paper, is 404. Login sends accounts with no live paper to onboarding; once a paper exists, login opens Home. Full contract: [onboarding](onboarding.md).
 
 ## Add a source and press
 

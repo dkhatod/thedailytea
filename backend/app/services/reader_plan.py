@@ -26,6 +26,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -237,15 +238,27 @@ def etag_for(body: bytes) -> str:
     return '"' + hashlib.sha256(body).hexdigest() + '"'
 
 
+_SCHEMA_TAIL = re.compile(rb',"schema_version":"((?:[^"\\]|\\.)*)"\}$')
+
+
 def plan_envelope_bytes(edition_id: str, frame_id: str, page_plan: bytes) -> bytes:
     """Canonical `/plan` envelope around already-canonical `page_plan` bytes."""
-    try:
-        document = json.loads(page_plan)
-    except (ValueError, TypeError) as error:
-        raise ValueError("page_plan is not JSON") from error
-    if not isinstance(document, Mapping):
-        raise ValueError("page_plan is not a JSON object")
-    schema_version = str(document.get("schema_version", ""))
+    schema_version: str | None = None
+    if page_plan.startswith(b"{"):
+        match = _SCHEMA_TAIL.search(page_plan[-512:])
+        if match is not None and b"\\" not in match.group(1):
+            try:
+                schema_version = match.group(1).decode("utf-8")
+            except UnicodeDecodeError:
+                schema_version = None
+    if schema_version is None:
+        try:
+            document = json.loads(page_plan)
+        except (ValueError, TypeError) as error:
+            raise ValueError("page_plan is not JSON") from error
+        if not isinstance(document, Mapping):
+            raise ValueError("page_plan is not a JSON object")
+        schema_version = str(document.get("schema_version", ""))
     return (
         b'{"edition_id":'
         + _json_string_bytes(edition_id)
