@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1292,
-  "inline": 1701,
-  "total": 2993
+  "inline": 1687,
+  "total": 2979
  },
  "concepts": [
   {
@@ -8994,7 +8994,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 24,
+   "consumers": 25,
    "lines": 14
   },
   {
@@ -9028,6 +9028,16 @@
    "lines": 10
   },
   {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 12,
+   "lines": 105
+  },
+  {
    "name": "EditionReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -9036,16 +9046,6 @@
    "purpose": "",
    "consumers": 11,
    "lines": 117
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 105
   },
   {
    "name": "PoolRepository",
@@ -9276,6 +9276,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 108
+  },
+  {
+   "name": "NoteRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/notes.py",
+   "symbol": "NoteRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 148
   },
   {
    "name": "ProfileDeskRepository",
@@ -12496,16 +12506,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "Observation",
-   "kind": "class",
-   "path": "tools/test_visibility/reconcile.py",
-   "symbol": "Observation",
-   "area": "tools/test_visibility",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 15
   },
   {
    "name": "PAIR_LINES",
