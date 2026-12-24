@@ -13,6 +13,7 @@ promises the composer rests on:
 from __future__ import annotations
 
 import dataclasses
+from types import SimpleNamespace
 from typing import Any, cast
 
 from app.curated.contracts.common import Reason
@@ -293,6 +294,69 @@ def test_the_compose_key_witness_matrix_names_every_field_the_compose_reads() ->
     )
     changed_style = style.model_copy(update={"pages": other_pages})
     assert key(style=changed_style) != base, "the blurb threshold is read through the style"
+
+
+def test_the_measured_weight_counts_parts_and_their_lines() -> None:
+    line = SimpleNamespace(text="abc")
+    part = SimpleNamespace(lines=(line, line))
+    assert memo_mod.entry_bytes((part,)) == (
+        memo_mod.ENTRY_BYTES + memo_mod.PART_BYTES + 2 * (memo_mod.LINE_BYTES + 3)
+    )
+
+
+def test_the_measured_byte_budget_evicts_the_oldest_entry_and_never_clears(monkeypatch) -> None:
+    monkeypatch.setattr(memo_mod, "MAX_MEASURED_BYTES", 100)
+    memo = memo_mod.MeasureMemo()
+    memo.remember_render(("a",), (None, None, None, None, ()), 60)
+    memo.remember_render(("b",), (None, None, None, None, ()), 40)
+    assert list(memo.renders) == [("a",), ("b",)]
+    assert memo.render_bytes == 100
+    memo.renders.move_to_end(("a",))
+    memo.remember_render(("c",), (None, None, None, None, ()), 30)
+    assert list(memo.renders) == [("a",), ("c",)]
+    assert memo.render_bytes == 90
+    memo.remember_render(("huge",), (None, None, None, None, ()), 150)
+    assert list(memo.renders) == [("a",), ("c",)], "an oversized entry cleared the store"
+    assert memo.render_bytes == 90
+
+
+def test_the_band_store_bounds_its_measured_parts_too(monkeypatch) -> None:
+    monkeypatch.setattr(memo_mod, "MAX_MEASURED_BYTES", 100)
+    memo = memo_mod.MeasureMemo()
+    memo.remember_band("a", (None, None, None, None, None, "answer"), 60)
+    memo.remember_band("b", (None, None, None, None, None, "answer"), 60)
+    assert list(memo.bands) == ["b"]
+    assert memo.band_bytes == 60
+
+
+def test_an_evicted_render_leaves_the_parts_a_caller_holds_intact(monkeypatch) -> None:
+    style, _plan, facts, cuts = _edition_and_facts()
+    item = next(iter(facts.values()))
+    ctx = BlockContext(values={"item.title": "A title"}, item=item)
+    with memo_mod.use_memo() as memo:
+        first = render(style, "row-cell-brief", ctx, 220, cuts)
+        held = tuple(first)
+        weight = memo_mod.entry_bytes(held)
+        monkeypatch.setattr(memo_mod, "MAX_MEASURED_BYTES", weight)
+        assert memo.render_bytes == weight
+        memo.remember_render("new", (None, None, None, None, ()), weight)
+        assert "new" in memo.renders and len(memo.renders) == 1
+        assert tuple(first) == held
+        assert render(style, "row-cell-brief", ctx, 220, cuts) == first
+
+
+def test_the_compose_memo_bounds_papers_by_bytes_as_well_as_count(monkeypatch) -> None:
+    page = SimpleNamespace(primitives=[object(), object()])
+    paper = SimpleNamespace(pages=[page])
+    weight = memo_mod.composed_bytes(paper)
+    assert weight > memo_mod.COMPOSED_BYTES_BASE
+    monkeypatch.setattr(memo_mod, "MAX_COMPOSED", 8)
+    monkeypatch.setattr(memo_mod, "MAX_COMPOSED_BYTES", weight + memo_mod.COMPOSED_BYTES_BASE)
+    memo = memo_mod.MeasureMemo()
+    memo.remember_compose("a", paper)
+    memo.remember_compose("b", paper)
+    assert list(memo.composed) == ["b"]
+    assert memo.compose_bytes <= memo_mod.MAX_COMPOSED_BYTES
 
 
 def test_the_measured_stores_evict_the_oldest_entry_not_the_whole_store(monkeypatch) -> None:
