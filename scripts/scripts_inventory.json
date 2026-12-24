@@ -5137,12 +5137,13 @@
     "wave_materialize": {
       "role": "probe",
       "owner": "landing",
-      "lines": 487,
+      "lines": 519,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_wave_materialize.py"
+          "scripts/tests/test_wave_materialize.py",
+          "scripts/tests/test_wave_source_equivalence.py"
         ],
         "docs": [
           "CONTRIBUTING.md",
@@ -5156,13 +5157,13 @@
       "test": "scripts/tests/test_wave_materialize.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_wave_materialize.py"
+        "via": "import from scripts/tests/test_wave_source_equivalence.py"
       }
     },
     "wave_source": {
       "role": "library",
       "owner": "landing",
-      "lines": 393,
+      "lines": 427,
       "callers": {
         "make": [],
         "scripts": [
