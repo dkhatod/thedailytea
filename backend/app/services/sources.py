@@ -1,4 +1,4 @@
-"""Following sources. Substack creators are `substack` plugin sources (docs/adr/0043)."""
+"""Following sources. Substack creators are `substack` plugin sources (docs/plugins.md)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from app.repositories.sources import LinkedSource as LinkedSource
 from app.services.connections import require_own_connection
 from app.services.jobs import INGEST, enqueue, job_state
 from app.services.papers import get_or_create_default
+from app.services.plugin_schema import require_plugin_config_schema
 from app.services.plugins import (
     SettingsUnavailableError,
     catalog_entry,
@@ -31,6 +32,7 @@ from app.services.source_channels import (
     SUBSTACK_TAG,
     normalize_channels,
 )
+from app.services.source_follow import FollowResult as FollowResult
 from app.services.worker_health import worker_is_alive
 
 RSS_PLUGIN = "rss"
@@ -64,22 +66,6 @@ def kind_tags(produces: Sequence[str] | None) -> list[str]:
 RSS_KINDS = ["article"]
 
 
-@dataclass(frozen=True)
-class FollowResult:
-    source_id: uuid.UUID
-    profile_id: uuid.UUID
-    alias: str
-    name: str
-    # None for a configured plugin source: its address is not a feed.
-    feed_url: str | None
-    created: bool
-    already_following: bool
-    needs_first_fetch: bool
-    # The source's `updated_at` at follow time: the token a first-fetch
-    # check must still match before it may archive this source (brief A).
-    source_updated_at: dt.datetime
-
-
 async def add_substack(
     session: AsyncSession,
     *,
@@ -102,12 +88,14 @@ async def add_substack(
     The caller commits.
     """
     substack = normalize_substack(handle_or_url)
+    schema = await require_plugin_config_schema(session, SUBSTACK_PLUGIN)
     return await _follow(
         session,
         user_id=user_id,
         now=now,
         profile_id=profile_id,
         plugin_id=SUBSTACK_PLUGIN,
+        schema=schema,
         config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,
@@ -131,12 +119,14 @@ async def add_feed(
     before the reader names a channel.
     """
     feed = normalize_feed(url)
+    schema = await require_plugin_config_schema(session, RSS_PLUGIN)
     return await _follow(
         session,
         user_id=user_id,
         now=now,
         profile_id=profile_id,
         plugin_id=RSS_PLUGIN,
+        schema=schema,
         config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
@@ -190,6 +180,7 @@ async def add_configured(
         now=now,
         profile_id=profile_id,
         plugin_id=plugin_id,
+        schema=schema,
         config=stored,
         name=name,
         alias=alias,
@@ -208,6 +199,7 @@ async def _follow(
     now: dt.datetime,
     profile_id: uuid.UUID | None,
     plugin_id: str,
+    schema: dict[str, Any],
     config: dict[str, Any],
     name: str,
     alias: str,
@@ -231,7 +223,7 @@ async def _follow(
 
     config = dict(config)
     sources = SourceRepository(session, user_id=user_id)
-    digest = config_hash(identity_config(plugin_id, config))
+    digest = config_hash(identity_config(plugin_id, schema, config))
     # Following a source the user removed earlier reuses its row (`created` is
     # False) but is a fresh follow, not "already following". `restored` comes
     # from the winning write itself (repository locks the row), never a
@@ -280,7 +272,7 @@ async def fetch_source_now(
 ) -> FetchNowResult:
     """Queue a fetch of one source for the worker and wait for it.
 
-    The API never fetches (docs/adr/0009): the worker does, and this request
+    The API never fetches (docs/user-flows.md): the worker does, and this request
     only waits for the job to finish. `finished` is False when the worker has
     not finished within `wait_s`; the fetch still completes in the background.
     The result carries the source as it now stands. No edition is made. A
@@ -345,7 +337,7 @@ class SourceCheckError(AppError):
     (`source_not_found`), or it could not be reached (`source_unreachable`).
     A refusal is `unsupported_source`, not `source_unreachable`: the host
     answered, so the address is right and the link is what cannot be read
-    (docs/adr/0061).
+    (docs/plugins.md).
     """
 
     http_status = 422
@@ -374,7 +366,7 @@ async def verify_new_source(
 ) -> bool:
     """Check a just-added source by fetching it once, through the worker.
 
-    The API never fetches (docs/adr/0009), so this queues the same one-source
+    The API never fetches (docs/user-flows.md), so this queues the same one-source
     job as "Fetch now" and waits for it. Returns True when the source read
     fine, and False when the worker had not finished in time: the source is
     kept, unchecked, and its status will say how the fetch went. When the fetch

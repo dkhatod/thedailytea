@@ -2,8 +2,8 @@
 
 `facts` describes an item, `editorial` describes the edition's choices, `style`
 describes the paper, and `page_plan` describes the frozen pages. `rules` holds
-the checks that span two of them. The decision record is
-`docs/adr/0088-the-curated-engine.md`.
+the checks that span two of them. The live contract is
+`docs/composition-engine.md`.
 
 Import one from its own module (`from app.curated.contracts.facts import
 ItemFacts`) so a reader can see which contract a name belongs to.

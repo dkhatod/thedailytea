@@ -52,7 +52,7 @@ async def test_session_binding_and_activity(monkeypatch: pytest.MonkeyPatch) -> 
         client.cookies.set("tdt_session", "second-session")
         mismatch = await client.put(
             "/v1/me/weather",
-            json={"location": None, "unit": "F"},
+            json={"location": None, "unit": "F", "mode": "manual"},
             headers={"X-Weather-Token": token},
         )
         assert mismatch.status_code == 409
@@ -62,7 +62,7 @@ async def test_session_binding_and_activity(monkeypatch: pytest.MonkeyPatch) -> 
         assert second.json()["write_token"] != token
         accepted = await client.put(
             "/v1/me/weather",
-            json={"location": None, "unit": "F"},
+            json={"location": None, "unit": "F", "mode": "manual"},
             headers={"X-Weather-Token": second.json()["write_token"]},
         )
         assert accepted.status_code == 200

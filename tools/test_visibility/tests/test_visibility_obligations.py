@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import impact, impact_frontend, verify_changed  # noqa: E402
+from scripts import derive_manifest, impact, impact_frontend, verify_changed  # noqa: E402
 
 from tools.test_visibility import config, obligations, proc  # noqa: E402
 from tools.test_visibility.selection import Selection  # noqa: E402
@@ -37,6 +38,7 @@ def _entry(
     globs: tuple[str, ...] = ("scripts/unit.py",),
     tests: tuple[str, ...] = ("scripts/tests/test_unit.py",),
     checks: tuple[str, ...] = (),
+    enforced: tuple[str, ...] = (),
     owner: str = "scripts/tests/test_unit.py",
     why: str = "The unit witness answers the change.",
 ) -> str:
@@ -51,6 +53,8 @@ def _entry(
         lines.append("tests = [" + ", ".join(f'"{one}"' for one in tests) + "]")
     if checks:
         lines.append("checks = [" + ", ".join(f'"{one}"' for one in checks) + "]")
+    if enforced:
+        lines.append("enforced = [" + ", ".join(f'"{one}"' for one in enforced) + "]")
     lines += [f'owner = "{owner}"', f'why = "{why}"']
     return "\n".join(lines) + "\n"
 
@@ -332,3 +336,219 @@ def test_print_edition_change_selects_both_python_and_frontend_witnesses(
     assert "frontend/src/lib/reader/PrintEdition.render.test.ts" not in python.tests
     frontend = impact_frontend.select(root, "HEAD")
     assert frontend.tests == ("frontend/src/lib/reader/PrintEdition.render.test.ts",)
+
+
+class _Recorder:
+    def __init__(self, *codes: int) -> None:
+        self.codes = list(codes)
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(
+        self, argv: tuple[str, ...], **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append((argv[0], " ".join(argv[1:])))
+        return subprocess.CompletedProcess(list(argv), self.codes.pop(0), stdout="", stderr="")
+
+
+def _no_fe(_root: Path, _base: str) -> Selection:
+    return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
+
+
+def _with_eval(
+    evaluation: obligations.Evaluation, tests: tuple[str, ...] = ("scripts/tests/test_unit.py",)
+) -> Selection:
+    return Selection(
+        base="HEAD",
+        changed=("scripts/unit.py",),
+        tests=tests,
+        universe=10,
+        importers=1,
+        obligation_eval=evaluation,
+    )
+
+
+def test_enforced_checks_are_validated_and_refuse_empty_commands(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    error = _entry_error(root, _entry("bad-enforced", tests=(), enforced=("",)))
+    assert "bad-enforced: enforced" in error
+
+
+def test_selected_obligation_exposes_and_explains_enforced_and_deferred_commands(
+    tmp_path: Path,
+) -> None:
+    root = _repo(
+        tmp_path,
+        _entry(
+            "derived-checks",
+            lane="derived",
+            tests=(),
+            checks=("make walls-refresh",),
+            enforced=("uv run python scripts/size_pins.py --check",),
+        ),
+    )
+    _write(root, "scripts/unit.py", "VALUE = 2\n")
+    result = obligations.evaluate_changed(obligations.load(root), root, "HEAD")
+    assert result.enforced_for() == ("uv run python scripts/size_pins.py --check",)
+    assert result.checks_for() == ("make walls-refresh",)
+    lines = obligations.explain_lines(result)
+    joined = "\n".join(lines)
+    assert "enforced uv run python scripts/size_pins.py --check" in joined
+    assert "deferred make walls-refresh" in joined
+
+
+def test_real_manifest_enforced_checks_cover_changed_paths_without_full_rederive() -> None:
+    manifest = obligations.load(ROOT)
+    result = obligations.evaluate(
+        manifest, ("backend/app/services/example.py", "docs/guide.md", "frontend/src/x.svelte")
+    )
+    match = next(one for one in result.selected if one.entry.id == "derived-checks")
+    entry = match.entry
+    assert entry.lane == "derived"
+    enforced = entry.enforced
+    for needle in (
+        "scripts/size_pins.py --check",
+        "scripts/concepts.py --check --worktree",
+        "scripts/scripts_inventory.py --check",
+        "scripts/tip_stamps.py --signal",
+        "scripts/tip_audit.py --require-tip",
+    ):
+        assert any(needle in command for command in enforced), (needle, enforced)
+    assert entry.checks == ("make walls-refresh",)
+    for command in enforced:
+        assert "rederive.py" not in command
+        assert "--refresh" not in command and "--write" not in command
+        script = next(word for word in command.split() if word.endswith(".py"))
+        assert (ROOT / script).is_file(), script
+    derived_checks = {row.check for row in derive_manifest.manifest()}
+    for script in (
+        "scripts/size_pins.py",
+        "scripts/concepts.py",
+        "scripts/scripts_inventory.py",
+        "scripts/tip_stamps.py",
+    ):
+        assert any(script in check for check in derived_checks), script
+
+
+def test_verify_changed_runs_enforced_checks_before_tests_and_reds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    evaluation = obligations.evaluate(
+        obligations.Manifest(
+            (
+                obligations.Entry(
+                    id="derived-checks",
+                    lane="derived",
+                    claim="Derived checks hold.",
+                    applies_to=("scripts/**",),
+                    tests=(),
+                    checks=("make walls-refresh",),
+                    owner="scripts/rederive.py",
+                    why="Stale derived pins are not import reachable.",
+                    enforced=(
+                        "uv run python scripts/size_pins.py --check",
+                        "uv run python scripts/tip_stamps.py --signal",
+                    ),
+                ),
+            )
+        ),
+        ("scripts/unit.py",),
+    )
+    selection = _with_eval(evaluation)
+    run = _Recorder(0, 0, 1, 0)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select_fe=_no_fe,
+        select=lambda _root, _base: selection,
+    )
+    assert code == 1
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("uv", "run python scripts/size_pins.py --check"),
+        ("uv", "run python scripts/tip_stamps.py --signal"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "derived check uv run python scripts/size_pins.py --check" in out
+    assert "derived check uv run python scripts/tip_stamps.py --signal" in out
+    assert "deferred make walls-refresh" in out
+    assert "derived red" in out
+
+
+def test_verify_changed_green_enforced_checks_still_run_selected_tests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    evaluation = obligations.evaluate(
+        obligations.Manifest(
+            (
+                obligations.Entry(
+                    id="derived-checks",
+                    lane="derived",
+                    claim="Derived checks hold.",
+                    applies_to=("scripts/**",),
+                    tests=(),
+                    checks=(),
+                    owner="scripts/rederive.py",
+                    why="Stale derived pins are not import reachable.",
+                    enforced=("uv run python scripts/size_pins.py --check",),
+                ),
+            )
+        ),
+        ("scripts/unit.py",),
+    )
+    run = _Recorder(0, 0, 0)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select_fe=_no_fe,
+        select=lambda _root, _base: _with_eval(evaluation),
+    )
+    assert code == 0
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("uv", "run python scripts/size_pins.py --check"),
+        ("make", "tests FILES=scripts/tests/test_unit.py"),
+    ], run.calls
+
+
+def test_verify_changed_a_signal_killed_enforced_check_is_red_never_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    evaluation = obligations.evaluate(
+        obligations.Manifest(
+            (
+                obligations.Entry(
+                    id="derived-checks",
+                    lane="derived",
+                    claim="Derived checks hold.",
+                    applies_to=("scripts/**",),
+                    tests=(),
+                    checks=(),
+                    owner="scripts/rederive.py",
+                    why="Stale derived pins are not import reachable.",
+                    enforced=("uv run python scripts/size_pins.py --check",),
+                ),
+            )
+        ),
+        ("scripts/unit.py",),
+    )
+    run = _Recorder(0, -9, 0)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select_fe=_no_fe,
+        select=lambda _root, _base: _with_eval(evaluation),
+    )
+    assert code == 137
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("uv", "run python scripts/size_pins.py --check"),
+    ], run.calls
+    out = capsys.readouterr().out
+    assert "red, exit 137" in out
+    assert "derived red" in out

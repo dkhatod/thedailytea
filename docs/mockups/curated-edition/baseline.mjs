@@ -14,8 +14,7 @@
 //
 // It refuses to write a baseline whose faces did not load. A missing face is laid out in the
 // fallback serif and gives *plausible* numbers — every size agreeing to 0.00 px is the tell
-// (harness-local/agent-workflow/evidence/dk0370/font-cuts.md). This check is why the file is
-// worth committing.
+// why: a plausible all-0.00px baseline is refused against the private study's font cuts · DK0370a
 //
 // Run it against the Google-CDN state and against the static-cut state and diff the two: that
 // diff is the measured cost of shipping the cuts (DK0370a).

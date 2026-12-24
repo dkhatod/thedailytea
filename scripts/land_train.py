@@ -20,19 +20,21 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 - a clean merge runs the diff-scoped half of the floor at the train tree -- `verify_changed.py
   --base <floor>` (owner tests) and `check_sizes.py --changed <floor> --base <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
-- a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs and the
-  `rederive.DOC_PINS` docs+budgets) or `TRAIN_OWNED` (`STATE.md`) resolves so mechanically
-  (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and the train
-  commits them; the train writes its own `STATE.md` at the tip;
-- a conflict with **any** other path **stops**, names the lane and the files, and leaves the
-  train at the last good merge. A train never hand-resolves a code conflict -- that is a pass-2
-  lane's job.
+- a conflict whose **every** path is a manifest mechanical class (tree/commit), a
+  line-class pinned-line conflict, or `TRAIN_OWNED` (`STATE.md`) resolves so mechanically: whole
+  files take `--ours`, line files keep merged hand content and drop only pinned conflict markers,
+  the merge commits, `scripts/rederive.py` rewrites the derived files and the train commits them;
+  the train writes its own `STATE.md` at the tip;
+- a hand path, a line hand line, an unknown path, codegen or the schema section conflict stops,
+  names the lane, class/owner and files, and leaves the train at the last good merge. A train
+  never resolves hand-owned `scripts/view.py` or `backend/vulture_baseline.txt` to `--ours` and
+  never hand-resolves a code conflict -- that is a pass-2 lane's job or the wave materializer.
 
-**Measured on the 45 reviewed-clean lanes unlanded at `34d5c55b4`** (`--dry-run` conflict sim):
-36 conflict on `docs/projection-layer-design.md`, 17 on `scripts/view.py`'s census baselines, 17 on
-`docs/concepts.md`, 4 on `docs/adr/README.md`, 16 on `scripts/tests/test_check_sizes_write_tree.py`
-and 15 on `scripts/size_budgets.json` -- docs and both budget files are in `rederive.DOC_PINS` now
-(size_pins lowers a stale row, refuses a raise); `harness.toml`, `census*.py` and code stay pass-2.
+**Conflict classes come from `scripts/derive_manifest.py`** (`--ownership`): tree and commit
+paths resolve mechanically, line-class files only when their conflict block is pinned lines alone,
+and hand paths such as `scripts/view.py`, codegen, section markers and unknown paths stop. Size
+pins lower stale rows and refuse a raise; `harness.toml`, `census*.py` and hand decisions stay
+pass-2 or owner lanes.
 
 **At the tip.** `scripts/rederive.py` on the clean tree (commit what it rewrote, derived only) ->
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the
@@ -77,11 +79,10 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import derived_conflict as conflict  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
-import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
-import report  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
-import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 import worktree_provision  # noqa: E402  # pyrefly: ignore[missing-import]
 import worktree_prune  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -93,18 +94,8 @@ REVIEWS = "harness-local/agent-workflow/reviews"
 REFUSED, NOT_MEASURED = 1, 2
 Runner = Callable[..., Ran]
 
-DERIVED = frozenset(
-    {
-        *rederive.DOC_PINS,
-        rederive.CLI_IMPORTS,
-        rederive.PINS,
-        f"{report.REPORT_DIR}/{report.MD_NAME}",
-        f"{report.REPORT_DIR}/{report.HTML_NAME}",
-        str(tip_stamps.STAMPS.relative_to(tip_stamps.ROOT)),
-    }
-)
-
 TRAIN_OWNED = frozenset({"STATE.md"})
+MECHANICAL_CLASSES = frozenset({derive_manifest.TREE, derive_manifest.COMMIT_CLASS})
 STATE = "STATE.md"
 
 
@@ -296,17 +287,7 @@ def print_plan(plan_: Plan) -> None:
     for row in plan_.rows:
         where = "skip (already in the base)" if row.skipped else "merge"
         if row.conflicts:
-            clashes = ", ".join(
-                f"{path}"
-                + (
-                    " (derived)"
-                    if path in DERIVED
-                    else " (train-owned)"
-                    if path in TRAIN_OWNED
-                    else " (NOT derived)"
-                )
-                for path in row.conflicts
-            )
+            clashes = ", ".join(f"{path}{conflict.predicted_label(path)}" for path in row.conflicts)
         else:
             clashes = "none"
         print(
@@ -343,10 +324,20 @@ def _commit(tree: Path, message: str, run: Runner = proc.run) -> int:
 
 
 def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) -> int:
-    """Resolve every conflicted path to `--ours` and finish the `--no-ff` merge commit."""
-    ours = _git(tree, "checkout", "--ours", "--", *conflicted, run=run)
-    if ours.code != 0:
-        return ours.code
+    """Resolve whole-derived paths to `--ours`, line files pinned-only, then commit the merge."""
+    whole = [
+        path for path in conflicted if derive_manifest.ownership_class(path) in MECHANICAL_CLASSES
+    ]
+    line_paths = [
+        path for path in conflicted if derive_manifest.ownership_class(path) == derive_manifest.LINE
+    ]
+    if whole:
+        ours = _git(tree, "checkout", "--ours", "--", *whole, run=run)
+        if ours.code != 0:
+            return ours.code
+    for path in line_paths:
+        if conflict.resolve_line_pinned(tree, path) != 0:
+            return REFUSED
     added = _git(tree, "add", "--", *conflicted, run=run)
     if added.code != 0:
         return added.code
@@ -362,7 +353,7 @@ def _rederive_and_commit(tree: Path, message: str, commands: Commands, run: Runn
     touched = changes(tree, run)
     if not touched:
         return 0
-    foreign = [path for path in touched if path not in DERIVED]
+    foreign = [path for path in touched if path not in derive_manifest.DERIVED_PATHS]
     if foreign:
         print(
             f"land-train: STOP: rederive touched non-derived {', '.join(foreign)} — a hand "
@@ -467,12 +458,17 @@ def run(
                 ).stdout.splitlines()
                 if line.strip()
             ]
-            foreign = [path for path in conflicted if path not in DERIVED | TRAIN_OWNED]
+            dispositions = {path: conflict.conflict_disposition(tree, path) for path in conflicted}
+            foreign = [
+                f"{path} [{why}]"
+                for path, (kind, why) in dispositions.items()
+                if kind != "mechanical"
+            ]
             if not conflicted or foreign:
                 _git(tree, "merge", "--abort", run=run_proc)
                 named = ", ".join(foreign or ["unknown (git reported no conflicted path)"])
                 print(
-                    f"land-train: STOP at {row.lane}: non-derived conflict in {named} — the "
+                    f"land-train: STOP at {row.lane}: non-machine conflict in {named} — the "
                     f"train stays at the last good merge ({tree}); a pass-2 lane resolves this",
                     flush=True,
                 )

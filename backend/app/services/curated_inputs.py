@@ -23,7 +23,7 @@ from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow.furniture.end import goodbye_words
-from app.curated.flow.stage_timer import timed
+from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
 from app.repositories.compose_scope import source_configs
@@ -32,7 +32,7 @@ from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
 from app.repositories.profile_desks import DeskChoice
 from app.services.artifact_manifest import font_records
 from app.services.curated_facts import _left_out, _stored, facts_with_memo
-from app.services.curated_record import frozen_style
+from app.services.curated_frozen import frozen_style
 from app.services.edition_header import edition_header
 from app.services.paper_desks import topic_from_feed
 from app.services.picture_facts_resolve import with_stored_facts
@@ -329,54 +329,64 @@ async def compose_run(
 ) -> CuratedRun:
     from app.services import curated_compose
 
-    sources = list(inputs.sources)
-    candidates, capped = cap_source_pool(list(inputs.loaded.candidates), sources)
-    with timed(on_stage, "compose.facts"):
-        facts, left_out = await service.facts(candidates, sources, plugin_ids=inputs.plugin_ids)
-    left_out.extend(capped)
-    style = followed or _topics_style(load_style(service._style_name), inputs)
-    edition_id = uuid.uuid4()
-    source_by_item = {
-        str(candidate.ref.item_id): str(candidate.source_id)
-        for candidate in inputs.loaded.candidates
-    }
-    capped_counts: dict[str, int] = {}
-    for entry in capped:
-        source_id = source_by_item[str(entry["item_id"])]
-        capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-    executor = fanout_mod.executor(compose_workers())
-    with timed(on_stage, "compose.editorial"):
-        variants = await service.editorial_set(
-            profile=inputs.profile,
-            now=now,
-            day=inputs.local_date,
-            edition_id=edition_id,
-            facts=facts,
-            sources=sources,
-            capped=capped_counts,
-            words_per_minute=style.words_per_minute,
-            cut_rule=style.body_cut,
-            style=style,
-            fullest_desk=fullest_desk,
-            executor=executor,
-            memory=inputs.history,
-            choices=inputs.desks,
-        )
-    return curated_compose.CuratedRun(
-        edition_id=edition_id,
-        number=inputs.number,
-        local_date=inputs.local_date,
-        frozen_sources=inputs.frozen_sources,
-        frozen_layout=frozen_style(style),
-        font_records=font_records(style),
-        plans=curated_compose.compose_plans(
+    with StageTotals(on_stage) as stages:
+        sink = stages.sink
+        with timed(sink, "compose.setup"):
+            sources = list(inputs.sources)
+            candidates, capped = cap_source_pool(list(inputs.loaded.candidates), sources)
+        with timed(sink, "compose.facts"):
+            facts, left_out = await service.facts(candidates, sources, plugin_ids=inputs.plugin_ids)
+        left_out.extend(capped)
+        with timed(sink, "compose.setup"):
+            style = followed or _topics_style(load_style(service._style_name), inputs)
+            edition_id = uuid.uuid4()
+            source_by_item = {
+                str(candidate.ref.item_id): str(candidate.source_id)
+                for candidate in inputs.loaded.candidates
+            }
+            capped_counts: dict[str, int] = {}
+            for entry in capped:
+                source_id = source_by_item[str(entry["item_id"])]
+                capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
+            executor = fanout_mod.executor(compose_workers())
+        with timed(sink, "compose.editorial"):
+            variants = await service.editorial_set(
+                profile=inputs.profile,
+                now=now,
+                day=inputs.local_date,
+                edition_id=edition_id,
+                facts=facts,
+                sources=sources,
+                capped=capped_counts,
+                words_per_minute=style.words_per_minute,
+                cut_rule=style.body_cut,
+                style=style,
+                fullest_desk=fullest_desk,
+                executor=executor,
+                memory=inputs.history,
+                choices=inputs.desks,
+            )
+        with timed(sink, "compose.setup"):
+            frozen_layout = frozen_style(style)
+            font_records_now = font_records(style)
+            goodbye = goodbye_words(getattr(inputs.profile, "schedule", None), now)
+        plans = curated_compose.compose_plans(
             style=style,
             editorial=variants.variants[0].plan,
             facts=facts,
-            goodbye=goodbye_words(getattr(inputs.profile, "schedule", None), now),
+            goodbye=goodbye,
             variants=variants.variants,
-            on_stage=on_stage,
+            on_stage=sink,
             executor=executor,
-        ),
-        left_out=tuple(left_out),
-    )
+        )
+        with timed(sink, "compose.setup"):
+            return curated_compose.CuratedRun(
+                edition_id=edition_id,
+                number=inputs.number,
+                local_date=inputs.local_date,
+                frozen_sources=inputs.frozen_sources,
+                frozen_layout=frozen_layout,
+                font_records=font_records_now,
+                plans=plans,
+                left_out=tuple(left_out),
+            )

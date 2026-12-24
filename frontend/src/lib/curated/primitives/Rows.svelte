@@ -3,11 +3,11 @@
 	 * A list part: one whole line a row, each on its own baseline, in the block's type and colour
 	 * (§5). The composer did not break a row, so neither does the reader.
 	 */
-	import { textTone, type Palette, type Primitive } from '../page-plan';
+	import { textTone, type Palette, type ReaderPrimitive } from '../page-plan';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 	}
 

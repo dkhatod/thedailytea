@@ -1,4 +1,4 @@
-"""Google News plugin: first-party, operator-trusted (docs/plugins.md, docs/adr/0078).
+"""Google News plugin: first-party, operator-trusted (docs/plugins.md, docs/plugins.md).
 
 Follows one Google News **topic** (`topic:TECHNOLOGY`, or a topic link pasted
 from Google News, `topic-id:<id>`) or **search** (`search:<words>`) in one

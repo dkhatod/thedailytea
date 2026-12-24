@@ -1,7 +1,7 @@
 """The curated engine: a paper's pool in, one edition's plans out.
 
 `compose_plans` is pure; `CuratedComposeService` reads the paper's scoped inputs and
-refuses in one typed shape. Row values belong to `edition_writer` and statements to the
+refuses in one typed shape. Row values belong to `edition_publish` and statements to the
 repositories; nothing here commits.
 """
 
@@ -41,7 +41,7 @@ from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
 from app.curated.flow.placement_errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
-from app.curated.flow.stage_timer import StageTotals
+from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.repositories.curated_history import CuratedHistoryRepo, CuratedMemory
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
@@ -52,7 +52,6 @@ from app.repositories.source_plugins import SourcePluginRepo
 # because the service's callers (and the API) reach them through it (moved, not copied).
 from app.services.curated_record import (
     composer_plan,
-    frozen_style,
     item_rows,
     printed_reason,
     stored_plans,
@@ -72,7 +71,6 @@ __all__ = [
     "cap_source_pool",
     "compose_plans",
     "composer_plan",
-    "frozen_style",
     "item_rows",
     "printed_reason",
     "stored_plans",
@@ -270,20 +268,13 @@ def compose_plans(
     on_stage: OnStage | None = None,
     executor: fanout_mod.Executor | None = None,
 ) -> CuratedPlans:
-    """Compose and judge every frame the style declares, or the frames named here.
-
-    A frame is composed on its own: the phone is not a scale of the sheet, it is a second
-    plan, and ADR-0089 §3 stores one row per frame. The style's order is kept, because its
-    first frame is the one the edition counts its pages on — so that frame decides the words
-    (each cut story's printed end, `cut_ends`) and every later frame lays the same words out
-    (rulings D128/D134).
-    """
-    frame_ids = tuple(frames) or tuple(frame.frame_id for frame in style.frames)
+    """Compose and judge every frame the style declares, or the frames named here."""
     page_plans: dict[str, PagePlan] = {}
     critic: dict[str, Mapping[str, object]] = {}
-    #: The print frame's decision: empty until its own plan is composed.
     words: dict[str, int] = {}
     with StageTotals(on_stage) as stages:
+        with timed(stages.sink, "compose.setup"):
+            frame_ids = tuple(frames) or tuple(frame.frame_id for frame in style.frames)
         for frame_id in frame_ids:
             with _refused_at("compose"):
                 page_plan = compose_book(
@@ -291,9 +282,6 @@ def compose_plans(
                     plan=editorial,
                     facts=facts,
                     frame_id=frame_id,
-                    # The judge states the art law too (ORDER.md Layer 2): handed the three
-                    # documents the critic may read, its `axis_findings` writes every
-                    # art-direction finding onto the plan's carrier (C2).
                     judge=RhythmJudge(
                         style.judge_axes, style=style, editorial=editorial, facts=facts
                     ),
@@ -304,49 +292,53 @@ def compose_plans(
                     on_stage=stages.sink,
                     executor=executor,
                 )
-                if not words:
-                    words = printed_cut_ends(page_plan)
-                critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
-                _refuse_unsettable(
-                    next(frame for frame in style.frames if frame.frame_id == frame_id), page_plan
-                )
+                with timed(stages.sink, "compose.critic"):
+                    critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
+                with timed(stages.sink, "compose.finish"):
+                    if not words:
+                        words = printed_cut_ends(page_plan)
+                    _refuse_unsettable(
+                        next(frame for frame in style.frames if frame.frame_id == frame_id),
+                        page_plan,
+                    )
             if page_plan.score is not None:
-                bound = bind_score(page_plan.score, page_plan, page_plan.score.binding)
-                bound_ok = bound.measured is not None
-                # On a match, the bound record's `critic.sequence` replaces the pre-binding
-                # reading by the same writer. On a refusal, keep that reading and add only
-                # the mismatch reason: one contour, one decision, no duplicate prose.
-                previous = (
-                    [one for one in page_plan.findings if one.code != "critic.sequence"]
-                    if bound_ok
-                    else list(page_plan.findings)
-                )
-                added = (
-                    bound.reasons[len(page_plan.score.reasons) :]
-                    if bound_ok
-                    else [
-                        one for one in bound.reasons if one.code == "critic.score_binding_mismatch"
-                    ]
-                )
-                page_plan = page_plan.model_copy(
-                    update={
-                        "score": bound if bound_ok else None,
-                        "findings": [*previous, *added],
-                    }
-                )
+                with timed(stages.sink, "compose.finish"):
+                    bound = bind_score(page_plan.score, page_plan, page_plan.score.binding)
+                    bound_ok = bound.measured is not None
+                    previous = (
+                        [one for one in page_plan.findings if one.code != "critic.sequence"]
+                        if bound_ok
+                        else list(page_plan.findings)
+                    )
+                    added = (
+                        bound.reasons[len(page_plan.score.reasons) :]
+                        if bound_ok
+                        else [
+                            one
+                            for one in bound.reasons
+                            if one.code == "critic.score_binding_mismatch"
+                        ]
+                    )
+                    page_plan = page_plan.model_copy(
+                        update={
+                            "score": bound if bound_ok else None,
+                            "findings": [*previous, *added],
+                        }
+                    )
             page_plans[frame_id] = page_plan
-    winner = next(
-        (
-            one.params.get("variant")
-            for one in next(iter(page_plans.values())).findings
-            if one.code == "arrangement.chosen"
-        ),
-        None,
-    )
-    chosen = editorial
-    if variants and isinstance(winner, int) and 0 <= winner < len(variants):
-        chosen = variants[winner].plan
-    return CuratedPlans(editorial=chosen, page_plans=page_plans, critic=critic, facts=facts)
+        with timed(stages.sink, "compose.setup"):
+            winner = next(
+                (
+                    one.params.get("variant")
+                    for one in next(iter(page_plans.values())).findings
+                    if one.code == "arrangement.chosen"
+                ),
+                None,
+            )
+            chosen = editorial
+            if variants and isinstance(winner, int) and 0 <= winner < len(variants):
+                chosen = variants[winner].plan
+            return CuratedPlans(editorial=chosen, page_plans=page_plans, critic=critic, facts=facts)
 
 
 class CuratedComposeService:

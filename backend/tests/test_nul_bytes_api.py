@@ -437,27 +437,6 @@ async def test_a_recipe_with_a_nul_is_refused_and_not_stored(
     assert [(row["name"], row["recipe"]) for row in stored] == [("Clean", RECIPE)]
 
 
-async def test_a_weather_label_with_a_nul_is_refused_and_not_stored(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    await _reader(client, session)
-    token = (await client.get("/v1/me/weather")).json()["write_token"]
-    for label in _at_edges("{}Town"):
-        refused = await client.put(
-            "/v1/me/weather",
-            json={
-                "location": {"version": 1, "label": label, "latitude": 1.0, "longitude": 2.0},
-                "unit": "F",
-            },
-            headers={"X-Weather-Token": token},
-        )
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_weather_prefs"
-    saved = (await client.get("/v1/me/weather")).json()
-    assert saved["saved"] is False
-    assert saved["preferences"]["location"] is None
-
-
 async def test_a_signup_email_field_is_refused_and_creates_no_user(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

@@ -1,4 +1,4 @@
-# plugins/anilist/plugin.toml: first-party AniList plugin (docs/adr/0045).
+# plugins/anilist/plugin.toml: first-party AniList plugin (docs/plugins.md).
 #
 # Follows one public AniList user through AniList's public GraphQL API
 # (no key). Returns new episodes of the shows on their Watching list

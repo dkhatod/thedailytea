@@ -5,15 +5,19 @@ prefix stays owned in one place:
 
 - `GET /editions/{id}/plan?frame=[&page=]` answers the projected plan in the API
   envelope: gzip-9 bytes with `Content-Encoding: gzip` when the client accepts gzip, or
-  canonical JSON otherwise. Each coding carries its own strong ETag over the exact bytes
-  sent, `Vary: Accept-Encoding`, a one-year private immutable cache and a bodiless 304 on
-  a matching `If-None-Match` (tag, list or `*`, compared weakly).
+  canonical JSON otherwise. The canonical page-plan bytes come from the stored
+  manifest-bound wire row (bounded inflate, plan-only manifests fall back to the verified
+  stored plan) and the envelope is spliced around them without re-serializing. Each coding
+  carries its own strong ETag over the exact bytes sent, `Vary: Accept-Encoding`, a
+  one-year private immutable cache and a bodiless 304 on a matching `If-None-Match`
+  (tag, list or `*`, compared weakly).
 - `GET /editions/{id}/plan/wire?frame=[&page=][&encoding=gzip|identity]` answers the
   `page_plan` document alone for the SvelteKit plan route: the gzip-9 bytes stored at
   publish (default, `application/gzip` so the app's gzip middleware leaves them untouched)
-  or canonical JSON, named in `X-Plan-Encoding` so the route can set `Content-Encoding`
-  itself (Node fetch decodes a gzip body but keeps the header). The route asks with
-  `Accept-Encoding: identity` so the internal hop never re-compresses the stored artifact.
+  or canonical JSON inflated from the same manifest-bound wire row, named in
+  `X-Plan-Encoding` so the route can set `Content-Encoding` itself (Node fetch decodes a
+  gzip body but keeps the header). The route asks with `Accept-Encoding: identity` so the
+  internal hop never re-compresses the stored artifact.
 
 Ownership resolves first: another reader's edition answers 404. An owned edition whose
 stored manifest, shipped assets, renderer contract or requested plan/wire slice is missing
@@ -38,10 +42,11 @@ from app.http_caching import accepts_gzip, if_none_match_matches
 from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services.edition_artifacts import (
     open_edition,
-    verified_plan_slice,
+    verified_identity_plan,
+    verified_plan_envelope,
     verified_wire,
 )
-from app.services.reader_plan import etag_for, gzip_bytes, json_bytes
+from app.services.reader_plan import etag_for, gzip_bytes
 
 router = APIRouter(dependencies=[Depends(require_same_origin)])
 router.include_router(edition_verify_router)
@@ -98,17 +103,12 @@ async def get_edition_plan(
     opened = await open_edition(session, user_id=user.id, edition_id=edition_id)
     if opened is None:
         raise PlanNotFound()
-    answer = await verified_plan_slice(session, opened, frame_id=frame, page=page)
+    answer = await verified_plan_envelope(
+        session, opened, edition_id=edition_id, frame_id=frame, page=page
+    )
     if answer is None:
         raise PlanNotFound()
-    sliced = answer[0]
-    envelope = {
-        "edition_id": str(edition_id),
-        "frame_id": frame,
-        "schema_version": str(sliced.get("schema_version", "")),
-        "page_plan": sliced,
-    }
-    body = json_bytes(envelope)
+    body, etag = answer
     if accepts_gzip(request.headers.get("accept-encoding")):
         sent = gzip_bytes(body)
         return _plan_slice_response(
@@ -118,7 +118,7 @@ async def get_edition_plan(
             "application/json; charset=utf-8",
             content_encoding="gzip",
         )
-    return _plan_slice_response(request, body, etag_for(body), "application/json; charset=utf-8")
+    return _plan_slice_response(request, body, etag, "application/json; charset=utf-8")
 
 
 @router.get(
@@ -158,9 +158,9 @@ async def get_edition_plan_wire(
         if wire is None:
             raise PlanNotFound()
         return _plan_slice_response(request, wire[0], wire[1], "application/gzip", extra)
-    answer = await verified_plan_slice(session, opened, frame_id=frame, page=page)
+    answer = await verified_identity_plan(session, opened, frame_id=frame, page=page)
     if answer is None:
         raise PlanNotFound()
     return _plan_slice_response(
-        request, answer[1], answer[2], "application/json; charset=utf-8", extra
+        request, answer[0], answer[1], "application/json; charset=utf-8", extra
     )

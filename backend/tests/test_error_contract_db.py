@@ -158,7 +158,7 @@ async def test_uniform_credentials_and_migrated_pref_errors(
     await auth(api, session, other)
     mismatch = await api.put(
         "/v1/me/weather",
-        json={"location": None, "unit": "F"},
+        json={"location": None, "unit": "F", "mode": "manual"},
         headers={"X-Weather-Token": weather_token},
     )
     _assert_problem(mismatch, 409, "weather_session_mismatch")
@@ -168,19 +168,6 @@ async def test_uniform_credentials_and_migrated_pref_errors(
         headers={"X-Appearance-Token": appearance_token},
     )
     _assert_problem(app_mismatch, 409, "appearance_session_mismatch")
-    current_token = (await api.get("/v1/me/appearance")).json()["write_token"]
-    created = await api.put(
-        "/v1/me/appearance",
-        json={"time_preference": "day"},
-        headers={"X-Appearance-Token": current_token, "If-None-Match": "*"},
-    )
-    assert created.status_code == 200
-    already = await api.put(
-        "/v1/me/appearance",
-        json={"time_preference": "night"},
-        headers={"X-Appearance-Token": current_token, "If-None-Match": "*"},
-    )
-    _assert_problem(already, 412, "appearance_already_saved")
     gone = await api.post(
         "/v1/recipes/probe",
         json={

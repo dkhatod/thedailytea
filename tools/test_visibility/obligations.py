@@ -42,6 +42,7 @@ class Entry:
     required_cases: tuple[str, ...] = ()
     severity: str = "hard"
     approval: str = "computed"
+    enforced: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,16 @@ class Evaluation:
 
     def ids_for(self, test: str) -> tuple[str, ...]:
         return tuple(match.entry.id for match in self.selected if test in match.entry.tests)
+
+    def checks_for(self) -> tuple[str, ...]:
+        return tuple(
+            dict.fromkeys(command for match in self.selected for command in match.entry.checks)
+        )
+
+    def enforced_for(self) -> tuple[str, ...]:
+        return tuple(
+            dict.fromkeys(command for match in self.selected for command in match.entry.enforced)
+        )
 
 
 def _show(items: Any, limit: int = MAX_LIST) -> str:
@@ -150,8 +161,9 @@ def _entry(index: int, row: Any, root: Path, seen: set[str]) -> Entry:
                 f"obligation {ident}: witness {test} is not a file on this tree"
             )
     checks = _strings(row.get("checks", []), f"obligation {ident}: checks", allow_empty=True)
-    if not tests and not checks:
-        raise config.ConfigError(f"obligation {ident}: names neither tests nor checks")
+    enforced = _strings(row.get("enforced", []), f"obligation {ident}: enforced", allow_empty=True)
+    if not tests and not checks and not enforced:
+        raise config.ConfigError(f"obligation {ident}: names neither tests nor checks nor enforced")
     required_cases = _strings(
         row.get("required_cases", []),
         f"obligation {ident}: required_cases",
@@ -199,6 +211,7 @@ def _entry(index: int, row: Any, root: Path, seen: set[str]) -> Entry:
         required_cases=required_cases,
         severity=severity,
         approval=approval,
+        enforced=enforced,
     )
 
 
@@ -330,8 +343,16 @@ def explain_lines(evaluation: Evaluation) -> tuple[str, ...]:
         entry = match.entry
         lines.append(
             f"  selected {entry.id} [{entry.lane}] <- {_show(match.matched)}"
-            f" (tests {len(entry.tests)}, checks {len(entry.checks)})"
+            f" (tests {len(entry.tests)}, checks {len(entry.checks)},"
+            f" enforced {len(entry.enforced)})"
         )
+        if entry.enforced or entry.checks:
+            parts: list[str] = []
+            if entry.enforced:
+                parts.append("enforced " + "; ".join(entry.enforced))
+            if entry.checks:
+                parts.append("deferred " + "; ".join(entry.checks))
+            lines.append("    " + " · ".join(parts))
     if skipped:
         named = "; ".join(
             f"{match.entry.id} [{match.entry.lane}]: {match.detail}" for match in skipped[:MAX_LIST]

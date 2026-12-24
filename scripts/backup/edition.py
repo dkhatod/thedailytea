@@ -17,6 +17,7 @@ from app.services.artifact_contract import (
     sha256_digest,
     validate_manifest,
 )
+from app.services.artifact_verify import check_edition_binding
 from app.services.jcs import CanonicalizationError
 from scripts.backup.assets import assets_by_basename
 from scripts.backup.manifest import (
@@ -123,8 +124,15 @@ def verify_edition_payload(
     plans: Mapping[str, Mapping[str, Any]],
     wires: Mapping[tuple[str, int], tuple[bytes, str]],
     assets: Mapping[str, BackupAsset],
+    edition_id: str,
+    paper_id: str,
 ) -> EditionReopen:
     frames = _manifest_frames(manifest)
+    failures = check_edition_binding(manifest, edition_id=edition_id, paper_id=paper_id)
+    if failures:
+        raise EditionReopenFailed(
+            f"artifact manifest edition binding does not match: {failures[0].code}"
+        )
     if set(plans) != set(frames):
         raise EditionReopenFailed("stored plan frames do not match the artifact manifest")
     expected_wires: dict[tuple[str, int], reader_plan.PlanWire] = {}
@@ -207,7 +215,7 @@ def load_edition_offline(
         edition_row = (
             connection.execute(
                 text(
-                    "SELECT id, user_id, artifact_manifest FROM editions"
+                    "SELECT id, user_id, paper_id, artifact_manifest FROM editions"
                     " WHERE id = CAST(:edition AS uuid)"
                 ),
                 {"edition": edition_id},
@@ -219,7 +227,7 @@ def load_edition_offline(
         edition_row = (
             connection.execute(
                 text(
-                    "SELECT id, user_id, artifact_manifest FROM editions"
+                    "SELECT id, user_id, paper_id, artifact_manifest FROM editions"
                     " ORDER BY composed_at DESC, id DESC LIMIT 1"
                 )
             )
@@ -267,7 +275,14 @@ def load_edition_offline(
             bytes(row["gzip"]),
             str(row["etag"]),
         )
-    reopened = verify_edition_payload(manifest=manifest, plans=plans, wires=wires, assets=assets)
+    reopened = verify_edition_payload(
+        manifest=manifest,
+        plans=plans,
+        wires=wires,
+        assets=assets,
+        edition_id=chosen_id,
+        paper_id=str(edition_row["paper_id"]),
+    )
     return EditionReopen(
         edition_id=chosen_id,
         frames=reopened.frames,

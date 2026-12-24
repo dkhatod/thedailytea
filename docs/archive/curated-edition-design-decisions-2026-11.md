@@ -300,7 +300,7 @@ list above after the first real mornings. Where they differ, they win.
     YouTube) before new ones; Spotify follows when its plugin exists. TV series, films and sport
     fixtures are later sources, and the composition must accept them as data when they come.
   - *The evening of 1 December (owner).* Edition 1 comes first and its scope is fixed
-    ([curated design](../curated-edition-design.md#16-the-edition-1-milestone-owner-1-december-2026));
+    ([curated design](curated-edition-design-2026-11.md#16-the-edition-1-milestone-owner-1-december-2026));
     YouTube and the Local agenda print in it even
     when plain. News is one structure per page and a different shape across pages; the v7 read is
     the target for a picture-led feature, not a template. Foundations come before features: a

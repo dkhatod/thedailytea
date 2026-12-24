@@ -19,29 +19,6 @@ from app.schemas.edition_cuts import (
 )
 
 
-class FacetArt(BaseModel):
-    """A picture and the box it reserves, as `[width, height]`."""
-
-    url: str
-    aspect: tuple[int, int]
-
-
-class FacetView(BaseModel):
-    """The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`)."""
-
-    title: str
-    subtitle: str | None = None
-    art: FacetArt | None = None
-    # The item's time axis: `published` for a publication, `starts` for an
-    # event. Null when the item carries no usable instant.
-    when: datetime | None = None
-    when_kind: str = "published"
-    duration_s: int | None = None
-    place: str | None = None
-    badge: str | None = None
-    summary: str | None = None
-
-
 class EditionItemEntry(BaseModel):
     section_key: str
     position: int
@@ -62,30 +39,6 @@ class EditionItemEntry(BaseModel):
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
-    # why: where the composer placed this item; null before schema 3 · docs/data-model.md
-    page: str | None = None
-    # A page row: 0 is the paper's top edge, so the masthead band is included.
-    row: int | None = None
-    col: int | None = None
-    col_span: int | None = None
-    row_span: int | None = None
-    block_key: str | None = None
-    role: str | None = None
-    part: int | None = None
-    parts: int | None = None
-    continues_on_page: str | None = None
-    continued_from_page: str | None = None
-    # why: a row prints its stored body-block range; the title is not a block · ADR-0010
-    block_start: int | None = None
-    block_end: int | None = None
-    lines: int | None = None
-    # What the reading unit prints when the composer bounded it: a brief's
-    # clipped headline and text (`brief`), or a cut story's foot (`truncated`).
-    display: dict[str, object] | None = None
-    # Derived on read from the stored version, so every edition has it. T3
-    # freezes it on the placement; this field then reads the frozen copy.
-    # Absent on a curated edition's detail: the page plan draws the row.
-    facets: FacetView | None = None
 
 
 class SectionHeldBack(BaseModel):
@@ -93,8 +46,8 @@ class SectionHeldBack(BaseModel):
 
     `source` is the profile's alias (stable across a rename, and unique per
     paper); `name` is what the reader sees. The count is scoped to this section:
-    its feed, its window and the paper's seen set (docs/adr/0070), so it answers
-    the question the fill line asks beside it.
+    its feed, its window and the paper's seen set (docs/composition-engine-decisions.md),
+    so it answers the question the fill line asks beside it.
     """
 
     source: str

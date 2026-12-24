@@ -995,6 +995,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extensions
+         * @description One catalog of extension packages and their capabilities, scoped to this user.
+         */
+        get: operations["get_extensions_v1_extensions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recipes": {
         parameters: {
             query?: never;
@@ -1923,39 +1943,6 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
-            /** Page */
-            page?: string | null;
-            /** Row */
-            row?: number | null;
-            /** Col */
-            col?: number | null;
-            /** Col Span */
-            col_span?: number | null;
-            /** Row Span */
-            row_span?: number | null;
-            /** Block Key */
-            block_key?: string | null;
-            /** Role */
-            role?: string | null;
-            /** Part */
-            part?: number | null;
-            /** Parts */
-            parts?: number | null;
-            /** Continues On Page */
-            continues_on_page?: string | null;
-            /** Continued From Page */
-            continued_from_page?: string | null;
-            /** Block Start */
-            block_start?: number | null;
-            /** Block End */
-            block_end?: number | null;
-            /** Lines */
-            lines?: number | null;
-            /** Display */
-            display?: {
-                [key: string]: unknown;
-            } | null;
-            facets?: components["schemas"]["FacetView"] | null;
         };
         /** EditionListResponse */
         EditionListResponse: {
@@ -2136,7 +2123,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "verified" | "failed" | "legacy";
+            status: "verified" | "failed";
             /** Verified */
             verified: boolean;
             /** Manifest Digest */
@@ -2150,44 +2137,62 @@ export interface components {
             /** Failures */
             failures: components["schemas"]["VerifyFailureOut"][];
         };
-        /**
-         * FacetArt
-         * @description A picture and the box it reserves, as `[width, height]`.
-         */
-        FacetArt: {
-            /** Url */
-            url: string;
-            /** Aspect */
-            aspect: [
-                number,
-                number
-            ];
-        };
-        /**
-         * FacetView
-         * @description The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`).
-         */
-        FacetView: {
-            /** Title */
-            title: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            art?: components["schemas"]["FacetArt"] | null;
-            /** When */
-            when?: string | null;
+        /** ExtensionCapability */
+        ExtensionCapability: {
+            /** Id */
+            id: string;
             /**
-             * When Kind
-             * @default published
+             * Kind
+             * @enum {string}
              */
-            when_kind: string;
-            /** Duration S */
-            duration_s?: number | null;
-            /** Place */
-            place?: string | null;
-            /** Badge */
-            badge?: string | null;
-            /** Summary */
-            summary?: string | null;
+            kind: "source" | "style";
+            /** Contract */
+            contract: string;
+            /** Entry */
+            entry: string;
+            /** Assets */
+            assets?: string[];
+            /** Permissions */
+            permissions?: ("network" | "secrets" | "layout")[];
+            /**
+             * Trust Tier
+             * @enum {string}
+             */
+            trust_tier: "operator_code" | "data_only";
+            /**
+             * Install Policy
+             * @enum {string}
+             */
+            install_policy: "operator_only" | "user_safe";
+            /**
+             * Status
+             * @default enabled
+             * @enum {string}
+             */
+            status: "enabled" | "disabled";
+            /** Used By */
+            used_by?: string[];
+        };
+        /** ExtensionPackage */
+        ExtensionPackage: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Owner */
+            owner: string;
+            /** License */
+            license: string;
+            /** Compatibility */
+            compatibility: string;
+            /** Description */
+            description?: string | null;
+            /** Preview */
+            preview?: string | null;
+            /** Capabilities */
+            capabilities: components["schemas"]["ExtensionCapability"][];
         };
         /** FailedPaperJobResponse */
         FailedPaperJobResponse: {
@@ -3423,8 +3428,8 @@ export interface components {
          *
          *     `source` is the profile's alias (stable across a rename, and unique per
          *     paper); `name` is what the reader sees. The count is scoped to this section:
-         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
-         *     the question the fill line asks beside it.
+         *     its feed, its window and the paper's seen set (docs/composition-engine-decisions.md),
+         *     so it answers the question the fill line asks beside it.
          */
         SectionHeldBack: {
             /** Source */
@@ -3691,8 +3696,7 @@ export interface components {
             unit: "F" | "C";
             /**
              * Mode
-             * @description Location source; omitted by older clients defaults to manual.
-             * @default manual
+             * @description Location source: manual or device.
              * @enum {string}
              */
             mode: "manual" | "device";
@@ -4248,7 +4252,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "if-none-match"?: "*" | null;
                 /** @description Write token returned by an appearance GET for this session. */
                 "X-Appearance-Token": string;
             };
@@ -4274,19 +4277,6 @@ export interface operations {
             };
             /** @description Missing or invalid appearance session token */
             409: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description An appearance preference already exists */
-            412: {
                 headers: {
                     /** @description Errors are private and must not be cached */
                     "Cache-Control"?: string;
@@ -7008,6 +6998,54 @@ export interface operations {
             };
         };
     };
+    get_extensions_v1_extensions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackage"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_recipes_v1_recipes_get: {
         parameters: {
             query?: never;
@@ -7516,9 +7554,7 @@ export interface operations {
     };
     save_prefs_v1_notebook_prefs_put: {
         parameters: {
-            query?: {
-                only_if_unset?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: {

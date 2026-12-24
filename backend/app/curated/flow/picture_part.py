@@ -171,8 +171,7 @@ def picture_part(
             )
         )
     if reasons:
-        # Every choice states its reason, naming the parameter (PIONEER-STANDARD §2 law 4, ADR-0121
-        # §4).
+        # why: every choice states its reason naming the parameter · ADR-0121
         scale = scale.model_copy(update={"reasons": tuple(reasons)})
     scale = _move_scale(style, ctx.item, picture, scale)
     return Part(

@@ -15,8 +15,8 @@ removed only when **all** of these hold:
 * its branch is not in the protected set (`main`, `master`, `land/final5`, `final5`, the base
   ref's own local branch), and its path is neither the main worktree nor the current worktree nor
   under `/tmp/pi-bg` or `/tmp/wt-lf`;
-* it was not touched within `--min-age-minutes` (default 120, matching MANAGER.md's 2 h
-  live-lane rule), so a lane that has just created a clean worktree at the base tip is not
+* it was not touched within `--min-age-minutes` (default 120, the 2 h live-worktree rule), so
+  a checkout that has just created a clean worktree at the base tip is not
   mistakable for litter;
 * its branch has no landable review verdict with `blockers: []` while unlanded - that one is
   kept and named `queued`.

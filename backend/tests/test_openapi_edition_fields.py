@@ -19,24 +19,6 @@ READING_FIELDS = (
     "image",
 )
 
-# why: the stored placement is part of the reading contract, not admin detail · docs/data-model.md
-PLACEMENT_FIELDS = (
-    "page",
-    "row",
-    "col",
-    "col_span",
-    "row_span",
-    "block_key",
-    "role",
-    "part",
-    "parts",
-    "continues_on_page",
-    "continued_from_page",
-    "block_start",
-    "block_end",
-    "lines",
-)
-
 EDITION_PLACEMENT_FIELDS = ("page_count", "geometry", "type_spec", "composer_version")
 
 # Identity the reader needs: attach the story (item_id) and anchor marks to the
@@ -58,14 +40,6 @@ def test_edition_item_entry_exposes_the_reading_fields() -> None:
     spec = app.openapi()
     props = spec["components"]["schemas"]["EditionItemEntry"]["properties"]
     for field in READING_FIELDS:
-        assert field in props, f"EditionItemEntry lost the {field!r} field"
-
-
-def test_edition_item_entry_exposes_the_placement() -> None:
-    app = create_app(make_settings())
-    spec = app.openapi()
-    props = spec["components"]["schemas"]["EditionItemEntry"]["properties"]
-    for field in PLACEMENT_FIELDS:
         assert field in props, f"EditionItemEntry lost the {field!r} field"
 
 

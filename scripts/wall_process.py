@@ -2,7 +2,7 @@
 
 One owner for the mechanism two readers share: `sabotage.run_gate` for each mutation's gate, and
 `tip_stamps`'s refresh for a whole wall command. A wall child that survives its parent keeps
-mutating tracked files (SELF-IMPROVE rot #2), so every child here starts with
+mutating tracked files (rotation lesson #2), so every child here starts with
 `start_new_session` and every exit path -- timeout, signal, KeyboardInterrupt, exception -- stops
 the group: SIGTERM first, a short grace for `sabotage` to restore its in-memory mutant, then
 SIGKILL for a child that ignores it.

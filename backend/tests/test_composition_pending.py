@@ -12,10 +12,12 @@ file is deleted — they are not foundation debt.
 
 The rules need components that are still empty packages:
 
-- **(D) retention floor.** Never prune an item's latest version; keep the prune
-  floor above the longest allowed window plus a margin, and retry a compose
-  once on `23503` (foreign key violation) when retention races it.
-  Needs: the retention job (`app/services/retention.py`, not written).
+- **(D) retention policy.** Policy and registry only
+  (`docs/data-model.md §8`): pin roots never prune, unpinned working versions
+  have no latest-revision privilege and a one-version item prunes whole, keep a
+  compose floor/grace and retry a compose once on `23503` (foreign key
+  violation) when cleanup races it. Needs: the retention cleanup job
+  (`app/services/retention.py`, not written, owner-gated).
 - **(E) edition-number allocation.** `SELECT ... FROM papers WHERE id = $1
   FOR UPDATE` at compose start, which also serialises composes per paper.
   Needs: the compose service (`app/services/compose.py`, not written).
@@ -62,27 +64,11 @@ def test_retention_service_is_still_unwritten() -> None:
     """
     service = _prerequisite("services/retention.py")
     assert not service.exists(), (
-        f"{service} now exists. Write the retention-floor tests for real "
-        "(finding D: never prune an item's latest version; floor above the "
-        "longest window plus margin; one retry on 23503) and delete this stub."
+        f"{service} now exists. Write the retention-cleanup tests for real "
+        "(finding D: pin roots survive; unpinned one-version item prunes whole; "
+        "compose floor above the window plus margin; one retry on 23503) and "
+        "delete this stub."
     )
-
-
-@pytest.mark.skip(reason="needs app/services/retention.py (finding D) — see the stub above")
-def test_retention_never_prunes_the_latest_version_of_an_item() -> None:
-    """The composer may be about to reference it; pruning it is an FK race.
-
-    Unskipped when the retention service lands. The shape:
-
-        - seed an item with two versions
-        - run retention with a cutoff that would prune both by age
-        - assert the newest version survives
-    """
-
-
-@pytest.mark.skip(reason="needs app/services/retention.py (finding D) — see the stub above")
-def test_retention_floor_sits_above_the_longest_allowed_window() -> None:
-    """A version inside any permitted window must not be prunable."""
 
 
 @pytest.mark.skip(reason="needs app/services/compose.py (finding D) — compose retry on 23503")

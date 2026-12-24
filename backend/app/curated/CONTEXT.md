@@ -10,11 +10,11 @@ Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `ba
 - `pyproject.toml` `[tool.importlinter]` owns this directory's boundaries; `harness/harness.toml` owns the gated doc trigger.
 
 ## Call/data flow
-- `backend/app/services/curated_compose.py` owns the path: pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` -> `critic.critique` -> `edition_writer`; `backend/app/curated/probes/` holds review fixtures.
+- `backend/app/services/curated_compose.py` owns the path: pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` -> `critic.critique` -> `edition_publish`; `backend/app/curated/probes/` holds review fixtures.
 
 ## Tests and commands
 - `uv run lint-imports`
 - `uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q`
 
 ## Known risks or uncertainty
-- A Python constant where a style row belongs is a gap (`docs/composition-engine-gaps.md`); the live stage contract is `docs/composition-engine.md`.
+- A Python constant where a style row belongs is a gap; the live stage contract is `docs/composition-engine.md` and accepted boundaries are `docs/composition-engine-decisions.md`.

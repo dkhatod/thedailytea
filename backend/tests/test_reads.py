@@ -1,4 +1,4 @@
-"""Read state: what of today's paper the reader has read (reader-rebuild-design.md Persistence).
+"""Read state: what of today's paper the reader has read (docs/reader.md Persistence).
 
 **Written before the implementation** (TDD). Marked `slow`: real Postgres.
 
