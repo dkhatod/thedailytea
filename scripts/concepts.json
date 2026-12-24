@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1312,
-  "inline": 1720,
-  "total": 3032
+  "shared": 1320,
+  "inline": 1726,
+  "total": 3046
  },
  "concepts": [
   {
@@ -8884,8 +8884,18 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 35,
+   "consumers": 39,
    "lines": 7
+  },
+  {
+   "name": "PluginHost",
+   "kind": "class",
+   "path": "backend/app/plugins/host.py",
+   "symbol": "PluginHost",
+   "area": "backend/plugins",
+   "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
+   "consumers": 33,
+   "lines": 74
   },
   {
    "name": "TypedFailure",
@@ -8898,23 +8908,13 @@
    "lines": 13
   },
   {
-   "name": "PluginHost",
-   "kind": "class",
-   "path": "backend/app/plugins/host.py",
-   "symbol": "PluginHost",
-   "area": "backend/plugins",
-   "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 32,
-   "lines": 74
-  },
-  {
    "name": "Item",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 16,
+   "consumers": 19,
    "lines": 15
   },
   {
@@ -8934,8 +8934,18 @@
    "symbol": "http_failure",
    "area": "backend/plugins",
    "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 10,
+   "consumers": 12,
    "lines": 22
+  },
+  {
+   "name": "PluginManifest",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "PluginManifest",
+   "area": "backend/plugins",
+   "purpose": "A parsed `plugin.toml` (§1).",
+   "consumers": 11,
+   "lines": 15
   },
   {
    "name": "parse_feed",
@@ -8948,16 +8958,6 @@
    "lines": 65
   },
   {
-   "name": "PluginManifest",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "PluginManifest",
-   "area": "backend/plugins",
-   "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 9,
-   "lines": 15
-  },
-  {
    "name": "html_to_blocks",
    "kind": "function",
    "path": "backend/app/plugins/blocks.py",
@@ -8968,6 +8968,16 @@
    "lines": 9
   },
   {
+   "name": "load_manifest",
+   "kind": "function",
+   "path": "backend/app/plugins/manifest.py",
+   "symbol": "load_manifest",
+   "area": "backend/plugins",
+   "purpose": "Parse and validate `plugin.toml`.",
+   "consumers": 8,
+   "lines": 55
+  },
+  {
    "name": "ScrapeRecipe",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8976,16 +8986,6 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 7,
    "lines": 12
-  },
-  {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
-   "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 7,
-   "lines": 55
   },
   {
    "name": "ScrapedPage",
@@ -9024,7 +9024,7 @@
    "symbol": "ManifestError",
    "area": "backend/plugins",
    "purpose": "Why a manifest failed validation.",
-   "consumers": 3,
+   "consumers": 4,
    "lines": 14
   },
   {
@@ -9048,6 +9048,16 @@
    "lines": 4
   },
   {
+   "name": "PluginFacts",
+   "kind": "class",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "PluginFacts",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "SkippedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -9056,6 +9066,36 @@
    "purpose": "A plugin directory that failed to load, with the reason to display.",
    "consumers": 2,
    "lines": 10
+  },
+  {
+   "name": "capability_card",
+   "kind": "function",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "capability_card",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
+   "name": "evaluate",
+   "kind": "function",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "evaluate",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
+   "name": "observe_plugin",
+   "kind": "function",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "observe_plugin",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "with_body_html",
@@ -9676,6 +9716,16 @@
    "purpose": "What one whole-file read came to: its bytes, or why there are none.",
    "consumers": 11,
    "lines": 21
+  },
+  {
+   "name": "record_loaded_plugins",
+   "kind": "function",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "record_loaded_plugins",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 9,
+   "lines": 16
   },
   {
    "name": "jcs_bytes",
@@ -10548,6 +10598,16 @@
    "lines": 23
   },
   {
+   "name": "SourceQuality",
+   "kind": "class",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "SourceQuality",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "SubjectBudget",
    "kind": "class",
    "path": "backend/app/services/picture_budgets.py",
@@ -11048,6 +11108,16 @@
    "lines": 18
   },
   {
+   "name": "record_observed_plugins",
+   "kind": "function",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "record_observed_plugins",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "remember_origin",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -11106,6 +11176,16 @@
    "purpose": "The source's display name via the matched_feed reason (ADR-0010).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "source_quality",
+   "kind": "function",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "source_quality",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 21
   },
   {
    "name": "stored_origin",
