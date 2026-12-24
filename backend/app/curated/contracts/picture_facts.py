@@ -20,7 +20,7 @@ from pydantic import Field, model_validator
 from .common import CuratedModel, HexColour, Px
 from .picture_cutout import CutoutAbsent, PictureCutout
 from .picture_data_uri import data_uri_px as data_uri_px
-from .picture_enlargement import PictureEnlargement
+from .picture_enlargement_record import PictureEnlargement
 from .picture_marks import PROMOTIONAL_MARK_LABELS, is_promotional_mark
 from .picture_shape import PictureBand, PictureShape, band_of
 
