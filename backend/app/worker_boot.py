@@ -25,6 +25,14 @@ logger = logging.getLogger("app.worker")
 RUN_WORKER_ENV = "RUN_WORKER"
 
 
+class WorkerStop:
+    def __init__(self) -> None:
+        self.stopped = False
+
+    def request(self, *_args: object) -> None:
+        self.stopped = True
+
+
 def worker_id() -> str:
     """Stable per-process identity: <hostname>:<pid>."""
     # `socket.gethostname()`, not `os.uname()`: the latter does not exist on
