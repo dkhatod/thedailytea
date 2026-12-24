@@ -429,6 +429,23 @@ def test_real_manifest_enforced_checks_cover_changed_paths_without_full_rederive
         assert any(script in check for check in derived_checks), script
 
 
+def test_real_manifest_enforces_tenant_scope_guard_for_repository_and_guard_changes() -> None:
+    manifest = obligations.load(ROOT)
+    for path in (
+        "backend/app/repositories/notes.py",
+        "backend/app/models/papers.py",
+        "scripts/check_tenant_scope.py",
+        "harness/tests/test_tenant_scope.py",
+    ):
+        result = obligations.evaluate(manifest, (path,))
+        match = next(one for one in result.selected if one.entry.id == "tenant-scope-guard")
+        assert match.entry.enforced == ("uv run python scripts/check_tenant_scope.py",)
+        assert "harness/tests/test_tenant_scope.py" in match.entry.tests
+        assert "uv run python scripts/check_tenant_scope.py" in result.enforced_for()
+    unrelated = obligations.evaluate(manifest, ("docs/guide.md",))
+    assert "tenant-scope-guard" not in {one.entry.id for one in unrelated.selected}
+
+
 def test_verify_changed_runs_enforced_checks_before_tests_and_reds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

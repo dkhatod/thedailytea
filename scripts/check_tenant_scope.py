@@ -19,41 +19,18 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import tenant_scope_sql  # noqa: E402  # pyrefly: ignore[missing-import]
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPOS = ROOT / "backend" / "app" / "repositories"
 DEFAULT_MODELS = ROOT / "backend" / "app" / "models"
 
 CORE_NAMES = frozenset({"select", "insert", "update", "delete"})
 EXEC_NAMES = frozenset({"execute", "scalar", "scalars", "executemany"})
-SQL_KEYWORDS = frozenset(
-    {
-        "as",
-        "on",
-        "where",
-        "join",
-        "left",
-        "right",
-        "inner",
-        "outer",
-        "cross",
-        "full",
-        "group",
-        "order",
-        "limit",
-        "offset",
-        "union",
-        "using",
-        "and",
-        "or",
-        "set",
-        "returning",
-        "values",
-        "select",
-        "from",
-        "lateral",
-    }
-)
-
 MANIFEST: dict[str, str] = {
     "repositories/auth_throttle.py::record_attempt": (
         "global login throttle keyed by scope/key, not a reader-owned table, "
@@ -214,8 +191,11 @@ def _resolve(node: ast.AST, consts: dict[str, str]) -> str | None:
     return None
 
 
-def _model_tables(models_dir: Path) -> tuple[dict[str, bool], dict[str, str]]:
+def _model_tables(
+    models_dir: Path,
+) -> tuple[dict[str, bool], dict[str, frozenset[str]], dict[str, str]]:
     tables: dict[str, bool] = {}
+    columns: dict[str, frozenset[str]] = {}
     variables: dict[str, str] = {}
     for path in sorted(models_dir.glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -227,79 +207,37 @@ def _model_tables(models_dir: Path) -> tuple[dict[str, bool], dict[str, str]]:
             name = node.value.args[0]
             if not isinstance(name, ast.Constant) or not isinstance(name.value, str):
                 continue
-            table_name = name.value
-            has_user_id = False
-            for child in ast.walk(node.value):
-                if (
-                    isinstance(child, ast.Call)
-                    and _call_name(child) == "Column"
-                    and child.args
-                    and isinstance(child.args[0], ast.Constant)
-                    and child.args[0].value == "user_id"
-                ):
-                    has_user_id = True
-            tables[table_name] = has_user_id
+            found = frozenset(
+                str(child.args[0].value)
+                for child in ast.walk(node.value)
+                if isinstance(child, ast.Call)
+                and _call_name(child) == "Column"
+                and child.args
+                and isinstance(child.args[0], ast.Constant)
+            )
+            columns[name.value] = found
+            tables[name.value] = "user_id" in found
             for target in node.targets:
                 if isinstance(target, ast.Name):
-                    variables[target.id] = table_name
-    return tables, variables
+                    variables[target.id] = name.value
+    return tables, columns, variables
 
 
-def _clean_sql(sql: str) -> str:
-    without_block = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
-    without_line = re.sub(r"--[^\n]*", " ", without_block)
-    return re.sub(r"'(?:''|[^'])*'", "''", without_line)
-
-
-def _predicate_has_user_id(cleaned: str) -> bool:
-    lower = cleaned.lower()
-    return bool(re.search(r"(?:\bwhere\b|\bon\b)[\s\S]*?\buser_id\b", lower))
-
-
-def _table_refs(cleaned: str) -> list[tuple[str, str | None]]:
-    refs: list[tuple[str, str | None]] = []
-    for match in re.finditer(
-        r"\b(?:FROM|JOIN|UPDATE|INSERT\s+INTO|DELETE\s+FROM)\s+([a-z_][a-z0-9_]*)"
-        r"(?:\s+(?:AS\s+)?([a-z_][a-z0-9_]*))?",
-        cleaned,
-        flags=re.I,
-    ):
-        table = match.group(1).lower()
-        alias = match.group(2)
-        if alias is not None and alias.lower() in SQL_KEYWORDS:
-            alias = None
-        refs.append((table, alias.lower() if alias else None))
-    return refs
-
-
-def _pair_missing(cleaned: str, tables: dict[str, bool]) -> tuple[str, ...]:
-    lower = cleaned.lower()
-    missing: list[str] = []
-    for table, alias in _table_refs(cleaned):
-        if table not in tables or not tables[table]:
-            continue
-        qualifier = alias or table
-        has_paper = re.search(rf"\b{re.escape(qualifier)}\.(?:paper_id|profile_id)\b", lower)
-        if not has_paper:
-            continue
-        scoped = re.search(
-            rf"\b{re.escape(qualifier)}\.user_id\b\s*(?:=|<>|!=|\bin\b|\bis\b)"
-            rf"|=\s*\b{re.escape(qualifier)}\.user_id\b",
-            lower,
-        )
-        if not scoped:
-            missing.append(f"{table} {qualifier}")
-    return tuple(missing)
-
-
-def _raw_statement(line: int, sql: str, tables: dict[str, bool]) -> Statement:
-    cleaned = _clean_sql(sql)
+def _raw_statement(
+    line: int,
+    sql: str,
+    tables: dict[str, bool],
+    columns: dict[str, frozenset[str]],
+) -> Statement:
+    cleaned = tenant_scope_sql.clean_sql(sql)
     lower = cleaned.lower().lstrip()
-    scoped = _predicate_has_user_id(cleaned)
-    if lower.startswith("insert") and not scoped:
-        scoped = bool(re.search(r"\buser_id\b", lower))
-    missing = _pair_missing(cleaned, tables)
-    touched = tuple(sorted({table for table, _ in _table_refs(cleaned) if table in tables}))
+    scoped = tenant_scope_sql.predicate_has_user_id(cleaned) or tenant_scope_sql.insert_scoped(
+        cleaned
+    )
+    missing = tenant_scope_sql.pair_missing(cleaned, tables, columns)
+    touched = tuple(
+        sorted({table for table, _ in tenant_scope_sql.table_refs(cleaned) if table in tables})
+    )
     return Statement(line, "sql", scoped, touched, missing, " ".join(lower.split())[:160])
 
 
@@ -313,7 +251,20 @@ def _core_tables(expr: ast.AST, table_vars: dict[str, str]) -> tuple[str, ...]:
 
 def _core_statement(line: int, expr: ast.AST, table_vars: dict[str, str]) -> Statement:
     text = ast.unparse(expr)
-    scoped = bool(re.search(r"\buser_id\b", text))
+    if any(isinstance(node, ast.Call) and _call_name(node) == "insert" for node in ast.walk(expr)):
+        scoped = bool(re.search(r"\buser_id\s*=|['\"]user_id['\"]", text))
+    else:
+        where = [
+            ast.unparse(arg)
+            for node in ast.walk(expr)
+            if isinstance(node, ast.Call) and _call_name(node) in {"where", "filter"}
+            for arg in node.args
+        ]
+        scoped = any(
+            ".c." in part
+            and re.search(r"self\._?user_id\b|(?<![\w.])user_id\b|\.c\.user_id\.in_\(", part)
+            for part in where
+        )
     return Statement(line, "core", scoped, _core_tables(expr, table_vars), (), text[:160])
 
 
@@ -340,7 +291,11 @@ def _module_consts(tree: ast.Module) -> dict[str, str]:
 
 
 def _function_statements(
-    fn: ast.AST, module_consts: dict[str, str], tables: dict[str, bool], table_vars: dict[str, str]
+    fn: ast.AST,
+    module_consts: dict[str, str],
+    tables: dict[str, bool],
+    columns: dict[str, frozenset[str]],
+    table_vars: dict[str, str],
 ) -> tuple[Statement, ...]:
     local_strings = dict(module_consts)
     local_core: dict[str, list[ast.AST]] = {}
@@ -374,12 +329,12 @@ def _function_statements(
             if resolved is None:
                 statements.append(_dynamic_statement(node.lineno, "text(statement)"))
             else:
-                statements.append(_raw_statement(node.lineno, resolved, tables))
+                statements.append(_raw_statement(node.lineno, resolved, tables, columns))
             continue
         if isinstance(arg, ast.Name):
             resolved = local_strings.get(arg.id)
             if resolved is not None:
-                statements.append(_raw_statement(node.lineno, resolved, tables))
+                statements.append(_raw_statement(node.lineno, resolved, tables, columns))
                 continue
             if arg.id in local_core:
                 for expr in local_core[arg.id]:
@@ -392,7 +347,7 @@ def _function_statements(
             continue
         resolved = _resolve(arg, local_strings)
         if resolved is not None:
-            statements.append(_raw_statement(node.lineno, resolved, tables))
+            statements.append(_raw_statement(node.lineno, resolved, tables, columns))
             continue
         statements.append(_dynamic_statement(node.lineno, ast.unparse(arg)))
     for node in ast.walk(fn):
@@ -404,7 +359,7 @@ def _function_statements(
         for arg in node.args:
             resolved = _resolve(arg, local_strings)
             if resolved and re.match(r"\s*(?:select|insert|update|delete|with)\b", resolved, re.I):
-                statements.append(_raw_statement(node.lineno, resolved, tables))
+                statements.append(_raw_statement(node.lineno, resolved, tables, columns))
     deduped: list[Statement] = []
     seen: set[tuple[int, str, str]] = set()
     for statement in statements:
@@ -441,6 +396,7 @@ def _scan_file(
     path: Path,
     rel: str,
     tables: dict[str, bool],
+    columns: dict[str, frozenset[str]],
     table_vars: dict[str, str],
 ) -> list[CallableResult]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -448,7 +404,7 @@ def _scan_file(
     results: list[CallableResult] = []
 
     def classify_direct(fn: ast.AST) -> tuple[Statement, ...]:
-        return _function_statements(fn, consts, tables, table_vars)
+        return _function_statements(fn, consts, tables, columns, table_vars)
 
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
@@ -459,7 +415,7 @@ def _scan_file(
             }
             own: dict[str, tuple[Statement, ...]] = {}
             for name, fn in methods.items():
-                statements = _function_statements(fn, consts, tables, table_vars)
+                statements = _function_statements(fn, consts, tables, columns, table_vars)
                 if statements:
                     own[name] = statements
             touching = set(own)
@@ -488,7 +444,10 @@ def _scan_file(
                     )
                 )
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if not (_is_db_touch(node) or _function_statements(node, consts, tables, table_vars)):
+            if not (
+                _is_db_touch(node)
+                or _function_statements(node, consts, tables, columns, table_vars)
+            ):
                 continue
             statements = classify_direct(node)
             if not statements and not _is_db_touch(node):
@@ -511,13 +470,13 @@ def scan(repos_dir: Path, models_dir: Path | None = None) -> ScanResult:
     models = models_dir or DEFAULT_MODELS
     if not repos_dir.is_dir() or not models.is_dir():
         raise FileNotFoundError(f"repositories or models directory missing: {repos_dir}, {models}")
-    tables, table_vars = _model_tables(models)
+    tables, columns, table_vars = _model_tables(models)
     paths = sorted(path for path in repos_dir.glob("*.py") if path.name != "__init__.py")
     callables: list[CallableResult] = []
     findings: list[Finding] = []
     for path in paths:
         rel = path.relative_to(repos_dir).as_posix()
-        for result in _scan_file(path, rel, tables, table_vars):
+        for result in _scan_file(path, rel, tables, columns, table_vars):
             callables.append(result)
             if result.manifest_allowed:
                 continue
@@ -562,26 +521,31 @@ def _delegated_findings(callables: list[CallableResult], findings: list[Finding]
     by_symbol = {(c.path, c.symbol): c for c in callables}
     extra: list[Finding] = []
     flagged = {(f.path, f.symbol) for f in findings}
-    for result in callables:
-        if result.manifest_allowed or (result.path, result.symbol) in flagged:
-            continue
-        for delegated in result.delegated:
-            owner = result.symbol.split(".", 1)[0]
-            target_symbol = f"{owner}.{delegated}" if "." in result.symbol else delegated
-            target = by_symbol.get((result.path, target_symbol))
-            if target is None or target.manifest_allowed:
+    changed = True
+    while changed:
+        changed = False
+        for result in callables:
+            if result.manifest_allowed or (result.path, result.symbol) in flagged:
                 continue
-            if (target.path, target.symbol) in flagged:
-                extra.append(
-                    Finding(
-                        result.path,
-                        result.line,
-                        result.symbol,
-                        "UNSCOPED",
-                        f"delegates to unscoped {target_symbol}",
+            owner = result.symbol.split(".", 1)[0]
+            for delegated in result.delegated:
+                target_symbol = f"{owner}.{delegated}" if "." in result.symbol else delegated
+                target = by_symbol.get((result.path, target_symbol))
+                if target is None or target.manifest_allowed:
+                    continue
+                if (target.path, target.symbol) in flagged:
+                    extra.append(
+                        Finding(
+                            result.path,
+                            result.line,
+                            result.symbol,
+                            "UNSCOPED",
+                            f"delegates to unscoped {target_symbol}",
+                        )
                     )
-                )
-                break
+                    flagged.add((result.path, result.symbol))
+                    changed = True
+                    break
     return extra
 
 

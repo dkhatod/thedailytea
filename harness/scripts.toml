@@ -209,6 +209,7 @@ static_delta = { role = "gate", owner = "landing" }
 static_delta_env = { role = "library", owner = "landing" }
 static_delta_guard = { role = "library", owner = "landing" }
 static_delta_page = { role = "library", owner = "landing" }
+tenant_scope_sql = { role = "library", owner = "product" }
 test_health = { role = "view", owner = "lake" }
 test_health_signals = { role = "library", owner = "lake" }
 test_redundancy = { role = "library", owner = "lake" }
