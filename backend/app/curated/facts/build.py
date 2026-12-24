@@ -37,7 +37,6 @@ from app.curated.contracts.facts import (
     Length,
     LengthIssue,
     Picture,
-    StoryFetch,
     When,
 )
 from app.curated.contracts.picture_facts import with_refusal
@@ -47,6 +46,7 @@ from .adapter_types import Draft, FactsError, StoredVersion
 from .adapters import ADAPTERS, capabilities, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
+from .body_positions import stored_body_positions, with_stored_indices
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .chrome_pictures import classify, load_rules
 from .clean import prose
@@ -54,6 +54,7 @@ from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
+from .story_fetch import story_of
 from .titles import creator_id, trim_title
 from .values import text
 from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
@@ -78,6 +79,7 @@ def build_facts(
         source_id=version.source_id,
         source_pictures=source_pictures or {},
     )
+    positions = stored_body_positions(version.payload.get("body"), payload.get("body"))
     version = replace(version, payload=payload)
     adapter = ADAPTERS.get(version.plugin_id)
     draft = generic.draft(version) if adapter is None else adapter(version)
@@ -120,7 +122,10 @@ def build_facts(
     )
     names = tuple(name for name in (source_name, _domain_label(address)) if name)
     body, furniture_edits = without_furniture(
-        draft.body, title=trimmed, url=address or "", names=names
+        with_stored_indices(draft.body, positions),
+        title=trimmed,
+        url=address or "",
+        names=names,
     )
     deck_text, deck_edits = deck_with_edits(draft.summary, body, names=names, title=trimmed)
     body, dedeck_edits = dedeck_with_edits(body, deck_text)
@@ -234,13 +239,9 @@ def build_facts(
         entries=draft.entries,
         relations=draft.relations,
         breaks=list(breaks),
-        story=_story(version.payload),
+        story=story_of(version.payload),
         picture=picture,
     )
-
-
-#: The outcomes a feed may state about its story fetch (ADR-0091 rule 7).
-_STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
 
 
 #: The most topic words one item keeps. A source that states more is a taxonomy, not a label.
@@ -406,26 +407,6 @@ def _kept_picture(
     if refusal is not picture.facts.affordance.refusal:
         picture = picture.model_copy(update={"facts": with_refusal(picture.facts, refusal)})
     return picture, None
-
-
-def _story(payload: object) -> StoryFetch | None:
-    """What the feed's story fetch came to, or `None` when it states nothing.
-
-    A payload is not trusted: a state the contract does not carry, or a shape it cannot
-    read, is a fact the record does not have, never a guessed one.
-    """
-    if not isinstance(payload, dict):
-        return None
-    raw = payload.get("story")
-    if not isinstance(raw, dict) or raw.get("state") not in _STORY_STATES:
-        return None
-    url = raw.get("url")
-    words = raw.get("words")
-    return StoryFetch(
-        state=raw["state"],
-        url=url if isinstance(url, str) and url else None,
-        words=words if isinstance(words, int) and not isinstance(words, bool) else None,
-    )
 
 
 def _when(version: StoredVersion) -> When | None:
