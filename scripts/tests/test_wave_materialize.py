@@ -283,6 +283,24 @@ def test_source_only_resets_derived_and_pins_but_preserves_hand_source(
     assert "VALUE = 2" in _run(root, "show", f"{data['wave_tip']}:scripts/view.py")
 
 
+def test_line_pinned_conflict_resolves_and_resets_to_base_pin(tmp_path: Path) -> None:
+    root, origin, base, prs, entries, reviews, receipt = _wave(
+        tmp_path,
+        {
+            LINE_FILE: "def test_one():\n    assert 1\n\n"
+            + LINE_TEXT.replace("EXPECTED = 1", "EXPECTED = 2")
+        },
+        {
+            LINE_FILE: LINE_TEXT.replace("EXPECTED = 1", "EXPECTED = 3"),
+            "backend/app/source2.py": "VALUE = 3\n",
+        },
+    )
+    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 0
+    tip = json.loads(receipt.read_text())["wave_tip"]
+    text = _run(root, "show", f"{tip}:{LINE_FILE}")
+    assert "EXPECTED = 1" in text and "def test_one():" in text
+
+
 def test_line_pinned_change_is_reset_and_hand_line_preserved(tmp_path: Path) -> None:
     root, origin, base, prs, entries, reviews, receipt = _wave(
         tmp_path,

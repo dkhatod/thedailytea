@@ -106,7 +106,22 @@ def _reset_pinned_text(path: str, merged: str, base: str) -> str | None:
             if match:
                 base_pins[match.group(1)] = line
     out: list[str] = []
+    mode = "normal"
     for line in merged.splitlines(keepends=True):
+        if line.startswith("<<<<<<<"):
+            mode = "ours"
+            continue
+        if line.startswith("|||||||"):
+            mode = "base"
+            continue
+        if line.startswith("======="):
+            mode = "theirs"
+            continue
+        if line.startswith(">>>>>>>"):
+            mode = "normal"
+            continue
+        if mode in ("base", "theirs"):
+            continue
         if any(pattern.match(line.rstrip("\r\n")) for pattern in patterns):
             match = PIN_KEY_RE.match(line)
             if not match or match.group(1) not in base_pins:
@@ -238,6 +253,19 @@ def _declared_delta(meta: dict[str, Any], path: str, tip_blob: str | None) -> di
     return None
 
 
+def _line_diff_is_pinned(root: Path, base: str, head: str, path: str) -> bool:
+    done = git(root, "diff", "-U0", f"{base}..{head}", "--", path)
+    if done.code != 0:
+        return False
+    lines: list[str] = []
+    for line in str(done.stdout).splitlines():
+        if line.startswith(("+++", "---", "@@", "diff ", "index ")):
+            continue
+        if line.startswith(("+", "-")):
+            lines.append(line[1:])
+    return derive_manifest.changed_lines_are_pinned(path, lines)
+
+
 def source_equivalence(
     root: Path,
     base: str,
@@ -252,13 +280,17 @@ def source_equivalence(
         changed = git_ok(
             root, "diff", "--name-only", f"{merge_base}..{head}", what=f"PR #{num} diff"
         )
-        paths = sorted(
-            {
-                line.strip()
-                for line in changed.splitlines()
-                if line.strip() and line.strip() not in derive_manifest.WHOLE_DERIVED_PATHS
-            }
-        )
+        paths = []
+        for raw in changed.splitlines():
+            path = raw.strip()
+            if not path or path in derive_manifest.WHOLE_DERIVED_PATHS:
+                continue
+            if derive_manifest.ownership_class(
+                path
+            ) == derive_manifest.LINE and _line_diff_is_pinned(root, merge_base, head, path):
+                continue
+            paths.append(path)
+        paths = sorted(set(paths))
         meta = gates[num].get("delta") or {}
         files: dict[str, Any] = {}
         preserved = True
