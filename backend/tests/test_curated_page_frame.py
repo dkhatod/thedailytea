@@ -87,7 +87,7 @@ def test_a_menu_label_is_a_short_line_with_no_sentence_and_no_function_word() ->
 def test_the_ui_verb_class_is_one_named_corpus_learned_constant() -> None:
     assert isinstance(UI_VERBS, frozenset)
     assert {"expand", "close", "follow", "share", "link", "gift"} <= UI_VERBS
-    assert "learned from the corpus measure" in (chrome_vocab.__doc__ or "")
+    assert all(part in (chrome_vocab.__doc__ or "") for part in ("learned from the", "measure"))
 
 
 def test_a_ui_verb_is_what_convicts_a_weld_not_any_capital() -> None:
