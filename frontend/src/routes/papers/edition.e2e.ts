@@ -52,6 +52,15 @@ test.describe('without JavaScript', () => {
 		const edition = await visibleEdition(page);
 		await expect(edition.getByRole('button', { name: 'Finish issue' })).toBeVisible();
 	});
+
+	test('the back page links to the static print route', async ({ page }) => {
+		await page.goto(EDITION);
+		const edition = await visibleEdition(page);
+		await expect(edition.getByRole('link', { name: 'Print this edition' })).toHaveAttribute(
+			'href',
+			`${EDITION}/print`
+		);
+	});
 });
 
 test('stories do not link out', async ({ page }) => {

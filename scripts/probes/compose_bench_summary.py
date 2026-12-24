@@ -39,15 +39,17 @@ HEADER_RE = re.compile(r"^-- ([a-z_]+):\s*(.*?)\s*$")
 DEFAULT_RECORD = ROOT / "harness" / "perf" / "bench.json"
 MIN_N = 5
 BAND = 0.05
-#: The eight family stages of the perf-loop design §1a; missing ones record `measured: false`.
 FAMILY_STAGES = (
     "compose.facts",
     "compose.editorial",
+    "compose.setup",
     "compose.templates",
     "compose.arrangements",
     "compose.crowns",
     "compose.axes_trials",
     "compose.settle_pinned",
+    "compose.scales",
+    "compose.finish",
     "compose.critic",
 )
 
