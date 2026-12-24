@@ -1,6 +1,6 @@
 """One row per compose family per job: the vocabulary, the refusal and the seam.
 
-The eight compose families are timed inside the curated composer where the work is already
+The bounded compose families are timed inside the curated composer where the work is already
 wrapped, handed out through `on_stage(name, ms)` and aggregated once per compose job; the
 worker turns the aggregate into `compose.*` job spans. The recorder accepts only the fixed
 vocabulary — no desk, candidate or content string ever becomes a stage name.
@@ -33,8 +33,8 @@ from tests.curated_editor_fixtures import edition
 from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, videos, walled_style
 
 
-def test_the_compose_vocabulary_is_exactly_the_eight_families() -> None:
-    assert len(FAMILIES) == 8
+def test_the_compose_vocabulary_is_the_bounded_family_list() -> None:
+    assert len(FAMILIES) == 11
     assert frozenset(FAMILIES) == COMPOSE_STAGES
     assert all(name.startswith("compose.") for name in FAMILIES)
     assert COMPOSE_STAGES <= ALLOWED_STAGES
@@ -115,10 +115,12 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
     def on_stage(name: str, ms: int) -> None:
         seen.append((name, ms))
 
+    started = time.perf_counter()
     await service.run(profile, now=datetime(2026, 12, 17, tzinfo=UTC), on_stage=on_stage)
+    wall_ms = (time.perf_counter() - started) * 1000
     names = [name for name, _ in seen]
-    # why: the walk reports no separate template stage · ADR-0088
-    active = tuple(name for name in FAMILIES if name != "compose.templates")
+    active = tuple(name for name in FAMILIES if name != "compose.scales")
     assert set(names) == set(active), "every active family reported"
     assert len(names) == len(active), "aggregated: once per family per compose job, not per call"
     assert all(isinstance(ms, int) and ms >= 0 for _, ms in seen)
+    assert sum(ms for _, ms in seen) >= wall_ms * 0.95 - len(FAMILIES)
