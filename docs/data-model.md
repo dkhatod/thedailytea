@@ -270,16 +270,19 @@ no network.
   catalog drift tests assert it.
 - **Reasons:** every stored reason array is non-empty and every item has string
   `kind`/`code` and a `params` key; match reasons are single checked objects.
-- **Scheduled jobs:** `jobs.state` includes `cancelled` (no cancellation writer
-  yet); active dedupe is partial on `pending`/`running`. `jobs.error` is typed
-  JSONB `{code, category, retryable, reason?}` with a minimal object check;
+- **Scheduled jobs:** `jobs.state` includes `cancelled`; cancellation writes
+  `pending`/`running` jobs and refuses terminal jobs or any job with a
+  `publication_requests` row. Active dedupe is partial on `pending`/`running`.
+  `jobs.error` is typed JSONB `{code, category, retryable, reason?}` with a
+  minimal object check; the job reader hides unknown stored codes;
   `jobs.last_error` is gone and `jobs` has `UNIQUE(id, user_id)`.
 - **Job replay:** `job_requests` is the idempotent replay baseline:
   `PK(user_id, verb, resource_id, idempotency_key)`, `resource_id` uuid, key
   length 1–128, lowercase 64-hex `request_digest`, `response_status` 200–299,
   object `response`, `expires_at > created_at`, composite `(user_id, job_id)`
-  FK to `jobs` `ON DELETE CASCADE`, index `(user_id, job_id)`. Rows expire
-  after 24 hours; no pruner or replay/cancel writer runs yet.
+  FK to `jobs` `ON DELETE CASCADE`, index `(user_id, job_id)`. The compose
+  route reads, inserts and replaces rows with a 24-hour TTL and stores only the
+  digest and `{job_id}` response; no pruner job runs yet.
 - **Erase and export:** `job_requests` rows are deleted explicitly before
   `jobs`; the account export packet omits replay keys, responses and digests.
 - **Retention policy (owner decision `dec-storage-retention-modes-2026-12-23`):**

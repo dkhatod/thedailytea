@@ -47,6 +47,4 @@ async def test_real_oversized_exhibit_fails_job_and_rolls_back(
     session.commit.assert_not_awaited()
     assert finish.await_args is not None
     error = finish.await_args.kwargs["error"]
-    reason = finish.await_args.kwargs["result"]["reason"]
-    assert error == expected_job_error("curated-failed", reason=reason)
-    assert reason == CURATED_EXHIBIT_REASON
+    assert error == expected_job_error("curated-failed", reason=CURATED_EXHIBIT_REASON)

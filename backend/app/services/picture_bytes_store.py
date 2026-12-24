@@ -137,6 +137,16 @@ def stored_origin(address: str, *, store: PictureBytesStore | None = None) -> by
         return None
 
 
+def stored_digest(address: str, *, store: PictureBytesStore | None = None) -> str | None:
+    try:
+        digest = (store or PictureBytesStore.at()).digest_path(address).read_text().strip()
+    except OSError:
+        return None
+    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        return None
+    return digest
+
+
 def remember_origin(address: str, body: bytes, *, store: PictureBytesStore | None = None) -> None:
     """Best effort: a refused disk costs a refetch, never the measurement."""
     try:

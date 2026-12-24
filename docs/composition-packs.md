@@ -24,6 +24,8 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="new desk <id> --dir <packs-dir>"` | Render the checked recipe at `scripts/compose_ext_recipe/desk` atomically into `<packs-dir>/<id>`. Refuses a bad id, existing folder or wrong kind; never overwrites. |
 | `make compose-ext ARGS="check [<pack-or-id>]"` | Validate manifest, style rows, capabilities, assets/fonts/licences, self-doc, preview fixture, recipe/example drift, docs drift, core-name edits and hand mirrors offline. Fix-bearing findings. |
 | `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. |
+| `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's own pages: present on both frames and fitted (nonnegative slack/foot/air/hole). |
+| `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the pack's own A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
 
 ## Pack contract
 
@@ -36,21 +38,31 @@ extends, a list extends, and restating a base row or a duplicate id is refused w
 manifest owns the pack's id and version; the loader writes them onto the composed `Style`
 together with a deterministic pack digest (`pack_digest` over manifest and row bytes).
 
-The installed second pack is `backend/app/curated/packs/essays`: an Essays desk that prints
-articles of ten minutes or more on a one-page briefing desk. It adds one desk row and one word
-row; `load_style("essays")` and `uv run python scripts/compose_ext.py preview essays` show the
-new desk pages with no engine edit. The generated example lives at
-`backend/tests/fixtures/compose_packs/recipe_desk` and is rendered from
-`scripts/compose_ext_recipe/desk`; editing either alone reds `example_drift`.
+Two real packs are installed, each data-only and each its own style over the magazine rows:
+
+- `backend/app/curated/packs/essays` — an Essays desk that prints articles of ten minutes or
+  more on a one-page briefing desk (one desk row, one word row).
+- `backend/app/curated/packs/longform` — a Longform desk that prints articles of twenty minutes
+  or more on a feature desk (one desk row, one word row, `desk:longform`). It is the second
+  consumer of the pack contract and front door: `load_style("longform")`,
+  `preview longform`, `--bundle` and `--render` add feature pages for articles the house paper
+  keeps in its rundown, on the fixture pool and on real corpus days, with no engine, service or
+  frontend edit naming the desk.
+
+The generated example lives at `backend/tests/fixtures/compose_packs/recipe_desk` and is
+rendered from `scripts/compose_ext_recipe/desk`; editing either alone reds `example_drift`.
 
 ## Frozen editions and drift
 
 Published editions store their plans, wire, frozen layout and manifest. A pack style carries
 `Style.pack` (id, version, schema_version, digest); `frozen_style` records it for new
-editions only. Adding or upgrading a pack changes new compositions, never an old edition's
-stored plan, wire or frozen snapshot; the house style directory stays unchanged, and no pack
-row needs a hand edit in source, TypeScript or CSS. The recipe, example, this page and the
-schema version are drift-checked; generated frontend exports and pins stay with their owners.
+editions only. Adding or upgrading a pack (including adding the second installed desk or
+bumping its version and floor) changes new compositions, never an old edition's stored plan,
+wire or frozen snapshot; the house style directory stays unchanged, and no pack row needs a
+hand edit in source, TypeScript or CSS. `backend/tests/test_curated_style_packs.py` pins the
+old frozen edition and plan bytes before and after the second pack is added and upgraded. The
+recipe, example, this page and the schema version are drift-checked; generated frontend exports
+and pins stay with their owners.
 
 ## Finding codes
 
@@ -60,6 +72,11 @@ schema version are drift-checked; generated frontend exports and pins stay with 
 - `example_drift` — the recipe and committed example disagree.
 - `forbidden_core_name` — engine or service code names a new pack or desk id that the base style rows do not already state; generic base vocabulary such as `briefs` is allowed.
 - `hand_mirror` — frontend code hand-mirrors a new pack row id or the pack ships code files.
+- `pack_frame_absent` — `--bundle` or `--render` found a frame with no page for the pack's desks.
+- `pack_page_unfit` — a pack page's measured slack, foot, air or hole is negative or missing.
+- `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
+- `render_page_missing` — a selected pack page is absent from the real-reader report.
+- `render_error` — the real reader refused or failed to draw a frame.
 
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
@@ -69,7 +86,11 @@ Other findings name the row or asset they refuse (`missing_manifest`, `row_resta
 
 Layout-form code packs, untrusted/operator code execution, a universal extension framework, a
 god-config and page-bitmap storage are deferred; a style/desk pack is data only and runs no
-code. A pack that needs a new layout procedure waits for a second real need. The core-name scan
+code. A pack that needs a new layout procedure waits for a second real need. `preview --render`
+draws through the real SvelteKit reader with npm, Chromium/Playwright and the offline picture
+cache; it is a manual preview path, not a gate, and the geometry judge is the composer's own
+measured space plus the real reader's picture tally, not an outside human visual verdict. The
+core-name scan
 subtracts the base style's existing string vocabulary, so a pack id that reuses a generic
 base-style word (such as `briefs`) checks clean; a quoted mention of a new id in engine,
 service or frontend code still finds, while a base-vocabulary word cannot be separated from

@@ -1,0 +1,26 @@
+{
+  "schema_version": "14",
+  "desks": [
+    {
+      "id": "longform",
+      "name": "Longform",
+      "format": "feature",
+      "position": 20,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "article"
+        }
+      ],
+      "length_min_minutes": 20,
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "page_cap": 2,
+      "hidden": false,
+      "priority": 10,
+      "mute_when_quiet": true
+    }
+  ]
+}
