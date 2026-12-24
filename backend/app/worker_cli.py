@@ -33,6 +33,7 @@ from app.worker import (
     work_tick_blocking,
     worker_id,
 )
+from app.worker_boot import WorkerStop
 
 
 def main() -> None:
@@ -53,13 +54,9 @@ def main() -> None:
     plugins = {p.manifest.id: p for p in loaded}
     engine = db.create_async_engine_from_settings(settings)
 
-    stop = {"flag": False}
-
-    def _handle_signal(signum: int, frame: object) -> None:
-        stop["flag"] = True
-
-    signal.signal(signal.SIGTERM, _handle_signal)
-    signal.signal(signal.SIGINT, _handle_signal)
+    stop = WorkerStop()
+    signal.signal(signal.SIGTERM, stop.request)
+    signal.signal(signal.SIGINT, stop.request)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     policy = SchedulerPolicy.from_settings(settings)
@@ -69,7 +66,7 @@ def main() -> None:
     try:
         catalog_blocking(session_factory, loaded)
         last_beat = float("-inf")
-        while not stop["flag"]:
+        while not stop.stopped:
             # Look for work every second, so a job someone is waiting on (a
             # "Fetch now", the check of a new source) starts at once; the
             # heartbeat keeps its own, slower beat.
@@ -87,9 +84,10 @@ def main() -> None:
                 # applies to the next job, with no restart.
                 provider_apps=asyncio.run(load_provider_apps(session_factory, settings)),
                 telemetry=telemetry,
+                should_stop=lambda: stop.stopped,
             )
             for _ in range(WORK_POLL_S):
-                if stop["flag"]:
+                if stop.stopped:
                     break
                 time.sleep(1)
     finally:

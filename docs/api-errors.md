@@ -42,6 +42,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Unexpected exception | 500 `internal_error` with no exception detail |
 | Extension capability unknown or mismatched contract, or shape/permission outside its kind | 422 `unsupported_capability` / `invalid_capability`; [Extensions](extensions.md) owns the rules |
 | Job conflicts | 409 `job_not_cancellable` (terminal job or committed publication), `idempotency_key_mismatch` (same key, different request) or `job_in_flight` (active job for the same key; carries `Retry-After`) |
+| Job admission | 503 `queue_saturated` when the global pending queue is full; 429 `rate_limited` when the caller's pending cap is full; both carry `Retry-After` |
 | Owned frozen edition manifest, artifact or renderer failure | 503 `edition_manifest_invalid`, `edition_artifact_unavailable` or `edition_renderer_unavailable`; foreign or absent edition stays 404 `not_found` |
 | `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -29,13 +29,11 @@ from app.plugins.host import LoadedPlugin
 from app.services.clock import resolve_now
 from app.services.compose_job import publish_composed
 from app.services.job_claims import CLAIM_BATCH_LIMIT, CLAIM_PER_USER_LIMIT
-from app.services.picture_owed import pay_background, pay_first_edition
+from app.services.picture_owed import pay_background as pay_background
+from app.services.picture_owed import pay_first_edition
 from app.services.worker_helpers import pool_is_empty
-from app.services.worker_refresh import (
-    _fetch_one,
-    _refresh,
-    refreshes_before_compose,
-)
+from app.services.worker_refresh import _fetch_one as _fetch_one
+from app.services.worker_refresh import _refresh, refreshes_before_compose
 from app.worker_boot import (
     RUN_WORKER_ENV,
     beat_once,
@@ -45,6 +43,7 @@ from app.worker_boot import (
     register_plugins,
     worker_id,
 )
+from app.worker_ingest import _run_ingest as _run_ingest
 from app.worker_jobs import _dating as _dating
 from app.worker_jobs import _Job as _Job
 from app.worker_jobs import _job as _job
@@ -57,11 +56,13 @@ HEARTBEAT_INTERVAL_S = 15
 # How often the worker looks for a job to run, in seconds. Short, because people
 # wait on some jobs ("Fetch now", the check of a newly added source).
 WORK_POLL_S = 1
+MAX_JOBS_PER_TICK = 32
 
 logger = logging.getLogger("app.worker")
 
 __all__ = [
     "HEARTBEAT_INTERVAL_S",
+    "MAX_JOBS_PER_TICK",
     "RUN_WORKER_ENV",
     "WORK_POLL_S",
     "_run_compose",
@@ -93,6 +94,8 @@ async def work_tick(
     telemetry: PerformanceRecorder | None = None,
     max_jobs: int = CLAIM_BATCH_LIMIT,
     max_per_user: int = CLAIM_PER_USER_LIMIT,
+    max_claims: int = MAX_JOBS_PER_TICK,
+    should_stop: Callable[[], bool] | None = None,
 ) -> None:
     """One worker pass: reap stale jobs, schedule due papers, then serve each due user at
     most once in fair bounded concurrent batches, each job on its own session.
@@ -124,6 +127,10 @@ async def work_tick(
     from app.services.scheduler import schedule_due
     from app.worker_turn import execute_claim
 
+    if max_jobs < 1 or max_claims < 1 or max_per_user < 1:
+        raise ValueError("worker batch, claim and per-user limits must be positive")
+    if should_stop is not None and should_stop():
+        return
     now = resolve_now(now)
     async with session_factory() as session:
         reaped = await reap_stale_running(session, now=now)
@@ -133,19 +140,24 @@ async def work_tick(
         await schedule_due(session, now=now, policy=policy)
         await session.commit()
     served: set[uuid.UUID] = set()
-    while True:
+    claimed = 0
+    while claimed < max_claims:
+        if should_stop is not None and should_stop():
+            return
+        batch_limit = min(max_jobs, max_claims - claimed)
         async with session_factory() as session:
             claims = await claim_batch(
                 session,
                 worker=wid,
                 now=now,
-                limit=max_jobs,
+                limit=batch_limit,
                 per_user_limit=max_per_user,
                 exclude_users=served,
             )
             await session.commit()
         if not claims:
             return
+        claimed += len(claims)
         served.update(claim.user_id for claim in claims if claim.user_id is not None)
         results = await asyncio.gather(
             *(
@@ -176,79 +188,8 @@ async def work_tick(
                         "exception": safe_exception(result),
                     },
                 )
-        if len(claims) < max_jobs:
+        if len(claims) < batch_limit:
             return
-
-
-async def _run_ingest(
-    session_factory: async_sessionmaker,
-    session: AsyncSession,
-    job: _Job,
-    user_id: uuid.UUID,
-    wid: str,
-    now: datetime,
-    plugins: Mapping[str, LoadedPlugin] | None,
-    http: httpx.AsyncClient | None,
-    lead: timedelta,
-    secrets_key: str | None,
-    attempt: int,
-    render: RenderService | None = None,
-    provider_apps: Mapping[str, ProviderApp] | None = None,
-    telemetry: PerformanceRecorder | None = None,
-) -> None:
-    from app.services.jobs import finish_job
-
-    rec = JobTelemetry(telemetry, job.id)
-    started = time.monotonic()
-    # Never raises for a source failure: each source records its own run.
-    if job.source_id is not None:
-        await _fetch_one(
-            session_factory,
-            user_id,
-            job.source_id,
-            plugins,
-            http,
-            secrets_key,
-            render,
-            provider_apps,
-            fence=(job.id, wid, attempt),
-            on_source=rec.source,
-            on_stage=rec.source_stage,
-        )
-    else:
-        await _refresh(
-            session_factory,
-            user_id,
-            job.profile_id,
-            plugins,
-            http,
-            None if job.trigger == "manual" else now - lead,
-            secrets_key,
-            render,
-            provider_apps,
-            fence=(job.id, wid, attempt),
-            on_source=rec.source,
-            on_stage=rec.source_stage,
-        )
-    # Off the reader's path: a scheduled ingest just fed new versions into the debt, so pay a
-    # bounded slice of them where no reader is waiting (ADR-0136). `pay_owed_for_paper` never
-    # raises for one picture, so this cannot fail the ingest.
-    if job.trigger == "schedule":
-        stage = time.monotonic()
-        await pay_background(session, user_id=user_id, http=http)
-        rec.stage("pictures", stage, "ok")
-    finished = await finish_job(
-        session,
-        job.id,
-        ok=True,
-        worker=wid,
-        user_id=user_id,
-        attempt=attempt,
-        now=now,
-    )
-    rec.stage("job", started, "ok" if finished else "failed")
-    if not finished:
-        logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
 
 
 async def _run_compose(
@@ -414,6 +355,8 @@ def work_tick_blocking(
     telemetry: PerformanceRecorder | None = None,
     max_jobs: int = CLAIM_BATCH_LIMIT,
     max_per_user: int = CLAIM_PER_USER_LIMIT,
+    max_claims: int = MAX_JOBS_PER_TICK,
+    should_stop: Callable[[], bool] | None = None,
 ) -> None:
     import asyncio
 
@@ -430,6 +373,8 @@ def work_tick_blocking(
             telemetry=telemetry,
             max_jobs=max_jobs,
             max_per_user=max_per_user,
+            max_claims=max_claims,
+            should_stop=should_stop,
         ),
         loop_factory=db.event_loop_factory(),
     )
