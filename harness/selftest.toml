@@ -465,6 +465,11 @@ why = """`FACES_WRITE=1 make faces-check` — exports a face set for the rendere
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
+entry = "scripts/export_style_rows.py"
+why = """`FACES_WRITE=1 make faces-check` — exports the settings rows for the renderer. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
 entry = "scripts/flake_hunt.py"
 why = """`make flake-test` — hunts flakes by re-running a selection. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""

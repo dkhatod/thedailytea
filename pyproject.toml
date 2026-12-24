@@ -222,6 +222,15 @@ tests = [
 ]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 [[tool.tdt.visibility.data_edges]]
+glob = "scripts/export_style_rows.py"
+tests = [
+  "backend/tests/test_curated_style_exports.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
 glob = "scripts/export_tokens.py"
 tests = [
   "backend/tests/test_curated_tokens.py",

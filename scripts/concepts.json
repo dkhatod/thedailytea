@@ -1514,7 +1514,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 235,
+   "consumers": 236,
    "lines": 290
   },
   {
@@ -1524,7 +1524,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 234,
+   "consumers": 235,
    "lines": 9
   },
   {
@@ -1754,7 +1754,7 @@
    "symbol": "style_document",
    "area": "backend/curated",
    "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 8
   },
   {
