@@ -1,8 +1,7 @@
 """The facts builder: what each source can state, and the rules it must not break.
 
 Every test here uses a small hand-made payload shaped like the real one the
-plugin stores (`harness-local/agent-workflow/evidence/dk0368/report.md` §"Account
-and sources"), so a red test names one rule rather than one network day.
+plugin stores, so a red test names one rule rather than one network day.
 
 One negative control per rule: a fact the source does **not** state must come out
 absent, never guessed.

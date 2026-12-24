@@ -18,7 +18,7 @@ class PlatePart(CuratedModel):
     """One measured box of a plate, and the style primitives it pours: FD1's own definition.
 
     `box` is the page-space rectangle per frame — `{"a4": [74, 104, 646, 14], "phone": ...}` —
-    which is exactly the shape `evidence/foundation/showcases/atelier.json` states, so the
+    which is exactly the shape the atelier showcase states, so the
     owner's atelier comp becomes a style row without being redrawn. `primitives` are
     `contracts/block_language.py::Primitive` rows: the whole drawing vocabulary (`clip`,
     `filter`, `stroke_only`, `writing_mode`, `z`, `transform`), so a designer writes the page

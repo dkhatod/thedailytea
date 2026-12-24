@@ -1,8 +1,7 @@
 """The front a reader cannot put down: one lead, one cast, no dev prose.
 
-Falsifiers read the primitives the cover and contents draw. The real-day facts behind the
-fixtures are in harness-local/agent-workflow/evidence/cover/design-facts.json; these tests
-use the product's hand-built fixtures so they run without the private corpus.
+Falsifiers read the primitives the cover and contents draw. These tests use the
+product's hand-built fixtures so they run without the private corpus.
 """
 
 from __future__ import annotations

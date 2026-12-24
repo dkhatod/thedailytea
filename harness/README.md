@@ -26,10 +26,11 @@ personal agent setup. For what to run on a change, use [tooling](../docs/tooling
 [the repository rules](../AGENTS.md).
 
 `harness/tests/test_product_boundary.py` keeps the repository boundary deterministic: no tracked
-personal agent skills or method docs, no forbidden personal workflow markers, no product runtime
-or control-file dependency on a local workflow harness, and no private workflow links in product
-docs. Product-owned verification harness and neutral product directories are allowed; the test
-runs in the harness suite (`make verify-docs` and `make verify-fast`).
+file may name the personal agent workflow path or token, including comments, docstrings, tests,
+reports and scripts; no tracked personal agent skills or method docs; and no product runtime,
+control-file or doc dependency on a private workflow harness. Product-owned verification harness
+and neutral product-local data directories are allowed; the test runs in the harness suite
+(`make verify-docs` and `make verify-fast`).
 
 ## Tool traps that have cost real time
 

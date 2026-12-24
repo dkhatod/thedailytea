@@ -23,7 +23,7 @@ import pathlib
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-LINT = ROOT / "harness-local" / "agent-workflow" / "briefs" / "lint.py"
+LINT = ROOT / "harness-local" / "briefs" / "lint.py"
 
 if not LINT.exists():
     pytest.skip(

@@ -41,7 +41,7 @@ clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not 
 
 `--lane <lane>` (`make land-check BASE=<sha> LANE=<lane>`, or `ARGS='--lane <lane>'`) adds the
 review-verdict rule in front of the nine stages: a diff that touches code (not docs/config only)
-needs `harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and
+needs `harness-local/review/verdicts/<lane>.json` with a landable verdict and
 `blockers: []`, read through `scripts/review_verdict.py` (the validator that already owns the
 shape). A workflow YAML under `.github/workflows/` is code too: a change there moves the gate
 itself, so it owes a verdict like a script. The file is untracked and local, so a missing one is
@@ -145,7 +145,7 @@ SHA = re.compile(r"^[0-9a-f]{7,40}$")
 
 #: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
 #: JSON per lane, named by the lane's branch without its `lane/` prefix.
-REVIEWS = Path("harness-local/agent-workflow/reviews")
+REVIEWS = Path("harness-local/review/verdicts")
 #: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
 #: evidence owes no verdict; anything a reader runs does. A GitHub Actions workflow is the gate
 #: itself, so `.github/workflows/*.yml` is code even though it is YAML; the linter and harness
@@ -364,7 +364,7 @@ def lane_stem(lane: str) -> str:
 def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
     """A code diff needs a landable blind-review verdict; docs/config only owes none.
 
-    The verdict file is `harness-local/agent-workflow/reviews/<lane>.json` -- untracked and local,
+    The verdict file is `harness-local/review/verdicts/<lane>.json` -- untracked and local,
     so a missing one is exit 2 NOT MEASURED (the same convention `review_verdict.py` uses), a
     refusal from the validator is exit 1, and a diff with no code path passes without asking.
     """
@@ -644,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
         "--lane",
         metavar="LANE",
         help="the lane's name: a diff touching code (including .github/workflows/*.yml) then "
-        "needs a landable verdict in harness-local/agent-workflow/reviews/<lane>.json "
+        "needs a landable verdict in harness-local/review/verdicts/<lane>.json "
         "(docs/config only owes none)",
     )
     parser.add_argument(

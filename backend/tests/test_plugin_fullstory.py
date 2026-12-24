@@ -3,7 +3,7 @@
 The pages under `backend/tests/fixtures/stories/` are **shaped** like the publisher's,
 with invented words: a real article's text is the publisher's, so it is not committed.
 The shape is what the extractor has to survive, and the live smoke run is the real
-material (`harness-local/agent-workflow/evidence/dk0380/handoff.md`).
+material.
 """
 
 from __future__ import annotations

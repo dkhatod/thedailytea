@@ -18,7 +18,7 @@ Each reader names the one owner it reads, and what that owner cannot say:
   say nothing about intent, and a detached tree has no branch to be ahead.
 - **trust** — `harness/scorecard/sources/studies.json`, captured from `STUDIES.md`. It cannot say
   more than the clause each study's `today` cell opens with.
-- **interviews** — `harness-local/agent-workflow/records/worklogs/interviews.jsonl`. It cannot
+- **interviews** — `harness-local/evidence/worklogs/interviews.jsonl`. It cannot
   corroborate itself: an interview is a report, not a proof.
 - **lane attribution** — the receipt's `lane` field. It does not exist yet (#170), so no split is
   printed at all.
@@ -72,11 +72,9 @@ PAGE_DIR = Path("harness") / "scorecard"
 SOURCES = PAGE_DIR / "sources"
 STUDIES = SOURCES / "studies.json"
 RECEIPTS_NAME = "receipts.jsonl"
-WORKFLOW = Path("harness-local/agent-workflow")
-#: The standard is tracked, so it is not under `WORKFLOW` any more (owner ruling 14 Dec):
-#: `harness-local/agent-workflow/` holds evidence and lane artefacts, never the standard's pages.
+LOCAL = Path("harness-local") / "evidence"
 STANDARD = Path("docs/harness")
-INTERVIEWS = WORKFLOW / "records/worklogs/interviews.jsonl"
+INTERVIEWS = LOCAL / "worklogs/interviews.jsonl"
 
 #: Below this, a percentile is not reported: it would be the maximum (or the median of two)
 #: wearing a percentile's clothes, and a reader cannot tell that from a real p95.
@@ -529,7 +527,7 @@ def trust(root: Path) -> tuple[Row, ...]:
 
 
 def _study_cell(study: dict[str, Any]) -> Cell:
-    source = str(study.get("path") or WORKFLOW / "STUDIES.md")
+    source = str(study.get("path") or STANDARD / "STUDIES.md")
     status = str(study.get("status", ""))
     if not status or status.lower() == "unstarted":
         return Cell(
