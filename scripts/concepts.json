@@ -8758,16 +8758,6 @@
    "lines": 5
   },
   {
-   "name": "TypedFailure",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "TypedFailure",
-   "area": "backend/plugins",
-   "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 33,
-   "lines": 13
-  },
-  {
    "name": "LoadedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -8776,6 +8766,16 @@
    "purpose": "A plugin that validated and imported cleanly.",
    "consumers": 33,
    "lines": 7
+  },
+  {
+   "name": "TypedFailure",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "TypedFailure",
+   "area": "backend/plugins",
+   "purpose": "A typed error a fetch returns when it cannot produce items.",
+   "consumers": 33,
+   "lines": 13
   },
   {
    "name": "PluginHost",
