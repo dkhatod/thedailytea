@@ -52,7 +52,9 @@ the output cannot disagree:
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
    test directory covers N test file(s) there)``;
 3. ``declared`` -- a changed file matched by a `[visibility] data_edges` row, whose
-   declared tests are selected: ``declared (N changed file(s), M declared test(s))``.
+   declared tests are selected (a data file a test opens, a python writer it launches by
+   path, or a source tree its seam/config/census guard reads without importing):
+   ``declared (N changed file(s), M declared test(s))``.
 
 The rungs stack, joined by `` + `` in one verdict line -- ``by pytest (conftest
 covers 4 test file(s) under it) + imports`` is one rule -- and that line carries
