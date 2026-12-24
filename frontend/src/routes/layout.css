@@ -19,7 +19,7 @@
  * The edition page, after docs/mockups/reader/newspaper-2x2-zoom.html: fixed-size
  * sheets of aged paper on a dark desk. Components use these variables
  * (`bg-(--paper)`), so print can swap them in one place and a per-user theme
- * can later do the same (layout-and-rendering.md §7).
+ * can later do the same (docs/reader.md, Paper and ink).
  */
 :root {
 	--desk: #26211a;
@@ -354,7 +354,7 @@
 	border-radius: 3px;
 }
 
-/* Print (docs/layout-and-rendering.md §6): the same page, no separate view. */
+/* Print (docs/reader.md, Chrome, annotations and printing): the same page, no separate view. */
 @page {
 	margin: 14mm;
 }

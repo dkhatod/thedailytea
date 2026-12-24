@@ -2,10 +2,10 @@
 
 `parse_feed` turns RSS 2.0, RSS 1.0 or Atom bytes into `article@1` items, or a
 `parse_error`. Two optional settings customize extraction per source
-(docs/adr/0013): `full_text` (pull the full article body, or a summary only)
+(docs/plugins.md): `full_text` (pull the full article body, or a summary only)
 and `include_images` (keep images in the body and as the lead image).
 
-Moved here from the `rss` plugin unchanged (docs/adr/0043) so the `substack`
+Moved here from the `rss` plugin unchanged (docs/plugins.md) so the `substack`
 plugin can share it: plugins may import the SDK, never each other.
 
 Like every SDK module, this imports the standard library and
@@ -71,7 +71,7 @@ _EXTRACT_IMG = re.compile(r"<img\b[^>]*?\ssrc\s*=\s*[\"']([^\"']+)[\"']", re.IGN
 def http_failure(status: int) -> TypedFailure | None:
     """The typed failure for a feed response status; `None` when it is a success.
 
-    The status class says whose problem it is (docs/adr/0061): a wall
+    The status class says whose problem it is (docs/plugins.md): a wall
     (`auth_required`), a missing address (`not_found`), politeness
     (`rate_limited`), a host that failed (`unreachable`, worth retrying), or a
     host that answered and refused the request (`refused`). A refusal is never
@@ -487,7 +487,7 @@ def with_body_html(
     """The same item with its body rebuilt from a fuller copy of the post.
 
     For a plugin that can fetch more of a post than its feed carried (e.g. a
-    subscriber's full Substack post, docs/adr/0044). The body goes through
+    subscriber's full Substack post, docs/plugins.md). The body goes through
     the same conversion as a feed body (`article_blocks`), and the card's
     picture and summary follow the new body. HTML that yields no body leaves
     the item unchanged, so a fetch that came back empty never costs a post

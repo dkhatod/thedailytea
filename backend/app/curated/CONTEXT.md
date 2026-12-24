@@ -17,4 +17,4 @@ Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `ba
 - `uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q`
 
 ## Known risks or uncertainty
-- A Python constant where a style row belongs is a gap (`docs/composition-engine-gaps.md`); the live stage contract is `docs/composition-engine.md`.
+- A Python constant where a style row belongs is a gap; the live stage contract is `docs/composition-engine.md` and accepted boundaries are `docs/composition-engine-decisions.md`.

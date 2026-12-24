@@ -52,7 +52,7 @@ class LinkedSource:
     # nothing the paper can print (no full article text).
     last_run_items: int | None = None
     # The short technical note the run recorded (e.g. "http 400"), so the card
-    # can name the evidence instead of only the kind (docs/adr/0061).
+    # can name the evidence instead of only the kind (docs/plugins.md).
     last_run_error_detail: str | None = None
 
 
@@ -384,7 +384,7 @@ class SourceRepository(BaseRepository):
         return profile_id
 
     async def get_secrets(self, source_id: uuid.UUID) -> bytes | None:
-        """The source's encrypted secrets (docs/adr/0014); `None` when it has none.
+        """The source's encrypted secrets (docs/plugins.md); `None` when it has none.
 
         Kept out of `Source` on purpose: secrets never ride along with an
         ordinary read, so they cannot reach a response by accident.
@@ -437,8 +437,8 @@ class SourceRepository(BaseRepository):
     ) -> Source:
         """Replace a source's config and encrypted secrets. Never touches `config_hash`.
 
-        `config_hash` identifies *which feed this is* (docs/adr/0013); the
-        identity fields are read-only (docs/adr/0014), so an edit never looks
+        `config_hash` identifies *which feed this is* (docs/plugins.md); the
+        identity fields are read-only (docs/plugins.md), so an edit never looks
         like a different source. Another user's source is `NotFoundError`.
         """
         result = await self._session.execute(

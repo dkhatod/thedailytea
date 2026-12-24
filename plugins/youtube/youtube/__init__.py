@@ -1,4 +1,4 @@
-"""YouTube plugin: first-party, operator-trusted (docs/plugins.md, docs/adr/0046).
+"""YouTube plugin: first-party, operator-trusted (docs/plugins.md, docs/plugins.md).
 
 Follows one YouTube channel or playlist (`config["url"]`; a video link follows
 the channel that posted it) and returns one `video@1` item per video. The

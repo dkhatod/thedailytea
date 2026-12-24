@@ -85,7 +85,7 @@ def check_sdk_range(spec: str, version: str = SDK_VERSION) -> None:
 
 
 def load_config_schema(path: Path) -> dict[str, object]:
-    """Parse and check a plugin's `config.schema.json` (docs/adr/0014).
+    """Parse and check a plugin's `config.schema.json` (docs/plugins.md).
 
     The schema drives the settings form and validates every config a user
     saves, so a broken one skips the plugin at load rather than failing later

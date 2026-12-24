@@ -19,4 +19,4 @@ Relevant code: `backend/app/curated/flow/`
 - `make verify-changed BASE=<integration-ref>` — the tests the diff owns.
 
 ## Known risks or uncertainty
-- A measured Python constant is a gap, not a precedent; check `docs/composition-engine-gaps.md` first.
+- A measured Python constant is a gap, not a precedent; check `docs/composition-engine-decisions.md` first.
