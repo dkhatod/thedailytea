@@ -4501,6 +4501,22 @@
             }
           },
           {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          },
+          {
             "name": "tdt_session",
             "in": "cookie",
             "required": false,
@@ -5084,6 +5100,104 @@
         }
       }
     },
+    "/v1/editions/{edition_id}/bundle": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get Edition Bundle",
+        "operationId": "get_edition_bundle_v1_editions__edition_id__bundle_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A self-contained offline reading bundle for one frozen edition.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/editions/{edition_id}/plan": {
       "get": {
         "tags": [
@@ -5299,6 +5413,442 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/editions/{edition_id}/why": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get Edition Why",
+        "description": "Project stored reasons and frozen metadata into reader words; write nothing.",
+        "operationId": "get_edition_why_v1_editions__edition_id__why_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionWhyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/failures": {
+      "get": {
+        "tags": [
+          "editions",
+          "jobs"
+        ],
+        "summary": "List Failed Paper Jobs",
+        "operationId": "list_failed_paper_jobs_v1_jobs_failures_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "unresolved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Unresolved"
+            }
+          },
+          {
+            "name": "error_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "edition_page_limit",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Code"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailedPaperJobsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "editions",
+          "jobs"
+        ],
+        "summary": "Get Job",
+        "operationId": "get_job_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "editions",
+          "jobs"
+        ],
+        "summary": "Cancel Job",
+        "operationId": "cancel_job_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
                 }
               }
             }
@@ -5615,245 +6165,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EditionPreviewResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/jobs/failures": {
-      "get": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "List Failed Paper Jobs",
-        "operationId": "list_failed_paper_jobs_v1_jobs_failures_get",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 20,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "profile_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Profile Id"
-            }
-          },
-          {
-            "name": "unresolved",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Unresolved"
-            }
-          },
-          {
-            "name": "error_code",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "const": "edition_page_limit",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Error Code"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailedPaperJobsResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/jobs/{job_id}": {
-      "get": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "Get Job",
-        "operationId": "get_job_v1_jobs__job_id__get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Job Id"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobStatusResponse"
                 }
               }
             }
@@ -12064,6 +12375,9 @@
               }
             ],
             "title": "Page Plans"
+          },
+          "why": {
+            "$ref": "#/components/schemas/WhyLedger"
           }
         },
         "type": "object",
@@ -12080,7 +12394,8 @@
           "cut_seen_count",
           "items",
           "ms",
-          "page_ceiling"
+          "page_ceiling",
+          "why"
         ],
         "title": "EditionPreviewResponse",
         "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
@@ -12239,6 +12554,69 @@
           "failures"
         ],
         "title": "EditionVerifyResponse"
+      },
+      "EditionWhyResponse": {
+        "properties": {
+          "style": {
+            "$ref": "#/components/schemas/WhyStyle"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/WhyRules"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WhyItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/WhyGap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "edition_id": {
+            "type": "string",
+            "title": "Edition Id"
+          },
+          "profile_id": {
+            "type": "string",
+            "title": "Profile Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "style",
+          "rules",
+          "edition_id",
+          "profile_id",
+          "number",
+          "local_date",
+          "composed_at",
+          "status"
+        ],
+        "title": "EditionWhyResponse",
+        "description": "One frozen edition's read-only decision ledger."
       },
       "ExtensionCapability": {
         "properties": {
@@ -12414,13 +12792,12 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error"
+            ]
           },
           "updated_at": {
             "type": "string",
@@ -13030,6 +13407,40 @@
         ],
         "title": "ItemVersionOut"
       },
+      "JobErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "category",
+          "retryable"
+        ],
+        "title": "JobErrorResponse",
+        "description": "The typed `Job.error`: code, kernel category, retryable flag and optional reason."
+      },
       "JobFailureReason": {
         "properties": {
           "kind": {
@@ -13052,7 +13463,7 @@
           "code"
         ],
         "title": "JobFailureReason",
-        "description": "Why a job failed, in the shape every reason takes: `{kind, code, params}`.\n\n`error` on the status is the code a caller can branch on (`curated_failed`,\n`edition_page_limit`). This is the record behind it: the stage a curated paper failed\nat and a short code for the error, never a sentence (AGENTS.md, structured reasons)."
+        "description": "Why a job failed, in the shape every reason takes: `{kind, code, params}`."
       },
       "JobStatusResponse": {
         "properties": {
@@ -13063,18 +13474,7 @@
           "error": {
             "anyOf": [
               {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/JobFailureReason"
+                "$ref": "#/components/schemas/JobErrorResponse"
               },
               {
                 "type": "null"
@@ -16284,6 +16684,453 @@
           "preferences"
         ],
         "title": "WeatherPrefsResponse"
+      },
+      "WhyControl": {
+        "properties": {
+          "control": {
+            "type": "string",
+            "title": "Control"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "author"
+            ],
+            "title": "Owner"
+          },
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "control",
+          "owner"
+        ],
+        "title": "WhyControl",
+        "description": "One control the stored reasons name, and whether a reader or a style author owns it."
+      },
+      "WhyFact": {
+        "properties": {
+          "owner": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "publisher",
+              "tea"
+            ],
+            "title": "Owner"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "owner",
+          "field",
+          "value",
+          "verified"
+        ],
+        "title": "WhyFact",
+        "description": "One named fact about a source, with the party that stated it and whether Tea verified it."
+      },
+      "WhyGap": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "edition",
+              "style",
+              "source",
+              "item",
+              "reason"
+            ],
+            "title": "Scope"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "code"
+        ],
+        "title": "WhyGap",
+        "description": "One stated limit of the ledger entry, as a closed code and its params."
+      },
+      "WhyItem": {
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "item_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Version Id"
+          },
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/WhyReason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/WhyGap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "item_version_id",
+          "section_key",
+          "position",
+          "title",
+          "url"
+        ],
+        "title": "WhyItem",
+        "description": "One printed story's stored reasons, source facts and gaps."
+      },
+      "WhyLedger": {
+        "properties": {
+          "style": {
+            "$ref": "#/components/schemas/WhyStyle"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/WhyRules"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WhyItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/WhyGap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "style",
+          "rules"
+        ],
+        "title": "WhyLedger",
+        "description": "The decision ledger built from stored reasons and frozen metadata."
+      },
+      "WhyOption": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "values": {
+            "items": {},
+            "type": "array",
+            "title": "Values"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "option_id",
+          "default",
+          "sentence"
+        ],
+        "title": "WhyOption",
+        "description": "One choice the installed style offers the reader."
+      },
+      "WhyReason": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence"
+          },
+          "control": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control"
+          },
+          "control_owner": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "author",
+              "unstated"
+            ],
+            "title": "Control Owner",
+            "default": "unstated"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/WhyGap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "title": "WhyReason",
+        "description": "One stored `{kind, code, params}` reason in the paper's words, or its typed gap."
+      },
+      "WhyRules": {
+        "properties": {
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/WhyControl"
+            },
+            "type": "array",
+            "title": "Controls"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/WhyOption"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "title": "WhyRules",
+        "description": "The concise read-only rules explanation: controls that fired and options on offer."
+      },
+      "WhySource": {
+        "properties": {
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/WhyFact"
+            },
+            "type": "array",
+            "title": "Facts"
+          }
+        },
+        "type": "object",
+        "title": "WhySource",
+        "description": "The source a story printed from, as the frozen snapshot recorded it."
+      },
+      "WhyStyle": {
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "pack": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack"
+          },
+          "words_basis": {
+            "type": "string",
+            "enum": [
+              "frozen_style",
+              "other_style_words",
+              "unstated"
+            ],
+            "title": "Words Basis",
+            "default": "unstated"
+          }
+        },
+        "type": "object",
+        "title": "WhyStyle",
+        "description": "Which style words resolved, and what the frozen metadata says about that match."
       },
       "ProblemFieldError": {
         "properties": {

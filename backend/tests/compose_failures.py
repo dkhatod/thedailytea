@@ -14,10 +14,9 @@ class PageLimitFailure(AppError):
 
 def expected_job_error(code: str, *, reason: dict[str, object] | None = None) -> dict[str, object]:
     """The typed Job.error a worker records for a failure code."""
-    error: dict[str, object] = {"code": code, "category": "internal", "retryable": False}
-    if reason is not None:
-        error["reason"] = reason
-    return error
+    from app.core.job_error_contract import job_error
+
+    return dict(job_error(code, reason=reason))
 
 
 CURATED_EXHIBIT_REASON: dict[str, object] = {

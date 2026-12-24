@@ -123,7 +123,10 @@ no network.
   `plan_schema_version`, `renderer_version`, `artifact_manifest`,
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
-  page plans hold layout.
+  page plans hold layout. `source_snapshot` records per alias the stable
+  `source_id`, reader `name`, publisher `stated_name` when stated, freshness,
+  state/reason and owed counts; the [decision ledger](decision-ledger.md) reads
+  that frozen snapshot rather than today's source rows.
 - `edition_items`: printed membership only: one row per printed version per
   edition (`UNIQUE(edition_id, item_version_id)`), `rundown_group`, `position`
   and structured `reasons`. Display/placement columns are dropped; placements,
@@ -182,6 +185,17 @@ no network.
   successful validation in a bounded per-process cache keyed by `manifest_digest`
   only when the manifest content is type-identical; changed or tampered content
   revalidates and fails closed.
+- **Portable edition bundle:** `GET /v1/editions/{id}/bundle` derives one frozen
+  edition as a single zip on demand and stores nothing new: canonical
+  `manifest.json` (the artifact_manifest v1 with every locator and digest),
+  exact manifest-bound `plans/frame-*.json` and `wire/frame-*/<page_n>.gz`,
+  pinned `assets/` (font CSS, base WOFF2, licence texts) and a script-free
+  `index.html` reading copy with inline fonts and the full manifest. Pictures
+  stay reference-only and the copy never loads a remote source. Owned corrupt
+  editions answer the same typed 503 as reopen and foreign editions 404;
+  `uv run python scripts/verify_edition_bundle.py <bundle.zip> [--json]` is a
+  stdlib-only offline verifier that recomputes every digest, checks wire slices
+  against plans and rejects tampered entries or unsafe HTML.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API
@@ -262,16 +276,19 @@ no network.
   catalog drift tests assert it.
 - **Reasons:** every stored reason array is non-empty and every item has string
   `kind`/`code` and a `params` key; match reasons are single checked objects.
-- **Scheduled jobs:** `jobs.state` includes `cancelled` (no cancellation writer
-  yet); active dedupe is partial on `pending`/`running`. `jobs.error` is typed
-  JSONB `{code, category, retryable, reason?}` with a minimal object check;
+- **Scheduled jobs:** `jobs.state` includes `cancelled`; cancellation writes
+  `pending`/`running` jobs and refuses terminal jobs or any job with a
+  `publication_requests` row. Active dedupe is partial on `pending`/`running`.
+  `jobs.error` is typed JSONB `{code, category, retryable, reason?}` with a
+  minimal object check; the job reader hides unknown stored codes;
   `jobs.last_error` is gone and `jobs` has `UNIQUE(id, user_id)`.
 - **Job replay:** `job_requests` is the idempotent replay baseline:
   `PK(user_id, verb, resource_id, idempotency_key)`, `resource_id` uuid, key
   length 1–128, lowercase 64-hex `request_digest`, `response_status` 200–299,
   object `response`, `expires_at > created_at`, composite `(user_id, job_id)`
-  FK to `jobs` `ON DELETE CASCADE`, index `(user_id, job_id)`. Rows expire
-  after 24 hours; no pruner or replay/cancel writer runs yet.
+  FK to `jobs` `ON DELETE CASCADE`, index `(user_id, job_id)`. The compose
+  route reads, inserts and replaces rows with a 24-hour TTL and stores only the
+  digest and `{job_id}` response; no pruner job runs yet.
 - **Erase and export:** `job_requests` rows are deleted explicitly before
   `jobs`; the account export packet omits replay keys, responses and digests.
 - **Retention policy (owner decision `dec-storage-retention-modes-2026-12-23`):**

@@ -28,7 +28,8 @@ head sha before the suite so `make escape-rate` can join the two. A failing suit
 at
 all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the
 receipt and recomputes the digest; that check is `suite_green`
-and lives here because this module owns the receipt's shape and digest rule.
+and lives here; the receipt's shape is owned here and its digest rule by
+`tools/test_visibility/land_digest.py`.
 
 The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
 `suite_argv`, also used by `scripts/known_reds.py`'s nightly `scripts-tests`, which passes its own
@@ -63,7 +64,6 @@ clamped width in its argv (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` o
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -87,7 +87,6 @@ from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_corpus import corpus_step, run_corpus  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    EVIDENCE,
     _summary,
     code_summary,
     corpus_receipt_refusal,
@@ -103,7 +102,6 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
 )
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
-    CORPUS_RECEIPT,
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     OWNER_TESTS_CAP_ENV,
@@ -118,9 +116,13 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     suite_workers,
     worker_flags,  # noqa: F401
 )
+from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_RECEIPT,  # noqa: F401
+    RECEIPT,
+    tree_digest,
+)
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
-RECEIPT = ".cache/land/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
@@ -182,24 +184,6 @@ def dirty(root: Path = ROOT, run: Runner = proc.run) -> bool:
     """Whether the tree has any staged, unstaged or untracked change."""
     ran = git(root, "status", "--porcelain", run=run)
     return ran.code != 0 or bool(ran.stdout.strip())
-
-
-def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
-    """sha256 over the sorted `git ls-files -s` lines, minus the receipt artifacts.
-
-    Content-addressed, not date- or sha-addressed: committing a receipt changes HEAD and adds
-    one tracked line, and both are dropped from the digest on purpose, so the tree a receipt
-    certified is the tree this recomputes at.
-    """
-    ran = git(root, "ls-files", "-s", run=run)
-    if ran.code != 0:
-        return ""
-    lines = []
-    for line in ran.stdout.splitlines():
-        _meta, _, path = line.partition("\t")
-        if line.strip() and path not in (RECEIPT, CORPUS_RECEIPT, EVIDENCE):
-            lines.append(line)
-    return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
 
 def head_sha(root: Path = ROOT, run: Runner = proc.run) -> str:

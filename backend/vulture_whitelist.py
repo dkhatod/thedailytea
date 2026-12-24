@@ -133,6 +133,11 @@ _ = next_page_url  # unused function (backend/app/plugins/feedpages.py:14)
 blind_pairs = None
 _ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
 
+get_edition_why = None
+_ = get_edition_why  # why: FastAPI route handler · vulture
+words_basis = None
+_ = words_basis  # why: pydantic response field · vulture
+
 # `paper_summary` / `probe_debt` / `probe_scorecard` / `result_record` — the completeness
 # service's public readings; `scripts/probes/grab_probe.py` and the DB tests call them from
 # outside vulture's `backend/app` scan set. Script/test-facing API false positive.
@@ -353,6 +358,14 @@ _ = pack_paths
 pack_style = None
 _ = pack_style
 
+# why: measured-store byte totals read by memo tests and the profile probe · vulture
+render_bytes = None
+_ = render_bytes
+band_bytes = None
+_ = band_bytes
+compose_bytes = None
+_ = compose_bytes
+
 # why: retention policy constants are test-facing outside the scan set · vulture
 # why: dataclass fields are test-facing outside the scan set · vulture
 DEFAULT_RETENTION_MODE = None
@@ -389,3 +402,18 @@ prune_last_version_as_whole_item = None
 _ = prune_last_version_as_whole_item
 smart_clean = None
 _ = smart_clean
+get_edition_bundle = None
+_ = get_edition_bundle  # why: FastAPI route decorator · vulture
+
+get_job = None
+_ = get_job  # why: FastAPI route handler · jobs
+list_failed_paper_jobs = None
+_ = list_failed_paper_jobs  # why: FastAPI route handler · jobs
+cancel_job = None
+_ = cancel_job  # why: FastAPI route handler · jobs
+
+# why: pydantic model serializer and typed Job.error wire fields · vulture
+_omit_absent_reason = None
+_ = _omit_absent_reason  # why: pydantic model serializer · vulture
+retryable = None
+_ = retryable  # why: JobError typed/model field serialized by API · vulture

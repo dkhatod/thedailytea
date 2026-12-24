@@ -142,6 +142,23 @@ SPECS = (
     ErrorSpec(
         "invalid_avatar", _C.VALIDATION, 422, False, "papers", "avatar is not a supported PNG"
     ),
+    ErrorSpec(
+        "idempotency_key_mismatch",
+        _C.CONFLICT,
+        409,
+        False,
+        "jobs",
+        "idempotency key was used for a different request",
+    ),
+    ErrorSpec(
+        "job_in_flight",
+        _C.CONFLICT,
+        409,
+        False,
+        "jobs",
+        "a job for this request is still in flight",
+    ),
+    ErrorSpec("job_not_cancellable", _C.CONFLICT, 409, False, "jobs", "job cannot be cancelled"),
     ErrorSpec("invalid_note", _C.VALIDATION, 422, False, "notes", "note is not valid"),
     ErrorSpec("title_taken", _C.CONFLICT, 409, False, "notes", "title is already taken"),
     ErrorSpec(

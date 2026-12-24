@@ -79,7 +79,7 @@ async def test_a_second_press_composes_the_pool_as_it_stands_and_a_background_in
         ("three", "Third post"), ("two", "Second post"), ("one", "First post")
     )
     status = await _press(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status == {"status": "succeeded", "error": None}
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 2
     assert sorted(titles) == ["First post", "Second post"], (

@@ -140,13 +140,7 @@ def settle_winner(
             revisited = visits.record(caps, after, plan, paper)
             if revisited is not None and not stable:
                 plan, chosen = revisited
-                if chosen is None:
-                    chosen = (
-                        pinned(plan, winner, caps)
-                        if winner.candidate is not None
-                        else compose(plan, True, caps, variants).paper
-                    )
-                paper = chosen
+                paper = chosen if chosen is not None else again(caps)
                 cycled = True
                 break
             excess = _over_patience(plan, style, paper.printed_bodies)

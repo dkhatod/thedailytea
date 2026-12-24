@@ -7,7 +7,6 @@ workers and future route modules without pulling in the router.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -17,28 +16,8 @@ from app.schemas.edition_cuts import (
 from app.schemas.edition_cuts import (
     EditionCutsResponse as EditionCutsResponse,
 )
-
-
-class EditionItemEntry(BaseModel):
-    section_key: str
-    position: int
-    item_id: str | None = None
-    # The immutable snapshot this row prints; the reader anchors marks to it.
-    item_version_id: str | None = None
-    type: str | None = None
-    title: str | None = None
-    url: str | None = None
-    open_at: Literal["reader", "source"] = "reader"
-    published_at: datetime | None = None
-    source: str | None = None
-    # The frozen snapshot's stable source id (slice D/G2): identity for the
-    # Atlas comes from here, never from matching display names.
-    source_id: str | None = None
-    summary: str | None = None
-    body: list[dict[str, object]] | None = None
-    author: str | None = None
-    image: dict[str, object] | None = None
-    reasons: list[dict[str, object]]
+from app.schemas.edition_item import EditionItemEntry
+from app.schemas.edition_why import WhyLedger
 
 
 class SectionHeldBack(BaseModel):
@@ -168,3 +147,4 @@ class EditionPreviewResponse(EditionDetailResponse):
     # the plan *is* the page, so the preview draws it with no edition to ask. The whole set
     # of frames is refused as too big to carry inline.
     page_plans: dict[str, object] | None = None
+    why: WhyLedger

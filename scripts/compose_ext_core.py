@@ -52,7 +52,10 @@ DOC_MARKERS = (
     "scripts/compose_ext_recipe/desk",
     "backend/tests/fixtures/compose_packs/recipe_desk",
     "backend/app/curated/packs/essays",
+    "backend/app/curated/packs/longform",
     "make compose-ext",
+    "--bundle",
+    "--render",
 )
 DOC_CODES = (
     "id_dir_mismatch",
@@ -61,6 +64,11 @@ DOC_CODES = (
     "example_drift",
     "forbidden_core_name",
     "hand_mirror",
+    "pack_frame_absent",
+    "pack_page_unfit",
+    "render_broken_picture",
+    "render_page_missing",
+    "render_error",
 )
 
 

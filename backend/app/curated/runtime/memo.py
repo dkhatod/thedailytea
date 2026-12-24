@@ -6,9 +6,11 @@ inside each). The measured-pure caches (`fit_brief`, block `render`, the band fo
 the request, so no cache outlives the paper it measured and no mutable global grows across
 requests in a long-lived worker.
 
-**The stores are bounded.** Measured part stores evict by estimated retained bytes
+**The stores are bounded.** One `BoundedStore` owns each measured store's entries, weights and
+running byte total: render/band stores evict by estimated retained bytes
 (`MAX_MEASURED_BYTES`), composed papers by count and estimated bytes
-(`MAX_COMPOSED`, `MAX_COMPOSED_BYTES`), and briefs by entry count (`MAX_MEASURED`).
+(`MAX_COMPOSED`, `MAX_COMPOSED_BYTES`), and briefs by entry count (`MAX_MEASURED`). An entry
+over budget is refused after dropping any stale value for its key.
 
 **The keys are exact.** A wrong key silently changes the page, so each key carries every
 input its function reads:
@@ -77,24 +79,56 @@ def composed_bytes(paper: Any) -> int:
     return COMPOSED_BYTES_BASE + len(pages) * PAGE_BYTES + primitives * PRIMITIVE_BYTES
 
 
+class BoundedStore:
+    """One measured LRU store: its entries, their byte weights and the running byte total."""
+
+    def __init__(self) -> None:
+        self.entries: OrderedDict[Any, Any] = OrderedDict()
+        self._weights: dict[Any, int] = {}
+        self.bytes = 0
+
+    def remember(
+        self,
+        key: Any,
+        entry: Any,
+        weight: int,
+        *,
+        max_bytes: int,
+        max_count: int | None = None,
+    ) -> None:
+        """Store the entry within both budgets; an oversize value drops any stale key."""
+        self._drop(key)
+        if weight > max_bytes:
+            return
+        self.entries[key] = entry
+        self._weights[key] = weight
+        self.bytes += weight
+        while self.entries and (
+            self.bytes > max_bytes or (max_count is not None and len(self.entries) > max_count)
+        ):
+            old, _ = self.entries.popitem(last=False)
+            self.bytes -= self._weights.pop(old, 0)
+
+    def _drop(self, key: Any) -> None:
+        if key in self.entries:
+            del self.entries[key]
+            self.bytes -= self._weights.pop(key, 0)
+
+
 class MeasureMemo:
     """The one request's caches and identity digests (see the module docstring)."""
 
     def __init__(self) -> None:
         self.briefs: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
-        self.renders: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
-        self.bands: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
-        self.composed: OrderedDict[str, Any] = OrderedDict()
         self._digests: dict[int, tuple[object, str]] = {}
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
         self._identities: dict[tuple[Any, ...], tuple[object, str]] = {}
-        self._render_weights: dict[Any, int] = {}
-        self._band_weights: dict[Any, int] = {}
-        self._composed_weights: dict[Any, int] = {}
-        self.render_bytes = 0
-        self.band_bytes = 0
-        self.compose_bytes = 0
+        self._stores = {
+            "render": BoundedStore(),
+            "band": BoundedStore(),
+            "compose": BoundedStore(),
+        }
         self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0}
         self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0}
 
@@ -178,53 +212,44 @@ class MeasureMemo:
         return value
 
     # ---- bounded stores ------------------------------------------------------
+    @property
+    def renders(self) -> OrderedDict[Any, Any]:
+        return self._stores["render"].entries
+
+    @property
+    def bands(self) -> OrderedDict[Any, Any]:
+        return self._stores["band"].entries
+
+    @property
+    def composed(self) -> OrderedDict[Any, Any]:
+        return self._stores["compose"].entries
+
+    @property
+    def render_bytes(self) -> int:
+        return self._stores["render"].bytes
+
+    @property
+    def band_bytes(self) -> int:
+        return self._stores["band"].bytes
+
+    @property
+    def compose_bytes(self) -> int:
+        return self._stores["compose"].bytes
+
     def remember_compose(self, key: str, paper: Any) -> None:
-        weight = composed_bytes(paper)
-        if weight > MAX_COMPOSED_BYTES:
-            return
-        if key in self.composed:
-            self.compose_bytes -= self._composed_weights.pop(key, 0)
-            del self.composed[key]
-        self.composed[key] = paper
-        self._composed_weights[key] = weight
-        self.compose_bytes += weight
-        while len(self.composed) > MAX_COMPOSED or (
-            self.compose_bytes > MAX_COMPOSED_BYTES and self.composed
-        ):
-            old, _ = self.composed.popitem(last=False)
-            self.compose_bytes -= self._composed_weights.pop(old, 0)
+        self._stores["compose"].remember(
+            key,
+            paper,
+            composed_bytes(paper),
+            max_bytes=MAX_COMPOSED_BYTES,
+            max_count=MAX_COMPOSED,
+        )
 
     def remember_render(self, key: Any, entry: Any, weight: int) -> None:
-        self.render_bytes = self._remember_measured(
-            self.renders, self._render_weights, self.render_bytes, key, entry, weight
-        )
+        self._stores["render"].remember(key, entry, weight, max_bytes=MAX_MEASURED_BYTES)
 
     def remember_band(self, key: Any, entry: Any, weight: int) -> None:
-        self.band_bytes = self._remember_measured(
-            self.bands, self._band_weights, self.band_bytes, key, entry, weight
-        )
-
-    @staticmethod
-    def _remember_measured(
-        store: OrderedDict[Any, Any],
-        weights: dict[Any, int],
-        current: int,
-        key: Any,
-        entry: Any,
-        weight: int,
-    ) -> int:
-        if weight > MAX_MEASURED_BYTES:
-            return current
-        if key in store:
-            current -= weights.pop(key, 0)
-            del store[key]
-        store[key] = entry
-        weights[key] = weight
-        current += weight
-        while current > MAX_MEASURED_BYTES:
-            old, _ = store.popitem(last=False)
-            current -= weights.pop(old, 0)
-        return current
+        self._stores["band"].remember(key, entry, weight, max_bytes=MAX_MEASURED_BYTES)
 
     @staticmethod
     def _bounded(store: OrderedDict[Any, Any]) -> None:

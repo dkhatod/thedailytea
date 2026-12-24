@@ -224,6 +224,42 @@ def test_a_cycle_after_caps_return_recomposes_the_archived_richest_paper() -> No
     assert len(_cycle_codes(kept)) == 1
 
 
+def test_a_caps_return_replay_passes_through_the_badness_floor_guard() -> None:
+    plan, fact_map = _plan()
+    rich12 = _paper(ITEM, OTHER, end_block=12)
+    lean13 = _paper(ITEM, end_block=13)
+    other13 = _paper(ITEM, "a2", end_block=13)
+    refused = _paper(ITEM, OTHER, end_block=12)
+    script = [rich12, lean13, other13, lean13, other13]
+    seen: list[Any] = []
+
+    def pinned(_plan: Any, _winner: Any, caps: Any) -> Any:
+        if len(seen) == len(script):
+            return refused
+        paper = script[len(seen)]
+        seen.append((dict(caps), paper))
+        return paper
+
+    style = STYLE.model_copy(update={"fit": STYLE.fit.model_copy(update={"badness_floor": 100.0})})
+    kept = compose_settle.settle_winner(
+        plan=plan,
+        variants=(),
+        facts=fact_map,
+        style=style,
+        winner=_winner(plan, lean13),
+        compose=lambda *_a, **_k: _winner(plan, rich12),
+        pinned=pinned,
+        cut_ends={ITEM: 13},
+        badness=lambda paper: 500.0 if paper is refused else 10.0,
+    )
+    refusal = [one for one in kept.findings if one.code == "critic.badness_floor"]
+    assert len(refusal) == 1, [one.code for one in kept.findings]
+    assert refusal[0].kind == "critic"
+    assert refusal[0].params == {"badness": 500.0, "floor": 100.0}
+    assert set(kept.printed_bodies) == {ITEM, "a2"}
+    assert kept.printed_bodies[ITEM].end_block == 13
+
+
 def test_changed_caps_are_not_classified_as_the_same_cycle() -> None:
     plan, fact_map = _plan()
     rich = _paper(ITEM, OTHER, end_block=13)
