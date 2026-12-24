@@ -39,7 +39,6 @@ from app.curated.contracts.style import Style
 from app.curated.editor import PRESETS
 from app.curated.style_packs import (
     STYLES,
-    base_vocabulary,
     check_house_ids,
     pack_paths,
     pack_style,
@@ -456,8 +455,7 @@ def _check_docs_preview(
 
 def _check_names(pack_dir: Path, manifest: Any, desks: Sequence[str], root: Path) -> list[Finding]:
     findings: list[Finding] = []
-    vocabulary = base_vocabulary(STYLES / manifest.base_style)
-    names = [name for name in [manifest.id, *desks] if name not in vocabulary]
+    names = [manifest.id, *desks]
     for path, number, line in compose_ext_names.mentioning(
         compose_ext_names.core_files(root), names
     ):

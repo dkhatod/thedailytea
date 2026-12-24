@@ -283,6 +283,11 @@ def merge_pack_fragment(
 
 def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     manifest, row_bytes, rows = read_pack(pack_dir)
+    provided = [
+        capability.partition(":")[2]
+        for capability in manifest.provides
+        if capability.startswith("desk:") and capability.partition(":")[2]
+    ]
     desk_row = rows.get("desks.json", {}).get("desks")
     added = (
         {
@@ -293,22 +298,15 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
         if isinstance(desk_row, list)
         else set()
     )
-    provided = [
-        capability.partition(":")[2]
-        for capability in manifest.provides
-        if capability.startswith("desk:")
-        and capability.partition(":")[2]
-        and capability.partition(":")[2] in added
-    ]
-    collision = check_house_ids(
-        manifest.base_style,
-        [("pack id", manifest.id), *(("desk id", one) for one in provided)],
-    )
-    if collision is not None:
-        raise collision
     document = base_document(manifest.base_style)
     for name in manifest.rows:
         merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
+    collision = check_house_ids(
+        manifest.base_style,
+        [("pack id", manifest.id), *(("desk id", one) for one in sorted(set(provided) | added))],
+    )
+    if collision is not None:
+        raise collision
     document["name"] = manifest.id
     document["version"] = manifest.version
     document["pack"] = pack_identity(manifest, row_bytes).model_dump(mode="json")

@@ -181,7 +181,9 @@ def test_check_refuses_misnamed_invalid_and_drifted_packs_with_fixes(tmp_path: P
     assert any(one.code == "asset_digest_mismatch" and one.fix for one in findings)
 
     capability = _copy_pack(tmp_path, "capability")
-    _rewrite(capability / "pack.json", lambda document: document.update(provides=["desk:ghost"]))
+    _rewrite(
+        capability / "pack.json", lambda document: document.update(provides=["desk:missing_desk"])
+    )
     findings, _style = compose_ext_core.check_pack(capability, root=REPO)
     assert any(one.code == "capability_unknown" and one.fix for one in findings)
 
@@ -222,8 +224,18 @@ def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(
     pack = _copy_essays_as(tmp_path, "briefs")
     findings, style = compose_ext_core.check_pack(pack, root=REPO)
     assert style is None
-    assert [one.code for one in findings] == ["id_house_vocabulary"]
+    codes = [one.code for one in findings]
+    assert findings[0].code == "id_house_vocabulary"
+    assert "forbidden_core_name" in codes
     assert "desks.json:formats.briefing.list_form" in findings[0].message
+    assert "unique" in findings[0].fix
+    alias = _copy_essays_as(tmp_path, "news_alias")
+    _rewrite(alias / "pack.json", lambda document: document.update(provides=["desk:news"]))
+    findings, style = compose_ext_core.check_pack(alias, root=REPO)
+    assert style is None
+    assert [one.code for one in findings] == ["id_house_vocabulary"]
+    assert "desk id 'news'" in findings[0].message
+    assert "desks.json:desks[1].id" in findings[0].message
     assert "unique" in findings[0].fix
     desk = _copy_essays_as(tmp_path, "colliding_desk")
     _rewrite(
@@ -258,7 +270,11 @@ def test_core_name_scan_flags_any_pack_id_and_refuses_colliding_ids(
     packs = tmp_path / "packs"
     briefs = _copy_essays_as(packs, "briefs")
     findings, _style = compose_ext_core.check_pack(briefs, root=root)
-    assert [one.code for one in findings] == ["id_house_vocabulary"]
+    assert [one.code for one in findings] == [
+        "id_house_vocabulary",
+        "forbidden_core_name",
+        "hand_mirror",
+    ]
     assert all(one.fix for one in findings)
     witness = compose_ext_core.scaffold("desk", "witness_desk", directory=packs)
     findings, _style = compose_ext_core.check_pack(witness, root=root)
