@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1302,
-  "inline": 1695,
-  "total": 2997
+  "shared": 1304,
+  "inline": 1707,
+  "total": 3011
  },
  "concepts": [
   {
@@ -12608,6 +12608,16 @@
    "lines": 6
   },
   {
+   "name": "Observation",
+   "kind": "class",
+   "path": "tools/test_visibility/reconcile.py",
+   "symbol": "Observation",
+   "area": "tools/test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
    "name": "PAIR_LINES",
    "kind": "sql",
    "path": "tools/test_visibility/reports_sql/_shared.py",
@@ -12986,6 +12996,16 @@
    "purpose": "Wall seconds per test-bearing run against the 600 s constant budget, with result count; newest first.",
    "consumers": 2,
    "lines": 24
+  },
+  {
+   "name": "tree_digest",
+   "kind": "function",
+   "path": "tools/test_visibility/land_digest.py",
+   "symbol": "tree_digest",
+   "area": "tools/test_visibility",
+   "purpose": "sha256 over sorted `git ls-files -s` lines, minus the receipt artifacts.",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "versions_digest",

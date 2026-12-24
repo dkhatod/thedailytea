@@ -13,6 +13,7 @@ non-test files are refused.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,8 +21,11 @@ from typing import Any
 from . import config, proc
 
 LANES = ("fast", "db", "browser", "print-a11y", "docs-static", "seam", "derived")
+SEVERITIES = ("hard", "advisory")
+APPROVALS = ("computed", "owner")
 _FRONTEND_TEST_SUFFIXES = (".test.ts", ".test.js", ".spec.ts", ".spec.js", ".e2e.ts")
 _GLOB_CHARS = set("*?[]")
+_CASE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::?[A-Za-z_][A-Za-z0-9_]*)?(?:\[[^\]]+\])?$")
 MAX_LIST = 40
 
 
@@ -35,6 +39,9 @@ class Entry:
     checks: tuple[str, ...]
     owner: str
     why: str
+    required_cases: tuple[str, ...] = ()
+    severity: str = "hard"
+    approval: str = "computed"
     enforced: tuple[str, ...] = ()
 
 
@@ -157,6 +164,33 @@ def _entry(index: int, row: Any, root: Path, seen: set[str]) -> Entry:
     enforced = _strings(row.get("enforced", []), f"obligation {ident}: enforced", allow_empty=True)
     if not tests and not checks and not enforced:
         raise config.ConfigError(f"obligation {ident}: names neither tests nor checks nor enforced")
+    required_cases = _strings(
+        row.get("required_cases", []),
+        f"obligation {ident}: required_cases",
+        allow_empty=True,
+    )
+    for case in required_cases:
+        file, sep, name = case.partition("::")
+        if not sep or file not in tests or not _CASE_NAME.fullmatch(name):
+            raise config.ConfigError(
+                f"obligation {ident}: required case {case!r} must be a declared test file::case"
+            )
+        base = name.split("[", 1)[0].rsplit("::", 1)[-1]
+        body = (root / file).read_text(encoding="utf-8")
+        if not re.search(rf"(?:async\s+)?def\s+{re.escape(base)}\s*\(", body):
+            raise config.ConfigError(
+                f"obligation {ident}: required case {case!r} has no def {base} in {file}"
+            )
+    severity = row.get("severity", "hard")
+    if severity not in SEVERITIES:
+        raise config.ConfigError(
+            f"obligation {ident}: severity {severity!r} is not one of {', '.join(SEVERITIES)}"
+        )
+    approval = row.get("approval", "computed")
+    if approval not in APPROVALS:
+        raise config.ConfigError(
+            f"obligation {ident}: approval {approval!r} is not one of {', '.join(APPROVALS)}"
+        )
     owner = row.get("owner")
     if not isinstance(owner, str) or not owner.strip():
         raise config.ConfigError(
@@ -174,6 +208,9 @@ def _entry(index: int, row: Any, root: Path, seen: set[str]) -> Entry:
         checks=checks,
         owner=owner.strip(),
         why=why.strip(),
+        required_cases=required_cases,
+        severity=severity,
+        approval=approval,
         enforced=enforced,
     )
 
@@ -196,10 +233,27 @@ def load(root: Path) -> Manifest:
     return Manifest(entries, path)
 
 
+def _diff_names(output: str) -> set[str]:
+    """Parse `git diff --name-status -z` into paths, keeping both sides of renames."""
+    tokens = [token for token in output.split("\0") if token]
+    names: set[str] = set()
+    index = 0
+    while index < len(tokens):
+        status = tokens[index]
+        index += 1
+        width = 2 if status[:1] in ("R", "C") else 1
+        for path in tokens[index : index + width]:
+            names.add(path.strip())
+        index += width
+    return names
+
+
 def changed_paths(root: Path, base: str) -> tuple[str, ...]:
-    """Every tracked or untracked path changed against base, deletions included."""
+    """Every tracked or untracked path changed against base, deletions and both rename sides."""
     tracked = proc.run(
-        ("git", "diff", "--name-only", "--diff-filter=ACMRD", base), cwd=root, timeout=30
+        ("git", "diff", "--name-status", "-z", "-M", "--diff-filter=ACMRD", base),
+        cwd=root,
+        timeout=30,
     )
     if not tracked.ok:
         detail = str(tracked.stderr or tracked.stdout).strip()[:200]
@@ -210,7 +264,7 @@ def changed_paths(root: Path, base: str) -> tuple[str, ...]:
     if not untracked.ok:
         detail = str(untracked.stderr or untracked.stdout).strip()[:200]
         raise config.ConfigError(f"cannot read untracked files: {detail}")
-    names = {line.strip() for line in str(tracked.stdout).splitlines() if line.strip()}
+    names = _diff_names(str(tracked.stdout))
     names |= {line.strip() for line in str(untracked.stdout).splitlines() if line.strip()}
     return tuple(sorted(names))
 

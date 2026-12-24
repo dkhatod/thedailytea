@@ -599,6 +599,11 @@ applies_to = [
   "scripts/impact_frontend.py",
   "scripts/verify_changed.py",
   "tools/test_visibility/obligations.py",
+  "tools/test_visibility/reconcile.py",
+  "tools/test_visibility/reconcile_evidence.py",
+  "tools/test_visibility/reconcile_reduce.py",
+  "tools/test_visibility/reconcile_render.py",
+  "tools/test_visibility/reconcile_cli.py",
   "tools/test_visibility/selection.py",
   "tools/test_visibility/verify_selection.py",
   "tools/test_visibility/config.py",
@@ -607,7 +612,11 @@ tests = [
   "scripts/tests/test_impact_base.py",
   "scripts/tests/test_verify_changed.py",
   "scripts/tests/test_verify_changed_selection.py",
+  "scripts/tests/test_verify_changed_reconcile.py",
   "tools/test_visibility/tests/test_visibility_obligations.py",
+  "tools/test_visibility/tests/test_reconcile.py",
+  "tools/test_visibility/tests/test_reconcile_controls.py",
+  "tools/test_visibility/tests/test_reconcile_shapes.py",
 ]
 owner = "tools/test_visibility/obligations.py"
 why = "Path matching, witness merge and selection recording are load-bearing gate logic; their own scaled tests must run with them."
@@ -649,6 +658,74 @@ tests = [
 ]
 owner = "backend/tests/test_schema_baseline.py"
 why = "The import graph does not connect DDL files to the schema invariants that prevent a corrupted baseline."
+
+[[tool.tdt.obligations.entry]]
+id = "tenant-isolation"
+lane = "db"
+claim = "Tenant isolation keeps foreign and absent resources 404, owner missing wire 503, and every repository read scoped."
+applies_to = [
+  "backend/app/api/**",
+  "backend/app/repositories/**",
+  "backend/app/services/**",
+  "backend/app/core/auth/**",
+  "backend/migrations/**",
+  "scripts/check_tenant_scope.py",
+  "harness/tests/test_tenant_scope.py",
+  "backend/tests/test_edition_api.py",
+  "backend/tests/test_manifest_reopen_db.py",
+]
+tests = [
+  "harness/tests/test_tenant_scope.py",
+  "backend/tests/test_edition_api.py",
+  "backend/tests/test_manifest_reopen_db.py",
+]
+required_cases = [
+  "harness/tests/test_tenant_scope.py::test_static_guard_witness_cases",
+  "harness/tests/test_tenant_scope.py::test_real_repository_tree_is_clean_and_manifest_is_live",
+  "harness/tests/test_tenant_scope.py::test_postgres_scope_witness",
+  "harness/tests/test_tenant_scope.py::test_wrong_paper_publication_receipt_is_refused",
+  "backend/tests/test_manifest_reopen_db.py::test_owned_missing_wire_is_503_foreign_is_404",
+  "backend/tests/test_edition_api.py::test_other_users_profile_is_404",
+  "backend/tests/test_edition_api.py::test_other_users_edition_is_404",
+  "backend/tests/test_edition_api.py::test_other_users_job_is_404",
+]
+severity = "hard"
+approval = "owner"
+owner = "scripts/check_tenant_scope.py"
+why = "A passing file does not prove the foreign-404/503 negative case or the Postgres scope witness ran; the tenant owner must still decide."
+
+[[tool.tdt.obligations.entry]]
+id = "frozen-edition"
+lane = "db"
+claim = "Frozen v1 publication binds manifest identity, refuses wrong-edition or sibling substitutes, restores byte-identical representations, and keeps editions and item_versions append-only."
+applies_to = [
+  "backend/app/services/artifact_*.py",
+  "backend/app/services/edition_*.py",
+  "backend/app/services/editions.py",
+  "scripts/backup/**",
+  "backend/tests/test_manifest_reopen_db.py",
+  "backend/tests/test_manifest_publish_db.py",
+  "backend/tests/test_db_backup_pg.py",
+  "backend/tests/test_schema_invariants.py",
+]
+tests = [
+  "backend/tests/test_manifest_reopen_db.py",
+  "backend/tests/test_db_backup_pg.py",
+  "backend/tests/test_schema_invariants.py",
+]
+required_cases = [
+  "backend/tests/test_manifest_reopen_db.py::test_owned_missing_wire_is_503_foreign_is_404",
+  "backend/tests/test_manifest_reopen_db.py::test_font_byte_flip_and_manifest_tamper_fail_closed",
+  "backend/tests/test_manifest_reopen_db.py::test_offline_reopen_after_composer_and_schema_bump",
+  "backend/tests/test_manifest_reopen_db.py::test_provenance_view_uses_exact_inclusions",
+  "backend/tests/test_db_backup_pg.py::test_real_pg_backup_verify_restore_drill_and_wrong_key_refusal",
+  "backend/tests/test_db_backup_pg.py::test_real_pg_restore_reopens_owned_edition_offline_after_tamper_refusal",
+  "backend/tests/test_schema_invariants.py::test_append_only_guards_deny_update_bulk_and_upsert",
+]
+severity = "hard"
+approval = "owner"
+owner = "backend/app/services/edition_artifacts.py"
+why = "Frozen publication and append-only are owner-gated hard contracts; sibling-binding, restore and append-only negatives must be witnessed, never inferred from a green file."
 
 [[tool.tdt.obligations.entry]]
 id = "print-edition"
