@@ -23,18 +23,18 @@ import pathlib
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-LINT = ROOT / "harness-local" / "agent-workflow" / "briefs" / "lint.py"
+LINT = ROOT / "harness-local" / "briefs" / "lint.py"
 
-if not LINT.exists():
-    pytest.skip(
-        "harness-local/ is not versioned: the briefs gate lives only in a manager checkout",
-        allow_module_level=True,
-    )
+pytestmark = pytest.mark.skipif(
+    not LINT.exists(),
+    reason="harness-local/ is not versioned: the briefs gate lives only in a manager checkout",
+)
 
-_spec = importlib.util.spec_from_file_location("briefs_lint", LINT)
-assert _spec is not None and _spec.loader is not None
-briefs_lint = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(briefs_lint)
+if LINT.exists():
+    _spec = importlib.util.spec_from_file_location("briefs_lint", LINT)
+    assert _spec is not None and _spec.loader is not None
+    briefs_lint = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(briefs_lint)
 
 BASE = """> **Standard:** `docs/harness/HEAD.md`
 

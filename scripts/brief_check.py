@@ -336,7 +336,7 @@ def report(brief: Path, root: Path, banner: bool = False) -> Outcome:
 
 def _briefs(root: Path) -> list[Path]:
     """The active set this checkout carries, however many that is (0 in a foreign worktree)."""
-    directory = root / "harness-local/agent-workflow/briefs"
+    directory = root / "harness-local/briefs"
     return sorted(directory.glob("*.md")) if directory.is_dir() else []
 
 

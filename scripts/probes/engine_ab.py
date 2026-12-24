@@ -81,14 +81,14 @@ from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
 from app.curated.styles import load_style  # noqa: E402
 
 #: Where an evidence run writes: one path, stated once, resolved against the tree that reads it.
-EVIDENCE = Path("harness-local") / "agent-workflow" / "evidence" / "engine-ab"
+EVIDENCE = Path("harness-local") / "evidence" / "engine-ab"
 
 
 def _worktrees(start: Path) -> list[Path]:
     """Every checkout that shares `start`'s git directory, the primary one first.
 
     `git worktree list` is the only thing that knows this: the repository's common dir may live
-    outside every checkout (`tea-pgstack` borrows `thedailytea/.git`), so a `.git` path is not a
+    outside every checkout, so a `.git` path is not a
     tree path, and `--show-toplevel` names the worktree you are standing in, which is the one place
     an owner does not look.
     """
@@ -484,7 +484,7 @@ def _readme(
         "",
         "```",
         "python scripts/probes/engine_ab.py --day live-2026-11-16 --also-desk-free --pin 1 \\",
-        "    --out harness-local/agent-workflow/scratch/engine-ab",
+        "    --out harness-local/evidence/engine-ab",
         "```",
         "",
         "| engine | day class | step | pages | compositions | seconds | peak MB |",

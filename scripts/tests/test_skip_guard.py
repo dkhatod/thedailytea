@@ -24,7 +24,7 @@ PRIVATE_REASONS = (
     "the private material is not here (harness-local/corpus/measured)",
     "the private corpus is not here (harness-local/corpus)",
     "the corpus has no day 'live-2026-11-16' in harness-local/corpus",
-    "the showcase definition is not here (harness-local/agent-workflow/evidence/showcases/a.json)",
+    "the showcase definition is not here (harness-local/evidence/showcases/a.json)",
     "the showcase corpus day is not here (harness-local/corpus/measured/x.json)",
     "the private corpus is absent",
     "the measured corpus is absent; harness-local/corpus/measured is not carried by a worktree",

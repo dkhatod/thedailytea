@@ -69,7 +69,7 @@ def _parser() -> argparse.ArgumentParser:
         "--journey-json",
         type=Path,
         default=eval_sources.PROBE_SAMPLES,
-        help="browser probe samples for browser_journey rows (default the shared records dir)",
+        help="browser probe samples for browser_journey rows (default the shared evidence dir)",
     )
     parser.add_argument("--label", default=None, help="bench run label (default eval / eval-fast)")
     parser.add_argument("--n", type=int, default=None, help="measured issues (default 5; --fast 1)")

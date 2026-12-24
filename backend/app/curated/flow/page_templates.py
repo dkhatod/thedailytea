@@ -217,9 +217,6 @@ TEMPLATES: tuple[Template, ...] = (
     ),
     Template(
         name="grid_of_stills",
-        # Two cells of one size at the top of the page are two masses at one scale: the eye
-        # enters nowhere. A grid day opens on one cell beside its brief column, and the stride
-        # repeats the pair (`evidence/dk0416/handoff.md`).
         opening=(CELL_SPINE,),
         stride=(CELL_SPINE,),
     ),

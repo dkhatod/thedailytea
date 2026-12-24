@@ -25,7 +25,7 @@ speedup, per-model ms, pictures decoded/needed) plus the identity result: `editi
 and the normalised page plan equal (`composition_plan` with ids and measured-at stamps dropped).
 
 The scratch DB is seeded from the dev pool by
-`harness-local/agent-workflow/records/studies/data/visuals-10x-2026-12-17/seed.py`; this probe
+`harness-local/evidence/studies/data/visuals-10x-2026-12-17/seed.py`; this probe
 refuses to run against the dev `dailytea` database.
 """
 

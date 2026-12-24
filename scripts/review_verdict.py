@@ -1,7 +1,7 @@
 """The blind review's verdict as data: one fixed JSON file and the refusal a lander reads.
 
 `docs/harness/REVIEW.md` owns the convention. The reviewer (or the manager from the review's
-closing block) writes `harness-local/agent-workflow/reviews/<lane>.json`:
+closing block) writes `harness-local/review/verdicts/<lane>.json`:
 
     {"lane": "lane/x", "sha": "<reviewed tip>",
      "verdict": "trustworthy | trustworthy with the stated gap | not yet worth reading",
@@ -85,7 +85,7 @@ BLOCKER_KEYS = ("claim", "command", "exit")
 FOLLOWUP_KEYS = ("finding", "owner", "reversal")
 MARKERS = ("class", "one-off")
 ROSTER = Path(__file__).resolve().parent / "defect_classes.json"
-REVIEWS = Path("harness-local/agent-workflow/reviews")
+REVIEWS = Path("harness-local/review/verdicts")
 
 
 class Refused(Exception):

@@ -48,7 +48,7 @@ DEFAULT_OUT = REPO / "harness-local" / "evidence" / "edition-reel" / "latest"
 DEFAULT_CORPUS = REPO / "harness-local" / "corpus" / "real"
 DEFAULT_MEASURED = REPO / "harness-local" / "corpus" / "measured"
 DEFAULT_CACHE = REPO / "harness-local" / "cache" / "edition-reel-pictures"
-DEFAULT_LEDGER = REPO / "harness-local" / "agent-workflow" / "evidence" / "taste-ledger"
+DEFAULT_LEDGER = REPO / "harness-local" / "evidence" / "taste-ledger"
 
 
 def git_sha() -> str:

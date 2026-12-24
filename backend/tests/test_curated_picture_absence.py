@@ -37,9 +37,6 @@ DAY = "day-2026-12-01"
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
 
-#: The lead whose photograph the rehearsal could not serve, and the box its absence left on this
-#: day's cover: 646 x 363 px of a 794 x 1123 page, 32 % of its height (`page_png.py --day
-#: 2026-12-01 --pages 1`; kept in `harness-local/agent-workflow/evidence/no-picture/before/`).
 LEAD = "fc076b69-715f-4713-8f3d-6735f4a55baa"
 LEAD_BOX = (646, 363)
 #: The column picture page 25 printed beside this story's words: 304 x 171 px. With the file

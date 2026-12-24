@@ -391,7 +391,7 @@ def shared_dirs() -> list[str]:
     lines: list[str] = []
     if checkout != ledger.ROOT.resolve():
         lines.append(f"shared  this worktree reads and writes {checkout}")
-    evidence_dir = checkout / "harness-local" / "agent-workflow" / "scratch"
+    evidence_dir = checkout / "harness-local" / "evidence"
     runs_dir = checkout / ".cache" / "tdt-visibility" / "runs"
     lines.append(f"shared  evidence: {evidence_dir} (make evidence REL=…)")
     lines.append(f"shared  runs:     {runs_dir}")
