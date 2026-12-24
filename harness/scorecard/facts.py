@@ -63,6 +63,7 @@ from scripts.report_facts import (  # noqa: E402 - after ROOT  # pyrefly: ignore
 )
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
 
 Ran = proc.Ran
 #: How one git question is answered. A test passes its own, so no fixture needs a repository.
@@ -149,12 +150,14 @@ def _cell(
 
 # --- 1. guarded runs, and the cost in the owner's unit --------------------------------------
 def display(path: Path, root: Path | None = None) -> str:
-    """A path a reader can find: tree-relative, else home-relative as `~/…`, else absolute."""
-    if root is not None:
+    """A reader-findable path: tree, shared checkout, home-relative, else absolute."""
+    for base in (root, shared_checkout(root if root is not None else ROOT)):
+        if base is None:
+            continue
         try:
-            return str(path.relative_to(root))
+            return str(path.relative_to(base))
         except ValueError:
-            pass
+            continue
     try:
         rel = path.relative_to(Path.home())
     except ValueError:

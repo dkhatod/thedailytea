@@ -103,6 +103,17 @@ def test_display_keeps_a_path_under_home_out_of_a_committed_page(
     assert facts.display(elsewhere) == str(elsewhere)
 
 
+def test_display_prefers_the_shared_checkout_relative_path(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    shared = tmp_path / "Documents" / "tea"
+    root = tmp_path / "worktree"
+    path = shared / ".cache" / "tdt-visibility" / "runs" / facts.RECEIPTS_NAME
+    monkeypatch.setattr(facts, "shared_checkout", lambda root=None: shared, raising=False)
+    assert facts.display(path, root=root) == f".cache/tdt-visibility/runs/{facts.RECEIPTS_NAME}"
+    cell = facts.guarded_runs([_receipt()], path, root=root)
+    assert cell.source == f".cache/tdt-visibility/runs/{facts.RECEIPTS_NAME}", cell.source
+
+
 def test_an_absent_receipts_path_under_home_prints_the_tilde_form(
     tmp_path: Path, monkeypatch
 ) -> None:

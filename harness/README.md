@@ -32,6 +32,15 @@ control-file or doc dependency on a private workflow harness. Product-owned veri
 and neutral product-local data directories are allowed; the test runs in the harness suite
 (`make verify-docs` and `make verify-fast`).
 
+Local data under the gitignored `harness-local/` is shared across worktrees through
+`harness/core/home.py::shared_checkout`: evidence and studies in `harness-local/evidence/`,
+review verdicts in `harness-local/review/verdicts/`, briefs in `harness-local/briefs/`, and
+scratch runs in `harness-local/scratch/`. A checkout that keeps local data from the earlier
+private workflow layout moves or symlinks those directories into these product-local roots once; a
+fresh clone needs none, and its private-material tests skip by named reason. An existing
+workflow-local writer that still uses the earlier layout needs the same one-time pointer update;
+the deferred physical split follows dec-product-harness-boundary-2026-12-24.
+
 ## Tool traps that have cost real time
 
 One line each. Every one produced a wrong answer, not only a delay.
