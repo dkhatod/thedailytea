@@ -35,12 +35,12 @@ def documented_generated_paths(root: Path = ROOT) -> set[str]:
 
 
 def _split_section(path: str, text: str) -> tuple[str, str] | None:
-    import derive_manifest as dm
+    import derive_manifest as dm  # pyrefly: ignore[missing-import]
 
     markers = dm.SECTION_MARKERS.get(path)
-    if not markers:
+    if not markers or len(markers) != 2:
         return None
-    begin, end = markers
+    begin, end = markers[0], markers[1]
     if text.count(begin) != 1 or text.count(end) != 1:
         return None
     before, rest = text.split(begin, 1)
@@ -59,7 +59,7 @@ def section_generated_changed(path: str, before: str, after: str) -> bool:
 
 
 def manifest_problems(root: Path = ROOT) -> list[str]:
-    import derive_manifest as dm
+    import derive_manifest as dm  # pyrefly: ignore[missing-import]
 
     problems: list[str] = []
     seen: set[str] = set()

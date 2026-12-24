@@ -20,9 +20,15 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_coverage  # noqa: E402  # pyrefly: ignore[missing-import] - coverage checks
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+documented_generated_paths = derive_coverage.documented_generated_paths
+manifest_problems = derive_coverage.manifest_problems
+section_generated_changed = derive_coverage.section_generated_changed
+section_hand_text = derive_coverage.section_hand_text
 
 REPORT_DIR = "harness/report"
 REPORT_MD = f"{REPORT_DIR}/report.md"
@@ -88,7 +94,7 @@ class Owner(NamedTuple):
     check: str
     refresh: str
     line_patterns: tuple[str, ...] = ()
-    markers: tuple[str, str] = ()
+    markers: tuple[str, ...] = ()
 
 
 def _base_rows() -> tuple[Artifact, ...]:
@@ -256,7 +262,7 @@ WHOLE_DERIVED_PATHS = frozenset(
 )
 HAND_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == HAND_CLASS)
 SECTION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == SECTION)
-SECTION_MARKERS: dict[str, tuple[str, str]] = {
+SECTION_MARKERS: dict[str, tuple[str, ...]] = {
     row.path: row.markers for row in OWNERSHIP if row.ownership_class == SECTION
 }
 LINE_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -320,18 +326,6 @@ def conflict_text_is_pinned(path: str, text: str) -> bool:
         elif inside and line.strip() and not any(pattern.match(line) for pattern in patterns):
             return False
     return saw and not inside
-
-
-def section_hand_text(path: str, text: str) -> str | None:
-    from derive_coverage import section_hand_text as _hand
-
-    return _hand(path, text)
-
-
-def section_generated_changed(path: str, before: str, after: str) -> bool:
-    from derive_coverage import section_generated_changed as _changed
-
-    return _changed(path, before, after)
 
 
 def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> bool:
@@ -660,18 +654,6 @@ def commit(root: Path = ROOT) -> int:
     else:
         rederive._say("commit", f"committed {commits} derived refresh commit(s) in one run")
     return 0
-
-
-def documented_generated_paths(root: Path = ROOT) -> set[str]:
-    from derive_coverage import documented_generated_paths as _documented
-
-    return _documented(root)
-
-
-def manifest_problems(root: Path = ROOT) -> list[str]:
-    from derive_coverage import manifest_problems as _problems
-
-    return _problems(root)
 
 
 def _report_problems(problems: list[str]) -> int:
