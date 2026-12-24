@@ -1,17 +1,5 @@
-/**
- * Drawing a mark in the margin (ADR-0014, docs/reader.md (Stories and annotations)).
- *
- * A highlight is stored as an offset range inside one body block, so drawing it
- * is splitting one string into runs. Pure: the overlay renders the runs and
- * computes no text geometry of its own.
- *
- * Overlapping marks keep the first one. Text is never printed twice, which is
- * the one failure a reader would notice immediately.
- */
-
 import type { BodyBlock } from '../layout/types';
 
-/** The four inks the API keeps; anything else is a bug in the caller. */
 export type MarkColour = 'amber' | 'sage' | 'sky' | 'rose';
 
 export interface Mark {
@@ -24,25 +12,17 @@ export interface Mark {
 	note: string | null;
 }
 
-/**
- * A block whose text can carry a mark: prose, a heading or a quote. A list, a
- * code block and an image are drawn, not annotated.
- */
 export function isMarkable(block: BodyBlock): boolean {
 	return block.kind === 'paragraph' || block.kind === 'heading' || block.kind === 'quote';
 }
 
 export interface Segment {
 	text: string;
-	/** Present when this run is inside a mark. */
 	markId?: string;
 	colour?: string;
 }
 
 export function segmentBlock(text: string, marks: Mark[]): Segment[] {
-	// A range that now runs past the text means the text changed under the mark.
-	// Clamping would highlight the wrong words, which is worse than not drawing
-	// it: the quote is stored, so the mark can still be shown in a list.
 	const usable = marks
 		.filter(
 			(mark) =>
@@ -55,11 +35,8 @@ export function segmentBlock(text: string, marks: Mark[]): Segment[] {
 	const segments: Segment[] = [];
 	let cursor = 0;
 	for (const mark of usable) {
-		// Overlap: the first mark wins, and its text is already inside `cursor`.
 		if (mark.startOffset < cursor) continue;
 		if (mark.startOffset > cursor) segments.push({ text: text.slice(cursor, mark.startOffset) });
-		// A selection often ends on a space. Drawing it would underline the empty
-		// rest of the line, so the space stays outside the mark.
 		const raw = text.slice(mark.startOffset, mark.endOffset);
 		const core = raw.trim();
 		if (!core) {
@@ -76,4 +53,40 @@ export function segmentBlock(text: string, marks: Mark[]): Segment[] {
 	}
 	if (cursor < text.length) segments.push({ text: text.slice(cursor) });
 	return segments;
+}
+
+export function segmentItems(items: string[], marks: Mark[]): Segment[][] {
+	const out: Segment[][] = items.map(() => []);
+	const whole = segmentBlock(items.join(''), marks);
+	const bounds: Array<{ start: number; end: number }> = [];
+	let offset = 0;
+	for (const item of items) {
+		bounds.push({ start: offset, end: offset + item.length });
+		offset += item.length;
+	}
+	let index = 0;
+	let cursor = 0;
+	for (const segment of whole) {
+		const start = cursor;
+		const end = cursor + segment.text.length;
+		cursor = end;
+		let at = start;
+		while (index < bounds.length && at < end) {
+			const bound = bounds[index];
+			if (at >= bound.end) {
+				index++;
+				continue;
+			}
+			const takeEnd = Math.min(end, bound.end);
+			const text = segment.text.slice(at - start, takeEnd - start);
+			if (text) {
+				out[index].push(segment.markId
+					? { text, markId: segment.markId, colour: segment.colour }
+					: { text });
+			}
+			at = takeEnd;
+			if (at >= bound.end) index++;
+		}
+	}
+	return out;
 }

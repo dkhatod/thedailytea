@@ -1,15 +1,8 @@
-/* The page's primitive styles, one sheet now that one component draws one type
-   (ADR-0122 item 8). The classes are the reader's own (`curated-`), so a global sheet is
-   the same CSS the scoped block held and a type component carries no style of its own. */
-	/* One page is print inside a fixed frame: no element here may inherit the
-	   application's line-height, wrapping or smoothing (page kit §2). */
 	.curated-text {
 		position: absolute;
 		isolation: isolate;
 		margin: 0;
 		padding: 0;
-		/* Every cut is declared weight 400 normal and its file carries the weight
-		   and slant (interface item 2), so no synthetic bold or italic is drawn. */
 		font-weight: 400;
 		font-style: normal;
 		letter-spacing: 0;
@@ -33,7 +26,6 @@
 		cursor: pointer;
 	}
 	.article-control:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-	/* The quiet control: no box, no weight, and out of the way until the reader means it. */
 	.not-this-one {
 		position: absolute;
 		right: 0;
@@ -65,13 +57,19 @@
 		display: block;
 		white-space: pre;
 	}
-	/* A cut numeral's art fill is bounded by the plan's measured width share. */
+	.printed-passage {
+		background: #f5e1a7;
+		color: inherit;
+		box-decoration-break: clone;
+	}
+	.printed-passage:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
 	.curated-text[data-role='numeral'],
 	.curated-line.curated-numeral-line {
 		overflow: hidden;
 	}
-	/* A drop cap's own box (NR1d): the letter is a primitive-level span, not a floated
-	   first glyph, so its ink box and the first lines' boxes never share a pixel. */
 	.curated-end-mark {
 		position: absolute;
 		display: block;
@@ -90,10 +88,6 @@
 		white-space: pre;
 		pointer-events: none;
 	}
-	/* A drop cap is a type role: the composer broke the lines around its measured width. */
-	/* A drop cap is a type role: the composer broke the lines around its measured width,
-	   and its ink is the page's one accent (ADR-0113 2): the page states that token, so the
-	   cap reads it and a page that lends no colour keeps the body's own ink. */
 	.curated-line.curated-initial::first-letter {
 		float: left;
 		font-size: var(--curated-initial-size, 1em);
@@ -101,11 +95,9 @@
 		padding-right: 2px;
 		color: var(--curated-accent, currentColor);
 	}
-	/* A row part is the same reset type as a text part: whole lines, one per row. */
 	.curated-rows {
 		overflow: hidden;
 	}
-	/* A heading element carries the lines; its type comes from the plan. */
 	.curated-heading {
 		font-weight: inherit;
 		font-size: inherit;
@@ -113,8 +105,6 @@
 	.curated-picture {
 		position: absolute;
 		box-sizing: border-box;
-		/* The plan's box is law: whatever the picture's own size, it draws inside this box
-		   and is clipped to it, so it can never cover the words of the item under it. */
 		overflow: hidden;
 		border: 1px solid;
 		display: flex;
@@ -124,29 +114,18 @@
 		font-size: 10px;
 		line-height: 12px;
 	}
-	/* A shape is drawn AT its stated box, like every other primitive: it is an inline `<svg>`
-	   whose own width and height are the box's, and `Shape.svelte` states `left`/`top` from the
-	   plan. Without this it flowed with the page's text and a designer's rule landed at the
-	   page's origin (FD1b, the atelier's episode box). */
 	.curated-shape {
 		position: absolute;
 		overflow: visible;
 	}
-	/* The plan states the box; the picture covers it and never moves it (§5a). */
-	/* A plane picture dissolves at one edge; the crossing numeral is the page's
-	   only hard edge (method §13). Masks need no image bytes or new primitive. */
 	.curated-picture--soft {
 		border-color: transparent;
 	}
-	/* The sky is a ground, not a framed plate: the fit is the plan's scale fact. */
 	.curated-picture--ground {
 		border-color: transparent;
 		overflow: visible;
 	}
-	/* A ground is the work itself: full source brightness, with a style-stated feather and
-	   a local scrim on the type's side. No department name appears in the reader. */
 	.curated-picture--ground { border-color: transparent; }
-	/* The source is credited once, in the page's own footer, not on every frame. */
 	.curated-picture--ground .curated-credit,
 	.curated-picture--soft .curated-credit { display: none; }
 	.curated-ground {
@@ -165,7 +144,6 @@
 		border-color: transparent;
 		filter: drop-shadow(-9px 10px 14px rgba(2, 6, 20, 0.72));
 	}
-	/* A wall label stands on its own strip inside the cover, never on bare art. */
 	.curated-text[data-role='title'][data-slot='index'] .curated-line {
 		background: linear-gradient(90deg, rgba(6, 12, 30, .94), rgba(6, 12, 30, .72));
 		box-shadow: 0 0 0 3px rgba(6, 12, 30, .86);
@@ -178,7 +156,6 @@
 		object-fit: cover;
 		display: block;
 	}
-	/* The play mark: a triangle in a soft disc, centred on the still. */
 	.curated-play {
 		position: absolute;
 		top: 50%;
@@ -200,7 +177,6 @@
 		border-width: 8px 0 8px 13px;
 		border-color: transparent transparent transparent #fff;
 	}
-	/* The length over the still: the paper's own words, in the corner. */
 	.curated-badge {
 		position: absolute;
 		right: 6px;
@@ -213,7 +189,6 @@
 		font-size: 11px;
 		line-height: 16px;
 	}
-	/* The source's own credit, never an alt or an invented byline. */
 	.curated-credit {
 		position: absolute;
 		left: 4px;
@@ -234,8 +209,6 @@
 	.curated-rule {
 		position: absolute;
 	}
-	/* The series' marks: a row of small squares, filled up to this episode and open after
-	   it, in the edition's accent (page kit §5, §6). */
 	.curated-marks {
 		position: absolute;
 		box-sizing: border-box;
@@ -260,8 +233,6 @@
 		line-height: 12px;
 		overflow: hidden;
 	}
-/* G23b: a picture whose file did not arrive. The plate is the paper's own quieter tone and a
-   hairline, with the plan's words in the soft ink — a stated absence, not a lit frame. */
 .curated-picture[data-missing='true'] {
 	background: var(--curated-paper, transparent);
 	border-color: var(--curated-soft, currentColor);
@@ -283,9 +254,6 @@
 	overflow: hidden;
 }
 
-	/* The room's one moment (DK0554): the topic's word brightens, then the gauge's ticks and the
-	   axis draw in from the left, in that order. Keyed by the plan's own group ids, so any form
-	   that names a group "room:*" gets it; a reader who asks for reduced motion gets the page. */
 	@media (prefers-reduced-motion: no-preference) {
 		[data-group='room:ground'] {
 			animation: curated-brighten 1.6s ease-out backwards;

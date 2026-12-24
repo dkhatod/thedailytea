@@ -83,6 +83,18 @@ describe('the reading column', () => {
 		expect(body).toMatch(/<mark[^>]*>opening<\/mark>/);
 	});
 
+	it('prints a stored range across list items on the list block itself', () => {
+		const body = render(ReaderArticle, {
+			props: {
+				...props,
+				item: { ...ITEM, body: [{ kind: 'list', ordered: false, items: ['First step', 'Second step'] }] },
+				marks: [{ ...MARK, id: 'list-mark', blockIndex: 0, startOffset: 10, endOffset: 16, quote: 'Second' }]
+			}
+		}).body;
+		expect(body).toContain('data-block-index="0"');
+		expect(body).toMatch(/<mark[^>]*data-mark-id="list-mark"[^>]*>Second<\/mark>/);
+	});
+
 	it('offers the meta line and the way to the source', () => {
 		const body = render(ReaderArticle, { props }).body;
 		expect(body).toContain('October 12, 2026');

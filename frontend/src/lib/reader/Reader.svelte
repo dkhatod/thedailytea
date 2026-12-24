@@ -11,7 +11,7 @@
 	 * wiring. The state and the commands it calls live in `state.svelte.ts`,
 	 * `commands/` and `input.ts`.
 	 */
-	import { onMount, untrack } from 'svelte';
+	import { onMount, setContext, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { warmRoute } from '../nav/preload';
 	import type { EditionPageData } from '../layout/types';
@@ -21,6 +21,9 @@
 	import ReaderPrint from './ReaderPrint.svelte';
 	import ReaderFallback from './ReaderFallback.svelte';
 	import { readReadingContext, writeReadingContext } from '../notes/readingContext';
+	import { loadSource } from '../api/itemVersions';
+	import { planKeyOfPage } from '../curated/reader';
+	import { PRINTED_PASSAGE_CONTEXT, resolvePrintedPassage, type PassageTarget } from './printedPassage';
 	import MagazineBook from './MagazineBook.svelte';
 	import SheetGallery from './SheetGallery.svelte';
 	import ReaderBar from './ReaderBar.svelte';
@@ -45,17 +48,15 @@
 		zoom
 	} from './commands/navigate';
 	import { onArticleClick, onKey, onPointerDown, onPointerMove, onPointerUp, onWheel } from './input';
-
 	interface Props {
 		data: EditionPageData;
-		/** The reader's saved settings from the database, when the read succeeded. */
 		prefs?: ReaderPrefsPayload | null;
 	}
 
 	let { data, prefs = null }: Props = $props();
 
-	// The payload is fixed for the life of the reader: one edition, one visit.
 	const reader = untrack(() => new ReaderState(data, prefs));
+	setContext(PRINTED_PASSAGE_CONTEXT, () => reader.printedPassage);
 	let measureHost = $state<HTMLDivElement | null>(null);
 	const readyKeys = $derived(
 		reader.mode === 'newspaper' && reader.stop === 'group'
@@ -65,34 +66,56 @@
 			: []
 	);
 
-	// ---- lifecycle ----------------------------------------------------------
 
-	/** The one place the notebook route is named. */
 	const notebookHref = '/notes';
 
 	onMount(() => {
-		// The system's stillness preference is live: a reader who turns Reduce
-		// Motion on in the OS should not have to reload the paper.
 		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const onSystemMotion = (event: MediaQueryListEvent) => (reader.systemStill = event.matches);
 		media.addEventListener('change', onSystemMotion);
 		reader.load(media, measureHost?.clientWidth ?? 0);
-		try {
-			const context = readReadingContext(sessionStorage);
-			const url = new URL(location.href);
-			if (url.searchParams.get('resumeReading') === '1') {
-				if (context?.path === location.pathname) {
-					const item = reader.edition.items.find((entry) => entry.itemVersionId === context.versionId && entry.itemId === context.itemId);
-					if (item) void reader.openArticle(item);
+		const url = new URL(location.href);
+		if (url.searchParams.get('resumeReading') === '1') {
+			url.searchParams.delete('resumeReading');
+			void replaceState(url, history.state);
+			try {
+				const context = readReadingContext(sessionStorage);
+				const item = context?.path === location.pathname
+					? reader.edition.items.find((entry) => entry.itemVersionId === context.versionId && entry.itemId === context.itemId)
+					: undefined;
+				if (context && item && item.itemVersionId) {
+					if (!context.passage || context.versionId !== item.itemVersionId) {
+						void reader.openArticle(item);
+					} else {
+						const target: PassageTarget = {
+							versionId: context.versionId,
+							blockIndex: context.passage.blockIndex,
+							startOffset: context.passage.startOffset,
+							endOffset: context.passage.endOffset
+						};
+						void (async () => {
+							await reader.planRead;
+							let body = item.body;
+							if (!body?.length) {
+								const loaded = await loadSource({ kind: 'version', id: item.itemVersionId!, title: item.title ?? 'Saved article' });
+								if (loaded && loaded.id === item.itemVersionId) body = loaded.item.body;
+							}
+							const resolved = resolvePrintedPassage(reader.plan, reader.edition.items, target, body);
+							if (resolved.status === 'exact') {
+								reader.printedPassage = resolved;
+								jumpTo(reader, planKeyOfPage(resolved.pageN), true);
+								reader.flash('Kept passage');
+							} else {
+								const opening = reader.openArticle(item);
+								reader.returnNotice = "The printed location isn't available in this edition. Opened the exact article.";
+								reader.returnPassage = target;
+								await opening;
+							}
+						})();
+					}
 				}
-				// The return from the notebook is spent once it is read. Keep the edition's
-				// address clean, or every reload of the paper reopens the article.
-				url.searchParams.delete('resumeReading');
-				void replaceState(url, history.state);
-			}
-		} catch { /* Storage is optional; return to the edition instead. */ }
-		// The notebook is one click away and has its own route load; fetch its code
-		// and data now so the switch is a paint, not a round trip.
+			} catch {}
+		}
 		warmRoute(notebookHref);
 		return () => {
 			media.removeEventListener('change', onSystemMotion);
@@ -101,7 +124,23 @@
 		};
 	});
 
-	// Remember the page as the reader moves, so the next visit resumes here.
+	$effect(() => {
+		const passage = reader.printedPassage;
+		if (!passage || !reader.host) return;
+		const key = planKeyOfPage(passage.pageN);
+		let tries = 0;
+		const focus = () => {
+			if (reader.printedPassage !== passage) return;
+			const target = reader.host?.querySelector<HTMLElement>(`.curated-sheet[data-sheet="${key}"] .printed-passage`);
+			if (target) {
+				target.focus({ preventScroll: true });
+				return;
+			}
+			if (tries++ < 8) requestAnimationFrame(focus);
+		};
+		requestAnimationFrame(focus);
+	});
+
 	$effect(() => {
 		void reader.gi;
 		void reader.cover;
@@ -109,14 +148,11 @@
 		reader.remember();
 	});
 
-	// Fit on the first measurement and on a resize, never over a reader's zoom.
 	$effect(() => {
 		const width = reader.viewport.w;
 		const height = reader.viewport.h;
 		if (width === 0 || height === 0) return;
 		if (!reader.mounted || reader.pages.length === 0 || reader.grid === null) return;
-		// Read the rest untracked: only a measurement should re-fit, not every
-		// camera or rung change the reader makes while it reads.
 		untrackReader(() => {
 			if (!reader.interacted) {
 				openAtDefault(reader);
@@ -135,8 +171,6 @@
 		});
 	});
 
-	// A replacement plan has different sheet coordinates. Recenter its current
-	// story without discarding a zoom the reader already chose.
 	$effect(() => {
 		void reader.plan;
 		const host = reader.host;
@@ -146,7 +180,6 @@
 		});
 	});
 
-	// Clear a queued turn and any transient input state when the mode changes.
 	$effect(() => {
 		void reader.mode;
 		untrackReader(() => {
@@ -157,11 +190,6 @@
 		});
 	});
 
-	/**
-	 * Run a block without tracking the state it reads. An `$effect` in a
-	 * component tracks every `$state` read inside it, and these two effects
-	 * must fire on their own trigger only.
-	 */
 	function untrackReader(run: () => void) {
 		untrack(run);
 	}
@@ -176,8 +204,6 @@
 {#if reader.openItem}
  <ReaderModalArticle {reader} {notebookHref} />
 {:else if reader.mounted && reader.pages.length === 0}
-	<!-- An edition composed before schema 3 has no pages to lay out: the
-	     reading-order edition is the only honest presentation. -->
 	<div class="empty-edition"><EditionPage {...data} /></div>
 {:else if !reader.mounted || (reader.grid === null && reader.plan === null)}
 	<ReaderFallback {data} />
@@ -335,7 +361,6 @@
 		</div>
 	</div>
 
-	<!-- Where you are, what just happened, how to move, and the print output. -->
 	<ReaderChrome
 		edgeHint={reader.edgeHint}
 		edgeSide={reader.edgeIntent?.dir === -1 ? 'left' : 'right'}
@@ -344,7 +369,6 @@
 	/>
 {/if}
 <ReaderPrint data={reader.source} printPlan={reader.printPlan} />
-<!-- What the reader's own visit writes: the page dwell and "Not this one" in the paper. -->
 <ReadMeasure {reader} host={measureHost} />
 
 <style>
@@ -384,9 +408,6 @@
 	.reader-surface[data-mode='magazine'] .stage {
 		view-transition-name: magazine;
 	}
-	/* A turning cover is a frozen leaf, not a stage full of live thumbnails.
-	   Its explicit geometry holds at the spine until the cover is fully shut;
-	   only the second beat moves it into the middle. */
 	:global(html[data-vt-magazine] .magazine-book > .book-page.left) {
 		view-transition-name: magazine-under;
 	}
@@ -399,8 +420,6 @@
 	:global(html:is([data-vt-magazine='close-back'], [data-vt-magazine='open-forward']) .magazine-book:not(.is-cover):not(.is-single) > .book-page.right) {
 		view-transition-name: magazine-under;
 	}
-	/* The final spread leaves as one object, uncovering a separate cover.
-	   Its pages must stay inside the book snapshot, not become sibling images. */
 	:global(html[data-vt-magazine='close-forward'] .magazine-book:not(.is-cover)) {
 		view-transition-name: magazine-finished;
 	}
@@ -410,17 +429,10 @@
 	:global(html[data-vt-magazine] .book-spine) {
 		visibility: hidden;
 	}
-	/* Snapshot groups are siblings, not the book's original stacking tree.
-	   Keep the hinged cover above the page beneath it throughout the turn. */
-	/* Cover zoom's sheet images are siblings of the desk snapshot too. A
-	   default auto layer puts every moving page behind the opaque desk. */
 	:global(html[data-vt-cover-zoom]::view-transition-group(*)) { z-index: 2; }
 	:global(html[data-vt-cover-zoom]::view-transition-group(root)) { z-index: 0; }
 	:global(::view-transition-group(magazine)) { z-index: 1; }
 	:global(html[data-vt-cover-zoom]::view-transition-group(magazine)) { z-index: 1; }
-	/* Hand the low-resolution miniature to its crisp reading image early;
-	   a full-flight crossfade doubles the type while the page grows. Geometry
-	   still takes 600 ms. Reduced motion keeps its existing 240 ms dissolve. */
 	:global(html[data-vt-cover-zoom]:not([data-vt-reduce])::view-transition-old(*)) {
 		animation-duration: calc(var(--vt-fade, 240ms) / 2);
 	}
@@ -430,8 +442,6 @@
 	:global(::view-transition-group(magazine-under)) { z-index: 2; }
 	:global(::view-transition-group(magazine-leaf)) { z-index: 3; }
 	:global(::view-transition-group(magazine-finished)) { z-index: 4; }
-	/* Boundary paper is a fixed-size image. Native group geometry animates
-	   width/height through layout; the owned scene uses transforms only. */
 	:global(html[data-vt-magazine]::view-transition-group(magazine-leaf)),
 	:global(html[data-vt-magazine]::view-transition-group(magazine-under)) {
 		width: var(--vt-paper-width);
@@ -448,7 +458,6 @@
 		backface-visibility: hidden;
 		animation: none;
 	}
-	/* The toolbar stays live; input can interrupt the snapshots. */
 	:global(::view-transition) {
 		pointer-events: none;
 	}
@@ -457,23 +466,16 @@
 	:global(::view-transition-new(magazine)) {
 		animation: none;
 	}
-	/* The magazine scene shows the destination immediately; the gallery must
-	   not, or the finished contact sheet flashes before the pages arrive. */
 	:global(html[data-vt-magazine]::view-transition-old(root)) {
 		display: none;
 	}
 	:global(html[data-vt-magazine]::view-transition-new(root)) {
 		animation: none;
 	}
-	/* The default crossfade blends with plus-lighter, which brightens two
-	   opaque paper sheets into a white flash. Keep the dissolve neutral. */
 	:global(::view-transition-old(*)),
 	:global(::view-transition-new(*)) {
 		mix-blend-mode: normal;
 	}
-	/* Every sheet is named (SheetGallery), so Gecko snapshots each page where
-	   it is and morphs it into its gallery slot: the Chrome move, on images.
-	   The duration and curve come from the command that starts the scene. */
 	:global(::view-transition-group(*)) {
 		animation-duration: var(--vt-duration, var(--motion-zoom));
 		animation-timing-function: var(--vt-ease, var(--motion-zoom-ease));
@@ -483,14 +485,11 @@
 		animation-duration: var(--vt-duration, var(--motion-zoom));
 		animation-timing-function: var(--vt-ease, var(--motion-zoom-ease));
 	}
-	/* Reduced motion: the pages arrive, only the dissolve moves. */
 	:global(html[data-vt-reduce]::view-transition-group(*)) {
 		animation: none;
 	}
 	:global(html[data-vt-reduce]::view-transition-old(*)),
 	:global(html[data-vt-reduce]::view-transition-new(*)) {
-		/* These pseudo-elements inherit from the document, where the reader's
-		   --motion-* family does not exist. Read the beat the command sets. */
 		animation-duration: var(--vt-fade, 240ms);
 	}
 	.world {
@@ -499,17 +498,12 @@
 		left: 0;
 		transform-origin: 0 0;
 		will-change: transform;
-		/* The camera and its sheets consume one timing contract, including
-		   pinch-driven gallery reflows. */
 		--camera-duration: var(--motion-move);
 		--camera-ease: var(--motion-ease);
 	}
 	.world.smooth {
 		transition: transform var(--camera-duration) var(--camera-ease);
 	}
-	/* A pinch answers on its own beat: short for a zoom out, longer for the
-	   long throw that opens a thumbnail into a page, and softer at the start
-	   because the camera is travelling rather than swapping a page. */
 	.world.is-zoom {
 		--camera-duration: var(--motion-zoom);
 		--camera-ease: var(--motion-zoom-ease);
@@ -517,13 +511,10 @@
 	.world.is-sliding {
 		visibility: hidden;
 	}
-	/* The cover flight lands here: the world is hidden while the joined spread
-	   flies to it, then the real sheets take over in the same frame. */
 	.world.is-veiled {
 		visibility: hidden;
 	}
 	@media print {
-		/* The screen reader is chrome; ReaderChrome prints the edition itself. */
 		.reader-surface, .empty-edition {
 			display: none !important;
 		}

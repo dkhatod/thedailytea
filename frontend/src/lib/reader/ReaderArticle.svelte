@@ -12,25 +12,19 @@
 	import Media from '../renderers/Media.svelte';
 	import WhyHere from '../layout/WhyHere.svelte';
 	import { adBlockIndexes } from './adFilter';
-	import { isMarkable, segmentBlock, type Mark } from './marks';
+	import { isMarkable, segmentBlock, segmentItems, type Mark } from './marks';
 	import type { ArticleFont, ArticleTheme } from './settings';
-
 	interface Props {
 		item: EditionItem;
 		marks: Mark[];
 		timezone: string;
-		/** The page's own palette, type and mark strength; the shell carries the tokens. */
 		theme: ArticleTheme;
 		font: ArticleFont;
 		intensity: 'quiet' | 'balanced' | 'visible';
 		annotationStudy?: boolean;
-		/** Comments sit in a gutter beside the text, not in the notes panel. */
 		anchoredPresentation: boolean;
-		/** Prevent an unhydrated study control on a marked word from taking a lost click. */
 		navigationReady?: boolean;
-		/** The mark to flash after its card was pressed. */
 		flashId: string | null;
-		/** The column itself, which the reader measures a selection against. */
 		element?: HTMLElement | null;
 		onOpenComment: (id: string) => void;
 		onScrollToComment: (id: string) => void;
@@ -76,14 +70,8 @@
 		return marks.filter((mark) => mark.blockIndex === index);
 	}
 
-	/**
-	 * Ad and CTA blocks the paper never printed (TASK-DK0042). Hidden, never
-	 * removed: the stored index is what a mark anchors to (ADR-0014), so the
-	 * blocks that print keep their own `data-block-index`.
-	 */
 	const hidden = $derived(adBlockIndexes(item.body ?? []));
 
-	/** A mark outlives the filter: a block the reader marked always prints. */
 	function isHidden(index: number): boolean {
 		return hidden.has(index) && marksFor(index).length === 0;
 	}
@@ -108,17 +96,13 @@
 			{#if hasSourceLink}
 				<a href={item.url} target="_blank" rel="noreferrer noopener">Read at source ↗</a>
 			{/if}
-			<!-- Why this story is here (TASK-DK0095): the meta line is where a
-			     reader already looks for provenance, and it is out of the paper's
-			     own grid, so the trigger cannot shift a measured row. -->
 			<span class="why-meta"><WhyHere {item} /></span>
 		</p>
 
 		<div class="body">
 			{#each item.body ?? [] as block, index (index)}
-				{#if isHidden(index)}
-					<!-- An ad or a promo tail: the paper never printed it, and neither does the reader. -->
-				{:else if isMarkable(block)}
+				{#if !isHidden(index)}
+				{#if isMarkable(block)}
 					{@const content = 'text' in block ? block.text : ''}
 					<svelte:element
 						this={blockTag(block)}
@@ -144,15 +128,24 @@
 						{/each}
 					</svelte:element>
 				{:else if block.kind === 'list'}
-					<svelte:element this={block.ordered ? 'ol' : 'ul'} class="block list">
-						{#each block.items as entry (entry)}<li>{entry}</li>{/each}
-					</svelte:element>
+					{@const listMarks = marksFor(index)}
+					{#if listMarks.length}
+						{@const itemSegments = segmentItems(block.items, listMarks)}
+						<svelte:element this={block.ordered ? 'ol' : 'ul'} class="block list" data-block-index={index} tabindex="0">
+							{#each block.items as entry, itemIndex (itemIndex)}<li>{#each itemSegments[itemIndex] as segment, run (run)}{#if segment.markId}<mark data-mark-id={segment.markId} class:flash={flashId === segment.markId} data-colour={segment.colour} tabindex="-1">{segment.text}</mark>{:else}{segment.text}{/if}{/each}</li>{/each}
+						</svelte:element>
+					{:else}
+						<svelte:element this={block.ordered ? 'ol' : 'ul'} class="block list">
+							{#each block.items as entry (entry)}<li>{entry}</li>{/each}
+						</svelte:element>
+					{/if}
 				{:else if block.kind === 'code'}
 					<pre class="block code"><code>{block.text}</code></pre>
 				{:else if block.kind === 'image'}
 					<figure class="block media">
 						<Media image={{ url: block.url, alt: block.alt ?? '' }} ratio="" />
 					</figure>
+				{/if}
 				{/if}
 			{/each}
 		</div>
@@ -306,11 +299,6 @@
 		background: #cfe0bd;
 		box-shadow: 0 0 0 2px #cfe0bd;
 	}
-	/*
-	* A dark page takes dark inks, not pastel blocks: one colour language for all
-	* four, with the page's own light text on top. The notebook's night palette
-	* uses these same washes, so a mark reads the same in both surfaces.
-	*/
 	.reading[data-theme='night'] .body mark[data-colour='amber'] {
 		background: #574721;
 		box-shadow: 0 0 0 2px #574721;
@@ -327,11 +315,6 @@
 		background: #29472c;
 		box-shadow: 0 0 0 2px #29472c;
 	}
-	/*
-	* A highlight is a highlighter: the words carry a soft wash. A comment is not
-	* a second line of decoration — it is a row of small dots under the words it
-	* belongs to. Strength changes the wash; no state draws a dashed underline.
-	*/
 	.reading .body mark[data-colour='comment'],
 	.reading .body mark[data-colour='comment']:hover {
 		background-color: transparent;
@@ -342,7 +325,6 @@
 		box-shadow: none;
 		text-decoration: none;
 	}
-	/* A comment is dots under the words, whether or not the words are highlighted. */
 	.reading[data-theme='night'] .body mark[data-colour='comment'] {
 		background-image: radial-gradient(circle, #d2a878 1.05px, transparent 1.2px);
 	}
@@ -362,7 +344,6 @@
 		background-color: color-mix(in srgb, #f3bfc9 48%, transparent);
 		box-shadow: none;
 	}
-	/* Quiet keeps a light pastel wash even on a dark page, so its text goes dark. */
 	.reading[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='amber'],
 	.reading[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='sky'],
 	.reading[data-theme='night'][data-mark-intensity='quiet'] .body mark[data-colour='rose'],
@@ -372,11 +353,6 @@
 	.reading[data-mark-intensity='balanced'] .body mark:not([data-colour='comment']) {
 		box-shadow: none;
 	}
-	/*
-	* A passage with a comment is dots, never a wash: a reader who sees a tint
-	* reads a highlight, and then cannot tell the two marks apart. The extra
-	* attribute makes this tie with the intensity rules above and win on order.
-	*/
 	.reading[data-mark-intensity] .body mark[data-commented='true'],
 	.reading[data-mark-intensity] .body mark[data-commented='true']:hover {
 		background-color: transparent;
@@ -390,11 +366,6 @@
 	.reading[data-theme='night'][data-mark-intensity] .body mark[data-commented='true'] {
 		background-image: radial-gradient(circle, #d2a878 1.05px, transparent 1.2px);
 	}
-	/*
-	* A plain highlight is a mark on the page, not a control. It must not react
-	* to hover: a colour that flashes promises an action that does not exist.
-	* Only a comment is interactive, and it says so with a pointer cursor.
-	*/
 	.end {
 		margin: 3.5em 0 0;
 		color: var(--r-muted);
