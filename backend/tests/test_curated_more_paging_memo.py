@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, replace
 from typing import Any, cast
 
@@ -86,6 +87,7 @@ def _naive_paginate(
     tail_limit=None,
     tail_top=None,
     floor=more_paging.FLOOR_FILL,
+    counters=None,
 ):
     remaining = list(units)
     count = len(remaining)
@@ -117,8 +119,13 @@ def _naive_paginate(
                 break
             if cols is None:
                 continue
-            if more_paging._fill(column_top, cols, denom) < floor:
+            fill = more_paging._fill(column_top, cols, denom)
+            if fill < floor:
                 continue
+            if counters is not None:
+                counters["nonlast_accepted_edges"] = counters.get("nonlast_accepted_edges", 0) + 1
+                if fill > counters.get("max_nonlast_fill", 0.0):
+                    counters["max_nonlast_fill"] = fill
             candidate_pages = already + 1
             candidate_cost = costs[start] + more_paging._cost(
                 cols, nonlast_limit, columns, column_top
@@ -143,6 +150,8 @@ def _naive_paginate(
         cols, overflow = more_paging._fit(tail, limit, columns, use_kicker)
         if overflow or cols is None:
             continue
+        if counters is not None:
+            counters["tail_accepted_edges"] = counters.get("tail_accepted_edges", 0) + 1
         total_pages = already + 1
         tail_rows = sum(1 for unit in tail if not unit.starts)
         penalty = 1_000_000_000.0 if tail_rows == 1 and count > 1 else 0.0
@@ -177,16 +186,78 @@ def _naive_paginate(
     return out
 
 
-def test_fast_paginate_matches_the_reference_solver_across_layouts() -> None:
+def _count_span_calls(monkeypatch) -> list[int]:
+    calls = [0]
+    for name in ("_take_span", "_balanced_span"):
+        real = getattr(more_paging, name)
+
+        def counting(*args, real=real, **kwargs):
+            calls[0] += 1
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(more_paging, name, counting)
+    return calls
+
+
+def _random_layout(rng: random.Random) -> dict[str, Any]:
+    columns = rng.choice([1, 2, 2, 3])
+    count = rng.randint(1, 12)
+    units = []
+    for index in range(count):
+        starts = False if index == 0 else rng.random() < 0.22
+        units.append(
+            _unit(
+                rng.randint(8, 28),
+                lead=rng.randint(0, 4),
+                starts=starts,
+                source="" if starts else rng.choice(["", "a", "b", "c"]),
+                hold=rng.choice([1, 2, 3]) if starts else 0,
+            )
+        )
+    head = _unit(rng.randint(10, 22))
+    continued = _unit(rng.randint(8, 18))
+    column_top = max(head.height(), continued.height())
+    nonlast_limit = rng.choice([55, 60, 65, 70, 75, 80, 90])
+    last_limit = max(30, nonlast_limit - rng.choice([0, 5, 10, 15, 20]))
+    denom = nonlast_limit + column_top - rng.choice([0, 0, 0, 4, 8])
+    kicker_height = rng.randint(6, 12)
+    kicker_lead = rng.randint(0, 2)
+    kicker = (
+        (lambda source: _unit(kicker_height, lead=kicker_lead, source=source))
+        if rng.random() < 0.7
+        else None
+    )
+    tail_limit = last_limit if rng.random() < 0.8 else None
+    tail_top = continued.height() if tail_limit is not None else None
+    return {
+        "units": units,
+        "head": head,
+        "continued": continued,
+        "nonlast_limit": nonlast_limit,
+        "last_limit": last_limit,
+        "columns": columns,
+        "denom": denom,
+        "column_top": column_top,
+        "kicker_of": kicker,
+        "tail_limit": tail_limit,
+        "tail_top": tail_top,
+    }
+
+
+def test_fast_paginate_matches_the_reference_solver_across_layouts(monkeypatch) -> None:
     head = _unit(20)
     continued = _unit(14)
     kicker = _unit(9)
+    calls = _count_span_calls(monkeypatch)
+    counters: dict[str, float] = {}
+    multipage = 0
 
     def kicker_of(source: str) -> _Unit:
         return replace(kicker, source=source)
 
-    for columns in (1, 2):
-        for count in (1, 2, 3, 5, 9):
+    assert more_paging.paginate([], head, continued, 60, 50, 2, 74, 20) == []
+    for columns in (1, 2, 3):
+        for count in (0, 1, 2, 5, 9, 14):
             units = [
                 _unit(
                     10 + (index * 7) % 23,
@@ -197,32 +268,55 @@ def test_fast_paginate_matches_the_reference_solver_across_layouts() -> None:
                 )
                 for index in range(count)
             ]
-            units[0] = replace(units[0], starts=False, hold=0)
+            if count:
+                units[0] = replace(units[0], starts=False, hold=0)
             for kicker_of_arg in (None, kicker_of):
-                fast = more_paging.paginate(
+                args = (
                     units,
                     head,
                     continued,
-                    70,
                     60,
+                    50,
                     columns,
-                    400,
+                    74,
                     20,
+                )
+                fast = more_paging.paginate(
+                    *args,
                     kicker_of=kicker_of_arg,
-                    tail_limit=55,
+                    tail_limit=45,
                     tail_top=14,
                 )
                 slow = _naive_paginate(
-                    units,
-                    head,
-                    continued,
-                    70,
-                    60,
-                    columns,
-                    400,
-                    20,
+                    *args,
                     kicker_of=kicker_of_arg,
-                    tail_limit=55,
+                    tail_limit=45,
                     tail_top=14,
+                    counters=counters,
                 )
                 assert fast == slow
+                if fast is not None and len(fast) > 1:
+                    multipage += 1
+    assert counters["nonlast_accepted_edges"] > 0
+    assert counters["max_nonlast_fill"] >= more_paging.FLOOR_FILL
+    assert multipage > 0
+    assert calls[0] > 0
+
+
+def test_fast_paginate_matches_reference_across_randomized_layouts(monkeypatch) -> None:
+    calls = _count_span_calls(monkeypatch)
+    counters: dict[str, float] = {}
+    multipage = 0
+    for seed in (31337, 4242, 777):
+        rng = random.Random(seed)  # noqa: S311 - a fixed seed, so layouts are the same every run
+        for _ in range(120):
+            layout = _random_layout(rng)
+            fast = more_paging.paginate(**layout)
+            slow = _naive_paginate(**layout, counters=counters)
+            assert fast == slow
+            if fast is not None and len(fast) > 1:
+                multipage += 1
+    assert counters["nonlast_accepted_edges"] > 0
+    assert counters["max_nonlast_fill"] >= more_paging.FLOOR_FILL
+    assert multipage > 0
+    assert calls[0] > 0

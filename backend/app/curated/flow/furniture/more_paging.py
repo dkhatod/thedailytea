@@ -14,10 +14,7 @@ def _column_height(units: Sequence[_Unit]) -> int:
 
 
 def _held_height(units: Sequence[_Unit], count: int) -> int:
-    rows = [unit for unit in units if not unit.starts][:count]
-    return sum(unit.height() + unit.lead for unit in rows[:-1]) + sum(
-        unit.height() for unit in rows
-    )
+    return _held_from(units, 0, len(units), count)
 
 
 def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
@@ -153,20 +150,23 @@ def _span_height(prefix_h: list[int], prefix_lead: list[int], start: int, end: i
 
 def _held_from(units: Sequence[_Unit], start: int, end: int, count: int) -> int:
     total = 0
-    leads = 0
     seen = 0
-    previous = 0
+    last_height = 0
+    last_lead = 0
     index = start
     while index < end and seen < count:
         unit = units[index]
-        if not unit.starts:
-            if seen:
-                leads += previous
-            total += unit.height()
-            previous = unit.lead
-            seen += 1
         index += 1
-    return total + leads if seen else 0
+        if unit.starts:
+            continue
+        if seen:
+            total += last_height + last_lead
+        height = unit.height()
+        total += height
+        last_height = height
+        last_lead = unit.lead
+        seen += 1
+    return total
 
 
 def _with_row_at(
@@ -320,8 +320,9 @@ def paginate(
         used = 0
         for column in cols:
             height = _column_height(column)
-            if use_kicker is not None and column and not column[0].starts and column[0].source:
-                height += kicker_extra(column[0].source)
+            if use_kicker is not None:
+                if column and not column[0].starts and column[0].source:
+                    height += kicker_extra(column[0].source)
                 if height > limit:
                     return 1, 0, 0
             if height > tallest:
