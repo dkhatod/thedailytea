@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatNextEdition } from '../paper/schedule';
+	import PrintControl from './PrintControl.svelte';
 	import type { NextEdition } from './types';
 
 	interface Props {
@@ -7,12 +8,13 @@
 		/** Where "Finish issue" posts. The endpoint does not exist yet. */
 		finishAction: string;
 		canPrint: boolean;
+		printHref: string;
 		nextEdition?: NextEdition | null;
 		/** The paper's settings page, where the schedule is changed. */
 		settingsHref?: string | null;
 	}
 
-	let { weekday, finishAction, canPrint, nextEdition = null, settingsHref = null }: Props =
+	let { weekday, finishAction, canPrint, printHref, nextEdition = null, settingsHref = null } =
 		$props();
 </script>
 
@@ -42,14 +44,6 @@
 				Finish issue
 			</button>
 		</form>
-		{#if canPrint}
-			<button
-				type="button"
-				onclick={() => window.print()}
-				class="font-label border border-(--rule-strong) px-4 py-2 text-[13px] font-semibold hover:bg-(--ink) hover:text-(--paper)"
-			>
-				Print this edition
-			</button>
-		{/if}
+		<PrintControl {canPrint} href={printHref} />
 	</div>
 </section>

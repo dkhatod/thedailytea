@@ -161,3 +161,63 @@ test('print draws the plan, one sheet per page, in the print palette', async ({ 
 	// The print palette's stock is white: a screen's stock colour must never reach paper.
 	expect(background).toBe('rgb(255, 255, 255)');
 });
+
+test.describe('static print without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('the edition back page links to the static print route, which draws every sheet on screen and paper', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/3`);
+		const link = page.getByRole('link', { name: 'Print this edition' });
+		await expect(link).toHaveAttribute('href', `/papers/${PROFILE}/editions/3/print`);
+		await link.click();
+		await expect(page).toHaveURL(`/papers/${PROFILE}/editions/3/print`);
+		await expect(page).toHaveTitle(/My paper · No\. 3/);
+		await expect(page.getByRole('main')).toBeVisible();
+		const sheets = page.locator('.curated-print-sheet');
+		await expect(sheets).toHaveCount(PLAN.pages.length);
+		expect(await sheets.first().isVisible()).toBe(true);
+		await expect(page.getByText('A4 print edition is unavailable')).toHaveCount(0);
+		await expect(page.locator('.edition-fallback')).toHaveCount(0);
+		await expect(page.locator('.curated-sheet')).toHaveCount(0);
+		await expect(page.locator('.mastbar')).toHaveCount(0);
+		await expect(page.locator('.curated-page').first()).toHaveAttribute('aria-label', 'Page 1');
+		const background = await sheets.first().locator('.curated-page').first().evaluate((el) => {
+			return getComputedStyle(el).backgroundColor;
+		});
+		expect(background).toBe('rgb(255, 255, 255)');
+		expect(await sheets.first().evaluate((el) => getComputedStyle(el).breakAfter)).toBe('page');
+		const pdf = await page.pdf({ format: 'A4', printBackground: true });
+		const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+		expect(pages).toBe(PLAN.pages.length);
+	});
+
+	test('the static print route keeps a phone viewport free of sideways scroll', async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.goto(`/papers/${PROFILE}/editions/3/print`);
+		await expect(page.locator('.curated-print-sheet').first()).toBeVisible();
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(1);
+	});
+
+	test('the static print route says an edition has no A4 print output instead of falling back', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/2/print`);
+		await expect(page.getByText('A4 print edition is unavailable')).toBeVisible();
+		await expect(page.locator('.curated-print-sheet')).toHaveCount(0);
+		await expect(page.locator('.edition-fallback')).toHaveCount(0);
+	});
+
+	test('the static print route redirects to login without a session', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await page.goto(`${PREVIEW_URL}/papers/${PROFILE}/editions/3/print`);
+		await expect(page).toHaveURL(/\/login$/);
+		await context.close();
+	});
+
+	test('the static print route answers 404 for an unknown edition', async ({ page }) => {
+		const response = await page.goto(`${PREVIEW_URL}/papers/${PROFILE}/editions/99/print`);
+		expect(response?.status()).toBe(404);
+	});
+});

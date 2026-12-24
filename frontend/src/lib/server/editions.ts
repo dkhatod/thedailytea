@@ -61,6 +61,49 @@ async function lookupEdition(
 	);
 }
 
+export async function loadPrintPlan(
+	reader: Reader,
+	editionId: string
+): Promise<ReaderPagePlan | null> {
+	const token = reader.cookies.get(SESSION_COOKIE);
+	if (!token) redirect(303, '/login');
+	let response: Response;
+	try {
+		response = await reader.fetch(
+			`${baseUrl()}/v1/editions/${encodeURIComponent(editionId)}/plan/wire?frame=a4&encoding=identity`,
+			{
+				headers: {
+					cookie: `${SESSION_COOKIE}=${token}`,
+					'accept-encoding': 'identity'
+				}
+			}
+		);
+	} catch {
+		error(502, 'The print edition could not be loaded.');
+	}
+	if (response.status === 401) redirect(303, '/login');
+	if (response.status === 404) return null;
+	if (!response.ok) error(502, 'The print edition could not be loaded.');
+	let plan: unknown;
+	try {
+		plan = await response.json();
+	} catch {
+		error(502, 'The print edition could not be loaded.');
+	}
+	const candidate = plan as Partial<ReaderPagePlan> | null;
+	if (
+		!candidate ||
+		typeof candidate !== 'object' ||
+		candidate.frame_id !== 'a4' ||
+		candidate.edition_id !== editionId ||
+		!Array.isArray(candidate.pages) ||
+		candidate.pages.length === 0
+	) {
+		error(502, 'The print edition could not be loaded.');
+	}
+	return candidate as ReaderPagePlan;
+}
+
 export async function loadEdition(
 	reader: Reader,
 	slug: string,

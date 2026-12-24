@@ -16,5 +16,5 @@
 {#if plan}
 	<CuratedPrint {plan} />
 {:else}
- <p>The A4 print edition is unavailable. Please retry before printing.</p>
+ <p>The A4 print edition is unavailable for this edition.</p>
 {/if}
