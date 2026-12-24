@@ -1836,6 +1836,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -4752,7 +4753,8 @@
           "scripts/tests/test_quick.py",
           "scripts/tests/test_static_changed.py",
           "scripts/tests/test_verdict_base.py",
-          "scripts/tests/test_verify_changed.py"
+          "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_reconcile.py"
         ],
         "docs": [
           "docs/testing-visibility.md"
@@ -4763,7 +4765,7 @@
       "test": "scripts/tests/test_verdict_base.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_verify_changed.py"
+        "via": "import from scripts/tests/test_verify_changed_reconcile.py"
       }
     },
     "verdict_lake": {
@@ -4829,7 +4831,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 686,
+      "lines": 689,
       "callers": {
         "make": [
           "verify-changed"
@@ -4847,6 +4849,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
