@@ -210,8 +210,9 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         when=(
             "in CI on every pull request and push (verify.yml's `Landing floor` step: PR base "
-            "on a PR; bounded before sha or a recent landed receipt on a push), and locally "
-            "before pushing with bare `make land-check` or BASE=<sha> (claim/upstream merge-base)"
+            "on a PR; bounded before sha or a recent landed receipt on a push), and as the "
+            "CI/lander floor; locally before pushing use `make prepush [BASE=<sha>]` (the same "
+            "floor with read-only pins; claim/upstream merge-base)"
         ),
         sha="9b6d5adb5",
         prevents=(
