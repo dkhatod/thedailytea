@@ -124,9 +124,10 @@ no network.
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
   page plans hold layout. `source_snapshot` records per alias the stable
-  `source_id`, reader `name`, publisher `stated_name` when stated, freshness,
-  state/reason and owed counts; the [decision ledger](decision-ledger.md) reads
-  that frozen snapshot rather than today's source rows.
+  `source_id`, frozen `plugin_id`, reader `name`, publisher `stated_name`
+  when stated, freshness, state/reason and owed counts; the [decision
+  ledger](decision-ledger.md) reads that frozen snapshot rather than today's
+  source rows.
 - `edition_items`: printed membership only: one row per printed version per
   edition (`UNIQUE(edition_id, item_version_id)`), `rundown_group`, `position`
   and structured `reasons`. Display/placement columns are dropped; placements,
@@ -207,9 +208,11 @@ no network.
   count. OPF metadata states modes, features, hazard and summary without
   claiming EPUB Accessibility 1.1 conformance. Pictures remain URL references
   with no embedded bytes. Facts are rebuilt from the pinned versions with
-  frozen source names; the source's current plugin adapter selects the facts
-  reader. Foreign editions 404; owned corrupt manifest, missing editorial
-  plan, changed inclusions or unreadable facts answer typed 503
+  frozen source names and the edition's frozen source `plugin_id`, which
+  selects the facts adapter; editions published before `plugin_id` was frozen
+  fall back to the current source plugin. Foreign editions 404; owned corrupt
+  manifest, missing editorial plan, changed inclusions or unreadable facts
+  answer typed 503
   (`edition_manifest_invalid`, `edition_artifact_unavailable`). The response
   is `application/epub+zip` with a `private, no-store` attachment and
   deterministic bytes for one edition.

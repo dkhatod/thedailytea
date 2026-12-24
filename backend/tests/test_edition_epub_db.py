@@ -119,6 +119,30 @@ async def test_owned_edition_exports_deterministic_epub_twin(
         await assert_problem(await client.get(f"/v1/editions/{target}/epub"), 404, "not_found")
 
 
+async def test_epub_keeps_frozen_plugin_facts_when_current_source_plugin_changes(
+    session: AsyncSession, client: httpx.AsyncClient
+) -> None:
+    owner = await make_user(session)
+    edition_id, _ = await publish_edition(session, user_id=owner)
+    await auth(client, session, owner)
+    before = await client.get(f"/v1/editions/{edition_id}/epub")
+    assert before.status_code == 200, before.text
+    await session.execute(
+        text("UPDATE sources SET plugin_id = 'youtube' WHERE user_id = :u"), {"u": owner}
+    )
+    await session.commit()
+    after = await client.get(f"/v1/editions/{edition_id}/epub")
+    assert after.status_code == 200, after.text
+    assert after.content == before.content
+    snapshot = (
+        await session.execute(
+            text("SELECT source_snapshot FROM editions WHERE id = :e AND user_id = :u"),
+            {"e": edition_id, "u": owner},
+        )
+    ).scalar_one()
+    assert snapshot["alpha"]["plugin_id"] == "rss"
+
+
 async def test_epub_refuses_missing_editorial_and_corrupt_manifest_without_foreign_leak(
     session: AsyncSession, client: httpx.AsyncClient
 ) -> None:

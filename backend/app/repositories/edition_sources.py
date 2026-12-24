@@ -25,6 +25,7 @@ class Source:
     # configuration, not the name: a section routes a source by what it is,
     # never by the letters of what it is called.
     tags: tuple[str, ...]
+    plugin_id: str | None = None
     desk: str | None = None
     # The reader's treatment of this source in this paper, or `None` (migration 0022).
     treatment: str | None = None

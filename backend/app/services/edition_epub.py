@@ -121,6 +121,10 @@ def _stored_version(
     source = frozen_sources.get(source_id, {})
     outlet = source.get("name", row.get("source_label"))
     stated = source.get("stated_name", row.get("source_stated_name"))
+    frozen_plugin = source.get("plugin_id")
+    plugin = (
+        frozen_plugin if isinstance(frozen_plugin, str) and frozen_plugin else row.get("plugin_id")
+    )
     payload = row.get("payload")
     published = row.get("published_at")
     title = row.get("title")
@@ -129,7 +133,7 @@ def _stored_version(
         item_id=str(row["item_id"]),
         version_id=str(row["item_version_id"]),
         source_id=source_id,
-        plugin_id=str(row.get("plugin_id") or ""),
+        plugin_id=str(plugin or ""),
         type=str(row["type"]),
         payload=cast("Mapping[str, object]", payload) if isinstance(payload, Mapping) else {},
         title=title if isinstance(title, str) else None,
