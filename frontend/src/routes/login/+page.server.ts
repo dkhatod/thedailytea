@@ -16,7 +16,6 @@ export const actions: Actions = {
 				values: { username }
 			});
 		}
-		// A user who has not finished onboarding goes back to it.
 		if (result.data?.onboarded === false) redirect(303, '/onboarding');
 				markDeliveryPending(event);
 				redirect(303, '/home');
