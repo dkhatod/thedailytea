@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 199,
+  "count": 201,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -547,6 +547,52 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/check_comments.py"
+      }
+    },
+    "compose_ext": {
+      "role": "gate",
+      "owner": "composition",
+      "lines": 255,
+      "callers": {
+        "make": [
+          "compose-ext"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_compose_ext.py",
+      "reached": {
+        "state": "live",
+        "via": "make compose-ext"
+      }
+    },
+    "compose_ext_core": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 686,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/compose_ext.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/compose_ext.py"
       }
     },
     "concept_families": {
@@ -1154,7 +1200,7 @@
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 552,
+      "lines": 569,
       "callers": {
         "make": [],
         "scripts": [
@@ -1214,7 +1260,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 35,
+      "lines": 44,
       "callers": {
         "make": [],
         "scripts": [
@@ -4245,8 +4291,8 @@
       }
     },
     "tip_digest": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "landing",
       "lines": 171,
       "callers": {
         "make": [],
@@ -4371,7 +4417,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 693,
+      "lines": 695,
       "callers": {
         "make": [
           "trial-report"
