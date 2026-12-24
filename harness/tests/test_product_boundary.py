@@ -225,9 +225,9 @@ def test_a_tracked_personal_skill_or_workflow_path_is_red(tmp_path: Path, path: 
 @pytest.mark.parametrize(
     "marker",
     [
-        "The brief " + "standard (every lane, every time)",
+        "The brief " + "standard (every " + "lane, every time)",
         "apply be-" + "ambitious and test-" + "driven-" + "development",
-        "see ~/" + ".agents/skills/example",
+        "see ~/" + ".agents/" + "skills/example",
         "the PIONEER-" + "STANDARD law",
     ],
 )
