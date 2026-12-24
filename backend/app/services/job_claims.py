@@ -10,6 +10,7 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.job_retry import DEFAULT_RETRY_POLICY, RetryPolicy
 from app.services.job_failures import error_json
 from app.services.job_lifecycle import JobState, state_literal, transition
 
@@ -35,6 +36,7 @@ async def claim_batch(
     limit: int = CLAIM_BATCH_LIMIT,
     per_user_limit: int = CLAIM_PER_USER_LIMIT,
     exclude_users: Collection[uuid.UUID] = (),
+    policy: RetryPolicy = DEFAULT_RETRY_POLICY,
 ) -> list[JobClaim]:
     """Claim up to `limit` due jobs fairly across users, bounding each user's in-flight set."""
     if limit < 1 or per_user_limit < 1:
@@ -42,19 +44,26 @@ async def claim_batch(
     claim = transition(JobState.PENDING, JobState.RUNNING)
     exhausted = transition(JobState.PENDING, JobState.DEAD)
     running_literal = state_literal(JobState.RUNNING)
+    deadline_cutoff = now - policy.deadline
     await session.execute(text("SELECT pg_advisory_xact_lock(hashtext('dailytea.jobs.claim'))"))
     await session.execute(
         text(
             "UPDATE jobs SET state = :dead, locked_by = NULL, locked_at = NULL,"  # noqa: S608
-            " error = CAST(:error AS jsonb) WHERE id IN ("
+            " error = CASE WHEN attempts >= max_attempts"
+            " THEN COALESCE(error, CAST(:exhausted_error AS jsonb))"
+            " ELSE CAST(:deadline_error AS jsonb) END"
+            " WHERE id IN ("
             " SELECT id FROM jobs WHERE state = "
             + exhausted.source_literal
-            + " AND user_id IS NOT NULL AND attempts >= max_attempts"
+            + " AND user_id IS NOT NULL"
+            " AND (attempts >= max_attempts OR created_at <= :deadline_cutoff)"
             " ORDER BY id LIMIT :batch FOR UPDATE SKIP LOCKED)"
         ),
         {
             "dead": exhausted.destination.value,
-            "error": error_json("attempts_exhausted"),
+            "exhausted_error": error_json("attempts_exhausted"),
+            "deadline_error": error_json("deadline_exceeded"),
+            "deadline_cutoff": deadline_cutoff,
             "batch": EXHAUSTED_REPAIR_BATCH,
         },
     )
@@ -72,6 +81,7 @@ async def claim_batch(
                 WHERE j.state = {claim.source_literal}
                   AND j.run_at <= :now
                   AND j.attempts < j.max_attempts
+                  AND j.created_at > :deadline_cutoff
                   AND j.user_id IS NOT NULL
                   AND NOT (j.user_id = ANY(CAST(:exclude_users AS uuid[])))
                   AND NOT EXISTS (SELECT 1 FROM busy b WHERE b.user_id = j.user_id)
@@ -100,6 +110,7 @@ async def claim_batch(
         {
             "w": worker,
             "now": now,
+            "deadline_cutoff": deadline_cutoff,
             "running": claim.destination.value,
             "per_user_limit": per_user_limit,
             "limit": limit,

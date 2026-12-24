@@ -159,6 +159,7 @@ SPECS = (
         "a job for this request is still in flight",
     ),
     ErrorSpec("job_not_cancellable", _C.CONFLICT, 409, False, "jobs", "job cannot be cancelled"),
+    ErrorSpec("queue_saturated", _C.DEPENDENCY, 503, True, "jobs", "job queue is saturated"),
     ErrorSpec("invalid_note", _C.VALIDATION, 422, False, "notes", "note is not valid"),
     ErrorSpec("title_taken", _C.CONFLICT, 409, False, "notes", "title is already taken"),
     ErrorSpec(

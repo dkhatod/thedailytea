@@ -15,6 +15,7 @@ from app.core.job_errors import (
     JobInFlightError,
 )
 from app.repositories.job_requests import JobRequestRecord, JobRequestRepository
+from app.services.job_admission import admit_job
 from app.services.job_enqueue import COMPOSE, enqueue_compose_row
 from app.services.job_lifecycle import JobState, active_states
 from app.services.job_status import read_job_status
@@ -57,6 +58,7 @@ async def submit_compose(
 ) -> ComposeOutcome:
     """Enqueue or coalesce a compose; with a key, replay the stored safe response."""
     if idempotency_key is None:
+        await admit_job(session, user_id=user_id)
         job_id, created = await enqueue_compose_row(
             session, user_id=user_id, profile_id=profile_id, slot="manual", now=now
         )
@@ -72,6 +74,7 @@ async def submit_compose(
         return await _replay(session, user_id=user_id, record=record, digest=digest)
     if record is not None:
         await requests.delete(verb=COMPOSE, resource_id=profile_id, idempotency_key=idempotency_key)
+    await admit_job(session, user_id=user_id)
     job_id, created = await enqueue_compose_row(
         session, user_id=user_id, profile_id=profile_id, slot="manual", now=now
     )
