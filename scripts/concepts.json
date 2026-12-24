@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1317,
+  "shared": 1315,
   "inline": 1728,
-  "total": 3045
+  "total": 3043
  },
  "concepts": [
   {
@@ -2055,7 +2055,7 @@
    "area": "backend/curated",
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
-   "lines": 180
+   "lines": 187
   },
   {
    "name": "FormPredicate",
@@ -2855,7 +2855,7 @@
    "area": "backend/curated",
    "purpose": "One block of a source's body, in the source's order.",
    "consumers": 6,
-   "lines": 88
+   "lines": 102
   },
   {
    "name": "EditError",
@@ -5608,16 +5608,6 @@
    "lines": 33
   },
   {
-   "name": "without_edge_dividers",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "without_edge_dividers",
-   "area": "backend/curated",
-   "purpose": "One author break per run, and none where a body starts or ends.",
-   "consumers": 3,
-   "lines": 30
-  },
-  {
    "name": "without_furniture",
    "kind": "function",
    "path": "backend/app/curated/facts/body.py",
@@ -6575,7 +6565,7 @@
    "area": "backend/curated",
    "purpose": "The facts of one stored item version, or `FactsError` if they cannot be stated.",
    "consumers": 2,
-   "lines": 178
+   "lines": 182
   },
   {
    "name": "build_real_bundles",
@@ -8236,16 +8226,6 @@
    "purpose": "The rule between two sections on one page (§7.2).",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "rundown_line",
-   "kind": "function",
-   "path": "backend/app/curated/facts/body_chrome.py",
-   "symbol": "rundown_line",
-   "area": "backend/curated",
-   "purpose": "Whether a line is one row of a week's rundown: a weekday, an arrow, an item.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "safe_crop",
