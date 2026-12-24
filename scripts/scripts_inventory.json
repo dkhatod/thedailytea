@@ -140,7 +140,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 409,
+      "lines": 401,
       "callers": {
         "make": [
           "verify-docs",
@@ -578,7 +578,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 669,
+      "lines": 678,
       "callers": {
         "make": [],
         "scripts": [
@@ -600,7 +600,7 @@
     "compose_ext_names": {
       "role": "library",
       "owner": "composition",
-      "lines": 68,
+      "lines": 39,
       "callers": {
         "make": [],
         "scripts": [
@@ -1038,7 +1038,7 @@
     "evidence": {
       "role": "view",
       "owner": "harness",
-      "lines": 113,
+      "lines": 110,
       "callers": {
         "make": [
           "evidence"
@@ -3585,7 +3585,9 @@
           "harness/scorecard/worktree.py",
           "scripts/report.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_report_studies.py"
+        ],
         "docs": [],
         "ci": []
       },
@@ -3647,7 +3649,7 @@
     "run_drills": {
       "role": "gate",
       "owner": "product",
-      "lines": 871,
+      "lines": 869,
       "callers": {
         "make": [
           "drills"
@@ -4582,7 +4584,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 696,
+      "lines": 690,
       "callers": {
         "make": [
           "trial-report"
@@ -5138,12 +5140,13 @@
     "wave_materialize": {
       "role": "probe",
       "owner": "landing",
-      "lines": 487,
+      "lines": 519,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_wave_materialize.py"
+          "scripts/tests/test_wave_materialize.py",
+          "scripts/tests/test_wave_source_equivalence.py"
         ],
         "docs": [
           "CONTRIBUTING.md",
@@ -5157,13 +5160,13 @@
       "test": "scripts/tests/test_wave_materialize.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_wave_materialize.py"
+        "via": "import from scripts/tests/test_wave_source_equivalence.py"
       }
     },
     "wave_source": {
       "role": "library",
       "owner": "landing",
-      "lines": 393,
+      "lines": 427,
       "callers": {
         "make": [],
         "scripts": [

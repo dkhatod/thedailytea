@@ -39,3 +39,12 @@ class JobNotCancellableError(AppError):
 
     def __init__(self) -> None:
         super().__init__("job cannot be cancelled")
+
+
+class QueueSaturatedError(AppError):
+    code = "queue_saturated"
+    http_status = 503
+
+    def __init__(self, *, retry_after: int = 5) -> None:
+        super().__init__("job queue is saturated")
+        self.retry_after = retry_after

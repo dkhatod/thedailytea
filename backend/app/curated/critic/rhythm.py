@@ -59,14 +59,13 @@ first").
    consecutive two-cell bands swap the stilled side; `rhythm.counterpoint` names a spread
    whose facing pages both carry a picture set. The failing reading was measured and
    rejected on the corpus — it collapsed fullstory 13 -> 11 pages and live 16 -> 12 — so
-   `score` charges each share as its last keys and the pass share stays the composer's floor
-   (`harness-local/agent-workflow/evidence/r10-lane4/handoff.md`).
+   `score` charges each share as its last keys and the pass share stays the composer's floor.
 **The spread's entry** is stated per spread, not failed: `Spread.entry` names the piece the
 eye enters by (the largest still, else the largest block) and `Spread.contested` says whether a
 rival claims it — a lesser piece set larger than the entry's title, or a second still at
 ``COMPETITOR`` of the entry's frame. The entries are the ranking the arrangement search uses
 (`critic.rhythm.score`'s second and third numbers), because no template makes every day clean
-yet: see the measured rejections in `harness-local/agent-workflow/evidence/dk0416/handoff.md`.
+yet.
 
 **A cast of equals** is the other way a spread loses its first step, and the one title and still
 cannot see: a page whose pieces all stand at one size, with no block at ``DOMINANCE`` times the
@@ -76,8 +75,7 @@ grid: "the eye hops among several small, uneven blocks"). The judge **states** t
 c6006dd9): a page with ``MIN_EQUALS`` or more equal-weight unranked pieces never prints. The
 floor is enforced where a page is chosen: `flow.settle.arrange`'s crowned pass refuses it
 and keeps the best trial that clears the named page — and the reading stays a reading, because
-folding it into the pass share let the greedy search trade passing spreads for it (measured:
-`harness-local/agent-workflow/evidence/dk0419/handoff.md`).
+folding it into the pass share let the greedy search trade passing spreads for it.
 
 **The grid** is the owner's other demand (plan §8.0, same night): a quarter-page cell
 must look like a quarter. Blocks laid side by side in one row share one top, one bottom and
@@ -173,12 +171,6 @@ HIERARCHY_CODES = (
     "rhythm.entry",
 )
 
-#: The codes the judge **states** about a spread and never fails. `rhythm.equal_cast` is the owner's
-#: crowd floor (19 November, capture c6006dd9): a page with `MIN_EQUALS` equal-weight unranked
-#: pieces never prints. It is stated here rather than failed because the rank's first key is one
-#: number for every failure the composition can have, and a floor folded into it is a cost the
-#: greedy search pays with passing spreads (measured: dk0419). The floor is enforced where the page
-#: is chosen: `flow.settle.arrange`'s crowned pass refuses the incumbent that carries it.
 STATED_CODES = ("rhythm.equal_cast",)
 
 #: The code that names the crowd floor, for the callers that read it apart from the other rows.
@@ -641,7 +633,7 @@ def score(plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()) -> 
     cannot separate. The floors are not left to this number: `flow.settle.arrange` refuses a paper
     still prints the cast (c6006dd9) and ranks the geometry last, so a hole, a zig-zag or a
     still-heavy pair costs a tie and never a passing spread (the failing reading was measured
-    and rejected: it collapsed the corpus, `evidence/r10-lane4/handoff.md`).
+    and rejected: it collapsed the corpus).
     """
     from . import checks, cover_reading, form_reading, sequence
 

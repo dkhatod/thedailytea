@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1313,
-  "inline": 1721,
-  "total": 3034
+  "shared": 1317,
+  "inline": 1729,
+  "total": 3046
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 50,
+   "consumers": 52,
    "lines": 177
   },
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 47,
+   "consumers": 50,
    "lines": 31
   },
   {
@@ -55,7 +55,7 @@
    "area": "backend",
    "purpose": "One worker pass: reap stale jobs, schedule due papers, then serve each due user at most once in fair bounded concurrent batches, each job on its own session.",
    "consumers": 15,
-   "lines": 99
+   "lines": 110
   },
   {
    "name": "PerformanceRecorder",
@@ -64,7 +64,7 @@
    "symbol": "PerformanceRecorder",
    "area": "backend",
    "purpose": "A best-effort recorder; errors and overload never escape to the caller.",
-   "consumers": 13,
+   "consumers": 14,
    "lines": 288
   },
   {
@@ -98,16 +98,6 @@
    "lines": 4
   },
   {
-   "name": "_run_ingest",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "_run_ingest",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 69
-  },
-  {
    "name": "TargetRefused",
    "kind": "class",
    "path": "backend/app/db_targets.py",
@@ -136,6 +126,26 @@
    "purpose": "A boot-time configuration refusal that never echoes a secret value.",
    "consumers": 3,
    "lines": 6
+  },
+  {
+   "name": "JobTelemetry",
+   "kind": "class",
+   "path": "backend/app/worker_telemetry.py",
+   "symbol": "JobTelemetry",
+   "area": "backend",
+   "purpose": "Best-effort spans for one job; errors are logged, never raised.",
+   "consumers": 3,
+   "lines": 27
+  },
+  {
+   "name": "_Job",
+   "kind": "class",
+   "path": "backend/app/worker_jobs.py",
+   "symbol": "_Job",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 10
   },
   {
    "name": "_JsonFormatter",
@@ -238,16 +248,6 @@
    "lines": 32
   },
   {
-   "name": "JobTelemetry",
-   "kind": "class",
-   "path": "backend/app/worker_telemetry.py",
-   "symbol": "JobTelemetry",
-   "area": "backend",
-   "purpose": "Best-effort spans for one job; errors are logged, never raised.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
    "name": "ResetRefused",
    "kind": "class",
    "path": "backend/app/db_targets.py",
@@ -266,16 +266,6 @@
    "purpose": "§10 signup modes, the first-start default for `instance_settings`.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "_Job",
-   "kind": "class",
-   "path": "backend/app/worker_jobs.py",
-   "symbol": "_Job",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 10
   },
   {
    "name": "_dating",
@@ -594,7 +584,7 @@
    "symbol": "ProviderApp",
    "area": "backend/core",
    "purpose": "The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to.",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 11
   },
   {
@@ -628,13 +618,23 @@
    "lines": 23
   },
   {
+   "name": "hash_password",
+   "kind": "function",
+   "path": "backend/app/core/auth/passwords.py",
+   "symbol": "hash_password",
+   "area": "backend/core",
+   "purpose": "Return an Argon2id hash string, parameters included.",
+   "consumers": 8,
+   "lines": 3
+  },
+  {
    "name": "compute_next_compose_at",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
    "symbol": "compute_next_compose_at",
    "area": "backend/core",
    "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
-   "consumers": 8,
+   "consumers": 7,
    "lines": 13
   },
   {
@@ -646,16 +646,6 @@
    "purpose": "The stored secrets; `{}` when none are stored.",
    "consumers": 7,
    "lines": 11
-  },
-  {
-   "name": "hash_password",
-   "kind": "function",
-   "path": "backend/app/core/auth/passwords.py",
-   "symbol": "hash_password",
-   "area": "backend/core",
-   "purpose": "Return an Argon2id hash string, parameters included.",
-   "consumers": 7,
-   "lines": 3
   },
   {
    "name": "decode_rgb",
@@ -788,6 +778,16 @@
    "lines": 31
   },
   {
+   "name": "RetryPolicy",
+   "kind": "class",
+   "path": "backend/app/core/job_retry.py",
+   "symbol": "RetryPolicy",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 26
+  },
+  {
    "name": "SessionExpiredError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -818,14 +818,14 @@
    "lines": 8
   },
   {
-   "name": "default_schedule",
+   "name": "job_error",
    "kind": "function",
-   "path": "backend/app/core/papers.py",
-   "symbol": "default_schedule",
+   "path": "backend/app/core/job_error_contract.py",
+   "symbol": "job_error",
    "area": "backend/core",
-   "purpose": "The default paper's schedule, in the owner's IANA timezone.",
+   "purpose": "",
    "consumers": 4,
-   "lines": 7
+   "lines": 19
   },
   {
    "name": "next_slot",
@@ -1078,6 +1078,16 @@
    "lines": 19
   },
   {
+   "name": "default_schedule",
+   "kind": "function",
+   "path": "backend/app/core/papers.py",
+   "symbol": "default_schedule",
+   "area": "backend/core",
+   "purpose": "The default paper's schedule, in the owner's IANA timezone.",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
    "name": "ensure_provider",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1088,14 +1098,14 @@
    "lines": 5
   },
   {
-   "name": "job_error",
+   "name": "error_payload",
    "kind": "function",
    "path": "backend/app/core/job_error_contract.py",
-   "symbol": "job_error",
+   "symbol": "error_payload",
    "area": "backend/core",
    "purpose": "",
    "consumers": 3,
-   "lines": 14
+   "lines": 7
   },
   {
    "name": "parse_schedule",
@@ -1256,6 +1266,26 @@
    "purpose": "What one picture states about itself, all measured from its own pixels.",
    "consumers": 2,
    "lines": 33
+  },
+  {
+   "name": "RateLimitedError",
+   "kind": "class",
+   "path": "backend/app/core/auth/errors.py",
+   "symbol": "RateLimitedError",
+   "area": "backend/core",
+   "purpose": "Too many attempts from one client in the current window.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
+   "name": "RetryAction",
+   "kind": "class",
+   "path": "backend/app/core/job_retry.py",
+   "symbol": "RetryAction",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "Schedule",
@@ -1516,6 +1546,16 @@
    "purpose": "Top-level properties marked `\"readOnly\": true`.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "retry_decision",
+   "kind": "function",
+   "path": "backend/app/core/job_retry.py",
+   "symbol": "retry_decision",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 24
   },
   {
    "name": "safe_return_to",
@@ -6105,7 +6145,7 @@
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
    "consumers": 2,
-   "lines": 460
+   "lines": 458
   },
   {
    "name": "_Taken",
@@ -8654,7 +8694,7 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 35
   },
   {
@@ -8884,7 +8924,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 7
   },
   {
@@ -9088,16 +9128,6 @@
    "lines": 14
   },
   {
-   "name": "SourceRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/sources.py",
-   "symbol": "SourceRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 15,
-   "lines": 467
-  },
-  {
    "name": "EditionPagePlanRepo",
    "kind": "class",
    "path": "backend/app/repositories/page_plans.py",
@@ -9106,6 +9136,16 @@
    "purpose": "The page plans of one reader's curated editions.",
    "consumers": 14,
    "lines": 32
+  },
+  {
+   "name": "SourceRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/sources.py",
+   "symbol": "SourceRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 14,
+   "lines": 456
   },
   {
    "name": "rowcount",
@@ -9315,7 +9355,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 3,
-   "lines": 69
+   "lines": 60
   },
   {
    "name": "Account",
@@ -9688,6 +9728,16 @@
    "lines": 9
   },
   {
+   "name": "resolve_now",
+   "kind": "function",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
+   "area": "backend/services",
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
+   "consumers": 9,
+   "lines": 3
+  },
+  {
    "name": "jcs_bytes",
    "kind": "function",
    "path": "backend/app/services/jcs.py",
@@ -9698,16 +9748,6 @@
    "lines": 5
   },
   {
-   "name": "resolve_now",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "resolve_now",
-   "area": "backend/services",
-   "purpose": "The caller's captured instant, or the system clock when none was passed.",
-   "consumers": 8,
-   "lines": 3
-  },
-  {
    "name": "build_artifact_manifest",
    "kind": "function",
    "path": "backend/app/services/artifact_manifest.py",
@@ -9716,6 +9756,16 @@
    "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
    "consumers": 7,
    "lines": 92
+  },
+  {
+   "name": "claim_batch",
+   "kind": "function",
+   "path": "backend/app/services/job_claims.py",
+   "symbol": "claim_batch",
+   "area": "backend/services",
+   "purpose": "Claim up to `limit` due jobs fairly across users, bounding each user's in-flight set.",
+   "consumers": 7,
+   "lines": 99
   },
   {
    "name": "erase_owned_rows",
@@ -9756,16 +9806,6 @@
    "purpose": "The manifest fails its v1 shape or digest contract.",
    "consumers": 6,
    "lines": 19
-  },
-  {
-   "name": "finish_job",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "finish_job",
-   "area": "backend/services",
-   "purpose": "Finish only the specific, still-running claim.",
-   "consumers": 6,
-   "lines": 34
   },
   {
    "name": "record_quality",
@@ -9838,16 +9878,6 @@
    "lines": 21
   },
   {
-   "name": "claim_batch",
-   "kind": "function",
-   "path": "backend/app/services/job_claims.py",
-   "symbol": "claim_batch",
-   "area": "backend/services",
-   "purpose": "Claim up to `limit` due jobs fairly across users, bounding each user's in-flight set.",
-   "consumers": 5,
-   "lines": 89
-  },
-  {
    "name": "json_digest",
    "kind": "function",
    "path": "backend/app/services/artifact_contract.py",
@@ -9866,16 +9896,6 @@
    "purpose": "The sidecar's record, or `None` when it is missing or malformed: fail closed, never guess.",
    "consumers": 5,
    "lines": 30
-  },
-  {
-   "name": "reap_stale_running",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "reap_stale_running",
-   "area": "backend/services",
-   "purpose": "Re-queue (or kill) jobs whose worker died.",
-   "consumers": 5,
-   "lines": 25
   },
   {
    "name": "transition",
@@ -10728,6 +10748,16 @@
    "lines": 13
   },
   {
+   "name": "enqueue_compose",
+   "kind": "function",
+   "path": "backend/app/services/job_enqueue.py",
+   "symbol": "enqueue_compose",
+   "area": "backend/services",
+   "purpose": "Enqueue a manual compose job, or return the active one for this key.",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
    "name": "etag_for",
    "kind": "function",
    "path": "backend/app/services/reader_plan.py",
@@ -10836,6 +10866,16 @@
    "purpose": "One placement-less row per printed item, so reads and the article reader work.",
    "consumers": 2,
    "lines": 37
+  },
+  {
+   "name": "job_queue_health",
+   "kind": "function",
+   "path": "backend/app/services/worker_health.py",
+   "symbol": "job_queue_health",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 57
   },
   {
    "name": "json_bytes",

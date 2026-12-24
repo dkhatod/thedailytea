@@ -495,8 +495,7 @@ def test_an_item_that_cannot_fit_under_its_own_head_starts_the_next_page() -> No
     page would leave the same room again, so the stream runs on without it — the same mechanism
     an oversized lead head already uses. Before this, the pour fell through to "an item taller
     than the page prints anyway" and wrote the item into the room that was left, past the foot
-    (fullstory phone page 48: an article head leaving 78 px above a 228 px body picture,
-    `harness-local/agent-workflow/evidence/chrome4/`).
+    (fullstory phone page 48: an article head leaving 78 px above a 228 px body picture).
     """
     room = bottom() - frame().margin_top_px
     head = (

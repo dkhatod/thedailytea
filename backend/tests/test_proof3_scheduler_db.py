@@ -320,6 +320,7 @@ async def test_crash_after_commit_before_finish_replays_the_prior_edition(
         )
         await s.commit()
     await work_tick(database.session_factory, "w-crash", slot + timedelta(minutes=30))
+    await work_tick(database.session_factory, "w-crash", slot + timedelta(minutes=40))
     async with database.session_factory() as s:
         after = await _editions(s, paper)
         state = await s.scalar(text("SELECT state FROM jobs WHERE id = :id"), {"id": job_id})

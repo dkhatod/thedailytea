@@ -53,8 +53,8 @@ def test_the_evidence_dir_defaults_to_the_checkout_the_owner_reads(tmp_path: Pat
     """A worktree's own `harness-local/` is a private copy; the owner reads the main checkout.
 
     Composing from a worktree with the old default wrote a fresh index and fifteen megabytes of
-    sheets into `wt/harness-local/agent-workflow/scratch/engine-ab`, where nobody looks, and the
-    rule for evidence is that it lands beside the ruling. `--out` still overrides.
+    sheets into the worktree's private copy of `harness-local/evidence/engine-ab`, where nobody
+    looks, and the rule for evidence is that it lands beside the ruling. `--out` still overrides.
     """
     main = _repo(tmp_path)
     linked = tmp_path / "wt"
@@ -62,6 +62,7 @@ def test_the_evidence_dir_defaults_to_the_checkout_the_owner_reads(tmp_path: Pat
     found = engine_ab.shared_root(linked)
     assert found.resolve() == main.resolve(), "a worktree with no evidence of its own borrows it"
     assert engine_ab.shared_root(main).resolve() == main.resolve(), "a checkout names itself"
+    assert Path("harness-local") / "evidence" / "engine-ab" == engine_ab.EVIDENCE
     assert (engine_ab.shared_root(main) / engine_ab.EVIDENCE) == main / engine_ab.EVIDENCE
     assert engine_ab.shared_root(tmp_path / "nowhere").resolve() == (tmp_path / "nowhere").resolve()
 

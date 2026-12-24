@@ -38,6 +38,7 @@ async def _insert_job(
     slot: str,
     run_at: datetime = NOW,
     updated_at: datetime | None = None,
+    created_at: datetime | None = None,
     state: str = "pending",
     attempts: int = 0,
 ) -> int:
@@ -46,7 +47,7 @@ async def _insert_job(
             "INSERT INTO jobs (kind, payload, state, run_at, attempts, max_attempts,"
             " user_id, dedupe_key, updated_at, created_at)"
             " VALUES ('compose', CAST(:payload AS jsonb), :state, :run_at, :attempts, 5,"
-            " :u, :key, :updated_at, :updated_at) RETURNING id"
+            " :u, :key, :updated_at, :created_at) RETURNING id"
         ),
         {
             "payload": json.dumps({"profile_id": str(profile_id), "trigger": "manual"}),
@@ -56,6 +57,7 @@ async def _insert_job(
             "u": user_id,
             "key": f"fair:{user_id}:{slot}",
             "updated_at": updated_at or run_at,
+            "created_at": created_at or run_at,
         },
     )
     return int(row.scalar_one())
@@ -324,7 +326,7 @@ async def test_crash_reap_replay_and_stale_completion_cannot_win(
     assert reaped == [job_id]
     assert (await _row(session, job_id))["state"] == "pending"
 
-    later = NOW + STALE_RUNNING_TIMEOUT + timedelta(seconds=2)
+    later = NOW + STALE_RUNNING_TIMEOUT + timedelta(minutes=6)
     new = await claim_batch(session, worker="w-new", now=later, limit=1, per_user_limit=1)
     await session.commit()
     assert [claim.id for claim in new] == [job_id]

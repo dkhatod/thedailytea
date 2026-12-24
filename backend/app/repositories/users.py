@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth.errors import UsernameTakenError
+from app.repositories.login_account import load_account_row
 
 _USERNAME_CONSTRAINT = "users_username_key"
 
@@ -85,16 +86,7 @@ class UserRepository:
 
     async def get_account(self, username: str) -> Account | None:
         """The account for a normalised `username`, or `None`."""
-        row = await self._session.execute(
-            text(
-                "SELECT id, username, timezone, role, password_hash,"
-                "       disabled_at IS NOT NULL AS disabled,"
-                "       onboarded_at IS NOT NULL AS onboarded"
-                " FROM users WHERE username = :username"
-            ),
-            {"username": username},
-        )
-        record = row.mappings().first()
+        record = await load_account_row(self._session, username)
         if record is None:
             return None
         return Account(

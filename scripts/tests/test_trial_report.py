@@ -36,7 +36,7 @@ sys.path.insert(0, str(SCRIPTS))
 import trial_report  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
-BRIEFS = Path(__file__).resolve().parents[2] / "harness-local" / "agent-workflow" / "briefs"
+BRIEFS = Path(__file__).resolve().parents[2] / "harness-local" / "briefs"
 
 
 def row(
@@ -329,6 +329,10 @@ def test_the_missing_harness_verbs_are_scoped_tools() -> None:
     prefixes = {prefix for _name, rows in trial_report.TOOLS for prefix in rows}
     for verb in ("tip-audit", "reds", "selftest", "search", "brief-check", "reachable"):
         assert f"make {verb}" in prefixes
+
+
+def test_briefs_default_is_the_product_neutral_local_root() -> None:
+    assert trial_report.BRIEFS == BRIEFS
 
 
 def test_the_blind_template_names_no_tool() -> None:

@@ -157,7 +157,7 @@ def page(root: Path = ROOT, run: facts.Runner | None = None, receipts: Path | No
             *facts.trust(root),
             Row(
                 "interviews",
-                "harness-local/agent-workflow/records/worklogs/interviews.jsonl",
+                "harness/scorecard/facts.py § interviews",
                 (facts.interviews(root),),
             ),
         ),

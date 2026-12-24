@@ -17,10 +17,7 @@ from pathlib import Path
 import pytest
 
 #: The study's leads, at 100 % in `harness-local/review/eye-2026-12-01/`.
-STUDY = (
-    Path(__file__).resolve().parents[2]
-    / "harness-local/agent-workflow/evidence/news-study/study/img"
-)
+STUDY = Path(__file__).resolve().parents[2] / "harness-local/evidence/news-study/study/img"
 
 #: The one stated reason. Every test that skips for the study says exactly this.
 REASON = "the owner's private eye study is absent; harness-local is not carried by a worktree"

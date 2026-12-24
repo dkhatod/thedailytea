@@ -15,9 +15,7 @@ from app.curated.probes import review
 from tests.test_curated_editor_corpus import requires_corpus
 
 ROOT = Path(__file__).resolve().parents[2]
-DUPES = (
-    ROOT / "harness-local" / "agent-workflow" / "evidence" / "r11-labels" / "anilist_dupes.jsonl"
-)
+DUPES = ROOT / "harness-local" / "evidence" / "anilist_dupes.jsonl"
 
 
 @pytest.mark.slow

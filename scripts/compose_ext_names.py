@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Sequence
 from pathlib import Path
@@ -24,38 +23,10 @@ def frontend_files(root: Path) -> list[Path]:
     return [path for path in sorted(base.rglob("*")) if path.suffix in suffixes]
 
 
-def base_vocabulary(style_dir: Path) -> frozenset[str]:
-    """Every string key or value the base style rows already state."""
-    if not style_dir.is_dir():
-        return frozenset()
-    found: set[str] = set()
-
-    def walk(value: object) -> None:
-        if isinstance(value, str):
-            found.add(value)
-        elif isinstance(value, dict):
-            for key, item in value.items():
-                found.add(key)
-                walk(item)
-        elif isinstance(value, list):
-            for item in value:
-                walk(item)
-
-    for path in sorted(style_dir.glob("*.json")):
-        try:
-            walk(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-    return frozenset(found)
-
-
-def mentioning(
-    files: Sequence[Path], names: Sequence[str], *, ignore: frozenset[str] = frozenset()
-) -> list[tuple[Path, int, str]]:
-    active = [name for name in names if name not in ignore]
-    if not active:
+def mentioning(files: Sequence[Path], names: Sequence[str]) -> list[tuple[Path, int, str]]:
+    if not names:
         return []
-    pattern = re.compile(r"['\"](?:" + "|".join(re.escape(one) for one in active) + r")['\"]")
+    pattern = re.compile(r"['\"](?:" + "|".join(re.escape(one) for one in names) + r")['\"]")
     found: list[tuple[Path, int, str]] = []
     for path in files:
         try:

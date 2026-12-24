@@ -28,22 +28,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _local(relative: str) -> Path:
-    """The harness data in this worktree, or in the checkout `TDT_HOME` names.
-
-    The second place is a checkout that keeps the grabbed assets, which a worktree does not
-    carry: the variable names it, and its default is the owner's main checkout.
-    """
+    """The local data in this worktree, or in the checkout `TDT_HOME` names."""
     here = ROOT / "harness-local" / relative
     if here.exists():
         return here
-    home = Path(os.environ.get("TDT_HOME", Path.home() / "Documents" / "cs" / "thedailytea"))
-    return home / "harness-local" / relative
+    home = os.environ.get("TDT_HOME")
+    return Path(home) / "harness-local" / relative if home else here
 
 
 ASSETS = _local("review/shots/news-art/round3/assets")
-SOURCE = _local("agent-workflow/evidence/news-art/source-round3.json")
+SOURCE = _local("evidence/news-art/source-round3.json")
 
-#: The real corpus day the headshot-refusal test reads, absent without the owner's harness-local.
 _CORPUS_DAY = _local("corpus/real/live-2026-11-16.json")
 
 requires_corpus = pytest.mark.skipif(

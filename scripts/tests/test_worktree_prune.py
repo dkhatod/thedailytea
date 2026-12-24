@@ -503,7 +503,7 @@ def test_the_freshest_reviews_dir_wins_over_a_stale_copy(tmp_path: Path) -> None
     main = tmp_path / "main"
     other = tmp_path / "other"
     for base, name, age in ((repo, "new", 0.0), (main, "old", 7200.0)):
-        folder = base / "harness-local" / "agent-workflow" / "reviews"
+        folder = base / "harness-local" / "review" / "verdicts"
         folder.mkdir(parents=True)
         verdict = folder / f"{name}.json"
         verdict.write_text("{}", encoding="utf-8")
@@ -514,4 +514,4 @@ def test_the_freshest_reviews_dir_wins_over_a_stale_copy(tmp_path: Path) -> None
         wp.Worktree(str(other), "abc", "lane/other"),
     )
     chosen = wp.resolve_reviews_dir(worktrees, repo, str(main))
-    assert chosen == repo / "harness-local" / "agent-workflow" / "reviews"
+    assert chosen == repo / "harness-local" / "review" / "verdicts"

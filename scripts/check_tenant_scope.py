@@ -90,7 +90,7 @@ MANIFEST: dict[str, str] = {
     "repositories/users.py::UserRepository.create": (
         "global identity table keyed by username, used by signup before a reader session exists"
     ),
-    "repositories/users.py::UserRepository.get_account": (
+    "repositories/login_account.py::load_account_row": (
         "global identity table keyed by username; login/password flows have no reader scope yet"
     ),
     "repositories/users.py::UserRepository.set_password_hash": (
