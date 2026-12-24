@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
+import time
+import types
 from pathlib import Path
 
 import pytest
@@ -167,3 +170,209 @@ def test_batched_run_collects_counts_junit_and_exit(
     assert (result["collected"], result["passed"], result["failed"]) == (4, 4, 0)
     report = native.parse_junit(junit)
     assert report.valid and report.tests == 4
+
+
+def test_recorded_duration_isolates_a_heavy_file_and_schedules_it_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tests_batches, "WIDE_FROM_FILES", 1)
+    files = _files(tmp_path, 6)
+    durations = dict.fromkeys(files, 5.0)
+    durations[files[3]] = 90.0
+    parts = tests_batches.batches(files, ["-n", "3"], peaks={}, durations=durations)
+    holder = next(part for part in parts if files[3] in part)
+    assert holder == [files[3]]
+    ordered = tests_batches.schedule(parts, durations)
+    assert ordered[0] == [files[3]]
+    assert sorted(name for part in ordered for name in part) == sorted(files)
+
+
+def test_plan_uses_recorded_durations_to_isolate_heavy_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _files(tmp_path, 70)
+    monkeypatch.setattr(tests_batches, "_recorded_peaks", lambda: {})
+    monkeypatch.setattr(tests_batches, "_recorded_durations", lambda: {files[10]: 120.0})
+    planned = tests_batches.plan([*files, "-q", "-n", "3"])
+    assert planned is not None
+    parts, _, _ = planned
+    holder = next(part for part in parts if files[10] in part)
+    assert holder == [files[10]]
+    assert sorted(name for part in parts for name in part) == sorted(files)
+
+
+def test_timeout_budget_derives_from_selected_work_and_worker_width(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tests_batches, "WIDE_FROM_FILES", 1)
+    monkeypatch.setattr(tests_batches, "MAX_BATCH_FILES", 24)
+    files = _files(tmp_path, 5)
+    durations = {files[0]: 90.0, files[1]: 10.0, files[2]: 10.0, files[3]: 10.0, files[4]: 10.0}
+    parts = tests_batches.batches(files, ["-n", "2"], peaks={}, durations=durations)
+    assert tests_batches.estimate_seconds(parts, durations, width=2) == 90.0
+    assert tests_batches.estimate_seconds(parts, durations, width=1) == 130.0
+    line = tests_batches.budget_line(parts, durations, width=2, timeout=600)
+    assert "2 worker(s)" in line and "90 s" in line and "600 s" in line
+
+
+def test_strip_xdist_keeps_the_pool_width_out_of_each_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _files(tmp_path, 2)
+    flags = ["-q", "-n", "3", "--dist", "loadfile", "-p", "no:randomly", "--durations=20"]
+    parts = tests_batches.batches(files, flags, peaks={}, durations=dict.fromkeys(files, 1.0))
+    calls: list[tuple[list[str], dict[str, str]]] = []
+    lock = threading.Lock()
+    active = 0
+    peak = 0
+
+    def fake_run(argv, *, env=None, to_log=None, cwd=None, timeout=None, text=True, input=None):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+            calls.append((list(argv), dict(env or {})))
+        time.sleep(0.1)
+        counts = Path(str((env or {}).get("TDTOBS_PYTEST_COUNTS", "")))
+        counts.write_text(
+            json.dumps(
+                {
+                    "collected": 1,
+                    "passed": 1,
+                    "failed": 0,
+                    "error": 0,
+                    "skipped": 0,
+                    "xfail": 0,
+                    "deselected": 0,
+                    "deselect_flags": 0,
+                }
+            ),
+            encoding="utf-8",
+        )
+        for word in argv:
+            if str(word).startswith("--junitxml="):
+                Path(str(word).split("=", 1)[1]).write_text(
+                    '<testsuite name="pytest" tests="1" failures="0" errors="0" skipped="0">'
+                    '<testcase classname="a" name="t" time="0.01"/></testsuite>',
+                    encoding="utf-8",
+                )
+        with lock:
+            active -= 1
+        return types.SimpleNamespace(code=0)
+
+    monkeypatch.setattr(tests_batches.proc, "run", fake_run)
+    monkeypatch.setattr(tests_batches, "WIDE_FROM_FILES", 1)
+    monkeypatch.setattr(tests_batches, "MAX_BATCH_FILES", 1)
+    monkeypatch.setattr(tests_batches, "HEAVY_SECONDS", 9999.0)
+    monkeypatch.setattr(tests_batches, "_recorded_peaks", lambda: {})
+    monkeypatch.setattr(tests_batches, "_recorded_durations", lambda: {})
+    counts_target = tmp_path / "counts.json"
+    junit = tmp_path / "junit.xml"
+    monkeypatch.setenv("TDTOBS_PYTEST_COUNTS", str(counts_target))
+    monkeypatch.delenv(tests_batches.BATCH_ENV, raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_TESTRUNUID", raising=False)
+    argv = [
+        *files,
+        "-q",
+        "-n",
+        "3",
+        "--dist",
+        "loadfile",
+        "-p",
+        "no:randomly",
+        f"--junitxml={junit}",
+    ]
+    code = tests_batches.run(argv, object)
+    assert code == 0
+    assert len(calls) == 2
+    assert peak == 2
+    assert tests_batches.estimate_seconds(parts, dict.fromkeys(files, 1.0), width=2) == 2.0
+    workers = set()
+    uids = set()
+    for argv_one, env in calls:
+        assert "-n" not in argv_one and "--dist" not in argv_one and "loadfile" not in argv_one
+        assert "-p" in argv_one and "no:randomly" in argv_one
+        workers.add(env.get("PYTEST_XDIST_WORKER"))
+        uids.add(env.get("PYTEST_XDIST_TESTRUNUID"))
+    assert workers <= {"gw0", "gw1"}
+    assert len(workers) == 2
+    assert len(uids) == 1 and next(iter(uids))
+    assert len({env["TDTOBS_PYTEST_COUNTS"] for _, env in calls}) == 2
+    result = json.loads(counts_target.read_text(encoding="utf-8"))
+    assert (result["collected"], result["passed"]) == (2, 2)
+    report = native.parse_junit(junit)
+    assert report.valid and report.tests == 2
+
+
+def test_batched_run_keeps_a_failing_chunk_red_and_counts_honest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _files(tmp_path, 3)
+    Path(files[1]).write_text("def test_case_1():\n    assert False\n", encoding="utf-8")
+    monkeypatch.setattr(tests_batches, "WIDE_FROM_FILES", 1)
+    monkeypatch.setattr(tests_batches, "MAX_BATCH_FILES", 1)
+    monkeypatch.setattr(tests_batches, "HEAVY_SECONDS", 9999.0)
+    monkeypatch.setattr(tests_batches, "_recorded_peaks", lambda: {})
+    monkeypatch.setattr(tests_batches, "_recorded_durations", lambda: {})
+    counts = tmp_path / "counts.json"
+    junit = tmp_path / "pytest.xml"
+    monkeypatch.setenv("TDTOBS_PYTEST_COUNTS", str(counts))
+    monkeypatch.delenv(tests_batches.BATCH_ENV, raising=False)
+    code = tests_batches.run(
+        [*files, "-q", "-n", "2", "--dist", "loadfile", "-p", "no:randomly", f"--junitxml={junit}"],
+        object,
+    )
+    assert code == 1
+    result = json.loads(counts.read_text(encoding="utf-8"))
+    assert (result["collected"], result["passed"], result["failed"]) == (3, 2, 1)
+    report = native.parse_junit(junit)
+    assert report.valid and (report.tests, report.failures) == (3, 1)
+
+
+def test_real_batched_run_recycles_processes_with_shared_uid_and_slot_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = []
+    probe_dir = tmp_path / "probe"
+    probe_dir.mkdir()
+    for index in range(4):
+        path = tmp_path / f"test_case_{index}.py"
+        path.write_text(
+            "import os\n"
+            "from pathlib import Path\n"
+            f"def test_case_{index}():\n"
+            "    info = os.environ['PROBE_DIR']\n"
+            f"    (Path(info) / '{index}.txt').write_text(\n"
+            "        '|'.join([\n"
+            "            str(os.getpid()),\n"
+            "            os.environ.get('PYTEST_XDIST_WORKER', ''),\n"
+            "            os.environ.get('PYTEST_XDIST_TESTRUNUID', ''),\n"
+            "        ])\n"
+            "    )\n",
+            encoding="utf-8",
+        )
+        files.append(str(path))
+    monkeypatch.setenv("PROBE_DIR", str(probe_dir))
+    monkeypatch.setattr(tests_batches, "WIDE_FROM_FILES", 1)
+    monkeypatch.setattr(tests_batches, "MAX_BATCH_FILES", 1)
+    monkeypatch.setattr(tests_batches, "HEAVY_SECONDS", 9999.0)
+    monkeypatch.setattr(tests_batches, "_recorded_peaks", lambda: {})
+    monkeypatch.setattr(tests_batches, "_recorded_durations", lambda: {})
+    counts = tmp_path / "counts.json"
+    monkeypatch.setenv("TDTOBS_PYTEST_COUNTS", str(counts))
+    monkeypatch.delenv(tests_batches.BATCH_ENV, raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_TESTRUNUID", raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
+    code = tests_batches.run(
+        [*files, "-q", "-n", "2", "--dist", "loadfile", "-p", "no:randomly"], object
+    )
+    assert code == 0
+    seen = [line.split("|") for line in (p.read_text() for p in sorted(probe_dir.iterdir()))]
+    pids = {row[0] for row in seen}
+    workers = {row[1] for row in seen}
+    uids = {row[2] for row in seen}
+    assert len(pids) == 4
+    assert workers <= {"gw0", "gw1"}
+    assert len(uids) == 1 and next(iter(uids))
+    result = json.loads(counts.read_text(encoding="utf-8"))
+    assert (result["collected"], result["passed"]) == (4, 4)

@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import sys
 import tempfile
+import threading
+import uuid
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -30,11 +33,15 @@ for _path in (str(REPO), str(REPO / "scripts")):
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BATCH_ENV = "TDTOBS_PYTEST_BATCH"
-MAX_BATCH_FILES = 72
+MAX_BATCH_FILES = 24
 WIDE_FROM_FILES = 64
 UNKNOWN_PEAK_MB = 300
 TARGET_PEAK_MB = 3000
 BASELINE_MB = 230
+HEAVY_SECONDS = 60.0
+HEAVY_PEAK_MB = 1500
+UNKNOWN_SECONDS = 20.0
+TARGET_CHUNK_SECONDS = 30.0
 
 VALUE_FLAGS = frozenset(
     {
@@ -119,32 +126,103 @@ def split_argv(argv: Sequence[str]) -> tuple[list[str], list[str], str | None]:
     return files, flags, junit
 
 
+def _profile_width() -> int | None:
+    try:
+        from harness.core.capacity_profile import load_profile
+
+        return load_profile().width
+    except Exception:
+        return None
+
+
 def worker_width(flags: Sequence[str]) -> int:
-    """The xdist width named by the flags, or 1 when unknown or automatic."""
+    """The bounded pool width named by the flags, or 1 when unknown or serial."""
+    raw: str | None = None
     for index, word in enumerate(flags):
-        value: str | None = None
         if word in ("-n", "--numprocesses") and index + 1 < len(flags):
-            value = flags[index + 1]
+            raw = str(flags[index + 1])
         elif word.startswith("--numprocesses="):
-            value = word.split("=", 1)[1]
+            raw = word.split("=", 1)[1]
         elif word.startswith("-n") and len(word) > 2:
-            value = word[2:]
-        if value is not None:
-            try:
-                return max(1, int(value))
-            except ValueError:
-                return 1
-    return 1
+            raw = word[2:]
+    if raw is None:
+        return 1
+    if raw in {"auto", "logical"}:
+        return _profile_width() or 1
+    try:
+        width = max(1, int(raw))
+    except ValueError:
+        return 1
+    limit = _profile_width()
+    return min(width, limit) if limit else width
+
+
+def _has_xdist(flags: Sequence[str]) -> bool:
+    return any(
+        word in ("-n", "--numprocesses")
+        or word.startswith("--numprocesses=")
+        or (word.startswith("-n") and len(word) > 2)
+        for word in flags
+    )
+
+
+def strip_xdist(flags: Sequence[str]) -> list[str]:
+    out: list[str] = []
+    index = 0
+    while index < len(flags):
+        word = str(flags[index])
+        if word in ("-n", "--numprocesses", "--dist", "--tx", "--max-worker-restart"):
+            index += 2
+            continue
+        if word.startswith(("--numprocesses=", "--dist=", "--tx=", "--max-worker-restart=")) or (
+            word.startswith("-n") and len(word) > 2
+        ):
+            index += 1
+            continue
+        out.append(word)
+        index += 1
+    return out
+
+
+def _shared_path(name: str) -> Path | None:
+    try:
+        from tools.test_visibility.home import shared_checkout
+
+        candidate = shared_checkout() / ".cache" / "tdt-visibility" / name
+    except Exception:
+        return None
+    return candidate if candidate.is_file() else None
 
 
 def _recorded_peaks() -> dict[str, int]:
     try:
         import cost  # pyrefly: ignore[missing-import] - a sibling script
 
-        history = cost.memory_history(cost.MEMORY)
+        path = Path(cost.MEMORY)
+        if not path.is_file():
+            shared = _shared_path("memory.jsonl")
+            if shared is not None:
+                path = shared
+        history = cost.memory_history(path)
     except Exception:
         return {}
     return {name: row.peak_mb for name, row in history.items() if row.peak_mb > 0}
+
+
+def _recorded_durations() -> dict[str, float]:
+    try:
+        import cost  # pyrefly: ignore[missing-import] - a sibling script
+
+        lake = Path(cost.LAKE)
+        if not lake.is_file():
+            shared = _shared_path("visibility.duckdb")
+            if shared is None:
+                return {}
+            lake = shared
+        history, _ = cost.lake_history(lake)
+    except Exception:
+        return {}
+    return {name: row.ms for name, row in history.items() if row.ms > 0}
 
 
 def _estimate(peaks: dict[str, int], files: Sequence[str], width: int) -> int:
@@ -161,26 +239,84 @@ def batches(
     files: Sequence[str],
     flags: Sequence[str],
     peaks: dict[str, int] | None = None,
+    durations: dict[str, float] | None = None,
 ) -> list[list[str]]:
-    """Partition wide explicit files into stable batches bounded by count and peak estimate."""
+    """Partition wide explicit files into chunks bounded by peak, duration, count and work."""
     if len(files) <= WIDE_FROM_FILES:
         return [list(files)]
-    width = worker_width(flags)
     known = _recorded_peaks() if peaks is None else peaks
+    times = _recorded_durations() if durations is None else durations
     out: list[list[str]] = []
     current: list[str] = []
-    for name in files:
-        candidate = [*current, name]
-        if current and (
-            len(candidate) > MAX_BATCH_FILES or _estimate(known, candidate, width) > TARGET_PEAK_MB
-        ):
+    current_seconds = 0.0
+
+    def flush() -> None:
+        nonlocal current, current_seconds
+        if current:
             out.append(current)
+            current = []
+            current_seconds = 0.0
+
+    for name in files:
+        peak = known.get(name, 0)
+        seconds = float(times.get(name, 0.0))
+        if peak >= HEAVY_PEAK_MB or seconds >= HEAVY_SECONDS:
+            flush()
+            out.append([name])
+            continue
+        candidate = [*current, name]
+        candidate_seconds = current_seconds + seconds
+        if current and (
+            len(candidate) > MAX_BATCH_FILES
+            or _estimate(known, candidate, 1) > TARGET_PEAK_MB
+            or (seconds > 0 and candidate_seconds > TARGET_CHUNK_SECONDS)
+        ):
+            flush()
             current = [name]
+            current_seconds = seconds
         else:
             current = candidate
-    if current:
-        out.append(current)
+            current_seconds = candidate_seconds
+    flush()
     return out
+
+
+def _part_seconds(part: Sequence[str], durations: dict[str, float]) -> float:
+    return sum(float(durations.get(name, UNKNOWN_SECONDS)) for name in part)
+
+
+def schedule(parts: Sequence[Sequence[str]], durations: dict[str, float]) -> list[list[str]]:
+    """Order chunks longest-first so a bounded work queue keeps every worker busy."""
+    return sorted(
+        (list(part) for part in parts),
+        key=lambda part: _part_seconds(part, durations),
+        reverse=True,
+    )
+
+
+def estimate_seconds(
+    parts: Sequence[Sequence[str]], durations: dict[str, float], *, width: int
+) -> float:
+    """Estimated wall seconds: longest-first queue across the bounded pool."""
+    slots = [0.0] * max(1, int(width))
+    for part in schedule(parts, durations):
+        slot = min(range(len(slots)), key=lambda index: slots[index])
+        slots[slot] += _part_seconds(part, durations)
+    return round(max(slots) if slots else 0.0, 3)
+
+
+def budget_line(
+    parts: Sequence[Sequence[str]],
+    durations: dict[str, float],
+    *,
+    width: int,
+    timeout: int | None,
+) -> str:
+    estimate = estimate_seconds(parts, durations, width=width)
+    horizon = f"{timeout} s" if timeout is not None else "unnamed timeout"
+    return (
+        f"budget: {len(parts)} chunk(s) on {width} worker(s), estimated {estimate:g} s of {horizon}"
+    )
 
 
 def plan(argv: Sequence[str]) -> tuple[list[list[str]], list[str], str | None] | None:
@@ -266,30 +402,70 @@ def _direct(argv: Sequence[str], counts_cls: Callable[[], Any]) -> int:
 def _run_batches(parts: Sequence[Sequence[str]], flags: Sequence[str], junit: str | None) -> int:
     runner = Path(__file__).with_name("pytest_counts.py")
     counts_target = os.environ.get("TDTOBS_PYTEST_COUNTS")
-    codes: list[int] = []
-    count_files: list[Path] = []
-    junit_files: list[Path] = []
+    width = worker_width(flags)
+    child_flags = strip_xdist(flags)
+    durations = _recorded_durations()
+    ordered = schedule(parts, durations)
+    timeout_raw = (
+        os.environ.get("TDTOBS_BATCH_TIMEOUT") or os.environ.get("TDTOBS_TESTS_TIMEOUT") or ""
+    ).strip()
+    timeout = int(timeout_raw) if timeout_raw.isdigit() else None
+    sys.stderr.write(budget_line(ordered, durations, width=width, timeout=timeout) + "\n")
+    sys.stderr.flush()
+    uid = os.environ.get("PYTEST_XDIST_TESTRUNUID") or uuid.uuid4().hex
+    xdist = _has_xdist(flags)
     with tempfile.TemporaryDirectory(prefix="tdt-batches-") as tmp:
         work = Path(tmp)
-        for index, part in enumerate(parts):
-            env = dict(os.environ, **{BATCH_ENV: "1"})
-            child = [sys.executable, str(runner), *part, *flags]
-            if counts_target:
-                count_file = work / f"counts-{index}.json"
-                env["TDTOBS_PYTEST_COUNTS"] = str(count_file)
-                count_files.append(count_file)
-            if junit:
-                report = work / f"junit-{index}.xml"
-                child.append(f"--junitxml={report}")
-                junit_files.append(report)
-            log = work / f"log-{index}.txt"
-            ran = proc.run(child, env=env, to_log=log)
-            codes.append(ran.code)
+        count_files = [work / f"counts-{index}.json" for index in range(len(ordered))]
+        junit_files = [work / f"junit-{index}.xml" for index in range(len(ordered))]
+        logs = [work / f"log-{index}.txt" for index in range(len(ordered))]
+        codes = [1] * len(ordered)
+        tasks: queue.Queue[tuple[int, list[str]]] = queue.Queue()
+        for index, part in enumerate(ordered):
+            tasks.put((index, part))
+
+        def run_slot(slot: int) -> None:
+            while True:
+                try:
+                    index, part = tasks.get_nowait()
+                except queue.Empty:
+                    return
+                try:
+                    env = dict(
+                        os.environ,
+                        **{BATCH_ENV: "1", "PYTEST_XDIST_TESTRUNUID": uid},
+                    )
+                    if xdist:
+                        env["PYTEST_XDIST_WORKER"] = f"gw{slot}"
+                    if counts_target:
+                        env["TDTOBS_PYTEST_COUNTS"] = str(count_files[index])
+                    else:
+                        env.pop("TDTOBS_PYTEST_COUNTS", None)
+                    child = [sys.executable, str(runner), *part, *child_flags]
+                    if junit:
+                        child.append(f"--junitxml={junit_files[index]}")
+                    ran = proc.run(child, env=env, to_log=logs[index])
+                    codes[index] = ran.code
+                except Exception as exc:
+                    codes[index] = 2
+                    sys.stderr.write(f"batches: child {index} could not run: {exc}\n")
+                finally:
+                    tasks.task_done()
+
+        threads = [
+            threading.Thread(target=run_slot, args=(slot,), daemon=True)
+            for slot in range(min(width, len(ordered)))
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        for log in logs:
             if log.is_file():
                 with log.open(encoding="utf-8", errors="replace") as stream:
                     for chunk in iter(lambda: stream.read(65536), ""):
                         sys.stderr.write(chunk)
-                sys.stderr.flush()
+        sys.stderr.flush()
         if counts_target:
             merge_counts(count_files, Path(counts_target), codes)
         if junit:
