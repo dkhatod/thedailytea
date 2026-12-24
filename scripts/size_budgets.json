@@ -458,7 +458,7 @@
   "backend/app/repositories/weather_prefs.py": 47,
   "backend/app/schemas/__init__.py": 0,
   "backend/app/schemas/appearance_prefs.py": 23,
-  "backend/app/schemas/editions.py": 148,
+  "backend/app/schemas/editions.py": 146,
   "backend/app/schemas/highlights.py": 95,
   "backend/app/schemas/item_search.py": 49,
   "backend/app/schemas/item_versions.py": 21,

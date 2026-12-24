@@ -9515,7 +9515,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 31
+   "lines": 29
   },
   {
    "name": "EditionListResponse",
