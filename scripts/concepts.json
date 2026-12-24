@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1292,
-  "inline": 1690,
+  "shared": 1293,
+  "inline": 1689,
   "total": 2982
  },
  "concepts": [
@@ -366,6 +366,16 @@
    "purpose": "The loop factory psycopg's async mode needs: a selector loop on Windows.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "if_none_match_matches",
+   "kind": "function",
+   "path": "backend/app/http_caching.py",
+   "symbol": "if_none_match_matches",
+   "area": "backend",
+   "purpose": "Weak comparison over a comma list or `*` (RFC 9110 §13.1.2).",
+   "consumers": 2,
+   "lines": 17
   },
   {
    "name": "maintenance_lock",

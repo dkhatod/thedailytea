@@ -21,7 +21,7 @@
   "backend/app/api/v1/onboarding_shapes.py": 40,
   "backend/app/api/v1/paper_desks.py": 117,
   "backend/app/api/v1/paper_library.py": 189,
-  "backend/app/api/v1/pictures.py": 81,
+  "backend/app/api/v1/pictures.py": 80,
   "backend/app/api/v1/plugins.py": 57,
   "backend/app/api/v1/reader.py": 44,
   "backend/app/api/v1/reads.py": 128,
