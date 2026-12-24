@@ -8,7 +8,6 @@ what selects a facts adapter (`ADR-0089 §3`, design §7.3).
 
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import UTC, datetime
 
@@ -22,6 +21,7 @@ from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.source_plugins import SourcePluginRepo
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
+from tests.manifest_rows import insert_edition_row
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -36,19 +36,21 @@ PLAN: dict[str, object] = {
 }
 
 
-async def edition(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
+async def edition(
+    session: AsyncSession, *, user_id: uuid.UUID, features: list[str] | None = None
+) -> tuple[uuid.UUID, uuid.UUID]:
     """A stored edition row to hang plans on, and its paper. No compose: the row is enough."""
     profile_id = await seed_profile(session, user_id=user_id)
     edition_id = uuid.uuid4()
-    await session.execute(
-        text(
-            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
-            " style_snapshot, source_snapshot, composition_plan, composition_version,"
-            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/1', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
-        ),
-        {"e": edition_id, "p": profile_id, "d": NOW.date(), "now": NOW, "u": user_id},
+    await insert_edition_row(
+        session,
+        edition_id=edition_id,
+        paper_id=profile_id,
+        user_id=user_id,
+        local_date=NOW.date(),
+        composed_at=NOW,
+        composition_version="curated/1",
+        plan={"editorial": {"features": [{"item_id": item} for item in features or []]}},
     )
     await session.flush()
     return profile_id, edition_id
@@ -105,7 +107,6 @@ async def test_the_page_plans_die_with_their_edition(session: AsyncSession) -> N
 async def test_the_history_is_ids_and_days_inside_a_window(session: AsyncSession) -> None:
     """What the paper printed in the window, and what the reader opened, by id only."""
     user = await make_user(session)
-    profile_id, edition_id = await edition(session, user_id=user)
     source_id = await seed_source(session, user_id=user, alias="alpha")
     item_id, version_id = await seed_item(
         session,
@@ -116,6 +117,7 @@ async def test_the_history_is_ids_and_days_inside_a_window(session: AsyncSession
         url="https://example.test/1",
         published_at=NOW,
     )
+    profile_id, edition_id = await edition(session, user_id=user, features=[str(item_id)])
     await EditionWriteRepo(session).add_items(
         [
             {
@@ -155,8 +157,6 @@ async def test_opened_in_another_paper_is_not_this_papers_history(
     """Slice D: the same version printed in papers A and B, opened only in
     B, is B's history — never A's. Featured (printed) is per paper too."""
     user = await make_user(session)
-    paper_a, edition_a = await edition(session, user_id=user)
-    paper_b, edition_b = await edition(session, user_id=user)
     source_id = await seed_source(session, user_id=user, alias="shared")
     item_id, version_id = await seed_item(
         session,
@@ -167,6 +167,8 @@ async def test_opened_in_another_paper_is_not_this_papers_history(
         url="https://example.test/shared",
         published_at=NOW,
     )
+    paper_a, edition_a = await edition(session, user_id=user, features=[str(item_id)])
+    paper_b, edition_b = await edition(session, user_id=user, features=[str(item_id)])
     for edition_id in (edition_a, edition_b):
         await EditionWriteRepo(session).add_items(
             [
@@ -221,22 +223,15 @@ async def test_a_preview_does_not_become_feature_history(session: AsyncSession) 
         published_at=NOW,
     )
     edition_id = uuid.uuid4()
-    await session.execute(
-        text(
-            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
-            " style_snapshot, source_snapshot, composition_plan, composition_version,"
-            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " CAST(:plan AS jsonb), 'curated/12', 13, 'page-plan/13', '{}'::jsonb, 1, :u)"
-        ),
-        {
-            "e": edition_id,
-            "p": profile_id,
-            "d": NOW.date(),
-            "now": NOW,
-            "u": user,
-            "plan": json.dumps({"editorial": {"features": [{"item_id": str(feature_id)}]}}),
-        },
+    await insert_edition_row(
+        session,
+        edition_id=edition_id,
+        paper_id=profile_id,
+        user_id=user,
+        local_date=NOW.date(),
+        composed_at=NOW,
+        composition_version="curated/12",
+        plan={"editorial": {"features": [{"item_id": str(feature_id)}]}},
     )
     await EditionWriteRepo(session).add_items(
         [

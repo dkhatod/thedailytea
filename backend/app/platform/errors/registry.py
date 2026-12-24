@@ -134,14 +134,6 @@ SPECS = (
         "papers",
         "appearance session token is missing or invalid",
     ),
-    ErrorSpec(
-        "appearance_already_saved",
-        _C.PRECONDITION,
-        412,
-        False,
-        "papers",
-        "appearance preference already exists",
-    ),
     ErrorSpec("invalid_cursor", _C.VALIDATION, 400, False, "reading", "cursor is not valid"),
     ErrorSpec(
         "validation_error", _C.VALIDATION, 422, False, "platform", "request data is not valid"

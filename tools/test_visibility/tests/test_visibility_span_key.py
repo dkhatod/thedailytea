@@ -110,7 +110,7 @@ def test_compose_stages_empty_page_says_it_is_not_measured(tmp_path: Path) -> No
         conn.close()
     assert "0 rows matched" in md
     assert reports.EMPTY_NOTES["compose-stages"] in md
-    assert "TDT_TELEMETRY" in md
+    assert "TDT_LOCAL_TELEMETRY" in md
 
 
 def test_spans_directory_env_fallback_names_only_tdt_telemetry_dir(

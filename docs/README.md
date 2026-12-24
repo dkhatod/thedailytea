@@ -22,7 +22,7 @@ One row per task; start at the owner and follow only the next question.
 | Manage extensions | [Extensions](extensions.md) | [Plugins](plugins.md) · [Seams](extension-seams.md) |
 | Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) |
 | Style, art, printed pages | [Style authoring](style-authoring.md) | [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) · [Picture facts](picture-facts.md) |
-| Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) |
+| Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) · [Reader boundary](extension-seams.md#reader-extension-boundary) |
 | Name a product/code concept | [Terminology](terminology.md) | [Data model](data-model.md) |
 | Verify a change | [Tooling](tooling.md) | [Test visibility](testing-visibility.md) · [Test value](test-value.md) |
 | Database design rationale | [PostgreSQL architecture](postgres-architecture.md) | [Data model](data-model.md) · [Schema](schema.md) |
