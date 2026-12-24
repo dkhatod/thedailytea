@@ -1300,6 +1300,8 @@
   "backend/tests/test_onboarding_catalog.py": 35,
   "backend/tests/test_onboarding_db.py": 295,
   "backend/tests/test_onboarding_first_db.py": 90,
+  "backend/tests/test_onboarding_prepare_unit.py": 62,
+  "backend/tests/test_onboarding_restored_db.py": 197,
   "backend/tests/test_onboarding_selection.py": 84,
   "backend/tests/test_onboarding_suggestions.py": 58,
   "backend/tests/test_openapi_artefact_is_fresh.py": 91,
