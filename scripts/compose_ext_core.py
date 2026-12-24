@@ -6,14 +6,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import re
-import shutil
-import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +19,66 @@ for _p in (str(ROOT), str(ROOT / "backend")):
         sys.path.insert(0, _p)
 
 import compose_ext_names  # pyrefly: ignore[missing-import]
+from compose_ext_scaffold import (
+    DEMO_ID as DEMO_ID,
+)
+from compose_ext_scaffold import (
+    DEMO_NAME as DEMO_NAME,
+)
+from compose_ext_scaffold import (
+    DEMO_OWNER as DEMO_OWNER,
+)
+from compose_ext_scaffold import (
+    DOC_CODES as DOC_CODES,
+)
+from compose_ext_scaffold import (
+    DOC_MARKERS as DOC_MARKERS,
+)
+from compose_ext_scaffold import (
+    DOCS as DOCS,
+)
+from compose_ext_scaffold import (
+    EXAMPLE_DIR as EXAMPLE_DIR,
+)
+from compose_ext_scaffold import (
+    PACK_ID as PACK_ID,
+)
+from compose_ext_scaffold import (
+    RECIPE_BASE_STYLE as RECIPE_BASE_STYLE,
+)
+from compose_ext_scaffold import (
+    RECIPE_DIR as RECIPE_DIR,
+)
+from compose_ext_scaffold import (
+    STYLE_DEMO_ID as STYLE_DEMO_ID,
+)
+from compose_ext_scaffold import (
+    STYLE_DEMO_NAME as STYLE_DEMO_NAME,
+)
+from compose_ext_scaffold import (
+    STYLE_EXAMPLE_DIR as STYLE_EXAMPLE_DIR,
+)
+from compose_ext_scaffold import (
+    STYLE_RECIPE_DIR as STYLE_RECIPE_DIR,
+)
+from compose_ext_scaffold import (
+    ExtError,
+    Finding,
+    check_docs,
+    check_example,
+    display,
+    finding,
+    inside,
+)
+from compose_ext_scaffold import (
+    render_recipe as render_recipe,
+)
+from compose_ext_scaffold import (
+    scaffold as scaffold,
+)
+from compose_ext_scaffold import (
+    validate_name as validate_name,
+)
 from pydantic import ValidationError
 
 from app.curated.contracts import block_rows
@@ -39,158 +94,12 @@ from app.curated.contracts.style import Style
 from app.curated.editor import PRESETS
 from app.curated.style_packs import (
     STYLES,
-    check_house_ids,
     pack_paths,
     pack_style,
     read_pack,
 )
 
-RECIPE_DIR = ROOT / "scripts" / "compose_ext_recipe" / "desk"
-RECIPE_BASE_STYLE = "magazine"
-EXAMPLE_DIR = ROOT / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
-DOCS = ROOT / "docs" / "composition-packs.md"
-PACK_ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
-DEMO_ID = "recipe_desk"
-DEMO_NAME = "Recipe Desk"
-DEMO_OWNER = "Edition/Compiler"
 FIXTURE_FACTS = ROOT / "backend" / "tests" / "curated_fixture" / "facts.json"
-DOC_MARKERS = (
-    "scripts/compose_ext.py",
-    "scripts/compose_ext_recipe/desk",
-    "backend/tests/fixtures/compose_packs/recipe_desk",
-    "backend/app/curated/packs/essays",
-    "backend/app/curated/packs/longform",
-    "make compose-ext",
-    "--bundle",
-    "--render",
-)
-DOC_CODES = (
-    "id_dir_mismatch",
-    "schema_version_mismatch",
-    "docs_drift",
-    "example_drift",
-    "forbidden_core_name",
-    "hand_mirror",
-    "id_house_vocabulary",
-    "pack_frame_absent",
-    "pack_page_unfit",
-    "render_broken_picture",
-    "render_page_missing",
-    "render_error",
-)
-
-
-@dataclass(frozen=True)
-class Finding:
-    code: str
-    path: str
-    message: str
-    fix: str
-
-    def render(self) -> str:
-        return f"{self.path}: {self.code}: {self.message}\n  fix: {self.fix}"
-
-
-class ExtError(Exception):
-    def __init__(self, code: str, message: str, exit_code: int = 1) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.exit_code = exit_code
-
-
-def finding(code: str, path: str, message: str, fix: str) -> Finding:
-    return Finding(code, path, message, fix)
-
-
-def display(root: Path, path: Path) -> str:
-    try:
-        return path.relative_to(root).as_posix()
-    except ValueError:
-        return path.name
-
-
-def inside(path: str) -> str | None:
-    pure = PurePosixPath(path)
-    if pure.is_absolute() or ".." in pure.parts or not pure.parts:
-        return None
-    return pure.as_posix()
-
-
-def validate_name(pack_id: str, name: str | None) -> tuple[str, str]:
-    if not PACK_ID.match(pack_id):
-        raise ExtError("bad_id", f"id {pack_id!r} must match {PACK_ID.pattern}", 1)
-    title = (name if name is not None else pack_id.replace("_", " ").title()).strip()
-    if (
-        not title
-        or len(title) > 80
-        or any(ch in title for ch in ('"', "\\", "\n", "\r"))
-        or not title.isprintable()
-    ):
-        raise ExtError("bad_name", f"name {title!r} is not printable single-line text", 1)
-    return pack_id, title
-
-
-def render_recipe(
-    pack_id: str, *, name: str | None = None, owner: str = DEMO_OWNER, recipe_dir: Path = RECIPE_DIR
-) -> dict[str, str]:
-    pack_id, title = validate_name(pack_id, name)
-    collision = check_house_ids(RECIPE_BASE_STYLE, [("pack id", pack_id)])
-    if collision is not None:
-        raise ExtError(collision.code, f"{collision.message} Fix: {collision.fix}", 1)
-    if not owner.strip() or not owner.isprintable() or "\n" in owner:
-        raise ExtError("bad_owner", f"owner {owner!r} is not printable single-line text", 1)
-    if not recipe_dir.is_dir():
-        raise ExtError("missing_recipe", f"recipe folder {recipe_dir} is missing", 2)
-    sentence = f"{title} prints the long articles this paper gives room to."
-    rendered: dict[str, str] = {}
-    for source in sorted(recipe_dir.glob("*.tmpl")):
-        target = source.name.removesuffix(".tmpl")
-        text = source.read_text(encoding="utf-8")
-        for old, new in (
-            ("__ID__", pack_id),
-            ("__NAME__", title),
-            ("__OWNER__", owner.strip()),
-            ("__SENTENCE__", sentence),
-            ("__SCHEMA_VERSION__", SCHEMA_VERSION),
-        ):
-            text = text.replace(old, new)
-        rendered[target] = text
-    if not rendered:
-        raise ExtError("missing_recipe", f"recipe folder {recipe_dir} contains no *.tmpl files", 2)
-    return rendered
-
-
-def scaffold(
-    kind: str,
-    pack_id: str,
-    *,
-    directory: Path,
-    name: str | None = None,
-    owner: str = DEMO_OWNER,
-) -> Path:
-    if kind != "desk":
-        raise ExtError("bad_kind", f"kind {kind!r} has no checked recipe", 1)
-    if not PACK_ID.match(pack_id):
-        raise ExtError("bad_id", f"id {pack_id!r} must match {PACK_ID.pattern}", 1)
-    if directory.resolve() == ROOT.resolve():
-        raise ExtError("bad_destination", "the repository root is never scaffolded into", 1)
-    target = directory / pack_id
-    if target.exists():
-        raise ExtError("target_exists", f"{target} already exists; scaffolding never overwrites", 1)
-    files = render_recipe(pack_id, name=name, owner=owner)
-    directory.mkdir(parents=True, exist_ok=True)
-    temporary = Path(tempfile.mkdtemp(prefix=f".{pack_id}.", dir=directory))
-    try:
-        for relative, text in files.items():
-            destination = temporary / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(text, encoding="utf-8")
-        os.replace(temporary, target)
-    finally:
-        if temporary.exists():
-            shutil.rmtree(temporary)
-    return target
 
 
 def fixture_file_ok(value: Any, style: Style) -> tuple[bool, str]:
@@ -237,6 +146,23 @@ def read_preview(pack_dir: Path, manifest: Any, style: Style) -> tuple[dict[str,
 def provided_desks(manifest: Any, style: Style) -> tuple[list[str], list[str]]:
     desks: list[str] = []
     errors: list[str] = []
+    if manifest.kind == "style":
+        expected_style = f"style:{manifest.id}"
+        if manifest.provides != (expected_style,):
+            for capability in manifest.provides:
+                if capability != expected_style:
+                    errors.append(
+                        f"provides {capability!r} must be {expected_style!r} for a style pack"
+                    )
+            if expected_style not in manifest.provides:
+                errors.append(f"provides must name {expected_style!r} for a style pack")
+        expected = f"style:{manifest.base_style}@{manifest.schema_version}"
+        for requirement in manifest.requires:
+            if requirement != expected:
+                errors.append(
+                    f"requires {requirement!r} is unsupported; this pack needs {expected!r}"
+                )
+        return desks, errors
     for capability in manifest.provides:
         kind, separator, name = capability.partition(":")
         if not separator or kind != "desk" or not name:
@@ -544,111 +470,21 @@ def check_pack(pack_dir: Path, *, root: Path = ROOT) -> tuple[list[Finding], Sty
     if style is not None:
         desks, capability_errors = provided_desks(manifest, style)
         for message in capability_errors:
-            findings.append(
-                finding(
-                    "capability_unknown",
-                    shown,
-                    message,
-                    "Provide desk:<added-desk-id> and require "
-                    f"style:{manifest.base_style}@{SCHEMA_VERSION}.",
+            if manifest.kind == "style":
+                fix = (
+                    f"Provide style:{manifest.id} and require "
+                    f"style:{manifest.base_style}@{SCHEMA_VERSION}."
                 )
-            )
+            else:
+                fix = (
+                    "Provide desk:<added-desk-id> and require "
+                    f"style:{manifest.base_style}@{SCHEMA_VERSION}."
+                )
+            findings.append(finding("capability_unknown", shown, message, fix))
     findings.extend(_check_assets(pack_dir, manifest, style, shown, root))
     findings.extend(_check_docs_preview(pack_dir, manifest, style, shown, root))
     findings.extend(_check_names(pack_dir, manifest, desks, root))
     return findings, style
-
-
-def check_example(
-    *, recipe_dir: Path = RECIPE_DIR, example_dir: Path = EXAMPLE_DIR, root: Path = ROOT
-) -> list[Finding]:
-    if not recipe_dir.is_dir():
-        return [
-            finding(
-                "missing_recipe",
-                display(root, recipe_dir),
-                "the desk recipe folder is missing",
-                "Restore scripts/compose_ext_recipe/desk from version control.",
-            )
-        ]
-    try:
-        expected = render_recipe(DEMO_ID, name=DEMO_NAME, owner=DEMO_OWNER, recipe_dir=recipe_dir)
-    except ExtError as error:
-        return [
-            finding(
-                error.code,
-                display(root, recipe_dir),
-                error.message,
-                "Restore the recipe templates.",
-            )
-        ]
-    if not example_dir.is_dir():
-        return [
-            finding(
-                "example_drift",
-                display(root, example_dir),
-                "the generated recipe example folder is missing",
-                f"Run: uv run python scripts/compose_ext.py new desk {DEMO_ID} "
-                f'--dir {display(root, example_dir.parent)} --name "{DEMO_NAME}" '
-                f"--owner {DEMO_OWNER}",
-            )
-        ]
-    committed = {
-        path.relative_to(example_dir).as_posix(): path.read_text(encoding="utf-8")
-        for path in sorted(example_dir.rglob("*"))
-        if path.is_file()
-    }
-    findings: list[Finding] = []
-    missing = sorted(set(expected) - set(committed))
-    extra = sorted(set(committed) - set(expected))
-    drift = sorted(
-        name for name in set(expected) & set(committed) if expected[name] != committed[name]
-    )
-    if missing or extra or drift:
-        detail = []
-        if missing:
-            detail.append("missing " + ", ".join(missing))
-        if extra:
-            detail.append("extra " + ", ".join(extra))
-        if drift:
-            detail.append("differs " + ", ".join(drift))
-        findings.append(
-            finding(
-                "example_drift",
-                display(root, example_dir),
-                "recipe and committed example disagree: " + "; ".join(detail),
-                f"Delete {display(root, example_dir)} and run: "
-                f"uv run python scripts/compose_ext.py new desk {DEMO_ID} "
-                f'--dir {display(root, example_dir.parent)} --name "{DEMO_NAME}" '
-                f"--owner {DEMO_OWNER}",
-            )
-        )
-    return findings
-
-
-def check_docs(*, docs_path: Path = DOCS, root: Path = ROOT) -> list[Finding]:
-    if not docs_path.is_file():
-        return [
-            finding(
-                "docs_drift",
-                display(root, docs_path),
-                "docs/composition-packs.md is missing",
-                "Restore the pack front-door documentation with the command and path markers.",
-            )
-        ]
-    text = docs_path.read_text(encoding="utf-8")
-    missing = [marker for marker in (*DOC_MARKERS, *DOC_CODES) if marker not in text]
-    if missing:
-        return [
-            finding(
-                "docs_drift",
-                display(root, docs_path),
-                f"docs/composition-packs.md omits markers: {', '.join(missing)}",
-                "Update docs/composition-packs.md: name scripts/compose_ext.py, "
-                "the recipe, example, installed packs, make compose-ext and every finding code.",
-            )
-        ]
-    return []
 
 
 def check_targets(
@@ -674,5 +510,6 @@ def check_targets(
         found, _style = check_pack(path, root=root)
         findings.extend(found)
     findings.extend(check_example(root=root))
+    findings.extend(check_example(kind="style", root=root))
     findings.extend(check_docs(root=root))
     return findings
