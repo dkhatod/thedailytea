@@ -259,6 +259,7 @@ async def test_zone_edit_pins_running_scheduled_job_to_old_slot_and_zone(
         assert [(j["id"], j["state"], j["payload"]["timezone"]) for j in jobs] == [
             (job_id, "running", "America/New_York")
         ]
+    await work_tick(database.session_factory, "w-zone", now + timedelta(minutes=15))
     await work_tick(database.session_factory, "w-zone", now + timedelta(minutes=20))
     async with database.session_factory() as s:
         editions = (
