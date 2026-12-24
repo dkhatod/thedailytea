@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1317,
-  "inline": 1729,
-  "total": 3046
+  "shared": 1318,
+  "inline": 1732,
+  "total": 3050
  },
  "concepts": [
   {
@@ -1648,6 +1648,16 @@
    "lines": 207
   },
   {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 239,
+   "lines": 9
+  },
+  {
    "name": "Style",
    "kind": "class",
    "path": "backend/app/curated/contracts/style.py",
@@ -1656,16 +1666,6 @@
    "purpose": "The top-level model of the style contract.",
    "consumers": 238,
    "lines": 290
-  },
-  {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 238,
-   "lines": 9
   },
   {
    "name": "Reason",
@@ -2055,7 +2055,7 @@
    "area": "backend/curated",
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
-   "lines": 180
+   "lines": 187
   },
   {
    "name": "FormPredicate",
@@ -2608,6 +2608,16 @@
    "lines": 11
   },
   {
+   "name": "BodyBlock",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "BodyBlock",
+   "area": "backend/curated",
+   "purpose": "One block of a source's body, in the source's order.",
+   "consumers": 7,
+   "lines": 102
+  },
+  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/curated/flow/choices.py",
@@ -2846,16 +2856,6 @@
    "purpose": "The board's numbers: one row a designer tunes, keyed in `forms.json` as `board`.",
    "consumers": 6,
    "lines": 101
-  },
-  {
-   "name": "BodyBlock",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "BodyBlock",
-   "area": "backend/curated",
-   "purpose": "One block of a source's body, in the source's order.",
-   "consumers": 6,
-   "lines": 88
   },
   {
    "name": "EditError",
@@ -5610,12 +5610,12 @@
   {
    "name": "without_edge_dividers",
    "kind": "function",
-   "path": "backend/app/curated/contracts/blocks.py",
+   "path": "backend/app/curated/contracts/body_edges.py",
    "symbol": "without_edge_dividers",
    "area": "backend/curated",
    "purpose": "One author break per run, and none where a body starts or ends.",
    "consumers": 3,
-   "lines": 30
+   "lines": 21
   },
   {
    "name": "without_furniture",
@@ -6575,7 +6575,7 @@
    "area": "backend/curated",
    "purpose": "The facts of one stored item version, or `FactsError` if they cannot be stated.",
    "consumers": 2,
-   "lines": 178
+   "lines": 182
   },
   {
    "name": "build_real_bundles",
@@ -9488,6 +9488,16 @@
    "lines": 7
   },
   {
+   "name": "verify_range",
+   "kind": "function",
+   "path": "backend/app/repositories/highlight_marks.py",
+   "symbol": "verify_range",
+   "area": "backend/repositories",
+   "purpose": "Refuse a mark whose range/quote the version's own text contradicts.",
+   "consumers": 2,
+   "lines": 29
+  },
+  {
    "name": "EditionSummary",
    "kind": "class",
    "path": "backend/app/schemas/edition_summary.py",
@@ -10338,6 +10348,16 @@
    "lines": 12
   },
   {
+   "name": "reader_plan",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "reader_plan",
+   "area": "backend/services",
+   "purpose": "Project one stored plan to the fields the reader draws.",
+   "consumers": 3,
+   "lines": 18
+  },
+  {
    "name": "remember_facts",
    "kind": "function",
    "path": "backend/app/services/picture_bytes_store.py",
@@ -11086,16 +11106,6 @@
    "purpose": "Answer a recipe against the page the reader already has open.",
    "consumers": 2,
    "lines": 60
-  },
-  {
-   "name": "reader_plan",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "reader_plan",
-   "area": "backend/services",
-   "purpose": "Project one stored plan to the fields the reader draws.",
-   "consumers": 2,
-   "lines": 18
   },
   {
    "name": "remember_origin",

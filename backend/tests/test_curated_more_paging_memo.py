@@ -320,3 +320,88 @@ def test_fast_paginate_matches_reference_across_randomized_layouts(monkeypatch) 
     assert counters["max_nonlast_fill"] >= more_paging.FLOOR_FILL
     assert multipage > 0
     assert calls[0] > 0
+
+
+def _measured_layout() -> dict[str, Any]:
+    rng = random.Random(1)  # noqa: S311 - a fixed seed, so the layout is the same every run
+    units = []
+    for index in range(160):
+        starts = False if index == 0 else rng.random() < 0.22
+        units.append(
+            _unit(
+                rng.randint(14, 34),
+                lead=rng.randint(0, 5),
+                starts=starts,
+                source="" if starts else rng.choice(["", "a", "b", "c"]),
+                hold=rng.choice([1, 2, 3]) if starts else 0,
+            )
+        )
+    kicker = _unit(14)
+    return {
+        "units": units,
+        "head": _unit(40),
+        "continued": _unit(30),
+        "nonlast_limit": 260,
+        "last_limit": 220,
+        "columns": 3,
+        "denom": 320,
+        "column_top": 40,
+        "kicker_of": lambda source: replace(kicker, source=source),
+        "tail_limit": 220,
+        "tail_top": 30,
+    }
+
+
+def test_paginate_measures_units_once_per_layout(monkeypatch) -> None:
+    layout = _measured_layout()
+    column_calls = 0
+    real_column = more_paging._column_height
+
+    def counting_column(units):
+        nonlocal column_calls
+        column_calls += 1
+        return real_column(units)
+
+    monkeypatch.setattr(more_paging, "_column_height", counting_column)
+    height_calls = 0
+    real_height = more_fit._Unit.height
+
+    def counting_height(self):
+        nonlocal height_calls
+        height_calls += 1
+        return real_height(self)
+
+    monkeypatch.setattr(more_fit._Unit, "height", counting_height)
+    planned = more_paging.paginate(**layout)
+    assert planned is not None and len(planned) > 1
+    assert column_calls < len(layout["units"])
+    assert height_calls < 8 * len(layout["units"])
+
+
+def test_paginate_matches_reference_on_held_head_chain() -> None:
+    units = [
+        _unit(15, lead=3),
+        _unit(17, lead=3, starts=True, hold=2),
+        _unit(22, lead=2, source="a"),
+        _unit(12, lead=1, starts=True, hold=2),
+        _unit(10, lead=2, starts=True, hold=3),
+        _unit(21, lead=1, source="a"),
+        _unit(10, lead=2, starts=True, hold=2),
+        _unit(14, lead=3, source="a"),
+        _unit(12, lead=3, source="a"),
+        _unit(13, lead=0, source="b"),
+        _unit(10, lead=3, source="b"),
+        _unit(19, lead=0, source="b"),
+        _unit(22, lead=2),
+        _unit(20, lead=0),
+    ]
+    kicker = _unit(7)
+
+    def kicker_of(source: str) -> _Unit:
+        return replace(kicker, source=source)
+
+    args = (units, _unit(16), _unit(12), 60, 50, 2, 70, 16)
+    fast = more_paging.paginate(*args, kicker_of=kicker_of, tail_limit=48, tail_top=12)
+    slow = _naive_paginate(*args, kicker_of=kicker_of, tail_limit=48, tail_top=12)
+    assert fast is not None and len(fast) > 1
+    assert fast == slow
