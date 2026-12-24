@@ -33,30 +33,32 @@ def check_block_roles(style: Style) -> None:
             if role in style.types:
                 continue
             raise ValueError(
-                f"styles/magazine/blocks.json: blocks[{name!r}] text style {role!r} is not a "
-                f"type role in this style; allowed: {', '.join(roles) or 'none'}; "
-                "Fix: name a type role the style's rows state (for example body, label, meta)."
+                f"blocks[{name!r}] text style {role!r} is not a type role in this style; "
+                f"allowed: {', '.join(roles) or 'none'}."
             )
 
 
 def check_listing_claims(style: Style) -> None:
     for row in style.desks:
         spec = style.formats.get(row.format)
-        if spec is None or spec.listing_days is None:
+        if spec is None or (spec.listing_days is None and not spec.prints_all):
             continue
         for predicate in row.claim:
             if predicate.path != "facts.kind":
                 continue
             if not any(passes_predicate(predicate, kind) for kind in COMING_UP_KINDS):
                 continue
+            where = (
+                f"prints_all format {row.format!r}"
+                if spec.prints_all
+                else f"format {row.format!r} with listing_days={spec.listing_days}"
+            )
             raise ValueError(
-                f"styles/magazine/desks.json: desks[{row.id!r}].claim matches kind(s) "
-                f"{', '.join(COMING_UP_KINDS)} on format {row.format!r} with "
-                f"listing_days={spec.listing_days}; those kinds print in the end panel's "
-                "Coming up, not as desk listing rows; allowed: claim a dated kind such as "
-                "facts.kind == 'event', or drop listing_days/group_by; "
-                "Fix: change the desk claim to lawful listing material or remove the "
-                "listing format from this desk."
+                f"desks[{row.id!r}].claim matches kind(s) {', '.join(COMING_UP_KINDS)} on "
+                f"{where}; those kinds print in the end panel's Coming up, never as desk "
+                "rows; allowed: claim a lawful kind such as facts.kind == 'event' on a dated "
+                "listing or 'article' on a prints_all format, or drop the listing format "
+                "from this desk."
             )
 
 
@@ -84,8 +86,8 @@ def style_issues(style: Style) -> list[StyleIssue]:
                 StyleIssue(
                     "style_invalid",
                     str(error),
-                    "Fix the pack row or face/block/section it names; "
-                    "the house loaders own the shape.",
+                    "Change the pack row the message names (its face, block, section or desk "
+                    "claim); check and preview run the same house loader rules.",
                 )
             )
     for reason in block_rows.check(style):

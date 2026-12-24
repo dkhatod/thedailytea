@@ -191,6 +191,14 @@ def _preview_refused(stage: str, error: Exception) -> ExtError:
         detail = (
             f"{'.'.join(str(one) for one in first.get('loc', ())) or stage}: {first.get('msg')}"
         )
+    if "Fix:" not in detail:
+        fix = (
+            "give each printed item one place in the paper (desk row, brief, feature or "
+            "Coming up) and keep the desk's format and claim within the style's rows"
+            if stage == "editor"
+            else "name a declared row block and give each printed item the facts that block needs"
+        )
+        detail = f"{detail}; Fix: {fix}."
     return ExtError("preview_refused", f"the {stage} refused the pack preview: {detail}", 1)
 
 
@@ -209,6 +217,19 @@ def _read_validated(pack_dir: Path) -> tuple[Any, Any, dict[str, Any]]:
         raise ExtError(error.code, f"{error.message} Fix: {error.fix}", 1) from error
     except ValidationError as error:
         raise _style_refusal(error) from error
+    except FileNotFoundError as error:
+        raise ExtError(
+            "base_style_missing",
+            f"{error}; Fix: set base_style in pack.json to an existing style directory, "
+            "e.g. magazine.",
+            1,
+        ) from error
+    except ValueError as error:
+        raise ExtError(
+            "style_invalid",
+            f"{error}; Fix: fix the pack or base style row named above.",
+            1,
+        ) from error
     findings = style_findings(style, pack_dir.name)
     if findings:
         first = findings[0]

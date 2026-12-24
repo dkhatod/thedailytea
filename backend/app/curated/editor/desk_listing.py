@@ -67,8 +67,12 @@ def listing_rows(
         if desk not in desk_ids:
             continue
         spec: FormatSpec | None = style.formats.get(fmt)
+        claimed = [
+            item
+            for item in pool
+            if membership.get(item.item_id) == desk and item.kind not in COMING_UP_KINDS
+        ]
         if spec is not None and spec.prints_all:
-            claimed = [item for item in pool if membership.get(item.item_id) == desk]
             if spec.rank_by is not None:
                 claimed.sort(key=lambda item: rank_claim(spec.rank_by or "", item), reverse=True)
             if claimed:
@@ -79,11 +83,7 @@ def listing_rows(
         first, after = listing_window(edition.date, spec.listing_days)
         _, end = listing_window(edition.date, max(spec.listing_days, spec.listing_reach_days or 0))
         timed: list[tuple[datetime, str]] = []
-        for item in pool:
-            if membership.get(item.item_id) != desk:
-                continue
-            if item.kind in COMING_UP_KINDS:
-                continue
+        for item in claimed:
             moment = stated_instant(spec.group_by, item)
             if moment is None or not first <= moment.date() < end:
                 continue
