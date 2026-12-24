@@ -18,13 +18,13 @@ for _path in (str(SCRIPTS), str(ROOT), str(ROOT / "backend"), str(SCRIPTS / "pro
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from compose_ext_core import (  # noqa: E402
+from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     ExtError,
     finding,
     fixture_file_ok,
     read_preview,
 )
-from engine_ab_space import measure as page_space  # noqa: E402
+from engine_ab_space import measure as page_space  # noqa: E402  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError  # noqa: E402
 
 from app.curated.contracts.pack import PackError  # noqa: E402

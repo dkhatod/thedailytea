@@ -19,49 +19,21 @@ for _p in (str(ROOT), str(ROOT / "backend")):
         sys.path.insert(0, _p)
 
 import compose_ext_names  # pyrefly: ignore[missing-import]
-from compose_ext_scaffold import (
-    DEMO_ID as DEMO_ID,
-)
-from compose_ext_scaffold import (
-    DEMO_NAME as DEMO_NAME,
-)
-from compose_ext_scaffold import (
-    DEMO_OWNER as DEMO_OWNER,
-)
-from compose_ext_scaffold import (
-    DOC_CODES as DOC_CODES,
-)
-from compose_ext_scaffold import (
-    DOC_MARKERS as DOC_MARKERS,
-)
-from compose_ext_scaffold import (
-    DOCS as DOCS,
-)
-from compose_ext_scaffold import (
-    EXAMPLE_DIR as EXAMPLE_DIR,
-)
-from compose_ext_scaffold import (
-    PACK_ID as PACK_ID,
-)
-from compose_ext_scaffold import (
-    RECIPE_BASE_STYLE as RECIPE_BASE_STYLE,
-)
-from compose_ext_scaffold import (
-    RECIPE_DIR as RECIPE_DIR,
-)
-from compose_ext_scaffold import (
-    STYLE_DEMO_ID as STYLE_DEMO_ID,
-)
-from compose_ext_scaffold import (
-    STYLE_DEMO_NAME as STYLE_DEMO_NAME,
-)
-from compose_ext_scaffold import (
-    STYLE_EXAMPLE_DIR as STYLE_EXAMPLE_DIR,
-)
-from compose_ext_scaffold import (
-    STYLE_RECIPE_DIR as STYLE_RECIPE_DIR,
-)
-from compose_ext_scaffold import (
+from compose_ext_scaffold import (  # pyrefly: ignore[missing-import]
+    DEMO_ID,
+    DEMO_NAME,
+    DEMO_OWNER,
+    DOC_CODES,
+    DOC_MARKERS,
+    DOCS,
+    EXAMPLE_DIR,
+    PACK_ID,
+    RECIPE_BASE_STYLE,
+    RECIPE_DIR,
+    STYLE_DEMO_ID,
+    STYLE_DEMO_NAME,
+    STYLE_EXAMPLE_DIR,
+    STYLE_RECIPE_DIR,
     ExtError,
     Finding,
     check_docs,
@@ -69,15 +41,9 @@ from compose_ext_scaffold import (
     display,
     finding,
     inside,
-)
-from compose_ext_scaffold import (
-    render_recipe as render_recipe,
-)
-from compose_ext_scaffold import (
-    scaffold as scaffold,
-)
-from compose_ext_scaffold import (
-    validate_name as validate_name,
+    render_recipe,
+    scaffold,
+    validate_name,
 )
 from pydantic import ValidationError
 
@@ -97,6 +63,35 @@ from app.curated.style_packs import (
     pack_paths,
     pack_style,
     read_pack,
+)
+
+__all__ = (
+    "DEMO_ID",
+    "DEMO_NAME",
+    "DEMO_OWNER",
+    "DOCS",
+    "DOC_CODES",
+    "DOC_MARKERS",
+    "EXAMPLE_DIR",
+    "PACK_ID",
+    "RECIPE_BASE_STYLE",
+    "RECIPE_DIR",
+    "STYLE_DEMO_ID",
+    "STYLE_DEMO_NAME",
+    "STYLE_EXAMPLE_DIR",
+    "STYLE_RECIPE_DIR",
+    "ExtError",
+    "Finding",
+    "check_docs",
+    "check_example",
+    "check_pack",
+    "check_targets",
+    "display",
+    "finding",
+    "inside",
+    "render_recipe",
+    "scaffold",
+    "validate_name",
 )
 
 FIXTURE_FACTS = ROOT / "backend" / "tests" / "curated_fixture" / "facts.json"

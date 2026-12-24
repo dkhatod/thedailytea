@@ -38,7 +38,7 @@ from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     check_targets,
     scaffold,
 )
-from compose_ext_preview import (  # noqa: E402
+from compose_ext_preview import (  # noqa: E402  # pyrefly: ignore[missing-import]
     _finding_rows,
     geometry_judge,
     preview,
