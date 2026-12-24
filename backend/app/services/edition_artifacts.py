@@ -8,6 +8,7 @@ files; owned failures are typed 503, never a silent recompose or a 404.
 from __future__ import annotations
 
 import uuid
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NoReturn, cast
@@ -38,12 +39,36 @@ from app.services.artifact_verify import (
     verify_wire_bytes,
     verify_wire_plan_correspondence,
 )
-from app.services.reader_plan import etag_for, json_bytes, reader_plan, slice_plan
+from app.services.reader_plan import (
+    etag_for,
+    json_bytes,
+    plan_envelope_bytes,
+    reader_plan,
+    slice_plan,
+)
 
 _ROW_QUERY = text(
     "SELECT id, paper_id, renderer_version, plan_schema_version, artifact_manifest, page_count"
     " FROM editions WHERE id = :id AND user_id = :u"
 )
+
+MAX_IDENTITY_BYTES = 64 * 1024 * 1024
+
+
+def _inflate_wire(payload: bytes) -> bytes | None:
+    decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        body = decompressor.decompress(payload, MAX_IDENTITY_BYTES + 1)
+        if len(body) > MAX_IDENTITY_BYTES or decompressor.unconsumed_tail:
+            return None
+        if not decompressor.eof or decompressor.unused_data:
+            return None
+        tail = decompressor.flush()
+    except zlib.error:
+        return None
+    if len(body) + len(tail) > MAX_IDENTITY_BYTES:
+        return None
+    return body + tail
 
 
 class EditionManifestInvalid(AppError):
@@ -171,7 +196,7 @@ async def verified_plan_slice(
     return sliced, body, etag_for(body)
 
 
-async def verified_wire(
+async def _read_bound_wire(
     session: AsyncSession,
     opened: OpenedEdition,
     *,
@@ -181,8 +206,7 @@ async def verified_wire(
     stored = await EditionPlanWireRepo(session, user_id=opened.user_id).read_wire(
         edition_id=opened.edition_id, frame_id=frame_id, page_n=page_n
     )
-    lookup = part_lookup(opened.manifest)
-    part = lookup.get(("wire", frame_id, page_n))
+    part = part_lookup(opened.manifest).get(("wire", frame_id, page_n))
     if stored is None:
         if part is not None:
             raise EditionArtifactUnavailable()
@@ -193,6 +217,55 @@ async def verified_wire(
     if failures:
         raise EditionArtifactUnavailable()
     return stored
+
+
+async def verified_wire(
+    session: AsyncSession,
+    opened: OpenedEdition,
+    *,
+    frame_id: str,
+    page_n: int,
+) -> tuple[bytes, str] | None:
+    """The stored precompressed slice once its manifest descriptor proves it."""
+    return await _read_bound_wire(session, opened, frame_id=frame_id, page_n=page_n)
+
+
+async def verified_identity_plan(
+    session: AsyncSession,
+    opened: OpenedEdition,
+    *,
+    frame_id: str,
+    page: int | None,
+) -> tuple[bytes, str] | None:
+    """The canonical page-plan slice, inflated from its manifest-bound wire row."""
+    page_n = 0 if page is None else page
+    stored = await _read_bound_wire(session, opened, frame_id=frame_id, page_n=page_n)
+    if stored is None:
+        legacy = await verified_plan_slice(session, opened, frame_id=frame_id, page=page)
+        return None if legacy is None else (legacy[1], legacy[2])
+    body = _inflate_wire(stored[0])
+    if body is None:
+        raise EditionArtifactUnavailable()
+    return body, etag_for(body)
+
+
+async def verified_plan_envelope(
+    session: AsyncSession,
+    opened: OpenedEdition,
+    *,
+    edition_id: uuid.UUID,
+    frame_id: str,
+    page: int | None,
+) -> tuple[bytes, str] | None:
+    """The canonical `/plan` envelope spliced around canonical page-plan bytes."""
+    identity = await verified_identity_plan(session, opened, frame_id=frame_id, page=page)
+    if identity is None:
+        return None
+    try:
+        body = plan_envelope_bytes(str(edition_id), frame_id, identity[0])
+    except ValueError as error:
+        raise EditionArtifactUnavailable() from error
+    return body, etag_for(body)
 
 
 async def verify_edition_artifacts(
