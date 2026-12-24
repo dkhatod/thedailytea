@@ -337,3 +337,6 @@ used_by = None
 _ = used_by  # why: pydantic response field · extensions-catalog
 toggle_capability = None
 _ = toggle_capability  # why: test-facing catalog operation · extensions-catalog
+_network_backend = None
+# why: httpcore pool reads the backend set on the httpx transport · ssrf-pinning
+_ = _network_backend

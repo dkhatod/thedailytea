@@ -1,4 +1,4 @@
-"""Scoped, paginated search for the paper settings picker (docs/product-architecture.md)."""
+"""Scoped, paginated search for the paper settings picker (docs/product.md)."""
 
 from __future__ import annotations
 

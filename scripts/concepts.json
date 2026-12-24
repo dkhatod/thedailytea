@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1288,
-  "inline": 1655,
-  "total": 2943
+  "shared": 1284,
+  "inline": 1653,
+  "total": 2937
  },
  "concepts": [
   {
@@ -554,7 +554,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 35,
+   "consumers": 34,
    "lines": 5
   },
   {
@@ -1348,16 +1348,6 @@
    "lines": 6
   },
   {
-   "name": "new_session_token",
-   "kind": "function",
-   "path": "backend/app/core/auth/tokens.py",
-   "symbol": "new_session_token",
-   "area": "backend/core",
-   "purpose": "Return `(raw_token, digest)`.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "new_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1508,16 +1498,6 @@
    "lines": 207
   },
   {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 234,
-   "lines": 9
-  },
-  {
    "name": "Style",
    "kind": "class",
    "path": "backend/app/curated/contracts/style.py",
@@ -1526,6 +1506,16 @@
    "purpose": "The top-level model of the style contract.",
    "consumers": 233,
    "lines": 310
+  },
+  {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 233,
+   "lines": 9
   },
   {
    "name": "Reason",
@@ -3565,7 +3555,7 @@
    "area": "backend/curated",
    "purpose": "The camera operator's numbers, and the measurement each came from.",
    "consumers": 4,
-   "lines": 43
+   "lines": 42
   },
   {
    "name": "TokenSheet",
@@ -5945,7 +5935,7 @@
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
    "consumers": 2,
-   "lines": 462
+   "lines": 460
   },
   {
    "name": "_Taken",
@@ -8508,24 +8498,14 @@
    "lines": 6
   },
   {
-   "name": "build_client",
-   "kind": "function",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "build_client",
-   "area": "backend/fetch",
-   "purpose": "The client handed to plugins as `ctx.http`.",
-   "consumers": 15,
-   "lines": 20
-  },
-  {
    "name": "RenderService",
    "kind": "class",
    "path": "backend/app/fetch/render.py",
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 10,
-   "lines": 33
+   "consumers": 11,
+   "lines": 35
   },
   {
    "name": "RenderError",
@@ -8534,18 +8514,8 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "ResponseTooLargeError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "ResponseTooLargeError",
-   "area": "backend/fetch",
-   "purpose": "The response body exceeded the size cap.",
-   "consumers": 4,
-   "lines": 2
   },
   {
    "name": "ScrapeError",
@@ -8588,16 +8558,6 @@
    "lines": 40
   },
   {
-   "name": "BlockedDestinationError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "BlockedDestinationError",
-   "area": "backend/fetch",
-   "purpose": "The destination resolves to an address the fetch layer refuses to reach.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
    "name": "BudgetTransport",
    "kind": "class",
    "path": "backend/app/fetch/budget.py",
@@ -8628,6 +8588,16 @@
    "lines": 79
   },
   {
+   "name": "is_public_address",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "is_public_address",
+   "area": "backend/fetch",
+   "purpose": "True only for globally routable unicast addresses.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "next_check_after",
    "kind": "function",
    "path": "backend/app/fetch/budget.py",
@@ -8636,6 +8606,16 @@
    "purpose": "The longer of the response's own next-check signals, or `None`.",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "system_resolver",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "system_resolver",
+   "area": "backend/fetch",
+   "purpose": "Every address `host` resolves to, through the OS resolver.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "append_guard_trigger_name",
@@ -8754,7 +8734,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 33,
+   "consumers": 32,
    "lines": 7
   },
   {
@@ -8964,7 +8944,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 15,
+   "consumers": 14,
    "lines": 467
   },
   {
@@ -8998,16 +8978,6 @@
    "lines": 117
   },
   {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 105
-  },
-  {
    "name": "PoolRepository",
    "kind": "class",
    "path": "backend/app/repositories/pool.py",
@@ -9016,6 +8986,16 @@
    "purpose": "",
    "consumers": 10,
    "lines": 203
+  },
+  {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 105
   },
   {
    "name": "Profile",
@@ -9524,7 +9504,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 9,
+   "consumers": 8,
    "lines": 9
   },
   {
@@ -10218,16 +10198,6 @@
    "lines": 9
   },
   {
-   "name": "InvalidCapabilityError",
-   "kind": "class",
-   "path": "backend/app/services/extension_catalog.py",
-   "symbol": "InvalidCapabilityError",
-   "area": "backend/services",
-   "purpose": "A capability declares a shape or permission its kind does not allow.",
-   "consumers": 2,
-   "lines": 10
-  },
-  {
    "name": "JobState",
    "kind": "class",
    "path": "backend/app/services/job_states.py",
@@ -10336,16 +10306,6 @@
    "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
    "consumers": 2,
    "lines": 29
-  },
-  {
-   "name": "UnsupportedCapabilityError",
-   "kind": "class",
-   "path": "backend/app/services/extension_catalog.py",
-   "symbol": "UnsupportedCapabilityError",
-   "area": "backend/services",
-   "purpose": "A package names a capability kind or contract this app does not implement.",
-   "consumers": 2,
-   "lines": 10
   },
   {
    "name": "_left_out",
@@ -11213,7 +11173,7 @@
    "path": "frontend/src/lib/reader/ArticleReader.svelte",
    "symbol": "ArticleReader",
    "area": "frontend/reader",
-   "purpose": "The article reader (docs/reader-rebuild-design.md (Stories and annotations)).",
+   "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
    "lines": 788
   },
@@ -11243,7 +11203,7 @@
    "path": "frontend/src/lib/reader/CoverPage.svelte",
    "symbol": "CoverPage",
    "area": "frontend/reader",
-   "purpose": "The Magazine front cover (docs/reader-rebuild-design.md (Layout and opening)).",
+   "purpose": "The Magazine front cover (docs/reader.md (Layout and opening)).",
    "consumers": 2,
    "lines": 246
   },
@@ -11273,7 +11233,7 @@
    "path": "frontend/src/lib/reader/ReaderBar.svelte",
    "symbol": "ReaderBar",
    "area": "frontend/reader",
-   "purpose": "The reader's only chrome (docs/reader-rebuild-design.md (Orientation and chrome)).",
+   "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
    "lines": 551
   },

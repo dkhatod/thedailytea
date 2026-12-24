@@ -56,9 +56,8 @@ class ShotRules(CuratedModel):
 
     `eye_line` is the rule a cinematographer states first: a framed figure's eyes sit about a
     third of the way down the frame. Here the subject's *top* takes that share, because the
-    facts state a subject box and no face (a head fact would refine it; see `docs/adr/
-    0116-amendment-02-the-shot-is-a-fact.md` §Lead room and joints). The air below and beside
-    the subject separates a `close` (tight) from a `medium` (the subject with air), and
+    facts state a subject box and no face (see `docs/picture-facts.md`). The air below and
+    beside the subject separates a `close` (tight) from a `medium` (the subject with air);
     `keep_share` is the measure's own tolerance (`facts.picture_keeps.KEPT_MIN`).
     """
 

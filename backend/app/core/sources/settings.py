@@ -1,4 +1,4 @@
-"""Source settings rules: apply a user's edit to a source (docs/adr/0014).
+"""Source settings rules: apply a user's edit to a source (docs/plugins.md).
 
 Pure functions: no database, no network. The plugin's `config.schema.json`
 is the contract. Two annotations on its top-level properties matter here:
@@ -130,7 +130,7 @@ def validate_create(schema: dict[str, Any], document: dict[str, Any]) -> dict[st
     is the bug class:
 
     - a `"secret": true` field never reaches the plain `config` column — it
-      would be stored unencrypted (docs/adr/0014);
+      would be stored unencrypted (docs/plugins.md);
     - an absent field takes its schema default, so defaults have one home;
     - the document must satisfy the schema, read-only identity fields included
       (creation is where they are set).
