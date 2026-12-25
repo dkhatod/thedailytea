@@ -19,7 +19,6 @@ for _p in (str(ROOT), str(ROOT / "backend")):
         sys.path.insert(0, _p)
 
 import compose_ext_names  # pyrefly: ignore[missing-import]
-from compose_ext_section import section_findings  # pyrefly: ignore[missing-import]
 from compose_ext_scaffold import (  # pyrefly: ignore[missing-import]
     DEMO_ID,
     DEMO_NAME,
@@ -46,6 +45,7 @@ from compose_ext_scaffold import (  # pyrefly: ignore[missing-import]
     scaffold,
     validate_name,
 )
+from compose_ext_section import section_findings  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError
 
 from app.curated.contracts import block_rows
