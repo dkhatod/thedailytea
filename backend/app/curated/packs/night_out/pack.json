@@ -1,0 +1,35 @@
+{
+  "id": "night_out",
+  "version": "1.0.0",
+  "schema_version": "15",
+  "kind": "section",
+  "owner": "Edition/Compiler",
+  "description": "Night Out prints an essay-led evening guide with a plate and a start-time strip.",
+  "base_style": "magazine",
+  "rows": [
+    "section.json",
+    "words.json"
+  ],
+  "provides": [
+    "section:night_out"
+  ],
+  "requires": [
+    "style:magazine@15"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}
