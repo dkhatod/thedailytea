@@ -146,7 +146,7 @@ test('the tree is recorded: head, dirty paths and a digest per module', async ()
   assert.ok(Array.isArray(record.dirty_paths));
   assert.ok(Object.keys(record.modules).length > 5, 'the audit and the reader are both named');
   assert.ok(record.modules['frontend/scripts/reader-gap-core.mjs'], 'the module that judged is digestible');
-  assert.ok(record.modules['frontend/src/lib/reader/PlacedSheet.svelte'], 'and the component that drew');
+  assert.ok(record.modules['frontend/src/lib/reader/Sheet.svelte'], 'and the component that drew');
   for (const one of Object.values(record.modules)) assert.match(one, /^[0-9a-f]{64}$/);
   assert.match(record.tree, /^[0-9a-f]{64}$/);
 });

@@ -436,15 +436,6 @@ function sheetKeyOf(sheet: Element | null): string {
 	return sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
 }
 
-/**
- * The element a title is drawn on, when the tap or keypress landed on one.
- *
- * Two contracts, one owner: a headline in a heading tag (HeadRows, the renderers),
- * and the element an entry look marks `data-title` — a listings line, a tile
- * caption, an agenda entry, a contents pointer, where the title is not a heading
- * but is still the item's handle. Both paths that open an item — a click and a
- * keypress — read this one function, so they cannot disagree.
- */
 function titleHandle(el: Element | null): Element | null {
 	if (!el) return null;
 	return el.closest('h1, h2, h3') ?? el.closest('[data-title]');

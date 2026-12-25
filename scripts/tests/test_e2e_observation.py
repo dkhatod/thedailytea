@@ -147,7 +147,7 @@ def test_cli_json_splits_active_and_fixme_and_never_makes_delete_a_class(capsys)
 def test_corpus_overrun_witnesses_and_inline_nested_declarations(tmp_path, monkeypatch) -> None:
     for path, line in (
         ("frontend/tests/curated-review.e2e.ts", 367),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 92),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 85),
     ):
         matched = next(t for t in rules.parse_tests(path) if t.line == line)
         assert matched.sound
@@ -158,12 +158,12 @@ def test_corpus_overrun_witnesses_and_inline_nested_declarations(tmp_path, monke
         ("frontend/tests/curated-review.e2e.ts", 446),
         ("frontend/tests/curated-review.e2e.ts", 518),
         ("frontend/tests/curated-review.e2e.ts", 527),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 123),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 135),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 153),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 168),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 241),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 258),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 116),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 128),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 145),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 160),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 233),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 250),
     ):
         row = next(r for r in rows if r.test.file == path and r.test.line == line)
         assert not row.delete_candidate

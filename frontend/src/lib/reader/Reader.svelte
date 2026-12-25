@@ -39,7 +39,6 @@
 	import {
 		cancelPreview,
 		chooseMode,
-		followPage,
 		jumpTo,
 		onGallery,
 		openFromCover,
@@ -205,7 +204,7 @@
  <ReaderModalArticle {reader} {notebookHref} />
 {:else if reader.mounted && reader.pages.length === 0}
 	<div class="empty-edition"><EditionPage {...data} /></div>
-{:else if !reader.mounted || (reader.grid === null && reader.plan === null)}
+{:else if !reader.mounted || reader.plan === null}
 	<ReaderFallback {data} />
 {:else}
 	<div
@@ -310,7 +309,6 @@
 						grid={reader.gridBox}
 						targetKey={reader.targetKey}
 						onOpen={(index, el) => openFromCover(reader, index, el)}
-						onFollow={(key) => followPage(reader, key)}
 					/>
 				{:else}
 					<SheetGallery
@@ -328,7 +326,6 @@
 						labelScale={reader.stop === 'shelf' ? Math.min(2.4, 1 / reader.cam.s) : 1}
 						targetKey={reader.targetKey}
 						sectionTitles={reader.sectionTitles}
-						onFollow={(key) => followPage(reader, key)}
 					/>
 				{/if}
 			</div>
@@ -342,7 +339,6 @@
 					edition={reader.edition}
 					grid={reader.gridBox}
 					sectionTitles={reader.sectionTitles}
-					onFollow={(key) => followPage(reader, key)}
 				/>
 			{/if}
 
@@ -355,7 +351,6 @@
 					grid={reader.gridBox}
 					narrow={reader.narrow}
 					sectionOf={(page) => reader.sectionOf(page)}
-					onFollow={(key) => followPage(reader, key)}
 				/>
 			{/if}
 		</div>

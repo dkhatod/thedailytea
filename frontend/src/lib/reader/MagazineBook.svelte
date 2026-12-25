@@ -21,9 +21,8 @@
 		grid: PageBox;
 		targetKey: string | null;
 		onOpen: (index: number, el: HTMLElement) => void;
-		onFollow: (page: string) => void;
 	}
-	let { flip, cover, narrow, pageSize, book, spread, edition, pages, grid, targetKey, onOpen, onFollow }: Props =
+	let { flip, cover, narrow, pageSize, book, spread, edition, pages, grid, targetKey, onOpen }: Props =
 		$props();
 </script>
 
@@ -39,11 +38,8 @@
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}
-			x={0}
-			y={0}
 			sectionTitle={edition.layout.sections.find((candidate) => candidate.key === page.sectionKey)?.title ??
 				page.sectionKey}
-			onFollow={onFollow}
 			highlight={targetKey === page.key}
 			interactive={!flip && !cover}
 		/>

@@ -292,8 +292,6 @@ NEVER_CI = (
     "reader.e2e.ts",
     "pinch-motion.e2e.ts",
     "magazine-motion.e2e.ts",
-    "page-calibration.e2e.ts",
-    "page-geometry.e2e.ts",
 )
 
 
