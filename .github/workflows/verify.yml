@@ -611,6 +611,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Fetch verified core picture models
+        run: uv run python scripts/fetch_core_models.py
       - name: Env-stripped subset (no inherited environment)
         run: make test-env-stripped
 
