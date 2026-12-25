@@ -158,8 +158,7 @@ def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
 def _rederive(tree: Path) -> None:
     """The lander's step before the precheck (QUEUE-PLAN checklist 1): re-derive the pins.
 
-    A merge resolution that changes a script's line count or last-change day makes
-    `scripts/scripts_inventory.json` stale; source mode defers `size_pins --write` to integration.
+    A merge resolution that moves a script's line count makes `scripts_inventory.json` stale.
     """
     python = str(tree / ".venv" / "bin" / "python")
     pins = proc.run(
@@ -173,8 +172,6 @@ def _rederive(tree: Path) -> None:
         timeout=600,
     )
     assert pins.code == 0, pins.stderr
-    if os.environ.get("DERIVED_GATE_MODE") == "source":
-        return
     sized = proc.run((python, "scripts/size_pins.py", "--write"), cwd=tree, timeout=300)
     assert sized.code == 0, sized.stderr
 
@@ -591,11 +588,11 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(
         ran, _took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "derived-pins")
-        assert "stale pin(s) rewritten" in line and "test_script_cli_imports.py" in line
-        # Load-independent: `stage_pins` runs `tree_pins` in-process (pins-only) and prints
-        # rederive's own lines; the full `rederive.py` subprocess (150-280 s) is captured and
-        # prints none of them. The stage's own seconds reached 62.6 s at load 43, so no wall bound.
-        assert "rederive: reachable" in str(ran.stdout), _says(ran)
+        if os.environ.get("DERIVED_GATE_MODE") == "source":
+            assert "zz_precheck_probe" in line
+        else:
+            assert "stale pin(s) rewritten" in line and "test_script_cli_imports.py" in line
+            assert "rederive: reachable" in str(ran.stdout), _says(ran)
 
 
 def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: ScratchPool) -> None:
@@ -625,11 +622,10 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
         lines = module.read_text(encoding="utf-8").splitlines()
         module.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
         _commit(tree, "docs(pin): shrink one module by a docstring line")
-        # The lander's order, and the order is the point: the resolution is committed first, then
-        # the pins are re-derived from the committed tree (a pin derived from an uncommitted edit
-        # records the day before the commit and drifts the moment it lands), then that is committed.
-        _rederive(tree)
-        _commit(tree, "chore(derived): re-derive the pins before the suite")
+        # Source mode defers integration pins; exact mode re-derives from the committed tree.
+        if os.environ.get("DERIVED_GATE_MODE") != "source":
+            _rederive(tree)
+            _commit(tree, "chore(derived): re-derive the pins before the suite")
         ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         assert "land-precheck: green — 7 of 7" in str(ran.stdout)
@@ -637,12 +633,13 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
             line = _stage_line(ran, name)
             assert line.split("·")[1].strip() == "exit 0"
             assert "skipped —" not in line, f"{name} is skipped on a clean tree: {line}"
-        # Load-independent detail checks: the clean tree actually ran its owning tests and its
-        # tree-derived pins (not a fallback, a budget kill, or the full rederive 150-280 s away).
+        # Detail checks prove owning tests and pins ran, not a fallback, kill, or full rederive.
         assert "test file(s) attributable, green" in _stage_line(ran, "owning-tests")
-        assert "pins match this tree (rederive --pins-only byte-identical)" in _stage_line(
-            ran, "derived-pins"
-        )
+        pins_line = _stage_line(ran, "derived-pins")
+        if os.environ.get("DERIVED_GATE_MODE") == "source":
+            assert "derived-source: source derived checks green" in pins_line
+        else:
+            assert "pins match this tree (rederive --pins-only byte-identical)" in pins_line
 
 
 def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(

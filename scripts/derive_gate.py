@@ -402,8 +402,19 @@ def source_pins_run(root: Path, run: Callable[..., Any], base: str) -> tuple[int
         env=env,
     )
     code = int(ran.code)
-    tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
-    return code, tail[-1][:160] if tail else f"rederive --source-check exited {code}"
+    text = str(ran.stdout) + "\n" + str(ran.stderr)
+    lines = [one.strip() for one in text.splitlines() if one.strip()]
+    detail = lines[-1] if lines else f"rederive --source-check exited {code}"
+    if code != 0:
+        problems = [
+            one
+            for one in lines
+            if one.startswith("derived-source: ")
+            and "deferred to integration/wave" not in one
+            and "wall certificates deferred" not in one
+        ]
+        detail = problems[0] if problems else detail
+    return code, detail[:160]
 
 
 def _print_problems(prefix: str, problems: list[str]) -> int:
