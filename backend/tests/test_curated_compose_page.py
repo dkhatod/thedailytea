@@ -17,6 +17,7 @@ from typing import cast
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.column_items import item_words, src_key
@@ -331,7 +332,9 @@ def test_a_display_band_asks_for_the_prose_it_prints() -> None:
         "a one-clause deck is a brief"
     )
     album = {
-        "t0": facts("t0", kind="album").model_copy(update={"tracks": ["One", "Two"]}),
+        "t0": facts("t0", kind="album").model_copy(
+            update={"rows": [OrderedRow(title="One"), OrderedRow(title="Two")]}
+        ),
         **{one: bare[one] for one in ids[1:]},
     }
     assert _filler(ids, pool=album).opening_px(_template("tracklist_page")) > 0, (

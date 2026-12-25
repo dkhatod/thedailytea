@@ -54,6 +54,7 @@ from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
+from .stated_rows import stated_rows
 from .story_fetch import story_of
 from .titles import creator_id, trim_title
 from .values import text
@@ -237,6 +238,7 @@ def build_facts(
         generic=adapter is None,
         body=body,
         entries=draft.entries,
+        rows=stated_rows(version.payload),
         relations=draft.relations,
         breaks=list(breaks),
         story=story_of(version.payload),

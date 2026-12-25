@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.common import SCHEMA_VERSION
-from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.page_plan import PagePlan, TextLine
 from app.curated.probes.skeleton import FIXTURE, build_fixture, write_fixture
 from app.curated.typeset import MetricsError
 
@@ -38,7 +38,7 @@ def test_the_fixture_is_a_page_plan_the_reader_can_draw() -> None:
     line = next(p for p in first["primitives"] if p["type"] == "text")["lines"][0]
     # A line states its words and their measured width; `indent_px` carries the initial's box
     # when the type role reserves one (page-plan.ts reads it as optional).
-    assert {"text", "width_px"} <= set(line) <= {"text", "width_px", "indent_px"}
+    assert {"text", "width_px"} <= set(line) <= set(TextLine.model_fields)
     assert isinstance(line["width_px"], int)
 
 

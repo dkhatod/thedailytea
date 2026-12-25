@@ -13,6 +13,7 @@ The moves a page can draw; shapes live in `backend/app/curated/contracts/shots.p
 | A slanted strip | `transform { "rotate_deg": ..., "origin": [0.5, 0.5] }` |
 | The vertical spine | `writing_mode: "vertical"` on a text primitive |
 | A chart of one colour | a `shape` mark's `fill` |
+| An ordered row with a stated duration | a `rows` part over `ItemFacts.rows`; the duration rides its last line as the right-aligned tail, and a long title wraps inside its own row |
 
 A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}` (kind `layout`; `by` cutout/mask, `cause` missing_picture/missing_offer or the picture's stated `cutout_absent` word such as `alignment_mismatch`); an existing mask or cut-out too small for the box states `clip.mask_too_small {holds_px, need_px, clip}`. Generated paper art is ground furniture with no photographic clip or filter. `clip_of` lives in `flow/draw.py`; `filter_of` lives in `flow/filter_offer.py`.
 
