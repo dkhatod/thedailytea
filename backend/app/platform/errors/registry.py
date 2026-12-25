@@ -134,6 +134,30 @@ SPECS = (
         "papers",
         "appearance session token is missing or invalid",
     ),
+    ErrorSpec(
+        "invalid_music_follows",
+        _C.VALIDATION,
+        422,
+        False,
+        "papers",
+        "music follows are not valid",
+    ),
+    ErrorSpec(
+        "music_follows_session_mismatch",
+        _C.CONFLICT,
+        409,
+        False,
+        "papers",
+        "music follows session token is missing or invalid",
+    ),
+    ErrorSpec(
+        "invalid_music_import",
+        _C.VALIDATION,
+        422,
+        False,
+        "papers",
+        "music import is not valid",
+    ),
     ErrorSpec("invalid_cursor", _C.VALIDATION, 400, False, "reading", "cursor is not valid"),
     ErrorSpec(
         "validation_error", _C.VALIDATION, 422, False, "platform", "request data is not valid"

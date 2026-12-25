@@ -424,3 +424,24 @@ enlarged_sharpness = None
 _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+
+# why: FastAPI route handlers registered by decorator · music follows
+save_follows = None
+_ = save_follows
+resolve_follows_import = None
+_ = resolve_follows_import
+commit_follows_import = None
+_ = commit_follows_import
+
+# why: pydantic validators and wire fields are scan-set invisible · music follows
+strict_schema = None
+_ = strict_schema
+unique_mbids = None
+_ = unique_mbids
+clean_disambiguation = None
+_ = clean_disambiguation
+canonical_mbids = None
+_ = canonical_mbids
+write_token = None
+_ = write_token

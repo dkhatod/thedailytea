@@ -56,7 +56,8 @@ def test_manifest_declares_watch_identity_optional_secret_and_bounded_locations(
     m = next(p for p in loaded if p.manifest.id == "concerts").manifest
     assert m.id == "concerts"
     assert m.name == "Concerts & live shows"
-    assert m.sdk == ">=1.2,<2.0"
+    assert m.sdk == ">=1.7,<2.0"
+    assert m.consume_follows is True
     assert m.produces == ("event@1",)
     assert m.timeout_s == 45
     schema = cast(dict[str, Any], m.config_schema)
@@ -67,6 +68,7 @@ def test_manifest_declares_watch_identity_optional_secret_and_bounded_locations(
         "api_key",
         "locations",
         "artists_filter",
+        "max_artists",
         "days_ahead",
         "limit",
     }

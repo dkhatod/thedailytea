@@ -11,7 +11,7 @@
       "type": "string",
       "readOnly": true,
       "maxLength": 512,
-      "pattern": "^(?:calendar:https://[^\\s?#]+\\.[iI][cC][sS](?:[?#][^\\s]*)?|artist:(?:tm:[A-Za-z0-9_-]{1,64}|[^\\s](?:.{0,198}[^\\s])?))$",
+      "pattern": "^(?:calendar:https://[^\\s?#]+\\.[iI][cC][sS](?:[?#][^\\s]*)?|follows:artists|artist:(?:tm:[A-Za-z0-9_-]{1,64}|[^\\s](?:.{0,198}[^\\s])?))$",
       "title": "Artist or calendar",
       "description": "What this source follows. calendar:<https://…ics> reads a venue or festival calendar without any key; artist:<name> or artist:tm:<id> follows one artist's upcoming shows through Ticketmaster Discovery and needs its optional API key."
     },
@@ -76,6 +76,14 @@
       "maxLength": 1000,
       "title": "Artists to keep in a calendar (optional)",
       "description": "For a calendar: watch, keep only events whose title contains one of these artist names as a whole phrase, case-insensitive. Separate names with a new line or comma. Ignored for artist: watches."
+    },
+    "max_artists": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10,
+      "title": "Followed artists per fetch",
+      "description": "For a follows:artists watch, the most followed artists one fetch resolves through Ticketmaster."
     },
     "days_ahead": {
       "type": "integer",

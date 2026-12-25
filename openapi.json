@@ -10215,6 +10215,448 @@
         }
       }
     },
+    "/v1/me/music-follows": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Read Follows",
+        "operationId": "read_follows_v1_me_music_follows_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicFollowsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save Follows",
+        "operationId": "save_follows_v1_me_music_follows_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          },
+          {
+            "name": "X-Music-Follows-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by a music follows GET for this session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicFollowsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicFollowsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Missing or invalid music follows session token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/music-follows/import/resolve": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Resolve Follows Import",
+        "operationId": "resolve_follows_import_v1_me_music_follows_import_resolve_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicImportResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicImportResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/music-follows/import/commit": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Commit Follows Import",
+        "operationId": "commit_follows_import_v1_me_music_follows_import_commit_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          },
+          {
+            "name": "X-Music-Follows-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by a music follows GET for this session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicImportCommitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicFollowsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Missing or invalid music follows session token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -13163,6 +13605,379 @@
         ],
         "title": "MemoryOut",
         "description": "Counts over this paper's recent editions and this reader's opens."
+      },
+      "MusicFollowInput": {
+        "properties": {
+          "mbid": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Mbid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "disambiguation": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Disambiguation",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mbid",
+          "name"
+        ],
+        "title": "MusicFollowInput"
+      },
+      "MusicFollowOutput": {
+        "properties": {
+          "mbid": {
+            "type": "string",
+            "title": "Mbid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "disambiguation": {
+            "type": "string",
+            "title": "Disambiguation"
+          },
+          "added_via": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Added Via"
+          },
+          "added_at": {
+            "type": "string",
+            "title": "Added At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mbid",
+          "name",
+          "disambiguation",
+          "added_via",
+          "added_at"
+        ],
+        "title": "MusicFollowOutput"
+      },
+      "MusicFollowsDocument": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema"
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/MusicFollowOutput"
+            },
+            "type": "array",
+            "title": "Artists"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema",
+          "artists"
+        ],
+        "title": "MusicFollowsDocument"
+      },
+      "MusicFollowsInput": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema"
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/MusicFollowInput"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Artists"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema",
+          "artists"
+        ],
+        "title": "MusicFollowsInput"
+      },
+      "MusicFollowsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "write_token": {
+            "type": "string",
+            "title": "Write Token"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "follows": {
+            "$ref": "#/components/schemas/MusicFollowsDocument"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "write_token",
+          "saved",
+          "follows"
+        ],
+        "title": "MusicFollowsResponse"
+      },
+      "MusicImportArtist": {
+        "properties": {
+          "mbid": {
+            "type": "string",
+            "title": "Mbid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "disambiguation": {
+            "type": "string",
+            "title": "Disambiguation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mbid",
+          "name",
+          "disambiguation"
+        ],
+        "title": "MusicImportArtist"
+      },
+      "MusicImportCandidate": {
+        "properties": {
+          "mbid": {
+            "type": "string",
+            "title": "Mbid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "disambiguation": {
+            "type": "string",
+            "title": "Disambiguation"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "begin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Begin"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mbid",
+          "name",
+          "disambiguation"
+        ],
+        "title": "MusicImportCandidate"
+      },
+      "MusicImportCommitRequest": {
+        "properties": {
+          "mbids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 25,
+            "minItems": 1,
+            "title": "Mbids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mbids"
+        ],
+        "title": "MusicImportCommitRequest"
+      },
+      "MusicImportResolveRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "text",
+              "csv"
+            ],
+            "title": "Format",
+            "default": "text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "MusicImportResolveRequest"
+      },
+      "MusicImportResolveResponse": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MusicImportRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "MusicImportResolveResponse"
+      },
+      "MusicImportRow": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "raw": {
+            "type": "string",
+            "title": "Raw"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mbid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mbid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "needs_confirmation",
+              "not_found",
+              "invalid"
+            ],
+            "title": "Status"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/MusicImportCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "artist": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicImportArtist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "redirected_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirected From"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "raw",
+          "name",
+          "mbid",
+          "status"
+        ],
+        "title": "MusicImportRow"
       },
       "NativeFace": {
         "properties": {

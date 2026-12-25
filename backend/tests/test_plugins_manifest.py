@@ -91,7 +91,7 @@ def test_bad_data_class_is_rejected(p: Path) -> None:
 
 
 def test_sdk_range_must_include_current_sdk(p: Path) -> None:
-    assert SDK_VERSION == "1.6.0"  # payload.source_name (ADR-0095 §2), additive
+    assert SDK_VERSION == "1.7.0"
     for spec, ok in [
         (">=1.0,<2.0", True),
         (">=1.0.0,<2.0.0", True),
@@ -108,6 +108,14 @@ def test_sdk_range_must_include_current_sdk(p: Path) -> None:
             with pytest.raises(ManifestError) as e:
                 load_manifest(write(p, body))
             assert e.value.kind == "sdk_incompatible"
+
+
+def test_consume_follows_is_boolean_and_defaults_false(p: Path) -> None:
+    assert load_manifest(write(p, VALID)).consume_follows is False
+    assert load_manifest(write(p, VALID + "consume_follows = true\n")).consume_follows is True
+    with pytest.raises(ManifestError) as e:
+        load_manifest(write(p, VALID + 'consume_follows = "yes"\n'))
+    assert e.value.kind == "bad_consume_follows"
 
 
 def test_unreadable_file_is_a_structured_error(p: Path) -> None:

@@ -7,6 +7,7 @@ Base = MetaData()
 from app.models.accounts import (  # noqa: E402
     appearance_prefs,
     auth_throttle,
+    music_follows,
     notebook_prefs,
     reader_prefs,
     sessions,
@@ -74,6 +75,7 @@ __all__ = [
     "items",
     "job_requests",
     "jobs",
+    "music_follows",
     "note_aside_marks",
     "note_marks",
     "note_sources",

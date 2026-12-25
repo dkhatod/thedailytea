@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1321,
-  "inline": 1751,
-  "total": 3072
+  "shared": 1335,
+  "inline": 1769,
+  "total": 3104
  },
  "concepts": [
   {
@@ -14,8 +14,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 53,
-   "lines": 177
+   "consumers": 54,
+   "lines": 186
   },
   {
    "name": "Database",
@@ -35,7 +35,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 22,
-   "lines": 82
+   "lines": 85
   },
   {
    "name": "load_settings",
@@ -484,7 +484,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 5
   },
   {
@@ -494,7 +494,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 27
   },
   {
@@ -504,7 +504,7 @@
    "symbol": "current_user",
    "area": "backend/api",
    "purpose": "The user behind the `tdt_session` cookie, or 401.",
-   "consumers": 19,
+   "consumers": 20,
    "lines": 19
   },
   {
@@ -538,6 +538,16 @@
    "lines": 43
   },
   {
+   "name": "session_write_token",
+   "kind": "function",
+   "path": "backend/app/api/session_token.py",
+   "symbol": "session_write_token",
+   "area": "backend/api",
+   "purpose": "Bind a write token to the verified session and its preference domain.",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
    "name": "client_address",
    "kind": "function",
    "path": "backend/app/api/deps.py",
@@ -548,23 +558,13 @@
    "lines": 13
   },
   {
-   "name": "session_write_token",
-   "kind": "function",
-   "path": "backend/app/api/session_token.py",
-   "symbol": "session_write_token",
-   "area": "backend/api",
-   "purpose": "Bind a write token to the verified session and its preference domain.",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "AppError",
    "kind": "class",
    "path": "backend/app/core/errors.py",
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 41,
+   "consumers": 43,
    "lines": 5
   },
   {
@@ -574,7 +574,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 13
   },
   {
@@ -678,6 +678,16 @@
    "lines": 5
   },
   {
+   "name": "ArtistSnapshot",
+   "kind": "class",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "ArtistSnapshot",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 4
+  },
+  {
    "name": "InvalidCredentialsError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -696,6 +706,16 @@
    "purpose": "The user-supplied source could not be turned into a valid config.",
    "consumers": 5,
    "lines": 5
+  },
+  {
+   "name": "MusicFollows",
+   "kind": "class",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "MusicFollows",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 3
   },
   {
    "name": "RoleRequiredError",
@@ -1118,6 +1138,26 @@
    "lines": 7
   },
   {
+   "name": "followed_artists",
+   "kind": "function",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "followed_artists",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "merge_follows",
+   "kind": "function",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "merge_follows",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 45
+  },
+  {
    "name": "parse_schedule",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
@@ -1246,6 +1286,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 4
+  },
+  {
+   "name": "MusicFollow",
+   "kind": "class",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "MusicFollow",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "NoteTitleTaken",
@@ -1518,6 +1568,16 @@
    "lines": 9
   },
   {
+   "name": "normalize_mbid",
+   "kind": "function",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "normalize_mbid",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
+  },
+  {
    "name": "now_utc",
    "kind": "function",
    "path": "backend/app/core/auth/sessions.py",
@@ -1558,6 +1618,16 @@
    "lines": 17
   },
   {
+   "name": "parse_import_text",
+   "kind": "function",
+   "path": "backend/app/core/music_import.py",
+   "symbol": "parse_import_text",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "printable",
    "kind": "function",
    "path": "backend/app/core/paywall.py",
@@ -1586,6 +1656,16 @@
    "purpose": "Top-level properties marked `\"readOnly\": true`.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "replace_follows",
+   "kind": "function",
+   "path": "backend/app/core/music_follows.py",
+   "symbol": "replace_follows",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 29
   },
   {
    "name": "retry_decision",
@@ -2008,6 +2088,16 @@
    "lines": 11
   },
   {
+   "name": "StoredVersion",
+   "kind": "class",
+   "path": "backend/app/curated/facts/adapter_types.py",
+   "symbol": "StoredVersion",
+   "area": "backend/curated",
+   "purpose": "One stored item version, and the source facts that sit beside it.",
+   "consumers": 21,
+   "lines": 20
+  },
+  {
    "name": "facts_for",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -2026,16 +2116,6 @@
    "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
    "consumers": 21,
    "lines": 39
-  },
-  {
-   "name": "StoredVersion",
-   "kind": "class",
-   "path": "backend/app/curated/facts/adapter_types.py",
-   "symbol": "StoredVersion",
-   "area": "backend/curated",
-   "purpose": "One stored item version, and the source facts that sit beside it.",
-   "consumers": 19,
-   "lines": 20
   },
   {
    "name": "one_day_edition",
@@ -2188,6 +2268,16 @@
    "lines": 29
   },
   {
+   "name": "Draft",
+   "kind": "class",
+   "path": "backend/app/curated/facts/adapter_types.py",
+   "symbol": "Draft",
+   "area": "backend/curated",
+   "purpose": "What one source states about one item, before the shared rules apply.",
+   "consumers": 13,
+   "lines": 50
+  },
+  {
    "name": "FitCode",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -2236,16 +2326,6 @@
    "purpose": "Who made the item.",
    "consumers": 12,
    "lines": 5
-  },
-  {
-   "name": "Draft",
-   "kind": "class",
-   "path": "backend/app/curated/facts/adapter_types.py",
-   "symbol": "Draft",
-   "area": "backend/curated",
-   "purpose": "What one source states about one item, before the shared rules apply.",
-   "consumers": 12,
-   "lines": 50
   },
   {
    "name": "Edition",
@@ -2408,6 +2488,16 @@
    "lines": 10
   },
   {
+   "name": "text",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "text",
+   "area": "backend/curated",
+   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
+   "consumers": 10,
+   "lines": 5
+  },
+  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2506,16 +2596,6 @@
    "purpose": "Whether a crop may follow this picture's subject, and the fact that says not.",
    "consumers": 9,
    "lines": 17
-  },
-  {
-   "name": "text",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "text",
-   "area": "backend/curated",
-   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
-   "consumers": 9,
-   "lines": 5
   },
   {
    "name": "DeskRecord",
@@ -8944,7 +9024,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 37,
+   "consumers": 40,
    "lines": 13
   },
   {
@@ -8954,7 +9034,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 36,
+   "consumers": 38,
    "lines": 7
   },
   {
@@ -8964,7 +9044,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 33,
+   "consumers": 36,
    "lines": 74
   },
   {
@@ -8974,7 +9054,7 @@
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 18,
+   "consumers": 19,
    "lines": 15
   },
   {
@@ -8994,7 +9074,7 @@
    "symbol": "http_failure",
    "area": "backend/plugins",
    "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 22
   },
   {
@@ -9004,8 +9084,8 @@
    "symbol": "PluginManifest",
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 10,
-   "lines": 15
+   "consumers": 11,
+   "lines": 16
   },
   {
    "name": "parse_feed",
@@ -9028,6 +9108,16 @@
    "lines": 9
   },
   {
+   "name": "FollowedArtist",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "FollowedArtist",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 4
+  },
+  {
    "name": "ScrapeRecipe",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -9045,7 +9135,7 @@
    "area": "backend/plugins",
    "purpose": "Parse and validate `plugin.toml`.",
    "consumers": 7,
-   "lines": 55
+   "lines": 62
   },
   {
    "name": "ScrapedPage",
@@ -9134,7 +9224,7 @@
    "symbol": "BaseRepository",
    "area": "backend/repositories",
    "purpose": "Parent of every user-scoped repository.",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 41
   },
   {
@@ -9638,6 +9728,16 @@
    "lines": 3
   },
   {
+   "name": "MusicFollowsInput",
+   "kind": "class",
+   "path": "backend/app/schemas/music_follows.py",
+   "symbol": "MusicFollowsInput",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 19
+  },
+  {
    "name": "NoteCreate",
    "kind": "class",
    "path": "backend/app/schemas/notes.py",
@@ -9724,8 +9824,8 @@
    "symbol": "run_ingest",
    "area": "backend/services",
    "purpose": "Fetch one source and write what changed.",
-   "consumers": 14,
-   "lines": 211
+   "consumers": 15,
+   "lines": 214
   },
   {
    "name": "DecodePasses",
@@ -10038,6 +10138,26 @@
    "lines": 5
   },
   {
+   "name": "erase_account",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 10
+  },
+  {
+   "name": "export_account",
+   "kind": "function",
+   "path": "backend/app/services/account_export.py",
+   "symbol": "export_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 208
+  },
+  {
    "name": "failure_error",
    "kind": "function",
    "path": "backend/app/services/job_failures.py",
@@ -10198,6 +10318,16 @@
    "lines": 18
   },
   {
+   "name": "MusicBrainzPacer",
+   "kind": "class",
+   "path": "backend/app/services/musicbrainz.py",
+   "symbol": "MusicBrainzPacer",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 21
+  },
+  {
    "name": "_state_cutout",
    "kind": "function",
    "path": "backend/app/services/picture_passes.py",
@@ -10246,26 +10376,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 6
-  },
-  {
-   "name": "erase_account",
-   "kind": "function",
-   "path": "backend/app/services/account_erase.py",
-   "symbol": "erase_account",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 10
-  },
-  {
-   "name": "export_account",
-   "kind": "function",
-   "path": "backend/app/services/account_export.py",
-   "symbol": "export_account",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 203
   },
   {
    "name": "fetch_source_now",
@@ -10448,6 +10558,26 @@
    "lines": 19
   },
   {
+   "name": "ArtistCandidate",
+   "kind": "class",
+   "path": "backend/app/services/musicbrainz.py",
+   "symbol": "ArtistCandidate",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
+   "name": "ArtistRecord",
+   "kind": "class",
+   "path": "backend/app/services/musicbrainz.py",
+   "symbol": "ArtistRecord",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "ComposerBindingError",
    "kind": "class",
    "path": "backend/app/services/composer_record.py",
@@ -10495,7 +10625,7 @@
    "area": "backend/services",
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 2,
-   "lines": 9
+   "lines": 10
   },
   {
    "name": "InvalidCapabilityError",
@@ -10526,6 +10656,16 @@
    "purpose": "One run's allowance of cut-outs: a count per row, and the run's own seconds ceiling.",
    "consumers": 2,
    "lines": 46
+  },
+  {
+   "name": "MusicBrainzClient",
+   "kind": "class",
+   "path": "backend/app/services/musicbrainz.py",
+   "symbol": "MusicBrainzClient",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 87
   },
   {
    "name": "PageTabs",

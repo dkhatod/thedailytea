@@ -105,6 +105,14 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         "score",
         "season",
         "season_year",
+        "artist",
+        "artist_mbids",
+        "release_group_mbid",
+        "release_mbid",
+        "primary_type",
+        "secondary_types",
+        "release_date",
+        "first_release_date",
     }
 )
 

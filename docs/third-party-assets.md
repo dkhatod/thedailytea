@@ -51,6 +51,7 @@ media.
   `item_versions` needs an owner retention/removal decision. The
   [FAQ](https://developer.ticketmaster.com/support/faq/) states 2 requests per
   second and 5,000 per day (the API page states 5 per second).
+- **MusicBrainz and ListenBrainz (`plugins/music_releases`, manual follows import):** MusicBrainz core data (artists, release groups, release dates, artist credits) is CC0; supplementary data and search indexes are CC BY-NC-SA 3.0 and only release-group facts/search candidates are used. ListenBrainz listen data is CC0. Both require a contact User-Agent and at most one request per second; the import sends `MUSICBRAINZ_USER_AGENT` (default `TheDailyTea/1.0 (https://github.com/dkhatod/thedailytea)`) and the plugin sends the same contact. Cover art (Cover Art Archive) is not fetched or stored.
 - **Venue and festival iCalendar feeds:** the plugin credits `X-WR-CALNAME` or
   the feed host and links to the event URL when one is stated. Each venue's or
   feed's terms and robots policy belong to that venue.

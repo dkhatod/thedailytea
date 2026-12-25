@@ -5,7 +5,7 @@ verified: 2026-12-24
 
 # Data model
 
-What the clean 39-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
+What the clean 40-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
 
 UUID primary keys, `timestamptz` in UTC. Every press decision reads one injected UTC instant from `app.services.clock`; `editions.local_date` is the paper-local calendar date of the intended schedule slot (schedule/catch-up) or of the compose instant (manual), never a browser or UTC date. A malformed stored paper zone is typed unavailable, never silently UTC.
 
@@ -43,12 +43,12 @@ users ─┬─ sessions
        │         └─ note_sources ──► item_versions (RESTRICT)
        ├─ item_highlights ──► item_versions (RESTRICT), origin edition (SET NULL)
        ├─ item_reads / read_clearings
-       └─ appearance_prefs / weather_prefs / reader_prefs / notebook_prefs
+       └─ appearance_prefs / weather_prefs / music_follows / reader_prefs / notebook_prefs
 jobs, plugins, worker_heartbeat, instance_settings, instance_secrets, auth_throttle
 ```
 
-Context ownership: accounts 7, papers 3, sources 6, ingest 2, editions 8,
-reading 7, plugins 1, platform 5 = **39 tables**. Composition owns no table and
+Context ownership: accounts 8, papers 3, sources 6, ingest 2, editions 8,
+reading 7, plugins 1, platform 5 = **40 tables**. Composition owns no table and
 no network.
 
 ## 2. Accounts and instance
@@ -60,10 +60,17 @@ no network.
   is no `revoked_at`.
 - `auth_throttle`: fixed-window counters keyed by hashed client/user keys; an
   instance allowlist table with no `user_id`.
-- Preferences: `appearance_prefs`, `weather_prefs`, `reader_prefs` and
-  `notebook_prefs` each have one row per user and cascade from `users`.
-  `weather_prefs` stores a versioned location in one `F`/`C` unit; it stores
-  no observations. `reader_prefs` carries an `updated_at` trigger.
+- Preferences: `appearance_prefs`, `weather_prefs`, `music_follows`,
+  `reader_prefs` and `notebook_prefs` each have one row per user and cascade from
+  `users`. `weather_prefs` stores a versioned location in one `F`/`C` unit; it
+  stores no observations. `music_follows` stores schema version 1 and an `artists`
+  JSONB array keyed by MusicBrainz MBID with name/disambiguation snapshot and
+  `added_via`/`added_at` provenance, no provider payload or provider IDs; it is
+  exported with preferences, erased by account erase, and injected read-only into
+  plugins that declare `consume_follows` ([music follows](music-follows.md)). The
+  keep-or-delete policy for follows imported from a future streaming adapter after
+  disconnect is Provisional pending owner/legal reading. `reader_prefs` carries an
+  `updated_at` trigger.
 - `connections` / `connection_states`: per-user encrypted OAuth grants and
   single-use sign-in state. Tokens are encrypted before storage and omitted
   from ordinary reads and exports.

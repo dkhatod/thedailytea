@@ -39,6 +39,7 @@ from app.services.clock import utcnow
 from app.services.ingest_context import HostContext, _plugin_log
 from app.services.ingest_result import IngestResult, finish_state, when
 from app.services.ingest_store import store_batch, version_row
+from app.services.music_follows import plugin_follows
 from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
@@ -209,6 +210,9 @@ async def run_ingest(
             state=prior_state,
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
+            follows=await plugin_follows(
+                session, user_id=user_id, consume=plugin.manifest.consume_follows
+            ),
         )
         fetch_started = time.monotonic()
         try:

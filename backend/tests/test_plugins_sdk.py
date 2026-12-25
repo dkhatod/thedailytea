@@ -18,6 +18,7 @@ from app.plugins.sdk import (
     FailureKind,
     FetchContext,
     FetchResult,
+    FollowedArtist,
     Item,
     PluginManifest,
     RenderedPage,
@@ -98,15 +99,10 @@ def test_fetch_result_is_items_or_failure() -> None:
     assert isinstance(fail, TypedFailure)
 
 
-def test_context_protocol_has_exactly_six_members() -> None:
-    """§2: ctx provides http, render, scrape, state, log and now — nothing else.
-
-    This is the mechanical half of the plugin boundary invariant: no DB
-    handle anywhere in the type. A new member here is a boundary change
-    requiring an ADR (ADR-0036 added `render`; ADR-0069 added `scrape`).
-    """
+def test_context_protocol_has_exactly_seven_members() -> None:
+    """§2: ctx provides http, render, scrape, state, log, now and read-only follows."""
     hints = typing.get_type_hints(FetchContext)
-    assert set(hints) == {"http", "render", "scrape", "state", "log", "now"}
+    assert set(hints) == {"http", "render", "scrape", "state", "log", "now", "follows"}
 
 
 def test_context_members_have_no_database_type() -> None:
@@ -117,6 +113,13 @@ def test_context_members_have_no_database_type() -> None:
     for name, hint in hints.items():
         assert "engine" not in str(hint).lower(), f"{name} looks like a DB handle"
         assert "session" not in str(hint).lower(), f"{name} looks like a DB handle"
+
+
+def test_followed_artist_is_frozen_and_has_no_provider_payload() -> None:
+    row = FollowedArtist(mbid="a74b1b7f-71a5-4011-9441-d0b5e4122711", name="Radiohead")
+    assert row.disambiguation == ""
+    with pytest.raises(FrozenInstanceError):
+        row.name = "changed"  # type: ignore[misc]
 
 
 def test_context_now_is_an_injectable_clock() -> None:
@@ -135,6 +138,7 @@ class FakeCtx:
         self.now = lambda: datetime.now(UTC)
         self.render: Callable[[str], Awaitable[RenderedPage]] = self.render_factory()
         self.scrape = self.scrape_factory()
+        self.follows: tuple[FollowedArtist, ...] = ()
 
     def scrape_factory(self) -> Callable[[ScrapeRecipe], Awaitable[ScrapedPage]]:
         async def scrape(recipe: ScrapeRecipe) -> ScrapedPage:
