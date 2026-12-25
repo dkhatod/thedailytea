@@ -16,6 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import scripts_inventory as inv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 HARNESS_TOML = '[tool.tdt.visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
@@ -76,8 +77,13 @@ def test_the_top_level_count_holds_the_ceiling() -> None:
 
 def test_the_committed_inventory_is_this_tree() -> None:
     """`scripts/scripts_inventory.json` is derived: stale is red until re-derived."""
-    drift = inv.drift(REPO)
-    assert drift == (), "\n".join(drift)
+    if derive_gate.integration_mode():
+        drift = inv.drift(REPO)
+        assert drift == (), "\n".join(drift)
+    else:
+        assert inv.unregistered(REPO) == ()
+        assert inv.registry_problems(REPO) == ()
+        assert inv.ratchet_problems(REPO) == ()
 
 
 # --- the gate's red: unregistered, and the two ways out ------------------------------------------
@@ -219,7 +225,11 @@ def test_gate_without_a_scripts_directory_is_not_measured(tmp_path: Path) -> Non
 
 
 def test_the_census_counts_every_top_level_script_including_the_package_marker() -> None:
-    data = json.loads((REPO / inv.INVENTORY).read_text(encoding="utf-8"))
+    data = (
+        json.loads((REPO / inv.INVENTORY).read_text(encoding="utf-8"))
+        if derive_gate.integration_mode()
+        else inv.build(REPO)
+    )
     assert sorted(data["scripts"]) == list(inv.top_level(REPO))
     assert data["count"] == len(data["scripts"])
     assert "__init__" in data["scripts"]

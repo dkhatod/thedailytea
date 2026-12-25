@@ -24,6 +24,7 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _path)
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -131,6 +132,9 @@ def _git_commit(root: Path, message: str = "fixture") -> None:
 
 
 def test_the_real_tree_records_a_budget_row_for_every_scoped_ge_50_file() -> None:
+    if not derive_gate.integration_mode():
+        assert derive_gate.size_problems(REPO) == []
+        return
     budgets = json.loads((REPO / BUDGETS).read_text(encoding="utf-8"))
     missing = sorted(
         rel
@@ -284,6 +288,9 @@ def test_a_recorded_row_over_the_ceiling_needs_a_written_reason(
 
 
 def test_the_real_tree_is_green_and_a_write_is_byte_identical() -> None:
+    if not derive_gate.integration_mode():
+        assert derive_gate.size_problems(REPO) == []
+        return
     before = {rel: (REPO / rel).read_bytes() for rel in (BUDGETS, TEST_REL)}
     assert size_pins.run(REPO, write=False) == 0
     assert size_pins.run(REPO, write=True) == 0

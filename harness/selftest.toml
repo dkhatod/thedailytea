@@ -741,3 +741,13 @@ invoker = "manual: the concept ledger's check (`make concepts`) and regenerator 
 valid = { args = [], expect = "text" }
 invalid = { args = ["ARGS=--nope"], expect = "refuses" }
 
+[[registered]]
+entry = "scripts/derive_gate.py"
+why = """`make check-sizes` / `check-sizes-changed` / `verify-static` / `verify-static-changed` /
+`reachable` — the source-mode gate wrapper that landed with PR #259. The recipes choose source vs
+integration and run `scripts/derive_gate.py sizes|reachable|walls`; it has no standalone `make`
+target, so it is registered rather than an instrument row. It owns no policy of its own: each
+check delegates to an existing owner (`check_sizes`, `concepts`, `scripts_inventory`, `tip_audit`,
+`reachable`), and its probes, refusals and rollback toggle are owned by
+`scripts/tests/test_derive_gate.py`."""
+

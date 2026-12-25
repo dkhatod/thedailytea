@@ -93,6 +93,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from land_suite_config import OWNER_TESTS_CAP_ENV  # noqa: E402  # pyrefly: ignore[missing-import]
 from tools.test_visibility import obligations, reconcile_cli  # noqa: E402
@@ -609,6 +610,7 @@ def main(
         # the gate that spends the seconds is the default mode.
         return print_plan(select(ROOT, base), select_fe(ROOT, base))
     print(f"verify-changed: base {base} - {chosen.why}")
+    run = derive_gate.env_runner(run, derive_gate.child_env(base))
     started = time.monotonic()
 
     static_code, static_seconds = _run(["verify-static-changed", f"BASE={base}"], run)

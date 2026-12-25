@@ -843,18 +843,12 @@ why = "Generated pins and stamps are checkable only by their own tests, and a st
 [[tool.tdt.obligations.entry]]
 id = "derived-checks"
 lane = "derived"
-claim = "Every changed path is checked against the derived pins, index, inventory and wall certificates it can stale."
+claim = "Every changed path is checked for source-owned derived defects; integration regenerates and verifies exact committed derived artifacts once at the wave or land tip."
 applies_to = ["**"]
 checks = ["make walls-refresh"]
-enforced = [
-  "uv run python scripts/size_pins.py --check",
-  "uv run python scripts/concepts.py --check --worktree",
-  "uv run python scripts/scripts_inventory.py --check",
-  "uv run python scripts/tip_stamps.py --signal",
-  "uv run python scripts/tip_audit.py --require-tip",
-]
+enforced = ["uv run python scripts/rederive.py --source-check"]
 owner = "scripts/rederive.py"
-why = "Derived pins are not import-reachable from the files that stale them, so without their owning checks a stale pin reads green in verify-changed and reds in review or CI."
+why = "Source edits stale generated artifacts by design; the source gate rejects derived edits and source defects without demanding per-PR derived churn, while integration owns exact regeneration."
 
 [[tool.tdt.obligations.entry]]
 id = "tenant-scope-guard"

@@ -84,7 +84,9 @@ def read_only_run(run: Runner) -> Runner:
 
 
 def read_only_floor(selected: str, *, root: Path = ROOT, run: Runner = proc.run) -> int:
-    return land_check.run_checks(selected, root=root, run=read_only_run(run), include_corpus=False)
+    return land_check.run_checks(
+        selected, root=root, run=read_only_run(run), include_corpus=False, source=True
+    )
 
 
 def _workflow_doc(root: Path, name: str) -> dict | None:
@@ -333,8 +335,9 @@ def plan_lines(
         "prepush: plan docs-examples · scripts/check_examples.py --no-run (static layer)",
         f"prepush: plan floor · scripts/land_check.py --base {base} — stages: {', '.join(stages)}",
         "prepush: plan floor owners · scripts/verify_changed.py (owner tests, non -x),"
-        " scripts/rederive.py --check (pins, read-only — no tree writes), scripts/static_delta.py,"
-        " scripts/check_sizes.py, scripts/check_comments.py, scripts/tip_stamps.py, tip-audit",
+        " scripts/rederive.py --check (integration pins) / --source-check (source derived gate),"
+        " scripts/static_delta.py, scripts/check_sizes.py, scripts/check_comments.py,"
+        " scripts/tip_stamps.py, tip-audit",
         "prepush: plan corpus-quality · skipped — bounded local prepush leaves the"
         " private-corpus run to make land-corpus",
         f"prepush: plan CI jobs · verify.yml: {', '.join(jobs) if jobs else 'not readable'}",
@@ -414,8 +417,8 @@ def main(
     if red:
         print(
             f"prepush: red — {len(red)} stage(s) red ({', '.join(red)}); fix the red rows above."
-            " Derived pins: run uv run python scripts/rederive.py, commit the rewritten files,"
-            " then re-run make prepush."
+            " Integration tips run uv run python scripts/rederive.py and commit; source PRs keep"
+            " source-owned fixes and let integration/wave regenerate derived files."
         )
         if unmeasured:
             print(f"prepush: also NOT MEASURED: {', '.join(unmeasured)}")
