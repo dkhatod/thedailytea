@@ -27,7 +27,6 @@ from app.curated.contracts.facts import (
     TextExtent,
     When,
 )
-from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.contracts.shapes import (
     Coverage,
     Ingredient,
@@ -98,7 +97,6 @@ class Draft:
     stated_unit: LengthUnit = "watch"
     picture: Picture | None = None
     entries: tuple[Entry, ...] = ()
-    rows: tuple[OrderedRow, ...] = ()
     relations: tuple[EntryRelation, ...] = ()
     when: When | None = None
     place: str | None = None

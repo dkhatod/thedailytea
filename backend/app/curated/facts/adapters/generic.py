@@ -15,10 +15,9 @@ Two rules, and the rest is the builder's:
   contract does not carry is not guessed at: the item is an article, which `editor`
   prints as a notice or a row (`contracts.common.ItemKind`).
 
-The documented conventions are the ones `docs/drawing-vocabulary.md` §4.2
-names — `payload.summary`, `payload.description`, `payload.image{url,width,height}`,
-`payload.place` — plus `payload.location`, which an events plugin already writes, and
-`payload.rows`, the stated ordered rows (`facts.ordered_rows.stated_rows`).
+The documented conventions are the ones `docs/plugins.md` Items names —
+`payload.summary`, `payload.description`, `payload.image{url,width,height}`,
+`payload.place` — plus `payload.location`, which an events plugin already writes.
 """
 
 from __future__ import annotations
@@ -31,7 +30,6 @@ from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import Body, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.clean import prose
-from app.curated.facts.ordered_rows import stated_rows
 from app.curated.facts.pictures import lead_picture
 from app.curated.facts.values import mapping, positive, text
 
@@ -68,7 +66,6 @@ def draft(version: StoredVersion) -> Draft:
         summary=summary,
         place=_place(payload),
         picture=picture,
-        rows=stated_rows(payload),
         stated_seconds=hint[1] if hint is not None and hint[0] == "duration" else None,
         stated_words=hint[1] if hint is not None and hint[0] == "words" else None,
         stated_unit="listen" if kind in LISTENING_KINDS else "watch",

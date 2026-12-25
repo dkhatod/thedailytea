@@ -217,6 +217,22 @@ def test_the_rows_slot_is_the_ordered_rows_fact_and_tracks_is_gone() -> None:
     assert OrderedRow(title="One").duration_s is None
 
 
+def test_every_source_adapter_receives_the_stated_rows() -> None:
+    version = StoredVersion(
+        item_id="i1",
+        version_id="v1",
+        source_id="src1",
+        plugin_id="all_events",
+        type="event",
+        payload={"title": "A talk", "rows": [{"title": "One", "ms": 1000}]},
+        title="A talk",
+        url="https://example.test/event",
+        outlet="Public Lookup",
+    )
+    facts = build_facts(version)
+    assert [(one.title, one.duration_s) for one in facts.rows] == [("One", 1)]
+
+
 def test_ordered_rows_are_content_that_versions() -> None:
     assert "rows" in STABLE_FIELDS
     assert content_hash({"title": "T", "rows": [{"title": "A", "ms": 1000}]}) != content_hash(
