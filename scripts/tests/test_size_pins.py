@@ -424,7 +424,8 @@ def test_a_dead_row_is_dropped_and_a_shrink_below_the_line_is_dropped(tmp_path: 
 
 
 def _seed_reasons(root: Path, reasons: dict[str, str]) -> None:
-    _write(root / "scripts/size_debt_reasons.json", _table(reasons))
+    text = json.dumps(reasons, indent=2, sort_keys=True) + "\n"
+    _write(root / "scripts/size_debt_reasons.json", text)
 
 
 def _reasons(root: Path) -> dict[str, str]:
