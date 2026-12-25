@@ -17,13 +17,14 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Length, Picture
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow import edition_sections
 from app.curated.flow.screening_room import MARQUEE_ASPECT, TYPE_BLOCK, marquee_block
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_critic_fixture import editorial_of, facts_of
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_picture_fixtures import stated_picture
 
 STYLE = load_style()
 FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
@@ -34,14 +35,12 @@ def _cuts() -> dict[str, Cut]:
     return {font.metrics_id: load_cut(font.metrics_id) for font in STYLE.fonts.values()}
 
 
-def _still(px_w: int = 1920, px_h: int = 1080, **update: object) -> Picture:
+def _still(px_w: int = 1920, px_h: int = 1080, *, missing: bool = False) -> Picture:
     """A landscape still, or the shape a test names (a portrait, a refused file)."""
-    return legacy_picture(
+    return stated_picture(
         url=f"https://example.com/still-{px_w}x{px_h}.jpg",
-        aspect=f"{px_w}:{px_h}",
-        px_w=px_w,
-        px_h=px_h,
-        **update,  # type: ignore[arg-type]
+        capacity=PictureCapacity(px_w=px_w, px_h=px_h, aspect_label=f"{px_w}:{px_h}"),
+        missing=missing,
     )
 
 

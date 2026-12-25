@@ -8,6 +8,7 @@ A story states one lead picture: `facts.pictures.lead_picture(payload)`. Every m
 
 - `of(picture).capacity`: pixels, content frame, shape, focus, quiet map, subjects, burned-in caption band.
 - `of(picture).affordance`: the first refusal, whether the picture was measured, and why it states no numbers.
+- A `Picture` carries its identity fields and one `facts: PictureFacts` record; a measurement is never a top-level key on `Picture`.
 - `picture.kind`: `photograph`, `video still`, `key art`, ...; `picture.caption` is caption text with credit removed; `picture.credit` and `picture.credit_label` state the source's credit words; all three are `None` when the page states none, and an `alt` never supplies them.
 
 The plugin SDK keeps a figure's `<figcaption>` as the picture's `figcaption` (`app/plugins/blocks.py`). A body picture is the same `Picture` record plus the words a figure prints: `facts.body_pictures.essay_pictures(blocks, lead)` returns `BodyPicture` records (`picture`, `caption`, `credit`, `position`, `dedupe_key`, `unmeasured_reason`). One photograph states one record: a lead copy or repeat at another size has the same `photo_key` and states no second record. `unmeasured_reason` is `refused` (cost), `skipped` (already read) or `absent` (no file).

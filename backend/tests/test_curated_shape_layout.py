@@ -10,11 +10,13 @@ import pytest
 from app.curated.contracts.block_language import Block, Primitive
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.shape_layout import solve
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edition, facts
+from tests.curated_picture_fixtures import stated_picture
 
 
 def _region(region_id: str, height: dict[str, object], **slots: object) -> Primitive:
@@ -222,11 +224,10 @@ def _pair() -> tuple[Any, ...]:
             series_id=f"anilist:{195516 + index}",
             episode=9,
             airs_at=datetime(2026, 11, 10 + index, 14, 0, tzinfo=UTC),
-            picture=legacy_picture(
+            picture=stated_picture(
                 url=f"asset://anilist/{195516 + index}-cover.jpg",
                 credit="AniList",
-                px_w=230,
-                px_h=326,
+                capacity=PictureCapacity(px_w=230, px_h=326),
             ),
             studio="TOHO",
         )
@@ -403,11 +404,10 @@ def _pair_with_a_premiere(episodes: tuple[int, int], style: Any = None, titles: 
             episode=episode,
             of=12,
             airs_at=datetime(2026, 11, 10 + index, 14, 0, tzinfo=UTC),
-            picture=legacy_picture(
+            picture=stated_picture(
                 url=f"asset://anilist/{195516 + index}-cover.jpg",
                 credit="AniList",
-                px_w=230,
-                px_h=326,
+                capacity=PictureCapacity(px_w=230, px_h=326),
             ),
             studio="TOHO",
         )

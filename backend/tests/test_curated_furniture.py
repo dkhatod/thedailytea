@@ -22,6 +22,7 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.column_items import length_label
@@ -43,6 +44,7 @@ from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+from tests.curated_picture_fixtures import recast
 
 if TYPE_CHECKING:
     from app.curated.flow.furniture.covers import CoverName
@@ -871,13 +873,10 @@ def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
     facts = dict(load_facts())
     lead = facts[_lead(plan)]
     assert lead.picture is not None
-    tall = lead.picture.model_copy(
-        update={
-            "aspect": None,
-            "px_w": 600,
-            "px_h": 900,
-            "url": "https://images.example.com/tall.jpg",
-        }
+    tall = recast(
+        lead.picture,
+        url="https://images.example.com/tall.jpg",
+        capacity=PictureCapacity(px_w=600, px_h=900),
     )
     facts[_lead(plan)] = lead.model_copy(update={"picture": tall})
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
@@ -900,9 +899,7 @@ def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
     picture = lead.picture
     assert picture is not None, "watching's lead states key art"
     facts[_lead(plan)] = lead.model_copy(
-        update={
-            "picture": picture.model_copy(update={"url": "https://images.example.com/key-art.jpg"})
-        }
+        update={"picture": recast(picture, url="https://images.example.com/key-art.jpg")}
     )
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3))
     pictures = [primitive for primitive in page.primitives if primitive.type == "picture"]

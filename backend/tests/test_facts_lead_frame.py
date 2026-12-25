@@ -328,5 +328,7 @@ def test_a_soft_file_does_not_dominate_and_an_unmeasured_one_is_not_refused() ->
 
     sharp = sized(url="https://cdn.test/a.jpg", width=1600, height=1000)
     assert sharp is not None
-    assert can_dominate(sharp.model_copy(update={"sharpness": 0.9})) is True
-    assert can_dominate(sharp.model_copy(update={"sharpness": 0.1})) is False
+    soft = sized(url="https://cdn.test/a.jpg", width=1600, height=1000, sharpness=0.9)
+    blurred = sized(url="https://cdn.test/a.jpg", width=1600, height=1000, sharpness=0.1)
+    assert soft is not None and can_dominate(soft) is True
+    assert blurred is not None and can_dominate(blurred) is False

@@ -5,7 +5,88 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from app.curated.contracts.blocks import Picture
+from app.curated.contracts.blocks import CreditLabel, Picture, PictureKind
+from app.curated.contracts.common import HexColour
+from app.curated.contracts.picture_facts import (
+    PictureCapacity,
+    PicturePalette,
+    facts_for,
+)
+
+
+def stated_picture(
+    *,
+    url: str | None = None,
+    kind: PictureKind | None = None,
+    label: str | None = None,
+    credit: str | None = None,
+    caption: str | None = None,
+    credit_label: CreditLabel | None = None,
+    capacity: PictureCapacity | None = None,
+    palette: PicturePalette | None = None,
+    colour: HexColour | None = None,
+    missing: bool = False,
+) -> Picture:
+    """A picture stating its facts the canonical way, through the one `facts_for` ingest uses."""
+    return Picture(
+        kind=kind,
+        url=url,
+        label=label,
+        credit=credit,
+        caption=caption,
+        credit_label=credit_label,
+        facts=facts_for(
+            url=url,
+            capacity=capacity,
+            palette=palette,
+            colour=colour,
+            missing=missing,
+        ),
+    )
+
+
+def unsized(picture: Picture) -> Picture:
+    """The picture restated with no stated shape or pixels, its facts recomputed once."""
+    capacity = picture.facts.capacity.model_copy(
+        update={"aspect_label": None, "px_w": None, "px_h": None}
+    )
+    return recast(picture, capacity=capacity)
+
+
+_UNSET: Any = object()
+
+
+def recast(
+    picture: Picture,
+    *,
+    url: Any = _UNSET,
+    capacity: PictureCapacity | None = None,
+    missing: bool = False,
+) -> Picture:
+    """The picture restated at a new address or capacity, its facts from `facts_for`."""
+    address = picture.url if url is _UNSET else url
+    prior = picture.facts.affordance.refusal
+    refusal = prior if prior in ("author_image", "source_chrome") else None
+    return Picture(
+        kind=picture.kind,
+        url=address,
+        label=picture.label,
+        credit=picture.credit,
+        caption=picture.caption,
+        credit_label=picture.credit_label,
+        facts=facts_for(
+            url=address,
+            capacity=capacity if capacity is not None else picture.facts.capacity,
+            palette=picture.facts.palette,
+            colour=picture.facts.colour,
+            missing=missing,
+            refusal=refusal,
+            renditions=picture.facts.renditions,
+            absent=picture.facts.absent,
+            content_hash=picture.facts.content_hash,
+            enlargement=picture.facts.enlargement,
+        ),
+    )
 
 
 def drawn_picture(

@@ -18,6 +18,7 @@ from app.curated.editor import PRESETS
 from app.curated.flow import compose
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_picture_fixtures import recast
 
 INPUTS = Path(__file__).parent / "synthetic_nights.json"
 
@@ -82,7 +83,7 @@ def _item(entry: Mapping[str, Any]) -> ItemFacts:
     if url is not None:
         update["url"] = url
     if picture_url is not None and built.picture is not None:
-        update["picture"] = built.picture.model_copy(update={"url": picture_url})
+        update["picture"] = recast(built.picture, url=picture_url)
     return built.model_copy(update=update) if update else built
 
 

@@ -24,8 +24,10 @@ from app.curated.contracts.facts import (
     When,
 )
 from app.curated.contracts.ordered_rows import OrderedRow
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, History
 from app.curated.editor import make_plan as _make_plan
+from tests.curated_picture_fixtures import stated_picture
 
 DAY = date(2026, 11, 15)
 WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
@@ -54,11 +56,6 @@ def unit_for(kind: str) -> LengthUnit:
     if kind in ("album", "track", "podcast"):
         return "listen"
     return "read"
-
-
-def legacy_picture(**values: Any) -> Picture:
-    """A picture stated with pre-facts flat keys, lifted through the constructor boundary."""
-    return Picture.model_validate(values)
 
 
 #: The words a source prints in one paragraph. The cut rule needs three paragraphs to cut,
@@ -167,18 +164,18 @@ def facts(
         generic=generic,
         group_rows=group_rows,
         native_title=native_title,
-        picture={
-            "url": "https://example.test/p.jpg",
-            "kind": "photograph",
-            "aspect": "3:2",
-            # Measured pixels: a picture without them is absent from the facts the
-            # editor and the composer see (design §13, 30 Nov), so a fixture that
-            # states a picture states what was measured from it.
-            "px_w": 2400,
-            "px_h": 1600,
-        }
-        if picture
-        else None,  # type: ignore[arg-type]
+        picture=(
+            stated_picture(
+                url="https://example.test/p.jpg",
+                kind="photograph",
+                # Measured pixels: a picture without them is absent from the facts the
+                # editor and the composer see (design §13, 30 Nov), so a fixture that
+                # states a picture states what was measured from it.
+                capacity=PictureCapacity(px_w=2400, px_h=1600, aspect_label="3:2"),
+            )
+            if picture
+            else None
+        ),
     )
 
 

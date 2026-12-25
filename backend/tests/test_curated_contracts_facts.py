@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
+from app.curated.contracts.blocks import Picture
 from app.curated.contracts.facts import (
     BodyBlock,
     Creator,
@@ -21,7 +22,8 @@ from app.curated.contracts.facts import (
     Length,
     When,
 )
-from tests.curated_editor_fixtures import legacy_picture
+from app.curated.contracts.picture_facts import PictureCapacity, facts_for
+from tests.curated_picture_fixtures import stated_picture
 
 WHEN = When(at=datetime(2026, 11, 13, 7, 0, tzinfo=UTC), kind="published")
 
@@ -45,9 +47,82 @@ def facts(**overrides: object) -> ItemFacts:
     return ItemFacts.model_validate(data)
 
 
+RETIRED_FLAT_FACTS = {
+    "aspect": "3:2",
+    "px_w": 1200,
+    "px_h": 800,
+    "colour": "#112233",
+    "palette": {
+        "night": "#111111",
+        "accent": "#222222",
+        "ink": "#333333",
+        "chroma": 0.2,
+    },
+    "missing": False,
+    "sharpness": 0.5,
+    "focus_x": 0.5,
+    "focus_y": 0.5,
+    "contrast": 0.5,
+    "ink": 0.1,
+    "flat": 0.1,
+    "edge": 0.1,
+    "shape": {
+        "band": "landscape",
+        "whole": False,
+        "stated": True,
+        "aspect": 1.5,
+        "unmeasured": True,
+    },
+}
+
+
+@pytest.mark.parametrize(("key", "value"), RETIRED_FLAT_FACTS.items())
+def test_a_picture_refuses_a_flat_fact_beside_its_facts_record(key: str, value: object) -> None:
+    """The retired flat keys are no longer accepted at the Picture boundary."""
+    with pytest.raises(ValidationError):
+        Picture.model_validate(
+            {"url": "https://example.test/p.jpg", "kind": "photograph", key: value}
+        )
+
+
+def test_a_picture_copy_does_not_lift_a_flat_fact_into_facts() -> None:
+    """A copy updates the picture's own fields; facts change only when `facts` changes."""
+    url = "https://example.test/p.jpg"
+    picture = Picture(
+        url=url,
+        kind="photograph",
+        facts=facts_for(
+            url=url,
+            capacity=PictureCapacity(px_w=1200, px_h=800, aspect_label="3:2"),
+        ),
+    )
+    copied = picture.model_copy(update={"px_w": 3000})
+    assert copied.facts == picture.facts
+    assert copied.model_dump() == picture.model_dump()
+
+
+def test_a_picture_states_its_measurement_in_its_facts_record() -> None:
+    url = "https://example.test/p.jpg"
+    picture = Picture(
+        url=url,
+        kind="photograph",
+        facts=facts_for(
+            url=url,
+            capacity=PictureCapacity(px_w=1200, px_h=800, aspect_label="3:2"),
+        ),
+    )
+    assert picture.px_w == 1200
+    assert picture.px_h == 800
+    assert picture.aspect == "3:2"
+
+
 def test_a_picture_without_a_colour_or_a_label_is_a_fact() -> None:
     """The colour and the label are placeholder fields; a real URL is not."""
-    picture = legacy_picture(kind="photograph", aspect="3:2", url="https://example.test/p.jpg")
+    picture = stated_picture(
+        kind="photograph",
+        url="https://example.test/p.jpg",
+        capacity=PictureCapacity(aspect_label="3:2"),
+    )
     assert picture.colour is None
     assert picture.label is None
     assert picture.url == "https://example.test/p.jpg"
@@ -99,22 +174,25 @@ def test_an_episode_needs_its_series_id_as_well_as_its_name() -> None:
 
 def test_a_real_crop_is_a_fact() -> None:
     """1200x628 reduces to 300:157, which the part A pattern refused."""
-    picture = legacy_picture(kind="photograph", aspect="300:157")
+    picture = stated_picture(kind="photograph", capacity=PictureCapacity(aspect_label="300:157"))
     assert picture.aspect == "300:157"
-    assert legacy_picture(kind="photograph", aspect="1:1").aspect == "1:1"
+    assert (
+        stated_picture(kind="photograph", capacity=PictureCapacity(aspect_label="1:1")).aspect
+        == "1:1"
+    )
 
 
 def test_a_crop_more_precise_than_five_digits_is_not_a_shape() -> None:
     """Five digits a side is generous already: a shape is a ratio, not a measurement."""
     with pytest.raises(ValidationError):
-        legacy_picture(kind="photograph", aspect="123456:157")
+        PictureCapacity(aspect_label="123456:157")
     with pytest.raises(ValidationError):
-        legacy_picture(kind="photograph", aspect="3:2 landscape")
+        PictureCapacity(aspect_label="3:2 landscape")
 
 
 def test_a_body_image_may_state_no_kind_and_no_size() -> None:
     """A source's own inline image states a URL; 28 of 120 real ones stated no size."""
-    picture = legacy_picture(url="https://example.test/inline.jpg")
+    picture = stated_picture(url="https://example.test/inline.jpg")
     assert picture.kind is None
     assert picture.aspect is None
     block = BodyBlock(kind="image", picture=picture)

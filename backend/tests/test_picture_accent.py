@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from app.core.picture_quality import _contrast_hex, measure
 from app.curated.contracts.blocks import Picture
+from app.curated.contracts.picture_facts import PictureCapacity, PicturePalette
 from app.curated.flow.accent import accent_of, accent_parameters, is_story, named_colour
 from app.curated.styles import load_style
+from tests.curated_picture_fixtures import stated_picture
 from tests.private_study import bytes_of
 
 MERCEDES = "a5e46f9c253b.jpg"  # a car interior under a wide low-chroma sky
@@ -26,14 +28,11 @@ def picture_of(name: str, kind: str | None = "photograph") -> Picture:
     """A `Picture` carrying the palette the real desk measured from the file's bytes."""
     quality = measure(bytes_of(name))
     assert quality is not None
-    return Picture.model_validate(
-        {
-            "url": f"https://example.test/{name}",
-            "kind": kind,
-            "px_w": quality.px_w,
-            "px_h": quality.px_h,
-            "palette": quality.palette,
-        }
+    return stated_picture(
+        url=f"https://example.test/{name}",
+        kind=kind,  # type: ignore[arg-type]
+        capacity=PictureCapacity(px_w=quality.px_w, px_h=quality.px_h),
+        palette=PicturePalette.model_validate(quality.palette),
     )
 
 

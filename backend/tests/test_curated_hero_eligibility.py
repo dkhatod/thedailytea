@@ -17,11 +17,12 @@ from app.curated.contracts.facts import (
     recorded_refusal,
     refusal_of,
 )
-from app.curated.contracts.picture_facts import facts_for
+from app.curated.contracts.picture_facts import PictureCapacity, facts_for
 from app.curated.editor.eligibility_rule import eligibility_of
 from app.curated.editor.longread import long_read_reason, long_reads
 from app.curated.facts import StoredVersion, build_facts
-from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_picture_fixtures import stated_picture
 from tests.test_curated_editor_corpus import requires_corpus
 
 CHESS = (
@@ -59,7 +60,7 @@ def _stored(url: str) -> StoredVersion:
 
 def _chrome_fact() -> ItemFacts:
     """A hand-built item whose picture carries the refusal the classifier recorded."""
-    picture = legacy_picture(url=CHESS, px_w=1600, px_h=1000)
+    picture = stated_picture(url=CHESS, capacity=PictureCapacity(px_w=1600, px_h=1000))
     refused = picture.model_copy(update={"facts": facts_for(url=CHESS, refusal="source_chrome")})
     return facts("chrome", minutes=1, picture=True).model_copy(update={"picture": refused})
 

@@ -14,6 +14,7 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.facts.pictures import sized
 from app.curated.flow import edition_sections
 from app.curated.flow.book import compose
@@ -23,8 +24,9 @@ from app.curated.flow.section_types import Section
 from app.curated.flow.suite_row import suite_head
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import facts, legacy_picture
+from tests.curated_editor_fixtures import facts
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+from tests.curated_picture_fixtures import stated_picture
 
 STYLE = load_style()
 FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
@@ -40,8 +42,9 @@ def _plan(name: str) -> EditorialPlan:
 
 
 def _picture(n: int) -> Picture:
-    return legacy_picture(
-        url=f"https://example.com/exhibit-{n}.jpg", px_w=1200, px_h=800, aspect="3:2"
+    return stated_picture(
+        url=f"https://example.com/exhibit-{n}.jpg",
+        capacity=PictureCapacity(px_w=1200, px_h=800, aspect_label="3:2"),
     )
 
 

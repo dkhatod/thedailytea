@@ -20,10 +20,12 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor.edition_plan import make_plan
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, legacy_picture
-from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, STILL, videos, walled_style
+from tests.curated_editor_fixtures import edition
+from tests.curated_picture_fixtures import stated_picture
+from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, still, videos, walled_style
 
 #: The four forms YouTube publishes for one video, with the 4:3 forms' content box stated: the
 #: ladder a page must read instead of the file the payload happened to name.
@@ -72,7 +74,7 @@ def _laddered(count: int, **kwargs: Any):
     forms = tuple(PictureRendition.model_validate(one) for one in LADDER_FORMS)
     out = []
     for one in videos(count, **kwargs):
-        picture = legacy_picture(**STILL)
+        picture = still()
         out.append(
             one.model_copy(
                 update={
@@ -500,7 +502,11 @@ def test_a_screen_prints_only_an_address_its_item_states() -> None:
         "https://substackcdn.com/image/fetch/,w_450,c_limit/"
         "https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fplate.jpeg"
     )
-    picture = legacy_picture(url=address, kind="photograph", px_w=450, px_h=337)
+    picture = stated_picture(
+        url=address,
+        kind="photograph",
+        capacity=PictureCapacity(px_w=450, px_h=337),
+    )
     item = videos(1)[0].model_copy(
         update={"picture": picture.model_copy(update={"facts": picture.facts})}
     )

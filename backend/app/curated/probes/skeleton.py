@@ -18,6 +18,7 @@ from typing import Any
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import facts_for
 from app.curated.flow import compose_lead, cuts_for
 from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.styles import load_style
@@ -74,8 +75,22 @@ def _material(edition_id: str) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
     item = facts[PICTURE_ITEM]
     if item.picture is None:
         raise ValueError("the mockup lead must have a picture")
+    picture = item.picture
+    prior = picture.facts.affordance.refusal
+    stated = facts_for(
+        url=PICTURE_URL,
+        capacity=picture.facts.capacity,
+        palette=picture.facts.palette,
+        colour=picture.facts.colour,
+        missing=prior == "missing_file",
+        refusal=prior if prior in ("author_image", "source_chrome") else None,
+        renditions=picture.facts.renditions,
+        absent=picture.facts.absent,
+        content_hash=picture.facts.content_hash,
+        enlargement=picture.facts.enlargement,
+    )
     facts[PICTURE_ITEM] = item.model_copy(
-        update={"picture": item.picture.model_copy(update={"url": PICTURE_URL})}
+        update={"picture": picture.model_copy(update={"url": PICTURE_URL, "facts": stated})}
     )
     plan = next(edition for edition in fixture_editions() if edition.edition_id == edition_id)
     return plan, facts

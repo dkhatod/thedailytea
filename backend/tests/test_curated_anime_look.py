@@ -16,12 +16,14 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, EntryRelation
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor.dedup import catalog_key
 from app.curated.editor.edition_plan import make_plan
 from app.curated.facts.franchise import canonical_id
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edition, facts
+from tests.curated_picture_fixtures import stated_picture
 
 PARENT = 195516
 CHILD = 218532
@@ -45,19 +47,15 @@ def _entries() -> tuple[Entry, ...]:
             episode=episode,
             of=None,
             airs_at=datetime(2026, 11, 1, 9, 0, tzinfo=UTC) + timedelta(days=episode),
-            picture=legacy_picture(
+            picture=stated_picture(
                 url=f"asset://anilist/{media}-cover.jpg",
                 credit="AniList",
-                px_w=460,
-                px_h=652,
-                focus_x=0.38,
-                focus_y=0.28,
+                capacity=PictureCapacity(px_w=460, px_h=652, focus=(0.38, 0.28)),
             ),
-            banner=legacy_picture(
+            banner=stated_picture(
                 url=f"asset://anilist/{media}-banner.jpg",
                 credit="AniList",
-                px_w=1900,
-                px_h=400,
+                capacity=PictureCapacity(px_w=1900, px_h=400),
             ),
             colour=hues[media],
             relations=relations,

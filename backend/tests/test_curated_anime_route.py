@@ -18,10 +18,12 @@ from pydantic import ValidationError
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_route import FormIds
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.contracts.style import Style
 from app.curated.editor.edition_plan import make_plan
 from app.curated.styles import load_style, style_document
-from tests.curated_editor_fixtures import edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edition, facts
+from tests.curated_picture_fixtures import stated_picture
 
 MEDIA_ID = 195604
 TITLE = "Black Clover Season 2"
@@ -40,11 +42,10 @@ def _entries(count: int, *, episodes: bool = True) -> tuple[Entry, ...]:
                 of=51 if episode is not None else None,
                 airs_at=datetime(2026, 11, 28 + index % 2, 14, 0, tzinfo=UTC),
                 picture=(
-                    legacy_picture(
+                    stated_picture(
                         url=f"https://s4.anilist.co/bx{MEDIA_ID + index}-{index}.jpg",
                         credit="AniList",
-                        focus_x=0.5,
-                        focus_y=0.4,
+                        capacity=PictureCapacity(focus=(0.5, 0.4)),
                     )
                     if index % 2 == 0
                     else None

@@ -15,9 +15,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.curated.contracts.facts import Entry
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor.route import select_routes
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import facts, legacy_picture
+from tests.curated_editor_fixtures import facts
+from tests.curated_picture_fixtures import stated_picture
 
 STYLE = load_style()
 
@@ -31,11 +33,13 @@ def _entries(count: int) -> tuple[Entry, ...]:
             series_id=f"anilist:{210000 + index}",
             episode=1,
             airs_at=datetime(2026, 11, 20, 9, 0, tzinfo=UTC) + timedelta(days=index),
-            picture=legacy_picture(
-                url=f"asset://anilist/{210000 + index}-cover.jpg", px_w=460, px_h=652
+            picture=stated_picture(
+                url=f"asset://anilist/{210000 + index}-cover.jpg",
+                capacity=PictureCapacity(px_w=460, px_h=652),
             ),
-            banner=legacy_picture(
-                url=f"asset://anilist/{210000 + index}-banner.jpg", px_w=1900, px_h=400
+            banner=stated_picture(
+                url=f"asset://anilist/{210000 + index}-banner.jpg",
+                capacity=PictureCapacity(px_w=1900, px_h=400),
             ),
             colour="#c1a97b",
         )

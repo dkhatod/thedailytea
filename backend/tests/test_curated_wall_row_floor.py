@@ -15,19 +15,20 @@ from pydantic import ValidationError
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.contracts.wall_spec import WallSpec
 from app.curated.editor.edition_plan import make_plan
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, legacy_picture
+from tests.curated_editor_fixtures import edition
+from tests.curated_picture_fixtures import stated_picture
 from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, videos, walled_style
 
-BIG_STILL: dict[str, Any] = {
-    "url": "https://i.ytimg.com/vi/fixture/maxresdefault.jpg",
-    "kind": "video still",
-    "px_w": 1280,
-    "px_h": 720,
-}
+BIG_STILL = stated_picture(
+    url="https://i.ytimg.com/vi/fixture/maxresdefault.jpg",
+    kind="video still",
+    capacity=PictureCapacity(px_w=1280, px_h=720),
+)
 
 
 def _tape(kind: str, count: int) -> list[Any]:
@@ -36,7 +37,7 @@ def _tape(kind: str, count: int) -> list[Any]:
         if kind == "video"
         else videos(count, desk_claim="article", words=[200] * count)
     )
-    return [one.model_copy(update={"picture": legacy_picture(**BIG_STILL)}) for one in items]
+    return [one.model_copy(update={"picture": BIG_STILL}) for one in items]
 
 
 def _wall_pages(desk: dict[str, Any], kind: str, count: int, frame: str) -> list[Page]:
