@@ -281,7 +281,7 @@ def _step(
     env: dict[str, str] | None = None,
 ):
     started = time.monotonic()
-    extra = {"env": env} if env is not None else {}
+    extra = {"env": {**os.environ, **env}} if env is not None else {}
     ran = run(tuple(argv), cwd=root, timeout=timeout, **extra)
     detail = f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
     if ran.code != 0:
@@ -431,7 +431,7 @@ def run_checks(
                     root,
                     run,
                     timeout=OWNER_TESTS_CAP,
-                    env={**os.environ, **env, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
+                    env={**env, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
                 )
             ),
         ),

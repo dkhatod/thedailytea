@@ -445,15 +445,15 @@ def test_a_rewritten_pin_is_red_naming_every_file_it_moved(
 def test_the_pins_stage_is_land_check_pins_in_pins_only_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seen: list[bool] = []
+    seen: list[dict[str, object]] = []
 
-    def fake_pins(root: Path, run: object, pins_only: bool = False) -> tuple[int, str]:
-        seen.append(pins_only)
+    def fake_pins(root: Path, run: object, **kwargs: object) -> tuple[int, str]:
+        seen.append(kwargs)
         return 0, "pins match this tree"
 
     monkeypatch.setattr(land_check, "pins", fake_pins)
     assert land_precheck.stage_pins(tmp_path, run=_boom) == (0, "pins match this tree")
-    assert seen == [True], "the precheck must not pay for the commit-pinned report and wall stamps"
+    assert seen[0]["pins_only"] is True, "not the commit-pinned report and wall stamps"
 
 
 _ATTR = {
@@ -625,11 +625,10 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
         lines = module.read_text(encoding="utf-8").splitlines()
         module.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
         _commit(tree, "docs(pin): shrink one module by a docstring line")
-        # The lander's order, and the order is the point: the resolution is committed first, then
-        # the pins are re-derived from the committed tree (a pin derived from an uncommitted edit
-        # records the day before the commit and drifts the moment it lands), then that is committed.
-        _rederive(tree)
-        _commit(tree, "chore(derived): re-derive the pins before the suite")
+        # Source mode defers integration pins; exact mode re-derives from the committed tree.
+        if os.environ.get("DERIVED_GATE_MODE") != "source":
+            _rederive(tree)
+            _commit(tree, "chore(derived): re-derive the pins before the suite")
         ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         assert "land-precheck: green — 7 of 7" in str(ran.stdout)
@@ -640,9 +639,11 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
         # Load-independent detail checks: the clean tree actually ran its owning tests and its
         # tree-derived pins (not a fallback, a budget kill, or the full rederive 150-280 s away).
         assert "test file(s) attributable, green" in _stage_line(ran, "owning-tests")
-        assert "pins match this tree (rederive --pins-only byte-identical)" in _stage_line(
-            ran, "derived-pins"
-        )
+        pins_line = _stage_line(ran, "derived-pins")
+        if os.environ.get("DERIVED_GATE_MODE") == "source":
+            assert "derived-source: source derived checks green" in pins_line
+        else:
+            assert "pins match this tree (rederive --pins-only byte-identical)" in pins_line
 
 
 def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(

@@ -70,6 +70,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import static_changed  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import TIMEOUT, Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -294,16 +295,22 @@ def tree_pins(root: Path = ROOT) -> tuple[int, str]:
     return worst, said[-1] if said else "rederive said nothing"
 
 
-def stage_pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
+def _source_mode() -> bool:
+    """Whether this precheck runs source-owned checks: env source wins, rollback disables it."""
+    return not derive_gate.integration_mode() and derive_gate.source_only()
+
+
+def stage_pins(root: Path = ROOT, run: Runner = proc.run, base: str = "") -> tuple[int, str]:
     """(g) The derived pins: rederive's tree-derived steps, then prove the tree did not move.
 
     `land_check.pins` owns the question (the clean-tree refusal and the `git diff` that turns a
     rewritten pin into a red) and this is its `pins_only` mode — the report page and the wall
-    stamps, which a merged tree owes to the lander's next step, are what it leaves out.
+    stamps, which a merged tree owes to the lander's next step, are what it leaves out. In source
+    mode the source gate defers integration-owned budget exactness and checks source truth.
     """
     from land_check import pins  # pyrefly: ignore[missing-import] - a sibling script
 
-    return pins(root, run, pins_only=True)
+    return pins(root, run, pins_only=True, source=_source_mode(), base=base)
 
 
 def stages(
@@ -317,7 +324,7 @@ def stages(
         ("static-delta", lambda: stage_static_delta(base, root, run)),
         ("sizes", lambda: stage_sizes(base, root, run)),
         ("owning-tests", lambda: stage_owning_tests(base, root, run)),
-        ("derived-pins", lambda: stage_pins(root, run)),
+        ("derived-pins", lambda: stage_pins(root, run, base=base)),
     ]
 
 

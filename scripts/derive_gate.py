@@ -177,22 +177,24 @@ def size_problems(root: Path, base: str | None = None, *, changed_only: bool = T
         has_reason = isinstance(reason, str) and bool(reason.strip())
         fresh = has_reason and reason != base_reasons.get(rel)
         if size > ceiling:
+            recorded_ok = isinstance(recorded, int) and recorded >= small
+            base_ok = bool(base) and isinstance(base_recorded, int) and base_recorded >= small
             if not has_reason:
                 problems.append(
                     f"{rel}: {size} lines, over budget and over ceiling {ceiling} with no "
                     "written reason in scripts/size_debt_reasons.json"
                 )
-            elif isinstance(recorded, int) and recorded >= small and size > recorded:
+            elif not recorded_ok and not base_ok:
+                problems.append(
+                    f"{rel}: {size} lines, over budget and over ceiling {ceiling} with no "
+                    "recorded budget; split by responsibility"
+                )
+            elif recorded_ok and isinstance(recorded, int) and size > recorded:
                 problems.append(
                     f"{rel}: {size} lines, over budget and over ceiling {ceiling}, grew past "
                     f"recorded {recorded}; split by responsibility"
                 )
-            elif (
-                base
-                and isinstance(base_recorded, int)
-                and base_recorded >= small
-                and size > base_recorded
-            ):
+            elif base_ok and isinstance(base_recorded, int) and size > base_recorded:
                 problems.append(
                     f"{rel}: {size} lines, over budget and over ceiling {ceiling}, grew past "
                     f"recorded {base_recorded}; split by responsibility"

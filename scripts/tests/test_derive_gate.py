@@ -143,6 +143,21 @@ def test_source_size_requires_a_fresh_reason_only_above_the_recorded_budget(
     assert derive_gate.size_problems(root, base) == []
 
 
+def test_source_size_refuses_a_new_over_ceiling_file_even_with_a_fresh_reason(
+    tmp_path: Path,
+) -> None:
+    root, base = _size_repo(tmp_path)
+    huge = "\n".join(f"HUGE_{n} = {n}" for n in range(706)) + "\n"
+    (root / "backend" / "tests" / "huge.py").write_text(huge, encoding="utf-8")
+    (root / "scripts" / "size_debt_reasons.json").write_text(
+        json.dumps({"backend/tests/huge.py": "fresh reason for a new over-ceiling file"}) + "\n",
+        encoding="utf-8",
+    )
+    problems = derive_gate.size_problems(root, base)
+    assert any("huge.py" in one and "over ceiling 700" in one for one in problems)
+    assert any("split by responsibility" in one for one in problems)
+
+
 def test_source_size_fails_over_ceiling_growth_and_unscoped_changed_code(tmp_path: Path) -> None:
     root, base = _size_repo(tmp_path)
     huge = "\n".join(f"HUGE_{n} = {n}" for n in range(705)) + "\n"
