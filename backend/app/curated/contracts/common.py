@@ -16,9 +16,9 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 # why: a model shape change raises the contract version · owner, 23 December 2026
-SCHEMA_VERSION = "14"
+SCHEMA_VERSION = "15"
 type SchemaVersion = Literal[
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"
 ]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.

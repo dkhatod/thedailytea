@@ -135,6 +135,11 @@ _ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
 
 get_edition_why = None
 _ = get_edition_why  # why: FastAPI route handler · vulture
+
+_forms_are_not_empty = None
+_ = _forms_are_not_empty  # why: pydantic model validator · vulture
+read_section_pack = None
+_ = read_section_pack  # why: section pack reader called by scripts/compose_ext*.py · vulture
 words_basis = None
 _ = words_basis  # why: pydantic response field · vulture
 
@@ -412,6 +417,11 @@ _omit_absent_reason = None
 _ = _omit_absent_reason  # why: pydantic model serializer · vulture
 retryable = None
 _ = retryable  # why: JobError typed/model field serialized by API · vulture
+
+_title_is_words = None
+_ = _title_is_words  # why: pydantic model validator · vulture
+tail_w_px = None
+_ = tail_w_px  # why: plan field reserves the stated duration column · vulture
 
 # why: FastAPI cut-out route handler is registered by decorator · vulture
 get_cutout = None

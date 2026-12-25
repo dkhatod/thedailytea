@@ -66,12 +66,13 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 - `payload.coverage.position` is the item's 1-based place in the feed before Google News sorts by date and applies its limit; it sits beside `outlets` in the existing `Coverage` shape and the date sort does not renumber it.
 - A paywalled type states `payload.paywall: {state: free|paid|unverified, body: full|preview|unknown, audience}`. Only `body: "full"` prints; absent means no paywall.
 - A `longform` type tag marks items above roughly 1500 words or 20 minutes.
+- `payload.rows` is a source's ordered material: each record states a `title` and, when stated, a duration in milliseconds (`ms`). Facts keep the title and whole seconds in source order (`ItemFacts.rows`, `OrderedRow.duration_s`); a row without a readable title is absent and a row without a positive duration states none.
 
 ### Content hash
 
-`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
+`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `rows`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
 
-`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 6). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
+`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 7). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
 
 ## Sources and configuration
 

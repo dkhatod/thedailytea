@@ -1,7 +1,7 @@
 {
   "id": "evening_paper",
   "version": "1.0.0",
-  "schema_version": "14",
+  "schema_version": "15",
   "kind": "style",
   "owner": "Edition/Compiler",
   "description": "Evening prints the house paper on a warmer sheet with larger body type and roomier spacing.",
@@ -13,7 +13,7 @@
     "style:evening_paper"
   ],
   "requires": [
-    "style:magazine@14"
+    "style:magazine@15"
   ],
   "assets": [],
   "fonts": [],
