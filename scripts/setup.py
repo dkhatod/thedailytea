@@ -816,13 +816,11 @@ def configure_env(report: Report, *, choices: Choices, force: bool) -> bool:
     else:
         report.skip("app database configuration left unchanged")
 
-    if choices.test_db == TEST_DB_DOCKER:
-        test_url = cast(str, chosen_test_url(choices))
+    test_url = chosen_test_url(choices)
+    if test_url is not None:
         content = set_env_value(content, "TEST_DATABASE_URL", test_url)
-        report.ok(f"test database: local container ({redact_url(test_url)})")
-    elif choices.test_db == TEST_DB_URL:
-        content = set_env_value(content, "TEST_DATABASE_URL", choices.test_url)
-        report.ok(f"test database: supplied URL ({redact_url(choices.test_url)})")
+        place = "local container" if choices.test_db == TEST_DB_DOCKER else "supplied URL"
+        report.ok(f"test database: {place} ({redact_url(test_url)})")
     else:
         content = set_env_value(content, "TEST_DATABASE_URL", None)
         report.note(
@@ -879,7 +877,8 @@ def provision_test_database(report: Report, choices: Choices) -> bool:
     """Create, reset and migrate the disposable test database."""
     local = choices.local
     if choices.test_db == TEST_DB_URL:
-        return apply_migrations(report, choices.test_url, label="the supplied test database")
+        url = cast(str, chosen_test_url(choices))
+        return apply_migrations(report, url, label="the supplied test database")
 
     name = f"{local['db']}{TEST_DB_SUFFIX}"
     # Reset so the last-admin tests run instead of skipping on a leftover admin.
