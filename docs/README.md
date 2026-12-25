@@ -37,7 +37,7 @@ Command front door (one route each, no whole-page read first):
 - `make compose-ext` — desk, style and section packs: list, new, check, preview ([composition packs](composition-packs.md)).
 - `make explain ARGS=--map` — every Make target, what it proves and its cost ([tooling](tooling.md)).
 - `make search TERM="<pattern>"` — find where a string appears; exit 2 means the search did not run ([tooling](tooling.md)).
-- `make concepts` — check the concept ledger (`scripts/concepts.json`, [concepts](concepts.md)) against HEAD; exit 1 when stale, `ARGS=--write` regenerates it; `ARGS=--families` prints the UNHOMED shared-last-word signal.
+- `make concepts` — check the concept ledger (`scripts/concepts.json`, [concepts](concepts.md)) against HEAD; `scripts/concepts.py` exits 1 when stale, `ARGS=--write` regenerates it, `ARGS=--families` prints the UNHOMED shared-last-word signal.
 
 Skip list: `docs/archive/` is history and `docs/mockups/` is visual reference, never a current contract; `docs/concepts.md` is generated. `docs/mockups/curated-edition/tokens.generated.css` is written by `scripts/export_tokens.py` from `backend/app/curated/styles/magazine/tokens.json` and pinned by `backend/tests/test_curated_tokens.py`; never hand-edit it.
 
