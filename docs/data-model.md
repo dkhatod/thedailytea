@@ -5,7 +5,7 @@ verified: 2026-12-24
 
 # Data model
 
-What the clean 39-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
+What the clean 41-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
 
 UUID primary keys, `timestamptz` in UTC. Every press decision reads one injected UTC instant from `app.services.clock`; `editions.local_date` is the paper-local calendar date of the intended schedule slot (schedule/catch-up) or of the compose instant (manual), never a browser or UTC date. A malformed stored paper zone is typed unavailable, never silently UTC.
 
@@ -30,6 +30,8 @@ retention rule for a clipping does not justify retaining the entire pool.
 users ─┬─ sessions
        ├─ papers ─┬─ paper_sources ──► sources ─┬─ source_state
        │          ├─ paper_sections            ├─ source_runs
+       │          ├─ paper_source_routes ──► paper_sources
+       │          ├─ paper_section_graphs
        │          └─ editions ─┬─ edition_items ──► item_versions (RESTRICT)
        │                       ├─ edition_cuts  ──► item_versions (SET NULL)
        │                       ├─ edition_page_plans
@@ -47,8 +49,8 @@ users ─┬─ sessions
 jobs, plugins, worker_heartbeat, instance_settings, instance_secrets, auth_throttle
 ```
 
-Context ownership: accounts 7, papers 3, sources 6, ingest 2, editions 8,
-reading 7, plugins 1, platform 5 = **39 tables**. Composition owns no table and
+Context ownership: accounts 7, papers 5, sources 6, ingest 2, editions 8,
+reading 7, plugins 1, platform 5 = **41 tables**. Composition owns no table and
 no network.
 
 ## 2. Accounts and instance
@@ -84,8 +86,18 @@ no network.
   are both pinned with composite ownership FKs; deleting a source is
   `RESTRICT` while items or links exist, and deleting a paper cascades its
   links and sections.
-- `paper_sections`: per-paper section choices (`room` less/usual/more,
-  `hidden`, `position`) under the same paper lock and composite FK.
+- `paper_sections`: the per-paper section configuration under the same paper
+  lock and composite FK: `room` less/usual/more, `hidden`, `position`,
+  `name`, one-level `parent_key`, `custom` (style choice vs paper-owned
+  section), `intent` JSONB, `capabilities` JSONB (allowed capability tags or
+  NULL), `required_capabilities` JSONB, `priority` (NULL = style default) and
+  `cap`. `custom` rows must state a name; a row never parents itself.
+- `paper_source_routes`: per-paper source Also/Never relations
+  (`relation IN ('also','never')`) to a `section_key`, composite FKs to
+  `papers` and `paper_sources` with `ON DELETE CASCADE`. Home stays
+  `paper_sources.section_key`; one fact, one owner.
+- `paper_section_graphs`: one optional routing graph JSONB object per paper
+  (groups and relations over material offers), cascaded by the paper.
 - `follow_episodes` is dropped (owner decision B1): follow membership is the
   link row, with no write-only history table. No reader ever consumed it.
 
@@ -267,7 +279,8 @@ no network.
   `user_id` survives. `instance_secrets.updated_by` is the single-column actor
   exception. Optional composite pointers use `MATCH SIMPLE`.
 - **Triggers:** one `set_updated_at()` function drives `users`, `papers`,
-  `paper_sections`, `sources`, `source_state`, `connections`, `recipes`,
+  `paper_sections`, `paper_source_routes`, `paper_section_graphs`, `sources`,
+  `source_state`, `connections`, `recipes`,
   `item_highlights`, `notes`, `reader_prefs`, `jobs`, `instance_settings`
   and `instance_secrets`. The inventory lives in `app.models.triggers`; live
   catalog drift tests assert it.

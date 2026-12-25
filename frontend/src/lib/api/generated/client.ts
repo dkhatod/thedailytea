@@ -1426,6 +1426,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Sections */
+        get: operations["get_paper_sections_v1_profiles__profile_id__sections_get"];
+        /** Put Paper Sections */
+        put: operations["put_paper_sections_v1_profiles__profile_id__sections_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/routing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Routing Preview */
+        post: operations["post_routing_preview_v1_profiles__profile_id__routing_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -2390,6 +2425,7 @@ export interface components {
             status: string;
             error?: components["schemas"]["JobErrorResponse"] | null;
         };
+        JsonScalar: string | number | boolean;
         /**
          * KeptMarkOut
          * @description A kept mark, with what the notebook draws it from.
@@ -2802,6 +2838,71 @@ export interface components {
             today: string | null;
         };
         /**
+         * PaperSectionConfig
+         * @description The paper's whole section configuration: sections, one-level subsections, routes, graph.
+         */
+        PaperSectionConfig: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["PaperSectionSpec"][];
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["SourceRoute"][];
+            graph?: components["schemas"]["SectionGraph"];
+        };
+        /**
+         * PaperSectionSpec
+         * @description One paper section: its identity, place, intent and accepted material constraints.
+         */
+        PaperSectionSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
+             * Room
+             * @default usual
+             * @enum {string}
+             */
+            room: "less" | "usual" | "more";
+            intent?: components["schemas"]["SectionIntent"];
+            /**
+             * Mode
+             * @default derived
+             * @enum {string}
+             */
+            mode: "derived" | "arranged";
+            constraints?: components["schemas"]["SectionConstraints"];
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Cap */
+            cap?: number | null;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+        };
+        /**
          * PaperSourceChange
          * @description A paper's choice on one source. A key left out keeps its stored value.
          */
@@ -2857,6 +2958,35 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /**
+         * Placement
+         * @description One material's placement in the forecast, with the ladder of reasons that chose it.
+         */
+        Placement: {
+            /** Offer */
+            offer: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Source */
+            source: string;
+            /** Title */
+            title?: string | null;
+            /** Kind */
+            kind: string;
+            /** Capabilities */
+            capabilities: string[];
+            /** Published At */
+            published_at?: string | null;
+            /** Section */
+            section?: string | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
         };
         /**
          * PluginOut
@@ -3090,6 +3220,44 @@ export interface components {
              */
             motion: "auto" | "reduce";
         };
+        /**
+         * Reason
+         * @description Why an item is in the edition: `{kind, code, params}`, never prose.
+         *
+         *     `params` carries the values the style's sentence interpolates. The sentence
+         *     itself lives in the style, so the same reason reads in any language and any
+         *     style (`AGENTS.md`, structured reasons).
+         */
+        Reason: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent" | "material";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /**
+         * ReceiptChange
+         * @description One difference between the saved configuration and the proposed one.
+         */
+        ReceiptChange: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "section_created" | "section_updated" | "section_deleted" | "route_added" | "route_removed" | "graph_updated";
+            /** Section */
+            section?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Relation */
+            relation?: ("home" | "also" | "never") | null;
+        };
         /** RecipeIn */
         RecipeIn: {
             /** Name */
@@ -3280,6 +3448,81 @@ export interface components {
             };
             outline: components["schemas"]["RecipeOutlineOut"] | null;
         };
+        /** RouteOut */
+        RouteOut: {
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Section */
+            section: string;
+            /** Relation */
+            relation: string;
+        };
+        /**
+         * RoutingForecast
+         * @description Every section's material in reading order, and the materials that found no section.
+         */
+        RoutingForecast: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionForecast"][];
+            /**
+             * Unfiled
+             * @default []
+             */
+            unfiled: components["schemas"]["Placement"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * RoutingPreview
+         * @description A dry-run of a proposed configuration against the paper's current material.
+         */
+        RoutingPreview: {
+            forecast: components["schemas"]["RoutingForecast"];
+            receipt: components["schemas"]["RoutingReceipt"];
+        };
+        /** RoutingPreviewIn */
+        RoutingPreviewIn: {
+            config?: components["schemas"]["PaperSectionConfig"] | null;
+        };
+        /**
+         * RoutingReceipt
+         * @description What a save or preview changed, and what it moved to Unfiled without deleting anything.
+         */
+        RoutingReceipt: {
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ReceiptChange"][];
+            /**
+             * Dropped Routes
+             * @default []
+             */
+            dropped_routes: components["schemas"]["SourceRoute"][];
+            /**
+             * Unfiled Sources
+             * @default []
+             */
+            unfiled_sources: components["schemas"]["UnfiledSource"][];
+            /**
+             * Unfiled
+             * @default []
+             */
+            unfiled: components["schemas"]["Placement"][];
+        };
+        /** SaveSectionsOut */
+        SaveSectionsOut: {
+            sections: components["schemas"]["SectionsOut"];
+            receipt: components["schemas"]["RoutingReceipt"];
+        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Days */
@@ -3302,6 +3545,48 @@ export interface components {
         SecretStatus: {
             /** Set */
             set: boolean;
+        };
+        /**
+         * SectionConstraints
+         * @description The editorial request: capability eligibility, assignments, feature, optional and palette.
+         */
+        SectionConstraints: {
+            /** Allowed Capabilities */
+            allowed_capabilities?: string[] | null;
+            /**
+             * Required Capabilities
+             * @default []
+             */
+            required_capabilities: string[];
+            /**
+             * Forbidden
+             * @default []
+             */
+            forbidden: string[];
+            /**
+             * Assignments
+             * @default []
+             */
+            assignments: string[];
+            /** Featured Source */
+            featured_source?: string | null;
+            /**
+             * Optional
+             * @default []
+             */
+            optional: string[];
+            /** Palette From */
+            palette_from?: string | null;
+            /**
+             * Obligations
+             * @default []
+             */
+            obligations: components["schemas"]["SectionObligation"][];
+            /**
+             * Require
+             * @default []
+             */
+            require: components["schemas"]["SectionRequirement"][];
         };
         /**
          * SectionFill
@@ -3339,6 +3624,73 @@ export interface components {
             held_back: components["schemas"]["SectionHeldBack"][];
         };
         /**
+         * SectionForecast
+         * @description One section's ordered material and the section-level reasons of the forecast.
+         */
+        SectionForecast: {
+            /** Section */
+            section: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Cap */
+            cap?: number | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Placement"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * SectionGraph
+         * @description Optional groups and relations a request carries; empty preserves behavior.
+         */
+        SectionGraph: {
+            /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["SectionGroup"][];
+            /**
+             * Relations
+             * @default []
+             */
+            relations: components["schemas"]["SectionRelation"][];
+        };
+        /**
+         * SectionGroup
+         * @description One named set of material offers the graph keeps together.
+         */
+        SectionGroup: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Members */
+            members: string[];
+            /**
+             * Atomic
+             * @default true
+             */
+            atomic: boolean;
+        };
+        /**
          * SectionHeldBack
          * @description Posts one section would have considered but for their paywall proof.
          *
@@ -3356,6 +3708,129 @@ export interface components {
             paid: number;
             /** Unverified */
             unverified: number;
+        };
+        /**
+         * SectionIntent
+         * @description What the editor asks the section to do; data names the form preference it selects.
+         */
+        SectionIntent: {
+            /**
+             * Emphasis
+             * @default image_first
+             */
+            emphasis: string;
+        };
+        /**
+         * SectionObligation
+         * @description One hard relationship the emitted primitives must hold.
+         *
+         *     `a` and `b` name a source id or a `<block_form>:<part>` reference (for example
+         *     `ordered_rows:tracklist`), resolved against every source rendered by that block form.
+         */
+        SectionObligation: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "atomic" | "before" | "together" | "subordinate" | "protected";
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * B
+             * @default
+             */
+            b: string;
+            /**
+             * Min Gap Px
+             * @default 0
+             */
+            min_gap_px: number;
+            /** Max Gap Px */
+            max_gap_px?: number | null;
+        };
+        /** SectionOut */
+        SectionOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent: string | null;
+            /** Position */
+            position: number;
+            /** Hidden */
+            hidden: boolean;
+            /** Room */
+            room: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "style" | "custom";
+            intent: components["schemas"]["SectionIntent"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "derived" | "arranged";
+            constraints: components["schemas"]["SectionConstraints"];
+            /** Priority */
+            priority: number;
+            /** Cap */
+            cap: number | null;
+            /** Fallback */
+            fallback: boolean;
+        };
+        /**
+         * SectionRelation
+         * @description One typed relationship between offers, groups or block parts.
+         */
+        SectionRelation: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "atomic" | "before" | "together" | "subordinate" | "protected" | "cohesive_group" | "same_capability";
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * B
+             * @default
+             */
+            b: string;
+            /**
+             * Min Gap Px
+             * @default 0
+             */
+            min_gap_px: number;
+            /** Max Gap Px */
+            max_gap_px?: number | null;
+        };
+        /**
+         * SectionRequirement
+         * @description One explicit constraint the resolution must satisfy or refuse.
+         */
+        SectionRequirement: {
+            /** Code */
+            code: string;
+            /** Source */
+            source?: string | null;
+        };
+        /** SectionsOut */
+        SectionsOut: {
+            /** Rooms */
+            rooms: string[];
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
+            /** Routes */
+            routes: components["schemas"]["RouteOut"][];
+            graph: components["schemas"]["SectionGraph"];
         };
         /**
          * SetTagsRequest
@@ -3426,6 +3901,21 @@ export interface components {
             last_success_at: string | null;
             /** Last Run Items */
             last_run_items: number | null;
+        };
+        /**
+         * SourceRoute
+         * @description One source's relation to one section: its Home, an Also, or a Never.
+         */
+        SourceRoute: {
+            /** Source */
+            source: string;
+            /** Section */
+            section: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "home" | "also" | "never";
         };
         /** SourceSettingsOut */
         SourceSettingsOut: {
@@ -3519,6 +4009,18 @@ export interface components {
             fresh: number;
             /** Quiet */
             quiet: number;
+        };
+        /**
+         * UnfiledSource
+         * @description One source moved to Unfiled because its home section was deleted or hidden.
+         */
+        UnfiledSource: {
+            /** Source */
+            source: string;
+            /** From Section */
+            from_section?: string | null;
+            /** Code */
+            code: string;
         };
         /**
          * UpdateSettingsRequest
@@ -8970,6 +9472,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DesksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_paper_sections_v1_profiles__profile_id__sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_paper_sections_v1_profiles__profile_id__sections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperSectionConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveSectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_routing_preview_v1_profiles__profile_id__routing_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingPreview"];
                 };
             };
             /** @description Validation Error */

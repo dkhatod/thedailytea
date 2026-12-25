@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "materials": {
+    "event": [
+      "deck",
+      "picture",
+      "start_times"
+    ]
+  }
+}

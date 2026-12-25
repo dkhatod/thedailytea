@@ -10215,6 +10215,315 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/sections": {
+      "get": {
+        "tags": [
+          "paper sections"
+        ],
+        "summary": "Get Paper Sections",
+        "operationId": "get_paper_sections_v1_profiles__profile_id__sections_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "paper sections"
+        ],
+        "summary": "Put Paper Sections",
+        "operationId": "put_paper_sections_v1_profiles__profile_id__sections_put",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperSectionConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveSectionsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/{profile_id}/routing/preview": {
+      "post": {
+        "tags": [
+          "paper sections"
+        ],
+        "summary": "Post Routing Preview",
+        "operationId": "post_routing_preview_v1_profiles__profile_id__routing_preview_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingPreviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -12714,6 +13023,22 @@
         ],
         "title": "JobStatusResponse"
       },
+      "JsonScalar": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
       "KeptMarkOut": {
         "properties": {
           "highlight_id": {
@@ -13752,6 +14077,133 @@
         ],
         "title": "PaperOut"
       },
+      "PaperSectionConfig": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PaperSectionSpec"
+            },
+            "type": "array",
+            "title": "Sections",
+            "default": []
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRoute"
+            },
+            "type": "array",
+            "title": "Routes",
+            "default": []
+          },
+          "graph": {
+            "$ref": "#/components/schemas/SectionGraph"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PaperSectionConfig",
+        "description": "The paper's whole section configuration: sections, one-level subsections, routes, graph."
+      },
+      "PaperSectionSpec": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "pattern": "^[a-z][a-z0-9_-]{0,47}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "position": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Position",
+            "default": 0
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden",
+            "default": false
+          },
+          "room": {
+            "type": "string",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ],
+            "title": "Room",
+            "default": "usual"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/SectionIntent"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "derived",
+              "arranged"
+            ],
+            "title": "Mode",
+            "default": "derived"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/SectionConstraints"
+          },
+          "priority": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Priority",
+            "default": 0
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PaperSectionSpec",
+        "description": "One paper section: its identity, place, intent and accepted material constraints."
+      },
       "PaperSourceChange": {
         "properties": {
           "desk": {
@@ -13905,6 +14357,102 @@
           "new_password"
         ],
         "title": "PasswordChange"
+      },
+      "Placement": {
+        "properties": {
+          "offer": {
+            "type": "string",
+            "title": "Offer"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capabilities"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "offer",
+          "source",
+          "kind",
+          "capabilities"
+        ],
+        "title": "Placement",
+        "description": "One material's placement in the forecast, with the ladder of reasons that chose it."
       },
       "PluginOut": {
         "properties": {
@@ -14494,6 +15042,112 @@
         ],
         "title": "ReaderPrefsPayload"
       },
+      "Reason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "facts",
+              "signal",
+              "limit",
+              "desk",
+              "room",
+              "layout",
+              "editor",
+              "critic",
+              "art",
+              "faces",
+              "mood",
+              "body",
+              "accent",
+              "material"
+            ],
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "code"
+        ],
+        "title": "Reason",
+        "description": "Why an item is in the edition: `{kind, code, params}`, never prose.\n\n`params` carries the values the style's sentence interpolates. The sentence\nitself lives in the style, so the same reason reads in any language and any\nstyle (`AGENTS.md`, structured reasons)."
+      },
+      "ReceiptChange": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "section_created",
+              "section_updated",
+              "section_deleted",
+              "route_added",
+              "route_removed",
+              "graph_updated"
+            ],
+            "title": "Code"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "home",
+                  "also",
+                  "never"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ReceiptChange",
+        "description": "One difference between the saved configuration and the proposed one."
+      },
       "RecipeIn": {
         "properties": {
           "name": {
@@ -14945,6 +15599,164 @@
         "title": "RecipeProbeOut",
         "description": "A recipe answered against a page the reader already has open."
       },
+      "RouteOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "relation": {
+            "type": "string",
+            "title": "Relation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "section",
+          "relation"
+        ],
+        "title": "RouteOut"
+      },
+      "RoutingForecast": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionForecast"
+            },
+            "type": "array",
+            "title": "Sections",
+            "default": []
+          },
+          "unfiled": {
+            "items": {
+              "$ref": "#/components/schemas/Placement"
+            },
+            "type": "array",
+            "title": "Unfiled",
+            "default": []
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoutingForecast",
+        "description": "Every section's material in reading order, and the materials that found no section."
+      },
+      "RoutingPreview": {
+        "properties": {
+          "forecast": {
+            "$ref": "#/components/schemas/RoutingForecast"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/RoutingReceipt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "forecast",
+          "receipt"
+        ],
+        "title": "RoutingPreview",
+        "description": "A dry-run of a proposed configuration against the paper's current material."
+      },
+      "RoutingPreviewIn": {
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaperSectionConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoutingPreviewIn"
+      },
+      "RoutingReceipt": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptChange"
+            },
+            "type": "array",
+            "title": "Changes",
+            "default": []
+          },
+          "dropped_routes": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRoute"
+            },
+            "type": "array",
+            "title": "Dropped Routes",
+            "default": []
+          },
+          "unfiled_sources": {
+            "items": {
+              "$ref": "#/components/schemas/UnfiledSource"
+            },
+            "type": "array",
+            "title": "Unfiled Sources",
+            "default": []
+          },
+          "unfiled": {
+            "items": {
+              "$ref": "#/components/schemas/Placement"
+            },
+            "type": "array",
+            "title": "Unfiled",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoutingReceipt",
+        "description": "What a save or preview changed, and what it moved to Unfiled without deleting anything."
+      },
+      "SaveSectionsOut": {
+        "properties": {
+          "sections": {
+            "$ref": "#/components/schemas/SectionsOut"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/RoutingReceipt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sections",
+          "receipt"
+        ],
+        "title": "SaveSectionsOut"
+      },
       "ScheduleIn": {
         "properties": {
           "days": {
@@ -15024,6 +15836,98 @@
         ],
         "title": "SecretStatus"
       },
+      "SectionConstraints": {
+        "properties": {
+          "allowed_capabilities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Capabilities"
+          },
+          "required_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Capabilities",
+            "default": []
+          },
+          "forbidden": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forbidden",
+            "default": []
+          },
+          "assignments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assignments",
+            "default": []
+          },
+          "featured_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Featured Source"
+          },
+          "optional": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Optional",
+            "default": []
+          },
+          "palette_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palette From"
+          },
+          "obligations": {
+            "items": {
+              "$ref": "#/components/schemas/SectionObligation"
+            },
+            "type": "array",
+            "title": "Obligations",
+            "default": []
+          },
+          "require": {
+            "items": {
+              "$ref": "#/components/schemas/SectionRequirement"
+            },
+            "type": "array",
+            "title": "Require",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SectionConstraints",
+        "description": "The editorial request: capability eligibility, assignments, feature, optional and palette."
+      },
       "SectionFill": {
         "properties": {
           "section_key": {
@@ -15094,6 +15998,136 @@
         "title": "SectionFill",
         "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/composition-engine.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
       },
+      "SectionForecast": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "default": 0
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden",
+            "default": false
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Placement"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section",
+          "name"
+        ],
+        "title": "SectionForecast",
+        "description": "One section's ordered material and the section-level reasons of the forecast."
+      },
+      "SectionGraph": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SectionGroup"
+            },
+            "type": "array",
+            "title": "Groups",
+            "default": []
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/SectionRelation"
+            },
+            "type": "array",
+            "title": "Relations",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SectionGraph",
+        "description": "Optional groups and relations a request carries; empty preserves behavior."
+      },
+      "SectionGroup": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_.-]*$",
+            "title": "Kind"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Members"
+          },
+          "atomic": {
+            "type": "boolean",
+            "title": "Atomic",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "members"
+        ],
+        "title": "SectionGroup",
+        "description": "One named set of material offers the graph keeps together."
+      },
       "SectionHeldBack": {
         "properties": {
           "source": {
@@ -15122,6 +16156,278 @@
         ],
         "title": "SectionHeldBack",
         "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/composition-engine-decisions.md),\nso it answers the question the fill line asks beside it."
+      },
+      "SectionIntent": {
+        "properties": {
+          "emphasis": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Emphasis",
+            "default": "image_first"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SectionIntent",
+        "description": "What the editor asks the section to do; data names the form preference it selects."
+      },
+      "SectionObligation": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "atomic",
+              "before",
+              "together",
+              "subordinate",
+              "protected"
+            ],
+            "title": "Code"
+          },
+          "a": {
+            "type": "string",
+            "title": "A",
+            "default": ""
+          },
+          "b": {
+            "type": "string",
+            "title": "B",
+            "default": ""
+          },
+          "min_gap_px": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Min Gap Px",
+            "default": 0
+          },
+          "max_gap_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Gap Px"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SectionObligation",
+        "description": "One hard relationship the emitted primitives must hold.\n\n`a` and `b` name a source id or a `<block_form>:<part>` reference (for example\n`ordered_rows:tracklist`), resolved against every source rendered by that block form."
+      },
+      "SectionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
+          "room": {
+            "type": "string",
+            "title": "Room"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "style",
+              "custom"
+            ],
+            "title": "Origin"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/SectionIntent"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "derived",
+              "arranged"
+            ],
+            "title": "Mode"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/SectionConstraints"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parent",
+          "position",
+          "hidden",
+          "room",
+          "origin",
+          "intent",
+          "mode",
+          "constraints",
+          "priority",
+          "cap",
+          "fallback"
+        ],
+        "title": "SectionOut"
+      },
+      "SectionRelation": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "atomic",
+              "before",
+              "together",
+              "subordinate",
+              "protected",
+              "cohesive_group",
+              "same_capability"
+            ],
+            "title": "Code"
+          },
+          "a": {
+            "type": "string",
+            "title": "A",
+            "default": ""
+          },
+          "b": {
+            "type": "string",
+            "title": "B",
+            "default": ""
+          },
+          "min_gap_px": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Min Gap Px",
+            "default": 0
+          },
+          "max_gap_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Gap Px"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SectionRelation",
+        "description": "One typed relationship between offers, groups or block parts."
+      },
+      "SectionRequirement": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Code"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SectionRequirement",
+        "description": "One explicit constraint the resolution must satisfy or refuse."
+      },
+      "SectionsOut": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rooms"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteOut"
+            },
+            "type": "array",
+            "title": "Routes"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/SectionGraph"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rooms",
+          "sections",
+          "routes",
+          "graph"
+        ],
+        "title": "SectionsOut"
       },
       "SetTagsRequest": {
         "properties": {
@@ -15342,6 +16648,42 @@
         ],
         "title": "SourceOut"
       },
+      "SourceRoute": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "title": "Source"
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "title": "Section"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "home",
+              "also",
+              "never"
+            ],
+            "title": "Relation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "section",
+          "relation"
+        ],
+        "title": "SourceRoute",
+        "description": "One source's relation to one section: its Home, an Also, or a Never."
+      },
       "SourceSettingsOut": {
         "properties": {
           "id": {
@@ -15553,6 +16895,39 @@
           "quiet"
         ],
         "title": "TodayCounts"
+      },
+      "UnfiledSource": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "from_section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Section"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "code"
+        ],
+        "title": "UnfiledSource",
+        "description": "One source moved to Unfiled because its home section was deleted or hidden."
       },
       "UpdateSettingsRequest": {
         "properties": {

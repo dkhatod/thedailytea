@@ -29,7 +29,8 @@ class ProfileDeskRepository(BaseRepository):
         rows = await self._session.execute(
             text(
                 "SELECT section_key AS desk_id, room, hidden, position FROM paper_sections"
-                " WHERE paper_id = :p AND user_id = :u ORDER BY position NULLS LAST, section_key"
+                " WHERE paper_id = :p AND user_id = :u AND custom = false"
+                " ORDER BY position NULLS LAST, section_key"
             ),
             {"p": profile_id, "u": self.user_id},
         )
@@ -51,9 +52,13 @@ class ProfileDeskRepository(BaseRepository):
         )
         if owned.first() is None:
             raise NotFoundError("paper")
+        keys = [choice.desk_id for choice in choices]
         await self._session.execute(
-            text("DELETE FROM paper_sections WHERE paper_id = :p AND user_id = :u"),
-            {"p": profile_id, "u": self.user_id},
+            text(
+                "DELETE FROM paper_sections WHERE paper_id = :p AND user_id = :u"
+                " AND custom = false AND NOT (section_key = ANY(:keys))"
+            ),
+            {"p": profile_id, "u": self.user_id, "keys": keys},
         )
         for choice in choices:
             await self._session.execute(
@@ -61,6 +66,10 @@ class ProfileDeskRepository(BaseRepository):
                     "INSERT INTO paper_sections"
                     " (paper_id, user_id, section_key, room, hidden, position)"
                     " VALUES (:p, :u, :d, :r, :h, :pos)"
+                    " ON CONFLICT (paper_id, section_key) DO UPDATE"
+                    " SET room = EXCLUDED.room, hidden = EXCLUDED.hidden,"
+                    " position = EXCLUDED.position"
+                    " WHERE paper_sections.custom = false"
                 ),
                 {
                     "p": profile_id,

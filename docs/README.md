@@ -13,7 +13,7 @@ One row per task; start at the owner and follow only the next question.
 |---|---|---|
 | Self-host and operate | [README self-host](../README.md#self-host-with-docker) | [Spotify](connect-spotify.md) |
 | Run locally | [Development setup](development-setup.md) | [Databases](development-databases.md) · [Backup and reset](development-databases.md#backup-restore-and-reset) |
-| Product and Settings | [Product](product.md) | — |
+| Product and Settings | [Product](product.md) | [Paper sections](paper-sections.md) |
 | Trace a service or boundary | [Architecture](ARCHITECTURE.md) | — |
 | Change auth, roles or API | [Auth and API](auth-and-api.md) | [API errors](api-errors.md) |
 | Handle API errors | [API errors](api-errors.md) | [Auth and API](auth-and-api.md) |

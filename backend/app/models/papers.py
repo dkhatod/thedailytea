@@ -85,28 +85,6 @@ paper_sources = Table(
     ),
 )
 
-paper_sections = Table(
-    "paper_sections",
-    Base,
-    Column("paper_id", UUID(as_uuid=True), nullable=False),
-    Column("section_key", Text, nullable=False),
-    Column("user_id", UUID(as_uuid=True), nullable=False),
-    Column("room", Text, nullable=False, server_default=text("'usual'")),
-    Column("hidden", Boolean, nullable=False, server_default=text("false")),
-    Column("position", SmallInteger),
-    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
-    PrimaryKeyConstraint("paper_id", "section_key", name="paper_sections_pkey"),
-    ForeignKeyConstraint(
-        ["paper_id", "user_id"],
-        ["papers.id", "papers.user_id"],
-        name="paper_sections_paper_id_user_fkey",
-        ondelete="CASCADE",
-    ),
-    CheckConstraint("room IN ('less', 'usual', 'more')", name="paper_sections_room_known"),
-    CheckConstraint("position IS NULL OR position >= 0", name="paper_sections_position_ok"),
-)
-
-
 Index("papers_user_id_idx", papers.c.user_id)
 Index(
     "papers_due_idx",
@@ -115,4 +93,3 @@ Index(
 )
 Index("paper_sources_paper_user_idx", paper_sources.c.paper_id, paper_sources.c.user_id)
 Index("paper_sources_source_user_idx", paper_sources.c.source_id, paper_sources.c.user_id)
-Index("paper_sections_paper_user_idx", paper_sections.c.paper_id, paper_sections.c.user_id)

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "materials": {
+    "article": [
+      "body",
+      "deck",
+      "picture"
+    ]
+  }
+}
