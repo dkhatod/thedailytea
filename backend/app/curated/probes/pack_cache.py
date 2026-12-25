@@ -17,9 +17,12 @@ import json
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 
+from app.compose_families import OnStage
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
+from app.curated.editor.edition_plan import PlanVariant
+from app.curated.runtime.fanout import Executor
 from app.services.curated_compose import CuratedPlans, compose_plans
 
 MAX_ENTRIES = 24
@@ -58,9 +61,9 @@ def compose_cached(
     facts: Mapping[str, ItemFacts],
     frames: Sequence[str] = (),
     goodbye: str = "",
-    variants: tuple[object, ...] = (),
-    on_stage: object | None = None,
-    executor: object | None = None,
+    variants: tuple[PlanVariant, ...] = (),
+    on_stage: OnStage | None = None,
+    executor: Executor | None = None,
 ) -> CuratedPlans:
     """One fixture paper, shared by content and safe to mutate at the caller."""
     if variants or on_stage is not None or executor is not None:
@@ -70,9 +73,9 @@ def compose_cached(
             facts=facts,
             frames=frames,
             goodbye=goodbye,
-            variants=variants,  # type: ignore[arg-type]
-            on_stage=on_stage,  # type: ignore[arg-type]
-            executor=executor,  # type: ignore[arg-type]
+            variants=variants,
+            on_stage=on_stage,
+            executor=executor,
         )
     resolved = tuple(frames) or tuple(frame.frame_id for frame in style.frames)
     key = compose_key(

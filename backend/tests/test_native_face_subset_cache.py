@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
@@ -101,7 +102,7 @@ def test_refusals_still_validate_and_faces_stay_immutable_with_a_warm_cache(
     assert second is not None
     assert first is not second and first.woff2_b64 == second.woff2_b64
     with pytest.raises(ValidationError):
-        first.glyphs = "X"  # type: ignore[misc]
+        cast(Any, first).glyphs = "X"
     with pytest.raises(FaceError) as missing:
         native_face(style, [TITLE + "\U0001f600"], scope="watching")
     assert missing.value.reason.code == "native.glyph_missing"
