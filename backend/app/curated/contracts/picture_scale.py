@@ -11,18 +11,17 @@ entry and its renderer; the guard's arithmetic does not change.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Literal, Self
+from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import Field, model_validator
 
 from .common import CuratedModel, Px, Reason
+from .picture_facts import PxSource
+from .picture_scale_enlargement import with_enlargement as with_enlargement
 
-#: How the picture fills the box it was given. `cover` is the reader's current
-#: `object-fit`; `width` and `height` are the round-7 sky's background-size modes; `whole`
-#: fits the picture inside the box and letterboxes it on the paper — the outcome
-#: `facts.picture_crop` states as `fit="whole"` when no crop of the aspect keeps the
-#: picture's words (BRIEF-SC1; ADR-0116's `wide` shot). No renderer draws `whole` yet.
+if TYPE_CHECKING:
+    from .picture_facts import PictureFacts
+
 PictureFit = Literal["cover", "width", "height", "whole"]
 
 #: What the picture is for. A detail is read as a photograph; a ground is architecture.
@@ -78,6 +77,13 @@ class PictureScale(CuratedModel):
     floor_px: tuple[Px, Px] | None = None
     clip: Literal["shape", "mask", "cutout"] | None = None
     """The clip the part's move asked for; the block resolves it against the picture's offers."""
+    px_source: PxSource | None = None
+    enlarged_from: tuple[Px, Px] | None = None
+    enlarged_model: str | None = None
+    enlarged_sharpness: float | None = Field(default=None, ge=0.0, le=1.0)
+    enlarged_transform: Literal["enlarge-v3"] | None = None
+    source_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    artifact_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     reasons: tuple[Reason, ...] = ()
 
     @model_validator(mode="after")
@@ -107,6 +113,7 @@ def stated(
     blur_sigma_px: int | None = None,
     floor_px: tuple[Px, Px] | None = None,
     reasons: tuple[Reason, ...] = (),
+    facts: PictureFacts | None = None,
 ) -> PictureScale:
     """One scale fact from a source's stated pixels and, when measured, its drawn box.
 
@@ -123,68 +130,22 @@ def stated(
         "floor_px": floor_px,
         "reasons": reasons,
     }
-    if pair is None:
-        return PictureScale(basis="unstated", **shared)
-    return PictureScale(
-        native_px=pair,
-        factor=round(scale_of(drawn, pair, fit), 4) if drawn is not None else 1.0,
-        basis="css_px",
-        **shared,
+    scale = (
+        PictureScale(basis="unstated", **shared)
+        if pair is None
+        else PictureScale(
+            native_px=pair,
+            factor=round(scale_of(drawn, pair, fit), 4) if drawn is not None else 1.0,
+            basis="css_px",
+            **shared,
+        )
     )
+    return with_enlargement(scale, facts)
 
 
-def scale_of(drawn: tuple[int, int], native: tuple[int, int], fit: PictureFit = "cover") -> float:
-    """Drawn px ÷ native px, by the mode the plan states (round-7's own formula).
-
-    `cover` fills the box from the picture's edges, so the factor is the larger of the two;
-    `whole` fits the picture inside the box, so it is the smaller — the box's paper bands are not
-    the picture and no pixel is stretched into them.
-    """
-    width, height = drawn
-    native_w, native_h = native
-    if fit == "width":
-        return width / native_w
-    if fit == "height":
-        return height / native_h
-    if fit == "whole":
-        return min(width / native_w, height / native_h)
-    return max(width / native_w, height / native_h)
-
-
-def fit_width(
-    width: int,
-    shrink: float,
-    native: tuple[int, int],
-    limit: float,
-    fit: PictureFit = "cover",
-) -> int:
-    """The widest a picture may draw at `shrink` without passing `limit`.
-
-    The same rounding as `flow.block_parts._picture` is used for height, so a box measured
-    here cannot become an upscale one step later.
-    """
-    if width < 1 or shrink <= 0 or limit <= 0:
-        return 0
-    native_w, native_h = native
-    ceiling = native_w if fit == "width" else native_h / shrink
-    if fit in ("cover", "whole"):
-        # Both need the picture's own pixels to hold the box in both directions; they differ in
-        # which edge the picture meets, not in the size it may draw at.
-        ceiling = min(native_w, native_h / shrink)
-    drawn = min(width, int(limit * ceiling))
-    while drawn > 1 and scale_of((drawn, round(drawn * shrink)), native, fit) > limit:
-        drawn -= 1
-    return max(0, drawn) if scale_of((drawn, round(drawn * shrink)), native, fit) <= limit else 0
-
-
-def allowed_limit(scale: PictureScale, tolerances: Mapping[PictureRole, PictureTolerance]) -> float:
-    """A treated ground gets its style tolerance; every other picture gets 1.0."""
-    if scale.role == "ground":
-        allowed = tolerances.get("ground")
-        if allowed is not None and scale.treatment in allowed.treatments:
-            return allowed.max_factor
-    return 1.0
-
+from .picture_scale_math import allowed_limit as allowed_limit  # noqa: E402
+from .picture_scale_math import fit_width as fit_width  # noqa: E402
+from .picture_scale_math import scale_of as scale_of  # noqa: E402
 
 __all__ = [
     "PictureBasis",
@@ -198,4 +159,5 @@ __all__ = [
     "fit_width",
     "scale_of",
     "stated",
+    "with_enlargement",
 ]

@@ -42,6 +42,7 @@ describe("house effects", () => {
   // The scrim is a picture's own ink, and it moved with the picture into its own component
   // (ADR-0122 item 8): the source this rule reads is the one that draws it.
   const source = readFileSync(new URL("./primitives/Picture.svelte", import.meta.url), "utf8");
+  const scrim = readFileSync(new URL("./picture-scrim.ts", import.meta.url), "utf8");
 
   it("never invents a gradient field when the picture is missing", () => {
     const ground = render(PrimitiveView, {
@@ -61,7 +62,8 @@ describe("house effects", () => {
       },
     }).body;
     expect(title).not.toContain("radial-gradient");
-    expect(source).toContain("linear-gradient");
+    expect(scrim).toContain("linear-gradient");
+    expect(scrim).not.toContain("radial-gradient");
   });
 
   it("states a picture that did not arrive, never a lit empty frame (G23b)", () => {
@@ -234,6 +236,47 @@ describe("the picture's hard edges (L2.2)", () => {
   it("keeps every edge hard when the row states none", () => {
     const plate = render(PrimitiveView, { props: { primitive: picture, palette } }).body;
     expect(plate).toContain("border-width: 1px 1px 1px 1px");
+  });
+});
+
+describe("the whole-fit picture (F6)", () => {
+  const whole = {
+    type: "picture" as const,
+    x_px: 0,
+    y_px: 0,
+    w_px: 400,
+    h_px: 300,
+    role: "picture" as const,
+    src: "asset://cover.jpg",
+    picture_scale: {
+      basis: "css_px" as const,
+      fit: "whole" as const,
+      native_px: [1200, 800] as [number, number],
+      factor: 0.4
+    }
+  };
+
+  it("draws contain inside the plan box on the page mat tone", () => {
+    const body = render(PrimitiveView, {
+      props: { primitive: whole, palette: { ...palette, mat: "#eae2d4" } }
+    }).body;
+    expect(body).toContain('data-fit="whole"');
+    expect(body).toContain("contain");
+    expect(body).toContain("#eae2d4");
+  });
+
+  it("leaves a cover picture on its own object-fit and box", () => {
+    const cover = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...whole,
+          picture_scale: { ...whole.picture_scale, fit: "cover" as const }
+        },
+        palette: { ...palette, mat: "#eae2d4" }
+      }
+    }).body;
+    expect(cover).not.toContain("contain");
+    expect(cover).not.toContain("#eae2d4");
   });
 });
 

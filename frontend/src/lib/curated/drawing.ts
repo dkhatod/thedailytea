@@ -82,7 +82,11 @@ export function css(declarations: Record<string, string | number | null | undefi
 }
 
 /** The CSS a primitive's stated drawing adds to its own root element. */
-export function drawingStyle(primitive: ReaderPrimitive, mode?: PictureMode): string {
+export function drawingStyle(
+	primitive: ReaderPrimitive,
+	mode?: PictureMode,
+	options?: { maskUnavailable?: boolean }
+): string {
 	const style: Record<string, string> = {};
 	if (primitive.z !== null && primitive.z !== undefined) style['z-index'] = String(primitive.z);
 	if (primitive.opacity !== null && primitive.opacity !== undefined) {
@@ -90,10 +94,7 @@ export function drawingStyle(primitive: ReaderPrimitive, mode?: PictureMode): st
 	}
 	if (primitive.blend) style['mix-blend-mode'] = primitive.blend;
 	if (primitive.transform) Object.assign(style, transformStyle(primitive.transform));
-	if (primitive.clip) {
-		// The mask's bytes come from the resolved reference: the reader's scoped route, or the
-		// station's raw one (`cutoutSrc`). A cut-out whose reference resolves to nothing draws
-		// NO mask, so the picture prints uncut rather than masked by a url nobody serves.
+	if (primitive.clip && !(options?.maskUnavailable && !primitive.clip.shape)) {
 		Object.assign(style, clipStyle(primitive.clip, primitive.picture_focal, cutoutSrc(primitive, mode)));
 	}
 	if (primitive.filter) style.filter = `url(#${filterId(primitive.filter)})`;
