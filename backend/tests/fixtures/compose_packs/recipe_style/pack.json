@@ -1,7 +1,7 @@
 {
   "id": "recipe_style",
   "version": "0.1.0",
-  "schema_version": "14",
+  "schema_version": "15",
   "kind": "style",
   "owner": "Edition/Compiler",
   "description": "Recipe Style: a style pack generated from the checked recipe.",
@@ -13,7 +13,7 @@
     "style:recipe_style"
   ],
   "requires": [
-    "style:magazine@14"
+    "style:magazine@15"
   ],
   "assets": [],
   "fonts": [],
