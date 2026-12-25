@@ -429,9 +429,12 @@ def test_missing_and_unsafe_pictures_are_described_honestly_without_images() -> 
         "structuralNavigation",
         "tableOfContents",
         "readingOrder",
+        "alternativeText",
     ]
     summary = " ".join(_meta(root, "schema:accessibilitySummary"))
     assert "unavailable" in summary.lower()
+    assert "no pictures" not in summary.lower()
+    assert "image bytes are not embedded" in summary
     assert "No EPUB Accessibility 1.1 conformance is claimed" in summary
     assert not any(
         item.attrib.get("properties") == "remote-resources"
@@ -514,7 +517,9 @@ def test_epub_package_is_structured_well_formed_and_deterministic() -> None:
         assert manifest["nav"].attrib.get("properties") == "nav"
         assert manifest["edition"].attrib["media-type"] == "application/xhtml+xml"
         spine = root.find(f".//{{{OPF}}}spine")
-        assert spine is not None and [ref.attrib["idref"] for ref in spine] == ["edition"]
+        assert spine is not None
+        assert [ref.attrib["idref"] for ref in spine] == ["edition", "nav"]
+        assert [ref.attrib.get("linear") for ref in spine] == [None, "no"]
         nav_ids = {element.attrib["id"] for element in nav_root.iter() if "id" in element.attrib}
         content_root = ElementTree.fromstring(content)  # noqa: S314
         content_ids = {
@@ -606,19 +611,20 @@ def test_epub_metadata_states_creator_and_accessibility_from_facts() -> None:
     )
     pictured_plan = plan_for([entry_of("pictured")])
     pictured_root = _opf(linear_edition_epub(pictured_plan, by_id(pictured)))
-    assert _meta(pictured_root, "schema:accessMode") == ["textual", "visual"]
+    assert _meta(pictured_root, "schema:accessMode") == ["textual"]
     assert "alternativeText" in _meta(pictured_root, "schema:accessibilityFeature")
-    assert _meta(pictured_root, "schema:accessibilityHazard") == ["unknown"]
+    assert _meta(pictured_root, "schema:accessibilityHazard") == ["none"]
     summary = " ".join(_meta(pictured_root, "schema:accessibilitySummary"))
-    assert "URL references only" in summary
+    assert "outbound links only" in summary
     assert "image bytes are not embedded" in summary
+    assert "no pictures" not in summary.lower()
     item = next(
         one for one in pictured_root.findall(f".//{{{OPF}}}item") if one.attrib["id"] == "edition"
     )
-    assert item.attrib.get("properties") == "remote-resources"
+    assert item.attrib.get("properties") is None
 
 
-def test_uppercase_remote_scheme_normalizes_and_sets_remote_resources_property() -> None:
+def test_uppercase_remote_scheme_normalizes_and_links_picture_in_epub() -> None:
     pictured = facts("upper", title="Upper scheme", minutes=4).model_copy(
         update={
             "picture": drawn_picture(
@@ -629,14 +635,16 @@ def test_uppercase_remote_scheme_normalizes_and_sets_remote_resources_property()
         }
     )
     plan = plan_for([entry_of("upper")])
+    markup = linear_edition_html(plan, by_id(pictured))
+    assert parse(markup).images[0]["src"] == "https://example.test/Upper.JPG?x=1&y=2"
     epub = linear_edition_epub(plan, by_id(pictured))
     content = _epub_member(epub, "OEBPS/edition.xhtml").decode("utf-8")
-    document = parse(content)
-    assert document.images[0]["src"] == "https://example.test/Upper.JPG?x=1&y=2"
-    assert 'src="HTTPS://' not in content
+    links = [link["href"] for link in parse(content).links]
+    assert "https://example.test/Upper.JPG?x=1&y=2" in links
+    assert 'src="HTTPS://' not in content and 'src="https://' not in content
     root = _opf(epub)
     item = next(one for one in root.findall(f".//{{{OPF}}}item") if one.attrib["id"] == "edition")
-    assert item.attrib.get("properties") == "remote-resources"
+    assert item.attrib.get("properties") is None
 
 
 def test_xml_illegal_control_characters_are_removed_from_html_and_epub() -> None:

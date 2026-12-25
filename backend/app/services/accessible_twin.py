@@ -195,23 +195,36 @@ def _picture_missing(picture: Picture) -> bool:
     return affordance.refusal == "missing_file" or affordance.unmeasured_reason == "absent"
 
 
-def _figure(picture: Picture, fallback_alt: str, *, caption: str | None = None) -> str:
+def _figure(
+    picture: Picture,
+    fallback_alt: str,
+    *,
+    caption: str | None = None,
+    embed_images: bool = True,
+) -> str:
     alt = _picture_alt(picture, fallback_alt, caption)
     href = _safe_url(picture.url)
-    unavailable = href is None or _picture_missing(picture)
-    if unavailable:
+    link = ""
+    if href is not None and not _picture_missing(picture):
+        if embed_images:
+            media = f'<img src="{_esc(href)}" alt="{_esc(alt)}"/>'
+            state = "remote"
+        else:
+            media = f'<span role="img" aria-label="{_esc(alt)}">{_esc(alt)}</span>'
+            state = "linked"
+            link = f'<a class="picture-link" href="{_esc(href)}">Picture link</a>'
+    else:
         media = f'<span role="img" aria-label="{_esc(alt)}">{_esc(alt)}</span>'
         state = "unavailable"
-    else:
-        media = f'<img src="{_esc(href)}" alt="{_esc(alt)}"/>'
-        state = "remote"
     shown = caption or picture.caption
     caption_parts: list[str] = []
     if shown and shown.strip():
         caption_parts.append(_esc(shown))
     if picture.credit and picture.credit.strip():
         caption_parts.append(f'<span class="credit">{_esc(picture.credit)}</span>')
-    if unavailable:
+    if link:
+        caption_parts.append(link)
+    if state == "unavailable":
         caption_parts.append(f'<span class="picture-note">{_UNAVAILABLE}</span>')
     figcaption = f"<figcaption>{' '.join(caption_parts)}</figcaption>" if caption_parts else ""
     return f'<figure class="picture" data-picture-state="{state}">{media}{figcaption}</figure>'
@@ -235,7 +248,9 @@ def _table(block: BodyBlock) -> str:
     return f"<table>{caption}{head}<tbody>{''.join(rows)}</tbody></table>"
 
 
-def _body_blocks(blocks: Sequence[BodyBlock], item: ItemFacts) -> list[str]:
+def _body_blocks(
+    blocks: Sequence[BodyBlock], item: ItemFacts, *, embed_images: bool = True
+) -> list[str]:
     lines: list[str] = []
     for block in blocks:
         if block.kind == "paragraph":
@@ -252,7 +267,9 @@ def _body_blocks(blocks: Sequence[BodyBlock], item: ItemFacts) -> list[str]:
         elif block.kind == "image":
             if block.picture is None:
                 raise TwinExportError("body.missing_picture", item.item_id)
-            lines.append(_figure(block.picture, item.title, caption=block.caption))
+            lines.append(
+                _figure(block.picture, item.title, caption=block.caption, embed_images=embed_images)
+            )
         elif block.kind == "code":
             lines.append(f"<pre><code>{_esc(block.text)}</code></pre>")
         elif block.kind == "divider":
@@ -281,7 +298,7 @@ def _compact_item(
     )
 
 
-def _row_article(item: ItemFacts, anchor: str, level: int) -> str:
+def _row_article(item: ItemFacts, anchor: str, level: int, *, embed_images: bool = True) -> str:
     title_id = f"title-{anchor}"
     lines = [
         f'<article id="{anchor}" data-item-id="{_esc(item.item_id)}" aria-labelledby="{title_id}">',
@@ -294,7 +311,7 @@ def _row_article(item: ItemFacts, anchor: str, level: int) -> str:
         lines.append(f'<p class="summary">{_esc(summary)}</p>')
     lines.append("</header>")
     if item.picture is not None:
-        lines.append(_figure(item.picture, item.title))
+        lines.append(_figure(item.picture, item.title, embed_images=embed_images))
     lines.append("</article>")
     return "\n".join(lines)
 
@@ -305,6 +322,8 @@ def _feature_article(
     selected: Mapping[str, ItemFacts],
     anchors: Mapping[str, str],
     pairings: Sequence[Pairing],
+    *,
+    embed_images: bool = True,
 ) -> str:
     anchor = anchors[feature.item_id]
     title_id = f"title-{anchor}"
@@ -318,10 +337,10 @@ def _feature_article(
         lines.append(f'<p class="deck">{_esc(item.deck)}</p>')
     lines.append("</header>")
     if item.picture is not None:
-        lines.append(_figure(item.picture, item.title))
+        lines.append(_figure(item.picture, item.title, embed_images=embed_images))
     if feature.mode == "full":
         blocks = feature.cut.blocks if feature.cut is not None else item.body
-        lines.extend(_body_blocks(blocks, item))
+        lines.extend(_body_blocks(blocks, item, embed_images=embed_images))
     elif item.brief and item.brief.strip() and item.brief.strip() != (item.deck or "").strip():
         lines.append(f'<p class="brief">{_esc(item.brief)}</p>')
     if feature.also or feature.also_more:
@@ -365,7 +384,7 @@ def _toc_nav(
     entries: Sequence[tuple[str, str]], *, href_prefix: str, heading: str = "h2"
 ) -> list[str]:
     lines = [
-        '<nav id="toc" aria-label="Contents" epub:type="toc">',
+        '<nav id="toc" epub:type="toc">',
         f"<{heading}>Contents</{heading}>",
         "<ol>",
     ]
@@ -434,6 +453,7 @@ def _content_document(
     provenance: TwinProvenance | None,
     *,
     include_toc: bool,
+    embed_images: bool = True,
 ) -> str:
     edition_title = _edition_title(plan)
     lines = [
@@ -477,6 +497,7 @@ def _content_document(
                 selected,
                 anchors,
                 pairings.get(feature_id, ()),
+                embed_images=embed_images,
             )
         )
     for index, group in enumerate(plan.rundown):
@@ -485,13 +506,17 @@ def _content_document(
         lines.append(f'<section id="section-{index}" data-group-id="{_esc(group.group_id)}">')
         lines.append(f"<h2>{_esc(group.group_id)}</h2>")
         for item_id in group.item_ids:
-            lines.append(_row_article(selected[item_id], anchors[item_id], 3))
+            lines.append(
+                _row_article(selected[item_id], anchors[item_id], 3, embed_images=embed_images)
+            )
         lines.append("</section>")
     if plan.coming_up:
         lines.append('<section id="section-coming-up">')
         lines.append("<h2>Coming up</h2>")
         for item_id in plan.coming_up:
-            lines.append(_row_article(selected[item_id], anchors[item_id], 3))
+            lines.append(
+                _row_article(selected[item_id], anchors[item_id], 3, embed_images=embed_images)
+            )
         lines.append("</section>")
     if plan.rundown_more:
         lines.append('<section id="section-more">')
@@ -543,7 +568,7 @@ def _nav_document(
     )
     lines.extend(
         [
-            '<nav id="landmarks" aria-label="Landmarks" epub:type="landmarks">',
+            '<nav id="landmarks" epub:type="landmarks">',
             "<h2>Landmarks</h2>",
             "<ol>",
             '<li><a epub:type="toc" href="nav.xhtml#toc">Contents</a></li>',

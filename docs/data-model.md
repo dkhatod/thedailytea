@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-24
+verified: 2026-12-25
 ---
 
 # Data model
@@ -202,12 +202,17 @@ no network.
   rundown groups, coming up, and More counts; More items not pinned by the
   edition print as the plan's stated count). XHTML carries heading, paragraph,
   list, quote, table, code and divider semantics, picture alternatives from
-  picture facts (label, caption or story title; credit stays visible), honest
-  unavailable-picture text for missing or unsafe addresses, and a colophon
-  with edition number/date, manifest digest, contracts, retention and omitted
-  count. OPF metadata states modes, features, hazard and summary without
-  claiming EPUB Accessibility 1.1 conformance. Pictures remain URL references
-  with no embedded bytes. Facts are rebuilt from the pinned versions with
+  picture facts (label, caption or story title; credit stays visible, publisher
+  alt is not retained), honest unavailable-picture text for missing or unsafe
+  addresses, and a colophon with edition number/date, manifest digest,
+  contracts, retention and omitted count. OPF metadata states modes, features,
+  hazard and summary without claiming EPUB Accessibility 1.1 conformance;
+  EPUBCheck 5.4 reports no errors on the exported fixture EPUBs, while
+  reading-system and screen-reader behavior are not validated. Pictures stay URL references with no embedded
+  bytes: EPUB stores available pictures as outbound links beside the
+  fact-derived text alternative because EPUB 3 does not allow remote image
+  resources, and the navigation document sits in the spine non-linearly so
+  landmarks can target it. Facts are rebuilt from the pinned versions with
   frozen source names and the edition's frozen source `plugin_id`, which
   selects the facts adapter; editions published before `plugin_id` was frozen
   fall back to the current source plugin. Foreign editions 404; owned corrupt

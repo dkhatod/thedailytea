@@ -7,7 +7,6 @@ EPUB 3 container: stored mimetype, container.xml, package metadata, navigation a
 from __future__ import annotations
 
 import io
-import re
 import zipfile
 from collections.abc import Mapping, Sequence
 
@@ -52,19 +51,15 @@ def _creators(selected: Mapping[str, ItemFacts], ordered: Sequence[str]) -> tupl
     return tuple(names)
 
 
-def _accessibility_summary(*, has_images: bool, has_unavailable: bool) -> str:
-    if has_images and has_unavailable:
+def _accessibility_summary(*, has_pictures: bool, has_unavailable: bool) -> str:
+    if has_pictures and has_unavailable:
         pictures = (
-            "Pictures are URL references only and image bytes are not embedded; some pictures "
-            "are unavailable and described in text with their picture facts. "
+            "Picture descriptions come from picture facts; available pictures are outbound "
+            "links only and image bytes are not embedded; unavailable pictures are described "
+            "in text. "
         )
-    elif has_images:
-        pictures = "Pictures are URL references only and image bytes are not embedded. "
-    elif has_unavailable:
-        pictures = (
-            "No pictures are rendered; unavailable pictures are described in text with their "
-            "picture facts. "
-        )
+    elif has_pictures:
+        pictures = "Pictures are outbound links only and image bytes are not embedded. "
     else:
         pictures = "This edition has no pictures. "
     return (
@@ -76,20 +71,18 @@ def _accessibility_summary(*, has_images: bool, has_unavailable: bool) -> str:
     )
 
 
-def _accessibility_meta(*, has_images: bool, has_unavailable: bool) -> list[str]:
-    modes = ["textual", *(["visual"] if has_images else [])]
+def _accessibility_meta(*, has_pictures: bool, has_unavailable: bool) -> list[str]:
     features = ["structuralNavigation", "tableOfContents", "readingOrder"]
-    if has_images:
+    if has_pictures:
         features.append("alternativeText")
-    hazard = "unknown" if has_images else "none"
-    lines = [f'<meta property="schema:accessMode">{_esc(mode)}</meta>' for mode in modes]
+    lines = ['<meta property="schema:accessMode">textual</meta>']
     lines.append('<meta property="schema:accessModeSufficient">textual</meta>')
     lines.extend(
         f'<meta property="schema:accessibilityFeature">{_esc(feature)}</meta>'
         for feature in features
     )
-    lines.append(f'<meta property="schema:accessibilityHazard">{hazard}</meta>')
-    summary = _accessibility_summary(has_images=has_images, has_unavailable=has_unavailable)
+    lines.append('<meta property="schema:accessibilityHazard">none</meta>')
+    summary = _accessibility_summary(has_pictures=has_pictures, has_unavailable=has_unavailable)
     lines.append(f'<meta property="schema:accessibilitySummary">{_esc(summary)}</meta>')
     return lines
 
@@ -99,8 +92,7 @@ def _opf_document(
     language: str,
     creators: Sequence[str],
     *,
-    remote_resources: bool,
-    has_images: bool,
+    has_pictures: bool,
     has_unavailable: bool,
     provenance: TwinProvenance | None,
 ) -> str:
@@ -109,11 +101,10 @@ def _opf_document(
     modified = (
         provenance.composed_at if provenance is not None else f"{plan.date.isoformat()}T00:00:00Z"
     )
-    edition_properties = ' properties="remote-resources"' if remote_resources else ""
     creator_lines = "".join(f"  <dc:creator>{_esc(name)}</dc:creator>\n" for name in creators)
     accessibility_lines = "".join(
         f"  {line}\n"
-        for line in _accessibility_meta(has_images=has_images, has_unavailable=has_unavailable)
+        for line in _accessibility_meta(has_pictures=has_pictures, has_unavailable=has_unavailable)
     )
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -132,10 +123,11 @@ def _opf_document(
         '  <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" '
         'properties="nav"/>\n'
         f'  <item id="edition" href="edition.xhtml" '
-        f'media-type="application/xhtml+xml"{edition_properties}/>\n'
+        f'media-type="application/xhtml+xml"/>\n'
         " </manifest>\n"
         " <spine>\n"
         '  <itemref idref="edition"/>\n'
+        '  <itemref idref="nav" linear="no"/>\n'
         " </spine>\n"
         "</package>\n"
     )
@@ -159,16 +151,16 @@ def _epub_files(
         language,
         provenance,
         include_toc=False,
+        embed_images=False,
     )
     nav = _nav_document(plan, ordered, anchors, titles, language)
-    has_images = bool(re.search(r"<img\b", content))
+    has_pictures = '<figure class="picture"' in content
     has_unavailable = 'data-picture-state="unavailable"' in content
     opf = _opf_document(
         plan,
         language,
         _creators(selected, ordered),
-        remote_resources=bool(re.search(r'src="https?://', content, re.IGNORECASE)),
-        has_images=has_images,
+        has_pictures=has_pictures,
         has_unavailable=has_unavailable,
         provenance=provenance,
     )
