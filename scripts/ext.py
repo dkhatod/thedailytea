@@ -93,8 +93,9 @@ FIXES: dict[str, str] = {
     ),
     "manifest_unknown_field": (
         "remove the unknown field; allowed fields are id, name, version, sdk, produces, "
-        "data_class, timeout_s, config, auth"
+        "data_class, timeout_s, config, auth, consume_follows"
     ),
+    "manifest_bad_consume_follows": ("set consume_follows to true or false, or remove it"),
     "manifest_bad_id": (
         "set id to lowercase letters, digits and underscores starting with a letter, "
         'max 32 chars (e.g. "recipe_demo")'

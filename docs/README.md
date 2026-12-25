@@ -19,6 +19,7 @@ One row per task; start at the owner and follow only the next question.
 | Handle API errors | [API errors](api-errors.md) | [Auth and API](auth-and-api.md) |
 | Change data or migrate | [Data model](data-model.md) | [Migrations](migrations.md) · [Schema](schema.md) |
 | Add a source plugin | [Plugins](plugins.md) | [Seams](extension-seams.md) · [Spotify](connect-spotify.md) |
+| Follow artists and releases | [Music follows](music-follows.md) | [Plugins](plugins.md) · [Data model](data-model.md) |
 | Manage extensions | [Extensions](extensions.md) | [Plugins](plugins.md) · [Seams](extension-seams.md) |
 | Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) |
 | Style, art, printed pages | [Style authoring](style-authoring.md) | [Composition packs](composition-packs.md) · [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) · [Picture facts](picture-facts.md) |

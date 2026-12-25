@@ -36,6 +36,26 @@ metadata, and are checked by `backend/tests/test_subset_font_licences.py`.
 Confirm the source, license and font-name requirements for every other exact
 file against the SIL OFL before publication.
 
+## Source content
+
+Source plugins show third-party facts and link out; they do not bundle provider
+media.
+
+- **Ticketmaster Discovery (`plugins/concerts`):** Event Content belongs to its
+  organizers and/or Ticketmaster. The plugin stores minimal facts (title, start,
+  venue/place, price, event URL), credits Ticketmaster, stores no images or
+  descriptions, and links to the Ticketmaster event page. Ticketmaster's
+  [General Terms](https://developer.ticketmaster.com/support/terms-of-use/)
+  (last updated 2023-06-27) require removing Event Content within 24 hours of a
+  request and caching or storing it only for reasonable periods; append-only
+  `item_versions` needs an owner retention/removal decision. The
+  [FAQ](https://developer.ticketmaster.com/support/faq/) states 2 requests per
+  second and 5,000 per day (the API page states 5 per second).
+- **MusicBrainz and ListenBrainz (`plugins/music_releases`, manual follows import):** MusicBrainz core data (artists, release groups, release dates, artist credits) is CC0; supplementary data and search indexes are CC BY-NC-SA 3.0 and only release-group facts/search candidates are used. ListenBrainz listen data is CC0. Both require a contact User-Agent and at most one request per second; the import sends `MUSICBRAINZ_USER_AGENT` (default `TheDailyTea/1.0 (https://github.com/dkhatod/thedailytea)`) and the plugin sends the same contact. Cover art (Cover Art Archive) is not fetched or stored.
+- **Venue and festival iCalendar feeds:** the plugin credits `X-WR-CALNAME` or
+  the feed host and links to the event URL when one is stated. Each venue's or
+  feed's terms and robots policy belong to that venue.
+
 ## Screenshots and illustrative images
 
 The repository includes rendered screenshots in `docs/mockups/`.

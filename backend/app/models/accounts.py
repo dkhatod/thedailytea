@@ -17,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.models import Base
 
@@ -120,6 +120,24 @@ weather_prefs = Table(
         "AND longitude BETWEEN -180 AND 180)",
         name="weather_prefs_location_valid",
     ),
+)
+
+music_follows = Table(
+    "music_follows",
+    Base,
+    Column("user_id", UUID(as_uuid=True), primary_key=True, nullable=False),
+    Column("schema_version", Integer, nullable=False, server_default=text("1")),
+    Column(
+        "artists",
+        JSONB,
+        nullable=False,
+        server_default=text("'[]'::jsonb"),
+    ),
+    ForeignKeyConstraint(
+        ["user_id"], ["users.id"], name="music_follows_user_id_fkey", ondelete="CASCADE"
+    ),
+    CheckConstraint("schema_version = 1", name="music_follows_schema_one"),
+    CheckConstraint("jsonb_typeof(artists) = 'array'", name="music_follows_artists_array"),
 )
 
 reader_prefs = Table(

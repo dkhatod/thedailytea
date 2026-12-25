@@ -20,8 +20,8 @@ from app.models.triggers import (
 from tests.db_server import migrate, scratch_database
 
 
-def test_catalog_declares_39_tables_and_complete_trigger_inventory() -> None:
-    assert len(Base.tables) == 39
+def test_catalog_declares_40_tables_and_complete_trigger_inventory() -> None:
+    assert len(Base.tables) == 40
     for table in SET_UPDATED_AT_TABLES:
         assert table in Base.tables
     for table in APPEND_GUARD_TABLES:

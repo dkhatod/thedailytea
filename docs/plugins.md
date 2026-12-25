@@ -1,6 +1,6 @@
 # Plugins and ingestion
 
-A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
+A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.7.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
 
 `make ext` is the front door for source plugins: `ARGS="list"` lists every plugin, `ARGS="new source <id> --dir plugins"` scaffolds a first-party plugin from the checked recipe (`--dir <plugins-dir>` for an operator folder), and `ARGS="check [<folder>]"` checks one folder or the whole repo offline. The full contract and finding codes live in [extension seams](extension-seams.md).
 
@@ -17,6 +17,7 @@ sdk = ">=1.0,<2.0"            # SDK contract range
 produces = ["article@1"]      # item types + schema versions
 data_class = "public"         # "public" | "personal" (reserved)
 timeout_s = 30                # fetch budget enforced by the host
+consume_follows = false       # optional: receive the reader's canonical follows on ctx.follows
 
 [config]                      # JSON Schema Draft 2020-12; drives settings UI + API validation
 schema = "config.schema.json" # fields may be "secret": true or "readOnly": true
@@ -28,7 +29,9 @@ provider = "spotify"          # only provider so far
 A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
 `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
 
-First-party plugins live in `plugins/`; `make ext ARGS="list"` prints the current ids, docs, identity and settings (the declarative recipe is data; no code install). They produce `article@1`, `video@1` and `event@1` items.
+`consume_follows = true` opts a source into read-only host injection of the owner's canonical `music_follows` rows as `ctx.follows` (a frozen `tuple[FollowedArtist, ...]`; SDK 1.7.0). A plugin without the flag receives `()`. The injected list is user-scoped and carries MBID, name and disambiguation only; it is not part of source identity or `config_hash`. Host storage, import and the two consumers are in [music follows](music-follows.md).
+
+First-party plugins live in `plugins/`; `make ext ARGS="list"` prints the current ids, docs, identity and settings (the declarative recipe is data; no code install). They produce `article@1`, `video@1`, `event@1` and `album@1` items; `music_releases` reads injected follows keylessly and declares `materials.json` deck, while `concerts` reads the same follows through `watch = "follows:artists"`.
 
 ### Add a configured operator plugin
 
@@ -49,6 +52,7 @@ Restart the worker so it records the manifest in `plugins`, then `POST /v1/sourc
 - `ctx.scrape(recipe)`: host-owned selector resolver; recipes and plugins never import Scrapling.
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
 - `ctx.log`, `ctx.now`.
+- `ctx.follows`: read-only canonical followed artists (empty unless the manifest sets `consume_follows = true`).
 
 Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`), paged-feed addresses in `app.plugins.feedpages`, full-story fetching in `app.plugins.fullstory`, and declarative recipe parsing in `app.plugins.recipe`.
 
@@ -70,7 +74,7 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 
 ### Content hash
 
-`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `rows`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
+`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, music release fields (`artist`, `artist_mbids`, `release_group_mbid`, `release_mbid`, `primary_type`, `secondary_types`, `release_date`, `first_release_date`), and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
 
 `app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 7). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
 

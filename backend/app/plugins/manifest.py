@@ -30,6 +30,7 @@ _KNOWN_FIELDS = frozenset(
         "timeout_s",
         "config",
         "auth",
+        "consume_follows",
     }
 )
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
@@ -123,6 +124,12 @@ def load_manifest(path: Path) -> PluginManifest:
 
     auth_provider = read_auth_provider(raw)
 
+    consume_follows = raw.get("consume_follows", False)
+    if not isinstance(consume_follows, bool):
+        raise ManifestError(
+            "bad_consume_follows", f"consume_follows {consume_follows!r} must be true or false"
+        )
+
     check_sdk_range(raw["sdk"])
 
     return PluginManifest(
@@ -135,4 +142,5 @@ def load_manifest(path: Path) -> PluginManifest:
         timeout_s=timeout_s,
         config_schema=config_schema,
         auth_provider=auth_provider,
+        consume_follows=consume_follows,
     )
