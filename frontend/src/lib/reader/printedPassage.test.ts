@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockText, highlightLineRuns, resolvePrintedPassage } from './printedPassage';
+import { blockText, highlightLineRuns, initialIsMarked, resolvePrintedPassage, type PrintedLineRange } from './printedPassage';
 
 type AnyRecord = Record<string, unknown>;
 const page = (n: number, primitives: AnyRecord[]) => ({ n, primitives });
@@ -149,6 +149,22 @@ describe('resolvePrintedPassage', () => {
 			fragments: [{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true }]
 		});
 		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 11 }), [{ kind: 'paragraph', text: 'Wrong opening.' }])).toEqual({ status: 'unavailable', reason: 'unverifiable-print' });
+	});
+
+	it('marks the carved initial through one shared predicate and refuses both discriminators at once', () => {
+		expect(initialIsMarked('T', [{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true }])).toBe(true);
+		expect(initialIsMarked('T', [{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 1 }])).toBe(false);
+		expect(initialIsMarked('T', null)).toBe(false);
+		const both: PrintedLineRange = {
+			pageN: 1,
+			primitiveIndex: 0,
+			lineIndex: 0,
+			start: 0,
+			end: 1,
+			// @ts-expect-error A carved initial is not one of the primitive's printed lines.
+			initial: true
+		};
+		expect(both.pageN).toBe(1);
 	});
 
 	it('refuses a corrected version, an omitted frame, unverifiable whitespace and out-of-range offsets', () => {

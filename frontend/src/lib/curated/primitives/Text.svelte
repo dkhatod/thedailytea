@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { headingLevel, textTone, type Palette, type ReaderPrimitive } from '../page-plan';
-	import { highlightLineRuns, type PrintedLineRange } from '../../reader/printedPassage';
+	import { highlightLineRuns, initialIsMarked, type PrintedLineRange } from '../../reader/printedPassage';
 	import { drawingStyle, outlineStyle } from '../drawing';
 	import Cap from './Cap.svelte';
 	import EndMark from './EndMark.svelte';
@@ -17,13 +17,7 @@
 		return highlightLineRuns(text, highlight?.filter((range) => range.lineIndex === index));
 	}
 
-	const initialMarked = $derived(
-		!!primitive.initial_text &&
-			highlightLineRuns(
-				primitive.initial_text,
-				highlight?.filter((range) => range.initial)
-			).some((run) => run.marked)
-	);
+	const initialMarked = $derived(initialIsMarked(primitive.initial_text, highlight));
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
 	const opens = $derived(primitive.open_item_id ?? (level !== null ? primitive.item_id : null));
