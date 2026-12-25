@@ -5,4 +5,4 @@ Entry point: `backend/app/curated/flow/pages/column_pour.py::place`, `backend/ap
 Consumes / produces: sections, measured primitives, style and the printed body -> page primitives, end marks, folios and air findings.
 Never owns: desk claims, More residual membership, or designer values.
 Targeted verification: `uv run pytest backend/tests/test_curated_pour.py backend/tests/test_curated_page_end.py backend/tests/test_curated_page_air.py backend/tests/test_curated_folio_gap.py backend/tests/test_curated_spine_rules.py -q`
-Verified ref: `cb464fdb0` (2026-12-20)
+Verified ref: `93c81023d` (2026-12-25)

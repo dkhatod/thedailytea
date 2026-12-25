@@ -32,4 +32,14 @@ One row per task; start at the owner and follow only the next question.
 | Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |
 | Report a vulnerability | [SECURITY](../SECURITY.md) | — |
 
+Command front door (one route each, no whole-page read first):
+
+- `make ext` — source plugins: list, scaffold from the checked recipe, offline check ([plugins](plugins.md), [extension seams](extension-seams.md)).
+- `make compose-ext` — desk, style and section packs: list, new, check, preview ([composition packs](composition-packs.md)).
+- `make explain ARGS=--map` — every Make target, what it proves and its cost ([tooling](tooling.md)).
+- `make search TERM="<pattern>"` — find where a string appears; exit 2 means the search did not run ([tooling](tooling.md)).
+- `make concepts` — find an existing concept (`ARGS=--families` groups by last word) ([concepts](concepts.md)).
+
+Skip list: `docs/archive/` is history and `docs/mockups/` is visual reference, never a current contract; `docs/concepts.md` is generated. `docs/mockups/curated-edition/tokens.generated.css` is written by `scripts/export_tokens.py` from `backend/app/curated/styles/magazine/tokens.json` and pinned by `backend/tests/test_curated_tokens.py`; never hand-edit it.
+
 Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); style exports `frontend/src/lib/settingsV5/generated/styleRows.ts` (`scripts/export_style_rows.py --write`) and `frontend/src/lib/curated/curated-fonts.css` (`scripts/export_faces.py --write`, `make faces-check`); `scripts/derive_manifest.py --ownership` owns every generated path's class, writer and conflict rule; `scripts/rederive.py` refreshes generated pins and `scripts/wave_materialize.py` materializes one source-only wave with a source-equivalence receipt ([tooling](tooling.md#derived-ownership-and-source-only-waves)).
