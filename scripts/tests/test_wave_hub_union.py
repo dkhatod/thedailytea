@@ -360,3 +360,185 @@ def test_land_train_union_resolver_merges_text_conflict(tmp_path: Path) -> None:
     line = [one for one in text.splitlines() if "Installed packs are" in one]
     assert len(line) == 1
     assert "alpha, beta and gamma" in line[0] and "No recipe." in line[0]
+
+
+DOCS_OVERLAP_BASE = "Installed packs are alpha and beta.\n"
+WHITELIST_OVERLAP_BASE = "alpha = None\n_ = alpha\n"
+
+
+def test_text_hub_union_refuses_overlapping_same_token_edits() -> None:
+    docs = derived_conflict.union_merge(
+        "docs/composition-packs.md",
+        DOCS_OVERLAP_BASE,
+        DOCS_OVERLAP_BASE.replace("alpha", "gamma"),
+        DOCS_OVERLAP_BASE.replace("alpha", "delta"),
+    )
+    assert docs[0] is False and docs[1] is None
+    assert "docs/composition-packs.md" in docs[2] and "overlap" in docs[2]
+    whitelist = derived_conflict.union_merge(
+        "backend/vulture_whitelist.py",
+        WHITELIST_OVERLAP_BASE,
+        WHITELIST_OVERLAP_BASE.replace("alpha", "beta"),
+        WHITELIST_OVERLAP_BASE.replace("alpha", "gamma"),
+    )
+    assert whitelist[0] is False and whitelist[1] is None
+    assert "backend/vulture_whitelist.py" in whitelist[2]
+    ambiguous = derived_conflict.union_merge(
+        "docs/composition-packs.md", "alpha beta gamma\n", "X gamma\n", "alpha Y beta gamma\n"
+    )
+    assert ambiguous[0] is False and ambiguous[1] is None
+    assert "overlap" in ambiguous[2]
+
+
+def test_text_hub_union_keeps_disjoint_edits_and_same_position_insertions_exact() -> None:
+    inserted = derived_conflict.union_merge(
+        "docs/composition-packs.md", "A B\n", "A X B\n", "A Y B\n"
+    )
+    assert inserted == (True, "A X Y B\n", "")
+    disjoint = derived_conflict.union_merge(
+        "docs/composition-packs.md",
+        "Left stays. Middle alpha. Right beta.\n",
+        "Left stays. Middle gamma. Right beta.\n",
+        "Left stays. Middle alpha. Right delta.\n",
+    )
+    assert disjoint == (True, "Left stays. Middle gamma. Right delta.\n", "")
+    whitelist = derived_conflict.union_merge(
+        "backend/vulture_whitelist.py",
+        "# whitelist\nalpha = None\n_ = alpha\n",
+        "# whitelist\nalpha = None\n_ = alpha\nbeta = None\n_ = beta\n",
+        "# whitelist\nalpha = None\n_ = alpha\ngamma = None\n_ = gamma\n",
+    )
+    assert whitelist == (
+        True,
+        "# whitelist\nalpha = None\n_ = alpha\nbeta = None\n_ = beta\ngamma = None\n_ = gamma\n",
+        "",
+    )
+
+
+def test_wave_materialize_refuses_overlapping_text_hub_union(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, origin, _base = twm._repo(tmp_path)
+    base = tse._advance_base(root, origin, {"docs/composition-packs.md": DOCS_OVERLAP_BASE})
+    h1 = twm._branch(
+        root,
+        "lane/overlap-one",
+        {"docs/composition-packs.md": DOCS_OVERLAP_BASE.replace("alpha", "gamma")},
+        base=base,
+    )
+    h2 = twm._branch(
+        root,
+        "lane/overlap-two",
+        {"docs/composition-packs.md": DOCS_OVERLAP_BASE.replace("alpha", "delta")},
+        base=base,
+    )
+    prs = [{"pr": 1, "head": h1}, {"pr": 2, "head": h2}]
+    with pytest.raises(ws.Refusal) as caught:
+        ws.build_source_only(root, base, prs)
+    assert "hub-union conflict" in caught.value.message
+    assert "docs/composition-packs.md" in caught.value.message
+    reviews = tmp_path / "reviews"
+    r1 = twm._review(reviews, 1, h1)
+    r2 = twm._review(reviews, 2, h2)
+    entries = [twm._entry(1, h1, r1), twm._entry(2, h2, r2)]
+    receipt = tmp_path / "receipt.json"
+    assert twm._materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 1
+    err = capsys.readouterr().err
+    assert "non-mechanical conflict" in err and "docs/composition-packs.md" in err
+    assert not receipt.exists()
+    assert twm._run(root, "branch", "--list", "wave/test") == ""
+
+
+@pytest.mark.parametrize(
+    ("base_text", "ours_text", "theirs_text"),
+    [
+        (
+            json.dumps({"a.py": "old", "b.py": "old"}, indent=2) + "\n",
+            json.dumps({"a.py": "one", "b.py": "old"}, indent=2) + "\n",
+            json.dumps({"b.py": "old"}, indent=2) + "\n",
+        ),
+        (
+            json.dumps({"a.py": 1}, indent=2) + "\n",
+            json.dumps({"a.py": 2}, indent=2) + "\n",
+            json.dumps({"a.py": 3}, indent=2) + "\n",
+        ),
+    ],
+    ids=("delete-vs-edit", "non-string"),
+)
+def test_wave_build_refuses_hub_union_ledger_conflicts(
+    tmp_path: Path, base_text: str, ours_text: str, theirs_text: str
+) -> None:
+    root, origin, _base = twm._repo(tmp_path)
+    rel = "scripts/size_debt_reasons.json"
+    base = tse._advance_base(root, origin, {rel: base_text})
+    h1 = twm._branch(root, "lane/ledger-one", {rel: ours_text}, base=base)
+    h2 = twm._branch(root, "lane/ledger-two", {rel: theirs_text}, base=base)
+    with pytest.raises(ws.Refusal) as caught:
+        ws.build_source_only(root, base, [{"pr": 1, "head": h1}, {"pr": 2, "head": h2}])
+    assert "hub-union conflict" in caught.value.message
+    assert rel in caught.value.message
+
+
+def test_union_mismatch_is_not_covered_by_declared_delta(tmp_path: Path) -> None:
+    root, origin, _base = twm._repo(tmp_path)
+    base = tse._advance_base(root, origin, {"docs/composition-packs.md": COMP_BASE})
+    h1 = twm._branch(
+        root,
+        "lane/delta-one",
+        {
+            "backend/app/source1.py": "VALUE = 2\n",
+            "docs/composition-packs.md": COMP_BASE.replace(
+                "Intro paragraph.\n\n", "Intro paragraph.\n\nFirst timing fact.\n\n"
+            ),
+        },
+        base=base,
+    )
+    h2 = twm._branch(
+        root,
+        "lane/delta-two",
+        {
+            "backend/app/source2.py": "VALUE = 3\n",
+            "docs/composition-packs.md": COMP_BASE.replace(
+                "Intro paragraph.\n\n", "Intro paragraph.\n\nSecond recipe fact.\n\n"
+            ),
+        },
+        base=base,
+    )
+    prs = [{"pr": 1, "head": h1}, {"pr": 2, "head": h2}]
+    tip, _steps = ws.build_source_only(root, base, prs)
+    twm._run(root, "checkout", "-q", tip)
+    (root / "docs/composition-packs.md").write_text(
+        "Intro paragraph.\n\nOnly one side.\n", encoding="utf-8"
+    )
+    twm._run(root, "add", "--", "docs/composition-packs.md")
+    twm._run(root, "commit", "-qm", "tampered hub")
+    tampered = twm._run(root, "rev-parse", "HEAD")
+    blob = twm._run(root, "rev-parse", f"{tampered}:docs/composition-packs.md")
+
+    def gate(num: int, head: str) -> dict[str, object]:
+        return {
+            "pr": num,
+            "head": head,
+            "review_file": f"review-pr{num}.json",
+            "review_sha": head,
+            "review_verdict": "OK",
+            "criteria_disposition": "PASS",
+            "review_currency_exit": 0,
+            "required_pr_ci": "success",
+            "mergeable": "MERGEABLE",
+            "merge_state": "CLEAN",
+            "wave_owned_blockers": [],
+            "delta": {
+                "delta_kind": "declared-sync",
+                "delta_files": ["docs/composition-packs.md"],
+                "delta_semantic_blobs": {"docs/composition-packs.md": blob},
+                "delta_evidence": "declares tampered hub blob",
+            },
+        }
+
+    eq = ws.source_equivalence(root, base, tampered, prs, {1: gate(1, h1), 2: gate(2, h2)})
+    assert eq["all_preserved"] is False
+    for num in ("1", "2"):
+        row = eq["prs"][num]["source_files"]["docs/composition-packs.md"]
+        assert row["status"] == "mismatch"
+        assert "declaration" not in row and "base_merge_blob" not in row

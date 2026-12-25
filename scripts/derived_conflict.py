@@ -221,8 +221,8 @@ def _overlaps(first: tuple[int, int, list[str]], second: tuple[int, int, list[st
     return max(s1, s2) < min(e1, e2)
 
 
-def _text_union(base: str, ours: str, theirs: str) -> str:
-    """Union both sides' token edits over the base: disjoint edits and peer insertions both stay."""
+def _text_union(base: str, ours: str, theirs: str) -> tuple[bool, str | None, str]:
+    """Union disjoint token edits and same-position insertions; refuse overlapping edits."""
     base_tokens = _tokens(base)
     events: list[tuple[str, tuple[int, int, list[str]]]] = [
         ("o", edit) for edit in _side_edits(base, ours)
@@ -260,6 +260,16 @@ def _text_union(base: str, ours: str, theirs: str) -> str:
     out: list[str] = []
     cursor = 0
     for cluster in clusters:
+        events = cluster["events"]
+        if {side for side, _ in events} == {"o", "t"} and any(
+            start != end for _, (start, end, _replacement) in events
+        ):
+            return (
+                False,
+                None,
+                "overlapping text edits on a non-empty base span "
+                f"(tokens {cluster['start']}..{cluster['end']})",
+            )
         out.extend(base_tokens[cursor : cluster["start"]])
         ours_tokens: list[str] = []
         theirs_tokens: list[str] = []
@@ -276,7 +286,7 @@ def _text_union(base: str, ours: str, theirs: str) -> str:
             out.extend(theirs_tokens)
         cursor = cluster["end"]
     out.extend(base_tokens[cursor:])
-    return "".join(out)
+    return True, "".join(out), ""
 
 
 def union_merge(
@@ -300,7 +310,10 @@ def union_merge(
         return False, None, f"{path}: one side deleted the hub while another changed it"
     if path.endswith(".json"):
         return _json_union(path, base, ours, theirs)
-    return True, _text_union(base, ours, theirs), ""
+    ok, text, why = _text_union(base, ours, theirs)
+    if not ok:
+        return False, None, f"{path}: {why}"
+    return True, text, ""
 
 
 def resolve_wave_union(tree: Path, path: str) -> int:
