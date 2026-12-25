@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1318,
-  "inline": 1712,
-  "total": 3030
+  "shared": 1321,
+  "inline": 1711,
+  "total": 3032
  },
  "concepts": [
   {
@@ -648,6 +648,16 @@
    "lines": 11
   },
   {
+   "name": "content_hash",
+   "kind": "function",
+   "path": "backend/app/core/ingest_versions.py",
+   "symbol": "content_hash",
+   "area": "backend/core",
+   "purpose": "Hash the declared stable fields of a normalized payload.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "decode_rgb",
    "kind": "function",
    "path": "backend/app/core/image_decode.py",
@@ -726,16 +736,6 @@
    "purpose": "What the paper does with one stored item, and why (the frozen snapshot).",
    "consumers": 5,
    "lines": 6
-  },
-  {
-   "name": "content_hash",
-   "kind": "function",
-   "path": "backend/app/core/ingest_versions.py",
-   "symbol": "content_hash",
-   "area": "backend/core",
-   "purpose": "Hash the declared stable fields of a normalized payload.",
-   "consumers": 5,
-   "lines": 19
   },
   {
    "name": "should_insert_version",
@@ -1744,7 +1744,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 61,
+   "consumers": 62,
    "lines": 3
   },
   {
@@ -1898,6 +1898,16 @@
    "lines": 8
   },
   {
+   "name": "sized",
+   "kind": "function",
+   "path": "backend/app/curated/facts/pictures.py",
+   "symbol": "sized",
+   "area": "backend/curated",
+   "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
+   "consumers": 25,
+   "lines": 170
+  },
+  {
    "name": "FormDirection",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_grammar.py",
@@ -1916,16 +1926,6 @@
    "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
    "consumers": 24,
    "lines": 15
-  },
-  {
-   "name": "sized",
-   "kind": "function",
-   "path": "backend/app/curated/facts/pictures.py",
-   "symbol": "sized",
-   "area": "backend/curated",
-   "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
-   "consumers": 24,
-   "lines": 170
   },
   {
    "name": "PictureCapacity",
@@ -1994,7 +1994,7 @@
    "symbol": "StoredVersion",
    "area": "backend/curated",
    "purpose": "One stored item version, and the source facts that sit beside it.",
-   "consumers": 19,
+   "consumers": 20,
    "lines": 20
   },
   {
@@ -2028,6 +2028,16 @@
    "lines": 58
   },
   {
+   "name": "cleaned",
+   "kind": "function",
+   "path": "backend/app/curated/facts/body.py",
+   "symbol": "cleaned",
+   "area": "backend/curated",
+   "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
+   "consumers": 18,
+   "lines": 187
+  },
+  {
    "name": "contrast_ratio",
    "kind": "function",
    "path": "backend/app/curated/contracts/common.py",
@@ -2046,16 +2056,6 @@
    "purpose": "How many minutes the item takes, and how the engine knows.",
    "consumers": 17,
    "lines": 16
-  },
-  {
-   "name": "cleaned",
-   "kind": "function",
-   "path": "backend/app/curated/facts/body.py",
-   "symbol": "cleaned",
-   "area": "backend/curated",
-   "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
-   "consumers": 17,
-   "lines": 187
   },
   {
    "name": "FormPredicate",
@@ -2148,6 +2148,16 @@
    "lines": 29
   },
   {
+   "name": "Draft",
+   "kind": "class",
+   "path": "backend/app/curated/facts/adapter_types.py",
+   "symbol": "Draft",
+   "area": "backend/curated",
+   "purpose": "What one source states about one item, before the shared rules apply.",
+   "consumers": 13,
+   "lines": 50
+  },
+  {
    "name": "FitCode",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -2196,16 +2206,6 @@
    "purpose": "Who made the item.",
    "consumers": 12,
    "lines": 5
-  },
-  {
-   "name": "Draft",
-   "kind": "class",
-   "path": "backend/app/curated/facts/adapter_types.py",
-   "symbol": "Draft",
-   "area": "backend/curated",
-   "purpose": "What one source states about one item, before the shared rules apply.",
-   "consumers": 12,
-   "lines": 50
   },
   {
    "name": "Edition",
@@ -2348,6 +2348,16 @@
    "lines": 105
   },
   {
+   "name": "text",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "text",
+   "area": "backend/curated",
+   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
+   "consumers": 10,
+   "lines": 5
+  },
+  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2456,16 +2466,6 @@
    "purpose": "Whether a crop may follow this picture's subject, and the fact that says not.",
    "consumers": 9,
    "lines": 17
-  },
-  {
-   "name": "text",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "text",
-   "area": "backend/curated",
-   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
-   "consumers": 9,
-   "lines": 5
   },
   {
    "name": "DeskRecord",
@@ -3008,6 +3008,16 @@
    "lines": 3
   },
   {
+   "name": "forms_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "forms_for",
+   "area": "backend/curated",
+   "purpose": "The sizes a rule publishes for this address, smallest first; `()` for a width host.",
+   "consumers": 6,
+   "lines": 27
+  },
+  {
    "name": "frame_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -3106,6 +3116,16 @@
    "purpose": "A paragraph the builder removed from a body, and which wrapper it repeated.",
    "consumers": 5,
    "lines": 18
+  },
+  {
+   "name": "Capabilities",
+   "kind": "class",
+   "path": "backend/app/curated/facts/adapters/capabilities.py",
+   "symbol": "Capabilities",
+   "area": "backend/curated",
+   "purpose": "The behaviours a source's adapter declares.",
+   "consumers": 5,
+   "lines": 5
   },
   {
    "name": "Clip",
@@ -3308,6 +3328,16 @@
    "lines": 19
   },
   {
+   "name": "extent",
+   "kind": "function",
+   "path": "backend/app/curated/facts/body.py",
+   "symbol": "extent",
+   "area": "backend/curated",
+   "purpose": "How much of the item the stored text is (`contracts.facts.TextExtent`).",
+   "consumers": 5,
+   "lines": 12
+  },
+  {
    "name": "format_minutes",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -3316,16 +3346,6 @@
    "purpose": "The one printed form of a minute: nearest quarter, glyphs, never a decimal.",
    "consumers": 5,
    "lines": 13
-  },
-  {
-   "name": "forms_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/renditions.py",
-   "symbol": "forms_for",
-   "area": "backend/curated",
-   "purpose": "The sizes a rule publishes for this address, smallest first; `()` for a width host.",
-   "consumers": 5,
-   "lines": 27
   },
   {
    "name": "house_night",
@@ -3406,6 +3426,16 @@
    "purpose": "Each source's publishing cadence, in days, from the dates already in the pool.",
    "consumers": 5,
    "lines": 23
+  },
+  {
+   "name": "positive",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "positive",
+   "area": "backend/curated",
+   "purpose": "A whole number above zero, or `None`.",
+   "consumers": 5,
+   "lines": 4
   },
   {
    "name": "pour",
@@ -3498,6 +3528,16 @@
    "lines": 3
   },
   {
+   "name": "summary_of",
+   "kind": "function",
+   "path": "backend/app/curated/facts/body_summary.py",
+   "symbol": "summary_of",
+   "area": "backend/curated",
+   "purpose": "`payload.summary` as a string: the source's own card copy, or nothing.",
+   "consumers": 5,
+   "lines": 4
+  },
+  {
    "name": "timed",
    "kind": "function",
    "path": "backend/app/curated/flow/stage_timer.py",
@@ -3556,16 +3596,6 @@
    "purpose": "A place a preview may end, after a block, with its score and stated reasons.",
    "consumers": 4,
    "lines": 8
-  },
-  {
-   "name": "Capabilities",
-   "kind": "class",
-   "path": "backend/app/curated/facts/adapters/capabilities.py",
-   "symbol": "Capabilities",
-   "area": "backend/curated",
-   "purpose": "The behaviours a source's adapter declares.",
-   "consumers": 4,
-   "lines": 5
   },
   {
    "name": "ColophonInk",
@@ -3878,6 +3908,16 @@
    "lines": 12
   },
   {
+   "name": "declared",
+   "kind": "function",
+   "path": "backend/app/curated/facts/shape_facts.py",
+   "symbol": "declared",
+   "area": "backend/curated",
+   "purpose": "The shape a plugin declared, or `None` when it declared none or an unknown one.",
+   "consumers": 4,
+   "lines": 4
+  },
+  {
    "name": "deepest_ink",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -3886,16 +3926,6 @@
    "purpose": "The last pixel row a set of printed things inks: the deepest foot in the set.",
    "consumers": 4,
    "lines": 8
-  },
-  {
-   "name": "extent",
-   "kind": "function",
-   "path": "backend/app/curated/facts/body.py",
-   "symbol": "extent",
-   "area": "backend/curated",
-   "purpose": "How much of the item the stored text is (`contracts.facts.TextExtent`).",
-   "consumers": 4,
-   "lines": 12
   },
   {
    "name": "fill_column",
@@ -4068,16 +4098,6 @@
    "lines": 3
   },
   {
-   "name": "positive",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "positive",
-   "area": "backend/curated",
-   "purpose": "A whole number above zero, or `None`.",
-   "consumers": 4,
-   "lines": 4
-  },
-  {
    "name": "previously_words",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page_words.py",
@@ -4116,6 +4136,16 @@
    "purpose": "Whether a paragraph is a publisher's promotion or a bare link, and which.",
    "consumers": 4,
    "lines": 19
+  },
+  {
+   "name": "provable",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "provable",
+   "area": "backend/curated",
+   "purpose": "Whether `url` is one the reader's route can prove from `stated`, so the page may print it.",
+   "consumers": 4,
+   "lines": 22
   },
   {
    "name": "read_cost",
@@ -4176,16 +4206,6 @@
    "purpose": "The one shape verdict, computed from a capacity when no shape was stated.",
    "consumers": 4,
    "lines": 31
-  },
-  {
-   "name": "summary_of",
-   "kind": "function",
-   "path": "backend/app/curated/facts/body_summary.py",
-   "symbol": "summary_of",
-   "area": "backend/curated",
-   "purpose": "`payload.summary` as a string: the source's own card copy, or nothing.",
-   "consumers": 4,
-   "lines": 4
   },
   {
    "name": "trim_title",
@@ -4958,16 +4978,6 @@
    "lines": 49
   },
   {
-   "name": "declared",
-   "kind": "function",
-   "path": "backend/app/curated/facts/shape_facts.py",
-   "symbol": "declared",
-   "area": "backend/curated",
-   "purpose": "The shape a plugin declared, or `None` when it declared none or an unknown one.",
-   "consumers": 3,
-   "lines": 4
-  },
-  {
    "name": "desk_of_group",
    "kind": "function",
    "path": "backend/app/curated/flow/plan_assemble.py",
@@ -5016,6 +5026,16 @@
    "purpose": "The day's entries in the rung's own sort order.",
    "consumers": 3,
    "lines": 53
+  },
+  {
+   "name": "essay_pictures",
+   "kind": "function",
+   "path": "backend/app/curated/facts/body_pictures.py",
+   "symbol": "essay_pictures",
+   "area": "backend/curated",
+   "purpose": "The body's pictures as the records a page shape reads.",
+   "consumers": 3,
+   "lines": 30
   },
   {
    "name": "fact",
@@ -5408,14 +5428,14 @@
    "lines": 28
   },
   {
-   "name": "provable",
+   "name": "printed_source_name",
    "kind": "function",
-   "path": "backend/app/curated/contracts/renditions.py",
-   "symbol": "provable",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "printed_source_name",
    "area": "backend/curated",
-   "purpose": "Whether `url` is one the reader's route can prove from `stated`, so the page may print it.",
+   "purpose": "The source name a printed line states, from facts alone (ADR-0088 a10 §8, ADR-0095).",
    "consumers": 3,
-   "lines": 22
+   "lines": 12
   },
   {
    "name": "readable",
@@ -7018,16 +7038,6 @@
    "lines": 10
   },
   {
-   "name": "essay_pictures",
-   "kind": "function",
-   "path": "backend/app/curated/facts/body_pictures.py",
-   "symbol": "essay_pictures",
-   "area": "backend/curated",
-   "purpose": "The body's pictures as the records a page shape reads.",
-   "consumers": 2,
-   "lines": 30
-  },
-  {
    "name": "exact_sized",
    "kind": "function",
    "path": "backend/app/curated/contracts/renditions.py",
@@ -7988,16 +7998,6 @@
    "lines": 18
   },
   {
-   "name": "printed_source_name",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "printed_source_name",
-   "area": "backend/curated",
-   "purpose": "The source name a printed line states, from facts alone (ADR-0088 a10 §8, ADR-0095).",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "proof_sheet",
    "kind": "function",
    "path": "backend/app/curated/flow/proof_sheet.py",
@@ -8006,6 +8006,16 @@
    "purpose": "One desk's remainder as a proof sheet, from `top` down to the page's `foot`.",
    "consumers": 2,
    "lines": 169
+  },
+  {
+   "name": "proves_source",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "proves_source",
+   "area": "backend/curated",
+   "purpose": "Whether the stated owner's facts prove the exact asset address a picture draws.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "quiet",
@@ -8168,6 +8178,16 @@
    "lines": 7
   },
   {
+   "name": "role_of",
+   "kind": "function",
+   "path": "backend/app/curated/facts/picture_kinds.py",
+   "symbol": "role_of",
+   "area": "backend/curated",
+   "purpose": "What the picture is for the page, and the one fact that decided it.",
+   "consumers": 2,
+   "lines": 43
+  },
+  {
    "name": "room_page_palette",
    "kind": "function",
    "path": "backend/app/curated/flow/beat/dark_room.py",
@@ -8216,6 +8236,16 @@
    "purpose": "Every story the paper cut, in the plan's own feature order.",
    "consumers": 2,
    "lines": 29
+  },
+  {
+   "name": "rule_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "rule_for",
+   "area": "backend/curated",
+   "purpose": "The row whose host serves this address, when one does (a suffix, so a CDN's shards match).",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "rule_of",
@@ -8934,7 +8964,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 33,
+   "consumers": 35,
    "lines": 13
   },
   {
@@ -8944,7 +8974,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 32,
+   "consumers": 34,
    "lines": 74
   },
   {
@@ -8954,7 +8984,7 @@
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 16,
+   "consumers": 17,
    "lines": 15
   },
   {
@@ -8968,6 +8998,16 @@
    "lines": 10
   },
   {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 11,
+   "lines": 22
+  },
+  {
    "name": "PluginManifest",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8976,16 +9016,6 @@
    "purpose": "A parsed `plugin.toml` (§1).",
    "consumers": 10,
    "lines": 15
-  },
-  {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 10,
-   "lines": 22
   },
   {
    "name": "parse_feed",
@@ -9724,7 +9754,7 @@
    "symbol": "Decoded",
    "area": "backend/services",
    "purpose": "What one whole-file read came to: its bytes, or why there are none.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 21
   },
   {
@@ -9788,6 +9818,16 @@
    "lines": 11
   },
   {
+   "name": "record_quality",
+   "kind": "function",
+   "path": "backend/app/services/picture_sizes.py",
+   "symbol": "record_quality",
+   "area": "backend/services",
+   "purpose": "The payload with each picture measured from its own pixels, and how many it filled.",
+   "consumers": 7,
+   "lines": 72
+  },
+  {
    "name": "refresh_profile_sources",
    "kind": "function",
    "path": "backend/app/services/refresh.py",
@@ -9816,16 +9856,6 @@
    "purpose": "The manifest fails its v1 shape or digest contract.",
    "consumers": 6,
    "lines": 19
-  },
-  {
-   "name": "record_quality",
-   "kind": "function",
-   "path": "backend/app/services/picture_sizes.py",
-   "symbol": "record_quality",
-   "area": "backend/services",
-   "purpose": "The payload with each picture measured from its own pixels, and how many it filled.",
-   "consumers": 6,
-   "lines": 72
   },
   {
    "name": "sha256_digest",
