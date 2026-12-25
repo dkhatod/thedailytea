@@ -244,7 +244,7 @@ class _Router:
                 and self.counts[parent.id] >= parent.cap
             ):
                 return _reason(
-                    "routing.cap_full", section=parent.id, cap=parent.cap, from_section=spec.id
+                    "routing.cap_full", section=parent.id, cap=parent.cap, subsection=spec.id
                 )
         return None
 
