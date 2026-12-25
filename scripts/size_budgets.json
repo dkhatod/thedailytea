@@ -2050,7 +2050,7 @@
   "scripts/tests/test_defect_classes.py": 203,
   "scripts/tests/test_defect_corpus.py": 126,
   "scripts/tests/test_defect_replay.py": 280,
-  "scripts/tests/test_derive_manifest.py": 370,
+  "scripts/tests/test_derive_manifest.py": 411,
   "scripts/tests/test_e2e_observation.py": 177,
   "scripts/tests/test_engine_ab.py": 693,
   "scripts/tests/test_engine_ab_evidence_dir.py": 79,
