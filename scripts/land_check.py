@@ -690,7 +690,7 @@ def main(argv: list[str] | None = None) -> int:
     source = (
         args.source
         or os.environ.get(derive_gate.MODE_ENV) == "source"
-        or (os.environ.get("GITHUB_EVENT_NAME") == "pull_request" and derive_gate.source_only())
+        or derive_gate.pull_request_source(args.base)
     )
     return run_checks(args.base, lane=args.lane, source=source)
 
