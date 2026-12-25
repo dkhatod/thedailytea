@@ -33,7 +33,7 @@ from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.title_key import title_key
 from app.curated.typeset import Cut
 
-from .block_parts import BlockContext, Part, Slots
+from .block_parts import BlockContext, ListRows, Part, Slots
 from .columns import Item
 
 # Re-exported: existing flow modules read the length labels from `pieces`.
@@ -377,7 +377,7 @@ def box_of(
     note_n: int | None = None,
     block_index: int | None = None,
     block_kind: BlockKind | None = None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
 ) -> Item:
     """One unbreakable item: a heading, a quote, a card, a note, a pairing."""
     first = parts[0]
@@ -423,7 +423,7 @@ def block_item(
     group_id: str | None = None,
     note_n: int | None = None,
     block_index: int | None = None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
     scale: float = 0.0,
     type_scale: TypeScale | None = None,
     part_group: str | None = None,

@@ -413,6 +413,11 @@ _ = _omit_absent_reason  # why: pydantic model serializer · vulture
 retryable = None
 _ = retryable  # why: JobError typed/model field serialized by API · vulture
 
+_title_is_words = None
+_ = _title_is_words  # why: pydantic model validator · vulture
+tail_w_px = None
+_ = tail_w_px  # why: plan field reserves the stated duration column · vulture
+
 # why: FastAPI cut-out route handler is registered by decorator · vulture
 get_cutout = None
 _ = get_cutout  # why: FastAPI route handler · vulture
