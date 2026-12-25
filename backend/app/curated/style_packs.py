@@ -15,11 +15,13 @@ from typing import Any
 from .contracts.common import SCHEMA_VERSION
 from .contracts.pack import PackError, PackManifest, pack_identity
 from .contracts.style import Style
-from .contracts.tokens import sheet_for
+from .contracts.tokens import TokenError, sheet_for
 
 STYLES = Path(__file__).parent / "styles"
 
 PACKS = Path(__file__).parent / "packs"
+
+OVERRIDE_ROW = "tokens.json"
 
 STYLE_PARTS = (
     "faces",
@@ -171,15 +173,35 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
             f"style schema {SCHEMA_VERSION!r}",
             f"Set schema_version to {SCHEMA_VERSION!r} or change the style contract first.",
         )
+    if manifest.kind == "style":
+        if OVERRIDE_ROW not in manifest.rows:
+            raise PackError(
+                "style_tokens_missing",
+                f"{manifest_path}: a style pack must list {OVERRIDE_ROW} in rows",
+                f"Add {OVERRIDE_ROW} overriding at least one colour, type or space leaf, "
+                "or use kind desk for a desk pack.",
+            )
+        expected = f"style:{manifest.id}"
+        if manifest.provides != (expected,):
+            raise PackError(
+                "capability_unknown",
+                f"{manifest_path}: style pack provides {list(manifest.provides)!r}; "
+                f"it must provide exactly {expected!r}",
+                f'Set provides to ["{expected}"].',
+            )
+    allowed = (*STYLE_PARTS, "tokens") if manifest.kind == "style" else STYLE_PARTS
     row_bytes: dict[str, bytes] = {}
     rows: dict[str, dict[str, Any]] = {}
     for name in manifest.rows:
         part = name.removesuffix(".json")
-        if not name.endswith(".json") or part not in STYLE_PARTS:
+        if not name.endswith(".json") or part not in allowed:
+            message = f"{manifest_path}: rows names {name!r}, which is not a style fragment"
+            if part == "tokens":
+                message += "; token overrides require kind style"
             raise PackError(
                 "row_unknown",
-                f"{manifest_path}: rows names {name!r}, which is not a style fragment",
-                f"Use one of: {', '.join(f'{one}.json' for one in STYLE_PARTS)}",
+                message,
+                f"Use one of: {', '.join(f'{one}.json' for one in allowed)}",
             )
         path = pack_dir / name
         if not path.is_file():
@@ -299,7 +321,10 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
         else set()
     )
     document = base_document(manifest.base_style)
+    overrides = rows.get(OVERRIDE_ROW, None)
     for name in manifest.rows:
+        if name == OVERRIDE_ROW:
+            continue
         merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
     collision = check_house_ids(
         manifest.base_style,
@@ -310,7 +335,22 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     document["name"] = manifest.id
     document["version"] = manifest.version
     document["pack"] = pack_identity(manifest, row_bytes).model_dump(mode="json")
-    return sheet_for(document, STYLES / manifest.base_style / "tokens.json")
+    token_source = STYLES / manifest.base_style / "tokens.json"
+    try:
+        return sheet_for(
+            document,
+            token_source,
+            overrides=overrides,
+            where=str(pack_dir / OVERRIDE_ROW),
+        )
+    except TokenError as error:
+        if error.code.startswith("token_override"):
+            raise PackError(
+                error.code,
+                str(error),
+                error.fix or "Override an existing colour, type or space leaf.",
+            ) from error
+        raise
 
 
 def pack_style(pack_dir: Path) -> Style:
