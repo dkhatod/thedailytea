@@ -5,7 +5,7 @@ The Daily Tea is a self-hosted, ad-free personal newspaper: a reader follows sou
 ## What is built
 
 - **Account and papers:** own auth (Argon2id, Postgres sessions), per-user sources and papers (`profile` in the API), roles `user` and `admin`. Admin-only Spotify instance credentials are the only admin content route.
-- **Sources:** operator-installed plugins share one SDK ([plugins](plugins.md)); first-party plugins cover RSS, Substack, YouTube, Google News, AniList, Spotify, All Events and declarative web recipes. Source health and fetch runs are recorded per source.
+- **Sources:** operator-installed plugins share one SDK ([plugins](plugins.md)); first-party plugins cover RSS, Substack, YouTube, Google News, AniList, Taizen art, Spotify, All Events and declarative web recipes. Source health and fetch runs are recorded per source.
 - **Composition:** the curated engine is the only composer. It produces one `PagePlan` per frame from a stored plan; the reader draws a projected, split, precompressed `ReaderPagePlan` wire ([composition-engine](composition-engine.md)).
 - **Reading:** Newspaper, Magazine and Single-page modes; article overlay; highlights and comments; browser-local vs server preferences are in [the reader](reader.md).
 - **Notebook:** signed-in `/notes` surface with notes, kept highlights/sources, set-aside comments, kept-reading search and notebook appearance prefs ([notebook](notebook.md)).

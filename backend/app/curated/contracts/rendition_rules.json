@@ -62,6 +62,25 @@
       "note": "medium and large measured from the real covers (230x326, 460x651). AniList also names an `extraLarge`: both covers tried answered 404, so it is not offered as a size the paper may print."
     },
     {
+      "id": "taizen-cover",
+      "host": "taizen.moe",
+      "kind": "forms",
+      "pattern": "/i/a/(?P<id>\\d+)/(?P<size>cover-xl|cover)(?:\\?|$)",
+      "forms": [
+        {
+          "size": "cover",
+          "w_px": 230,
+          "h_px": 326
+        },
+        {
+          "size": "cover-xl",
+          "w_px": 460,
+          "h_px": 652
+        }
+      ],
+      "note": "Taizen cover and cover-xl measured from the live and captured files (230x326 and 460x652). Taizen's other slots (banner 1900x400, clear art 1000x562, logo 800x310, key art up to 3840x2160) are separate images, not a size ladder, so they match no form. The bytes behind one URL are recompressed by content negotiation and are immutable only for 30 days; the product's measured sha256 is the content identity, never Taizen's ETag."
+    },
+    {
       "id": "substack-width",
       "host": "substackcdn.com",
       "kind": "width",

@@ -1,0 +1,19 @@
+# plugins/taizen/plugin.toml: first-party Taizen anime-art plugin (docs/plugins.md).
+#
+# Follows one anime keyed by its AniList id through Taizen's public REST API
+# (no key; rate limited per IP). Emits one article@1 item holding the record's
+# source-stated art fields, description and credited picture blocks. Taizen
+# terms require the credit "Data from Taizen"; see docs/third-party-assets.md.
+
+id = "taizen"
+name = "Taizen"
+version = "0.1.0"
+# 1.6.0: payload.source_name (the required "Data from Taizen" credit).
+sdk = ">=1.6,<2.0"
+produces = ["article@1"]
+data_class = "public"
+# One cached JSON request per fetch; the record includes its artwork list.
+timeout_s = 30
+
+[config]
+schema = "config.schema.json"
