@@ -51,10 +51,10 @@ from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .chrome_pictures import classify, load_rules
 from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture
-from .ordered_rows import stated_rows
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
+from .stated_rows import stated_rows
 from .story_fetch import story_of
 from .titles import creator_id, trim_title
 from .values import text
