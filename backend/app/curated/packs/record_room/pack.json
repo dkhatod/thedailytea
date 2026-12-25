@@ -1,7 +1,7 @@
 {
   "id": "record_room",
   "version": "1.0.0",
-  "schema_version": "14",
+  "schema_version": "15",
   "kind": "section",
   "owner": "Edition/Compiler",
   "description": "Record Room prints a release with its complete tracklist and an optional programme strip.",
@@ -14,7 +14,7 @@
     "section:record_room"
   ],
   "requires": [
-    "style:magazine@14"
+    "style:magazine@15"
   ],
   "assets": [],
   "fonts": [],
