@@ -46,7 +46,9 @@ async def test_a_plugins_pending_count_survives_into_the_ingest_result(monkeypat
     )
     monkeypatch.setattr("app.services.ingest.store_batch", AsyncMock(return_value=0))
     monkeypatch.setattr("app.services.ingest.budget_for", MagicMock())
-    plugin = SimpleNamespace(manifest=SimpleNamespace(produces=()))
+    plugin = SimpleNamespace(
+        manifest=SimpleNamespace(produces=(), consume_follows=False, capabilities=())
+    )
     result = await run_ingest(
         AsyncMock(),
         user_id=uuid.uuid4(),
@@ -170,7 +172,9 @@ async def test_a_plugins_skipped_budget_and_the_run_state_reach_the_result(monke
     pictures = MagicMock()
     pictures.stats.return_value = {"reads": 0, "deduped": 0, "skipped": 2}
     monkeypatch.setattr("app.services.ingest.budget_for", MagicMock(return_value=pictures))
-    plugin = SimpleNamespace(manifest=SimpleNamespace(produces=()))
+    plugin = SimpleNamespace(
+        manifest=SimpleNamespace(produces=(), consume_follows=False, capabilities=())
+    )
     result = await run_ingest(
         AsyncMock(),
         user_id=uuid.uuid4(),

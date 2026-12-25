@@ -1478,6 +1478,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/fetch-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Fetch Policy */
+        get: operations["get_my_fetch_policy_v1_me_fetch_policy_get"];
+        /** Put My Fetch Policy */
+        put: operations["put_my_fetch_policy_v1_me_fetch_policy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Discover
+         * @description List feed candidates and sample items. Never adds or stores a source.
+         */
+        post: operations["post_discover_v1_sources_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -1782,6 +1820,68 @@ export interface components {
             rooms: string[];
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
+        };
+        /** DiscoverRequest */
+        DiscoverRequest: {
+            /** Url */
+            url: string;
+        };
+        /** DiscoveryCandidateOut */
+        DiscoveryCandidateOut: {
+            /** Url */
+            url: string;
+            /** Kind */
+            kind: string;
+            /** Confidence */
+            confidence: number;
+            /** Discovered By */
+            discovered_by: string;
+            /** Item Count */
+            item_count: number;
+            /** Sample Items */
+            sample_items: components["schemas"]["DiscoverySampleOut"][];
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+        };
+        /** DiscoveryOut */
+        DiscoveryOut: {
+            /** Url */
+            url: string;
+            /** Final Url */
+            final_url: string;
+            policy: components["schemas"]["DiscoveryPolicyOut"];
+            /** Candidates */
+            candidates: components["schemas"]["DiscoveryCandidateOut"][];
+            /** Probed */
+            probed: number;
+            /**
+             * Robots Refused
+             * @default false
+             */
+            robots_refused: boolean;
+        };
+        /** DiscoveryPolicyOut */
+        DiscoveryPolicyOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /** Reason */
+            reason?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** DiscoverySampleOut */
+        DiscoverySampleOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Published At */
+            published_at: string | null;
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -2195,6 +2295,43 @@ export interface components {
             /** Finished */
             finished: boolean;
             source: components["schemas"]["SourceOut"];
+        };
+        /** FetchPolicyOut */
+        FetchPolicyOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /** Warning Version */
+            warning_version: string;
+            /** Warning */
+            warning: string;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+            /** Stealth Available */
+            stealth_available: boolean;
+            /** Stealth Engine */
+            stealth_engine: string | null;
+        };
+        /** FetchPolicyUpdate */
+        FetchPolicyUpdate: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /**
+             * Acknowledge Warning
+             * @default false
+             */
+            acknowledge_warning: boolean;
+            /** Warning Version */
+            warning_version?: string | null;
         };
         /**
          * FieldPickOut
@@ -9386,6 +9523,158 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_fetch_policy_v1_me_fetch_policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_my_fetch_policy_v1_me_fetch_policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_discover_v1_sources_discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryOut"];
                 };
             };
             /** @description Validation Error */

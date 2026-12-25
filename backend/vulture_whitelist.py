@@ -450,3 +450,19 @@ canonical_mbids = None
 _ = canonical_mbids
 write_token = None
 _ = write_token
+
+
+# Fetch policy, discovery and optional stealth backend: FastAPI route handlers, pydantic response
+# fields and HTMLParser callbacks are invoked by their frameworks, and Scrapling is imported lazily.
+post_discover = None
+_ = post_discover  # why: FastAPI route handler · vulture
+get_my_fetch_policy = None
+_ = get_my_fetch_policy  # why: FastAPI route handler · vulture
+put_my_fetch_policy = None
+_ = put_my_fetch_policy  # why: FastAPI route handler · vulture
+probed = None
+_ = probed  # why: pydantic response field · vulture
+robots_refused = None
+_ = robots_refused  # why: pydantic response field · vulture
+handle_starttag = None
+_ = handle_starttag  # why: html.parser callback · vulture

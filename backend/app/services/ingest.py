@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import ProviderApp
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
+from app.fetch.policy import STEALTH, FetchPolicyDecision
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
@@ -36,6 +37,7 @@ from app.repositories.source_defer import SourceDeferRepository
 from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
+from app.services.fetch_policy import decision_for_source
 from app.services.ingest_context import HostContext, _plugin_log
 from app.services.ingest_result import IngestResult, finish_state, when
 from app.services.ingest_store import store_batch, version_row
@@ -94,6 +96,40 @@ async def _plugin_config(
 async def _no_render(url: str) -> RenderedPage:
     """A render call in a process without the capability (tests, API-side paths)."""
     raise RenderError("unreachable", "render capability unavailable in this process")
+
+
+def _render_for_policy(
+    render: Callable[[str], Awaitable[RenderedPage]] | None,
+    *,
+    policy: FetchPolicyDecision,
+    plugin: LoadedPlugin,
+) -> Callable[[str], Awaitable[RenderedPage]]:
+    """Gate the browser capability by account policy and manifest declaration."""
+    if policy.mode != STEALTH:
+
+        async def refused_stealth(url: str) -> RenderedPage:
+            raise RenderError("unreachable", "stealth render requires explicit opt-out")
+
+        return refused_stealth
+    if "render" not in plugin.manifest.capabilities:
+
+        async def undeclared(url: str) -> RenderedPage:
+            raise RenderError("unreachable", "plugin did not declare the render capability")
+
+        return undeclared
+    return render or _no_render
+
+
+def _client_for_policy(
+    http: httpx.AsyncClient, policy: FetchPolicyDecision
+) -> tuple[httpx.AsyncClient, bool]:
+    """A per-source client for an opted-in stealth account; safe uses the shared client."""
+    if policy.mode != STEALTH:
+        return http, False
+    rebuild = getattr(http, "_tea_rebuild", None)
+    if rebuild is None:
+        return http, False
+    return rebuild(STEALTH), True
 
 
 def _declared(raw: dict[str, Any], produces: set[str]) -> bool:
@@ -167,7 +203,7 @@ async def run_ingest(
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
     plugin_state = await sources.get_plugin_state(source_id)
-    scraper = ScrapeService(http=http, render=render)
+    policy = decision_for_source(source)
 
     # Disabled or archived is a user choice: no run row, no health change.
     if not source.enabled or source.archived:
@@ -186,7 +222,12 @@ async def run_ingest(
         provider_apps=provider_apps,
         now=now(),
     )
-    run_id = await pool.start_run(source_id, started_at=now())
+    run_id = await pool.start_run(
+        source_id,
+        started_at=now(),
+        fetch_policy=policy.mode,
+        policy_reason=policy.reason,
+    )
     seen = new = invalid = 0
     pending = pictures_skipped = plugin_skipped = 0
     next_check: dt.datetime | None = None
@@ -203,9 +244,12 @@ async def run_ingest(
         # `accounting` is this run's report, never last run's: carrying it over would count
         # a debt twice (runs 1+2's pending shown again on run 3).
         prior_state = {k: v for k, v in plugin_state.items() if k != "accounting"}
+        policy_http, owns_client = _client_for_policy(http, policy)
+        gated_render = _render_for_policy(render, policy=policy, plugin=plugin)
+        scraper = ScrapeService(http=policy_http, render=gated_render)
         context = HostContext(
-            http=http,
-            render=render or _no_render,
+            http=policy_http,
+            render=gated_render,
             scrape=scraper.scrape,
             state=prior_state,
             log=_plugin_log(source_id, source.plugin_id),
@@ -235,6 +279,9 @@ async def run_ingest(
                 "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed",
             )
             raise
+        finally:
+            if owns_client:
+                await policy_http.aclose()
         report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
         accounting = context.state.get("accounting")

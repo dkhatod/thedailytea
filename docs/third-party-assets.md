@@ -36,6 +36,21 @@ metadata, and are checked by `backend/tests/test_subset_font_licences.py`.
 Confirm the source, license and font-name requirements for every other exact
 file against the SIL OFL before publication.
 
+## Optional fetch engine
+
+Scrapling (`D4Vinci/Scrapling`, PyPI `scrapling 0.5.4`, git tag `v0.5.4` commit
+`47eb841fe5c8873d629f9dc5b5a09dddedc0f259`) is BSD-3-Clause (Copyright (c) 2024,
+Karim shoair). Its base package parses recipe selectors; the optional `stealth`
+extra installs `scrapling[fetchers]` (curl_cffi, playwright, patchright,
+browserforge, apify-fingerprint-datapoints, protego, playwright-blocker) and is
+not installed by default. The project is not vendored or copied; the package's
+own license and notices ship with the installed distribution. The worker imports
+it lazily behind the host transport seam (`backend/app/fetch/stealth.py`); no
+`magic-scraper` or legacy anti-bot package is used. Browser binaries are an
+explicit operator step (`uv sync --extra stealth` then Playwright's Chromium
+install or `--build-arg INSTALL_STEALTH=1`) and are never downloaded by package
+install. Verify the license text against the exact resolved wheel when upgrading.
+
 ## Source content
 
 Source plugins show third-party facts and link out; they do not bundle provider

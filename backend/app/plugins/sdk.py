@@ -197,3 +197,4 @@ class PluginManifest:
     # the refresh token or the app's secret.
     auth_provider: str | None = None
     consume_follows: bool = False
+    capabilities: tuple[str, ...] = ()

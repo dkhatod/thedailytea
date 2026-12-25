@@ -35,6 +35,9 @@ users = Table(
     Column("password_hash", Text, nullable=False),
     Column("timezone", Text, nullable=False, server_default=text("'UTC'")),
     Column("role", Text, nullable=False, server_default=text("'user'")),
+    Column("fetch_policy", Text, nullable=False, server_default=text("'safe'")),
+    Column("fetch_policy_warning_version", Text),
+    Column("fetch_policy_acknowledged_at", DateTime(timezone=True)),
     Column("onboarded_at", DateTime(timezone=True)),
     Column("disabled_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
@@ -46,6 +49,13 @@ users = Table(
     ),
     CheckConstraint("role IN ('user', 'admin')", name="users_role_check"),
     CheckConstraint("timezone <> ''", name="users_timezone_check"),
+    CheckConstraint("fetch_policy IN ('safe', 'stealth')", name="users_fetch_policy_known"),
+    CheckConstraint(
+        "fetch_policy <> 'stealth' OR"
+        " (fetch_policy_warning_version = 'stealth-fetch-v1'"
+        " AND fetch_policy_acknowledged_at IS NOT NULL)",
+        name="users_fetch_policy_ack_required",
+    ),
 )
 
 sessions = Table(

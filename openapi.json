@@ -10657,6 +10657,286 @@
         }
       }
     },
+    "/v1/me/fetch-policy": {
+      "get": {
+        "tags": [
+          "fetch-policy"
+        ],
+        "summary": "Get My Fetch Policy",
+        "operationId": "get_my_fetch_policy_v1_me_fetch_policy_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchPolicyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "fetch-policy"
+        ],
+        "summary": "Put My Fetch Policy",
+        "operationId": "put_my_fetch_policy_v1_me_fetch_policy_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchPolicyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchPolicyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/discover": {
+      "post": {
+        "tags": [
+          "discovery"
+        ],
+        "summary": "Post Discover",
+        "description": "List feed candidates and sample items. Never adds or stores a source.",
+        "operationId": "post_discover_v1_sources_discover_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -11438,6 +11718,168 @@
           "desks"
         ],
         "title": "DesksOut"
+      },
+      "DiscoverRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "DiscoverRequest"
+      },
+      "DiscoveryCandidateOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "discovered_by": {
+            "type": "string",
+            "title": "Discovered By"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "sample_items": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoverySampleOut"
+            },
+            "type": "array",
+            "title": "Sample Items"
+          },
+          "reason": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "kind",
+          "confidence",
+          "discovered_by",
+          "item_count",
+          "sample_items",
+          "reason"
+        ],
+        "title": "DiscoveryCandidateOut"
+      },
+      "DiscoveryOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "final_url": {
+            "type": "string",
+            "title": "Final Url"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/DiscoveryPolicyOut"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryCandidateOut"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "probed": {
+            "type": "integer",
+            "title": "Probed"
+          },
+          "robots_refused": {
+            "type": "boolean",
+            "title": "Robots Refused",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "final_url",
+          "policy",
+          "candidates",
+          "probed"
+        ],
+        "title": "DiscoveryOut"
+      },
+      "DiscoveryPolicyOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "safe",
+              "stealth"
+            ],
+            "title": "Mode"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "DiscoveryPolicyOut"
+      },
+      "DiscoverySampleOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "published_at"
+        ],
+        "title": "DiscoverySampleOut"
       },
       "EditionDetailResponse": {
         "properties": {
@@ -12515,6 +12957,104 @@
           "source"
         ],
         "title": "FetchNowResponse"
+      },
+      "FetchPolicyOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "safe",
+              "stealth"
+            ],
+            "title": "Mode"
+          },
+          "warning_version": {
+            "type": "string",
+            "title": "Warning Version"
+          },
+          "warning": {
+            "type": "string",
+            "title": "Warning"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "reason": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reason"
+          },
+          "stealth_available": {
+            "type": "boolean",
+            "title": "Stealth Available"
+          },
+          "stealth_engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stealth Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "warning_version",
+          "warning",
+          "acknowledged_at",
+          "reason",
+          "stealth_available",
+          "stealth_engine"
+        ],
+        "title": "FetchPolicyOut"
+      },
+      "FetchPolicyUpdate": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "safe",
+              "stealth"
+            ],
+            "title": "Mode"
+          },
+          "acknowledge_warning": {
+            "type": "boolean",
+            "title": "Acknowledge Warning",
+            "default": false
+          },
+          "warning_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "FetchPolicyUpdate"
       },
       "FieldPickOut": {
         "properties": {
