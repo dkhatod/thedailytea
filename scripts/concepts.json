@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1343,
-  "inline": 1765,
-  "total": 3108
+  "inline": 1776,
+  "total": 3119
  },
  "concepts": [
   {
@@ -3798,6 +3798,16 @@
    "lines": 42
   },
   {
+   "name": "TokenError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/tokens_error.py",
+   "symbol": "TokenError",
+   "area": "backend/curated",
+   "purpose": "A sheet or a fragment that cannot be read as one source of truth.",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
    "name": "TokenSheet",
    "kind": "class",
    "path": "backend/app/curated/contracts/tokens.py",
@@ -3805,7 +3815,7 @@
    "area": "backend/curated",
    "purpose": "The whole sheet: one measurement a role, one owner a value.",
    "consumers": 4,
-   "lines": 173
+   "lines": 192
   },
   {
    "name": "Variant",
@@ -4706,16 +4716,6 @@
    "purpose": "One page's shape: the bands that open it, and the bands that fill it.",
    "consumers": 3,
    "lines": 9
-  },
-  {
-   "name": "TokenError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/tokens_error.py",
-   "symbol": "TokenError",
-   "area": "backend/curated",
-   "purpose": "A sheet or a fragment that cannot be read as one source of truth.",
-   "consumers": 3,
-   "lines": 2
   },
   {
    "name": "Transform",
