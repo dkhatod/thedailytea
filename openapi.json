@@ -3871,15 +3871,16 @@
         }
       }
     },
-    "/v1/items/{item_id}/picture": {
+    "/v1/items/{item_id}/cutout": {
       "get": {
         "tags": [
           "editions",
-          "pictures"
+          "pictures",
+          "cutouts"
         ],
-        "summary": "Get Picture",
-        "description": "One picture at one width, or 404 with no detail about why.\n\nAny width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px\nwants the largest width the paper draws, not a 422.",
-        "operationId": "get_picture_v1_items__item_id__picture_get",
+        "summary": "Get Cutout",
+        "description": "One picture's matte plate, or 404 with no detail about why (ADR-0125).\n\nThe plan states the plate as `/cutouts/<digest>.webp`; the bytes are served only when the\ncaller owns the item, the plate's sidecar recomputes to that digest, and the sidecar names a\nsource that is exactly one of this item's stored pictures. GET never runs inference.",
+        "operationId": "get_cutout_v1_items__item_id__cutout_get",
         "parameters": [
           {
             "name": "item_id",
@@ -3900,34 +3901,6 @@
               "minLength": 1,
               "maxLength": 2048,
               "title": "Url"
-            }
-          },
-          {
-            "name": "width",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 20000,
-              "minimum": 1,
-              "default": 960,
-              "title": "Width"
-            }
-          },
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "If-None-Match"
             }
           },
           {
@@ -4007,15 +3980,15 @@
         }
       }
     },
-    "/v1/items/{item_id}/cutout": {
+    "/v1/items/{item_id}/picture": {
       "get": {
         "tags": [
           "editions",
           "pictures"
         ],
-        "summary": "Get Cutout",
-        "description": "One picture's matte plate, or 404 with no detail about why (ADR-0125).\n\nThe plan states the plate as `/cutouts/<digest>.webp`; the bytes are served only when the\ncaller owns the item, the plate's sidecar recomputes to that digest, and the sidecar names a\nsource that is exactly one of this item's stored pictures. GET never runs inference.",
-        "operationId": "get_cutout_v1_items__item_id__cutout_get",
+        "summary": "Get Picture",
+        "description": "One picture at one width, or 404 with no detail about why.\n\nAny width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px\nwants the largest width the paper draws, not a 422.",
+        "operationId": "get_picture_v1_items__item_id__picture_get",
         "parameters": [
           {
             "name": "item_id",
@@ -4036,6 +4009,68 @@
               "minLength": 1,
               "maxLength": 2048,
               "title": "Url"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20000,
+              "minimum": 1,
+              "default": 960,
+              "title": "Width"
+            }
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transform"
+            }
+          },
+          {
+            "name": "artifact",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Artifact"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
             }
           },
           {

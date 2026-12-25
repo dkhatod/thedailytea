@@ -568,29 +568,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/items/{item_id}/picture": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Picture
-         * @description One picture at one width, or 404 with no detail about why.
-         *
-         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
-         *     wants the largest width the paper draws, not a 422.
-         */
-        get: operations["get_picture_v1_items__item_id__picture_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/items/{item_id}/cutout": {
         parameters: {
             query?: never;
@@ -607,6 +584,29 @@ export interface paths {
          *     source that is exactly one of this item's stored pictures. GET never runs inference.
          */
         get: operations["get_cutout_v1_items__item_id__cutout_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description One picture at one width, or 404 with no detail about why.
+         *
+         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
+         *     wants the largest width the paper draws, not a 422.
+         */
+        get: operations["get_picture_v1_items__item_id__picture_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5804,15 +5804,12 @@ export interface operations {
             };
         };
     };
-    get_picture_v1_items__item_id__picture_get: {
+    get_cutout_v1_items__item_id__cutout_get: {
         parameters: {
             query: {
                 url: string;
-                width?: number;
             };
-            header?: {
-                "If-None-Match"?: string | null;
-            };
+            header?: never;
             path: {
                 item_id: string;
             };
@@ -5859,12 +5856,17 @@ export interface operations {
             };
         };
     };
-    get_cutout_v1_items__item_id__cutout_get: {
+    get_picture_v1_items__item_id__picture_get: {
         parameters: {
             query: {
                 url: string;
+                width?: number;
+                transform?: string | null;
+                artifact?: string | null;
             };
-            header?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
             path: {
                 item_id: string;
             };

@@ -412,3 +412,15 @@ _omit_absent_reason = None
 _ = _omit_absent_reason  # why: pydantic model serializer · vulture
 retryable = None
 _ = retryable  # why: JobError typed/model field serialized by API · vulture
+
+# why: FastAPI cut-out route handler is registered by decorator · vulture
+get_cutout = None
+_ = get_cutout  # why: FastAPI route handler · vulture
+
+# why: pydantic plan fields serialized in picture_scale · vulture
+enlarged_model = None
+_ = enlarged_model  # why: pydantic plan field serialized by the reader · vulture
+enlarged_sharpness = None
+_ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
+enlarged_transform = None
+_ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture

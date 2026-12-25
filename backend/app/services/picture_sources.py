@@ -13,16 +13,34 @@ class PictureUnavailable(Exception):
     """The picture cannot be served: a refused destination, not an image, over the cap."""
 
 
-def _derived(url: str) -> bytes | None:
-    """The stored derived plate for this address, when one exists: the bytes the page wants."""
+def _derived(
+    url: str,
+    *,
+    transform: str | None = None,
+    artifact_digest: str | None = None,
+    source_digest: str | None = None,
+) -> bytes | None:
+    """One derived plate, only when the request names its transform, artifact and source identity.
+
+    An address alone never substitutes a stored crop or enlargement for the original: the caller
+    must ask for one transform, name the plate's own digest, and hold the source content digest
+    the encoder measured. Any missing or mismatched identity is a miss, never a guess.
+    """
     from app.services.derived_pictures import TRANSFORMS, Store
 
-    store = Store.at()
-    for transform in TRANSFORMS:
-        found = store.read(url, transform)
-        if found is not None:
-            return found
-    return None
+    if not isinstance(url, str) or not url.strip():
+        return None
+    if not transform or transform not in TRANSFORMS:
+        return None
+    if not artifact_digest or not source_digest:
+        return None
+    try:
+        plate = Store.at().record(source_digest, transform)
+    except (OSError, ValueError):
+        return None
+    if plate is None or plate.artifact_digest != artifact_digest:
+        return None
+    return plate.body
 
 
 async def _fetch(url: str) -> bytes:
