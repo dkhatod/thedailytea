@@ -434,3 +434,8 @@ enlarged_sharpness = None
 _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+flavor = None
+_ = flavor  # why: fontTools TTFont attribute set for woff2 save · vulture
+recalcTimestamp = None
+_ = recalcTimestamp  # why: fontTools TTFont dynamic attribute read on save · vulture
