@@ -1,6 +1,6 @@
 ---
 governs: tools/test_visibility/ tools/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-24
+verified: 2026-12-25
 ---
 
 # Test visibility Lake

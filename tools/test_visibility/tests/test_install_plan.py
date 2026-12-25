@@ -24,17 +24,20 @@ from scripts.impact import Selection  # noqa: E402
 from tools.test_visibility import install_plan  # noqa: E402
 
 
-def _selection(**overrides: object) -> Selection:
-    base: dict[str, object] = {
-        "base": "HEAD",
-        "changed": ("backend/app/core/x.py",),
-        "tests": ("backend/tests/test_x.py",),
-        "universe": 10,
-        "importers": 1,
-        "rule": "imports",
-    }
-    base.update(overrides)
-    return Selection(**base)  # type: ignore[arg-type]
+def _selection(
+    *,
+    tests: tuple[str, ...] = ("backend/tests/test_x.py",),
+    fallback: str = "",
+) -> Selection:
+    return Selection(
+        base="HEAD",
+        changed=("backend/app/core/x.py",),
+        tests=tests,
+        universe=10,
+        importers=1,
+        rule="imports",
+        fallback=fallback,
+    )
 
 
 def _no_fe() -> Selection:
