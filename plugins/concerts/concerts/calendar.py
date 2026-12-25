@@ -172,17 +172,16 @@ def parse_calendar(document: bytes) -> CalendarFeed | TypedFailure:
                 parsed = _event(current, current_params)
                 if parsed is None:
                     undated += 1
-                elif parsed[0] == "cancelled":
-                    cancelled += 1
-                elif parsed[0] == "recurring":
-                    recurring += 1
-                else:
-                    event = parsed[1]
-                    if event.uid in seen:
-                        duplicate += 1
+                elif isinstance(parsed, str):
+                    if parsed == "cancelled":
+                        cancelled += 1
                     else:
-                        seen.add(event.uid)
-                        events.append(event)
+                        recurring += 1
+                elif parsed.uid in seen:
+                    duplicate += 1
+                else:
+                    seen.add(parsed.uid)
+                    events.append(parsed)
             current = None
             current_params = {}
             in_alarm = False
@@ -209,7 +208,7 @@ def parse_calendar(document: bytes) -> CalendarFeed | TypedFailure:
 
 def _event(
     props: dict[str, object], params: dict[str, dict[str, str]]
-) -> tuple[str, CalendarEvent] | tuple[str, None] | None:
+) -> CalendarEvent | str | None:
     uid = text_field(_unescape(str(props.get("UID", ""))))
     title = text_field(_unescape(str(props.get("SUMMARY", ""))))
     start_raw = props.get("DTSTART")
@@ -220,25 +219,22 @@ def _event(
         return None
     status = str(props.get("STATUS", "")).strip().upper()
     if status in ("CANCELLED", "CANCELED"):
-        return ("cancelled", None)
+        return "cancelled"
     if "RRULE" in props:
-        return ("recurring", None)
+        return "recurring"
     location = text_field(_unescape(str(props["LOCATION"]))) if "LOCATION" in props else None
     venue, address = split_location(location) if location else (None, None)
     url = _safe_url(str(props.get("URL", ""))) if "URL" in props else None
     start, timezone = parsed_start
-    return (
-        "event",
-        CalendarEvent(
-            uid=uid,
-            title=title,
-            start=start,
-            timezone=timezone,
-            location=location,
-            venue=venue,
-            address=address,
-            url=url,
-        ),
+    return CalendarEvent(
+        uid=uid,
+        title=title,
+        start=start,
+        timezone=timezone,
+        location=location,
+        venue=venue,
+        address=address,
+        url=url,
     )
 
 

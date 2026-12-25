@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -59,7 +59,7 @@ def test_manifest_declares_watch_identity_optional_secret_and_bounded_locations(
     assert m.sdk == ">=1.2,<2.0"
     assert m.produces == ("event@1",)
     assert m.timeout_s == 45
-    schema = m.config_schema
+    schema = cast(dict[str, Any], m.config_schema)
     assert schema["required"] == ["watch"]
     props = schema["properties"]
     assert set(props) == {
