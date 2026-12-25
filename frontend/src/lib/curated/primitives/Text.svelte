@@ -3,6 +3,7 @@
 	import { highlightLineRuns, type PrintedLineRange } from '../../reader/printedPassage';
 	import { drawingStyle, outlineStyle } from '../drawing';
 	import Cap from './Cap.svelte';
+	import EndMark from './EndMark.svelte';
 
 	interface Props {
 		primitive: ReaderPrimitive;
@@ -16,6 +17,13 @@
 		return highlightLineRuns(text, highlight?.filter((range) => range.lineIndex === index));
 	}
 
+	const initialMarked = $derived(
+		!!primitive.initial_text &&
+			highlightLineRuns(
+				primitive.initial_text,
+				highlight?.filter((range) => range.initial)
+			).some((run) => run.marked)
+	);
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
 	const opens = $derived(primitive.open_item_id ?? (level !== null ? primitive.item_id : null));
@@ -91,22 +99,7 @@
 {#if primitive.initial_text && primitive.initial_lines}
 	<Cap {primitive} {colour} {highlight} />
 {/if}
-{#if primitive.end_mark}
-	<!-- A cut story's end mark rides its last line: one box of ink, never a glyph. -->
-	<span
-		class="curated-end-mark"
-		class:curated-end-mark-circle={primitive.end_mark.shape === 'circle'}
-		class:curated-end-mark-diamond={primitive.end_mark.shape === 'diamond'}
-		aria-hidden="true"
-		style:left="{primitive.x_px +
-			(primitive.lines?.[primitive.lines.length - 1]?.width_px ?? 0) +
-			(primitive.end_mark.gap_px ?? 8)}px"
-		style:top="{primitive.y_px + primitive.h_px - (primitive.line_px ?? 0)}px"
-		style:width="{primitive.end_mark.size_px}px"
-		style:height="{primitive.end_mark.size_px}px"
-		style:background="var(--curated-{primitive.end_mark.tone ?? 'accent'}, {colour})"
-	></span>
-{/if}
+<EndMark {primitive} {colour} />
 
 <svelte:element
 	this={tag}
@@ -185,7 +178,7 @@
 				style:color={primitive.stroke_only ? 'transparent' : (fillStyle.color ?? colour)}
 				style:height="{primitive.line_px ?? 0}px"
 				style:line-height="{primitive.line_px ?? 0}px"
-			>{#each runs(line.text, index) as run, i (i)}{#if run.marked}<mark class="printed-passage" tabindex="-1">{run.text}</mark>{:else}{run.text}{/if}{/each}</span>
+			>{#if index === 0 && !!primitive.initial_text && !!primitive.initial_lines && !initialMarked}<span class="curated-a11y">{primitive.initial_text}</span>{/if}{#each runs(line.text, index) as run, i (i)}{#if run.marked}<mark class="printed-passage" tabindex="-1">{run.text}</mark>{:else}{run.text}{/if}{/each}</span>
 		{/each}
 	{/snippet}
 	{#if pressed}

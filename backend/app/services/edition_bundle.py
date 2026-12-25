@@ -243,13 +243,13 @@ def _primitive_text(primitive: Mapping[str, Any]) -> str:
             if isinstance(line, Mapping) and isinstance(line.get("text"), str):
                 pieces.append(line["text"])
     text = " ".join(piece for piece in pieces if piece).strip()
+    initial = primitive.get("initial_text")
+    if isinstance(initial, str) and initial:
+        return initial + text
     if text:
         return text
-    for key in ("initial_text", "text"):
-        value = primitive.get(key)
-        if isinstance(value, str) and value.strip():
-            return value
-    return ""
+    value = primitive.get("text")
+    return value if isinstance(value, str) and value.strip() else ""
 
 
 def _render_primitive(primitive: Mapping[str, Any]) -> str:

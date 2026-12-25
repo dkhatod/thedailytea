@@ -317,7 +317,7 @@ describe("a kept passage on the printed sheet", () => {
     expect(body.replace(/<[^>]+>/g, '')).toContain('The harbour board meton Tuesday.');
   });
 
-  it("marks a drop cap's carved initial when the range covers it, and leaves it hidden otherwise", () => {
+  it("exposes a drop cap's carved initial to assistive tech exactly once, marked or unmarked", () => {
     const primitive = {
       ...line,
       type: "text" as const,
@@ -333,7 +333,7 @@ describe("a kept passage on the printed sheet", () => {
         primitive,
         palette,
         highlight: [
-          { pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true },
+          { pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true },
           { pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 2 }
         ]
       }
@@ -341,9 +341,18 @@ describe("a kept passage on the printed sheet", () => {
     expect(marked).toContain('<mark class="printed-passage" tabindex="-1">T</mark>');
     expect(marked).toContain('<mark class="printed-passage" tabindex="-1">he</mark>');
     expect(marked).not.toContain('aria-hidden="true"');
+    expect(marked).not.toContain('curated-a11y');
+    expect(marked.replace(/<[^>]+>/g, '').match(/T/g)).toHaveLength(1);
     const plain = render(PrimitiveView, { props: { primitive, palette } }).body;
     expect(plain).toContain('aria-hidden="true"');
+    expect(plain).toContain('<span class="curated-a11y">T</span>');
+    expect(plain.indexOf('curated-a11y')).toBeLessThan(plain.indexOf('he harbour board met'));
     expect(plain).not.toContain('<mark class="printed-passage"');
+    const assistive = plain
+      .replace(/<span[^>]*class="curated-cap"[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/, '')
+      .replace(/<[^>]+>/g, '');
+    expect(assistive).toContain('The harbour board met');
+    expect(assistive.match(/T/g)).toHaveLength(1);
   });
 
   it("marks a list row in place", () => {
