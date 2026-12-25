@@ -8,12 +8,15 @@ those files, so a conflict on them is re-derivable from the merged tree alone:
     uv run python scripts/size_pins.py --check   # exit 1 and name what drifted
     uv run python scripts/size_pins.py --write   # lower stale rows, record unrecorded rows, re-pin
     uv run python scripts/size_pins.py --write --why "<reason>"  # justified raise; reason recorded
+    uv run python scripts/size_pins.py --write --why-row path.py="<reason>"  # one row's reason
 
 **Policy.** Every scoped file at or above 50 lines carries a budget row; the ceilings stay 700 for
 Python and 1900 for `frontend/src` Svelte. A recorded row may rise only to its scope ceiling and
-only with a written reason in `scripts/size_debt_reasons.json`; without `--why` a raise refuses
-with split guidance. A raise above the ceiling refuses even with `--why`; existing over-ceiling
-debt must already carry a written reason or the run refuses. A hand-edited budget table is visible
+only with a written reason in `scripts/size_debt_reasons.json`; without `--why`/`--why-row` a
+raise refuses with split guidance. A generic `--why` preserves an existing row-specific reason and
+names only unreasoned rows; `--why-row PATH=REASON` updates just that row. A raise above the
+ceiling refuses even with `--why`; existing over-ceiling debt must already carry a written reason
+or the run refuses. A hand-edited budget table is visible
 as drift against `PINNED_BUDGETS` and against `HEAD`, and `--write` records a raise only once its
 reason is written. Unrecorded >= 50 files are drift on `--check` and recorded at their measured
 size on `--write` (never invented headroom).
@@ -178,10 +181,24 @@ def _reasons_text(reasons_file: Path) -> str:
     return reasons_file.read_text(encoding="utf-8") if reasons_file.exists() else "{}\n"
 
 
-def run(root: Path, write: bool, why: str | None = None) -> int:
+def run(
+    root: Path,
+    write: bool,
+    why: str | None = None,
+    *,
+    why_rows: Mapping[str, str] | None = None,
+) -> int:
     """Check or rewrite the budgets and pins: 0 green/unchanged · 1 drift · 2 refused."""
     budgets_file, test_file = root / BUDGETS, root / TEST
     reasons_file = root / REASONS
+    generic = why.strip() if isinstance(why, str) and why.strip() else None
+    targeted: dict[str, str] = {}
+    for rel, reason in (why_rows or {}).items():
+        path = rel.strip() if isinstance(rel, str) else ""
+        text = reason.strip() if isinstance(reason, str) else ""
+        if not path or not text:
+            return _refuse("--why-row requires PATH=REASON with a non-empty path and reason")
+        targeted[path] = text
     try:
         budgets_text = budgets_file.read_text(encoding="utf-8")
         test_text = test_file.read_text(encoding="utf-8")
@@ -203,6 +220,9 @@ def run(root: Path, write: bool, why: str | None = None) -> int:
     files = check_sizes.tracked_files(root=root)
     sizes = {rel: size for rel, size, _ceiling in files}
     ceilings = {rel: ceiling for rel, _size, ceiling in files}
+    unknown = sorted(rel for rel in targeted if rel not in sizes and rel not in budgets)
+    if unknown:
+        return _refuse(f"--why-row names a path with no file or budget row: {', '.join(unknown)}")
     dropped, written, raised = _classify(budgets, sizes)
     unrecorded = _unrecorded(files, budgets)
     head_raises = check_sizes_base.budget_raises(root, "HEAD", budgets)
@@ -224,12 +244,21 @@ def run(root: Path, write: bool, why: str | None = None) -> int:
     ]
     justified: list[str] = []
     if raised:
-        if not write or why is None or not why.strip():
+        missing = [
+            rel
+            for rel, _recorded, _actual in raised
+            if rel not in targeted
+            and not check_sizes_guard.has_reason(reasons, rel)
+            and not generic
+        ]
+        if not write or missing:
             for rel, recorded, actual in raised:
+                if write and rel not in missing:
+                    continue
                 print(
                     f"size-pins: REFUSED — {rel}: merged {actual} lines exceeds the recorded "
                     f"budget {recorded} — split the file, or record a justified raise within the "
-                    "ceiling with --write --why <reason>",
+                    "ceiling with --write --why <reason> or --why-row <path>=<reason>",
                     file=sys.stderr,
                 )
             return REFUSED
@@ -251,31 +280,36 @@ def run(root: Path, write: bool, why: str | None = None) -> int:
             )
         justified.extend(rel for rel, _recorded, _actual in raised)
     if head_raises:
-        if write and why is not None and why.strip():
-            justified.extend(rel for rel, _old, _new in head_raises)
-        elif not write:
-            if stale_hand:
-                for rel, old, new in stale_hand:
+        if write:
+            missing_head = [
+                rel for rel, _old, _new in head_raises if rel not in targeted and not generic
+            ]
+            if missing_head:
+                for rel, old, new in head_raises:
+                    if rel not in missing_head:
+                        continue
                     print(
-                        f"size-pins: REFUSED — {rel}: recorded budget rose {old} -> {new} outside "
-                        "the writer with no fresh written reason — an earlier reason does not "
-                        "authorize a later raise",
+                        f"size-pins: REFUSED — {rel}: recorded budget rose {old} -> {new} "
+                        "outside the writer — every raise needs a fresh --write --why <reason> "
+                        "or --why-row <path>=<reason>",
                         file=sys.stderr,
                     )
                 return _refuse(
                     "a recorded budget may rise only with a fresh written reason: use --write "
                     "--why <reason> within the ceiling, or split the file"
                 )
-        else:
-            for rel, old, new in head_raises:
+            justified.extend(rel for rel, _old, _new in head_raises)
+        elif stale_hand:
+            for rel, old, new in stale_hand:
                 print(
-                    f"size-pins: REFUSED — {rel}: recorded budget rose {old} -> {new} outside the "
-                    "writer — every raise needs a fresh --write --why <reason>",
+                    f"size-pins: REFUSED — {rel}: recorded budget rose {old} -> {new} outside "
+                    "the writer with no fresh written reason — an earlier reason does not "
+                    "authorize a later raise",
                     file=sys.stderr,
                 )
             return _refuse(
-                "a recorded budget may rise only with a fresh written reason: use --write --why "
-                "<reason> within the ceiling, or split the file"
+                "a recorded budget may rise only with a fresh written reason: use --write "
+                "--why <reason> within the ceiling, or split the file"
             )
     justified = sorted(set(justified))
     post = _post(budgets, sizes, dropped, written, unrecorded, raised)
@@ -286,9 +320,14 @@ def run(root: Path, write: bool, why: str | None = None) -> int:
     except SystemExit as exc:
         return _refuse(str(exc))
     new_reasons = dict(reasons)
-    if justified and why and why.strip():
-        for rel in justified:
-            new_reasons[rel] = why.strip()
+    head_paths = {rel for rel, _old, _new in head_raises}
+    for rel in justified:
+        if rel in targeted:
+            new_reasons[rel] = targeted[rel]
+        elif generic is not None and (
+            rel in head_paths or not check_sizes_guard.has_reason(reasons, rel)
+        ):
+            new_reasons[rel] = generic
     rows_pin, written_pin = pins_of(post, files)
     new_test = _rewrite_pins(test_text, rows_pin, written_pin, table_pin(post))
     budgets_drift = post != budgets
@@ -374,10 +413,25 @@ def main(argv: list[str] | None = None) -> int:
         metavar="REASON",
         help="written reason for a justified raise within the ceiling (requires --write)",
     )
+    parser.add_argument(
+        "--why-row",
+        action="append",
+        default=[],
+        metavar="PATH=REASON",
+        help="row-specific reason for one justified raise; repeatable (requires --write)",
+    )
     args = parser.parse_args(argv)
     if args.why is not None and not args.write:
         parser.error("--why requires --write")
-    return run(ROOT, write=args.write, why=args.why)
+    if args.why_row and not args.write:
+        parser.error("--why-row requires --write")
+    why_rows: dict[str, str] = {}
+    for item in args.why_row:
+        rel, sep, reason = item.partition("=")
+        if not sep or not rel.strip() or not reason.strip():
+            parser.error("--why-row must be PATH=REASON with a non-empty path and reason")
+        why_rows[rel.strip()] = reason.strip()
+    return run(ROOT, write=args.write, why=args.why, why_rows=why_rows)
 
 
 if __name__ == "__main__":
