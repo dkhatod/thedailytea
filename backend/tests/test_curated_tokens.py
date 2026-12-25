@@ -555,11 +555,6 @@ def test_token_overrides_refuse_unknown_refused_shape_and_invalid_values() -> No
             "not an object",
         ),
         (
-            {"space": {"read_floor_px": 0}},
-            "token_override_invalid",
-            "read_floor_px",
-        ),
-        (
             {},
             "token_override_refused",
             "no leaf",
@@ -574,3 +569,11 @@ def test_token_overrides_refuse_unknown_refused_shape_and_invalid_values() -> No
     with pytest.raises(TokenError) as raised:
         TokenSheet.load(SHEET, overrides={"colour": {"ink": "red"}})
     assert "tokens.json" in str(raised.value)
+
+
+def test_token_overrides_refuse_a_sheet_model_invalid_value() -> None:
+    with pytest.raises(TokenError) as raised:
+        TokenSheet.load(SHEET, overrides={"space": {"read_floor_px": 0}}, where="pack/tokens.json")
+    assert raised.value.code == "token_override_invalid"
+    assert "read_floor_px" in str(raised.value)
+    assert raised.value.fix
