@@ -610,6 +610,8 @@ def main(
         # the gate that spends the seconds is the default mode.
         return print_plan(select(ROOT, base), select_fe(ROOT, base))
     print(f"verify-changed: base {base} - {chosen.why}")
+    if not derive_gate.integration_mode():
+        print(f"verify-changed: source mode — {derive_gate.CERTIFICATE_DEFERRAL}")
     run = derive_gate.env_runner(run, derive_gate.child_env(base))
     started = time.monotonic()
 
