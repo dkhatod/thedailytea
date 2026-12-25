@@ -358,12 +358,18 @@ def materialize(
                 raise Refusal(NOT_MEASURED, f"codegen NOT MEASURED (exit {code}); never green")
             code = _record_command(records, "rederive --commit", cmds.rederive_commit, wt)
             if code != 0:
-                raise Refusal(REFUSED, f"canonical rederive --commit exited {code}")
+                raise Refusal(
+                    code if code == NOT_MEASURED else REFUSED,
+                    f"canonical rederive --commit exited {code} (codegen/schema fail-closed)",
+                )
             if ws.git(wt, "status", "--porcelain").stdout.strip():
                 raise Refusal(REFUSED, "rederive --commit left a dirty worktree")
             code = _record_command(records, "rederive --check", cmds.rederive_check, wt)
             if code != 0:
-                raise Refusal(REFUSED, f"rederive --check exited {code} at wave tip")
+                raise Refusal(
+                    code if code == NOT_MEASURED else REFUSED,
+                    f"rederive --check exited {code} at wave tip",
+                )
             code = _record_command(records, "docs-drift", cmds.docs_drift, wt)
             if code != 0:
                 raise Refusal(REFUSED, f"make docs-drift exited {code} at wave tip")

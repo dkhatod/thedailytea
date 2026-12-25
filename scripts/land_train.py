@@ -485,15 +485,16 @@ def run(
                     flush=True,
                 )
                 return REFUSED
-            if _rederive_and_commit(
+            code = _rederive_and_commit(
                 tree, f"chore(pins): re-derive after resolving {row.lane}", cmds, run_proc
-            ):
+            )
+            if code:
                 print(
                     f"land-train: STOP at {row.lane}: the re-derive refused after the derived "
                     f"resolution ({tree})",
                     flush=True,
                 )
-                return REFUSED
+                return NOT_MEASURED if code == NOT_MEASURED else REFUSED
         code = cmds.per_branch(tree, base_sha)
         if code != 0:
             print(
@@ -507,9 +508,10 @@ def run(
         if _commit(tree, f"docs(state): land train of {len(active)} lane(s)", run_proc) != 0:
             print(f"land-train: STOP at the tip: could not write {STATE} ({tree})", flush=True)
             return REFUSED
-    if _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc):
+    code = _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc)
+    if code:
         print(f"land-train: STOP at the tip: the re-derive refused ({tree})", flush=True)
-        return REFUSED
+        return NOT_MEASURED if code == NOT_MEASURED else REFUSED
     suite_code = cmds.suite(tree)
     if suite_code != 0:
         print(

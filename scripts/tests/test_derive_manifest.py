@@ -241,13 +241,16 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
         "_docs_check",
         "_script_count_check",
         "_reachable_check",
+        "_openapi_codegen",
         "_report_check",
         "_stamps_check",
     ):
         monkeypatch.setattr(
             derive_manifest,
             name,
-            lambda *args, step=name: order.append(step) or (1 if step == "_reachable_check" else 0),
+            lambda *args, step=name, **kwargs: (
+                order.append(step) or (1 if step == "_reachable_check" else 0)
+            ),
         )
     for name in ("_docs", "_script_count", "_reachable", "_report", "_stamps"):
         monkeypatch.setattr(rederive, name, _boom)
@@ -256,6 +259,7 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
         "_docs_check",
         "_script_count_check",
         "_reachable_check",
+        "_openapi_codegen",
         "_report_check",
         "_stamps_check",
     ]
@@ -305,6 +309,7 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
 ) -> None:
     root = _git_repo(tmp_path)
     monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
     monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
     monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
 

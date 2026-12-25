@@ -545,11 +545,26 @@ def _manifest_gate(root: Path) -> int:
     return rederive.REFUSED if problems else 0
 
 
+def _openapi_codegen(root: Path, *, write: bool) -> int:
+    from tools import openapi_codegen as gate
+
+    code, detail = gate.run(root, check=not write)
+    rederive._say("openapi codegen", detail)
+    return code
+
+
 def check(root: Path = ROOT) -> int:
     gate = _manifest_gate(root)
     if gate:
         return gate
-    worst = max([_docs_check(root), _script_count_check(root), _reachable_check(root)])
+    worst = max(
+        [
+            _docs_check(root),
+            _script_count_check(root),
+            _reachable_check(root),
+            _openapi_codegen(root, write=False),
+        ]
+    )
     clean = rederive._clean(root)
     worst = max([worst, _report_check(root, clean), _stamps_check(root, clean)])
     if worst == 0:
@@ -619,6 +634,7 @@ def commit(root: Path = ROOT) -> int:
             rederive._docs(root, rederive._say),
             rederive._script_count(root),
             rederive._reachable(root),
+            _openapi_codegen(root, write=True),
         ]
     )
     if worst != 0:
