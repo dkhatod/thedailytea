@@ -95,7 +95,7 @@
   "scripts/tests/test_trial_report.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tests/test_wall_signal.py": "source PR mode delegates real-tree stamp freshness to source wall checks while integration keeps exact certificate assertions",
   "scripts/tests/test_wave_materialize.py": "schema doc DB-unavailable NOT MEASURED refusal regression beside the wave materialize tests",
-  "scripts/verify_changed.py": "source mode receipt follows requested_mode so env-unset default source children print explicit DEFERRED/UNKNOWN and DERIVED_SOURCE_ONLY=0 stays exact integration; within the 700 ceiling",
+  "scripts/verify_changed.py": "source mode receipt follows requested_mode so env-unset default source children print explicit DEFERRED/UNKNOWN and DERIVED_SOURCE_ONLY=0 stays exact integration; --ci-plan prints the backend CI install gate from the same Selection routes; within the 700 ceiling",
   "scripts/wave_materialize.py": "wave tip rederive materializes the DB-backed schema doc and openapi/client pair and propagates NOT MEASURED when database/migration or the openapi writer is unavailable",
   "scripts/tip_inputs.py": "scope anchor docs to the mutation wall and exclude the wall certificate file from derived inputs so a static import chain or refreshed stamp cannot stale a wall; within the 700 ceiling",
   "scripts/wave_source.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
@@ -107,5 +107,7 @@
   "scripts/explain_non_gates.py": "schema-doc non-gate explanation now states the fail-closed fresh-DB integration gate beside the manual target",
   "scripts/land_train.py": "train rederive refreshes the fail-closed openapi/client and DB-backed schema doc at the tip and propagates NOT MEASURED when the writer or database/migration is unavailable",
   "scripts/tests/test_gen_schema_doc.py": "CLI unreachable-database fail-closed exit-2 witness beside the generated DDL golden",
-  "scripts/tests/test_land_train_derived_docs.py": "train tip commits the DB-backed schema doc writer output and propagates NOT MEASURED"
+  "scripts/tests/test_land_train_derived_docs.py": "train tip commits the DB-backed schema doc writer output and propagates NOT MEASURED",
+  "scripts/explain_shape_setup.py": "classify the verify.yml backend selection-plan and install-witness setup steps so every CI step stays explained",
+  "scripts/explain_setup_prerequisites.py": "declare the verify.yml selection-plan step and its fail-closed install witness as blocking setup prerequisites"
 }
