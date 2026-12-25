@@ -1,5 +1,5 @@
 ---
-governs: backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/procedural_section.py backend/app/curated/flow/section_blocks.py backend/app/curated/flow/section_timeline.py backend/app/curated/flow/section_palette.py backend/app/curated/flow/section_text.py backend/app/curated/flow/section_resolve.py backend/app/curated/flow/section_obligations.py backend/app/curated/flow/section_colophon.py backend/app/curated/packs/record_room/ backend/app/curated/packs/night_out/
+governs: backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/section_engine.py backend/app/curated/flow/section_blocks.py backend/app/curated/flow/section_timeline.py backend/app/curated/flow/section_palette.py backend/app/curated/flow/section_text.py backend/app/curated/flow/section_resolve.py backend/app/curated/flow/section_obligations.py backend/app/curated/flow/section_colophon.py backend/app/curated/packs/record_room/ backend/app/curated/packs/night_out/
 verified: 2026-12-25
 ---
 

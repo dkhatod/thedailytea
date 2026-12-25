@@ -21,7 +21,7 @@ from app.curated.contracts.procedural_section import (
     SectionObligation,
     SectionRequirement,
 )
-from app.curated.flow.procedural_section import (
+from app.curated.flow.section_engine import (
     check_obligations,
     compose_section,
     compose_sections,

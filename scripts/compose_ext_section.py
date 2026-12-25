@@ -21,7 +21,7 @@ from engine_ab_space import measure as page_space  # pyrefly: ignore[missing-imp
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.pack import PackError
-from app.curated.flow.procedural_section import compose_sections
+from app.curated.flow.section_engine import compose_sections
 from app.curated.flow.section_resolve import resolve_section
 from app.curated.style_packs import read_section_pack
 

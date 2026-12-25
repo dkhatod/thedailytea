@@ -120,8 +120,8 @@ def events_block(
             if span <= 0:
                 reasons.append(
                     reason(
-                        "layout",
                         "timeline_list_only",
+                        "layout",
                         source=offer.id,
                         events=len(local),
                         cause="zero_span",
@@ -326,8 +326,8 @@ def events_block(
             )
     reasons.append(
         reason(
-            "layout",
             "timeline_list_only",
+            "layout",
             source=offer.id,
             events=len(parsed),
             cause="zone_unavailable",

@@ -266,7 +266,7 @@ def placed_picture(
     """One picture primitive sized by its measured pixels, never upscaled, with its clip."""
     picture = offer.picture
     if picture is None:
-        reasons.append(reason("layout", "image_unavailable", source=offer.id, cause="no_picture"))
+        reasons.append(reason("image_unavailable", "layout", source=offer.id, cause="no_picture"))
         return None
     facts = of(picture)
     refusal = facts.affordance.refusal
@@ -275,7 +275,7 @@ def placed_picture(
     native_w, native_h = capacity.px_w, capacity.px_h
     if refusal is not None or not url or not native_w or not native_h:
         cause = str(refusal) if refusal is not None else ("no_url" if not url else "unmeasured")
-        reasons.append(reason("layout", "image_unavailable", source=offer.id, cause=cause))
+        reasons.append(reason("image_unavailable", "layout", source=offer.id, cause=cause))
         return None
     native_w, native_h = int(native_w), int(native_h)
     width = min(max_width, native_w)
@@ -284,7 +284,7 @@ def placed_picture(
         height = max_height
         width = round(height * native_w / native_h)
     if width < 1 or height < 1:
-        reasons.append(reason("layout", "image_unavailable", source=offer.id, cause="no_room"))
+        reasons.append(reason("image_unavailable", "layout", source=offer.id, cause="no_room"))
         return None
     jitter = contract.layout.seed_jitter_px
     if jitter > 0:
@@ -300,8 +300,8 @@ def placed_picture(
         left = max(min_x, min(max_right - width, x + delta_x))
         reasons.append(
             reason(
-                "layout",
                 "seed_applied",
+                "layout",
                 source=offer.id,
                 seed=seed,
                 module="picture",
@@ -331,8 +331,8 @@ def placed_picture(
         if not holding:
             reasons.append(
                 reason(
-                    "rendition",
                     "below_density",
+                    "rendition",
                     source=offer.id,
                     w_px=chosen.w_px,
                     h_px=chosen.h_px,
@@ -349,8 +349,8 @@ def placed_picture(
         )
         reasons.append(
             reason(
-                "rendition",
                 "selected",
+                "rendition",
                 source=offer.id,
                 w_px=chosen.w_px,
                 h_px=chosen.h_px,
@@ -361,7 +361,7 @@ def placed_picture(
         )
     else:
         reasons.append(
-            reason("rendition", "single_file", source=offer.id, content_hash=content_hash)
+            reason("single_file", "rendition", source=offer.id, content_hash=content_hash)
         )
     clip = None
     cutout = facts.cutout
@@ -375,8 +375,8 @@ def placed_picture(
             )
             reasons.append(
                 reason(
-                    "layout",
                     "cutout_applied",
+                    "layout",
                     source=offer.id,
                     model=cutout.model,
                     holds_px=holds,
@@ -386,8 +386,8 @@ def placed_picture(
         else:
             reasons.append(
                 reason(
-                    "clip",
                     "mask_too_small",
+                    "clip",
                     source=offer.id,
                     holds_px=holds,
                     need_px=width,
@@ -395,11 +395,11 @@ def placed_picture(
             )
     elif not contract.allow_cutout and cutout is not None:
         reasons.append(
-            reason("layout", "cutout_not_authorized", source=offer.id, model=cutout.model)
+            reason("cutout_not_authorized", "layout", source=offer.id, model=cutout.model)
         )
     sized_reason = reason(
-        "layout",
         "image_sized",
+        "layout",
         source=offer.id,
         native_w=native_w,
         native_h=native_h,

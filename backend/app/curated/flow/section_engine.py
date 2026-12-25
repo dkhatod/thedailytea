@@ -131,9 +131,6 @@ def _build_attempt(
             paragraph_limit=paragraph_limit,
         )
         if not built.primitives:
-            reasons.append(
-                reason("layout", "block_empty", source=offer.id, form=resolution.forms[offer.id])
-            )
             return None, [*reasons, *findings]
         blocks.append(built)
         primitives.extend(built.primitives)
@@ -175,8 +172,8 @@ def _build_attempt(
     if deepest > bottom:
         reasons.append(
             reason(
-                "layout",
                 "form_rejected",
+                "layout",
                 form=form,
                 cause="page_budget",
                 needed_px=deepest - top,
@@ -215,8 +212,8 @@ def _active_sets(
         active = [offer for offer in ordered if offer.id not in drop_set]
         drop_reasons = [
             reason(
-                "layout",
                 "optional_dropped",
+                "layout",
                 source=sid,
                 cause="page_budget",
                 remaining=len(ordered) - 1 - index,
@@ -240,8 +237,8 @@ def _plan_from_attempt(
     reasons = list(attempt.reasons)
     reasons.append(
         reason(
-            "layout",
             "form_chosen",
+            "layout",
             form=attempt.form,
             height_px=attempt.deepest_px - frame.margin_top_px,
             room_px=frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
@@ -250,8 +247,8 @@ def _plan_from_attempt(
     )
     reasons.append(
         reason(
-            "layout",
             "fit_measured",
+            "layout",
             form=attempt.form,
             deepest_px=attempt.deepest_px,
             bottom_px=frame.height_px - frame.margin_bottom_px,
@@ -277,8 +274,8 @@ def _plan_from_attempt(
         )
         reasons.append(
             reason(
-                "layout",
                 "body_truncated",
+                "layout",
                 source=source,
                 kept=attempt.used_paragraphs,
                 total=attempt.total_paragraphs,
@@ -468,8 +465,8 @@ def compose_section(
         *base_reasons,
         *tried,
         reason(
-            "layout",
             "no_form_fit",
+            "layout",
             forms=len(form_list),
             room_px=frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
             reasons=len(tried),
