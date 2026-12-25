@@ -34,7 +34,7 @@ async def _post(
     **kwargs: Any,
 ) -> httpx.Response:
     headers = {"Idempotency-Key": key} if key is not None else None
-    return await client.post(f"/v1/profiles/{profile}/editions", headers=headers, **kwargs)
+    return await client.post(f"/v1/papers/{profile}/editions", headers=headers, **kwargs)
 
 
 async def _rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict[str, Any]]:

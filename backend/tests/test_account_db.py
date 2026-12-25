@@ -21,7 +21,7 @@ pytestmark = pytest.mark.slow
 
 async def test_me_api_updates_account_and_paper_timezone(api: httpx.AsyncClient, users):
     uid = await sign_up(api, users)
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     before = await api.get("/v1/me")
     assert before.status_code == 200
     assert before.json() == {
@@ -38,7 +38,7 @@ async def test_me_api_updates_account_and_paper_timezone(api: httpx.AsyncClient,
     assert result.status_code == 200, result.text
     assert result.json()["username"] == name
     assert result.json()["timezone"] == "Asia/Tokyo"
-    schedule = (await api.get(f"/v1/profiles/{paper}/schedule")).json()
+    schedule = (await api.get(f"/v1/papers/{paper}/schedule")).json()
     assert schedule["timezone"] == "Asia/Tokyo"
     local = datetime.fromisoformat(schedule["next_compose_at"]).astimezone(ZoneInfo("Asia/Tokyo"))
     assert (local.hour, local.minute) == (7, 0)

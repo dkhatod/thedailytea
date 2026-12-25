@@ -19,7 +19,7 @@ import type {
 } from '../../../../lib/settingsV5/types';
 
 const profile = (event: RequestEvent) =>
-	`/v1/profiles/${encodeURIComponent(event.params.slug ?? '')}`;
+	`/v1/papers/${encodeURIComponent(event.params.slug ?? '')}`;
 
 async function latestEdition(event: RequestEvent): Promise<number | null> {
 	const result = await apiFetch<{ number: number }[]>(event, `${profile(event)}/editions?limit=1`);
@@ -113,7 +113,7 @@ export const actions: Actions = {
 		}
 
 		for (const [id, change] of Object.entries(changes)) {
-			const source = `/v1/profiles/${encodeURIComponent(event.params.slug!)}/sources/${encodeURIComponent(id)}`;
+			const source = `/v1/papers/${encodeURIComponent(event.params.slug!)}/sources/${encodeURIComponent(id)}`;
 			if (change.remove) {
 				const result = await apiFetch(event, source, { method: 'DELETE' });
 				if (!result.ok) {

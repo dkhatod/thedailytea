@@ -69,7 +69,7 @@ test('@smoke saves a treatment and reads it back on this paper', async ({ page, 
 	await expect(page.getByTestId('save-receipt')).toContainText('treatment Always feature');
 
 	const stored = await request.get(
-		`${FAKE_API}/v1/profiles/${PROFILE}/library/sources?limit=100`, { headers }
+		`${FAKE_API}/v1/papers/${PROFILE}/library/sources?limit=100`, { headers }
 	);
 	expect(stored.ok()).toBeTruthy();
 	const items = (await stored.json()).items as { name: string; treatment: string | null }[];
@@ -93,7 +93,7 @@ test.describe('without JavaScript', () => {
 		await arrival.getByLabel('Press runs at').fill('09:30');
 		await page.getByRole('button', { name: 'Save changes' }).click();
 
-		const schedule = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/schedule`, { headers });
+		const schedule = await request.get(`${FAKE_API}/v1/papers/${PROFILE}/schedule`, { headers });
 		expect(schedule.ok()).toBeTruthy();
 		const saved = await schedule.json();
 		expect(saved.days).toEqual([1, 2, 3, 4, 5, 6]);
@@ -136,7 +136,7 @@ test('shows Memory counts, and Undo cancels the delayed clear', async ({ page, r
 
 	// The clear is on an 8-second timer; Undo must stop it, not restore after it.
 	await page.waitForTimeout(8500);
-	const report = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/memory`, { headers });
+	const report = await request.get(`${FAKE_API}/v1/papers/${PROFILE}/memory`, { headers });
 	expect((await report.json()).opened).toBe(6);
 });
 

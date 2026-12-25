@@ -118,7 +118,7 @@ async def test_failed_jobs_list_carries_the_typed_error_and_hides_unknown_codes(
     assert "internal_secret" not in response.text
 
     filtered = await client.get(
-        f"/v1/jobs/failures?profile_id={profile}&unresolved=true&error_code=edition_page_limit"
+        f"/v1/jobs/failures?paper_id={profile}&unresolved=true&error_code=edition_page_limit"
     )
     assert [item["id"] for item in filtered.json()["items"]] == [page_limit]
 

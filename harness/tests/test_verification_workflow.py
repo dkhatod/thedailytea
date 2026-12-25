@@ -300,10 +300,10 @@ def test_nightly_schemathesis_job_fuzzes_the_curated_operations() -> None:
     assert "schemathesis run ./openapi.json" in section
     assert "--app harness.tests.schemathesis_app:app_wrapper" in section
     for operation in (
-        "post_paper_v1_profiles_post",
-        "list_user_papers_v1_profiles_get",
+        "post_paper_v1_papers_post",
+        "list_user_papers_v1_papers_get",
         "get_providers_v1_connections_providers_get",
-        "list_editions_v1_profiles__profile_id__editions_get",
+        "list_editions_v1_papers__paper_id__editions_get",
     ):
         assert f"--include-operation-id {operation}" in section
     assert "--exclude-checks content_type_conformance" in section
@@ -332,17 +332,17 @@ def test_schemathesis_baseline_records_only_the_accepted_classes() -> None:
     accepted = {(e["operation"], e["check"], e["failure"], e["signature"]) for e in entries}
     assert accepted == {
         # ST202: free-form layout validated server-side rejects
-        # schema-valid bodies (POST /v1/profiles).
-        ("POST /v1/profiles", "positive_data_acceptance", "RejectedPositiveData", "422"),
+        # schema-valid bodies (POST /v1/papers).
+        ("POST /v1/papers", "positive_data_acceptance", "RejectedPositiveData", "422"),
         # ST103: fuzzed profile ids answer 404 until seeded ids exist.
         (
-            "GET /v1/profiles/{profile_id}/editions",
+            "GET /v1/papers/{paper_id}/editions",
             "status_code_conformance",
             "UndefinedStatusCode",
             "404",
         ),
         # ST103: malformed-JSON bodies from coverage mutations answer 400.
-        ("POST /v1/profiles", "status_code_conformance", "UndefinedStatusCode", "400"),
+        ("POST /v1/papers", "status_code_conformance", "UndefinedStatusCode", "400"),
     }
     # The fuzz target itself is committed beside its baseline.
     assert (ROOT / "harness/tests/schemathesis_app.py").is_file()

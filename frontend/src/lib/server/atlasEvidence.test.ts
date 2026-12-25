@@ -17,15 +17,15 @@ const item = (n: number, source: string, title: string, version: string, section
 
 function setup(editionCount = 2) {
 	for (const k of Object.keys(routes)) delete routes[k];
-	routes['/v1/profiles/p1/editions'] = { items: Array.from({ length: editionCount }, (_, i) => ({ id: `e${i + 1}`, number: i + 1, composed_at: `2026-03-0${i + 1}T06:30:00Z` })) };
-	routes['/v1/profiles/p1/desks'] = { desks: [{ desk_id: 'technology', name: 'Technology' }] };
-	routes['/v1/profiles/p1/library'] = {
+	routes['/v1/papers/p1/editions'] = { items: Array.from({ length: editionCount }, (_, i) => ({ id: `e${i + 1}`, number: i + 1, composed_at: `2026-03-0${i + 1}T06:30:00Z` })) };
+	routes['/v1/papers/p1/desks'] = { desks: [{ desk_id: 'technology', name: 'Technology' }] };
+	routes['/v1/papers/p1/library'] = {
 		items: [
 			{ id: 's1', name: 'Wire Tech', alias: null, in_paper: true, desk: 'technology', treatment: 'always_feature', muted: false, kinds: ['rss'], health: 'ok', failing: false, quiet: false },
 			{ id: 's2', name: 'Not followed here', alias: null, in_paper: false, desk: null, treatment: null, muted: false, kinds: [], health: 'ok', failing: false, quiet: false }
 		], next_name: null, next_id: null
 	};
-	routes['/v1/profiles/p1'] = { id: 'p1', name: 'Field Notes' };
+	routes['/v1/papers/p1'] = { id: 'p1', name: 'Field Notes' };
 	routes['/v1/editions/e1'] = { id: 'e1', number: 1, composed_at: '2026-03-01T06:30:00Z', items: [item(0, 'Wire Tech', 'A', 'v1', 'technology', 's1'), item(1, 'Old Gazette', 'B', 'v2', 'world', 's-old')] };
 	routes['/v1/editions/e2'] = { id: 'e2', number: 2, composed_at: '2026-03-02T06:30:00Z', items: [item(0, 'wire tech', 'C', 'v3', 'technology', 's1')] };
 	routes['/v1/notes'] = { items: [{ id: 'n1', title: 'A thought', created_at: '2026-03-03T10:00:00Z' }] };
@@ -116,7 +116,7 @@ describe('reading a paper into evidence', () => {
 
 	it('fails with the status when the paper is not there', async () => {
 		setup();
-		delete routes['/v1/profiles/p1'];
+		delete routes['/v1/papers/p1'];
 		const r = await readEvidence(event);
 		expect(r).toEqual({ ok: false, status: 404 });
 	});

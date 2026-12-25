@@ -24,7 +24,7 @@ from app.plugins.sdk import RenderedPage
 from app.services.ingest import run_ingest
 from app.services.ingest_result import IngestResult
 from app.services.refresh_defer import record_deferrals
-from app.services.refresh_wait import wait_for_sources
+from app.services.refresh_wait import TaskWait, wait_for_sources
 
 logger = logging.getLogger("app.refresh")
 
@@ -45,6 +45,7 @@ async def run_batch(
     on_source: Callable[[uuid.UUID, int, str], None] | None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None,
     fence: tuple[int, str, int] | None,
+    wait: TaskWait | None = None,
 ) -> tuple[list[IngestResult], list[uuid.UUID]]:
     """Fetch `source_ids` concurrently, one transaction each; return results and cut ids."""
     deferred: list[uuid.UUID] = []
@@ -96,7 +97,9 @@ async def run_batch(
     tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
     if not tasks:
         return [], []
-    done = await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)
+    done = await wait_for_sources(
+        tasks, deadline_s=deadline_s, settle_after_s=settle_after_s, wait=wait
+    )
     return done, deferred
 
 
@@ -116,6 +119,7 @@ async def run_with_backfill(
     on_source: Callable[[uuid.UUID, int, str], None] | None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None,
     fence: tuple[int, str, int] | None,
+    wait: TaskWait | None = None,
 ) -> list[IngestResult]:
     """Run the batches for one refresh, with one priority backfill for bounded deferrals."""
     params = {
@@ -131,6 +135,7 @@ async def run_with_backfill(
         "on_source": on_source,
         "on_stage": on_stage,
         "fence": fence,
+        "wait": wait,
     }
     results, deferred = await run_batch(session_factory, source_ids=source_ids, **params)
     backfill = await record_deferrals(
