@@ -289,7 +289,7 @@ def placed_picture(
     jitter = contract.layout.seed_jitter_px
     if jitter > 0:
         delta_w = _seed_delta(section_id, seed, offer.id, 0, jitter)
-        candidate = max(40, min(width + delta_w, max_width, native_w))
+        candidate = max(1, min(width + delta_w, max_width, native_w))
         if candidate != width:
             width = candidate
             height = round(width * native_h / native_w)
@@ -319,12 +319,16 @@ def placed_picture(
     src = url
     rendition = None
     if facts.renditions:
-        chosen = next(
-            (one for one in facts.renditions if one.w_px >= need_w and one.h_px >= need_h),
-            None,
+        holding = [one for one in facts.renditions if one.w_px >= need_w and one.h_px >= need_h]
+        chosen = (
+            min(holding, key=lambda one: (one.w_px * one.h_px, one.w_px, one.h_px, one.url))
+            if holding
+            else max(
+                facts.renditions,
+                key=lambda one: (one.w_px * one.h_px, one.w_px, one.h_px, one.url),
+            )
         )
-        if chosen is None:
-            chosen = max(facts.renditions, key=lambda one: (one.w_px, one.h_px))
+        if not holding:
             reasons.append(
                 reason(
                     "rendition",

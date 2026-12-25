@@ -64,7 +64,7 @@ def test_release_block_keeps_cover_title_tracklist_and_credit_atomic_and_complet
     credit_index = max(i for i, one in enumerate(release) if one.role == "credit")
     assert picture_index < title_index < first_row <= last_row < credit_index
     joined = " ".join(line.text for one in track_rows for line in one.lines)
-    titles = list(preview.input.sources[0].facts.tracks)
+    titles = list(preview.input.sources[0].facts.rows)
     cursor = 0
     for number, title in enumerate(titles, start=1):
         needle = f"{number:02d} {title}".split()[0]

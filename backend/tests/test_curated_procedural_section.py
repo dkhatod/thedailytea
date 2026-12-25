@@ -245,20 +245,36 @@ def test_contradictory_and_unknown_requests_refuse_with_structured_reasons() -> 
         code_for(
             constraints=constraints.model_copy(
                 update={
+                    "optional": (),
                     "require": (
                         SectionRequirement(code="source.featured", source="events_listening"),
-                    )
+                    ),
                 }
             )
         )
         == "require_unsatisfied"
     )
+    protected = constraints.model_copy(
+        update={
+            "optional": ("events_listening",),
+            "require": (SectionRequirement(code="source_present", source="events_listening"),),
+        }
+    )
+    protected_result = compose_section(
+        style,
+        contract,
+        base.model_copy(update={"constraints": protected}),
+        "phone",
+        page_id="record_room",
+    )
+    assert protected_result.refused and protected_result.plan is None
+    assert any(one.code == "optional_protected" for one in protected_result.reasons)
     allowed = constraints.model_copy(
         update={
-            "allowed_kinds": ("release", "image"),
+            "allowed_capabilities": ("tracklist", "image"),
             "forbidden": ("image_rainbows",),
             "optional": (),
-            "require": (SectionRequirement(code="kinds_allowed"),),
+            "require": (SectionRequirement(code="capabilities_allowed"),),
         }
     )
     changed = base.model_copy(update={"constraints": allowed})
@@ -266,14 +282,14 @@ def test_contradictory_and_unknown_requests_refuse_with_structured_reasons() -> 
     assert resolved.status == "ok"
     assert [one.id for one in resolved.ordered] == ["release_blonde"]
     kinds = {one.code for one in resolved.reasons}
-    assert "source_forbidden" in kinds and "kind_not_allowed" in kinds
+    assert "source_forbidden" in kinds and "capability_not_allowed" in kinds
 
 
 def test_invalid_offers_are_excluded_not_silently_printed() -> None:
     _, contract, preview, style = loaded(RECORD)
     sources = list(preview.input.sources)
     release = sources[0].model_copy(
-        update={"facts": sources[0].facts.model_copy(update={"tracklist_complete": False})}
+        update={"facts": sources[0].facts.model_copy(update={"rows_complete": False})}
     )
     events = sources[2].model_copy(
         update={
@@ -296,7 +312,7 @@ def test_invalid_offers_are_excluded_not_silently_printed() -> None:
         update={
             "constraints": preview.input.constraints.model_copy(
                 update={
-                    "allowed_kinds": ("release", "image", "events"),
+                    "allowed_capabilities": ("tracklist", "image", "timeline"),
                     "optional": (),
                     "require": (),
                     "palette_from": None,
@@ -308,7 +324,7 @@ def test_invalid_offers_are_excluded_not_silently_printed() -> None:
     result = compose_section(style, contract, changed, "a4", page_id="record_room")
     assert result.refused and result.plan is None
     codes = {one.code for one in result.reasons}
-    assert "tracklist_not_complete" in codes
+    assert "rows_not_complete" in codes
     assert "event_invalid" in codes
     assert "caption_missing" in codes
     assert "empty_section" in codes
@@ -318,7 +334,7 @@ def test_invalid_offers_are_excluded_not_silently_printed() -> None:
     changed_zone = preview.input.model_copy(
         update={
             "sources": (bad_zone,),
-            "constraints": SectionConstraints(allowed_kinds=("events",)),
+            "constraints": SectionConstraints(allowed_capabilities=("timeline",)),
         }
     )
     zone_result = resolve_section(contract, changed_zone)
@@ -331,7 +347,9 @@ def test_hard_obligations_reject_split_impossible_or_unresolved_relations() -> N
     impossible = contract.model_copy(
         update={
             "obligations": (
-                SectionObligation(code="before", a="release:credit", b="release:tracklist"),
+                SectionObligation(
+                    code="before", a="ordered_rows:credit", b="ordered_rows:tracklist"
+                ),
             )
         }
     )
@@ -344,7 +362,10 @@ def test_hard_obligations_reject_split_impossible_or_unresolved_relations() -> N
         update={
             "obligations": (
                 SectionObligation(
-                    code="together", a="release:credit", b="release:missing", max_gap_px=5
+                    code="together",
+                    a="ordered_rows:credit",
+                    b="ordered_rows:missing",
+                    max_gap_px=5,
                 ),
             )
         }
@@ -356,7 +377,10 @@ def test_hard_obligations_reject_split_impossible_or_unresolved_relations() -> N
         update={
             "obligations": (
                 SectionObligation(
-                    code="protected", a="article:body", b="image:picture", min_gap_px=0
+                    code="protected",
+                    a="prose:body",
+                    b="picture:picture",
+                    min_gap_px=0,
                 ),
             )
         }
@@ -366,7 +390,7 @@ def test_hard_obligations_reject_split_impossible_or_unresolved_relations() -> N
     primitive = Primitive(type="rule", role="rule", x_px=0, y_px=0, w_px=10, h_px=1)
     block = BuiltBlock(
         source_id="x",
-        kind="release",
+        kind="ordered_rows",
         primitives=[primitive],
         boxes={"title": (0, 0, 10, 10)},
         height=10,
@@ -482,8 +506,8 @@ def test_rendition_identity_cutout_authorization_and_no_upscale() -> None:
     source = preview.input.sources[0]
     facts = picture_of(source).facts
     renditions = (
-        PictureRendition(url="https://img.test/640.jpg", w_px=640, h_px=640),
         PictureRendition(url="https://img.test/1280.jpg", w_px=1280, h_px=1280),
+        PictureRendition(url="https://img.test/640.jpg", w_px=640, h_px=640),
     )
     cutout = PictureCutout(
         url="/cutouts/abc.webp", model="matte-x", kind="object", px_w=500, px_h=500, holds_px=500
@@ -606,7 +630,7 @@ def test_events_timeline_is_computed_from_explicit_instants_once() -> None:
     zero_input = preview.input.model_copy(
         update={
             "constraints": SectionConstraints(
-                allowed_kinds=("events",),
+                allowed_capabilities=("timeline",),
                 optional=(),
                 require=(),
                 palette_from=None,

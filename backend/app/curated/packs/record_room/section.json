@@ -16,10 +16,10 @@
     ]
   },
   "reading_order": [
-    "release",
+    "tracklist",
     "image",
-    "article",
-    "events"
+    "body",
+    "timeline"
   ],
   "layout": {
     "gap_px": 6,
@@ -62,25 +62,44 @@
   "allow_cutout": false,
   "obligations": [
     {
-      "code": "atomic"
+      "code": "atomic",
+      "a": "",
+      "b": ""
     },
     {
       "code": "together",
-      "a": "release:tracklist",
-      "b": "release:credit",
+      "a": "ordered_rows:tracklist",
+      "b": "ordered_rows:credit",
       "max_gap_px": 24
     },
     {
       "code": "subordinate",
-      "a": "image:caption",
-      "b": "image:credit",
+      "a": "picture:caption",
+      "b": "picture:credit",
       "max_gap_px": 10
     },
     {
       "code": "protected",
-      "a": "article:body",
-      "b": "image:picture",
+      "a": "prose:body",
+      "b": "picture:picture",
       "min_gap_px": 0
     }
-  ]
+  ],
+  "capability_blocks": {
+    "tracklist": "ordered_rows",
+    "rows": "ordered_rows",
+    "ordered_rows": "ordered_rows",
+    "body": "prose",
+    "prose": "prose",
+    "image": "picture",
+    "picture": "picture",
+    "timeline": "start_times",
+    "start_times": "start_times"
+  },
+  "capability_scores": {
+    "tracklist": 105,
+    "body": 94,
+    "image": 83,
+    "timeline": 70
+  }
 }

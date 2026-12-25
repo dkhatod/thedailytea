@@ -10,10 +10,10 @@ from app.curated.contracts.procedural_section import SectionObligation, reason
 from .section_result import BuiltBlock
 
 REQUIRED_PARTS = {
-    "release": ("picture", "title", "tracklist", "credit"),
-    "article": ("title", "body"),
-    "image": ("picture", "caption", "credit"),
-    "events": ("timeline",),
+    "ordered_rows": ("title", "tracklist"),
+    "prose": ("title", "body"),
+    "picture": ("picture", "caption", "credit"),
+    "start_times": ("timeline",),
 }
 
 
@@ -83,7 +83,7 @@ def check_obligations(
                     "layout",
                     "block_incomplete",
                     source=block.source_id,
-                    kind=block.kind,
+                    form=block.kind,
                     missing=missing[0],
                 )
             )
@@ -110,9 +110,9 @@ def check_obligations(
                     )
                 )
                 break
-    by_kind: dict[str, list[BuiltBlock]] = {}
+    by_form: dict[str, list[BuiltBlock]] = {}
     for block in blocks:
-        by_kind.setdefault(block.kind, []).append(block)
+        by_form.setdefault(block.kind, []).append(block)
     for obligation in obligations:
         code = obligation.code
         if code == "atomic":

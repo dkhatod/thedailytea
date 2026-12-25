@@ -158,7 +158,7 @@ def events_block(
                     y = box[1] + box[3]
                 return BuiltBlock(
                     source_id=offer.id,
-                    kind=offer.kind,
+                    kind="start_times",
                     primitives=primitives,
                     boxes=boxes,
                     height=max(0, y - start),
@@ -317,10 +317,9 @@ def events_block(
             end_y = time_cursor + max(1, len(time_lanes)) * time_line_px
             timeline_box = (x, y - layout.gap_px, width, max(0, end_y - (y - layout.gap_px)))
             boxes["timeline"] = timeline_box
-            boxes["events"] = timeline_box
             return BuiltBlock(
                 source_id=offer.id,
-                kind=offer.kind,
+                kind="start_times",
                 primitives=primitives,
                 boxes=boxes,
                 height=max(0, end_y - start),
@@ -356,7 +355,7 @@ def events_block(
         y = box[1] + box[3]
     return BuiltBlock(
         source_id=offer.id,
-        kind=offer.kind,
+        kind="start_times",
         primitives=primitives,
         boxes=boxes,
         height=max(0, y - start),

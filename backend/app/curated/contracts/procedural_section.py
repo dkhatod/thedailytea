@@ -2,14 +2,16 @@
 
 A section is composed through the composition pack front door: the pack ships a
 `section.json` row (this contract), style rows it adds, and a preview fixture
-(`SectionPreview`) naming offers and the section request. The composer resolves the
-request into source-kind-pure blocks, measures them in the existing style's frames,
-and emits a standard `PagePlan`. No second engine, parser or template runtime.
+(`SectionPreview`) naming offers and the section request. Source/material kinds are
+open strings supplied by plugins; routing and block selection use declared capabilities
+mapped by the pack contract to the engine's block procedures. The composer resolves the
+request into source-kind-pure atomic blocks, measures them in the existing style's
+frames, and emits a standard `PagePlan`.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal, cast, get_args
+from typing import Any, Literal, cast
 
 from pydantic import Field, model_validator
 
@@ -18,11 +20,11 @@ from .common import SCHEMA_VERSION, CuratedModel, Reason
 
 SECTION_FILE = "section.json"
 
-SectionKind = Literal["release", "article", "image", "events"]
+MaterialKind = str
 SectionMode = Literal["derived", "arranged"]
 FormName = Literal["plate_hero", "band_hero", "essay_lead"]
+BlockForm = Literal["ordered_rows", "prose", "picture", "start_times"]
 ObligationCode = Literal["atomic", "before", "together", "subordinate", "protected"]
-
 
 KINDS = {
     "section": "editor",
@@ -48,18 +50,16 @@ class SectionEvent(CuratedModel):
 
 
 class SectionFacts(CuratedModel):
-    """The typed material an offer states; a missing required fact excludes the source."""
+    """Generic material facts; a block procedure validates the facts it needs."""
 
     title: str | None = None
-    artist: str | None = None
-    date: str | None = None
-    label: str | None = None
+    meta: tuple[str, ...] = ()
     deck: str | None = None
     byline: str | None = None
     reading_minutes: int | None = Field(default=None, ge=1)
     body: tuple[str, ...] = ()
-    tracks: tuple[str, ...] = ()
-    tracklist_complete: bool = False
+    rows: tuple[str, ...] = ()
+    rows_complete: bool = False
     credits: tuple[str, ...] = ()
     caption: str | None = None
     credit: str | None = None
@@ -69,12 +69,12 @@ class SectionFacts(CuratedModel):
 
 
 class SectionOffer(CuratedModel):
-    """One source the paper may place in the section, with its offered picture and credit."""
+    """One material offer from any source plugin; kind is open, routing uses capabilities."""
 
     id: str = Field(min_length=1, pattern=r"^[a-z0-9][a-z0-9_-]*$")
-    kind: SectionKind
+    kind: MaterialKind = Field(min_length=1, pattern=r"^[a-z][a-z0-9_.-]*$")
+    capabilities: tuple[str, ...] = Field(min_length=1)
     priority: int = 99
-    capabilities: tuple[str, ...] = ()
     facts: SectionFacts
     picture: Picture | None = None
     credit: str | None = None
@@ -89,8 +89,8 @@ class SectionIntent(CuratedModel):
 class SectionObligation(CuratedModel):
     """One hard relationship the emitted primitives must hold.
 
-    `a` and `b` name a source id or a `kind:part` reference (for example
-    `release:tracklist`), resolved against every source of that kind.
+    `a` and `b` name a source id or a `<block_form>:<part>` reference (for example
+    `ordered_rows:tracklist`), resolved against every source rendered by that block form.
     """
 
     code: ObligationCode
@@ -108,9 +108,10 @@ class SectionRequirement(CuratedModel):
 
 
 class SectionConstraints(CuratedModel):
-    """The editorial request: eligibility, assignments, feature, optional drops and palette."""
+    """The editorial request: capability eligibility, assignments, feature, optional and palette."""
 
-    allowed_kinds: tuple[SectionKind, ...] | None = None
+    allowed_capabilities: tuple[str, ...] | None = None
+    required_capabilities: tuple[str, ...] = ()
     forbidden: tuple[str, ...] = ()
     assignments: tuple[str, ...] = ()
     featured_source: str | None = None
@@ -168,12 +169,14 @@ class PaletteTargets(CuratedModel):
 
 
 class SectionContract(CuratedModel):
-    """The data a section pack ships: forms, ordering, obligations and designer values."""
+    """The data a section pack ships: capability blocks, forms, ordering and obligations."""
 
     schema_version: str = SCHEMA_VERSION
     forms: tuple[FormName, ...] = ("plate_hero", "band_hero", "essay_lead")
     emphasis_forms: dict[str, tuple[FormName, ...]] = Field(default_factory=dict)
-    reading_order: tuple[SectionKind, ...] = ("release", "article", "image", "events")
+    capability_blocks: dict[str, BlockForm] = Field(min_length=1)
+    capability_scores: dict[str, int] = Field(default_factory=dict)
+    reading_order: tuple[str, ...] = ()
     layout: SectionLayout = Field(default_factory=SectionLayout)
     palette_targets: PaletteTargets = Field(default_factory=PaletteTargets)
     type_roles: SectionTypeRoles = Field(default_factory=SectionTypeRoles)
@@ -181,11 +184,9 @@ class SectionContract(CuratedModel):
     obligations: tuple[SectionObligation, ...] = ()
 
     @model_validator(mode="after")
-    def _forms_and_orders_are_not_empty(self) -> SectionContract:
+    def _forms_are_not_empty(self) -> SectionContract:
         if not self.forms:
             raise ValueError("a section contract states at least one form")
-        if set(self.reading_order) != set(get_args(SectionKind)):
-            raise ValueError("reading_order names every source kind once")
         return self
 
     def forms_for(self, emphasis: str) -> tuple[FormName, ...]:
@@ -217,7 +218,9 @@ class SectionPreview(CuratedModel):
 
 __all__ = [
     "SECTION_FILE",
+    "BlockForm",
     "FormName",
+    "MaterialKind",
     "ObligationCode",
     "PaletteTargets",
     "SectionConstraints",
@@ -226,7 +229,6 @@ __all__ = [
     "SectionFacts",
     "SectionInput",
     "SectionIntent",
-    "SectionKind",
     "SectionLayout",
     "SectionMode",
     "SectionObligation",

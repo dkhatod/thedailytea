@@ -13,10 +13,13 @@
     "mode": "derived",
     "seed": 20261224,
     "constraints": {
-      "allowed_kinds": [
-        "release",
+      "allowed_capabilities": [
+        "tracklist",
         "image",
-        "events"
+        "timeline"
+      ],
+      "required_capabilities": [
+        "tracklist"
       ],
       "forbidden": [],
       "assignments": [],
@@ -33,7 +36,7 @@
           "source": "release_blonde"
         },
         {
-          "code": "kinds_allowed",
+          "code": "capabilities_allowed",
           "source": null
         },
         {
@@ -48,23 +51,25 @@
       {
         "id": "release_blonde",
         "kind": "release",
-        "priority": 1,
         "capabilities": [
           "display",
           "cover_image",
           "tracklist",
           "metadata"
         ],
+        "priority": 1,
         "facts": {
           "title": "Blonde",
-          "artist": "Frank Ocean",
-          "date": "20 August 2016",
-          "label": "Boys Don't Cry",
+          "meta": [
+            "Frank Ocean",
+            "20 August 2016",
+            "Boys Don't Cry"
+          ],
           "deck": "A white-framed portrait and its measured palette \u2014 17 tracks, 60:08.",
           "byline": null,
           "reading_minutes": null,
           "body": [],
-          "tracks": [
+          "rows": [
             "Nikes",
             "Ivy",
             "Pink + White",
@@ -83,7 +88,7 @@
             "Godspeed",
             "Futura Free"
           ],
-          "tracklist_complete": true,
+          "rows_complete": true,
           "credits": [
             "Boys Don't Cry"
           ],
@@ -223,23 +228,22 @@
       {
         "id": "image_rainbows",
         "kind": "image",
-        "priority": 2,
         "capabilities": [
+          "display",
           "image",
           "caption",
           "palette"
         ],
+        "priority": 2,
         "facts": {
           "title": null,
-          "artist": null,
-          "date": null,
-          "label": null,
+          "meta": [],
           "deck": null,
           "byline": null,
           "reading_minutes": null,
           "body": [],
-          "tracks": [],
-          "tracklist_complete": false,
+          "rows": [],
+          "rows_complete": false,
           "credits": [],
           "caption": "In Rainbows (Disk 2) \u2014 companion artwork",
           "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
@@ -377,22 +381,23 @@
       {
         "id": "events_listening",
         "kind": "events",
-        "priority": 3,
         "capabilities": [
+          "display",
           "timeline",
           "rows"
         ],
+        "priority": 3,
         "facts": {
           "title": "Listening Room \u2014 Thursday programme",
-          "artist": null,
-          "date": "2026-12-24",
-          "label": null,
+          "meta": [
+            "2026-12-24"
+          ],
           "deck": null,
           "byline": null,
           "reading_minutes": null,
           "body": [],
-          "tracks": [],
-          "tracklist_complete": false,
+          "rows": [],
+          "rows_complete": false,
           "credits": [],
           "caption": null,
           "credit": null,

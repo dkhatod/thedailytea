@@ -1,9 +1,9 @@
-"""Source-kind-pure blocks for a procedural section: release, article and image.
+"""Atomic blocks for a procedural section, selected by declared capabilities.
 
-Each block is one source's complete material: a release keeps its cover, metadata,
-ordered tracklist and credits contiguous; an article keeps title, deck, byline and
-whole paragraphs; an image keeps its plate, caption and credit. Blocks measure with the
-style's own type roles and never shrink body type or split a paragraph.
+Each block is one source's complete material: ordered rows keep their cover, metadata,
+ordered rows and credits contiguous; prose keeps title, deck, byline and whole paragraphs;
+a picture keeps its plate, caption and credit. Blocks measure with the style's own type
+roles and never shrink body type or split a paragraph.
 """
 
 from __future__ import annotations
@@ -40,20 +40,20 @@ def _sizes(
     contract: SectionContract,
     *,
     form: str,
-    kind: str,
+    block_form: str,
     is_featured: bool,
     is_hero: bool,
     width: int,
     content_height: int,
 ) -> tuple[int, int]:
     layout = contract.layout
-    if kind == "image" and (is_hero or is_featured):
+    if block_form == "picture" and (is_hero or is_featured):
         if form == "plate_hero":
             return int(width * layout.picture_width_share), int(
                 content_height * layout.picture_height_share
             )
         return int(width * layout.band_width_share), int(content_height * layout.band_height_share)
-    if kind == "release" and (is_hero or is_featured) and form != "essay_lead":
+    if block_form == "ordered_rows" and (is_hero or is_featured) and form != "essay_lead":
         if form == "band_hero":
             return int(width * layout.band_width_share), int(
                 content_height * layout.band_height_share
@@ -64,7 +64,7 @@ def _sizes(
     return int(width * layout.cover_width_share), int(content_height * layout.cover_height_share)
 
 
-def _release(
+def _ordered_rows(
     style: Style,
     frame: Frame,
     contract: SectionContract,
@@ -92,26 +92,30 @@ def _release(
     max_w, max_h = _sizes(
         contract,
         form=form,
-        kind=offer.kind,
+        block_form="ordered_rows",
         is_featured=is_featured,
         is_hero=is_hero,
         width=width,
         content_height=content_height,
     )
-    picture = placed_picture(
-        style,
-        contract,
-        offer,
-        x=x,
-        y=y,
-        max_width=max_w,
-        max_height=max_h,
-        min_x=frame.margin_left_px,
-        max_right=frame.margin_left_px + width,
-        section_id=input_.id,
-        seed=input_.seed,
-        group_id=group_id,
-        reasons=reasons,
+    picture = (
+        placed_picture(
+            style,
+            contract,
+            offer,
+            x=x,
+            y=y,
+            max_width=max_w,
+            max_height=max_h,
+            min_x=frame.margin_left_px,
+            max_right=frame.margin_left_px + width,
+            section_id=input_.id,
+            seed=input_.seed,
+            group_id=group_id,
+            reasons=reasons,
+        )
+        if offer.picture is not None
+        else None
     )
     if picture is not None:
         primitive, box = picture
@@ -138,7 +142,7 @@ def _release(
         findings=findings,
     )
     sep = style.labels.get("section.meta_sep", " / ")
-    meta = sep.join(part for part in (facts.artist, facts.date, facts.label) if part)
+    meta = sep.join(part for part in facts.meta if part)
     if meta:
         y += layout.gap_px if boxes else 0
         y += _add(
@@ -177,7 +181,7 @@ def _release(
             group_id=group_id,
             findings=findings,
         )
-    if facts.tracks:
+    if facts.rows:
         y += layout.gap_px
         label = word(style, "section.tracks")
         if label:
@@ -199,7 +203,7 @@ def _release(
                 findings=findings,
             )
             y += layout.credit_gap_px
-        rows = [f"{number:02d} {track}" for number, track in enumerate(facts.tracks, start=1)]
+        rows = [f"{number:02d} {row}" for number, row in enumerate(facts.rows, start=1)]
         placed = rows_columns_primitive(
             style,
             frame,
@@ -250,7 +254,7 @@ def _release(
         )
     return BuiltBlock(
         source_id=offer.id,
-        kind=offer.kind,
+        kind="ordered_rows",
         primitives=primitives,
         boxes=boxes,
         height=max(0, y - start),
@@ -359,7 +363,7 @@ def _body(
     return primitives, max(0, deepest - y), sum(counts)
 
 
-def _article(
+def _prose(
     style: Style,
     frame: Frame,
     contract: SectionContract,
@@ -475,7 +479,7 @@ def _article(
         words_kept = 0
     return BuiltBlock(
         source_id=offer.id,
-        kind=offer.kind,
+        kind="prose",
         primitives=primitives,
         boxes=boxes,
         height=max(0, y - start),
@@ -486,7 +490,7 @@ def _article(
     )
 
 
-def _image(
+def _picture_block(
     style: Style,
     frame: Frame,
     contract: SectionContract,
@@ -514,7 +518,7 @@ def _image(
     max_w, max_h = _sizes(
         contract,
         form=form,
-        kind=offer.kind,
+        block_form="picture",
         is_featured=is_featured,
         is_hero=is_hero,
         width=width,
@@ -582,7 +586,7 @@ def _image(
         )
     return BuiltBlock(
         source_id=offer.id,
-        kind=offer.kind,
+        kind="picture",
         primitives=primitives,
         boxes=boxes,
         height=max(0, y - start),
@@ -597,6 +601,7 @@ def build_block(
     offer: SectionOffer,
     *,
     form: str,
+    block_form: str,
     is_featured: bool,
     is_hero: bool,
     x: int,
@@ -609,8 +614,8 @@ def build_block(
     paragraph_limit: int | None = None,
 ) -> BuiltBlock:
     group_id = f"block:{offer.id}"
-    if offer.kind == "release":
-        return _release(
+    if block_form == "ordered_rows":
+        return _ordered_rows(
             style,
             frame,
             contract,
@@ -628,8 +633,8 @@ def build_block(
             reasons=reasons,
             findings=findings,
         )
-    if offer.kind == "article":
-        return _article(
+    if block_form == "prose":
+        return _prose(
             style,
             frame,
             contract,
@@ -643,8 +648,8 @@ def build_block(
             findings=findings,
             paragraph_limit=paragraph_limit,
         )
-    if offer.kind == "image":
-        return _image(
+    if block_form == "picture":
+        return _picture_block(
             style,
             frame,
             contract,

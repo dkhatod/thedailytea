@@ -13,11 +13,14 @@
     "mode": "arranged",
     "seed": 20261225,
     "constraints": {
-      "allowed_kinds": [
-        "release",
-        "article",
+      "allowed_capabilities": [
+        "body",
         "image",
-        "events"
+        "timeline",
+        "tracklist"
+      ],
+      "required_capabilities": [
+        "body"
       ],
       "forbidden": [],
       "assignments": [
@@ -38,15 +41,15 @@
           "source": "article_nightout"
         },
         {
-          "code": "kinds_allowed",
+          "code": "capabilities_allowed",
           "source": null
         },
         {
-          "code": "timeline_sole_presentation",
+          "code": "start_times_sole_presentation",
           "source": "events_nightout"
         },
         {
-          "code": "release_as_card",
+          "code": "ordered_rows_as_card",
           "source": "release_blonde"
         },
         {
@@ -61,17 +64,15 @@
       {
         "id": "article_nightout",
         "kind": "article",
-        "priority": 1,
         "capabilities": [
           "display",
           "body",
           "deck"
         ],
+        "priority": 1,
         "facts": {
           "title": "After hours: three rooms, one city, one record",
-          "artist": null,
-          "date": null,
-          "label": null,
+          "meta": [],
           "deck": "What starts when: one evening, one record.",
           "byline": "Night desk fixture",
           "reading_minutes": 3,
@@ -81,8 +82,8 @@
             "This is the smallest useful diagram for the material: a start-time strip from explicit instants in one named zone. It does not invent durations, travel times or causal links.",
             "The rest of the section does the reading: a photographic plate, an essay in two columns, and one record kept as a compact card with its full track order intact."
           ],
-          "tracks": [],
-          "tracklist_complete": false,
+          "rows": [],
+          "rows_complete": false,
           "credits": [],
           "caption": null,
           "credit": null,
@@ -96,23 +97,22 @@
       {
         "id": "image_graduation",
         "kind": "image",
-        "priority": 2,
         "capabilities": [
+          "display",
           "image",
           "caption",
           "palette"
         ],
+        "priority": 2,
         "facts": {
           "title": null,
-          "artist": null,
-          "date": null,
-          "label": null,
+          "meta": [],
           "deck": null,
           "byline": null,
           "reading_minutes": null,
           "body": [],
-          "tracks": [],
-          "tracklist_complete": false,
+          "rows": [],
+          "rows_complete": false,
           "credits": [],
           "caption": "Graduation artwork \u2014 Kanye West (2007)",
           "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)",
@@ -250,22 +250,23 @@
       {
         "id": "events_nightout",
         "kind": "events",
-        "priority": 3,
         "capabilities": [
+          "display",
           "timeline",
           "rows"
         ],
+        "priority": 3,
         "facts": {
           "title": "Night Out \u2014 Thursday programme",
-          "artist": null,
-          "date": "2026-12-24",
-          "label": null,
+          "meta": [
+            "2026-12-24"
+          ],
           "deck": null,
           "byline": null,
           "reading_minutes": null,
           "body": [],
-          "tracks": [],
-          "tracklist_complete": false,
+          "rows": [],
+          "rows_complete": false,
           "credits": [],
           "caption": null,
           "credit": null,
@@ -310,23 +311,25 @@
       {
         "id": "release_blonde",
         "kind": "release",
-        "priority": 1,
         "capabilities": [
           "display",
           "cover_image",
           "tracklist",
           "metadata"
         ],
+        "priority": 1,
         "facts": {
           "title": "Blonde",
-          "artist": "Frank Ocean",
-          "date": "20 August 2016",
-          "label": "Boys Don't Cry",
+          "meta": [
+            "Frank Ocean",
+            "20 August 2016",
+            "Boys Don't Cry"
+          ],
           "deck": "A white-framed portrait and its measured palette \u2014 17 tracks, 60:08.",
           "byline": null,
           "reading_minutes": null,
           "body": [],
-          "tracks": [
+          "rows": [
             "Nikes",
             "Ivy",
             "Pink + White",
@@ -345,7 +348,7 @@
             "Godspeed",
             "Futura Free"
           ],
-          "tracklist_complete": true,
+          "rows_complete": true,
           "credits": [
             "Boys Don't Cry"
           ],

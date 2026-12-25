@@ -1,7 +1,7 @@
 """The procedural section path: negotiate a measured fit and build a PagePlan.
 
-One section is a sequence of source-kind-pure blocks in reading order. Derived mode
-arranges eligible offers by the contract's kind order and priority; arranged mode
+One section is a sequence of atomic blocks in reading order. Derived mode arranges
+eligible offers by the contract's capability order and priority; arranged mode
 follows explicit assignments. Every form is measured with the style's own type and
 frame; when a form overflows, optional blocks drop in reverse declared order and whole
 article paragraphs may be trimmed at their boundary with a structured reason. Every
@@ -118,6 +118,7 @@ def _build_attempt(
             input_,
             offer,
             form=form,
+            block_form=resolution.forms[offer.id],
             is_featured=resolution.featured is not None and offer.id == resolution.featured.id,
             is_hero=resolution.hero is not None and offer.id == resolution.hero.id,
             x=left,
@@ -131,7 +132,7 @@ def _build_attempt(
         )
         if not built.primitives:
             reasons.append(
-                reason("layout", "block_empty", source=offer.id, kind=offer.kind, form=form)
+                reason("layout", "block_empty", source=offer.id, form=resolution.forms[offer.id])
             )
             return None, [*reasons, *findings]
         blocks.append(built)
@@ -262,7 +263,7 @@ def _plan_from_attempt(
             (
                 block.source_id
                 for block in attempt.blocks
-                if block.kind == "article" and block.used_paragraphs < block.total_paragraphs
+                if block.kind == "prose" and block.used_paragraphs < block.total_paragraphs
             ),
             "-",
         )
@@ -409,7 +410,8 @@ def compose_section(
     article_sources = [
         offer
         for offer in resolution.ordered
-        if offer.kind == "article" and len([p for p in offer.facts.body if p.strip()]) > 1
+        if resolution.forms[offer.id] == "prose"
+        and len([p for p in offer.facts.body if p.strip()]) > 1
     ]
     if article_sources:
         for form in form_list:
@@ -418,7 +420,7 @@ def compose_section(
                     (
                         len([p for p in offer.facts.body if p.strip()])
                         for offer in active
-                        if offer.kind == "article"
+                        if resolution.forms.get(offer.id) == "prose"
                     ),
                     default=0,
                 )

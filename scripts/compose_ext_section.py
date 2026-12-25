@@ -48,6 +48,26 @@ def section_findings(
                 f"Set both to {SCHEMA_VERSION!r}.",
             )
         )
+    unknown_scores = sorted(set(contract.capability_scores) - set(contract.capability_blocks))
+    if unknown_scores:
+        out.append(
+            (
+                "section_contract_invalid",
+                shown,
+                f"capability_scores names unmapped capabilities: {', '.join(unknown_scores)}",
+                "Map each capability in capability_blocks or remove it from capability_scores.",
+            )
+        )
+    unknown_order = sorted(set(contract.reading_order) - set(contract.capability_blocks))
+    if unknown_order:
+        out.append(
+            (
+                "section_contract_invalid",
+                shown,
+                f"reading_order names unmapped capabilities: {', '.join(unknown_order)}",
+                "Map each capability in capability_blocks or remove it from reading_order.",
+            )
+        )
     if style is not None:
         known_frames = {frame.frame_id for frame in style.frames}
         unknown = [one for one in preview.frames if one not in known_frames]
@@ -87,22 +107,25 @@ def section_findings(
         )
     source_problems = {
         "facts_missing",
-        "tracklist_not_complete",
+        "rows_not_complete",
         "image_missing",
         "image_unavailable",
         "credit_missing",
         "caption_missing",
         "zone_invalid",
         "event_invalid",
+        "capability_unsupported",
+        "capability_not_allowed",
     }
     for one in resolved.reasons:
-        if one.kind == "facts" and one.code in source_problems:
+        if one.code in source_problems:
             out.append(
                 (
                     "section_preview_invalid",
                     shown,
                     f"preview source {one.params.get('source', '?')} is invalid ({one.code})",
-                    "Fix the source offer's required facts, credit, zone or aware instants.",
+                    "Fix the source facts, credit, zone, aware instants or declare/map its "
+                    "capability in section.json capability_blocks.",
                 )
             )
     return out

@@ -37,6 +37,8 @@ class Resolution:
     optional: tuple[str, ...] = ()
     excluded: tuple[str, ...] = ()
     obligations: tuple[SectionObligation, ...] = ()
+    forms: dict[str, str] = field(default_factory=dict)
+    capabilities: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
