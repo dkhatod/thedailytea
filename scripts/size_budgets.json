@@ -1750,7 +1750,7 @@
   "plugins/all_events/all_events/__init__.py": 443,
   "plugins/anilist/anilist/__init__.py": 825,
   "plugins/concerts/concerts/__init__.py": 168,
-  "plugins/concerts/concerts/calendar.py": 322,
+  "plugins/concerts/concerts/calendar.py": 318,
   "plugins/concerts/concerts/common.py": 70,
   "plugins/concerts/concerts/ticketmaster.py": 431,
   "plugins/google_news/google_news/__init__.py": 272,

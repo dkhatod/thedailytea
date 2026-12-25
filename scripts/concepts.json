@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1319,
-  "inline": 1732,
-  "total": 3051
+  "shared": 1321,
+  "inline": 1740,
+  "total": 3061
  },
  "concepts": [
   {
@@ -8938,6 +8938,16 @@
    "lines": 5
   },
   {
+   "name": "TypedFailure",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "TypedFailure",
+   "area": "backend/plugins",
+   "purpose": "A typed error a fetch returns when it cannot produce items.",
+   "consumers": 37,
+   "lines": 13
+  },
+  {
    "name": "LoadedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -8948,23 +8958,13 @@
    "lines": 7
   },
   {
-   "name": "TypedFailure",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "TypedFailure",
-   "area": "backend/plugins",
-   "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 33,
-   "lines": 13
-  },
-  {
    "name": "PluginHost",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 74
   },
   {
@@ -8974,7 +8974,7 @@
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 16,
+   "consumers": 18,
    "lines": 15
   },
   {
@@ -8988,6 +8988,16 @@
    "lines": 10
   },
   {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 12,
+   "lines": 22
+  },
+  {
    "name": "PluginManifest",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -8996,16 +9006,6 @@
    "purpose": "A parsed `plugin.toml` (§1).",
    "consumers": 10,
    "lines": 15
-  },
-  {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 10,
-   "lines": 22
   },
   {
    "name": "parse_feed",
@@ -11836,6 +11836,26 @@
    "purpose": "Point the harness at `root` and load its config.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "Location",
+   "kind": "class",
+   "path": "plugins/concerts/concerts/common.py",
+   "symbol": "Location",
+   "area": "plugins/concerts",
+   "purpose": "One reader-chosen place to search, without coordinates.",
+   "consumers": 2,
+   "lines": 18
+  },
+  {
+   "name": "text_field",
+   "kind": "function",
+   "path": "plugins/concerts/concerts/common.py",
+   "symbol": "text_field",
+   "area": "plugins/concerts",
+   "purpose": "A stated non-empty string, whitespace-collapsed, or None.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "Found",
