@@ -24,7 +24,7 @@ def _git(root: Path, *args: str, input: str | None = None) -> str:
         (
             "git",
             "-c",
-            "user.email=55032683+dkhatod@users.noreply.github.com",
+            "user.email=fixture@example.invalid",
             "-c",
             "user.name=Dhruv Khatod",
             *args,
