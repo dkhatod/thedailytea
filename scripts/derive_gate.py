@@ -24,7 +24,7 @@ MODE_ENV = "DERIVED_GATE_MODE"
 BASE_ENV = "DERIVED_GATE_BASE"
 SOURCE_ONLY_ENV = "DERIVED_SOURCE_ONLY"
 
-#: What a source run defers rather than certifies: integration/land/wave run the exact check.
+# why: source mode defers exact certificates instead of claiming certificate truth · derive_gate
 CERTIFICATE_DEFERRAL = (
     "wall certificates deferred to integration/wave — DEFERRED/UNKNOWN: integration/land/wave "
     "must run `make walls-refresh` and `make tip-audit ARGS=--require-tip` after refresh"
