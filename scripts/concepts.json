@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1319,
-  "inline": 1731,
-  "total": 3050
+  "shared": 1321,
+  "inline": 1733,
+  "total": 3054
  },
  "concepts": [
   {
@@ -11475,7 +11475,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 3,
-   "lines": 1232
+   "lines": 1247
   },
   {
    "name": "PlacedSheet",
@@ -11726,6 +11726,26 @@
    "purpose": "A real element, not ::backdrop.",
    "consumers": 2,
    "lines": 28
+  },
+  {
+   "name": "SourceAuthAffordance",
+   "kind": "component",
+   "path": "frontend/src/lib/settingsV5/SourceAuthAffordance.svelte",
+   "symbol": "SourceAuthAffordance",
+   "area": "frontend/settingsV5",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 454
+  },
+  {
+   "name": "QuickAddSource",
+   "kind": "component",
+   "path": "frontend/src/lib/settingsV5/QuickAddSource.svelte",
+   "symbol": "QuickAddSource",
+   "area": "frontend/settingsV5",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 481
   },
   {
    "name": "CaptureCard",
