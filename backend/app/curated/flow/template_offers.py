@@ -22,7 +22,7 @@ from app.curated.typeset import Cut
 
 from . import page_templates as templates
 from .compose_page import PageFiller
-from .desk_format import DeskPlan
+from .desk_format import DeskPlan, format_spec
 from .section_types import Built
 
 # why: a band over nine tenths of the body cannot share its page with its cast · ADR-0088
@@ -31,7 +31,10 @@ OPENING_SHARE = 0.9
 
 def filler_for(state: Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
     """One department's page compositor, before its template is chosen."""
+    from .deskflow import TEMPLATE_ORDER
+
     frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
+    bound = desk.format not in TEMPLATE_ORDER
     return PageFiller(
         style=state.style,
         cuts=state.cuts,
@@ -47,6 +50,12 @@ def filler_for(state: Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
         band_gap_px=state.style.tokens.spacing_px[1],
         type_scale=state.type_scale,
         drawn=state.drawn,
+        format=format_spec(state.style, desk) if bound else None,
+        body_px=(
+            frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+            if frame is not None
+            else None
+        ),
     )
 
 

@@ -86,6 +86,28 @@ The generated examples live at `backend/tests/fixtures/compose_packs/recipe_desk
 `scripts/compose_ext_recipe/desk` and `scripts/compose_ext_recipe/style`; editing either side
 alone reds `example_drift`.
 
+### Format blocks and template slots
+
+A format row in `desks.json` names its blocks: `row_block` for rows and text bands,
+`module_block` and `module_block_narrow` for the opening module band, and `group_block` for a
+group head. The style loader refuses a format that names a block absent from `blocks.json`, and
+refuses a block text node whose `style` is not a stated type role; the message names the key,
+allowed values and fix, and `check` and `preview` share that `style_invalid` refusal.
+
+House formats in `flow/deskflow.py::TEMPLATE_ORDER` (briefing, digest, feature, agenda,
+watch_grid) keep their own page-template families, whose zones name house blocks. A pack's added
+format (a `formats` key the base style does not state) composes with the default
+`second_still`/`briefing_lead` template family, whose row and module slots bind to the format's declared
+`row_block`, `module_block` and `module_block_narrow`. Changing the type roles in those blocks
+therefore changes the composed page; changing a house `brief-row` style does not affect a format
+that names another row block. When a template's module band is chosen, the module block prints;
+if declared material cannot fit a fresh page box, `preview` refuses `preview_refused` naming the
+desk and block with a fix instead of forcing an overflow or dropping the desk.
+
+**Footgun:** a block row is not live just because `blocks.json` states it. The format's
+`row_block`/`module_block`/`module_block_narrow` must name it, and a block text `style` must
+name a type role the style states; `check` stops both mistakes before `preview` composes.
+
 ## Frozen editions and drift
 
 Published editions store their plans, wire, frozen layout and manifest. A pack style carries
@@ -117,6 +139,7 @@ frontend exports and pins stay with their owners.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
 - `render_page_missing` — a selected pack page is absent from the real-reader report.
 - `render_error` — the real reader refused or failed to draw a frame.
+- `preview_refused` — preview composition refused with a fix-bearing reason (for example a declared format block taller than a fresh page box); `check` validates the contract, `preview` measures the fit.
 - `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role or capability row the contract does not state.
 - `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, lists a required source as optional, or resolves to a refusal.
 - `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
@@ -124,6 +147,8 @@ frontend exports and pins stay with their owners.
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+`style_invalid` also covers a format block name absent from `blocks.json` and a block text
+`style` absent from the style's type roles.
 
 ## Limits
 

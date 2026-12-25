@@ -8,9 +8,18 @@ from .desk_records import BODY_SHAPES, FORMAT_IDS, DeskRecordError, FormatSpec
 from .form_route import ROW_PATHS
 
 
-def validate_formats(rows: Mapping[str, FormatSpec]) -> None:
+def validate_formats(rows: Mapping[str, FormatSpec], blocks: Collection[str]) -> None:
     """Refuse a formats map without the form names every existing plan can print."""
     for run, spec in rows.items():
+        for field in ("row_block", "group_block", "module_block", "module_block_narrow"):
+            named = getattr(spec, field)
+            if named is not None and named not in blocks:
+                raise DeskRecordError(
+                    key=f"formats[{run!r}].{field}",
+                    problem=f"the style has no `{named}` block in blocks.json",
+                    allowed=sorted(blocks),
+                    fix="Name a block the style states in blocks.json, or add that block row.",
+                )
         if spec.body_shape not in BODY_SHAPES:
             raise DeskRecordError(
                 key=f"formats[{run!r}].body_shape",

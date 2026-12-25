@@ -521,7 +521,8 @@ def _options(state: Built, desk: DeskPlan) -> list[page_templates.Template]:
     """
     named = state.templates.get(desk.desk_id)
     order = [named] if named else []
-    order += [one for one in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",)) if one != named]
+    fallback = ("second_still", "briefing_lead")
+    order += [one for one in TEMPLATE_ORDER.get(desk.format, fallback) if one != named]
     return [one for name in order if (one := page_templates.by_name(name)) is not None]
 
 

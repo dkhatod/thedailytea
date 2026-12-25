@@ -102,7 +102,12 @@ from .release_batches import ReleaseRules
 from .score import ScoreSpec
 from .sections import ColumnItem, Notices, SectionDef, SectionRule
 from .shots import ShotRules
-from .style_checks import check_board_presets, check_effects, check_faces_hold
+from .style_checks import (
+    check_block_type_roles,
+    check_board_presets,
+    check_effects,
+    check_faces_hold,
+)
 from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
 from .table_rules import TableRules
@@ -285,6 +290,7 @@ class Style(CuratedModel):
             blocks=self.blocks,
             labels=self.labels,
         )
+        check_block_type_roles(self)
         return self
 
     @property

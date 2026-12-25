@@ -69,6 +69,7 @@ DOC_CODES = (
     "section_contract_invalid",
     "section_preview_invalid",
     "day_unsupported",
+    "preview_refused",
 )
 
 
