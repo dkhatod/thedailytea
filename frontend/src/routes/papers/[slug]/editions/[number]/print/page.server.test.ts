@@ -219,6 +219,32 @@ describe('the static print route load', () => {
 		}
 	});
 
+	it('returns the home zine mode from the query without another plan read', async () => {
+		const fetchFn = api();
+		const url = new URL(`http://paper.test/papers/${PROFILE}/editions/3/print?home=1`);
+		const result = (await loadPrint({
+			params: { slug: PROFILE, number: '3' },
+			url,
+			request: new Request(url),
+			cookies: { get: () => 'session-token' },
+			fetch: fetchFn as typeof fetch,
+			setHeaders: vi.fn()
+		} as unknown as Parameters<typeof loadPrint>[0])) as {
+			printPlan: ReaderPagePlan | null;
+			homePrint: boolean;
+		};
+		expect(result.homePrint).toBe(true);
+		expect(result.printPlan).toEqual(PLAN);
+		expect(
+			fetchFn.mock.calls.filter((call) => String(call[0]).includes('/plan/wire'))
+		).toHaveLength(1);
+	});
+
+	it('defaults to the standard A4 print mode', async () => {
+		const result = (await loadPrint(event(api()))) as { homePrint: boolean };
+		expect(result.homePrint).toBe(false);
+	});
+
 	it('leaves the normal edition route free of any plan request', async () => {
 		const fetchFn = api();
 		const result = await loadEditionPage(
