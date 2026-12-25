@@ -221,7 +221,6 @@ def _documents(root: Path) -> list[Path]:
         and not IGNORED & set(path.parts)
         and TEST_DIR not in path.relative_to(root).parts
         and path.resolve() != Path(__file__).resolve()  # its own citations are its input
-        and not path.resolve().is_relative_to(SCRIPTS / "doc_checks")
     ]
 
 

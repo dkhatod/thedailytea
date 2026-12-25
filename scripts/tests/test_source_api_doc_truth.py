@@ -84,6 +84,14 @@ def test_source_docs_name_every_per_type_add_route_and_pointer_example() -> None
     assert "`/url`" in api_errors
 
 
+def test_source_docs_state_required_plugin_fields_and_retry_scope() -> None:
+    """The source-add contract names every required field and the real transient-failure rule."""
+    plugins = _doc("plugins.md")
+    assert "`plugin_id`, `config` and `name`" in plugins
+    assert "Substacks and recipes also accept optional `name`" in plugins
+    assert "`POST /v1/sources/plugin` keeps it for later retry" in plugins
+
+
 def test_a_source_route_openapi_does_not_mount_is_a_finding(check: Any, tmp_path: Path) -> None:
     """The false `POST /v1/sources` contract read as a working endpoint for weeks."""
     _write(tmp_path, "openapi.json", json.dumps({"paths": {"/v1/sources/feed": {"post": {}}}}))
