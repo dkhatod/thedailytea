@@ -614,7 +614,7 @@ const PASSAGE_PLANS = {
 	a4: passagePlan('a4', [
 		[
 			passageHeading,
-			passageText('passage-article', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board']),
+			passageText('passage-article', 'body:0', ['he harbour board met on', 'Tuesday. The harbour board'], { initial_text: 'T', initial_lines: 3 }),
 			passageRows('passage-article', 'body:1', ['First step', 'Second step'])
 		],
 		[
@@ -631,7 +631,7 @@ const PASSAGE_PLANS = {
 			passageText('other-article', 'body:0', ['The harbour board met on', 'Tuesday.'])
 		],
 		[
-			passageText('passage-article', 'body:0', ['The harbour board met', 'on Tuesday. The harbour', 'board met again.'])
+			passageText('passage-article', 'body:0', ['he harbour board met', 'on Tuesday. The harbour', 'board met again.'], { initial_text: 'T', initial_lines: 3 })
 		]
 	])
 };

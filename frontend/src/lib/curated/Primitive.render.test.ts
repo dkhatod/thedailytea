@@ -317,6 +317,35 @@ describe("a kept passage on the printed sheet", () => {
     expect(body.replace(/<[^>]+>/g, '')).toContain('The harbour board meton Tuesday.');
   });
 
+  it("marks a drop cap's carved initial when the range covers it, and leaves it hidden otherwise", () => {
+    const primitive = {
+      ...line,
+      type: "text" as const,
+      role: "body" as const,
+      size_px: 17,
+      line_px: 24,
+      initial_text: "T",
+      initial_lines: 3,
+      lines: [{ text: "he harbour board met", width_px: 180 }]
+    };
+    const marked = render(PrimitiveView, {
+      props: {
+        primitive,
+        palette,
+        highlight: [
+          { pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true },
+          { pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 2 }
+        ]
+      }
+    }).body;
+    expect(marked).toContain('<mark class="printed-passage" tabindex="-1">T</mark>');
+    expect(marked).toContain('<mark class="printed-passage" tabindex="-1">he</mark>');
+    expect(marked).not.toContain('aria-hidden="true"');
+    const plain = render(PrimitiveView, { props: { primitive, palette } }).body;
+    expect(plain).toContain('aria-hidden="true"');
+    expect(plain).not.toContain('<mark class="printed-passage"');
+  });
+
   it("marks a list row in place", () => {
     const body = render(PrimitiveView, {
       props: {
