@@ -62,7 +62,7 @@ section composer is `backend/app/curated/flow/section_engine.py`, resolving offe
 `section_resolve.py`, blocks in `section_blocks.py`, timeline in `section_timeline.py`,
 palette in `section_palette.py`, and obligations in `section_obligations.py`.
 
-Five real packs are installed, each data-only and each its own style over the magazine rows:
+Six real packs are installed, each data-only and each its own style over the magazine rows:
 
 - `backend/app/curated/packs/essays` — an Essays desk that prints articles of ten minutes or
   more on a one-page briefing desk (one desk row, one word row).
@@ -77,9 +77,12 @@ Five real packs are installed, each data-only and each its own style over the ma
   six colours), the body type cell on A4 and phone, and the spacing scale. `load_style`,
   `check evening_paper`, `preview evening_paper` and `--render` change the paper from data
   alone, while the house style and the two desk packs stay byte-identical.
-- `backend/app/curated/packs/record_room` and `backend/app/curated/packs/night_out` — section
-  packs sharing the same procedures and differing only in their contract, offers, mode and seed:
-  `record_room` is release-led (`plate_hero`) and `night_out` is essay-led (`essay_lead`).
+- `backend/app/curated/packs/record_room`, `backend/app/curated/packs/night_out` and
+  `backend/app/curated/packs/release_room` — section packs sharing the same procedures and
+  differing only in their contract, offers, mode and seed: `record_room` is release-led
+  (`plate_hero`), `night_out` is essay-led (`essay_lead`), and `release_room` is release-led
+  with quiet/stylized/ripped form preferences and the cleaner Blonde and Graduation reference
+  offers in its preview fixture.
 
 The generated examples live at `backend/tests/fixtures/compose_packs/recipe_desk` and
 `backend/tests/fixtures/compose_packs/recipe_style`, rendered from

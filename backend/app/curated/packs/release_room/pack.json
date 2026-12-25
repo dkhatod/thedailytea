@@ -1,0 +1,35 @@
+{
+  "id": "release_room",
+  "version": "1.0.0",
+  "schema_version": "15",
+  "kind": "section",
+  "owner": "Edition/Compiler",
+  "description": "Release Room prints a release-led music page with cover, complete tracklist and content-derived palette, offering the cleaner Blonde and Graduation references and quiet/stylized/ripped form preferences as data.",
+  "base_style": "magazine",
+  "rows": [
+    "section.json",
+    "words.json"
+  ],
+  "provides": [
+    "section:release_room"
+  ],
+  "requires": [
+    "style:magazine@15"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}
