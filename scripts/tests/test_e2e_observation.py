@@ -162,8 +162,8 @@ def test_corpus_overrun_witnesses_and_inline_nested_declarations(tmp_path, monke
         ("frontend/src/routes/papers/edition.curated.e2e.ts", 135),
         ("frontend/src/routes/papers/edition.curated.e2e.ts", 153),
         ("frontend/src/routes/papers/edition.curated.e2e.ts", 168),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 194),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 204),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 241),
+        ("frontend/src/routes/papers/edition.curated.e2e.ts", 258),
     ):
         row = next(r for r in rows if r.test.file == path and r.test.line == line)
         assert not row.delete_candidate
