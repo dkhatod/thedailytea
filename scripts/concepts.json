@@ -9805,7 +9805,7 @@
    "area": "backend/services",
    "purpose": "Ingest every enabled, unmuted source linked to the paper.",
    "consumers": 7,
-   "lines": 45
+   "lines": 47
   },
   {
    "name": "CutoutStore",
@@ -11245,7 +11245,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 39
+   "lines": 37
   },
   {
    "name": "with_stored_facts",
