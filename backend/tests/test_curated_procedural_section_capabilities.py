@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from app.curated.contracts.procedural_section import (
     SectionConstraints,
@@ -11,9 +12,14 @@ from app.curated.contracts.procedural_section import (
     SectionOffer,
 )
 from app.curated.flow.procedural_section import compose_section, resolve_section
+from app.curated.flow.section_result import Resolution, SectionResult
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 
 RECORD = PACKS / "record_room"
+
+
+def resolution_of(result: SectionResult) -> Resolution:
+    return cast(Resolution, result.runs["resolution"])
 
 
 def loaded(pack: Path):
@@ -62,7 +68,7 @@ def test_plugin_material_kind_and_capability_are_data_only_and_degrade_honestly(
     selected = next(one for one in result.reasons if one.code == "capability_selected")
     assert selected.params["capability"] == "body"
     assert selected.params["form"] == "prose"
-    assert result.runs["resolution"].forms["zine_issue"] == "prose"
+    assert resolution_of(result).forms["zine_issue"] == "prose"
 
     new_tag = contract.model_copy(
         update={
@@ -83,7 +89,7 @@ def test_plugin_material_kind_and_capability_are_data_only_and_degrade_honestly(
     )
     added = compose_section(style, new_tag, new_input, "a4", page_id="record_room")
     assert not added.refused and added.plan is not None
-    assert added.runs["resolution"].forms["zine_new"] == "prose"
+    assert resolution_of(added).forms["zine_new"] == "prose"
     assert any(
         one.code == "capability_selected" and one.params["capability"] == "zine_text"
         for one in added.reasons
