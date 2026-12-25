@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1318,
-  "inline": 1713,
+  "shared": 1319,
+  "inline": 1712,
   "total": 3031
  },
  "concepts": [
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 22,
+   "consumers": 23,
    "lines": 82
   },
   {
@@ -316,6 +316,16 @@
    "purpose": "Warn when the direct URL looks like a transaction pooler (§13).",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "build_spec",
+   "kind": "function",
+   "path": "backend/app/export_openapi.py",
+   "symbol": "build_spec",
+   "area": "backend",
+   "purpose": "The spec the committed `openapi.json` must equal.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "compose_workers",
