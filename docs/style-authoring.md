@@ -28,14 +28,18 @@ Add-source routing is a different fact and stays hand-owned in `frontend/src/lib
 
 A net-new desk or style variation can live as a data-first pack under
 `backend/app/curated/packs/<id>/` instead of editing the magazine fragments: run
-`make compose-ext ARGS="new desk <id> --dir <packs-dir>"`, edit the pack's rows, then
-`make compose-ext ARGS="check <id>"` and `preview <id>`. Packs merge through this loader,
+`make compose-ext ARGS="new desk <id> --dir <packs-dir>"` or
+`new style <id> --dir <packs-dir>`, edit the pack's rows or `tokens.json` partial override,
+then `make compose-ext ARGS="check <id>"` and `preview <id>`. Packs merge through this loader,
 carry a frozen identity and a preview fixture, and never hand-mirror rows; the pack id and
 provided desk ids must not appear in the base style vocabulary, so choose a unique id such as
-`daily_briefs` rather than a house word such as `briefs`. See
-[composition packs](composition-packs.md). The installed packs are
-`backend/app/curated/packs/essays` (articles from ten minutes on a briefing desk) and
-`backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk).
+`daily_briefs` rather than a house word such as `briefs`. A style pack's `tokens.json` may
+override only existing `colour`, `type` and `space` leaves through `TokenSheet`, and
+`preview` compares the house and pack pages. See [composition packs](composition-packs.md). The
+installed packs are `backend/app/curated/packs/essays` (articles from ten minutes on a briefing
+desk), `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk)
+and `backend/app/curated/packs/evening_paper` (a style pack overriding palette, body type and
+spacing).
 
 ## Worked extensions
 

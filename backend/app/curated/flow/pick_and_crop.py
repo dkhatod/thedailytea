@@ -32,7 +32,7 @@ from app.curated.contracts.picture_crop_rules import (
     subject_trust,
 )
 from app.curated.contracts.picture_facts import content_size, of
-from app.curated.contracts.picture_scale import PictureScale
+from app.curated.contracts.picture_scale import PictureScale, with_enlargement
 from app.curated.contracts.shots import Ask, ShotName, ask, offer
 from app.curated.contracts.shots import kept_share as kept_share_contract
 from app.curated.contracts.type_ground import frame_share, visible_share
@@ -466,10 +466,9 @@ def whole_fit_scale(
     """
     whole = whole_fit(picture, slot, focal, rules)
     if whole is None:
-        return slot, scale
-    return whole.box, scale.model_copy(
-        update={"fit": "whole", "reasons": (*scale.reasons, whole.air)}
-    )
+        return slot, with_enlargement(scale, of(picture))
+    fitted = scale.model_copy(update={"fit": "whole", "reasons": (*scale.reasons, whole.air)})
+    return whole.box, with_enlargement(fitted, of(picture))
 
 
 def _inside(box: tuple, window: tuple) -> bool:

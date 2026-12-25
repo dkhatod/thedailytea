@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.picture_facts import PictureCapacity, of
-from app.curated.contracts.picture_scale import stated
+from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_scale import stated, with_enlargement
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.wall_spec import WallSpec
 
@@ -41,12 +41,11 @@ from .contact_sheet import _board
 from .film_words import weight_word
 from .form_primitives import _lines, _text
 from .pick_and_crop import whole_fit
-from .picture_width import offered
 from .screen_furniture import CHANNEL_PX, MIN_TITLE_PX, cut_of, furniture, size_of
 from .screen_furniture import at as place_at
 from .screen_picture import at as screen_at
-from .screen_picture import content_h
 from .stills import envelope_aspect, still_of, survives, weight_of
+from .wall_ceiling import ceiling as _ceiling
 from .wall_head import HAIRLINE_GAP_PX, _head
 
 
@@ -112,7 +111,8 @@ def _picture(
         if scale.native_px is not None:
             # A whole fit is a different mode, so its factor is its own: the picture inside the
             # cell, both edges met, never the cover crop's larger one.
-            scale = stated(scale.native_px, (drawn[2], drawn[3]), fit="whole")
+            whole_scale = stated(scale.native_px, (drawn[2], drawn[3]), fit="whole")
+            scale = with_enlargement(whole_scale, of(picture))
     return [
         Primitive(
             type="picture",
@@ -130,21 +130,6 @@ def _picture(
             picture_focal=screen.focal,
         )
     ]
-
-
-def _ceiling(spec: WallSpec, item: ItemFacts) -> float:
-    """The tallest a screen for this item may print: its largest copy's own content pixels.
-
-    The stated 320x180 still was the ceiling before, so no screen could be taller than 180 px on
-    a 1019 px page and the sheet could not fill the measure. The ceiling is what the source
-    publishes (`offered`), and a picture it states no size for is bounded by the cell alone.
-    """
-    picture = item.picture
-    if picture is None:
-        return 1e6
-    capacity: PictureCapacity = of(offered(picture)).capacity
-    height = content_h(capacity)
-    return float(height) * spec.max_factor if height else 1e6
 
 
 def _strip(

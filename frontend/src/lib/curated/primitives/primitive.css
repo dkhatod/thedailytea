@@ -163,6 +163,9 @@
 		object-fit: cover;
 		display: block;
 	}
+	.curated-picture--whole .curated-image {
+		object-fit: contain;
+	}
 	.curated-play {
 		position: absolute;
 		top: 50%;

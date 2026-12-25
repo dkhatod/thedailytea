@@ -20,15 +20,7 @@ from typing import Literal
 from pydantic import Field
 
 from .common import CuratedModel
-
-#: Why a picture offers no cut-out, when it offers none. Closed, so a page states the difference.
-type CutoutAbsent = Literal[
-    "small_size",
-    "over_budget",
-    "model_absent",
-    "no_subject",
-    "not_eligible",
-]
+from .picture_cutout_words import CutoutAbsent as CutoutAbsent
 
 
 class PictureCutout(CuratedModel):

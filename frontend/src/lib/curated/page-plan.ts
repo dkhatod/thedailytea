@@ -175,9 +175,16 @@ export interface ReaderPrimitive {
     native_px?: [number, number] | null;
     factor?: number | null;
     basis?: "css_px" | "unstated";
-    fit?: "cover" | "width" | "height";
+    fit?: "cover" | "width" | "height" | "whole";
     role?: "detail" | "ground";
     treatment?: "none" | "plane_art" | "scrim" | "numeral_fill";
+    px_source?: "decoded" | "header" | "address" | "stated" | "enlarged" | null;
+    enlarged_from?: [number, number] | null;
+    enlarged_model?: string | null;
+    enlarged_sharpness?: number | null;
+    enlarged_transform?: "enlarge-v3" | null;
+    source_digest?: string | null;
+    artifact_digest?: string | null;
   } | null;
   /** Where a ground picture hangs in its box: `top` keeps a whole plate at the head. */
   anchor?: "top" | "fill";
