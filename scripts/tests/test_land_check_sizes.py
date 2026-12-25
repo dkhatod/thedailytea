@@ -134,22 +134,26 @@ def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(
     assert "red — 1 of 9 step(s) red against" in out, out
 
 
-@pytest.mark.parametrize("mode, source", [("source", True), (None, False)])
-def test_land_precheck_pins_stage_forwards_source_mode_and_base(
-    mode: str | None, source: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_land_precheck_tree_pins_defers_the_size_pins_step_in_source_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+    import rederive  # pyrefly: ignore[missing-import] - a sibling script
+    import rederive_docs  # pyrefly: ignore[missing-import] - a sibling script
 
-    if mode is None:
-        monkeypatch.delenv("DERIVED_GATE_MODE", raising=False)
-    else:
-        monkeypatch.setenv("DERIVED_GATE_MODE", mode)
-    seen: list[dict[str, object]] = []
+    seen: list[tuple[str, ...]] = []
     monkeypatch.setattr(
-        land_check, "pins", lambda root, run, **kw: (seen.append(kw) or 0, "pins match")
+        rederive_docs,
+        "_run",
+        lambda root, say, steps: seen.append(tuple(step[0] for step in steps)) or 0,
     )
-    assert land_precheck.stage_pins(tmp_path, run=lambda *a, **k: None, base="b")[0] == 0
-    assert seen == [{"pins_only": True, "source": source, "base": "b"}]
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+    monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setenv("DERIVED_GATE_MODE", "source")
+    assert land_precheck.tree_pins(tmp_path)[0] == 0
+    monkeypatch.setenv("DERIVED_GATE_MODE", "integration")
+    assert land_precheck.tree_pins(tmp_path)[0] == 0
+    assert "size pins" not in seen[0] and "size pins" in seen[1]
 
 
 def test_the_other_size_gate_callers_pair_changed_with_the_same_base(

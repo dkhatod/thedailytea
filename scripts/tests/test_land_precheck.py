@@ -156,12 +156,10 @@ def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
 
 
 def _rederive(tree: Path) -> None:
-    """The lander's own step before the precheck (QUEUE-PLAN checklist 1): re-derive the pins.
+    """The lander's step before the precheck (QUEUE-PLAN checklist 1): re-derive the pins.
 
-    A lane lands with its derived pins already re-derived; a merge resolution that changes a
-    script's line count or last-change day makes `scripts/scripts_inventory.json` stale, and the
-    precheck's sixth stage is what says so. The clean case therefore re-derives first, exactly as
-    a lander does, and `size_pins --write` records the line count the resolution moved.
+    A merge resolution that changes a script's line count or last-change day makes
+    `scripts/scripts_inventory.json` stale; source mode defers `size_pins --write` to integration.
     """
     python = str(tree / ".venv" / "bin" / "python")
     pins = proc.run(
@@ -175,6 +173,8 @@ def _rederive(tree: Path) -> None:
         timeout=600,
     )
     assert pins.code == 0, pins.stderr
+    if os.environ.get("DERIVED_GATE_MODE") == "source":
+        return
     sized = proc.run((python, "scripts/size_pins.py", "--write"), cwd=tree, timeout=300)
     assert sized.code == 0, sized.stderr
 
@@ -625,10 +625,11 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
         lines = module.read_text(encoding="utf-8").splitlines()
         module.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
         _commit(tree, "docs(pin): shrink one module by a docstring line")
-        # Source mode defers integration pins; exact mode re-derives from the committed tree.
-        if os.environ.get("DERIVED_GATE_MODE") != "source":
-            _rederive(tree)
-            _commit(tree, "chore(derived): re-derive the pins before the suite")
+        # The lander's order, and the order is the point: the resolution is committed first, then
+        # the pins are re-derived from the committed tree (a pin derived from an uncommitted edit
+        # records the day before the commit and drifts the moment it lands), then that is committed.
+        _rederive(tree)
+        _commit(tree, "chore(derived): re-derive the pins before the suite")
         ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         assert "land-precheck: green — 7 of 7" in str(ran.stdout)
@@ -639,11 +640,9 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
         # Load-independent detail checks: the clean tree actually ran its owning tests and its
         # tree-derived pins (not a fallback, a budget kill, or the full rederive 150-280 s away).
         assert "test file(s) attributable, green" in _stage_line(ran, "owning-tests")
-        pins_line = _stage_line(ran, "derived-pins")
-        if os.environ.get("DERIVED_GATE_MODE") == "source":
-            assert "derived-source: source derived checks green" in pins_line
-        else:
-            assert "pins match this tree (rederive --pins-only byte-identical)" in pins_line
+        assert "pins match this tree (rederive --pins-only byte-identical)" in _stage_line(
+            ran, "derived-pins"
+        )
 
 
 def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(
