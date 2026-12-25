@@ -94,7 +94,7 @@
   "scripts/tests/test_trial_report.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tests/test_wall_signal.py": "integration base refresh at 93c81023: source-only merges raised recorded rows within the 700/1900 ceilings; record merged sizes and the source-mode certificate deferral",
   "scripts/tests/test_wave_materialize.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
-  "scripts/tip_inputs.py": "integration base refresh at 93c81023: source-only merges raised recorded rows within the 700/1900 ceilings; record merged sizes and the source-mode certificate deferral",
+  "scripts/tip_inputs.py": "exclude the wall certificate from derived wall inputs so a committed stamp cannot stale its own wall; within the 700 ceiling",
   "scripts/verify_changed.py": "integration base refresh at 93c81023: source-only merges raised recorded rows within the 700/1900 ceilings; record merged sizes and the source-mode certificate deferral",
   "scripts/wave_materialize.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/wave_source.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",

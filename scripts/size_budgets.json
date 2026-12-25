@@ -2204,7 +2204,7 @@
   "scripts/tests_reds.py": 73,
   "scripts/tip_audit.py": 613,
   "scripts/tip_digest.py": 171,
-  "scripts/tip_inputs.py": 301,
+  "scripts/tip_inputs.py": 304,
   "scripts/tip_signal.py": 256,
   "scripts/tip_stamps.py": 696,
   "scripts/tree_source.py": 164,
