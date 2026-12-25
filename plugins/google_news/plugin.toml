@@ -16,3 +16,15 @@ timeout_s = 30
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "words"
+
+[capabilities.name_search]
+mode = "query"
+requires = "none"
+
+[capabilities.preview]
+name = true
+url = true

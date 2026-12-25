@@ -14,8 +14,14 @@ from pathlib import Path
 
 from app.plugins.config_schema import load_config_schema
 from app.plugins.errors import ManifestError
-from app.plugins.manifest_auth import read_auth_provider
-from app.plugins.sdk import SDK_VERSION, PluginManifest
+from app.plugins.manifest_auth import read_auth
+from app.plugins.sdk import (
+    SDK_VERSION,
+    NameSearchCapability,
+    PluginManifest,
+    PreviewCapability,
+    ProviderCapabilities,
+)
 
 # Closed set of manifest fields. Anything else is a typo, and a typo must not
 # silently pass: fail fast, be explicit (§10).
@@ -30,12 +36,17 @@ _KNOWN_FIELDS = frozenset(
         "timeout_s",
         "config",
         "auth",
+        "capabilities",
     }
 )
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # max 32 chars
 _PRODUCES_RE = re.compile(r"^[a-z][a-z0-9]*@\d+$")
 _VALID_DATA_CLASSES = ("public", "personal")
+_CAPABILITY_FIELDS = frozenset({"url_extract", "setup_input", "name_search", "preview"})
+_NAME_SEARCH_MODES = ("name", "query")
+_NAME_SEARCH_REQUIRES = ("none", "api_key", "connected_account")
+_SETUP_INPUTS = ("name", "words", "handle_or_link", "url", "city", "connect")
 
 
 def _parse_version(text: str) -> tuple[int, ...]:
@@ -81,6 +92,66 @@ def check_sdk_range(spec: str, version: str = SDK_VERSION) -> None:
             raise ManifestError("bad_sdk_range", f"unparseable clause {clause!r}")
 
 
+def _bad_capabilities(detail: str) -> ManifestError:
+    return ManifestError("bad_capabilities", detail)
+
+
+def _parse_name_search(raw: object) -> NameSearchCapability:
+    if not isinstance(raw, dict):
+        raise _bad_capabilities("capabilities.name_search must be a table")
+    unknown = sorted(set(raw) - {"mode", "requires"})
+    if unknown:
+        raise _bad_capabilities(f"unknown name_search field {unknown[0]!r}")
+    mode = raw.get("mode")
+    if not isinstance(mode, str) or mode not in _NAME_SEARCH_MODES:
+        raise _bad_capabilities(f"name_search.mode {mode!r} must be name or query")
+    requires = raw.get("requires", "none")
+    if not isinstance(requires, str) or requires not in _NAME_SEARCH_REQUIRES:
+        raise _bad_capabilities(
+            f"name_search.requires {requires!r} must be none, api_key or connected_account"
+        )
+    return NameSearchCapability(mode=mode, requires=requires)  # type: ignore[arg-type]
+
+
+def _parse_preview(raw: object) -> PreviewCapability:
+    if not isinstance(raw, dict):
+        raise _bad_capabilities("capabilities.preview must be a table")
+    unknown = sorted(set(raw) - {"name", "url"})
+    if unknown:
+        raise _bad_capabilities(f"unknown preview field {unknown[0]!r}")
+    values = {}
+    for key in ("name", "url"):
+        value = raw.get(key, False)
+        if not isinstance(value, bool):
+            raise _bad_capabilities(f"preview.{key} must be true or false")
+        values[key] = value
+    return PreviewCapability(**values)
+
+
+def _parse_capabilities(raw: object) -> ProviderCapabilities:
+    if not isinstance(raw, dict):
+        raise _bad_capabilities("capabilities must be a table")
+    unknown = sorted(set(raw) - _CAPABILITY_FIELDS)
+    if unknown:
+        raise _bad_capabilities(f"unknown capability field {unknown[0]!r}")
+    url_extract = raw.get("url_extract", False)
+    if not isinstance(url_extract, bool):
+        raise _bad_capabilities("capabilities.url_extract must be true or false")
+    setup_input = raw.get("setup_input")
+    if setup_input is not None and (
+        not isinstance(setup_input, str) or setup_input not in _SETUP_INPUTS
+    ):
+        raise _bad_capabilities(f"capabilities.setup_input {setup_input!r} is not known")
+    name_search = _parse_name_search(raw["name_search"]) if "name_search" in raw else None
+    preview = _parse_preview(raw["preview"]) if "preview" in raw else PreviewCapability()
+    return ProviderCapabilities(
+        url_extract=url_extract,
+        setup_input=setup_input,  # type: ignore[arg-type]
+        name_search=name_search,
+        preview=preview,
+    )
+
+
 def load_manifest(path: Path) -> PluginManifest:
     """Parse and validate `plugin.toml`. Raises ManifestError on any failure."""
     try:
@@ -121,7 +192,13 @@ def load_manifest(path: Path) -> PluginManifest:
             raise ManifestError("unknown_field", "config must be a table with a 'schema' string")
         config_schema = load_config_schema(path.parent / config["schema"])
 
-    auth_provider = read_auth_provider(raw)
+    auth = read_auth(raw)
+    auth_provider = auth.provider if auth is not None else None
+    capabilities = (
+        _parse_capabilities(raw["capabilities"])
+        if "capabilities" in raw
+        else ProviderCapabilities()
+    )
 
     check_sdk_range(raw["sdk"])
 
@@ -135,4 +212,8 @@ def load_manifest(path: Path) -> PluginManifest:
         timeout_s=timeout_s,
         config_schema=config_schema,
         auth_provider=auth_provider,
+        auth_label=auth.label if auth is not None else None,
+        auth_benefit=auth.benefit if auth is not None else None,
+        auth_help=auth.help if auth is not None else None,
+        capabilities=capabilities,
     )

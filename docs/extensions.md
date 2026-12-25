@@ -37,7 +37,9 @@ Source packages are derived from the loaded `plugins` catalog and manifest confi
 bundled `magazine` style is a style package whose version, schema version and assets come from
 the style owner. A package with an unknown or mismatched capability is refused rather than
 silently skipped. The existing `GET /v1/plugins` setup-card read stays as its source-form
-projection, not a second extension page.
+projection, not a second extension page; it also carries each source plugin's manifest-declared
+`capabilities` descriptor (name search, URL extraction, setup input, identity keys, connect) for
+source add/preview surfaces.
 
 ## UI proof
 

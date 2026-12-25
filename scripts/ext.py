@@ -64,6 +64,13 @@ FIXES: dict[str, str] = {
         "make fetch callable with two positional arguments, async def fetch(ctx, config), "
         "with no other required parameters"
     ),
+    "missing_search": (
+        "export a top-level async def search(ctx, query) when [capabilities.name_search] is set"
+    ),
+    "bad_search_signature": (
+        "make search callable with two positional arguments, async def search(ctx, query), "
+        "with no other required parameters"
+    ),
     "forbidden_import": (
         "import only the plugin SDK (app.plugins.sdk, app.plugins.feedparse, "
         "app.plugins.feedpages, app.plugins.fullstory, app.plugins.recipe), relative sibling "
@@ -93,7 +100,7 @@ FIXES: dict[str, str] = {
     ),
     "manifest_unknown_field": (
         "remove the unknown field; allowed fields are id, name, version, sdk, produces, "
-        "data_class, timeout_s, config, auth"
+        "data_class, timeout_s, config, auth, capabilities"
     ),
     "manifest_bad_id": (
         "set id to lowercase letters, digits and underscores starting with a letter, "
@@ -106,6 +113,10 @@ FIXES: dict[str, str] = {
     "manifest_bad_sdk_range": 'set sdk = ">=1.0,<2.0" and timeout_s to a positive integer',
     "manifest_sdk_incompatible": (
         'widen sdk so it includes the installed SDK_VERSION (use ">=1.0,<2.0")'
+    ),
+    "manifest_bad_capabilities": (
+        "fix [capabilities]: url_extract/preview flags are booleans, setup_input and "
+        "name_search mode/requires must use the documented values"
     ),
     "manifest_missing_identity": (
         'add a [config] schema with one top-level "readOnly": true property listed in required '
@@ -301,7 +312,36 @@ def _check_schema(manifest: object, folder: Path) -> list[Finding]:
     ]
 
 
-def _check_module(folder: Path, plugin_id: str) -> list[Finding]:
+def _search_findings(tree: ast.Module, rel: str, manifest: object) -> list[Finding]:
+    capabilities = getattr(manifest, "capabilities", None)
+    if capabilities is None or capabilities.name_search is None:
+        return []
+    searches = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "search"
+    ]
+    if not searches or not isinstance(searches[-1], ast.AsyncFunctionDef):
+        return [
+            finding(
+                "missing_search",
+                rel,
+                "name_search capability needs a top-level async def search(ctx, query)",
+            )
+        ]
+    if not _fetch_accepts_two_positional(searches[-1].args):
+        return [
+            finding(
+                "bad_search_signature",
+                rel,
+                "search must take two positional arguments (ctx, query) "
+                "and no other required parameters",
+            )
+        ]
+    return []
+
+
+def _check_module(folder: Path, plugin_id: str, manifest: object) -> list[Finding]:
     package = folder / plugin_id
     init = package / "__init__.py"
     init_rel = f"{folder.name}/{plugin_id}/__init__.py"
@@ -323,6 +363,7 @@ def _check_module(folder: Path, plugin_id: str) -> list[Finding]:
         findings.extend(_import_findings(tree, rel))
     if init_tree is not None:
         findings.extend(_fetch_findings(init_tree, init_rel))
+        findings.extend(_search_findings(init_tree, init_rel, manifest))
     return findings
 
 
@@ -373,7 +414,7 @@ def check_folder(folder: Path, root: Path | None = None) -> list[Finding]:
             )
         )
     findings.extend(_check_schema(manifest, folder))
-    findings.extend(_check_module(folder, manifest.id))
+    findings.extend(_check_module(folder, manifest.id, manifest))
     findings.extend(_check_readme(folder, manifest.name))
     return findings
 

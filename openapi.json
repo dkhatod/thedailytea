@@ -2565,6 +2565,104 @@
         }
       }
     },
+    "/v1/sources/preview": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Post Source Preview",
+        "description": "Preview a URL or provider-name query; creates and stores nothing.",
+        "operationId": "post_source_preview_v1_sources_preview_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/library/sources": {
       "get": {
         "tags": [
@@ -13164,6 +13262,33 @@
         "title": "MemoryOut",
         "description": "Counts over this paper's recent editions and this reader's opens."
       },
+      "NameSearchCapabilityOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "name",
+              "query"
+            ],
+            "title": "Mode"
+          },
+          "requires": {
+            "type": "string",
+            "enum": [
+              "none",
+              "api_key",
+              "connected_account"
+            ],
+            "title": "Requires",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "NameSearchCapabilityOut"
+      },
       "NativeFace": {
         "properties": {
           "hash": {
@@ -13946,6 +14071,9 @@
               }
             ],
             "title": "Auth Provider"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/SourceCapabilityOut"
           }
         },
         "type": "object",
@@ -13953,10 +14081,109 @@
           "id",
           "name",
           "version",
-          "config_schema"
+          "config_schema",
+          "capabilities"
         ],
         "title": "PluginOut",
         "description": "A loaded plugin from the catalog the worker writes."
+      },
+      "PreviewCapabilityOut": {
+        "properties": {
+          "name": {
+            "type": "boolean",
+            "title": "Name",
+            "default": false
+          },
+          "url": {
+            "type": "boolean",
+            "title": "Url",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "PreviewCapabilityOut"
+      },
+      "PreviewItemOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "PreviewItemOut"
+      },
+      "PreviewReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "source_preview",
+            "title": "Kind",
+            "default": "source_preview"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "PreviewReason"
       },
       "PrimitiveRef": {
         "properties": {
@@ -15011,6 +15238,62 @@
         ],
         "title": "ScheduleOut"
       },
+      "SearchMatchOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plugin_id",
+          "display_name",
+          "source_name",
+          "config"
+        ],
+        "title": "SearchMatchOut"
+      },
       "SecretStatus": {
         "properties": {
           "set": {
@@ -15206,6 +15489,151 @@
         ],
         "title": "SignupResponse"
       },
+      "SourceAuthRequirementOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "optional_key",
+              "required_key",
+              "account_login"
+            ],
+            "title": "Kind"
+          },
+          "config_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Config Keys"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "benefit": {
+            "type": "string",
+            "title": "Benefit"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "secret": {
+            "type": "boolean",
+            "title": "Secret"
+          },
+          "help": {
+            "type": "string",
+            "title": "Help"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "save_key",
+              "connect_account"
+            ],
+            "title": "Action"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "benefit",
+          "required",
+          "secret",
+          "help",
+          "action"
+        ],
+        "title": "SourceAuthRequirementOut",
+        "description": "One typed auth requirement derived from the schema and auth declaration."
+      },
+      "SourceCapabilityOut": {
+        "properties": {
+          "url_extract": {
+            "type": "boolean",
+            "title": "Url Extract",
+            "default": false
+          },
+          "connect": {
+            "type": "boolean",
+            "title": "Connect",
+            "default": false
+          },
+          "setup_input": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "words",
+                  "handle_or_link",
+                  "url",
+                  "city",
+                  "connect"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Input"
+          },
+          "identity_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Identity Keys"
+          },
+          "name_search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameSearchCapabilityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview": {
+            "$ref": "#/components/schemas/PreviewCapabilityOut"
+          },
+          "auth_kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "optional_key",
+              "required_key",
+              "account_login"
+            ],
+            "title": "Auth Kind",
+            "default": "none"
+          },
+          "auth_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAuthRequirementOut"
+            },
+            "type": "array",
+            "title": "Auth Requirements"
+          }
+        },
+        "type": "object",
+        "title": "SourceCapabilityOut",
+        "description": "One manifest-derived provider capability descriptor."
+      },
       "SourceOut": {
         "properties": {
           "id": {
@@ -15341,6 +15769,212 @@
           "last_run_items"
         ],
         "title": "SourceOut"
+      },
+      "SourcePreviewOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "url",
+              "name"
+            ],
+            "title": "Kind"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "no_results",
+              "no_feed",
+              "ambiguous",
+              "multiple_feeds",
+              "not_found",
+              "forbidden",
+              "private",
+              "auth_required",
+              "rate_limited",
+              "timeout",
+              "unreachable",
+              "refused",
+              "parse_error",
+              "plugin_crash",
+              "schema_violation",
+              "unsupported"
+            ],
+            "title": "State"
+          },
+          "input": {
+            "type": "string",
+            "title": "Input"
+          },
+          "plugin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plugin Id"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "capability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceCapabilityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detected_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Provider"
+          },
+          "canonical_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Url"
+          },
+          "feed_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feed Urls"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count",
+            "default": 0
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "default": false
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SearchMatchOut"
+            },
+            "type": "array",
+            "title": "Matches"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PreviewReason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "state",
+          "input",
+          "reason"
+        ],
+        "title": "SourcePreviewOut"
+      },
+      "SourcePreviewRequest": {
+        "properties": {
+          "input": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Input"
+          },
+          "plugin_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plugin Id"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 5
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input"
+        ],
+        "title": "SourcePreviewRequest"
       },
       "SourceSettingsOut": {
         "properties": {

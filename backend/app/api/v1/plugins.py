@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
+from app.schemas.source_preview import SourceCapabilityOut
 from app.services.extension_catalog import ExtensionPackage, extension_catalog
 from app.services.plugins import plugin_detail
 
@@ -37,6 +38,7 @@ class PluginOut(BaseModel):
     # The plugin's own fetch budget; a client can say how long a check may take.
     timeout_s: int | None = None
     auth_provider: str | None = None
+    capabilities: SourceCapabilityOut
 
 
 @router.get("/plugins", response_model=list[PluginOut])

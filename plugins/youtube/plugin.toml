@@ -19,3 +19,15 @@ timeout_s = 60
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "handle_or_link"
+
+[capabilities.name_search]
+mode = "name"
+requires = "api_key"
+
+[capabilities.preview]
+name = true
+url = true

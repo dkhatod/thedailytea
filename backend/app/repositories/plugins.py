@@ -46,7 +46,8 @@ async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
         text(
             "SELECT id, version, manifest ->> 'name' AS name,"
             " manifest -> 'config_schema' AS schema,"
-            " manifest -> 'timeout_s' AS timeout, manifest ->> 'auth_provider' AS auth_provider"
+            " manifest -> 'timeout_s' AS timeout, manifest ->> 'auth_provider' AS auth_provider,"
+            " manifest -> 'capabilities' AS capabilities"
             " FROM plugins WHERE loaded ORDER BY id"
         )
     )
@@ -62,6 +63,7 @@ async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
                 "config_schema": schema if isinstance(schema, dict) else {},
                 "timeout_s": timeout if isinstance(timeout, int) else None,
                 "auth_provider": r["auth_provider"],
+                "capabilities": r["capabilities"] if isinstance(r["capabilities"], dict) else {},
             }
         )
     return out

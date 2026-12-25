@@ -27,40 +27,32 @@ nothing else (AGENTS.md hard invariant: plugin boundary).
 
 from __future__ import annotations
 
-import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from app.plugins.feedparse import http_failure, language_tag
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 from .related import SITE, Related, outlet_name, related_coverage
-
-TOPICS = (
-    "WORLD",
-    "NATION",
-    "BUSINESS",
-    "TECHNOLOGY",
-    "ENTERTAINMENT",
-    "SPORTS",
-    "SCIENCE",
-    "HEALTH",
+from .search import (
+    _FEED,
+    DEFAULT_EDITION,
+    DEFAULT_LIMIT,
+    EDITIONS,
+    MAX_LIMIT,
+    feed_url,
 )
-# `<country>:<language>` as Google's `ceid` spells it; `hl` and `gl` follow.
-EDITIONS = ("US:en", "GB:en", "CA:en", "AU:en", "IN:en", "IE:en", "NZ:en", "SG:en")
-DEFAULT_EDITION = "US:en"
-DEFAULT_LIMIT = 15
-MAX_LIMIT = 50
+from .search import (
+    match_url as match_url,
+)
+from .search import (
+    search as search,
+)
+
 _SUMMARY_MAX = 500
-
-_FEED = re.compile(
-    rf"^(?:topic:(?P<topic>{'|'.join(TOPICS)})"
-    r"|topic-id:(?P<topic_id>[A-Za-z0-9_-]{10,200})"
-    r"|search:(?P<search>\S.{0,199}))$"
-)
 _FEED_ACCEPT = "application/rss+xml, application/xml;q=0.9, */*;q=0.5"
 
 
@@ -70,20 +62,6 @@ class Config:
     feed: str
     edition: str
     limit: int
-
-
-def feed_url(feed: str, edition: str) -> str | None:
-    """The RSS address for a `feed` value in an edition; `None` if it is not one."""
-    m = _FEED.match(feed)
-    if m is None or edition not in EDITIONS:
-        return None
-    country, language = edition.split(":")
-    params = f"hl={language}-{country}&gl={country}&ceid={country}:{language}"
-    if m["topic"]:
-        return f"{SITE}/rss/headlines/section/topic/{m['topic']}?{params}"
-    if m["topic_id"]:
-        return f"{SITE}/rss/topics/{m['topic_id']}?{params}"
-    return f"{SITE}/rss/search?q={quote(m['search'], safe='')}&{params}"
 
 
 def _config(config: dict[str, object]) -> Config | TypedFailure:

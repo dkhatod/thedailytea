@@ -259,6 +259,15 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
             encoding="utf-8",
         )
 
+    def declared_without_search(folder: Path) -> None:
+        path = folder / "plugin.toml"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "\n[capabilities]\nurl_extract = true\n"
+            + '[capabilities.name_search]\nmode = "name"\nrequires = "none"\n',
+            encoding="utf-8",
+        )
+
     def internal_import(folder: Path) -> None:
         path = folder / "recipe_demo" / "__init__.py"
         path.write_text(
@@ -284,10 +293,11 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
     case("no_module", "missing_module", no_module)
     case("sync_fetch", "missing_fetch", sync_fetch)
     case("bad_fetch_signature", "bad_fetch_signature", bad_fetch_signature)
+    case("declared_without_search", "missing_search", declared_without_search)
     case("internal_import", "forbidden_import", internal_import)
     case("no_readme", "missing_readme", no_readme)
     case("stale_readme", "readme_name_drift", stale_readme)
-    assert len(cases) == 11
+    assert len(cases) == 12
 
 
 def test_fetch_signature_must_be_callable_with_ctx_and_config(tmp_path: Path) -> None:

@@ -1,0 +1,24 @@
+id = "login_demo"
+name = "Login Demo"
+version = "1.0.0"
+sdk = ">=1.7,<2.0"
+produces = ["article@1"]
+
+[config]
+schema = "config.schema.json"
+
+[auth]
+provider = "spotify"
+label = "Login Demo account"
+benefit = "Reads the demo account this source follows."
+help = "Sign in to the demo account to connect it."
+
+[capabilities]
+setup_input = "connect"
+
+[capabilities.name_search]
+mode = "name"
+requires = "connected_account"
+
+[capabilities.preview]
+name = true
