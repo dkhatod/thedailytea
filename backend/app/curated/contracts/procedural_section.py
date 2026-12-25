@@ -79,11 +79,8 @@ class SectionOffer(CuratedModel):
     facts: SectionFacts
     picture: Picture | None = None
     credit: str | None = None
-    #: When the source states one, the instant it published, aware ISO-8601.
     published_at: str | None = None
-    #: The paper source's stable key when the offer belongs to a stored source.
     source_key: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
-    #: The stored item identity when the offer belongs to one.
     item_id: str | None = None
 
     @property

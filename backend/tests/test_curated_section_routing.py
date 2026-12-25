@@ -361,8 +361,7 @@ def test_plugin_materials_json_added_and_removed_changes_offers_without_code(
     )
     declared = declaration_for("zine-press", [tmp_path])
     assert declared == {"zine_issue": ("body", "deck")}
-    facts = offer_from_facts  # the same adapter turns facts into an offer
-    assert facts is not None
+    assert offer_from_facts is not None
     caps = declared.get("zine_issue")
     assert caps is not None
     assert caps == ("body", "deck")
