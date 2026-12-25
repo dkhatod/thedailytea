@@ -1,4 +1,4 @@
-"""Fail-closed coverage checks for the one derived-ownership manifest."""
+"""Fail-closed coverage checks for the one derived-ownership manifest and its hub union."""
 
 from __future__ import annotations
 
@@ -10,6 +10,22 @@ ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
+
+# why: shared docs/ledger hubs need one wave conflict owner · integration/wave
+WAVE_HUB_PATHS = (
+    "scripts/size_debt_reasons.json",
+    "backend/vulture_whitelist.py",
+    "docs/composition-packs.md",
+    "docs/procedural-sections.md",
+    "docs/plugins.md",
+    "docs/data-model.md",
+    "docs/auth-and-api.md",
+    "docs/extension-seams.md",
+    "docs/picture-facts.md",
+    "docs/reader.md",
+    "docs/tooling.md",
+    "docs/third-party-assets.md",
+)
 
 
 def documented_generated_paths(root: Path = ROOT) -> set[str]:
@@ -76,6 +92,12 @@ def manifest_problems(root: Path = ROOT) -> list[str]:
             if row.writer != "source" or row.check or row.refresh:
                 problems.append(f"hand path has an auto writer: {row.path}")
             continue
+        if row.ownership_class == dm.UNION:
+            if row.writer != "source" or row.check or row.refresh or row.pr_may_edit is not True:
+                problems.append(
+                    f"union path must be source-editable with wave conflict owner: {row.path}"
+                )
+            continue
         if not (row.writer and row.check and row.refresh):
             problems.append(f"owned path lacks writer/check/refresh: {row.path}")
         if row.ownership_class == dm.LINE and not row.line_patterns:
@@ -91,6 +113,6 @@ def manifest_problems(root: Path = ROOT) -> list[str]:
                 problems.append(f"artifact output unowned: {path}")
     for path in sorted(documented_generated_paths(root)):
         row = dm.owner_for(path)
-        if row is None or row.ownership_class == dm.HAND_CLASS:
+        if row is None or row.ownership_class in (dm.HAND_CLASS, dm.UNION):
             problems.append(f"documented generated path not owned: {path}")
     return problems

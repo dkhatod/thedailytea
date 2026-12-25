@@ -162,7 +162,7 @@ async def test_why_reads_one_owned_frozen_edition_with_etag_and_never_writes(
     assert writes == []
     body = response.json()
     assert body["edition_id"] == str(edition_id)
-    assert body["profile_id"] == str(profile_id)
+    assert body["paper_id"] == str(profile_id)
     assert body["number"] == 1
     assert body["status"] == "ready"
     assert body["style"]["words_basis"] == "frozen_style"
@@ -285,7 +285,7 @@ async def test_preview_carries_the_same_read_only_ledger_and_still_writes_nothin
         for table, statement in counts.items()
     }
     response, writes = await _mutating_statements(
-        client, lambda: client.post(f"/v1/profiles/{profile}/editions/preview", json={})
+        client, lambda: client.post(f"/v1/papers/{profile}/editions/preview", json={})
     )
     assert response.status_code == 200, response.text
     assert writes == []

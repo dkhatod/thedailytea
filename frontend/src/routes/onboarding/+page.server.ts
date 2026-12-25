@@ -14,12 +14,12 @@ import type { JobStatus, PluginOut, Source, StarterSource } from '../../lib/pape
 import type { Actions, PageServerLoad } from './$types';
 
 interface SetupPaper {
-	profile_id: string;
+	paper_id: string;
 	name: string;
 }
 
 interface OnboardingCreated {
-	profile_id: string;
+	paper_id: string;
 	job_id: number;
 }
 
@@ -49,7 +49,7 @@ export const load: PageServerLoad = async (event) => {
 			return { stage: 'error' as const, message: messageFor(paper.code), ...NO_PAPER };
 		}
 		const [sources, catalog, plugins] = await Promise.all([
-			apiFetch<Source[]>(event, `/v1/profiles/${paper.data.profile_id}/sources`),
+			apiFetch<Source[]>(event, `/v1/papers/${paper.data.paper_id}/sources`),
 			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
 			apiFetch<PluginOut[]>(event, '/v1/plugins')
 		]);
@@ -59,7 +59,7 @@ export const load: PageServerLoad = async (event) => {
 		}
 		return {
 			stage: 'welcome' as const,
-			paper: { id: paper.data.profile_id, name: paper.data.name },
+			paper: { id: paper.data.paper_id, name: paper.data.name },
 			sources: sources.data,
 			// Suggestions are a convenience: without them the field still takes a link.
 			catalog: catalog.ok ? catalog.data : [],
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async (event) => {
 
 	const [job, editions] = await Promise.all([
 		apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`),
-		apiFetch<EditionList>(event, `/v1/profiles/${profileId}/editions`)
+		apiFetch<EditionList>(event, `/v1/papers/${profileId}/editions`)
 	]);
 	if (!job.ok) {
 		if (job.status === 401) redirect(303, '/login');
@@ -135,7 +135,7 @@ export const load: PageServerLoad = async (event) => {
 	// The pour follows the worker's own record: each source writes a run row as it
 	// starts and finishes, and this list reports the latest one. Without it the
 	// scene still runs, indeterminate rather than inventing counts.
-	const sources = await apiFetch<Source[]>(event, `/v1/profiles/${profileId}/sources`);
+	const sources = await apiFetch<Source[]>(event, `/v1/papers/${profileId}/sources`);
 
 	return {
 		stage: 'progress' as const,
@@ -170,7 +170,7 @@ export const actions: Actions = {
 		}
 		redirect(
 			303,
-			`/onboarding?profile=${encodeURIComponent(result.data.profile_id)}&job=${encodeURIComponent(String(result.data.job_id))}`
+			`/onboarding?profile=${encodeURIComponent(result.data.paper_id)}&job=${encodeURIComponent(String(result.data.job_id))}`
 		);
 	}
 };

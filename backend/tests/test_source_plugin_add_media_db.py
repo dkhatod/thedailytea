@@ -262,12 +262,12 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     settings = (await api.get(f"/v1/sources/{listed[0]['id']}/settings")).json()
     assert (settings["config"]["edition"], settings["config"]["limit"]) == ("US:en", 15)
 
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     titles = {item["title"] for item in edition["items"]}
     assert "Migratory Plight of These Deer Is Spurred by Climate Change" in titles

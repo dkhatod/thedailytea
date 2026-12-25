@@ -18,7 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
-CHROMIUM_STEP = "Install Chromium and WebKit (verify-changed's tests-fe fallback)"
+CHROMIUM_STEP = "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)"
 LAND_SUITE_CHROMIUM_STEP = "Install Chromium (edition_reel shots)"
 CHROMIUM_INSTALL = "npx playwright install --with-deps chromium"
 BACKEND_BROWSER_INSTALL = "npx playwright install --with-deps chromium webkit"
@@ -50,7 +50,7 @@ def test_the_backend_installs_chromium_before_the_landing_floor() -> None:
     chromium_at, chromium = _step_at(jobs["backend"], CHROMIUM_STEP)
     floor_at, _ = _step_at(jobs["backend"], FLOOR_STEP)
     assert chromium.get("working-directory") == "frontend", chromium
-    assert chromium.get("run") == BACKEND_BROWSER_INSTALL, chromium
+    assert BACKEND_BROWSER_INSTALL in str(chromium.get("run")), chromium
     assert chromium_at < floor_at, "Browsers are installed after the floor that needs them"
     _, e2e_install = _step_at(jobs["e2e"], E2E_STEP)
     assert e2e_install.get("run") == CHROMIUM_INSTALL, (

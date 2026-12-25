@@ -1,10 +1,10 @@
 # Terminology
 
-Canonical product and code terms. Use the product word in prose and the code name in backticks when they differ, for example a **paper** (`profile` in the API). One meaning per word; do not swap in generic synonyms.
+Canonical product and code terms. Use the product word in prose and the code name in backticks when they differ, for example a **mark** (`item_highlights` row). One meaning per word; do not swap in generic synonyms.
 
 | Term | Meaning | Do not confuse with |
 |---|---|---|
-| **paper** | One newspaper a reader configures and receives: sources, desk filing, schedule, editions, Atlas. Storage: `papers`; API wire keeps `/v1/profiles/{id}` and `profile_id` for compatibility. | **profile** = the account settings page `/profile`; **account** = the user and credentials (`/v1/me`). |
+| **paper** | One newspaper a reader configures and receives: sources, desk filing, schedule, editions, Atlas. Storage: `papers`; API wire is `/v1/papers/{id}` with `paper_id`. | **profile** = the account settings page `/profile`; **account** = the user and credentials (`/v1/me`). |
 | **source** | A reader-owned configuration of one plugin: `sources` row (config JSON, write-only secrets) with worker fetch state in `source_state` (`health`, `consecutive_failures`, `next_fetch_at`, plugin `state`), linked to a paper by `paper_sources` (alias, desk, priority, treatment). | **plugin** = operator-installed code (`plugins/<id>/plugin.toml` + module). **Connected account** = an OAuth provider link (`connections`, e.g. Spotify), not a source. |
 | **item** | One record a source yields (`items` row: source, URL, identity). | **item_version** = one immutable stored content revision of an item (`item_versions`); content/hash changes append a version. Kept marks pin the exact version. |
 | **facts** | Typed measurements built by `backend/app/curated/facts/build.py::build_facts` from one item version (`ItemFacts`, picture facts); style rows and claims read `facts.*`. | Raw `payload` or body blocks; prose. |

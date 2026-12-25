@@ -195,6 +195,17 @@ tests = [
 ]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 [[tool.tdt.visibility.data_edges]]
+glob = "tools/schema_doc.py"
+tests = [
+  "backend/tests/test_schema_doc_gate.py",
+  "scripts/tests/test_gen_schema_doc.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+  "scripts/tests/test_derive_gate.py",
+]
+why = "the fail-closed DB-backed schema-doc gate: its fresh/stale/unavailable tests and the manifest/wave/land/source-gate callers"
+[[tool.tdt.visibility.data_edges]]
 glob = "scripts/gen_page_roles.py"
 tests = [
   "backend/tests/test_page_role_contract.py",
@@ -614,6 +625,18 @@ tests = [
   "backend/tests/test_curated_tokens.py",
 ]
 why = "test_curated_tokens reads every mockup html in this folder as its style-token corpus"
+[[tool.tdt.visibility.data_edges]]
+glob = "tools/openapi_codegen.py"
+tests = [
+  "backend/tests/test_openapi_freshness_gate.py",
+  "backend/tests/test_openapi_artefact_is_fresh.py",
+  "scripts/tests/test_openapi_freshness.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_rederive.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+]
+why = "the fail-closed openapi/client integration freshness gate and its manifest/rederive/wave/land/source-mode callers"
 
 [tool.tdt.obligations]
 version = 1
@@ -777,12 +800,13 @@ id = "settings-contrast"
 lane = "print-a11y"
 claim = "Settings appearance changes keep the day and night contrast browser witness."
 applies_to = [
+  "frontend/src/lib/paperSettings/**",
   "frontend/src/routes/papers/*/settings/**",
 ]
 tests = [
-  "frontend/src/routes/papers/settings.contrast.e2e.ts",
+  "frontend/src/routes/papers/settings.shelf.e2e.ts",
 ]
-owner = "frontend/src/routes/papers/settings.contrast.e2e.ts"
+owner = "frontend/src/routes/papers/settings.shelf.e2e.ts"
 why = "Vitest render tests do not read computed contrast in the browser; the contrast flow is its own accessibility witness."
 
 [[tool.tdt.obligations.entry]]

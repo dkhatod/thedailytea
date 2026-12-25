@@ -10,7 +10,7 @@ Measured before this lane (read-path-scout-2026-12-17 §4.2):
 These tests pin the fixed contract: a matching `If-None-Match` answers 304 with no body
 and keeps `ETag`/`Cache-Control`/`Vary`; a gzip-capable client is answered gzip on the
 internal hop; and the edition is resolved by number in one route
-(`GET /v1/profiles/{id}/editions/by-number/{number}`), scoped to its owner (404, never 403).
+(`GET /v1/papers/{id}/editions/by-number/{number}`), scoped to its owner (404, never 403).
 """
 
 from __future__ import annotations
@@ -138,12 +138,12 @@ async def test_conditional_list_and_cuts_answer_304(
     profile, _ = await three_editions(session, user_id=user)
     await auth(client, session, user)
 
-    listing = await client.get(f"/v1/profiles/{profile}/editions")
+    listing = await client.get(f"/v1/papers/{profile}/editions")
     assert listing.status_code == 200
     assert listing.headers["etag"].startswith('W/"'), "a weak ETag shared across codings"
     assert "private" in listing.headers["cache-control"]
     again = await client.get(
-        f"/v1/profiles/{profile}/editions",
+        f"/v1/papers/{profile}/editions",
         headers={"if-none-match": listing.headers["etag"]},
     )
     assert again.status_code == 304
@@ -346,7 +346,7 @@ async def test_by_number_lookup_returns_the_edition_its_neighbours_and_the_sideb
     await auth(client, session, user)
 
     async with domain_statements(client, monkeypatch) as statements:
-        response = await client.get(f"/v1/profiles/{profile}/editions/by-number/2")
+        response = await client.get(f"/v1/papers/{profile}/editions/by-number/2")
     assert len(statements) == 1, [statement[:80] for statement in statements]
     assert response.status_code == 200, response.text
     body = response.json()
@@ -365,7 +365,7 @@ async def test_by_number_lookup_returns_the_edition_its_neighbours_and_the_sideb
     assert response.headers["etag"]
 
     conditional = await client.get(
-        f"/v1/profiles/{profile}/editions/by-number/2",
+        f"/v1/papers/{profile}/editions/by-number/2",
         headers={"if-none-match": response.headers["etag"]},
     )
     assert conditional.status_code == 304
@@ -379,7 +379,7 @@ async def test_by_number_lookup_answers_404_for_an_unknown_number(
     profile, _ = await three_editions(session, user_id=user)
     await auth(client, session, user)
 
-    response = await client.get(f"/v1/profiles/{profile}/editions/by-number/9")
+    response = await client.get(f"/v1/papers/{profile}/editions/by-number/9")
     assert response.status_code == 404
 
 
@@ -391,7 +391,7 @@ async def test_by_number_lookup_is_scoped_to_the_owner(
     other = await make_user(session)
     await auth(client, session, other)
 
-    assert (await client.get(f"/v1/profiles/{profile}/editions/by-number/1")).status_code == 404
+    assert (await client.get(f"/v1/papers/{profile}/editions/by-number/1")).status_code == 404
 
 
 async def test_by_number_lookup_requires_a_session(
@@ -399,6 +399,6 @@ async def test_by_number_lookup_requires_a_session(
 ) -> None:
     profile = uuid.uuid4()
     async with domain_statements(client, monkeypatch) as statements:
-        response = await client.get(f"/v1/profiles/{profile}/editions/by-number/1")
+        response = await client.get(f"/v1/papers/{profile}/editions/by-number/1")
     assert response.status_code == 401
     assert statements == []
