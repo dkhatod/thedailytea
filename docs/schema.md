@@ -878,7 +878,7 @@ Change the hand-reviewed single baseline migration (`backend/migrations/versions
 uv run python scripts/gen_schema_doc.py --check
 ```
 
-Require `up to date`; an unreachable database is not a match. [Migrations](migrations.md) and [data model](data-model.md) own the steps and invariants.
+Require `up to date`; the check is fail-closed (exit 2 NOT MEASURED when no database is reachable or it is not at this tree's Alembic head, exit 1 when stale), and `--fresh-db` checks against a disposable database migrated from this tree. [Migrations](migrations.md) and [data model](data-model.md) own the steps and invariants.
 
 ## 5. Extension rules
 

@@ -24,6 +24,10 @@ import derive_coverage  # noqa: E402  # pyrefly: ignore[missing-import] - covera
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.schema_doc import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    SCHEMA_BEGIN,
+    SCHEMA_END,
+)
 
 documented_generated_paths = derive_coverage.documented_generated_paths
 manifest_problems = derive_coverage.manifest_problems
@@ -35,8 +39,6 @@ REPORT_MD = f"{REPORT_DIR}/report.md"
 REPORT_HTML = f"{REPORT_DIR}/report.html"
 STAMP_FILE = "scripts/tip_stamps.json"
 SCHEMA_DOC = "docs/schema.md"
-SCHEMA_BEGIN = "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->"
-SCHEMA_END = "<!-- GENERATED-DDL: end -->"
 OPENAPI_JSON = "openapi.json"
 API_CLIENT = "frontend/src/lib/api/generated/client.ts"
 SIZE_PINS_TEST = rederive_docs.SIZE_PINS_TEST
@@ -146,8 +148,8 @@ def _base_rows() -> tuple[Artifact, ...]:
             (SCHEMA_DOC,),
             DATABASE,
             120.0,
-            "python scripts/gen_schema_doc.py --check",
-            "python scripts/gen_schema_doc.py",
+            "python scripts/gen_schema_doc.py --check --fresh-db",
+            "python scripts/gen_schema_doc.py --fresh-db",
         ),
         Artifact(
             "report page",
@@ -233,8 +235,8 @@ def _owners() -> tuple[Owner, ...]:
             "scripts/gen_schema_doc.py",
             True,
             DATABASE,
-            "python scripts/gen_schema_doc.py --check",
-            "python scripts/gen_schema_doc.py",
+            "python scripts/gen_schema_doc.py --check --fresh-db",
+            "python scripts/gen_schema_doc.py --fresh-db",
             (),
             (SCHEMA_BEGIN, SCHEMA_END),
         ),
@@ -263,6 +265,7 @@ WHOLE_DERIVED_PATHS = frozenset(
 )
 HAND_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == HAND_CLASS)
 SECTION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == SECTION)
+COMMITTABLE_PATHS = DERIVED_PATHS | SECTION_PATHS
 SECTION_MARKERS: dict[str, tuple[str, ...]] = {
     row.path: row.markers for row in OWNERSHIP if row.ownership_class == SECTION
 }
@@ -545,11 +548,26 @@ def _manifest_gate(root: Path) -> int:
     return rederive.REFUSED if problems else 0
 
 
+def _schema_doc(root: Path, *, write: bool) -> int:
+    from tools import schema_doc as gate
+
+    code, detail = gate.run(root, check=not write, fresh=True)
+    rederive._say("schema doc", detail)
+    return code
+
+
 def check(root: Path = ROOT) -> int:
     gate = _manifest_gate(root)
     if gate:
         return gate
-    worst = max([_docs_check(root), _script_count_check(root), _reachable_check(root)])
+    worst = max(
+        [
+            _docs_check(root),
+            _script_count_check(root),
+            _reachable_check(root),
+            _schema_doc(root, write=False),
+        ]
+    )
     clean = rederive._clean(root)
     worst = max([worst, _report_check(root, clean), _stamps_check(root, clean)])
     if worst == 0:
@@ -577,7 +595,7 @@ def _status(root: Path) -> tuple[list[str] | None, str]:
 
 
 def _commit_paths(root: Path, message: str, paths: list[str]) -> int:
-    foreign = [path for path in paths if path not in DERIVED_PATHS]
+    foreign = [path for path in paths if path not in COMMITTABLE_PATHS]
     if foreign:
         rederive._say(
             "commit", f"refused: non-derived path(s) would be committed: {', '.join(foreign)}"
@@ -619,10 +637,11 @@ def commit(root: Path = ROOT) -> int:
             rederive._docs(root, rederive._say),
             rederive._script_count(root),
             rederive._reachable(root),
+            _schema_doc(root, write=True),
         ]
     )
     if worst != 0:
-        rederive._say("commit", "tree-derived writers did not finish green -- nothing committed")
+        rederive._say("commit", "derived writers did not finish green -- nothing committed")
         return worst
     paths, why = _status(root)
     if paths is None:
