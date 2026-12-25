@@ -348,8 +348,7 @@ const PAPER = {
 const PLACED_PAGES = ["A1", "A2", "B1", "C1", "D1"];
 
 const PLACED_FRAMES: FrameSelection = [
-  { frameId: "a4", minWidthPx: 700 },
-  { frameId: "phone", minWidthPx: 0 },
+  { frameId: "a4", minWidthPx: 0 },
 ];
 
 export const PLACED: Edition = {

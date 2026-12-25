@@ -134,6 +134,14 @@ describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
 		expect(titled.every((id) => ids.has(id))).toBe(true);
 	});
 
+	it('declares the single A4 frame the placed plan serves', () => {
+		expect(FIXTURES.placed.frames).toEqual([{ frameId: 'a4', minWidthPx: 0 }]);
+		const selection = frameSelectionFrom(FIXTURE_DETAILS.placed.frozen_layout);
+		expect(selection).toEqual([{ frameId: 'a4', minWidthPx: 0 }]);
+		expect(frameForWidth(selection, 390)?.frameId).toBe('a4');
+		expect(PLACED_PLAN.frame_id).toBe('a4');
+	});
+
 	it('declares a valid frame selection on the curated stand-in edition', () => {
 		const selection = frameSelectionFrom(CURATED_DETAIL.frozen_layout);
 		expect(selection).not.toBeNull();
