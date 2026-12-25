@@ -23,7 +23,7 @@ from app.services.papers import (
 router = APIRouter(dependencies=[Depends(require_same_origin)])
 
 
-@router.post("/profiles", response_model=PaperOut, status_code=201)
+@router.post("/papers", response_model=PaperOut, status_code=201)
 async def post_paper(
     body: PaperCreate,
     now: NowDep,
@@ -32,7 +32,7 @@ async def post_paper(
     settings: Settings = Depends(get_settings),
 ) -> PaperOut:
     """Create another paper for this reader (slice D3; frontend wiring later)."""
-    profile = await create_paper(
+    paper = await create_paper(
         session,
         user_id=user.id,
         name=body.name,
@@ -40,10 +40,10 @@ async def post_paper(
         now=now,
     )
     await session.commit()
-    return paper_out(profile, now=now)
+    return paper_out(paper, now=now)
 
 
-@router.get("/profiles", response_model=list[PaperOut])
+@router.get("/papers", response_model=list[PaperOut])
 async def list_user_papers(
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
@@ -53,23 +53,23 @@ async def list_user_papers(
     return [paper_out(p, now=now) for p in papers]
 
 
-@router.get("/profiles/default", response_model=PaperOut)
+@router.get("/papers/default", response_model=PaperOut)
 async def get_default_paper(
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PaperOut:
-    profile = await get_or_create_default(session, user_id=user.id, now=now)
+    paper = await get_or_create_default(session, user_id=user.id, now=now)
     await session.commit()
-    return paper_out(profile, now=now)
+    return paper_out(paper, now=now)
 
 
-@router.get("/profiles/{profile_id}", response_model=PaperOut)
+@router.get("/papers/{paper_id}", response_model=PaperOut)
 async def get_owned_paper(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PaperOut:
-    profile = await get_paper(session, user_id=user.id, profile_id=profile_id)
-    return paper_out(profile, now=now)
+    paper = await get_paper(session, user_id=user.id, profile_id=paper_id)
+    return paper_out(paper, now=now)

@@ -70,9 +70,9 @@ async def test_opening_preserves_etag_304_and_problem_contract(
     await auth(api, session, owner)
     token = api.cookies.get("tdt_session")
     assert token is not None
-    url = f"/v1/profiles/{profile}/editions/by-number"
+    url = f"/v1/papers/{profile}/editions/by-number"
     spec = create_app(Settings(database_url=DEAD_URL, secrets_key="k" * 32)).openapi()
-    operation = spec["paths"]["/v1/profiles/{profile_id}/editions/by-number/{number}"]["get"]
+    operation = spec["paths"]["/v1/papers/{paper_id}/editions/by-number/{number}"]["get"]
 
     success = await api.get(f"{url}/2", headers={"accept-encoding": "identity"})
     assert success.status_code == 200
@@ -103,7 +103,7 @@ async def test_opening_preserves_etag_304_and_problem_contract(
     _validate(spec, operation, absent)
     _assert_problem(absent, 404, "not_found")
     foreign = await api.get(
-        f"/v1/profiles/{foreign_profile}/editions/by-number/1",
+        f"/v1/papers/{foreign_profile}/editions/by-number/1",
         headers={"accept-encoding": "identity", "X-Request-ID": "same-404"},
     )
     _validate(spec, operation, foreign)

@@ -1,4 +1,4 @@
-"""`GET /v1/profiles/{id}/status` against a real database (TASK-U0004).
+"""`GET /v1/papers/{id}/status` against a real database (TASK-U0004).
 
 Seeds the state each status is derived from — jobs through the real `enqueue`,
 editions through the real composer, and a printable item in the paper's pool (a
@@ -36,7 +36,7 @@ def _worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _paper(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
-    return (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get("/v1/papers/default")).json()["id"]
 
 
 async def _owner(database: Database, paper: str) -> uuid.UUID:
@@ -138,7 +138,7 @@ async def _assert_printed(database: Database, edition_id: uuid.UUID) -> None:
 
 
 async def _status(api: httpx.AsyncClient, paper: str) -> dict:
-    r = await api.get(f"/v1/profiles/{paper}/status")
+    r = await api.get(f"/v1/papers/{paper}/status")
     assert r.status_code == 200, r.text
     return r.json()
 

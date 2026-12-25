@@ -80,7 +80,7 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
 
     try:
         async with domain_statements(client, monkeypatch, on_after=publish) as statements:
-            response = await client.get(f"/v1/profiles/{profile}/editions/by-number/3")
+            response = await client.get(f"/v1/papers/{profile}/editions/by-number/3")
     finally:
         sync_engine.dispose()
     assert response.status_code == 200, response.text

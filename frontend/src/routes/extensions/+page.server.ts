@@ -18,7 +18,7 @@ export const load: PageServerLoad = async (event) => {
 	const [result, paper] = await Promise.all([
 		apiFetch<ExtensionPackage[]>(event, '/v1/extensions'),
 		paperId
-			? apiFetch<{ id: string; name: string }>(event, `/v1/profiles/${encodeURIComponent(paperId)}`)
+			? apiFetch<{ id: string; name: string }>(event, `/v1/papers/${encodeURIComponent(paperId)}`)
 			: Promise.resolve(null)
 	]);
 	if (!result.ok) {

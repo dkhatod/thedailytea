@@ -15,7 +15,7 @@ from .desks import DeskRecord
 
 _OPEN: dict[
     tuple[object, ...],
-    tuple[weakref.ReferenceType[Style], object, object, object, tuple[DeskRecord, ...]],
+    tuple[weakref.ReferenceType[Style], object, object, object, object, tuple[DeskRecord, ...]],
 ] = {}
 _OPEN_MAX = 256
 
@@ -25,12 +25,17 @@ def _open_key(
     rooms: Mapping[str, str] | None,
     hidden: Collection[str],
     order: Mapping[str, int] | None,
+    reader_desks: Collection[DeskRecord],
 ) -> tuple[object, ...]:
     return (
         id(style),
         tuple(sorted((rooms or {}).items())),
         tuple(sorted(hidden)),
         tuple(sorted((order or {}).items())),
+        tuple(
+            (row.id, row.name, row.parent, row.position, row.format, row.hidden)
+            for row in reader_desks
+        ),
     )
 
 
@@ -40,6 +45,7 @@ def open_desks(
     *,
     hidden: Collection[str] = (),
     order: Mapping[str, int] | None = None,
+    reader_desks: Collection[DeskRecord] = (),
 ) -> tuple[DeskRecord, ...]:
     """The desks this paper places items on, in print order.
 
@@ -50,19 +56,21 @@ def open_desks(
     (ADR-0138). `order` moves a desk to the reader's position; desks it does not name keep the
     style's order after those it does, among siblings. A parent precedes its children.
     """
-    key = _open_key(style, rooms, hidden, order)
+    key = _open_key(style, rooms, hidden, order, reader_desks)
     hit = _OPEN.get(key)
     rooms_key = key[1]
     hidden_key = key[2]
     order_key = key[3]
+    reader_key = key[4]
     if (
         hit is not None
         and hit[0]() is style
         and hit[1] == rooms_key
         and hit[2] == hidden_key
         and hit[3] == order_key
+        and hit[4] == reader_key
     ):
-        return hit[4]
+        return hit[5]
     stated = rooms or {}
     placed = order or {}
     kept = [
@@ -70,6 +78,7 @@ def open_desks(
         for row in style.desks
         if row.fallback or (row.id not in hidden and (not row.hidden or row.id in stated))
     ]
+    kept.extend(row for row in reader_desks if row.id not in hidden)
     by_id = {row.id: row for row in kept}
     siblings: dict[str | None, list[DeskRecord]] = {}
     for row in kept:
@@ -98,5 +107,5 @@ def open_desks(
     out = tuple(result)
     if len(_OPEN) >= _OPEN_MAX:
         _OPEN.clear()
-    _OPEN[key] = (weakref.ref(style), rooms_key, hidden_key, order_key, out)
+    _OPEN[key] = (weakref.ref(style), rooms_key, hidden_key, order_key, reader_key, out)
     return out

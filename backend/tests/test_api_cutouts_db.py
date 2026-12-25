@@ -80,7 +80,7 @@ def _provenanced(digest: str, *, sources: tuple[str, ...] = (COVER,), content: s
 
 async def _owner(database: Database, api: httpx.AsyncClient, users: list[str]) -> uuid.UUID:
     await sign_up(api, users)
-    profile = (await api.get("/v1/profiles/default")).json()["id"]
+    profile = (await api.get("/v1/papers/default")).json()["id"]
     async with database.session_factory() as session:
         return (
             await session.execute(text("SELECT user_id FROM papers WHERE id = :p"), {"p": profile})

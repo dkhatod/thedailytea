@@ -3,6 +3,10 @@
 Integration and waves own generated artifacts and regenerate them once at the shared tip. A source
 PR runs these checks instead: it may not edit manifest-owned derived paths, source-owned size and
 wall obligations stay red when broken, and exact artifact freshness is deferred to integration.
+An integration-owned derived-only change set (every changed path moves manifest integration-owned
+derived content, or the size-pins reason ledger, with at least one manifest derived path) is not a
+source PR: pull_request CI runs the exact integration floor for it; any source, hand, mixed,
+unknown or unreadable change set stays source mode.
 """
 
 from __future__ import annotations
@@ -86,7 +90,11 @@ def _show(root: Path, commit: str, path: str) -> str | None:
 
 def _changed_paths(root: Path, base: str) -> set[str]:
     paths = {
-        one for one in _git(root, "diff", "--name-only", "-z", "--diff-filter=ACMRD", base) if one
+        one
+        for one in _git(
+            root, "diff", "--name-only", "-z", "--diff-filter=ACMRD", "--no-renames", base
+        )
+        if one
     }
     paths.update(
         one for one in _git(root, "ls-files", "--others", "--exclude-standard", "-z") if one
@@ -103,6 +111,35 @@ def _pinned_lines(path: str, text: str) -> list[str]:
         for line in text.splitlines()
         if any(pattern.match(line.rstrip("\r\n")) for pattern in patterns)
     ]
+
+
+def _non_pinned_lines(path: str, text: str) -> list[str]:
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    patterns = derive_manifest.line_patterns(path)
+    return [
+        line.rstrip("\r\n")
+        for line in text.splitlines()
+        if not any(pattern.match(line.rstrip("\r\n")) for pattern in patterns)
+    ]
+
+
+def _section_parts(path: str, text: str) -> tuple[str, str, str] | None:
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    markers = derive_manifest.SECTION_MARKERS.get(path)
+    if not markers or len(markers) != 2:
+        return None
+    begin, end = markers
+    if begin not in text or end not in text:
+        return None
+    if text.count(begin) != 1 or text.count(end) != 1:
+        return None
+    head, rest = text.split(begin, 1)
+    if end not in rest:
+        return None
+    body, tail = rest.split(end, 1)
+    return head, body, tail
 
 
 def derived_path_problems(root: Path, base: str) -> list[str]:
@@ -140,6 +177,80 @@ def derived_path_problems(root: Path, base: str) -> list[str]:
                 "integration/wave regenerate"
             )
     return problems
+
+
+def _integration_ledger_paths() -> frozenset[str]:
+    """The integration size-pins writer's reason ledger, which source PRs may also annotate."""
+    import size_pins  # pyrefly: ignore[missing-import]
+
+    return frozenset({size_pins.REASONS})
+
+
+def _integration_change(root: Path, base: str, path: str) -> str:
+    """Classify one changed path as derived, ledger or source for the derived-only gate."""
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    owner = derive_manifest.owner_for(path)
+    if owner is None:
+        return "ledger" if path in _integration_ledger_paths() else "source"
+    cls = owner.ownership_class
+    if cls == derive_manifest.HAND_CLASS or owner.owner != "integration/wave":
+        return "source"
+    if cls in derive_manifest.WHOLE_DERIVED_CLASSES:
+        return "derived"
+    if cls not in (derive_manifest.LINE, derive_manifest.SECTION):
+        return "source"
+    current_path = root / path
+    current = current_path.read_text(encoding="utf-8") if current_path.is_file() else None
+    before = _show(root, base, path)
+    if before is None or current is None:
+        return "source"
+    if cls == derive_manifest.LINE:
+        moved = _pinned_lines(path, before) != _pinned_lines(path, current)
+        hand_same = _non_pinned_lines(path, before) == _non_pinned_lines(path, current)
+        return "derived" if moved and hand_same else "source"
+    before_parts, current_parts = _section_parts(path, before), _section_parts(path, current)
+    if before_parts is None or current_parts is None:
+        return "source"
+    moved = (
+        before_parts[1] != current_parts[1]
+        and before_parts[0] == current_parts[0]
+        and before_parts[2] == current_parts[2]
+    )
+    return "derived" if moved else "source"
+
+
+def integration_owned_derived_only(root: Path, base: str) -> bool:
+    """Whether the change set vs base is integration-owned derived only (fail-closed).
+
+    Every changed path must move integration-owned derived content (a manifest tree, line, codegen,
+    commit or section path) or be the size-pins reason ledger, and at least one manifest derived
+    path must move. Any source, hand, mixed or unknown path, an unreadable or missing base diff, or
+    an empty change set is False so the gate stays in source mode.
+    """
+    if not base:
+        return False
+    try:
+        changed = _changed_paths(root, base)
+        kinds = {path: _integration_change(root, base, path) for path in changed}
+    except (OSError, SystemExit, UnicodeDecodeError):
+        return False
+    if not kinds or any(kind == "source" for kind in kinds.values()):
+        return False
+    return any(kind == "derived" for kind in kinds.values())
+
+
+def pull_request_source(base: str | None = None, root: Path | None = None) -> bool:
+    """Whether an implicit pull_request run must use source mode.
+
+    The source-only toggle off means integration everywhere. A proven integration-owned
+    derived-only change set runs the exact integration floor; a missing base or detection failure
+    stays source mode (fail-closed).
+    """
+    if not source_only() or os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return False
+    where = ROOT if root is None else root
+    return not (base and integration_owned_derived_only(where, base))
 
 
 def _json_at(root: Path, rel: str) -> dict:
