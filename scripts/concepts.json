@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1341,
-  "inline": 1743,
+  "shared": 1342,
+  "inline": 1742,
   "total": 3084
  },
  "concepts": [
@@ -1744,7 +1744,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 113,
+   "consumers": 114,
    "lines": 349
   },
   {
@@ -2728,6 +2728,16 @@
    "lines": 26
   },
   {
+   "name": "PictureRendition",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureRendition",
+   "area": "backend/curated",
+   "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
+   "consumers": 7,
+   "lines": 28
+  },
+  {
    "name": "PictureSubject",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -2868,16 +2878,6 @@
    "lines": 27
   },
   {
-   "name": "reason",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "reason",
-   "area": "backend/curated",
-   "purpose": "One structured reason from scalar params, never prose.",
-   "consumers": 7,
-   "lines": 3
-  },
-  {
    "name": "select",
    "kind": "function",
    "path": "backend/app/curated/editor/select.py",
@@ -2968,6 +2968,16 @@
    "lines": 101
   },
   {
+   "name": "BuiltBlock",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_result.py",
+   "symbol": "BuiltBlock",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 11
+  },
+  {
    "name": "EditError",
    "kind": "class",
    "path": "backend/app/curated/editor/types.py",
@@ -3026,16 +3036,6 @@
    "purpose": "Items printed as one line beside the feature they belong to (design §12.7).",
    "consumers": 6,
    "lines": 10
-  },
-  {
-   "name": "PictureRendition",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureRendition",
-   "area": "backend/curated",
-   "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
-   "consumers": 6,
-   "lines": 28
   },
   {
    "name": "PrintedIds",
@@ -3148,6 +3148,16 @@
    "lines": 3
   },
   {
+   "name": "reason",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "reason",
+   "area": "backend/curated",
+   "purpose": "One structured reason from scalar params, never prose.",
+   "consumers": 6,
+   "lines": 3
+  },
+  {
    "name": "rhythm",
    "kind": "function",
    "path": "backend/app/curated/critic/rhythm.py",
@@ -3216,16 +3226,6 @@
    "purpose": "A paragraph the builder removed from a body, and which wrapper it repeated.",
    "consumers": 5,
    "lines": 18
-  },
-  {
-   "name": "BuiltBlock",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_result.py",
-   "symbol": "BuiltBlock",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 11
   },
   {
    "name": "ClipRow",
@@ -3836,6 +3836,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 13
+  },
+  {
+   "name": "SectionObligation",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionObligation",
+   "area": "backend/curated",
+   "purpose": "One hard relationship the emitted primitives must hold.",
+   "consumers": 4,
+   "lines": 12
   },
   {
    "name": "Sections",
@@ -4678,16 +4688,6 @@
    "lines": 12
   },
   {
-   "name": "SectionObligation",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionObligation",
-   "area": "backend/curated",
-   "purpose": "One hard relationship the emitted primitives must hold.",
-   "consumers": 3,
-   "lines": 12
-  },
-  {
    "name": "SectionResult",
    "kind": "class",
    "path": "backend/app/curated/flow/section_result.py",
@@ -5080,7 +5080,7 @@
   {
    "name": "compose_section",
    "kind": "function",
-   "path": "backend/app/curated/flow/procedural_section.py",
+   "path": "backend/app/curated/flow/section_engine.py",
    "symbol": "compose_section",
    "area": "backend/curated",
    "purpose": "Resolve the request, negotiate a measured fit in this frame, and emit a PagePlan.",
@@ -5090,7 +5090,7 @@
   {
    "name": "compose_sections",
    "kind": "function",
-   "path": "backend/app/curated/flow/procedural_section.py",
+   "path": "backend/app/curated/flow/section_engine.py",
    "symbol": "compose_sections",
    "area": "backend/curated",
    "purpose": "Compose the same section in every requested frame (or every style frame).",
@@ -6908,6 +6908,16 @@
    "lines": 72
   },
   {
+   "name": "check_obligations",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_obligations.py",
+   "symbol": "check_obligations",
+   "area": "backend/curated",
+   "purpose": "Verify every hard relationship and every block's required members.",
+   "consumers": 2,
+   "lines": 142
+  },
+  {
    "name": "choose_reads",
    "kind": "function",
    "path": "backend/app/curated/contracts/reads.py",
@@ -8385,7 +8395,7 @@
    "area": "backend/curated",
    "purpose": "Resolve the request into ordered atomic blocks, or refuse with structured reasons.",
    "consumers": 2,
-   "lines": 404
+   "lines": 402
   },
   {
    "name": "room_page_palette",
