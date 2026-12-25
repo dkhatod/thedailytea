@@ -985,7 +985,7 @@
     "derive_gate": {
       "role": "gate",
       "owner": "landing",
-      "lines": 473,
+      "lines": 584,
       "callers": {
         "make": [
           "check-sizes",
@@ -1001,6 +1001,7 @@
         ],
         "tests": [
           "scripts/tests/test_derive_gate.py",
+          "scripts/tests/test_land_check_derived_only.py",
           "scripts/tests/test_openapi_freshness.py",
           "scripts/tests/test_reachable.py",
           "scripts/tests/test_scripts_inventory.py",
@@ -2171,6 +2172,7 @@
         ],
         "tests": [
           "scripts/tests/test_land_check.py",
+          "scripts/tests/test_land_check_derived_only.py",
           "scripts/tests/test_land_check_red.py",
           "scripts/tests/test_land_check_review.py",
           "scripts/tests/test_land_check_sizes.py",
@@ -4099,7 +4101,9 @@
       "lines": 384,
       "callers": {
         "make": [],
-        "scripts": [],
+        "scripts": [
+          "scripts/derive_gate.py"
+        ],
         "tests": [
           "scripts/tests/test_check_sizes_write_tree.py",
           "scripts/tests/test_land_precheck.py",
