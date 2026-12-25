@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -52,17 +51,18 @@ CLI_IMPORTS_TEST = rederive.CLI_IMPORTS
 VIEW_SCRIPT = "scripts/view.py"
 VULTURE_BASELINE = "backend/vulture_baseline.txt"
 WORKTREE, COMMIT, HAND, DATABASE = "worktree", "commit", "hand", "database"
-TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS = (
+TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION = (
     "tree",
     "line",
     "codegen",
     "commit",
     "section",
     "hand",
+    "union",
 )
 STYLE_ROWS = rederive_docs.STYLE_ROWS
 CURATED_FONTS = rederive_docs.CURATED_FONTS
-CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS)
+CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION)
 DERIVED_CLASSES = frozenset({TREE, LINE, CODEGEN, COMMIT_CLASS})
 WHOLE_DERIVED_CLASSES = frozenset({TREE, CODEGEN, COMMIT_CLASS})
 LINE_PIN_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -261,6 +261,10 @@ def _owners() -> tuple[Owner, ...]:
             "",
             "",
         ),
+        *(
+            Owner(path, "wave hub union", UNION, "integration/wave", "source", True, HAND, "", "")
+            for path in derive_coverage.WAVE_HUB_PATHS
+        ),
     )
 
 
@@ -270,6 +274,7 @@ WHOLE_DERIVED_PATHS = frozenset(
     row.path for row in OWNERSHIP if row.ownership_class in WHOLE_DERIVED_CLASSES
 )
 HAND_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == HAND_CLASS)
+UNION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == UNION)
 SECTION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == SECTION)
 COMMITTABLE_PATHS = DERIVED_PATHS | SECTION_PATHS
 SECTION_MARKERS: dict[str, tuple[str, ...]] = {
@@ -315,59 +320,6 @@ def changed_lines_are_pinned(path: str, lines: list[str] | tuple[str, ...]) -> b
     )
 
 
-def conflict_text_is_pinned(path: str, text: str) -> bool:
-    """True only when every non-empty line inside every conflict block is a pinned line."""
-    patterns = line_patterns(path)
-    if not patterns:
-        return False
-    inside, saw = False, False
-    for line in text.splitlines():
-        if line.startswith("<<<<<<<"):
-            if inside:
-                return False
-            inside, saw = True, True
-        elif line.startswith(">>>>>>>"):
-            if not inside:
-                return False
-            inside = False
-        elif line.startswith(("|||||||", "=======")):
-            if not inside:
-                return False
-        elif inside and line.strip() and not any(pattern.match(line) for pattern in patterns):
-            return False
-    return saw and not inside
-
-
-def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> bool:
-    """True only when the git 3-way conflict text for a line path contains pinned lines alone."""
-    base_done = proc.run(("git", "merge-base", ours, theirs), cwd=root, timeout=60)
-    if base_done.code != 0 or not str(base_done.stdout).strip():
-        return False
-    shas = {
-        "ours": ours,
-        "base": str(base_done.stdout).splitlines()[0].strip(),
-        "theirs": theirs,
-    }
-    texts: dict[str, str] = {}
-    for label, sha in shas.items():
-        shown = proc.run(("git", "show", f"{sha}:{path}"), cwd=root, timeout=60)
-        if shown.code != 0:
-            return False
-        texts[label] = str(shown.stdout)
-    with tempfile.TemporaryDirectory() as tmp:
-        files = {}
-        for label, text in texts.items():
-            target = Path(tmp) / label
-            target.write_text(text, encoding="utf-8")
-            files[label] = str(target)
-        merged = proc.run(
-            ("git", "merge-file", "-p", "--diff3", files["ours"], files["base"], files["theirs"]),
-            cwd=root,
-            timeout=60,
-        )
-    return 0 < merged.code < 255 and conflict_text_is_pinned(path, str(merged.stdout))
-
-
 def ownership_view() -> dict[str, Any]:
     return {
         "classes": list(CLASSES),
@@ -389,6 +341,7 @@ def ownership_view() -> dict[str, Any]:
         "derived_paths": sorted(DERIVED_PATHS),
         "whole_derived_paths": sorted(WHOLE_DERIVED_PATHS),
         "hand_paths": sorted(HAND_PATHS),
+        "union_paths": sorted(UNION_PATHS),
         "section_paths": sorted(SECTION_PATHS),
         "section_markers": {path: list(markers) for path, markers in SECTION_MARKERS.items()},
         "line_patterns": {path: list(patterns) for path, patterns in LINE_PATTERNS.items()},
