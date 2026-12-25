@@ -39,7 +39,8 @@ override only existing `colour`, `type` and `space` leaves through `TokenSheet`,
 installed packs are `backend/app/curated/packs/essays` (articles from ten minutes on a briefing
 desk), `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk)
 and `backend/app/curated/packs/evening_paper` (a style pack overriding palette, body type and
-spacing).
+spacing). Section packs (`kind: section`) compose a procedural section from offered material
+through the same front door; see [procedural sections](procedural-sections.md).
 
 ## Worked extensions
 
