@@ -1,7 +1,7 @@
 """The review station's data: every edition it can compose, in every frame, one command.
 
 `uv run python -m app.curated.probes.review` writes what the owner reads when he judges
-the paper (`docs/archive/curated-edition-implementation-plan-2026-11.md` §6 item 4);
+the paper;
 the team opens one directory, `harness-local/review/`, after every change, never a commit:
 
 - the seven fixture editions of `backend/tests/curated_fixture/`, their editorial plans

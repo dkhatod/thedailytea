@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -304,7 +305,9 @@ def test_contents_normalization_still_reports_a_non_digit_text_change() -> None:
 
 
 def test_identity_match_reads_real_plan_fixture_and_flags_a_shift() -> None:
-    demo = json.loads((SCRIPTS.parent / "backend/tests/fixtures/plan_demo.json").read_text())
+    demo = json.loads(
+        gzip.decompress((SCRIPTS.parent / "backend/tests/fixtures/plan_demo.json.gz").read_bytes())
+    )
     pages = demo["pages"]
     shifted = []
     for page in pages:

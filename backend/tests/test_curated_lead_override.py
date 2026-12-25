@@ -12,13 +12,14 @@ at all there — the desk selection seats it, the alternate refuses it, and the 
     EditError: lead override '9a795969-…' is not eligible in this edition
 
 That is what a real reader's 157-source paper did after 26 minutes, three times, so no edition
-printed (evidence/press-speed/compose-stages.txt). `tests/curated_fixture/lead-refused-pool.json`
+printed (evidence/press-speed/compose-stages.txt). `tests/curated_fixture/lead-refused-pool.json.gz`
 is the twelve real items, minimised from the 3,253-item day, that reproduce it.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import json
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from app.curated.editor.types import Edition, History
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, facts
 
-FIXTURE = Path(__file__).parent / "curated_fixture" / "lead-refused-pool.json"
+FIXTURE = Path(__file__).parent / "curated_fixture" / "lead-refused-pool.json.gz"
 
 #: The story the desk selection gave room to and the whole day's selection ranked below its cap.
 REFUSED_LEAD = "9a795969-1815-4e0a-9736-72babe1a36f8"
@@ -40,7 +41,7 @@ REFUSED_LEAD = "9a795969-1815-4e0a-9736-72babe1a36f8"
 
 def refused_day() -> Edition:
     """The minimised real day: twelve items of a reader's 3,253, and its own reader state."""
-    document = json.loads(FIXTURE.read_text())
+    document = json.loads(gzip.decompress(FIXTURE.read_bytes()))
     history = document["history"]
     featured = history["featured"]
     return Edition(

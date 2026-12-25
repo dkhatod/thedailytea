@@ -21,6 +21,7 @@ trigger, `pour.max_trailing_slack_px`) and the working area's band window (`band
 
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 from typing import Any
@@ -60,7 +61,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 def plan_of(name: str) -> dict[str, Any]:
     """One recorded fixture plan, whole: the pages and the frame they were poured into."""
-    return json.loads((FIXTURES / f"plan_{name}.json").read_text())
+    return json.loads(gzip.decompress((FIXTURES / f"plan_{name}.json.gz").read_bytes()))
 
 
 def frame_of(plan: dict[str, Any], style: Style | None = None) -> Frame:

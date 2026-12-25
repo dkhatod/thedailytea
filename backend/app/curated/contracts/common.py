@@ -2,8 +2,7 @@
 
 Every contract model is frozen and forbids extra fields. A field that carries a
 length or a coordinate is whole pixels at 96 dpi, measured from the frame's top
-left corner, and its name ends in `_px`
-(`docs/archive/curated-edition-implementation-plan-2026-11.md` §2.10).
+left corner, and its name ends in `_px`.
 """
 
 from __future__ import annotations
@@ -152,8 +151,7 @@ class Reason(CuratedModel):
 class FitCode(CuratedModel):
     """One move the composer made to close a short page.
 
-    Step numbers are the page kit's §7.5 table, not `flow.js`'s
-    (`docs/archive/curated-edition-implementation-plan-2026-11.md` §2.10).
+    Step numbers are the page kit's §7.5 table, not `flow.js`'s.
     """
 
     step: int = Field(ge=1, le=5)

@@ -84,7 +84,6 @@ API and worker write JSON logs to a stream (Python's default stderr) with a reda
 From the repository root:
 
 ```bash
-python3 scripts/fetch_core_models.py  # picture models, verified by SHA-256
 make setup
 ```
 

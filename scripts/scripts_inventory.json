@@ -140,7 +140,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 401,
+      "lines": 394,
       "callers": {
         "make": [
           "verify-docs",
@@ -222,7 +222,7 @@
     "check_examples": {
       "role": "gate",
       "owner": "docs",
-      "lines": 673,
+      "lines": 669,
       "callers": {
         "make": [],
         "scripts": [
@@ -754,9 +754,7 @@
           "scripts/measure_printed.py"
         ],
         "tests": [],
-        "docs": [
-          "docs/archive/composition-engine-gaps-2026-12.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -1664,20 +1662,22 @@
           "scripts/tests/test_fetch_core_models.py"
         ],
         "docs": [
-          "README.md",
           "backend/app/core/CONTEXT.md",
           "backend/app/core/models/README.md",
           "docs/agent-context/README.md",
           "docs/development-setup.md",
           "docs/third-party-assets.md"
         ],
-        "ci": []
+        "ci": [
+          ".github/workflows/nightly.yml",
+          ".github/workflows/verify.yml"
+        ]
       },
       "selftest": [],
       "test": "scripts/tests/test_fetch_core_models.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_fetch_core_models.py"
+        "via": ".github/workflows/verify.yml"
       }
     },
     "fetch_models": {
@@ -1698,7 +1698,7 @@
       "test": null,
       "reached": {
         "state": "one-shot",
-        "via": "`backend/app/core/models/README.md:55` tells a human to run it"
+        "via": "`backend/app/core/models/README.md:56` tells a human to run it"
       }
     },
     "flake_hunt": {
@@ -1802,7 +1802,6 @@
         "docs": [
           "CONTRIBUTING.md",
           "backend/app/repositories/CONTEXT.md",
-          "docs/archive/postgres-implementation-brief-2026-12.md",
           "docs/migrations.md",
           "docs/schema.md",
           "docs/tooling.md"
@@ -2282,9 +2281,7 @@
           "scripts/tests/test_land_check_sizes.py",
           "scripts/tests/test_land_train.py"
         ],
-        "docs": [
-          "docs/archive/README.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [
@@ -2313,7 +2310,6 @@
           "scripts/tests/test_verdict_base.py"
         ],
         "docs": [
-          "docs/archive/README.md",
           "harness/scorecard/scorecard.md"
         ],
         "ci": []
@@ -2969,10 +2965,7 @@
           "scripts/edition_reel/tests/test_page_shots.py"
         ],
         "docs": [
-          "docs/archive/composition-engine-gaps-2026-12.md",
-          "docs/archive/edition-build-2026-11-30-to-12-02.md",
-          "docs/composition-engine-operating.md",
-          "docs/mockups/curated-edition/edition-1/README.md"
+          "docs/composition-engine-operating.md"
         ],
         "ci": []
       },

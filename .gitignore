@@ -11,6 +11,20 @@
 # --- Agentic harness: local, per-developer, never committed ----------------
 harness-local/
 
+# Local lane artifacts: evidence, reviews, reports, worklogs, scratch and design
+# corpora stay on the machine. Root-anchored so product docs and test fixtures
+# with the same names remain committable.
+/evidence/
+/reports/
+/reviews/
+/review/
+/worklogs/
+/worklog/
+/scratch/
+/mockups/
+/corpus/
+/frontend/static/beat/
+
 # Onboarding guide: generated locally, git-ignored per dev decision 2026-10-12
 
 # Editor / agent tool local configs (keep shared rules in AGENTS.md only)
@@ -275,8 +289,10 @@ backups/
 .pi/npm/
 .pi
 
-# Downloaded core model weights and local frontend experiments.
+# Core picture weights are fetched and SHA-256 verified by
+# scripts/fetch_core_models.py (make setup, CI and the Docker build), never committed.
 /backend/app/core/models/*.onnx
+/backend/app/core/models/*.onnx.part
 /frontend/*.tmp.mjs
 
 # Legacy harness task records (the pre-#122 task ceremony): local history,

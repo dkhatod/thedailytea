@@ -1,5 +1,16 @@
 # Search hygiene — read by ripgrep (.rgignore > .ignore > .gitignore), NOT by plain grep.
-# harness-local/ is per-developer, gitignored local material (corpora, caches, review
-# artefacts). Keep it out of default repo searches; product source and docs stay
-# visible. Use `rg --no-ignore` or an explicit path when local data is wanted.
+# harness-local/ and local lane artifacts are per-developer, gitignored material
+# (corpora, caches, review artefacts). Keep them out of default repo searches;
+# product source and docs stay visible. Use `rg --no-ignore` or an explicit path
+# when local data is wanted.
 /harness-local/
+/evidence/
+/reports/
+/reviews/
+/review/
+/worklogs/
+/worklog/
+/scratch/
+/mockups/
+/corpus/
+/frontend/static/beat/

@@ -1,4 +1,3 @@
-/* Artwork, geometry and keyframes ported from docs/mockups/homepage/homepage.html. */
 /* ---------- Delivery scene ---------- */
 .delivery-scene{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(#f6edd9 0,#eadfc6 62%,#d8c9a8 62%,#cdbb97 100%);transition:opacity .7s,visibility .7s}
 .delivery-scene[data-wx="clear"]{background:linear-gradient(#fbe9bd 0,#f6dca4 62%,#d9c28f 62%,#cdb482 100%)}

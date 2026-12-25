@@ -6,7 +6,7 @@ Relevant code: `backend/app/core/` · `backend/app/core/models/README.md` · `sc
 ## Key contract/invariants
 - `pyproject.toml` `[tool.importlinter]` owns what `core` may import; `backend/tests/test_architecture.py` keeps the contract set honest.
 - Picture passes return measured facts, not layout decisions (`backend/app/core/matte.py`, `backend/app/core/subject_mask.py`, `backend/app/core/upscale.py`, `backend/app/core/text_detect.py`).
-- Three ONNX weights are tracked under `backend/app/core/models/`; `backend/app/core/models/README.md` owns URLs and licences, `scripts/fetch_core_models.py::MODELS` digests. A missing weight yields no measurement.
+- Three ONNX weights are fetched into `backend/app/core/models/` by `scripts/fetch_core_models.py` (`make setup`, CI and the Docker build) and verified by SHA-256; they are not tracked. `backend/app/core/models/README.md` owns URLs and licences, `scripts/fetch_core_models.py::MODELS` digests. A missing weight yields no measurement.
 - `scripts/fetch_models.py` fetches the 1.4 GB matting models; `backend/app/core/models/tools.json` owns their rows. `backend/app/core/auth/` is security-adjacent — `docs/auth-and-api.md` owns its contract.
 
 ## Call/data flow

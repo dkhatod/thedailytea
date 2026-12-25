@@ -36,7 +36,7 @@ AI-assisted contributions are welcome. You are responsible for the change howeve
 
 Update the owning doc for user-facing or contract changes, and link the owner instead of repeating a fact. Start at [docs](docs/README.md#start-by-task); use canonical terms from [terminology](docs/terminology.md); write plain, active, present-tense prose and use uppercase placeholders such as `YOUR_APP_ID`.
 
-Add a page only when it owns a fact. Move or retire a page by updating its inbound links; keep a historical record under [archive](docs/archive/README.md) only when another record cites it, otherwise Git history is the archive. A proposal is not approval; the owning live docs hold current decisions.
+Add a page only when it owns a fact. Move or retire a page by updating its inbound links; Git history is the archive. A proposal is not approval; the owning live docs hold current decisions.
 
 Generated files are owned by one manifest, `scripts/derive_manifest.py` (classes tree, line, codegen, commit, section, hand; owners, writers, conflict rules and fail-closed coverage). `uv run python scripts/rederive.py` refreshes tree, line and commit artifacts including `styleRows.ts` and `curated-fonts.css`; `make docs-openapi` writes `openapi.json` and the generated client; hand-owned paths such as `scripts/view.py` and `backend/vulture_baseline.txt` stay source-owned and never resolve to `--ours`. `docs/schema.md` section 3 is a generated `section` block written by `scripts/gen_schema_doc.py` against a migrated database, while its prose outside the markers stays source-owned. Never edit generated files by hand; commands, exit meanings and the source-only `scripts/wave_materialize.py` receipt live in [tooling](docs/tooling.md).
 

@@ -68,10 +68,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] -
 
 TIMEOUT = -1
 
-#: Where the commands a person reads live. `docs/archive/` is absent on purpose: an archived page
-#: describes a tree nobody has, so its failures are not findings.
 DOC_GLOB = "docs/**/*.md"
-DOC_SKIP = ("docs/archive/",)
 #: The tool page the project's own `AGENTS.md` points at for tools and private feedback.
 TOOL_PAGES = ("harness/README.md",)
 LIVE_HARNESS = (
@@ -289,8 +286,7 @@ def extract(root: Path = ROOT) -> list[Example]:
     found: list[Example] = []
     for path in sorted(root.glob(DOC_GLOB)):
         relative = path.relative_to(root).as_posix()
-        if not any(relative.startswith(skip) for skip in DOC_SKIP):
-            found += docs_examples(path.read_text(encoding="utf-8"), relative)
+        found += docs_examples(path.read_text(encoding="utf-8"), relative)
     for name in TOOL_PAGES + LIVE_HARNESS:
         if (path := root / name).exists():
             # Both shapes: a page holds fenced commands *and* the kit's `- question → `make x``

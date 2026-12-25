@@ -1,5 +1,5 @@
 /**
- * The login scene's light engine, ported from docs/mockups/login/login-final.html
+ * The login scene's light engine, after the locked final login mockup
  * (locked final: rose hue, 100% warmness, 85% lamp strength, rect shape,
  * 0.5 falloff, 100% sun strength, clean edge).
  *

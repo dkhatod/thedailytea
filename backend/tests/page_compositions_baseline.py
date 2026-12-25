@@ -1,4 +1,4 @@
-"""Tracked writer and read-only keyed diff for `page_compositions_baseline.json`.
+"""Tracked writer and read-only keyed diff for `page_compositions_baseline.json.gz`.
 
 `test_curated_page_compositions.py::test_only_the_composed_desk_s_pages_move` compares every
 desk's A4 pages (keyed by desk#ordinal, excluding the composed desks and the colophon) against this
@@ -20,6 +20,7 @@ missing a night (never a pass).
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
 from collections.abc import Mapping, Sequence
@@ -34,7 +35,7 @@ from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 
-BASELINE = Path(__file__).resolve().parent / "page_compositions_baseline.json"
+BASELINE = Path(__file__).resolve().parent / "page_compositions_baseline.json.gz"
 
 NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")
 
@@ -176,6 +177,19 @@ def night_plan(name: str) -> PagePlan:
     return plan.page_plans["a4"]
 
 
+def _read_text(path: Path) -> str:
+    if path.suffix == ".gz":
+        return gzip.decompress(path.read_bytes()).decode()
+    return path.read_text()
+
+
+def _write_text(path: Path, text: str) -> None:
+    if path.suffix == ".gz":
+        path.write_bytes(gzip.compress(text.encode(), compresslevel=9, mtime=0))
+    else:
+        path.write_text(text)
+
+
 def _read_baseline(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise BaselineGap(
@@ -183,7 +197,7 @@ def _read_baseline(path: Path) -> dict[str, Any]:
             f"  uv run python backend/tests/page_compositions_baseline.py --write"
         )
     try:
-        document = json.loads(path.read_text())
+        document = json.loads(_read_text(path))
     except ValueError as bad:
         raise BaselineGap(f"{path} is not JSON ({bad}) — rewrite it with --write") from bad
     if not isinstance(document, dict):
@@ -191,11 +205,15 @@ def _read_baseline(path: Path) -> dict[str, Any]:
     return document
 
 
+def load_baseline(path: Path = BASELINE) -> dict[str, Any]:
+    return _read_baseline(path)
+
+
 def _read_for_write(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        document = json.loads(path.read_text())
+        document = json.loads(_read_text(path))
     except ValueError as bad:
         raise BaselineGap(
             f"{path} is not JSON ({bad}); refusing to overwrite it — inspect or remove it, "
@@ -244,7 +262,7 @@ def write(
     existing = _read_for_write(baseline)
     computed = {name: pinned_pages(night_plan(name)) for name in names}
     baseline.parent.mkdir(parents=True, exist_ok=True)
-    baseline.write_text(json.dumps({**existing, **computed}))
+    _write_text(baseline, json.dumps({**existing, **computed}))
     return computed
 
 

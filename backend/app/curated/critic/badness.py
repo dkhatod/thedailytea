@@ -1,7 +1,7 @@
 """What a bad page costs: one number per page and per edition, so a regression shows.
 
 `badness.py` is one small thing: a weight for each finding, and the fill cost the fit
-search pays for (`docs/archive/curated-edition-implementation-plan-2026-11.md` §5):
+search pays for:
 `|g| * 1500 + pages * 200 + sum(slack^2 / 10)`). Step 3 and later compare two editions by
 comparing this number, so it must move when a page gets worse and stay put when it does
 not.

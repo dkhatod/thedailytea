@@ -4,8 +4,7 @@ placement per rendition, so a spent still is removed from the pool and every
 later offer sees a smaller pool. The pool is the state the negotiation runs on;
 the negotiation never spends a still it did not take.
 Content identity is the dedupe key, never the file name: the mock's E/F defect
-was one file shipped under two names (`mo-songs-2.jpg` and
-`plate-hero-20min-songs.jpg`, one md5). Two addresses that measure to the same
+was one file shipped under two names, one md5. Two addresses that measure to the same
 fingerprint are the same still, and the pool refuses the second by structured
 reason so the colophon can say what it removed and why.
 """

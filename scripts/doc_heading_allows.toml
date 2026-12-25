@@ -425,7 +425,7 @@ why = "page pipeline owned by docs/composition-engine.md Pipeline; drawing rows 
 [[allow]]
 doc = "docs/drawing-vocabulary.md"
 heading = "## Gaps, named (never hidden)"
-why = "dated gap register moved to docs/archive/composition-engine-gaps-2026-12.md and Git history; live limits owned by docs/composition-engine-decisions.md."
+why = "dated gap register retired to Git history; live limits owned by docs/composition-engine-decisions.md."
 
 [[allow]]
 doc = "docs/drawing-vocabulary.md"
@@ -871,3 +871,8 @@ why = "clean baseline groups Reading tables under section 3.6."
 doc = "docs/schema.md"
 heading = "3.7 Ungrouped tables"
 why = "clean 38-table baseline assigns every table to a context group; ungrouped section dropped."
+
+[[allow]]
+doc = "docs/third-party-assets.md"
+heading = "## Screenshots and illustrative images"
+why = "cull-repo-bloat-1 removed rendered mockups; design fixtures and licence rules are named under Design fixtures."

@@ -5,7 +5,7 @@ verified: 2026-12-24
 
 # PostgreSQL architecture: what must be true at commit
 
-**Design rationale; live schema is [data model](data-model.md) and [schema](schema.md).** The clean baseline landed with per-paper membership, locked revisions, single-INSERT editions, qualification evidence, composite ownership keys, the reads clearing-generation fence and exact kept-source versions. Follow episodes were dropped (B1) and printed search derives from `edition_items`. The remaining ideas below are design rationale, not current schema. Background: [design review](archive/postgres-design-2026-12.md) and [implementation brief](archive/postgres-implementation-brief-2026-12.md).
+**Design rationale; live schema is [data model](data-model.md) and [schema](schema.md).** The clean baseline landed with per-paper membership, locked revisions, single-INSERT editions, qualification evidence, composite ownership keys, the reads clearing-generation fence and exact kept-source versions. Follow episodes were dropped (B1) and printed search derives from `edition_items`. The remaining ideas below are design rationale, not current schema.
 
 ## Still proposed — not built
 

@@ -1,7 +1,6 @@
 /**
  * The page plan, as the reader sees it: the frozen display list the composer
- * measured (docs/archive/curated-edition-implementation-plan-2026-11.md §2.2, §2.10; the schema
- * is `backend/app/curated/contracts/page_plan.py`).
+ * measured (the schema is `backend/app/curated/contracts/page_plan.py`).
  *
  * The reader draws these values and measures nothing. This module holds the
  * shape, the frame lookup and the document order; it decides no geometry.

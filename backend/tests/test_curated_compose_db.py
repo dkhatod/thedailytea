@@ -1,7 +1,7 @@
 """The curated engine in the compose path: a stored edition, its plans, and its refusal.
 
-Step 5 of `docs/archive/curated-edition-implementation-plan-2026-11.md`, against a real
-Postgres. What is proved here is the product's behaviour, not the engine's: a curated
+The curated engine against a real Postgres. What is proved here is the product's
+behaviour, not the engine's: a curated
 paper stores one page plan per frame and the editorial plan with the critic's summary,
 every printed item gets a placement-less `edition_items` row, and a refusal fails the job
 with a structured reason instead of falling back to legacy (ADR-0089 §2-§5). The legacy

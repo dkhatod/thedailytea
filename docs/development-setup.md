@@ -5,11 +5,10 @@ Set up Postgres, dependencies and `.env`, then run the API, web app and worker l
 ## Setup
 
 ```bash
-python3 scripts/fetch_core_models.py
 make setup
 ```
 
-`make setup` installs missing tooling, asks where the app and test suite connect, writes `.env` and verifies the install. It is safe to re-run; `make setup-check` reports missing Python/frontend dependencies and `.env` with the exact fix command, exits 1 when anything is missing, and changes nothing.
+`make setup` installs missing tooling, fetches and verifies the core picture models, asks where the app and test suite connect, writes `.env` and verifies the install. It is safe to re-run; `make setup-check` reports missing Python/frontend dependencies and `.env` with the exact fix command, exits 1 when anything is missing, and changes nothing.
 
 For a non-interactive run, pass the answers as flags:
 

@@ -15,13 +15,11 @@ These tests are the falsifier. They fail on the two real plans before the negoti
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-FIXTURES = Path(__file__).parent / "fixtures"
+from tests.page_air import plan_of
 
 #: The smallest measure a block may set words in. A number a designer tunes, so it moves into
 #: the style with the negotiation (`suite.sub.min_px`); the test names the same floor, so the
@@ -39,10 +37,7 @@ WRAP_LINES = 3
 
 
 def _plans() -> list[tuple[str, dict]]:
-    return [
-        (name, json.loads((FIXTURES / f"plan_{name}.json").read_text()))
-        for name in ("demo", "artpaper")
-    ]
+    return [(name, plan_of(name)) for name in ("demo", "artpaper")]
 
 
 #: Papers that still state a narrow cell, with the sentence the check prints. Both papers are
@@ -53,7 +48,7 @@ KNOWN: dict[str, str] = {}
 
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])
 def test_no_cell_sets_reading_in_a_measure_narrower_than_the_floor(paper: str) -> None:
-    plan = json.loads((FIXTURES / f"plan_{paper}.json").read_text())
+    plan = plan_of(paper)
     narrow = [
         (page["n"], primitive.get("role"), primitive.get("w_px"))
         for page in plan["pages"]

@@ -9,6 +9,7 @@ keyed digests, while public synthetic exemplars pin the mandatory destination ex
 from __future__ import annotations
 
 import copy
+import gzip
 import hashlib
 import hmac
 import json
@@ -17,7 +18,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-FREEZE_PATH = Path(__file__).with_name("fixtures") / "curated_eligibility_freeze.json"
+FREEZE_PATH = Path(__file__).with_name("fixtures") / "curated_eligibility_freeze.json.gz"
 SCHEMA = "curated-eligibility-freeze/1"
 EXEMPLAR_SCHEMA = "curated-eligibility-exemplars/1"
 DAYS = (
@@ -94,7 +95,10 @@ def home_allowed(entry: Mapping[str, Any], kind: object) -> bool:
 
 
 def load_freeze(path: Path | None = None) -> dict[str, Any]:
-    return json.loads((path or FREEZE_PATH).read_text())
+    target = path or FREEZE_PATH
+    raw = target.read_bytes()
+    text = gzip.decompress(raw).decode() if target.suffix == ".gz" else raw.decode()
+    return json.loads(text)
 
 
 def expected_day(day: str, *, path: Path | None = None) -> dict[str, Any]:

@@ -61,7 +61,8 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: Slack one in `docs/` and `scripts/`, zero in `root/`: below the reviewer's two-citation page.
 #: The tip-audit land de-cited two fixtures on 15 Dec and the old zero-slack total told the next
 #: lane to "lower the floor"; `reader_floor.POLICY` says lowering belongs in the deleting commit.
-TREE = {"root": 0, "docs/": 90, "scripts/": 58}
+# why: docs/archive and docs/mockups deleted (docs/ measured 61) · cull-repo-bloat-1
+TREE = {"root": 0, "docs/": 60, "scripts/": 58}
 #: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
 #: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
@@ -148,14 +149,6 @@ def _targets(root: Path) -> set[str] | None:
 #: still a finding, and the sweep stays green in a checkout that has no private tree - which is
 #: what lets `make sabotage` run in the nightly's detached worktree at all.
 HISTORICAL: dict[tuple[str, str], str] = {
-    (
-        "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
-        "test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
-    ): "archived GAP-09: deleted as stale in bcba7ef7; the row records the gap it found",
-    (
-        "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
-        "backend/tests/test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
-    ): "archived GAP-09: deleted as stale in bcba7ef7; the row records the gap it found",
     (
         "docs/adr/0100-sections-are-records.md",
         "backend/tests/test_curated_desk_records.py::test_the_six_default_records_reproduce_every_corpus_day",

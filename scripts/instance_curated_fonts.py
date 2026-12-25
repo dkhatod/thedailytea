@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Make the curated edition's font cuts, and the width table each cut is measured with.
 
-The composer breaks every line on the server and the reader draws those lines
-(docs/archive/curated-edition-implementation-plan-2026-11.md §2.1). That only holds if the server
+The composer breaks every line on the server and the reader draws those lines.
+That only holds if the server
 measures the same file the reader draws (§2.6), so each cut and its table are made
 together here, from one instance of the variable font, and the table records the
 woff2's sha256 so a later edit to either cannot pass unseen.

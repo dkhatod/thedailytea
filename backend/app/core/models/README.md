@@ -1,9 +1,10 @@
 # Picture models
 
-The three small core weights are downloaded at Docker build time from pinned
-revisions and checked against SHA-256. Native developers can fetch the same
-files with `python3 scripts/fetch_core_models.py`. Built images work offline;
-a fresh build needs access to the pinned download hosts.
+The three small core weights are third-party binaries fetched from pinned
+revisions and checked against SHA-256; they are not committed to Git. The Docker
+build, `make setup` and CI fetch and verify them with
+`scripts/fetch_core_models.py`. Built images work offline; a fresh build or
+checkout needs access to the pinned download hosts once.
 
 `u2netp.onnx` — 4.6 MB, the small U-2-Net saliency model, used by `core/subject_mask.py` to state a
 picture's subject (a mask, a box and a coverage).

@@ -28,7 +28,6 @@ One row per task; start at the owner and follow only the next question.
 | Verify a change | [Tooling](tooling.md) | [Test visibility](testing-visibility.md) · [Test value](test-value.md) |
 | Database design rationale | [PostgreSQL architecture](postgres-architecture.md) | [Data model](data-model.md) · [Schema](schema.md) |
 | Find an existing concept | [Concepts](concepts.md) — `make concepts` | — |
-| History/mockups | [Archive](archive/README.md) | [Mockups](mockups/curated-edition/README.md) |
 | Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |
 | Report a vulnerability | [SECURITY](../SECURITY.md) | — |
 

@@ -2155,7 +2155,7 @@
    "area": "backend/curated",
    "purpose": "One move the composer made to close a short page.",
    "consumers": 13,
-   "lines": 10
+   "lines": 9
   },
   {
    "name": "RouteSelection",

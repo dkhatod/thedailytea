@@ -196,6 +196,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Fetch verified core picture models
+        run: uv run python scripts/fetch_core_models.py
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       # Migrations land on the disposable database itself: the drift guard
@@ -620,6 +622,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Fetch verified core picture models
+        run: uv run python scripts/fetch_core_models.py
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       # Migrations land on the disposable database itself: a test database

@@ -36,20 +36,18 @@ metadata, and are checked by `backend/tests/test_subset_font_licences.py`.
 Confirm the source, license and font-name requirements for every other exact
 file against the SIL OFL before publication.
 
-## Screenshots and illustrative images
+## Design fixtures
 
-The repository includes rendered screenshots in `docs/mockups/`.
-Some render real anime artwork,
-publisher content and video thumbnails. Ownership of a layout does not grant
-redistribution rights for its source material. Review each screenshot and its
-contents; replace or remove material without an appropriate permission or other
-basis for publication.
+The curated-edition fixtures under `docs/mockups/curated-edition/` are HTML,
+CSS and JavaScript records for tests and the development review station. They
+carry no rendered artwork or third-party screenshots; do not add source images
+without permission and a licence record.
 
 ## Publication checklist
 
 - Verify the exact model files and conversion provenance, not only the projects.
 - Include the applicable copyright notices, license texts and any required
   attribution in source and container distributions.
-- Check modified font names and the rights in every published screenshot.
+- Check modified font names and the rights in every published image.
 - Review third-party fixtures, bundled dependencies and agent skills separately;
   this inventory does not certify them.

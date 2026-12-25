@@ -5,7 +5,7 @@ behind the figure; a scrim avoids the subject; a crop keeps it whole (`docs/art-
 All three need to know where the figure is, once, as a fact.
 
 The model is U-2-Net's small variant through onnxruntime on the CPU: measured here at ~100 ms a
-picture and 20 ms to load, from a 4.6 MB file that ships in the tree. The budget is
+picture and 20 ms to load, from the 4.6 MB verified model fetched into the tree. The budget is
 `MAX_SUBJECTS_PER_RUN` a run, so a morning's ingest spends a second, not a minute.
 """
 

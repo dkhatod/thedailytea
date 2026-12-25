@@ -15,7 +15,6 @@ one fetchable AniList cover on each night is the one the plate prints.
 from __future__ import annotations
 
 import copy
-import json
 from functools import cache
 from pathlib import Path
 
@@ -39,6 +38,7 @@ from tests.page_compositions_baseline import (
     EXCLUDED_ROLES,
     NIGHTS,
     keyed_pages,
+    load_baseline,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -253,7 +253,7 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     primitive, so unnamed changes fail. Re-pin after inspecting the moved pages with
     `uv run python backend/tests/page_compositions_baseline.py --write`.
     """
-    frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
+    frozen = load_baseline()
     plan = _night(name)
     want_pages = frozen.get(name, {})
     moved: list[str] = []

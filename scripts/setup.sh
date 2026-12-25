@@ -41,4 +41,5 @@ if [ "${1:-}" = "--check" ]; then
   fi
 fi
 
+uv run python "$ROOT/scripts/fetch_core_models.py"
 exec uv run python "$ROOT/scripts/setup.py" "$@"

@@ -16,7 +16,7 @@
    that follow the card share its faces without a second copy. */
 
 /*
- * The edition page, after docs/mockups/reader/newspaper-2x2-zoom.html: fixed-size
+ * The edition page, after the locked newspaper mockup: fixed-size
  * sheets of aged paper on a dark desk. Components use these variables
  * (`bg-(--paper)`), so print can swap them in one place and a per-user theme
  * can later do the same (docs/reader.md, Paper and ink).

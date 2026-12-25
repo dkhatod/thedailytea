@@ -2,7 +2,7 @@
  *
  * The mockups used the Google CDN's *variable* Fraunces and Newsreader, where the browser
  * picks an optical size from the type size (`font-optical-sizing: auto`). The product ships
- * static cuts instead (docs/archive/curated-edition-implementation-plan-2026-11.md §2.6), and the composer
+ * static cuts instead, and the composer
  * breaks every line on the server from the same files (§2.1). So the optical size is baked
  * into each cut at build time and a type role names *its* cut:
  *
