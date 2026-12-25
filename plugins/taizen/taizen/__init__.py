@@ -16,8 +16,8 @@ clear art and key art as fallbacks for the gallery, and each mirrored `artwork` 
 image block with its source-stated picture kind. The primary `/i/a/{id}/logo` URL is kept
 in the payload but is not offered as a story picture: the source-chrome rule refuses a
 `/logo` address, and the gallery's source-stated `HDTVLOGO` title treatment is the offered
-title card. Episode stills are opt-in and bounded. Nothing here fetches an image byte, draws
-a cutout or invents a missing field.
+title card. Episode stills are bounded (default 6, `stills` 0 leaves them out). Nothing here
+fetches an image byte, draws a cutout or invents a missing field.
 """
 
 from __future__ import annotations

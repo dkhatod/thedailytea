@@ -9,8 +9,8 @@ Reads one anime's artwork and record from [Taizen](https://taizen.moe), keyed by
 Taizen's API is open, has no key, is rate limited per IP and requires the footer credit
 "Data from Taizen" linking to <https://taizen.moe> on every view that shows the data. The
 plugin stores the record's source-stated fields (cover, cover-xl, banner, clear art, key art,
-logo, artwork gallery rows and, when asked, episode stills) and maps the available work art to
-the existing `Picture` contract through the `taizen` facts adapter; `source_name` and every
+logo, artwork gallery rows and the latest episode stills, default 6) and maps the available
+work art to the existing `Picture` contract through the `taizen` facts adapter; `source_name` and every
 picture's `credit` carry the exact text, and rendering its link in a page footer is a
 reader/colophon owner gate. The primary `/i/a/{id}/logo` slot stays payload provenance (the
 source-chrome rule refuses `/logo` addresses); a gallery `HDTVLOGO` row is offered as a
