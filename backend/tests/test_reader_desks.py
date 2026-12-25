@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.api.v1.paper_desks_shapes import desks_out
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.desks import desk_for, open_desks
 from app.curated.facts import StoredVersion, build_facts
@@ -25,17 +26,25 @@ def _reader(
     desk_id: str = "reader_blockbusters",
     name: str | None = "Blockbusters",
     parent: str | None = "news",
-    **kw: object,
+    *,
+    room: str = "usual",
+    hidden: bool = False,
+    position: int | None = None,
+    cloth: str | None = None,
 ) -> DeskChoice:
     return DeskChoice(
         desk_id=desk_id,
-        room=str(kw.pop("room", "usual")),
-        hidden=bool(kw.pop("hidden", False)),
-        position=kw.pop("position", None),  # type: ignore[arg-type]
+        room=room,
+        hidden=hidden,
+        position=position,
         name=name,
         parent_desk_id=parent,
-        cloth=kw.pop("cloth", None),  # type: ignore[arg-type]
+        cloth=cloth,
     )
+
+
+def _style_choice(desk_id: str = "news") -> DeskChoice:
+    return DeskChoice(desk_id, "usual", False, None)
 
 
 def _story(source_id: str = "Some Source"):
@@ -59,14 +68,34 @@ def _story(source_id: str = "Some Source"):
 
 
 def test_reader_desk_under_a_style_desk_is_valid() -> None:
-    kept = validate([_reader()], STYLE)
-    assert [c.desk_id for c in kept] == ["reader_blockbusters"]
+    kept = validate([_style_choice(), _reader()], STYLE)
+    assert [c.desk_id for c in kept] == ["news", "reader_blockbusters"]
+
+
+def test_reader_desk_requires_its_style_parent_in_the_choices() -> None:
+    with pytest.raises(ValueError, match="not part of this paper"):
+        validate([_reader()], STYLE)
+
+
+def test_a_preserved_topic_choice_does_not_resurface_as_a_reader_desk() -> None:
+    stale = DeskChoice("topic-archaeology", "usual", False, None)
+    out = desks_out([stale, _reader()], STYLE)
+    ids = [row.desk_id for row in out.desks]
+    assert "topic-archaeology" not in ids
+    assert "reader_blockbusters" in ids
+
+
+def test_reader_id_and_cloth_reject_a_trailing_newline() -> None:
+    with pytest.raises(ValueError, match="unknown section"):
+        validate([_style_choice(), _reader("reader_child\n")], STYLE)
+    with pytest.raises(ValueError, match="cloth"):
+        validate([_style_choice(), _reader(cloth="wine\n")], STYLE)
 
 
 def test_reader_desk_under_another_reader_desk_is_valid() -> None:
     inner = _reader("reader_inner", "Inner", "reader_blockbusters")
-    kept = validate([_reader(), inner], STYLE)
-    assert len(kept) == 2
+    kept = validate([_style_choice(), _reader(), inner], STYLE)
+    assert len(kept) == 3
 
 
 def test_a_cycle_of_reader_desks_is_refused() -> None:
@@ -100,10 +129,10 @@ def test_a_style_desk_cannot_take_a_reader_name_or_parent() -> None:
 
 
 def test_cloth_must_be_a_named_cloth_or_hex() -> None:
-    validate([_reader(cloth="wine")], STYLE)
-    validate([_reader(cloth="#7c3aed")], STYLE)
+    validate([_style_choice(), _reader(cloth="wine")], STYLE)
+    validate([_style_choice(), _reader(cloth="#7c3aed")], STYLE)
     with pytest.raises(ValueError, match="cloth"):
-        validate([_reader(cloth="not a colour!")], STYLE)
+        validate([_style_choice(), _reader(cloth="not a colour!")], STYLE)
 
 
 def test_the_fallback_style_desk_still_cannot_be_hidden() -> None:

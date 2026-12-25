@@ -43,7 +43,7 @@ paper_sections = Table(
         ["paper_id", "parent_section_key"],
         ["paper_sections.paper_id", "paper_sections.section_key"],
         name="paper_sections_parent_fkey",
-        ondelete="SET NULL",
+        ondelete="SET NULL (parent_section_key)",
         deferrable=True,
         initially="DEFERRED",
     ),

@@ -1,4 +1,5 @@
 {
+  "backend/app/api/v1/paper_desks_shapes.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/app/core/job_error_contract.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/curated/contracts/page_plan.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "backend/app/curated/contracts/tokens.py": "style-pack breadth slice: TokenSheet partial colour/type/space overrides (split token_overrides), third installed style pack, style recipe/scaffold/preview modules and focused style-pack/token/front-door tests",
@@ -15,6 +16,7 @@
   "backend/app/services/curated_compose.py": "port paper-settings 1:1: reader-owned section fields and editor routing pass-through; within the 700-line Python ceiling",
   "backend/app/services/job_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/job_replay.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/app/services/paper_reader_desks.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/app/services/reader_plan.py": "base sync a347dda95: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/refresh.py": "PR250 flake root-fix: injectable task-wait seam in refresh service plus deterministic slow-source witness and true hang test double; all rows remain well within the 700-line Python ceiling",
   "backend/app/services/refresh_batch.py": "PR250 flake root-fix: injectable task-wait seam in refresh service plus deterministic slow-source witness and true hang test double; all rows remain well within the 700-line Python ceiling",
@@ -31,6 +33,8 @@
   "backend/tests/test_immersive_beat.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "backend/tests/test_proof3_scheduler_db.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/tests/test_proof3_zone_edit_db.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/tests/test_reader_desks.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
+  "backend/tests/test_reader_desks_db.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/tests/test_reader_plan.py": "base sync a347dda95: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/tests/test_substack_refresh_db.py": "PR250 flake root-fix: injectable task-wait seam in refresh service plus deterministic slow-source witness and true hang test double; all rows remain well within the 700-line Python ceiling",
   "backend/tests/test_worker_fair_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",

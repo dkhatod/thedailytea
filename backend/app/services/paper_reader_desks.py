@@ -13,8 +13,8 @@ from app.repositories.profile_desks import DeskChoice
 
 ROOMS = tuple(ROOM_WEIGHTS)
 
-READER_DESK_ID = re.compile(r"^reader_[a-z0-9][a-z0-9_]*$")
-_CLOTH = re.compile(r"^(#[0-9a-f]{6}|[a-z][a-z0-9_-]{0,31})$")
+READER_DESK_ID = re.compile(r"reader_[a-z0-9][a-z0-9_]*")
+_CLOTH = re.compile(r"#[0-9a-f]{6}|[a-z][a-z0-9_-]{0,31}")
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,7 @@ def validate(choices: Iterable[DeskChoice], style: Style) -> list[DeskChoice]:
         row = known.get(choice.desk_id)
         if choice.room not in ROOMS:
             raise ValueError(f"room {choice.room!r} is not one of {', '.join(ROOMS)}")
-        if choice.cloth is not None and not _CLOTH.match(choice.cloth):
+        if choice.cloth is not None and not _CLOTH.fullmatch(choice.cloth):
             raise ValueError(
                 f"cloth {choice.cloth!r} is not a named cloth or a #rrggbb colour;"
                 " Fix: pick a cloth"
@@ -104,7 +104,7 @@ def validate(choices: Iterable[DeskChoice], style: Style) -> list[DeskChoice]:
                     f"{row.name} is where the rest of the paper goes and cannot be hidden"
                 )
         else:
-            if not READER_DESK_ID.match(choice.desk_id):
+            if not READER_DESK_ID.fullmatch(choice.desk_id):
                 raise ValueError(
                     f"unknown section {choice.desk_id!r}; Fix: name a style desk"
                     " or a reader section (reader_...)"
@@ -129,18 +129,20 @@ def validate(choices: Iterable[DeskChoice], style: Style) -> list[DeskChoice]:
             continue
         parent = choice.parent_desk_id
         seen = {choice.desk_id}
-        while parent is not None and parent not in known:
-            parent_choice = by_id.get(parent)
-            if parent_choice is None:
-                raise ValueError(
-                    f"parent section {parent!r} is not part of this paper;"
-                    " Fix: name a section of this paper as the parent"
-                )
+        while parent is not None:
             if parent in seen:
                 raise ValueError(
                     f"section {choice.desk_id!r} would sit under itself;"
                     " Fix: choose a different parent"
                 )
+            parent_choice = by_id.get(parent)
+            if parent_choice is None:
+                raise ValueError(
+                    f"parent section {parent!r} is not part of this paper's choices;"
+                    " Fix: state the parent section in the same update"
+                )
             seen.add(parent)
+            if parent in known:
+                break
             parent = parent_choice.parent_desk_id
     return kept

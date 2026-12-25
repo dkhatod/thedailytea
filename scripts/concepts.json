@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1322,
-  "inline": 1756,
+  "shared": 1323,
+  "inline": 1755,
   "total": 3078
  },
  "concepts": [
@@ -556,6 +556,16 @@
    "purpose": "The caller's address, for throttling.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "desks_out",
+   "kind": "function",
+   "path": "backend/app/api/v1/paper_desks_shapes.py",
+   "symbol": "desks_out",
+   "area": "backend/api",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 42
   },
   {
    "name": "session_write_token",

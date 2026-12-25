@@ -40,7 +40,7 @@ async def set_choices(
     absent = [
         choice
         for choice in await repository.list(profile_id)
-        if choice.desk_id not in known and not READER_DESK_ID.match(choice.desk_id)
+        if choice.desk_id not in known and not READER_DESK_ID.fullmatch(choice.desk_id)
     ]
     await repository.replace(profile_id, [*kept, *absent])
     return kept

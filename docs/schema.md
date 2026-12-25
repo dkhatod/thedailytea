@@ -208,7 +208,7 @@ CREATE TABLE paper_sections (
 ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_paper_id_user_fkey
   FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
 ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_parent_fkey
-  FOREIGN KEY (paper_id, parent_section_key) REFERENCES paper_sections(paper_id, section_key) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+  FOREIGN KEY (paper_id, parent_section_key) REFERENCES paper_sections(paper_id, section_key) ON DELETE SET NULL (parent_section_key) DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX paper_sections_paper_user_idx ON paper_sections USING btree (paper_id, user_id);
 ```
 

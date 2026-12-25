@@ -777,12 +777,13 @@ id = "settings-contrast"
 lane = "print-a11y"
 claim = "Settings appearance changes keep the day and night contrast browser witness."
 applies_to = [
+  "frontend/src/lib/paperSettings/**",
   "frontend/src/routes/papers/*/settings/**",
 ]
 tests = [
-  "frontend/src/routes/papers/settings.contrast.e2e.ts",
+  "frontend/src/routes/papers/settings.shelf.e2e.ts",
 ]
-owner = "frontend/src/routes/papers/settings.contrast.e2e.ts"
+owner = "frontend/src/routes/papers/settings.shelf.e2e.ts"
 why = "Vitest render tests do not read computed contrast in the browser; the contrast flow is its own accessibility witness."
 
 [[tool.tdt.obligations.entry]]

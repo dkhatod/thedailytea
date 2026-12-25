@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.curated.contracts.style import Style
 from app.curated.styles import load_style
 from app.services.paper_desks import ROOMS, DeskChoice
+from app.services.paper_reader_desks import READER_DESK_ID
 
 
 class DeskChoiceIn(BaseModel):
@@ -65,7 +66,11 @@ def desks_out(choices: list[DeskChoice], style: Style | None = None) -> DesksOut
                 cloth=choice.cloth if choice else None,
             )
         )
-    readers = [choice for choice in choices if choice.desk_id not in style_ids]
+    readers = [
+        choice
+        for choice in choices
+        if choice.desk_id not in style_ids and READER_DESK_ID.fullmatch(choice.desk_id)
+    ]
     for choice in sorted(
         readers, key=lambda one: (one.position is None, one.position or 0, one.desk_id)
     ):

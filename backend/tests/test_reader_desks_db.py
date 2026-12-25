@@ -74,6 +74,81 @@ async def test_reader_desk_round_trips_through_the_api(client, session) -> None:
     assert all(d["desk_id"] != "reader_blockbusters" for d in desks)
 
 
+async def test_a_reader_child_needs_its_style_parent_in_the_update(client, session) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await session.commit()
+    refused = await client.put(
+        f"/v1/papers/{paper}/desks",
+        json={"desks": [READER]},
+    )
+    assert refused.status_code == 422, refused.text
+    desks = (await client.get(f"/v1/papers/{paper}/desks")).json()["desks"]
+    assert all(d["desk_id"] != "reader_blockbusters" for d in desks)
+
+
+async def test_a_preserved_topic_choice_does_not_return_as_a_ghost_desk(client, session) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await session.commit()
+    await session.execute(
+        text(
+            "INSERT INTO paper_sections"
+            " (paper_id, user_id, section_key, room, hidden)"
+            " VALUES (:p, :u, 'topic-archaeology', 'usual', false)"
+        ),
+        {"p": paper, "u": user_id},
+    )
+    await session.commit()
+    got = await client.get(f"/v1/papers/{paper}/desks")
+    assert got.status_code == 200, got.text
+    ids = {row["desk_id"] for row in got.json()["desks"]}
+    assert "topic-archaeology" not in ids
+    kept = await session.scalar(
+        text(
+            "SELECT count(*) FROM paper_sections"
+            " WHERE paper_id = :p AND user_id = :u AND section_key = 'topic-archaeology'"
+        ),
+        {"p": paper, "u": user_id},
+    )
+    assert kept == 1
+
+
+async def test_deleting_a_parent_section_detaches_its_child(
+    client, session, database: Database
+) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await session.commit()
+    put = await client.put(
+        f"/v1/papers/{paper}/desks",
+        json={
+            "desks": [
+                {"desk_id": "news", "room": "usual", "hidden": False, "position": None},
+                READER,
+            ]
+        },
+    )
+    assert put.status_code == 200, put.text
+    async with database.session_factory() as s:
+        await s.execute(
+            text(
+                "DELETE FROM paper_sections"
+                " WHERE paper_id = :p AND user_id = :u AND section_key = 'news'"
+            ),
+            {"p": paper, "u": user_id},
+        )
+        await s.commit()
+        parent = await s.scalar(
+            text(
+                "SELECT parent_section_key FROM paper_sections"
+                " WHERE paper_id = :p AND user_id = :u AND section_key = 'reader_blockbusters'"
+            ),
+            {"p": paper, "u": user_id},
+        )
+    assert parent is None
+
+
 async def test_a_child_cannot_hang_under_another_papers_desk(
     client, session, database: Database
 ) -> None:
