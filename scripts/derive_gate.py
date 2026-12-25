@@ -190,9 +190,11 @@ def _integration_change(root: Path, base: str, path: str) -> str:
     """Classify one changed path as derived, ledger or source for the derived-only gate."""
     import derive_manifest  # pyrefly: ignore[missing-import]
 
+    if path in _integration_ledger_paths():
+        return "ledger"
     owner = derive_manifest.owner_for(path)
     if owner is None:
-        return "ledger" if path in _integration_ledger_paths() else "source"
+        return "source"
     cls = owner.ownership_class
     if cls == derive_manifest.HAND_CLASS or owner.owner != "integration/wave":
         return "source"

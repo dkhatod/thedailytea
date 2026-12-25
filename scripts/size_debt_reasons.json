@@ -82,7 +82,7 @@
   "scripts/compose_ext_scaffold.py": "base sync 1f4068364: merged base changes from PR249/PR252 to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/compose_ext_section.py": "protect every require-referenced source from optional drop and add require/optional regression checks",
   "scripts/derive_coverage.py": "wave-owned hub union coverage: manifest validates source-editable union rows and owns the observed docs/ledger hub paths; within the ceiling",
-  "scripts/derive_gate.py": "post-#290 sync: #283 union ownership class skip in derived_path_problems beside #281 classifier growth; 587 merged lines within 700 ceiling, integration/wave records budgets and pins",
+  "scripts/derive_gate.py": "post-#290 sync: #283 union ownership class skip in derived_path_problems and ledger-first classification in _integration_change beside #281 classifier growth; 589 merged lines within 700 ceiling, integration/wave records budgets and pins",
   "scripts/derive_manifest.py": "wave-owned hub union ownership class and owner rows for observed docs/ledger hubs; manifest stays within the 700-line ceiling",
   "scripts/derived_conflict.py": "wave-owned hub union: deterministic JSON key and text token union merge plus land-train conflict resolution for wave hubs; within the ceiling",
   "scripts/edition_reel/loop.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
