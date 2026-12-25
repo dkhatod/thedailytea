@@ -626,7 +626,7 @@
     "compose_ext_section": {
       "role": null,
       "owner": null,
-      "lines": 267,
+      "lines": 290,
       "callers": {
         "make": [],
         "scripts": [
