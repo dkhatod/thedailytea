@@ -842,6 +842,19 @@ owner = "scripts/check_doc_citations.py"
 why = "A docs-only branch previously ran no tests; its citations, freshness dates and headings still need their guards."
 
 [[tool.tdt.obligations.entry]]
+id = "static-assets"
+lane = "docs-static"
+claim = "Static asset additions or removals keep every non-font, non-convention file referenced by product code, tests or docs."
+applies_to = [
+  "frontend/static/**",
+]
+tests = [
+  "scripts/tests/test_static_asset_references.py",
+]
+owner = "scripts/tests/test_static_asset_references.py"
+why = "The beat demo album art sat unreferenced in frontend/static/beat; a static-asset diff selects no frontend test by import graph, so the reference guard must run on the diff."
+
+[[tool.tdt.obligations.entry]]
 id = "derived-pins"
 lane = "derived"
 claim = "Derived pins and stamps keep their re-derive, stamp and size-pin witnesses."
