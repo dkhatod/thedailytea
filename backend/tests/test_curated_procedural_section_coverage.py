@@ -338,7 +338,70 @@ def test_paragraph_trim_yield_names_body_coverage() -> None:
     assert params["chosen"] == "essay_lead"
     assert params["cause"] == "body_coverage"
     assert params["kept_extra"] == 0
+    truncated = reasons_with(result, "body_truncated")
+    assert len(truncated) == 1
+    assert truncated[0].params["kept"] == 1
+    assert truncated[0].params["total"] == 4
     assert_no_contradictory_reasons(result)
+
+
+def test_form_preference_yield_reason_contract_is_closed_and_documented() -> None:
+    from pathlib import Path
+
+    _, contract, preview, style = loaded(RECORD)
+    compact = clone_contract(contract, gap=42, band=0.19)
+    record_default = compose_section(style, compact, preview.input, "a4", page_id="record_room")
+    record_required = compose_section(
+        style,
+        compact,
+        clone_input(preview.input, optional=("image_rainbows",)),
+        "a4",
+        page_id="record_room",
+    )
+    _, night_contract, night_preview, night_style = loaded(NIGHT)
+    night_wanted = night_preview.input.model_copy(
+        update={"form_preference": ("plate_hero", "essay_lead")}
+    )
+    night_trimmed = compose_section(
+        night_style, night_contract, night_wanted, "phone", page_id="night_out"
+    )
+    closed_params = {
+        "knob",
+        "preferred",
+        "chosen",
+        "cause",
+        "over_px",
+        "kept_extra",
+    }
+    closed_causes = {
+        "optional_coverage",
+        "body_coverage",
+        "page_budget",
+        "obligation_violated",
+        "obligation_unresolved",
+        "block_incomplete",
+    }
+    observed_causes = set()
+    for result in (record_default, record_required, night_trimmed):
+        yields = reasons_with(result, "form_preference_yielded")
+        assert len(yields) == 1
+        assert yields[0].kind == "layout"
+        params = yields[0].params
+        assert set(params) == closed_params
+        for key in ("knob", "preferred", "chosen", "cause"):
+            assert type(params[key]) is str and params[key]
+        for key in ("over_px", "kept_extra"):
+            assert type(params[key]) is int and params[key] >= 0
+        assert params["cause"] in closed_causes
+        observed_causes.add(params["cause"])
+    assert observed_causes == {"optional_coverage", "page_budget", "body_coverage"}
+    doc = (Path(__file__).resolve().parents[2] / "docs" / "procedural-sections.md").read_text(
+        encoding="utf-8"
+    )
+    assert "paragraph trim is avoided" not in doc
+    assert "paragraph-trim pass" in doc
+    for token in sorted(closed_params | closed_causes):
+        assert f"`{token}`" in doc
 
 
 def test_decoration_that_cannot_fit_is_suppressed_keeping_neutral_membership(monkeypatch) -> None:
