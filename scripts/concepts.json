@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1320,
-  "inline": 1710,
-  "total": 3030
+  "inline": 1711,
+  "total": 3031
  },
  "concepts": [
   {
@@ -2205,7 +2205,7 @@
    "area": "backend/curated",
    "purpose": "What one source states about one item, before the shared rules apply.",
    "consumers": 12,
-   "lines": 51
+   "lines": 50
   },
   {
    "name": "Edition",
@@ -2488,16 +2488,6 @@
    "lines": 8
   },
   {
-   "name": "OrderedRow",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/ordered_rows.py",
-   "symbol": "OrderedRow",
-   "area": "backend/curated",
-   "purpose": "One stated row of ordered material, in the source's own order.",
-   "consumers": 8,
-   "lines": 11
-  },
-  {
    "name": "PageFiller",
    "kind": "class",
    "path": "backend/app/curated/flow/compose_page.py",
@@ -2646,6 +2636,16 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "OrderedRow",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/ordered_rows.py",
+   "symbol": "OrderedRow",
+   "area": "backend/curated",
+   "purpose": "One stated row of ordered material, in the source's own order.",
+   "consumers": 7,
+   "lines": 11
   },
   {
    "name": "PictureCropRules",
@@ -11294,7 +11294,7 @@
    "symbol": "Page",
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 103
   },
   {
