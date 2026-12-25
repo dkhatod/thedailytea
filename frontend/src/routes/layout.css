@@ -169,6 +169,56 @@
 	content-visibility: visible;
 }
 
+.curated-sheet.is-off {
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--motion-fade) var(--motion-ease);
+}
+
+.curated-sheet.is-target {
+	animation: arrival 1500ms ease-out;
+}
+
+.curated-sheet.is-gallery-current {
+	outline: 5px solid #e3b978;
+	outline-offset: 4px;
+	z-index: 2;
+}
+
+@keyframes arrival {
+	0%, 42% {
+		background-color: color-mix(in srgb, var(--paper) 55%, #e7c980);
+	}
+	100% {
+		background-color: var(--paper);
+	}
+}
+
+.sheet-label {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	z-index: 5;
+	padding: 4px 9px;
+	border-radius: 2px;
+	background: rgba(20, 17, 13, 0.62);
+	color: #e9e2d2;
+	font-family: system-ui, sans-serif;
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: 1.6px;
+	text-transform: uppercase;
+	opacity: 0;
+	transition: opacity 300ms;
+	transform-origin: top right;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.sheet-label.is-shown {
+	opacity: 1;
+}
+
 @media print {
 	.curated-sheet {
 		content-visibility: visible;
@@ -374,7 +424,7 @@
  * pinch and removed with it, so no sheet stays promoted after the reader stops
  * moving.
  */
-.world.is-zoom .placed-sheet,
+.world.is-zoom .curated-sheet,
 .world.is-zoom .book-page {
 	will-change: transform;
 }

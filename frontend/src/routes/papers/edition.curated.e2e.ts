@@ -11,9 +11,6 @@ import { visibleEdition } from '../../../tests/support/visible-edition';
  * (`tests/fake-api.mjs`) at `GET /v1/editions/{id}/plan`. So the assertions are about the production
  * path: the loader asks for the plan because `composer_version` says `curated/1`, the reader mounts
  * one sheet per plan page, and a title opens the article reader.
- *
- * Two engines, one reader: a legacy edition must still draw its placed sheets, so the negative
- * control asserts that the curated page component is absent there.
  */
 
 const PROFILE = '00000000-0000-4000-8000-000000000001';
@@ -30,11 +27,7 @@ test.beforeEach(async ({ context }) => {
 /** The edition page, once the reader has mounted on the client. */
 async function openEdition(page: Page, id: string, number: number) {
 	await page.goto(`/papers/${id}/editions/${number}`, { waitUntil: 'domcontentloaded' });
-	// The reader decides what to draw on the first frame: a plan, or the placements — and since
-	// the plan arrives over its own route (DK0379 round 14), every case waits for the sheets the
-	// plan draws before it looks at anything the plan put on the page.
 	await expect(page.locator('html[data-js]')).toHaveCount(1);
-	// The reader decides what to draw on the first frame: a plan, or the placements.
 	await page.waitForLoadState('networkidle', { timeout: 30_000 });
 }
 
@@ -132,10 +125,9 @@ test('the first sheet loads its pictures eagerly, later sheets lazily', async ({
 	if ((await later.count()) > 0) await expect(later.first()).toHaveAttribute('loading', 'lazy');
 });
 
-test('a legacy edition draws no curated page', async ({ page }) => {
+test('an edition without a plan shows the reading-order fallback, not curated sheets', async ({ page }) => {
 	await openEdition(page, PROFILE, 2);
-	// The negative control: this edition names no curated version, so no plan is fetched
-	// and the reader draws what it has always drawn.
+	await expect(page.locator('.edition-fallback')).toBeVisible();
 	await expect(page.locator('.curated-sheet')).toHaveCount(0);
 	await expect(page.locator('.curated-page')).toHaveCount(0);
 });

@@ -1,0 +1,577 @@
+{
+  "schema_version": "1",
+  "edition_id": "fixture-placed",
+  "frame_id": "a4",
+  "palette": {
+    "stock": "#f2eee4",
+    "accent": "#876223",
+    "accent_paper": "#876223",
+    "paper": "#f7f4ec",
+    "ink": "#1b221f",
+    "chalk": "#1b221f",
+    "soft": "#616561",
+    "muted_stock": "#60635e",
+    "mat": "#eae2d4",
+    "mat_stock": "#e5ddcd",
+    "hair": "#d8d7cf",
+    "mid": "#c2c2bb",
+    "head": "#6f726d",
+    "hair_stock": "#d4d1c8",
+    "mid_stock": "#bebdb5",
+    "head_stock": "#6d706a"
+  },
+  "print_palette": {
+    "stock": "#ffffff",
+    "accent": "#000000",
+    "accent_paper": "#000000",
+    "paper": "#ffffff",
+    "ink": "#000000",
+    "chalk": "#000000",
+    "soft": "#000000",
+    "muted_stock": "#000000",
+    "mat": "#ffffff",
+    "mat_stock": "#ffffff",
+    "hair": "#000000",
+    "mid": "#000000",
+    "head": "#000000",
+    "hair_stock": "#000000",
+    "mid_stock": "#000000",
+    "head_stock": "#000000"
+  },
+  "page_count": 5,
+  "pages": [
+    {
+      "n": 1,
+      "role": "body",
+      "section": "",
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 156,
+          "w_px": 672,
+          "h_px": 52,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Town approves Main Street bike corridor",
+              "width_px": 429,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            },
+            {
+              "text": "after two-year debate",
+              "width_px": 231,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "town-article",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 468,
+          "w_px": 336,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Why I stopped writing every day",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-1",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 384,
+          "y_px": 728,
+          "w_px": 336,
+          "h_px": 52,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "The small database that quietly runs",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            },
+            {
+              "text": "everything",
+              "width_px": 110,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-2",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        }
+      ],
+      "blocks": []
+    },
+    {
+      "n": 2,
+      "role": "body",
+      "section": "",
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 40,
+          "w_px": 672,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "The case for owning fewer, better shirts",
+              "width_px": 440,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-3",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 338,
+          "w_px": 336,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Write the sentence you would say out loud",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-4",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 384,
+          "y_px": 598,
+          "w_px": 336,
+          "h_px": 52,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "What a one-person software business looks",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            },
+            {
+              "text": "like in year three",
+              "width_px": 198,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-5",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        }
+      ],
+      "blocks": []
+    },
+    {
+      "n": 3,
+      "role": "body",
+      "section": "",
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 40,
+          "w_px": 672,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Restoring a 1970s typewriter in one sitting",
+              "width_px": 473,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-6",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 338,
+          "w_px": 336,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "How film editors build tension without music",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-7",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 384,
+          "y_px": 598,
+          "w_px": 336,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "A walk through a working ceramics studio",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-8",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        }
+      ],
+      "blocks": []
+    },
+    {
+      "n": 4,
+      "role": "body",
+      "section": "",
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 40,
+          "w_px": 672,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Why the oldest bridge in town still stands",
+              "width_px": 462,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-9",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 338,
+          "w_px": 336,
+          "h_px": 26,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "This week's new chapters, in one list",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-10",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 384,
+          "y_px": 598,
+          "w_px": 336,
+          "h_px": 52,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Harajuku, Saturday afternoon. Long wool coat",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            },
+            {
+              "text": "over wide trousers.",
+              "width_px": 209,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-11",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        }
+      ],
+      "blocks": []
+    },
+    {
+      "n": 5,
+      "role": "body",
+      "section": "",
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 40,
+          "w_px": 672,
+          "h_px": 52,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Shibuya. Layered knit vest, pleated skirt",
+              "width_px": 451,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            },
+            {
+              "text": "and loafers.",
+              "width_px": 132,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-12",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        },
+        {
+          "type": "text",
+          "x_px": 48,
+          "y_px": 338,
+          "w_px": 336,
+          "h_px": 52,
+          "role": "title",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 22,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "Omotesando. Workwear jacket, straight denim,",
+              "width_px": 336,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            },
+            {
+              "text": "white sneakers.",
+              "width_px": 165,
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
+            }
+          ],
+          "item_id": "story-13",
+          "open_item_id": null,
+          "page_ref": null,
+          "group_id": null,
+          "tone": "ink",
+          "align": "left",
+          "block_index": null,
+          "line_index": null
+        }
+      ],
+      "blocks": []
+    }
+  ],
+  "reading_order": [
+    {
+      "page_n": 1,
+      "index": 0
+    },
+    {
+      "page_n": 1,
+      "index": 1
+    },
+    {
+      "page_n": 1,
+      "index": 2
+    },
+    {
+      "page_n": 2,
+      "index": 0
+    },
+    {
+      "page_n": 2,
+      "index": 1
+    },
+    {
+      "page_n": 2,
+      "index": 2
+    },
+    {
+      "page_n": 3,
+      "index": 0
+    },
+    {
+      "page_n": 3,
+      "index": 1
+    },
+    {
+      "page_n": 3,
+      "index": 2
+    },
+    {
+      "page_n": 4,
+      "index": 0
+    },
+    {
+      "page_n": 4,
+      "index": 1
+    },
+    {
+      "page_n": 4,
+      "index": 2
+    },
+    {
+      "page_n": 5,
+      "index": 0
+    },
+    {
+      "page_n": 5,
+      "index": 1
+    }
+  ],
+  "native_face": null
+}

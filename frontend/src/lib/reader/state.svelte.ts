@@ -15,6 +15,7 @@ import type { ReaderPagePlan } from '../curated/page-plan';
 import type { PassageTarget, PrintedPassage } from './printedPassage';
 import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
+import { sheetKeyOf } from './sheetKey';
 import { deskLayout, type Desk } from './desk';
 import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
 import * as readerModel from './readerModel';
@@ -445,7 +446,7 @@ export class ReaderState {
 	pageAt(x: number, y: number): string | null {
 		const rect = this.host?.getBoundingClientRect();
 		const hit = document.elementFromPoint(x + (rect?.left ?? 0), y + (rect?.top ?? 0));
-		return hit?.closest('[data-page]')?.getAttribute('data-page') ?? null;
+		return sheetKeyOf(hit) || null;
 	}
 
 	/** True for a point on chrome the reader is allowed to press. */

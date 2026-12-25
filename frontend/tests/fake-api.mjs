@@ -21,7 +21,7 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FIXTURES } from '../src/lib/server/fixtures.ts';
+import { FIXTURES, PLACED_PLAN } from '../src/lib/server/fixtures.ts';
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
 
@@ -866,101 +866,6 @@ export const FIXTURE_DETAILS = Object.fromEntries(
 );
 for (const detail of Object.values(FIXTURE_DETAILS)) DETAILS[detail.id] = detail;
 
-/**
- * The composed-edition slice (`tests/reader-slice.e2e.ts`).
- *
- * The document served here is **the production adapter's own output**, not a plan and not a
- * hand-written edition: `src/lib/layout/fixtures/edition-shared-page.json` is the `EditionDetailDto`
- * body of a real `ComposeService.compose` (`composer_version: "intent/1"`), normalised and bound to
- * the endpoint by `backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body`,
- * and its own `_source` key records that. This file only serves those bytes and derives one
- * deliberate fault from them; it never edits the document.
- *
- * What it is **not**: a mixed day, and not a live reopen. A reader drawing this page is drawing a
- * stored document over a mocked API, which is why `GET /__slice` reports the sha256 of the bytes it
- * actually served and the spec prints it.
- */
-const SLICE_FIXTURE = fileURLToPath(
-	new URL('../src/lib/layout/fixtures/edition-shared-page.json', import.meta.url)
-);
-// A missing fixture must fail this slice, not the whole suite: every other spec talks to this
-// server, so a module-level throw here would take the reader, archive and home specs with it.
-let SLICE_BYTES = null;
-let SLICE_PROBLEM = null;
-try {
-	SLICE_BYTES = readFileSync(SLICE_FIXTURE);
-} catch (error) {
-	SLICE_PROBLEM = `the slice document could not be read: ${error.code ?? 'unknown'}`;
-}
-const SLICE_SHA256 = SLICE_BYTES ? createHash('sha256').update(SLICE_BYTES).digest('hex') : null;
-const SLICE_PROFILE = '00000000-0000-4000-8000-0000000000a1';
-const SLICE_CONTROL = '20000000-0000-4000-8000-0000000000c1';
-const SLICE_FAULT = '20000000-0000-4000-8000-0000000000f1';
-const SLICE_MIXED_PROFILE = '00000000-0000-4000-8000-0000000000a2';
-const SLICE_MIXED_ID = '20000000-0000-4000-8000-0000000000d1';
-
-/**
- * One slice document. `fault` cuts the row the composer charged for A1's lead down to a single
- * row: six body blocks cannot print in 26 px, so the cell walk that passes on the control has to
- * report it. The mutation lives here, in code, and is never committed as a document.
- */
-function sliceDetail(id, number, fault) {
-	const document = JSON.parse(SLICE_BYTES.toString('utf8'));
-	document.id = id;
-	document.profile_id = SLICE_PROFILE;
-	document.number = number;
-	if (fault) {
-		const lead = document.items.find((item) => item.page === 'A1');
-		lead.row_span = 1;
-	}
-	return document;
-}
-
-DETAILS[SLICE_CONTROL] = SLICE_BYTES ? sliceDetail(SLICE_CONTROL, 1, false) : null;
-DETAILS[SLICE_FAULT] = SLICE_BYTES ? sliceDetail(SLICE_FAULT, 2, true) : null;
-
-/**
- * An **independently generated** mixed-day document, when a run supplies one.
- *
- * `READER_SLICE_MIXED_DAY_DTO` names a directory holding `mixed-day.edition.json` and its
- * `provenance.json`, as written by
- * `harness-local/scratch/reader-slice/generate_mixed_day_dto.py`. Nothing is
- * generated here and nothing is committed: the slice is off unless a caller supplies the path, so
- * the collected suite never depends on it. The document is served **unmodified** — its sha256 is
- * computed from the bytes on disk and reported by `GET /__slice` so a run can say which document
- * it drew and which production modules produced it.
- */
-const SLICE_MIXED_DIR = process.env.READER_SLICE_MIXED_DAY_DTO ?? null;
-const SLICE_MIXED = (() => {
-	if (!SLICE_MIXED_DIR) return null;
-	try {
-		const dtoPath = path.join(SLICE_MIXED_DIR, 'mixed-day.edition.json');
-		const bytes = readFileSync(dtoPath);
-		const provenancePath = path.join(SLICE_MIXED_DIR, 'provenance.json');
-		let provenance = null;
-		try {
-			provenance = JSON.parse(readFileSync(provenancePath, 'utf8'));
-		} catch {
-			provenance = null;
-		}
-		const document = JSON.parse(bytes.toString('utf8'));
-		document.id = SLICE_MIXED_ID;
-		document.profile_id = SLICE_MIXED_PROFILE;
-		document.number = 1;
-		return {
-			bytes,
-			sha256: createHash('sha256').update(bytes).digest('hex'),
-			// The provenance records the document's own sha256 over the *file it wrote*; the row above
-			// is the same bytes only if the file was not edited by hand, which is the point of it.
-			provenance,
-			document
-		};
-	} catch (error) {
-		return { problem: `the supplied mixed-day document could not be read: ${error.code ?? 'unknown'}` };
-	}
-})();
-DETAILS[SLICE_MIXED_ID] = SLICE_MIXED?.document ?? null;
-
 function send(res, status, body) {
 	res.writeHead(status, { 'content-type': 'application/json' });
 	res.end(JSON.stringify(body));
@@ -1018,32 +923,6 @@ const server = http.createServer(async (req, res) => {
 	// writer ran once per open: the counter is the assertion, not the payload.
 	if (url.pathname === '/__reads') {
 		return send(res, 200, { reads: reads.map((read) => ({ ...read })) });
-	}
-	// Which document a slice run actually drew: bytes, not intent. Read before the session guard
-	// because it names no user data.
-	if (url.pathname === '/__slice') {
-		// The mixed day is reported even when it is absent, so a run can say *why* a slice test could
-		// not measure rather than mistaking a missing document for a clean page.
-		const mixed = SLICE_MIXED?.document
-			? {
-					available: true,
-					profile: SLICE_MIXED_PROFILE,
-					edition: { number: 1, id: SLICE_MIXED_ID, variant: 'mixed-day' },
-					sha256: SLICE_MIXED.sha256,
-					provenance: SLICE_MIXED.provenance
-				}
-			: { available: false, reason: SLICE_MIXED?.problem ?? 'READER_SLICE_MIXED_DAY_DTO is not set' };
-		if (!SLICE_BYTES) return send(res, 503, { code: 'slice-unavailable', message: SLICE_PROBLEM });
-		return send(res, 200, {
-			profile: SLICE_PROFILE,
-			source: 'frontend/src/lib/layout/fixtures/edition-shared-page.json',
-			sha256: SLICE_SHA256,
-			editions: [
-				{ number: 1, id: SLICE_CONTROL, variant: 'control' },
-				{ number: 2, id: SLICE_FAULT, variant: 'fault' }
-			],
-			mixed_day: mixed
-		});
 	}
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
@@ -1735,22 +1614,6 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 201, { job_id: ++generatedJobId });
 	}
 	if (list && req.method === 'GET') {
-		if (list[1] === SLICE_PROFILE) {
-			if (!SLICE_BYTES) return send(res, 503, { code: 'slice-unavailable' });
-			// Newest first, like the real endpoint. One page: the loader's paging is exercised by
-			// `PROFILE` above and is not what this slice is about.
-			return send(res, 200, {
-				items: [summary(DETAILS[SLICE_FAULT]), summary(DETAILS[SLICE_CONTROL])],
-				next_cursor: null
-			});
-		}
-		if (list[1] === SLICE_MIXED_PROFILE) {
-			if (!SLICE_MIXED?.document) return send(res, 503, { code: 'slice-mixed-unavailable' });
-			return send(res, 200, {
-				items: [summary(SLICE_MIXED.document)],
-				next_cursor: null
-			});
-		}
 		// The v5 loader asks for one edition's number, not a cursor page.
 		if (v5Papers[list[1]]) return send(res, 200, [{ number: v5Papers[list[1]].memory.editions }]);
 		if (FIXTURE_DETAILS[list[1]]) return send(res, 200, { items: [summary(FIXTURE_DETAILS[list[1]])], next_cursor: null });
@@ -1887,11 +1750,16 @@ const server = http.createServer(async (req, res) => {
 		// is projected and split by page (ADR-0197); this stand-in serves its own fixture.
 		const editionId = (plan ?? planWire)[1];
 		const found = DETAILS[editionId];
-		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {
+		const fixturePlan = editionId === FIXTURE_DETAILS.placed.id ? PLACED_PLAN : null;
+		if (!found || (!String(found.composer_version ?? '').startsWith('curated/') && !fixturePlan)) {
 			return send(res, 404, { code: 'not_found' });
 		}
 		const frameId = url.searchParams.get('frame') ?? 'a4';
-		const full = editionId === PASSAGE_ID ? PASSAGE_PLANS[frameId] : frameId === 'a4' ? CURATED_PLAN : null;
+		const full = editionId === PASSAGE_ID
+			? PASSAGE_PLANS[frameId]
+			: editionId === CURATED_ID
+				? frameId === 'a4' ? CURATED_PLAN : null
+				: fixturePlan && frameId === 'a4' ? fixturePlan : null;
 		if (!full) return send(res, 404, { code: 'not_found' });
 		const rawPage = url.searchParams.get('page');
 		let document = { ...full, edition_id: editionId, frame_id: frameId, page_count: full.pages.length };
@@ -1926,7 +1794,7 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, {
 			edition_id: editionId,
 			frame_id: frameId,
-			schema_version: CURATED_PLAN.schema_version,
+			schema_version: full.schema_version,
 			page_plan: document
 		});
 	}

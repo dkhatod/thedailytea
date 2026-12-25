@@ -157,7 +157,11 @@ def size_problems(root: Path, base: str | None = None, *, changed_only: bool = T
     import check_sizes_paths  # pyrefly: ignore[missing-import]
 
     scoped = dict(check_sizes_paths.scoped_paths(root))
-    changed = _changed_paths(root, base) if base and changed_only else set()
+    changed = (
+        {rel for rel in _changed_paths(root, base) if (root / rel).exists()}
+        if base and changed_only
+        else set()
+    )
     problems: list[str] = []
     if base and changed_only:
         for rel in sorted(changed - set(scoped)):

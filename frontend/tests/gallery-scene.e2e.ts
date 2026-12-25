@@ -44,7 +44,7 @@ for (const mode of ['Newspaper', 'Single page']) {
 				// End the first gesture before opening an actual thumbnail. A
 				// viewport-centred pinch can hit empty desk and miss jumpTo entirely.
 				await pause(250);
-				const sheet = document.querySelector<HTMLElement>('.placed-sheet')!.getBoundingClientRect();
+				const sheet = document.querySelector<HTMLElement>('.curated-sheet')!.getBoundingClientRect();
 				for (let i = 0; i < 4; i++) {
 					pinch(-8, sheet.x + sheet.width / 2, sheet.y + sheet.height / 2);
 					await pause(16);
@@ -61,7 +61,7 @@ for (const mode of ['Newspaper', 'Single page']) {
 			expect(results.gallery).toBe('All pages');
 			expect(results.records).toEqual([{ skipped: false, ready: true }, { skipped: false, ready: true }]);
 			expect(results.clean).toBe(true);
-			await expect(page.locator('.range')).toHaveText(mode === 'Newspaper' ? 'A1–A2' : 'A1');
+			await expect(page.locator('.range')).toHaveText(mode === 'Newspaper' ? 'P1–P2' : 'P1');
 		});
 	}
 }

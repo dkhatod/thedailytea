@@ -46,6 +46,10 @@ const PLAN: ReaderPagePlan = {
 	]
 };
 const PLAN_URL = '/api/editions/placed/plan/a4';
+const FRAMES: FrameSelection = [
+	{ frameId: 'a4', minWidthPx: 700 },
+	{ frameId: 'phone', minWidthPx: 0 }
+];
 
 /** The pathname of a fetch url, without the page query the split reader adds. */
 const urlPath = (url: string) => new URL(url, 'https://paper.test').pathname;
@@ -55,7 +59,7 @@ function curated() {
 	const state = new ReaderState(
 		{
 			...DATA,
-			edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL }
+			edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL, frames: FRAMES }
 		} as EditionPageData,
 		null
 	);
@@ -135,7 +139,7 @@ describe('the reader model', () => {
 		const preload = editionHeadHints({
 			slug: 'placed',
 			planUrl: PLAN_URL,
-			frames: PLACED.frames ?? null,
+			frames: FRAMES,
 			previous: null
 		}).preloads.find((hint) => hint.as === 'fetch' && hint.media === '(min-width: 700px)');
 		expect(asked[0]).toBe(preload?.href);
@@ -182,6 +186,28 @@ describe('the reader model', () => {
 	});
 });
 
+describe('the placed fixture declaration', () => {
+	it('loads the placed plan at phone width without requesting or reporting a missing phone frame', async () => {
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			return urlPath(url).endsWith('/a4')
+				? new Response(JSON.stringify({ ...PLAN, frame_id: 'a4' }))
+				: new Response('', { status: 404 });
+		});
+		const r = new ReaderState(
+			{ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData,
+			null
+		);
+		r.load({ matches: false }, 390);
+		await r.planRead;
+		expect(r.plan?.frame_id).toBe('a4');
+		expect(r.frameNotice).toBeNull();
+		expect(asked).toEqual([`${PLAN_URL}?page=1`]);
+		vi.unstubAllGlobals();
+	});
+});
+
 describe('responsive plans', () => {
  it('loads phone initially and requests A4 independently for print', async () => {
   const asked: string[] = [];
@@ -189,7 +215,7 @@ describe('responsive plans', () => {
    asked.push(url);
    return new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).endsWith('/phone') ? 'phone' : 'a4' }));
   });
-  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
   expect(r.plan?.frame_id).toBe('phone');
@@ -198,7 +224,7 @@ describe('responsive plans', () => {
   const phonePreload = editionHeadHints({
    slug: 'placed',
    planUrl: PLAN_URL,
-   frames: PLACED.frames ?? null,
+   frames: FRAMES,
    previous: null
   }).preloads.find((hint) => hint.as === 'fetch' && hint.media === '(width < 700px)');
   expect(asked[0]).toBe(phonePreload?.href);
@@ -211,7 +237,7 @@ describe('responsive plans', () => {
     asked.push(url);
     return new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).split('/').pop() }));
    });
-   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
    r.load({ matches: false }, width);
    await r.planRead;
    expect(r.plan?.frame_id).toBe(frame);
@@ -326,7 +352,7 @@ describe('frame request recovery', () => {
  it('falls back only when the phone frame is missing', async () => {
   vi.stubGlobal('fetch', async (url: string) => urlPath(url).endsWith('/phone')
    ? new Response('', { status: 404 }) : new Response(JSON.stringify(PLAN)));
-  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
   expect(r.plan?.frame_id).toBe('a4');
@@ -336,7 +362,7 @@ describe('frame request recovery', () => {
  it('reports transient failures rather than treating them as missing frames', async () => {
   const calls: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => { calls.push(url); return new Response('', { status: 503 }); });
-  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
   expect(calls).toEqual([`${PLAN_URL.replace('/a4', '/phone')}?page=1`]);
@@ -348,7 +374,7 @@ describe('frame request recovery', () => {
   vi.stubGlobal('fetch', (url: string) => urlPath(url).endsWith('/phone')
    ? new Promise<Response>((resolve) => { resolvePhone = resolve; })
    : Promise.resolve(new Response(JSON.stringify(PLAN))));
-  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   const first = r.planRead;
   await r.selectFrame(800);
@@ -570,7 +596,7 @@ describe('the split page plan (ADR-0197)', () => {
 			return new Response(JSON.stringify(slice(Number(value))));
 		});
 		const r = new ReaderState(
-			{ ...DATA, edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL } } as EditionPageData,
+			{ ...DATA, edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData,
 			null
 		);
 		r.load({ matches: false }, 390);

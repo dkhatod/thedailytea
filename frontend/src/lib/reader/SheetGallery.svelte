@@ -27,7 +27,6 @@
 		sectionTitles?: Map<string, string>;
 		/** While true, sheets glide to a new desk position as the layout reflows. */
 		glide?: boolean;
-		onFollow: (page: string) => void;
 	}
 
 	let {
@@ -45,7 +44,6 @@
 		targetKey,
 		sectionTitles,
 		glide = false,
-		onFollow,
 	}: Props = $props();
 
 	// A default, not a required prop: the reader resolves these once and passes
@@ -68,14 +66,11 @@
 				{edition}
 				width={sheet.w}
 				height={sheet.h}
-				x={0}
-				y={0}
 				off={focus && !activeKeys.includes(sheet.key)}
 				ready={readyKeys.includes(sheet.key)}
 				sectionTitle={titles.get(page.sectionKey) ?? page.sectionKey}
 				labelVisible={labelVisible}
 				{labelScale}
-				onFollow={onFollow}
 				highlight={targetKey === sheet.key}
 				galleryCurrent={gallery && activeKeys.includes(sheet.key)}
 				interactive={!gallery && activeKeys.includes(sheet.key)}

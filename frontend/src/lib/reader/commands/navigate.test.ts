@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PLACED } from '../../server/fixtures';
+import { PLACED, PLACED_PLAN } from '../../server/fixtures';
 import { ReaderState } from '../state.svelte';
 import { cancelPreview, goShelf, onGallery, previewLeaf, returnFromGallery, zoomAround } from './navigate';
 import { cutScaledMotion } from './magazineScene';
@@ -117,6 +117,61 @@ describe('a pinch across the gallery rung', () => {
 		expect(r.gallery).toBe(false);
 		expect(r.animating).toBe(false);
 		expect(r.glide).toBe(false);
+	});
+});
+
+describe('the gallery pinch key boundary', () => {
+	const pageHit = (sheetKey: string | null, pageNumber: string) => {
+		const wrapper = sheetKey
+			? { getAttribute: (name: string) => (name === 'data-sheet' ? sheetKey : null) }
+			: null;
+		const page: Element = {
+			getAttribute: (name: string) => (name === 'data-page' ? pageNumber : null),
+			closest: (selector: string) =>
+				selector === '[data-sheet], [data-page]'
+					? page
+					: selector === '[data-sheet]'
+						? wrapper
+						: selector === '[data-page]'
+							? page
+							: null
+		} as unknown as Element;
+		return { target: page };
+	};
+
+	it('opens the curated sheet key under the pointer from the gallery', () => {
+		const { target } = pageHit('P1', '1');
+		vi.stubGlobal('document', { elementFromPoint: () => target });
+		try {
+			const r = new ReaderState(
+				{ ...DATA, edition: { ...PLACED, pagePlan: PLACED_PLAN } } as EditionPageData,
+				null
+			);
+			r.load({ matches: false }, 1440);
+			r.viewport = { w: 1440, h: 900 };
+			r.host = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as unknown as HTMLDivElement;
+			goShelf(r, true);
+			expect(r.gallery).toBe(true);
+			expect(r.pageAt(10, 10)).toBe('P1');
+			zoomAround(r, 1.2, 10, 10);
+			expect(r.gallery).toBe(false);
+			expect(r.activeKeys).toContain('P1');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('keeps the bare data-page key when no sheet wrapper names the camera key', () => {
+		const { target } = pageHit(null, 'A1');
+		vi.stubGlobal('document', { elementFromPoint: () => target });
+		try {
+			const r = reader();
+			r.viewport = { w: 1440, h: 900 };
+			r.host = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as unknown as HTMLDivElement;
+			expect(r.pageAt(10, 10)).toBe('A1');
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });
 
