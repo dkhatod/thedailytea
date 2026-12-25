@@ -129,7 +129,7 @@ async def test_the_item_carries_the_captured_fields_and_the_required_credit(taiz
     assert payload["updated_at"] == "2026-12-02T00:05:13+00:00"
 
 
-async def test_the_body_holds_the_registered_artwork_and_banner_once(taizen) -> None:
+async def test_the_body_holds_the_primary_art_gallery_and_stills_once(taizen) -> None:
     item = item_of(await taizen.fetch(FakeTaizen().ctx(), CONFIG))
     payload = item["payload"]
     body = payload["body"]
@@ -140,35 +140,41 @@ async def test_the_body_holds_the_registered_artwork_and_banner_once(taizen) -> 
     urls = [block["url"] for block in images]
     assert urls == [
         "https://taizen.moe/i/a/195516/banner",
-        "https://taizen.moe/i/art/49022",
+        "https://taizen.moe/i/a/195516/clearart?v=f1824700",
+        "https://taizen.moe/i/a/195516/art?v=36dc2daf",
         "https://taizen.moe/i/art/49027",
-        "https://taizen.moe/i/art/49034",
-        "https://taizen.moe/i/art/49037",
         "https://taizen.moe/i/art/49049",
+        "https://taizen.moe/i/e/195516/9",
+        "https://taizen.moe/i/e/195516/8",
+        "https://taizen.moe/i/e/195516/7",
+        "https://taizen.moe/i/e/195516/6",
+        "https://taizen.moe/i/e/195516/5",
+        "https://taizen.moe/i/e/195516/4",
     ]
     assert len(set(src_keys(urls))) == len(urls)
     assert all(block["credit"] == CREDIT for block in images)
-    assert all(block["figcaption"] == "Illustration: Data from Taizen" for block in images)
-    kinds = {block["picture_kind"] for block in images}
-    assert kinds <= {"key art", "illustration", "title_card"}
-    title_treatment = next(block for block in images if block["url"].endswith("/49027"))
-    assert title_treatment["picture_kind"] == "title_card"
-    assert title_treatment["alt"] == "Title treatment of The Apothecary Diaries Season 3"
-    assert "logo" not in payload["body"][0].get("url", "")
+    art = images[:5]
+    assert [block["figcaption"] for block in art] == ["Illustration: Data from Taizen"] * 5
+    assert art[1]["picture_kind"] == "illustration"
+    assert art[2]["picture_kind"] == "key art"
+    assert art[3]["picture_kind"] == "title_card"
+    assert art[3]["alt"] == "Title treatment of The Apothecary Diaries Season 3"
+    assert art[4]["picture_kind"] == "key art"
+    assert {block["picture_kind"] for block in images} <= {"key art", "illustration", "title_card"}
     assert all(urlsplit(url).path != "/i/a/195516/logo" for url in urls)
 
 
 async def test_the_artwork_setting_bounds_only_the_gallery(taizen) -> None:
     web = FakeTaizen()
-    limited = item_of(await taizen.fetch(web.ctx(), {**CONFIG, "artwork": 2}))
+    limited = item_of(await taizen.fetch(web.ctx(), {**CONFIG, "artwork": 1, "stills": 0}))
     urls = image_urls(limited["payload"]["body"])
     assert urls == [
         "https://taizen.moe/i/a/195516/banner",
-        "https://taizen.moe/i/art/49022",
-        "https://taizen.moe/i/art/49027",
+        "https://taizen.moe/i/a/195516/clearart?v=f1824700",
         "https://taizen.moe/i/a/195516/art?v=36dc2daf",
+        "https://taizen.moe/i/art/49027",
     ]
-    none = item_of(await taizen.fetch(FakeTaizen().ctx(), {**CONFIG, "artwork": 0}))
+    none = item_of(await taizen.fetch(FakeTaizen().ctx(), {**CONFIG, "artwork": 0, "stills": 0}))
     assert image_urls(none["payload"]["body"]) == [
         "https://taizen.moe/i/a/195516/banner",
         "https://taizen.moe/i/a/195516/clearart?v=f1824700",
@@ -177,12 +183,15 @@ async def test_the_artwork_setting_bounds_only_the_gallery(taizen) -> None:
 
 
 async def test_the_stills_setting_adds_the_latest_distinct_episode_stills(taizen) -> None:
+    def stills_of(result) -> list[dict]:
+        return [
+            block
+            for block in result["payload"]["body"]
+            if block["kind"] == "image" and "/i/e/195516/" in block["url"]
+        ]
+
     item = item_of(await taizen.fetch(FakeTaizen().ctx(), {**CONFIG, "stills": 2}))
-    images = [
-        block
-        for block in item["payload"]["body"]
-        if block["kind"] == "image" and "/i/e/195516/" in block["url"]
-    ]
+    images = stills_of(item)
     assert [block["url"] for block in images] == [
         "https://taizen.moe/i/e/195516/9",
         "https://taizen.moe/i/e/195516/8",
@@ -197,7 +206,16 @@ async def test_the_stills_setting_adds_the_latest_distinct_episode_stills(taizen
     ]
     assert all(block["picture_kind"] == "illustration" for block in images)
     default = item_of(await taizen.fetch(FakeTaizen().ctx(), CONFIG))
-    assert not any("/i/e/" in url for url in image_urls(default["payload"]["body"]))
+    assert [block["url"].rsplit("/", 1)[-1] for block in stills_of(default)] == [
+        "9",
+        "8",
+        "7",
+        "6",
+        "5",
+        "4",
+    ]
+    off = item_of(await taizen.fetch(FakeTaizen().ctx(), {**CONFIG, "stills": 0}))
+    assert stills_of(off) == []
 
 
 async def test_missing_fields_stay_absent_and_bad_art_rows_are_dropped(taizen) -> None:

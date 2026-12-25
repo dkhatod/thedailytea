@@ -4,7 +4,7 @@ Reads one anime's artwork and record from [Taizen](https://taizen.moe), keyed by
 
 - `anilist_id` (readOnly, required): the AniList id; identity, one source per anime.
 - `artwork` (setting, default 12): how many gallery artworks to include; 0 leaves the gallery out and keeps the primary clear art and key art.
-- `stills` (setting, default 0): how many of the latest episode stills to include; 0 leaves them out.
+- `stills` (setting, default 6): how many of the latest episode stills to include; 0 leaves them out.
 
 Taizen's API is open, has no key, is rate limited per IP and requires the footer credit
 "Data from Taizen" linking to <https://taizen.moe> on every view that shows the data. The

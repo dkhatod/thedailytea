@@ -105,7 +105,7 @@ async def test_a_taizen_record_becomes_an_art_fact_with_its_credit() -> None:
 
 @pytest.mark.asyncio()
 async def test_every_offered_taizen_picture_is_credited_and_unique() -> None:
-    facts = await taizen_facts()
+    facts = await taizen_facts(stills=0)
     offers = pictures_of(facts)
     urls = [offer.url for offer in offers]
     assert urls[0] == "https://taizen.moe/i/a/195516/cover-xl"
@@ -113,26 +113,25 @@ async def test_every_offered_taizen_picture_is_credited_and_unique() -> None:
     assert set(urls) == {
         "https://taizen.moe/i/a/195516/cover-xl",
         "https://taizen.moe/i/a/195516/banner",
-        "https://taizen.moe/i/art/49022",
+        "https://taizen.moe/i/a/195516/clearart?v=f1824700",
+        "https://taizen.moe/i/a/195516/art?v=36dc2daf",
         "https://taizen.moe/i/art/49027",
-        "https://taizen.moe/i/art/49034",
-        "https://taizen.moe/i/art/49037",
         "https://taizen.moe/i/art/49049",
     }
     assert all(offer.picture.credit == CREDIT for offer in offers)
     assert all(offer.picture.kind != "avatar_or_logo" for offer in offers)
     assert all(of(offer.picture).cutout is None for offer in offers)
     kinds = {offer.url: offer.picture.kind for offer in offers}
-    assert kinds["https://taizen.moe/i/art/49022"] == "illustration"
+    assert kinds["https://taizen.moe/i/a/195516/clearart?v=f1824700"] == "illustration"
+    assert kinds["https://taizen.moe/i/a/195516/art?v=36dc2daf"] == "key art"
     assert kinds["https://taizen.moe/i/art/49027"] == "title_card"
-    assert kinds["https://taizen.moe/i/art/49034"] == "key art"
     assert kinds["https://taizen.moe/i/art/49049"] == "key art"
     assert all(url.split("?")[0] != "https://taizen.moe/i/a/195516/logo" for url in urls)
 
 
 @pytest.mark.asyncio()
 async def test_a_body_picture_reads_its_credit_and_stated_kind() -> None:
-    facts = await taizen_facts()
+    facts = await taizen_facts(stills=0)
     records = essay_pictures(facts.body, facts.picture)
     assert records
     assert all(record.credit == CREDIT for record in records)
@@ -161,14 +160,18 @@ async def test_stills_carry_episode_captions_and_stay_illustrations() -> None:
 
 @pytest.mark.asyncio()
 async def test_taizen_art_proves_its_own_address_and_no_foreign_one() -> None:
-    facts = await taizen_facts()
+    facts = await taizen_facts(stills=0)
     pool = {"i1": facts}
     assert proves_source("https://taizen.moe/i/a/195516/cover-xl", "i1", pool)
     assert proves_source("https://taizen.moe/i/a/195516/cover", "i1", pool)
-    assert proves_source("https://taizen.moe/i/art/49022", "i1", pool)
+    assert proves_source("https://taizen.moe/i/a/195516/banner", "i1", pool)
+    assert proves_source("https://taizen.moe/i/a/195516/clearart?v=f1824700", "i1", pool)
+    assert proves_source("https://taizen.moe/i/a/195516/art?v=36dc2daf", "i1", pool)
+    assert proves_source("https://taizen.moe/i/art/49027", "i1", pool)
+    assert not proves_source("https://taizen.moe/i/art/49022", "i1", pool)
     assert not proves_source("https://taizen.moe/i/a/195516/logo?v=e86822aa", "i1", pool)
-    assert not proves_source("https://taizen.moe/i/art/49022", "other", pool)
-    assert not proves_source("https://elsewhere.test/i/art/49022", "i1", pool)
+    assert not proves_source("https://taizen.moe/i/art/49027", "other", pool)
+    assert not proves_source("https://elsewhere.test/i/art/49027", "i1", pool)
 
 
 def test_the_taizen_cover_rendition_row_is_data_and_only_names_cover() -> None:
@@ -188,7 +191,7 @@ def test_the_taizen_cover_rendition_row_is_data_and_only_names_cover() -> None:
 
 @pytest.mark.asyncio()
 async def test_the_picture_desk_measures_the_taizen_bytes_and_digests_them() -> None:
-    item = await taizen_item()
+    item = await taizen_item(stills=0)
     payload = item["payload"]
     body_url = next(block["url"] for block in payload["body"] if block["kind"] == "image")
     output = io.BytesIO()

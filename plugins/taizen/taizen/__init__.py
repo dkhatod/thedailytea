@@ -39,6 +39,7 @@ CAPTION_CREDIT = f"Illustration: {CREDIT}"
 MAX_ARTWORK = 24
 MAX_STILLS = 12
 DEFAULT_ARTWORK = 12
+DEFAULT_STILLS = 6
 _HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _SOURCE_CREDIT = re.compile(r"^\(\s*source:.*\)$", re.IGNORECASE)
 
@@ -83,7 +84,7 @@ def _config(config: dict[str, object]) -> Config | TypedFailure:
     artwork = _int_in(config.get("artwork", DEFAULT_ARTWORK), 0, MAX_ARTWORK)
     if artwork is None:
         return TypedFailure("schema_violation", "config.artwork is out of range")
-    stills = _int_in(config.get("stills", 0), 0, MAX_STILLS)
+    stills = _int_in(config.get("stills", DEFAULT_STILLS), 0, MAX_STILLS)
     if stills is None:
         return TypedFailure("schema_violation", "config.stills is out of range")
     return Config(anilist_id=anilist_id, artwork=artwork, stills=stills)
@@ -264,10 +265,21 @@ def _body_blocks(
     if banner is not None:
         add(banner)
 
+    clear_art = _picture(data.get("clearArt"), f"Character art of {title}", "illustration")
+    if clear_art is not None:
+        add(clear_art)
+        covered.update({"HDCLEARART", "CLEARART"})
+    key_art = _picture(data.get("art"), f"Key art of {title}", "key art")
+    if key_art is not None:
+        add(key_art)
+        covered.update({"SHOW4KBACKGROUND", "SHOWBACKGROUND"})
+
     selected: list[tuple[dict[str, object], dict[str, str], str, str]] = []
     for row in artwork:
         if len(selected) >= artwork_limit:
             break
+        if str(row.get("type")) in covered:
+            continue
         material = _artwork_material(row, title)
         if material is None:
             continue
@@ -276,13 +288,6 @@ def _body_blocks(
     for _row, picture, row_type, _label in selected:
         add(picture)
         covered.add(row_type)
-
-    clear_art = _picture(data.get("clearArt"), f"Character art of {title}", "illustration")
-    if clear_art is not None and not covered.intersection({"HDCLEARART", "CLEARART"}):
-        add(clear_art)
-    key_art = _picture(data.get("art"), f"Key art of {title}", "key art")
-    if key_art is not None and not covered.intersection({"SHOW4KBACKGROUND", "SHOWBACKGROUND"}):
-        add(key_art)
 
     episodes = data.get("episodeList")
     stills: list[tuple[int, str]] = []
