@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1339,
-  "inline": 1725,
+  "shared": 1340,
+  "inline": 1724,
   "total": 3064
  },
  "concepts": [
@@ -6256,6 +6256,16 @@
    "purpose": "The editorial request: capability eligibility, assignments, feature, optional and palette.",
    "consumers": 2,
    "lines": 12
+  },
+  {
+   "name": "SectionRequirement",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionRequirement",
+   "area": "backend/curated",
+   "purpose": "One explicit constraint the resolution must satisfy or refuse.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "ShapeRule",
