@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1319,
-  "inline": 1732,
-  "total": 3051
+  "shared": 1322,
+  "inline": 1745,
+  "total": 3067
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 50,
+   "consumers": 51,
    "lines": 31
   },
   {
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 22,
+   "consumers": 23,
    "lines": 82
   },
   {
@@ -316,6 +316,16 @@
    "purpose": "Warn when the direct URL looks like a transaction pooler (§13).",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "build_spec",
+   "kind": "function",
+   "path": "backend/app/export_openapi.py",
+   "symbol": "build_spec",
+   "area": "backend",
+   "purpose": "The spec the committed `openapi.json` must equal.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "compose_workers",
@@ -1694,7 +1704,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 240,
+   "consumers": 241,
    "lines": 9
   },
   {
@@ -1704,7 +1714,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 238,
+   "consumers": 239,
    "lines": 290
   },
   {
@@ -2255,7 +2265,7 @@
    "area": "backend/curated",
    "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
    "consumers": 12,
-   "lines": 28
+   "lines": 29
   },
   {
    "name": "When",
@@ -2288,6 +2298,16 @@
    "lines": 62
   },
   {
+   "name": "desk_for",
+   "kind": "function",
+   "path": "backend/app/curated/editor/desks.py",
+   "symbol": "desk_for",
+   "area": "backend/curated",
+   "purpose": "Return the item's desk and the one rule that chose it.",
+   "consumers": 12,
+   "lines": 85
+  },
+  {
    "name": "render_primitives",
    "kind": "function",
    "path": "backend/app/curated/flow/measure/block_layout.py",
@@ -2318,14 +2338,14 @@
    "lines": 15
   },
   {
-   "name": "desk_for",
-   "kind": "function",
-   "path": "backend/app/curated/editor/desks.py",
-   "symbol": "desk_for",
+   "name": "DeskRecord",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/desk_records.py",
+   "symbol": "DeskRecord",
    "area": "backend/curated",
-   "purpose": "Return the item's desk and the one rule that chose it.",
-   "consumers": 11,
-   "lines": 84
+   "purpose": "One section a paper prints, with an ordered set of claim predicates.",
+   "consumers": 10,
+   "lines": 73
   },
   {
    "name": "Extent",
@@ -2516,16 +2536,6 @@
    "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
    "consumers": 9,
    "lines": 5
-  },
-  {
-   "name": "DeskRecord",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "DeskRecord",
-   "area": "backend/curated",
-   "purpose": "One section a paper prints, with an ordered set of claim predicates.",
-   "consumers": 8,
-   "lines": 73
   },
   {
    "name": "EligibilityRules",
@@ -6965,7 +6975,7 @@
    "area": "backend/curated",
    "purpose": "The pool items one desk owns, so the desk's fullest view can drop their history.",
    "consumers": 2,
-   "lines": 31
+   "lines": 39
   },
   {
    "name": "direction_of",
@@ -9238,16 +9248,6 @@
    "lines": 218
   },
   {
-   "name": "DeskChoice",
-   "kind": "class",
-   "path": "backend/app/repositories/profile_desks.py",
-   "symbol": "DeskChoice",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 5
-  },
-  {
    "name": "CuratedMemory",
    "kind": "class",
    "path": "backend/app/repositories/curated_history.py",
@@ -9465,7 +9465,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 47
+   "lines": 55
   },
   {
    "name": "ReadRepository",
@@ -9825,7 +9825,7 @@
    "area": "backend/services",
    "purpose": "Ingest every enabled, unmuted source linked to the paper.",
    "consumers": 7,
-   "lines": 45
+   "lines": 47
   },
   {
    "name": "ManifestInvalid",
@@ -10465,7 +10465,7 @@
    "area": "backend/services",
    "purpose": "The curated run for one paper.",
    "consumers": 2,
-   "lines": 193
+   "lines": 196
   },
   {
    "name": "CuratedPlans",
@@ -10766,16 +10766,6 @@
    "purpose": "The edition's number, date and source snapshot.",
    "consumers": 2,
    "lines": 28
-  },
-  {
-   "name": "editor_choices",
-   "kind": "function",
-   "path": "backend/app/services/paper_desks.py",
-   "symbol": "editor_choices",
-   "area": "backend/services",
-   "purpose": "Rooms open desks (opt-in ones too), hides leave them out, positions order them.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "enqueue_compose",
@@ -11245,7 +11235,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 39
+   "lines": 37
   },
   {
    "name": "with_stored_facts",
@@ -11474,8 +11464,58 @@
    "symbol": "SourceManager",
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
-   "consumers": 3,
+   "consumers": 2,
    "lines": 1232
+  },
+  {
+   "name": "AddSourceDialog",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/AddSourceDialog.svelte",
+   "symbol": "AddSourceDialog",
+   "area": "frontend/paperSettings",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 534
+  },
+  {
+   "name": "AppearancePane",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/AppearancePane.svelte",
+   "symbol": "AppearancePane",
+   "area": "frontend/paperSettings",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 327
+  },
+  {
+   "name": "ClothPicker",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/ClothPicker.svelte",
+   "symbol": "ClothPicker",
+   "area": "frontend/paperSettings",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 117
+  },
+  {
+   "name": "DeliveryPane",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/DeliveryPane.svelte",
+   "symbol": "DeliveryPane",
+   "area": "frontend/paperSettings",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 275
+  },
+  {
+   "name": "ShelfSettingsPanel",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/ShelfSettingsPanel.svelte",
+   "symbol": "ShelfSettingsPanel",
+   "area": "frontend/paperSettings",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 671
   },
   {
    "name": "PlacedSheet",
@@ -11688,26 +11728,6 @@
    "lines": 47
   },
   {
-   "name": "SourceSettingsCard",
-   "kind": "component",
-   "path": "frontend/src/lib/settings/SourceSettingsCard.svelte",
-   "symbol": "SourceSettingsCard",
-   "area": "frontend/settings",
-   "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
-   "consumers": 3,
-   "lines": 409
-  },
-  {
-   "name": "SourceSetupCard",
-   "kind": "component",
-   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
-   "symbol": "SourceSetupCard",
-   "area": "frontend/settings",
-   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
-   "consumers": 3,
-   "lines": 238
-  },
-  {
    "name": "ConfigFieldRow",
    "kind": "component",
    "path": "frontend/src/lib/settings/ConfigFieldRow.svelte",
@@ -11718,14 +11738,24 @@
    "lines": 114
   },
   {
-   "name": "SettingsPopup",
+   "name": "SourceSettingsCard",
    "kind": "component",
-   "path": "frontend/src/lib/settings/SettingsPopup.svelte",
-   "symbol": "SettingsPopup",
+   "path": "frontend/src/lib/settings/SourceSettingsCard.svelte",
+   "symbol": "SourceSettingsCard",
    "area": "frontend/settings",
-   "purpose": "A real element, not ::backdrop.",
+   "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
    "consumers": 2,
-   "lines": 28
+   "lines": 409
+  },
+  {
+   "name": "SourceSetupCard",
+   "kind": "component",
+   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
+   "symbol": "SourceSetupCard",
+   "area": "frontend/settings",
+   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
+   "consumers": 2,
+   "lines": 238
   },
   {
    "name": "CaptureCard",
