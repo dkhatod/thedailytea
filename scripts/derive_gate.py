@@ -112,7 +112,10 @@ def derived_path_problems(root: Path, base: str) -> list[str]:
     problems: list[str] = []
     for path in sorted(_changed_paths(root, base)):
         owner = derive_manifest.owner_for(path)
-        if owner is None or owner.ownership_class == derive_manifest.HAND_CLASS:
+        if owner is None or owner.ownership_class in (
+            derive_manifest.HAND_CLASS,
+            derive_manifest.UNION,
+        ):
             continue
         current_path = root / path
         current = current_path.read_text(encoding="utf-8") if current_path.is_file() else None

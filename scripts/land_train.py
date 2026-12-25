@@ -324,12 +324,17 @@ def _commit(tree: Path, message: str, run: Runner = proc.run) -> int:
 
 
 def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) -> int:
-    """Resolve whole-derived paths to `--ours`, line files pinned-only, then commit the merge."""
+    """Resolve whole-derived paths to `--ours`, line pins and hub unions, then commit."""
     whole = [
         path for path in conflicted if derive_manifest.ownership_class(path) in MECHANICAL_CLASSES
     ]
     line_paths = [
         path for path in conflicted if derive_manifest.ownership_class(path) == derive_manifest.LINE
+    ]
+    union_paths = [
+        path
+        for path in conflicted
+        if derive_manifest.ownership_class(path) == derive_manifest.UNION
     ]
     if whole:
         ours = _git(tree, "checkout", "--ours", "--", *whole, run=run)
@@ -337,6 +342,9 @@ def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) 
             return ours.code
     for path in line_paths:
         if conflict.resolve_line_pinned(tree, path) != 0:
+            return REFUSED
+    for path in union_paths:
+        if conflict.resolve_wave_union(tree, path) != 0:
             return REFUSED
     added = _git(tree, "add", "--", *conflicted, run=run)
     if added.code != 0:
