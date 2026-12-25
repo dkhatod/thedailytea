@@ -87,6 +87,35 @@ describe('edition-bound pictures render the stored route or the stated fallback'
     expect(html).not.toContain('https://example.test/photo.jpg');
   });
 
+  it('states the missing plate for a ground picture whose stored rendition is missing', () => {
+    const html = render(PrimitiveView, {
+      props: {
+        primitive: primitive({
+          role: 'ground',
+          picture_rendition: {
+            w_px: 640,
+            h_px: 480,
+            box_px: [300, 200],
+            state: 'missing',
+            digest: null,
+            source_digest: DIGEST,
+            transform: null,
+            media_type: null,
+            stored_px: null
+          }
+        }),
+        palette,
+        editionId: EDITION
+      }
+    }).body;
+    expect(html).toContain('data-missing="true"');
+    expect(html).toContain('data-stored-missing="true"');
+    expect(html).toContain('data-missing-words');
+    expect(html).toContain('A photograph');
+    expect(html).not.toContain('curated-ground');
+    expect(html).not.toContain('https://example.test/photo.jpg');
+  });
+
   it('keeps a plan stored before edition custody drawing its old source route', () => {
     const html = render(PrimitiveView, {
       props: {

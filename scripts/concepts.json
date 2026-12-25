@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1328,
-  "inline": 1739,
+  "shared": 1329,
+  "inline": 1738,
   "total": 3067
  },
  "concepts": [
@@ -11326,6 +11326,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 14
+  },
+  {
+   "name": "verify_wire_plan_correspondence",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_wire_plan_correspondence",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 32
   },
   {
    "name": "wait_for_sources",

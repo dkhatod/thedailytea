@@ -208,7 +208,9 @@ no network.
   editions answer the same typed 503 as reopen and foreign editions 404;
   `uv run python scripts/verify_edition_bundle.py <bundle.zip> [--json]` is a
   stdlib-only offline verifier that recomputes every digest, checks wire slices
-  against plans and rejects tampered entries or unsafe HTML.
+  against plans and rejects tampered entries, unsafe HTML and any reading-copy
+  picture reference that is not a declared local picture entry present in the
+  bundle.
 
 - **The press clock and edition calendar.** One `Clock` port
   (`backend/app/services/clock.py`) supplies the captured UTC instant per API

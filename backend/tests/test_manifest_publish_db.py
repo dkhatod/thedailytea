@@ -23,7 +23,7 @@ from app.config import MIN_SECRETS_KEY_BYTES, Settings
 from app.db import Database
 from app.repositories.edition_writes import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
-from app.services import artifact_contract
+from app.services import artifact_contract, reader_plan
 from app.services.account_export import export_account
 from app.services.artifact_contract import (
     FONT_CSS_ASSET_ID,
@@ -598,3 +598,60 @@ async def test_restored_plan_representations_match_raw_bytes_etags_and_route(
                     assert restored_verify.json()["status"] == "verified", restored_verify.json()
             finally:
                 await restored_db.dispose()
+
+
+async def test_a_frozen_pre_custody_picture_wire_still_verifies(
+    session: AsyncSession, client: httpx.AsyncClient
+) -> None:
+    owner = await make_user(session)
+    paper_id = await seed_paper(session, user_id=owner)
+    edition_id = uuid.uuid4()
+    plan = simple_plan(edition_id, picture="https://example.test/photo.jpg")
+    plan["pages"][0]["primitives"][1]["picture_rendition"] = {
+        "w_px": 1500,
+        "h_px": 1000,
+        "box_px": [100, 80],
+        "content_box": None,
+    }
+
+    def frozen_pre_custody_wires(wires: dict[str, dict[int, reader_plan.PlanWire]]) -> None:
+        projected = reader_plan.reader_plan(plan)
+        for page in projected["pages"]:
+            for primitive in page.get("primitives", []):
+                primitive.pop("picture_rendition", None)
+        full = reader_plan.json_bytes(projected)
+        packed = reader_plan.gzip_bytes(full)
+        wires["a4"][0] = reader_plan.PlanWire(gzip=packed, etag=reader_plan.etag_for(packed))
+        for page in projected["pages"]:
+            sliced = reader_plan.slice_plan(projected, page["n"])
+            assert sliced is not None
+            body = reader_plan.json_bytes(sliced)
+            packed = reader_plan.gzip_bytes(body)
+            wires["a4"][page["n"]] = reader_plan.PlanWire(
+                gzip=packed, etag=reader_plan.etag_for(packed)
+            )
+
+    stored_id, _ = await insert_synthetic_edition(
+        session,
+        user_id=owner,
+        paper_id=paper_id,
+        plan=plan,
+        number=121,
+        edition_id=edition_id,
+        mutate_wires=frozen_pre_custody_wires,
+    )
+    await session.commit()
+    await auth(client, session, owner)
+    report = await client.get(f"/v1/editions/{stored_id}/verify")
+    assert report.status_code == 200, report.text
+    body = report.json()
+    assert body["status"] == "verified" and body["verified"] is True, body
+    assert body["failures"] == []
+    plan_response = await client.get(
+        f"/v1/editions/{stored_id}/plan",
+        params={"frame": "a4"},
+        headers={"accept-encoding": "identity"},
+    )
+    assert plan_response.status_code == 200, plan_response.text
+    wire_plan = plan_response.json()["page_plan"]
+    assert "picture_rendition" not in wire_plan["pages"][0]["primitives"][1]
