@@ -14,8 +14,14 @@ export const GET: RequestHandler = (event) => {
 	const width = Number(event.params.width);
 	if (!Number.isInteger(width) || width < 1 || width > 20_000) error(400, 'invalid width');
 	const item = encodeURIComponent(event.params.item);
+	const transform = event.url.searchParams.get('transform');
+	const artifact = event.url.searchParams.get('artifact');
+	const derived =
+		transform && artifact
+			? `&transform=${encodeURIComponent(transform)}&artifact=${encodeURIComponent(artifact)}`
+			: '';
 	return pictureProxy(
 		event,
-		`/v1/items/${item}/picture?url=${encodeURIComponent(url)}&width=${width}`
+		`/v1/items/${item}/picture?url=${encodeURIComponent(url)}&width=${width}${derived}`
 	);
 };

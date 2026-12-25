@@ -29,7 +29,9 @@ Floors are style data (`PictureFloors`). A page reads the rung with content pixe
 
 ## More picture facts
 
-`of(picture).capacity.baked_text` states detected lettering boxes (PP-OCRv4 detector in `core/models/`; boxes, not OCR text); `quiet_region` states luma and worst-case WCAG contrast ratios; `BodyPicture.credit_label` is a closed set of source-stated medium words (a stated photograph uses `credit_label in ("photo", "photograph")`, not pixel inference); `ItemFacts.native_title` and `ItemFacts.studio` come from source payloads (AniList main studio, never a byline creator). Cut-out delivery is item-scoped and server-verified.
+`of(picture).capacity.baked_text` states detected lettering boxes (PP-OCRv4 detector in `core/models/`; boxes, not OCR text); `quiet_region` states luma and worst-case WCAG contrast ratios; `BodyPicture.credit_label` is a closed set of source-stated medium words (a stated photograph uses `credit_label in ("photo", "photograph")`, not pixel inference); `ItemFacts.native_title` and `ItemFacts.studio` come from source payloads (AniList main studio, never a byline creator). Cut-out delivery is item-scoped and server-verified. `cutout_absent` is the closed vocabulary `small_size | over_budget | model_absent | no_subject | not_eligible | provenance_inconsistent | inference_failed`; a stored measurement keeps its record and capacity when any word is stated, and a model or child failure is `inference_failed`, never `no_subject`.
+
+`PictureFacts.enlargement` states the plate's transform (`enlarge-v3`), model, source and artifact digests, pixel sizes and post-crop sharpness when an upscale wrote one. The decoded path keeps it beside `capacity.px_w`/`px_h`, `px_source="enlarged"`, `enlarged_from` and post-crop sharpness; a plan's `picture_scale` carries the same identity and the structured reason `art.picture.enlarged {from, to, model, sharpness}`.
 
 ## Source photographs and generated paper art
 
@@ -37,13 +39,15 @@ Floors are style data (`PictureFloors`). A page reads the rung with content pixe
 
 ## Clips and the reel tally
 
-A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}`; a mask or cut-out that exists but cannot hold the requested width states `clip.mask_too_small {holds_px, need_px, clip}`. The reel tally (`scripts/edition_reel/pictures.mjs`, `scripts/tests/test_picture_tally.py`) reports sources, masks and generated art separately (required, printed, broken) and counts stated masks as required; generated art is outside the remote-photo total. The browser still does not emit a drawing diagnostic for a failed CSS mask image load (see [reader](reader.md)).
+A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}`; a mask or cut-out that exists but cannot hold the requested width states `clip.mask_too_small {holds_px, need_px, clip}`. The reel tally (`scripts/edition_reel/pictures.mjs`, `scripts/tests/test_picture_tally.py`) reports sources, masks and generated art separately (required, printed, broken) and counts stated masks as required; generated art is outside the remote-photo total. A failed CSS mask or cut-out preload emits the reader's `data-mask-missing` diagnostic and draws the picture uncut (see [reader](reader.md)).
 
 ## Serving measured pictures
 
 A measured picture serves its first view with the origin down: `_remember_facts` keeps the original bytes it already read in the disposable `DERIVED_PICTURE_DIR/picture-bytes` store (`PictureBytesStore`, keyed by address sha256 with a sha256 sidecar, capped by `PICTURE_BYTES_MAX_BYTES`, default 512 MB, oldest-first eviction). `served` reads, verifies and resizes stored bytes off the event loop before it asks the source host, and stores bytes it fetches on a cold miss; the item scope check still runs first, and a measurement disk failure only costs a refetch. The digest proves the on-disk file, not upstream freshness.
 
 The resized-picture cache is keyed by address, width and the known content digest from the stored origin sidecar or measured facts, so changed bytes at the same URL produce a new rendition instead of reusing the old file. The picture route answers unversioned URLs with `Cache-Control: private, no-cache` and a strong `ETag`, and returns 304 on a matching `If-None-Match` after the item scope passes. The SvelteKit picture proxy forwards the backend cache header, ETag, conditional request and 304 unchanged; digest-addressed cut-outs stay `private, max-age=31536000, immutable`.
+
+Derived plates (currently only `enlarge-v3`) live in the disposable derived store keyed by `(source content digest, transform)` with a JSON sidecar naming the transform, source digest, artifact digest and measured fact; a corrupt or mismatched body or sidecar is a cold miss. The picture route serves a derived plate only when the request names both `transform` and `artifact` (the plan's `picture_scale.enlarged_transform` and `artifact_digest`), the plate's artifact digest matches, and its source digest matches this address's measured content digest. A request that names no plate gets the original bytes even when a plate is stored; a changed source at the same URL can never serve the old plate, and a requested stale plate is refused (404) rather than silently substituted.
 
 ## Cut-outs and the matte
 
