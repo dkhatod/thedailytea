@@ -115,6 +115,8 @@ test('primary construct paper room keeps real sections, honest help, inert Look 
 	await page.evaluate(() => { document.body.dataset.time = 'day'; });
 
 	await page.goto(`/papers/${PROFILE}/settings?view=library`);
+	await page.waitForLoadState('networkidle');
+	await page.waitForTimeout(260);
 	await expect(page.locator('.ps-library')).toBeVisible();
 	await expect(page.getByText('files each source by what it publishes')).toBeVisible();
 	await expect(page.getByText('your account keeps it')).toBeVisible();
