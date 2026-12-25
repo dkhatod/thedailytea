@@ -356,7 +356,7 @@ def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> b
             cwd=root,
             timeout=60,
         )
-    return merged.code == 1 and conflict_text_is_pinned(path, str(merged.stdout))
+    return 0 < merged.code < 255 and conflict_text_is_pinned(path, str(merged.stdout))
 
 
 def ownership_view() -> dict[str, Any]:
