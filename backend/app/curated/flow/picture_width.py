@@ -59,11 +59,7 @@ def _scale_template(style: Style, primitive: StylePrimitive, picture: Picture) -
 
 
 def picture_scale(
-    style: Style,
-    primitive: StylePrimitive,
-    picture: Picture,
-    width: int,
-    height: int,
+    style: Style, primitive: StylePrimitive, picture: Picture, width: int, height: int
 ) -> PictureScale:
     """The drawn px ÷ native px fact, with the basis and the fit mode it used."""
     return stated(
@@ -72,6 +68,7 @@ def picture_scale(
         fit=primitive.picture_fit,
         role=primitive.picture_role,
         treatment=primitive.picture_treatment,
+        facts=of(picture),
     )
 
 
