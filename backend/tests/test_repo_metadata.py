@@ -16,6 +16,7 @@ def test_license_and_version_have_one_truth() -> None:
     assert package["version"] == pyproject["project"]["version"] == "0.0.0"
     assert lock["version"] == lock["packages"][""]["version"] == package["version"]
     assert package["engines"] == {"node": ">=24"}
-    readme = (ROOT / "README.md").read_text()
-    assert SPDX in readme
-    assert "AGPL-3.0-only" not in readme
+    for name in ("README.md", "CONTRIBUTING.md"):
+        text = (ROOT / name).read_text()
+        assert SPDX in text
+        assert "AGPL-3.0-only" not in text
