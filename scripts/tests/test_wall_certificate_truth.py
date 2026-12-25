@@ -158,6 +158,50 @@ def test_verify_changed_source_mode_prints_deferred_unknown_and_integration_does
     assert "DEFERRED/UNKNOWN" not in exact_out, exact_out
 
 
+def test_verify_changed_default_env_prints_deferred_unknown_and_source_only_off_does_not(
+    monkeypatch, capsys, tmp_path
+) -> None:
+    """Env-unset verify-changed defaults source children and names the deferral; rollback exact."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    monkeypatch.delenv(derive_gate.MODE_ENV, raising=False)
+    monkeypatch.delenv(derive_gate.SOURCE_ONLY_ENV, raising=False)
+    child_modes: list[str | None] = []
+
+    def fake(argv, **kwargs):
+        env = kwargs.get("env") or {}
+        child_modes.append(env.get(derive_gate.MODE_ENV))
+        return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
+
+    selected = Selection(
+        base="origin/main",
+        changed=("scripts/mod.py",),
+        tests=("scripts/tests/test_mod.py",),
+        universe=700,
+        importers=1,
+    )
+    no_fe = Selection(base="origin/main", changed=(), tests=(), universe=0, importers=0)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=fake, select=lambda *_: selected, select_fe=lambda *_: no_fe
+    )
+    assert code == 0
+    default_out = capsys.readouterr().out
+    assert set(child_modes) == {"source"}, child_modes
+    assert f"verify-changed: source mode — {derive_gate.CERTIFICATE_DEFERRAL}" in default_out
+    assert "DEFERRED/UNKNOWN" in default_out, default_out
+    assert "selected 1 of 700 test file(s)" in default_out, default_out
+    child_modes.clear()
+    monkeypatch.setenv(derive_gate.SOURCE_ONLY_ENV, "0")
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=fake, select=lambda *_: selected, select_fe=lambda *_: no_fe
+    )
+    assert code == 0
+    exact_out = capsys.readouterr().out
+    assert set(child_modes) == {"integration"}, child_modes
+    assert "DEFERRED/UNKNOWN" not in exact_out, exact_out
+    assert "source mode" not in exact_out, exact_out
+
+
 def _git(root: Path, *args: str) -> None:
     ran = proc.run(
         ("git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args),

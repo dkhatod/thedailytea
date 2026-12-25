@@ -95,7 +95,7 @@
   "scripts/tests/test_wall_signal.py": "source PR mode delegates real-tree stamp freshness to source wall checks while integration keeps exact certificate assertions",
   "scripts/tests/test_wave_materialize.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tip_inputs.py": "scope anchor docs to the mutation wall and exclude the wall certificate file from derived inputs so a static import chain or refreshed stamp cannot stale a wall; within the 700 ceiling",
-  "scripts/verify_changed.py": "source mode prints explicit DEFERRED/UNKNOWN certificate deferral; integration keeps exact wall certificates; within the 700 ceiling",
+  "scripts/verify_changed.py": "source mode receipt follows requested_mode so env-unset default source children print explicit DEFERRED/UNKNOWN and DERIVED_SOURCE_ONLY=0 stays exact integration; within the 700 ceiling",
   "scripts/wave_materialize.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/wave_source.py": "base sync 72a7a4473: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "tools/test_visibility/tests/test_cli_split.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
