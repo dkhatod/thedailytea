@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1321,
-  "inline": 1741,
-  "total": 3062
+  "shared": 1328,
+  "inline": 1739,
+  "total": 3067
  },
  "concepts": [
   {
@@ -484,7 +484,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 5
   },
   {
@@ -494,7 +494,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 27
   },
   {
@@ -514,7 +514,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 17,
+   "consumers": 18,
    "lines": 12
   },
   {
@@ -536,6 +536,26 @@
    "purpose": "One item row, as the reader receives it.",
    "consumers": 4,
    "lines": 43
+  },
+  {
+   "name": "PictureNotFound",
+   "kind": "class",
+   "path": "backend/app/api/v1/picture_http.py",
+   "symbol": "PictureNotFound",
+   "area": "backend/api",
+   "purpose": "No such picture *for this reader*: the same 404 an unknown item gets (AGENTS.md).",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
+   "name": "bytes_response",
+   "kind": "function",
+   "path": "backend/app/api/v1/picture_http.py",
+   "symbol": "bytes_response",
+   "area": "backend/api",
+   "purpose": "The byte answer with a strong ETag and cache policy, or a bodiless 304.",
+   "consumers": 2,
+   "lines": 13
   },
   {
    "name": "client_address",
@@ -574,7 +594,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 13
   },
   {
@@ -1694,7 +1714,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 241,
+   "consumers": 242,
    "lines": 9
   },
   {
@@ -1765,7 +1785,7 @@
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
    "consumers": 69,
-   "lines": 102
+   "lines": 103
   },
   {
    "name": "CuratedModel",
@@ -6018,6 +6038,16 @@
    "lines": 5
   },
   {
+   "name": "PictureRendition",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan_parts.py",
+   "symbol": "PictureRendition",
+   "area": "backend/curated",
+   "purpose": "The size of the file a page prints, and the box it was chosen for (ADR-0116 amendment 01).",
+   "consumers": 2,
+   "lines": 54
+  },
+  {
    "name": "PictureTolerance",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_scale.py",
@@ -7875,7 +7905,7 @@
    "area": "backend/curated",
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 2,
-   "lines": 156
+   "lines": 157
   },
   {
    "name": "pictures_of",
@@ -9154,7 +9184,7 @@
    "symbol": "BaseRepository",
    "area": "backend/repositories",
    "purpose": "Parent of every user-scoped repository.",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 41
   },
   {
@@ -9174,7 +9204,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 14,
+   "consumers": 16,
    "lines": 32
   },
   {
@@ -9228,6 +9258,16 @@
    "lines": 105
   },
   {
+   "name": "EditionWriteRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_writes.py",
+   "symbol": "EditionWriteRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 218
+  },
+  {
    "name": "Profile",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
@@ -9248,16 +9288,6 @@
    "lines": 22
   },
   {
-   "name": "EditionWriteRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_writes.py",
-   "symbol": "EditionWriteRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 218
-  },
-  {
    "name": "DeskChoice",
    "kind": "class",
    "path": "backend/app/repositories/profile_desks.py",
@@ -9276,6 +9306,16 @@
    "purpose": "The paper's recent past: the items it printed, and the items the reader opened.",
    "consumers": 4,
    "lines": 5
+  },
+  {
+   "name": "EditionPictureRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_pictures.py",
+   "symbol": "EditionPictureRepo",
+   "area": "backend/repositories",
+   "purpose": "The recompressed pictures of one reader's editions.",
+   "consumers": 4,
+   "lines": 42
   },
   {
    "name": "EditionPlanWireRepo",
@@ -9788,6 +9828,16 @@
    "lines": 3
   },
   {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "consumers": 8,
+   "lines": 93
+  },
+  {
    "name": "jcs_bytes",
    "kind": "function",
    "path": "backend/app/services/jcs.py",
@@ -9796,6 +9846,16 @@
    "purpose": "Canonical RFC 8785 bytes for a JSON value.",
    "consumers": 8,
    "lines": 5
+  },
+  {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/services/composed.py",
+   "symbol": "Composed",
+   "area": "backend/services",
+   "purpose": "Everything one compose decided, before a single row is written.",
+   "consumers": 7,
+   "lines": 58
   },
   {
    "name": "CutoutStore",
@@ -9808,14 +9868,14 @@
    "lines": 54
   },
   {
-   "name": "build_artifact_manifest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ManifestInvalid",
    "area": "backend/services",
-   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "purpose": "The manifest fails its v1 shape or digest contract.",
    "consumers": 7,
-   "lines": 92
+   "lines": 19
   },
   {
    "name": "claim_batch",
@@ -9848,14 +9908,14 @@
    "lines": 45
   },
   {
-   "name": "ManifestInvalid",
-   "kind": "class",
+   "name": "sha256_digest",
+   "kind": "function",
    "path": "backend/app/services/artifact_contract.py",
-   "symbol": "ManifestInvalid",
+   "symbol": "sha256_digest",
    "area": "backend/services",
-   "purpose": "The manifest fails its v1 shape or digest contract.",
-   "consumers": 6,
-   "lines": 19
+   "purpose": "",
+   "consumers": 7,
+   "lines": 2
   },
   {
    "name": "record_quality",
@@ -9868,14 +9928,14 @@
    "lines": 72
   },
   {
-   "name": "sha256_digest",
+   "name": "remember_facts",
    "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "sha256_digest",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_facts",
    "area": "backend/services",
-   "purpose": "",
+   "purpose": "State one picture's facts, then keep the original bytes beside them.",
    "consumers": 6,
-   "lines": 2
+   "lines": 13
   },
   {
    "name": "validate_manifest",
@@ -9898,6 +9958,16 @@
    "lines": 28
   },
   {
+   "name": "wire_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "wire_artifacts",
+   "area": "backend/services",
+   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
+   "consumers": 6,
+   "lines": 13
+  },
+  {
    "name": "Cache",
    "kind": "class",
    "path": "backend/app/services/picture_cache.py",
@@ -9916,16 +9986,6 @@
    "purpose": "A value outside the I-JSON subset this contract can serialize.",
    "consumers": 5,
    "lines": 2
-  },
-  {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/services/composed.py",
-   "symbol": "Composed",
-   "area": "backend/services",
-   "purpose": "Everything one compose decided, before a single row is written.",
-   "consumers": 5,
-   "lines": 57
   },
   {
    "name": "OwedStateStore",
@@ -9976,16 +10036,6 @@
    "purpose": "",
    "consumers": 5,
    "lines": 3
-  },
-  {
-   "name": "wire_artifacts",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "wire_artifacts",
-   "area": "backend/services",
-   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
-   "consumers": 5,
-   "lines": 13
   },
   {
    "name": "ArtifactMissing",
@@ -10058,6 +10108,16 @@
    "lines": 5
   },
   {
+   "name": "export_account",
+   "kind": "function",
+   "path": "backend/app/services/account_export.py",
+   "symbol": "export_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 213
+  },
+  {
    "name": "failure_error",
    "kind": "function",
    "path": "backend/app/services/job_failures.py",
@@ -10066,6 +10126,16 @@
    "purpose": "The typed `Job.error` for a raised failure; never exception prose.",
    "consumers": 4,
    "lines": 5
+  },
+  {
+   "name": "font_records",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "font_records",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 13
   },
   {
    "name": "from_settings",
@@ -10128,16 +10198,6 @@
    "lines": 18
   },
   {
-   "name": "remember_facts",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "remember_facts",
-   "area": "backend/services",
-   "purpose": "State one picture's facts, then keep the original bytes beside them.",
-   "consumers": 4,
-   "lines": 13
-  },
-  {
    "name": "schedule_due",
    "kind": "function",
    "path": "backend/app/services/scheduler.py",
@@ -10176,6 +10236,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 8
+  },
+  {
+   "name": "write_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_publish.py",
+   "symbol": "write_edition",
+   "area": "backend/services",
+   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "consumers": 4,
+   "lines": 93
   },
   {
    "name": "CuratedFailure",
@@ -10278,16 +10348,6 @@
    "lines": 10
   },
   {
-   "name": "export_account",
-   "kind": "function",
-   "path": "backend/app/services/account_export.py",
-   "symbol": "export_account",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 203
-  },
-  {
    "name": "fetch_source_now",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -10314,16 +10374,6 @@
    "symbol": "followed_style",
    "area": "backend/services",
    "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
-   "consumers": 3,
-   "lines": 13
-  },
-  {
-   "name": "font_records",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "font_records",
-   "area": "backend/services",
-   "purpose": "",
    "consumers": 3,
    "lines": 13
   },
@@ -10418,6 +10468,16 @@
    "lines": 70
   },
   {
+   "name": "stored_origin",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "stored_origin",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
    "name": "verify_pinned_assets",
    "kind": "function",
    "path": "backend/app/services/artifact_verify.py",
@@ -10446,16 +10506,6 @@
    "purpose": "",
    "consumers": 3,
    "lines": 43
-  },
-  {
-   "name": "write_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_publish.py",
-   "symbol": "write_edition",
-   "area": "backend/services",
-   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
-   "consumers": 3,
-   "lines": 88
   },
   {
    "name": "ArtifactUnavailable",
@@ -10576,6 +10626,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "PictureBytesStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "PictureBytesStore",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 89
   },
   {
    "name": "Provenance",
@@ -10948,6 +11008,16 @@
    "lines": 14
   },
   {
+   "name": "known_digest",
+   "kind": "function",
+   "path": "backend/app/services/picture_content_binding.py",
+   "symbol": "known_digest",
+   "area": "backend/services",
+   "purpose": "The SHA-256 digest measured for this address's bytes, or `None` when unknown.",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
    "name": "list_paper_sources",
    "kind": "function",
    "path": "backend/app/services/papers.py",
@@ -10966,6 +11036,16 @@
    "purpose": "D2-A edition date: intended-slot day for schedule/catchup, compose day for manual.",
    "consumers": 2,
    "lines": 25
+  },
+  {
+   "name": "locator_origin",
+   "kind": "function",
+   "path": "backend/app/services/picture_locators.py",
+   "symbol": "locator_origin",
+   "area": "backend/services",
+   "purpose": "The locator's origin and its credential-free form (None when it carries credentials).",
+   "consumers": 2,
+   "lines": 20
   },
   {
    "name": "mark_read",
@@ -11198,16 +11278,6 @@
    "lines": 9
   },
   {
-   "name": "stored_origin",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "stored_origin",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "style_for_frozen",
    "kind": "function",
    "path": "backend/app/services/decision_ledger.py",
@@ -11308,6 +11378,16 @@
    "lines": 103
   },
   {
+   "name": "Primitive",
+   "kind": "component",
+   "path": "frontend/src/lib/curated/Primitive.svelte",
+   "symbol": "Primitive",
+   "area": "frontend/curated",
+   "purpose": "One primitive of the page plan, drawn as its own type (ADR-0122 item 8): the dispatcher.",
+   "consumers": 3,
+   "lines": 54
+  },
+  {
    "name": "FeatureVerdicts",
    "kind": "component",
    "path": "frontend/src/lib/curated/review/FeatureVerdicts.svelte",
@@ -11316,16 +11396,6 @@
    "purpose": "The owner's verdict on each feature the editor chose (TASK-DK0373, plan §8.0).",
    "consumers": 2,
    "lines": 203
-  },
-  {
-   "name": "Primitive",
-   "kind": "component",
-   "path": "frontend/src/lib/curated/Primitive.svelte",
-   "symbol": "Primitive",
-   "area": "frontend/curated",
-   "purpose": "One primitive of the page plan, drawn as its own type (ADR-0122 item 8): the dispatcher.",
-   "consumers": 2,
-   "lines": 46
   },
   {
    "name": "EditionPage",

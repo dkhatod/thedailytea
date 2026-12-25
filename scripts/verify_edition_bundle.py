@@ -29,11 +29,13 @@ WIRE_MEDIA_TYPE = "application/vnd.thedailytea.plan-wire+gzip"
 FONT_CSS_MEDIA_TYPE = "text/css; charset=utf-8"
 FONT_CSS_ENTRY = "assets/curated-fonts.css"
 FORBIDDEN_HTML = re.compile(
-    r"<\s*(script|link|img|iframe|object|embed|base|form|svg)\b|@import|"
+    r"<\s*(script|link|iframe|object|embed|base|form|svg)\b|@import|"
     r"javascript:|\son[a-z]+\s*=|url\(\s*['\"]?\s*(?:https?:)?//|"
     r"(?:src|href)\s*=\s*['\"]\s*(?:https?:)?//",
     re.IGNORECASE,
 )
+PICTURE_IMG = re.compile(r"<\s*img\b[^>]*>", re.IGNORECASE)
+PICTURE_SRC = re.compile(r'\bsrc="(assets/pictures/[0-9a-f]{64}\.webp)"')
 
 
 class CanonicalError(ValueError):
@@ -442,6 +444,16 @@ def verify_bundle(path: Path) -> dict[str, Any]:
             failures.append({"code": "manifest_invalid", "entry": "manifest.json"})
             continue
         expected[f"assets/licenses/{licence_name}"] = licence_described
+    for asset in manifest.get("assets") if isinstance(manifest.get("assets"), list) else []:
+        if not isinstance(asset, Mapping) or asset.get("reference_only") is not False:
+            continue
+        described = _describe_descriptor(asset, "image/webp", failures, "manifest.json")
+        digest = asset.get("digest")
+        if described is None or not isinstance(digest, str) or not digest.startswith("sha256:"):
+            failures.append({"code": "manifest_invalid", "entry": "manifest.json"})
+            continue
+        hex_digest = digest.removeprefix("sha256:")
+        expected[f"assets/pictures/{hex_digest}.webp"] = described
     asset_paths = (
         set(expected)
         - {"manifest.json", "index.html"}
@@ -600,10 +612,14 @@ def verify_bundle(path: Path) -> dict[str, Any]:
         except UnicodeDecodeError:
             failures.append({"code": "reading_copy_unsafe", "entry": "index.html"})
         else:
+            image_tags = PICTURE_IMG.findall(html_text)
+            unsafe_images = any(PICTURE_SRC.search(tag) is None for tag in image_tags)
             if (
                 not html_text.lower().startswith("<!doctype html>")
                 or FORBIDDEN_HTML.search(html_text)
+                or unsafe_images
                 or "default-src 'none'" not in html_text
+                or (image_tags and "img-src 'self'" not in html_text)
                 or "data:font/woff2;base64," not in html_text
             ):
                 failures.append({"code": "reading_copy_unsafe", "entry": "index.html"})

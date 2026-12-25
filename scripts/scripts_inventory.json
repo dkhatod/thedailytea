@@ -1837,7 +1837,7 @@
     "gen_schema_doc": {
       "role": "probe",
       "owner": "product",
-      "lines": 401,
+      "lines": 402,
       "callers": {
         "make": [
           "schema-doc"
@@ -4977,7 +4977,7 @@
     "verify_edition_bundle": {
       "role": "probe",
       "owner": "product",
-      "lines": 635,
+      "lines": 651,
       "callers": {
         "make": [],
         "scripts": [],

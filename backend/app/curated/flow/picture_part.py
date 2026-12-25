@@ -186,6 +186,7 @@ def picture_part(
         glue_px=glue,
         alt=picture.label,
         src=picture.url,
+        credit=picture.credit,
         play=is_video(ctx.item),
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,

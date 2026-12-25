@@ -429,3 +429,8 @@ enlarged_sharpness = None
 _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+get_edition_picture = None
+_ = get_edition_picture  # why: FastAPI edition picture route handler · vulture
+_edition_identity_matches_its_state = None
+_ = _edition_identity_matches_its_state  # why: pydantic model validator · vulture

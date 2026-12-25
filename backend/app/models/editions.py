@@ -195,6 +195,42 @@ edition_plan_wire = Table(
     CheckConstraint("etag <> ''", name="edition_plan_wire_etag_check"),
 )
 
+edition_pictures = Table(
+    "edition_pictures",
+    Base,
+    Column("edition_id", UUID(as_uuid=True), nullable=False),
+    Column("user_id", UUID(as_uuid=True), nullable=False),
+    Column("digest", Text, nullable=False),
+    Column("source_digest", Text, nullable=False),
+    Column("input_digest", Text, nullable=False),
+    Column("transform", Text, nullable=False),
+    Column("source_transform", Text),
+    Column("source_url", Text, nullable=False),
+    Column("credit", Text),
+    Column("media_type", Text, nullable=False),
+    Column("width_px", Integer, nullable=False),
+    Column("height_px", Integer, nullable=False),
+    Column("bytes", LargeBinary(), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    PrimaryKeyConstraint("edition_id", "digest", name="edition_pictures_pkey"),
+    ForeignKeyConstraint(
+        ["edition_id", "user_id"],
+        ["editions.id", "editions.user_id"],
+        name="edition_pictures_edition_id_user_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("digest ~ '^[0-9a-f]{64}$'", name="edition_pictures_digest_check"),
+    CheckConstraint(
+        "source_digest ~ '^[0-9a-f]{64}$'", name="edition_pictures_source_digest_check"
+    ),
+    CheckConstraint("input_digest ~ '^[0-9a-f]{64}$'", name="edition_pictures_input_digest_check"),
+    CheckConstraint("transform <> ''", name="edition_pictures_transform_check"),
+    CheckConstraint("media_type = 'image/webp'", name="edition_pictures_media_type_check"),
+    CheckConstraint("width_px > 0 AND height_px > 0", name="edition_pictures_size_check"),
+    CheckConstraint("octet_length(bytes) > 0", name="edition_pictures_bytes_check"),
+    CheckConstraint("source_url <> ''", name="edition_pictures_source_url_check"),
+)
+
 publication_requests = Table(
     "publication_requests",
     Base,
@@ -334,6 +370,7 @@ Index(
 Index("edition_cuts_user_id_idx", edition_cuts.c.user_id)
 Index("idx_edition_page_plans_user", edition_page_plans.c.user_id, edition_page_plans.c.edition_id)
 Index("idx_edition_plan_wire_user", edition_plan_wire.c.user_id, edition_plan_wire.c.edition_id)
+Index("idx_edition_pictures_user", edition_pictures.c.user_id, edition_pictures.c.edition_id)
 Index(
     "publication_requests_paper_user_idx",
     publication_requests.c.paper_id,

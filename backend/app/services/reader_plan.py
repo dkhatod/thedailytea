@@ -108,6 +108,7 @@ READER_PRIMITIVE_FIELDS = (
     "edges",
     "picture_focal",
     "picture_scale",
+    "picture_rendition",
     "anchor",
     "picture_item_id",
     "group_id",
@@ -141,7 +142,6 @@ DROPPED_PRIMITIVE_FIELDS = (
     "note_n",
     "kind",
     "numbers",
-    "picture_rendition",
 )
 
 _PAGE_FIELDS = frozenset(READER_PAGE_FIELDS)

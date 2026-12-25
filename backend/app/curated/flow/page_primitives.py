@@ -225,6 +225,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             role="picture",
             alt=part.alt,
             src=part.src,
+            credit=part.credit,
             play=part.play,
             badge=part.badge,
             picture_item_id=part.picture_item_id,

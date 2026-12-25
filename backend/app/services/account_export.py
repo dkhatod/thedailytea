@@ -181,6 +181,15 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         " WHERE user_id = :u ORDER BY edition_id, frame_id, page_n",
         {"u": user_id},
     )
+    edition_pictures = await _rows(
+        session,
+        "SELECT edition_id, digest, source_digest, input_digest, transform, source_transform,"
+        " source_url, credit, media_type, width_px, height_px, bytes"
+        " FROM edition_pictures WHERE user_id = :u ORDER BY edition_id, digest",
+        {"u": user_id},
+    )
+    for row in edition_pictures:
+        row["bytes_base64"] = base64.b64encode(bytes(row.pop("bytes"))).decode("ascii")
     frames: dict[uuid.UUID, dict[str, Any]] = {}
     for row in page_plans:
         frame = frames.setdefault(row["edition_id"], {"page_plans": {}, "wire": []})
@@ -224,5 +233,6 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         "publication_requests": publication_requests,
         "qualifications": qualifications,
         "qualification_matches": qualification_matches,
+        "edition_pictures": edition_pictures,
     }
     return {"packet": packet, "artifacts": artifacts}

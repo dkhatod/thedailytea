@@ -9,7 +9,7 @@
 	 */
 	import type { Palette, ReaderPrimitive } from '../page-plan';
 	import { pictureMode } from '../picture-mode';
-	import { maskSrc, pictureSrc } from '../picture-src';
+	import { maskSrc, pictureSrc, storedPictureSrc } from '../picture-src';
 	import { watchImage, watchMask } from '../picture-watch';
 	import { drawingStyle } from '../drawing';
 	import { featherMaskOf, scrimStyleFor } from '../picture-scrim';
@@ -17,15 +17,22 @@
 	interface Props {
 		primitive: ReaderPrimitive;
 		palette: Palette;
+		editionId?: string | null;
 		eager?: boolean;
 	}
 
-	let { primitive, palette, eager = false }: Props = $props();
+	let { primitive, palette, editionId = null, eager = false }: Props = $props();
 	const pictures = pictureMode();
 	let broken = $state(false);
 	let maskFailed = $state(false);
 	const drawn = $derived(drawingStyle(primitive, pictures, { maskUnavailable: maskFailed }));
-	const showImage = $derived(!!primitive.src && !broken);
+	const editionState = $derived(primitive.picture_rendition?.state ?? null);
+	const editionBound = $derived(editionState === 'stored' || editionState === 'missing');
+	const storedSource = $derived(storedPictureSrc(primitive, editionId, pictures));
+	const rawSource = $derived(pictureSrc(primitive, pictures));
+	const imageSrc = $derived(editionBound && pictures === 'proxy' ? storedSource : rawSource);
+	const showImage = $derived(!!imageSrc && !broken);
+	const storedMissing = $derived(editionBound && !showImage);
 	// G23b: a picture whose file does not arrive is a STATED state, never a lit empty frame.
 	// The plate is the page's own quiet tone with the plan's own words (alt, else credit), and
 	// the shooter counts it (`data-missing`), so a missing picture reads as one at a glance.
@@ -87,8 +94,9 @@
 	data-credit={primitive.credit ?? undefined}
 	data-hard-edge={borderWidth.includes('1px') ? hardEdges.join(' ') : undefined}
 	data-missing={missing ? 'true' : undefined}
+	data-stored-missing={storedMissing ? 'true' : undefined}
 	data-mask-missing={maskFailed ? (primitive.clip?.cutout_src ? 'cutout' : 'mask') : undefined}
-	use:watchImage={{ src: primitive.src, set: (value) => (broken = value) }}
+	use:watchImage={{ src: imageSrc, set: (value) => (broken = value) }}
 	use:watchMask={{ src: mask, set: (value) => (maskFailed = value) }}
 	style={drawn}
 	style:left="{primitive.x_px}px"
@@ -104,7 +112,7 @@
 		{#if showImage}
 			<span
 				class="curated-ground"
-				style:background-image={`url(${JSON.stringify(pictureSrc(primitive, pictures) ?? '')})`}
+				style:background-image={`url(${JSON.stringify(imageSrc ?? '')})`}
 				style:background-size={groundSize}
 				style:background-position={groundPosition}
 				style:-webkit-mask-image={featherMask}
@@ -128,7 +136,7 @@
 			class="curated-image"
 			style:object-position={focal}
 			style:object-fit={whole ? 'contain' : undefined}
-			src={pictureSrc(primitive, pictures) ?? ''}
+			src={imageSrc ?? ''}
 			alt={primitive.alt ?? ''}
 			loading={eager ? 'eager' : 'lazy'}
 			fetchpriority={eager ? 'high' : undefined}

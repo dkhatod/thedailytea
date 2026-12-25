@@ -370,7 +370,13 @@
               352,
               235
             ],
-            "content_box": null
+            "content_box": null,
+            "state": null,
+            "digest": null,
+            "source_digest": null,
+            "transform": null,
+            "media_type": null,
+            "stored_px": null
           },
           "anchor": "fill",
           "marks_filled": null,

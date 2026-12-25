@@ -28,6 +28,7 @@ APPEND_GUARD_TABLES: tuple[str, ...] = (
     "edition_cuts",
     "edition_items",
     "edition_page_plans",
+    "edition_pictures",
     "edition_plan_wire",
     "publication_requests",
     "qualifications",

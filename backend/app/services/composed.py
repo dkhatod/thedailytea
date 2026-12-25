@@ -51,6 +51,7 @@ class Composed:
     wire_rows: tuple[Mapping[str, object], ...] = ()
     # why: artifact manifest built with the wire slices before the paper lock · S2-D
     artifact_manifest: Mapping[str, object] | None = None
+    picture_rows: tuple[Mapping[str, object], ...] = ()
     # why: intended-slot evidence copied into the frozen manifest · EX-3
     scheduled_slot: datetime | None = None
     # why: manifest inclusions anchor derived provenance by exact ids · EX-3

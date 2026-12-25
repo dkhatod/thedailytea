@@ -114,6 +114,7 @@ $$;
     op.create_index("edition_cuts_user_id_idx", "edition_cuts", ["user_id"])
     op.create_index("idx_edition_page_plans_user", "edition_page_plans", ["user_id", "edition_id"])
     op.create_index("idx_edition_plan_wire_user", "edition_plan_wire", ["user_id", "edition_id"])
+    op.create_index("idx_edition_pictures_user", "edition_pictures", ["user_id", "edition_id"])
     op.create_index(
         "publication_requests_paper_user_idx", "publication_requests", ["paper_id", "user_id"]
     )
@@ -243,6 +244,10 @@ $$;
     )
     op.execute(
         "CREATE TRIGGER edition_plan_wire_append_guard BEFORE UPDATE ON edition_plan_wire "
+        "FOR EACH ROW EXECUTE FUNCTION guard_append_only()"
+    )
+    op.execute(
+        "CREATE TRIGGER edition_pictures_append_guard BEFORE UPDATE ON edition_pictures "
         "FOR EACH ROW EXECUTE FUNCTION guard_append_only()"
     )
     op.execute(

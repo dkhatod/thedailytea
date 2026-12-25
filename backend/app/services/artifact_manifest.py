@@ -14,7 +14,6 @@ import json
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
 
 from app.curated.contracts.style import Style
 from app.services.artifact_contract import (
@@ -42,34 +41,7 @@ from app.services.artifact_contract import (
     RENDERER_VERSION as RENDERER_VERSION,
 )
 from app.services.jcs import CanonicalizationError, jcs_bytes
-
-CREDENTIAL_QUERY_KEYS = frozenset(
-    {
-        "key",
-        "apikey",
-        "api_key",
-        "sig",
-        "auth",
-        "authorization",
-        "expires",
-        "password",
-        "passwd",
-        "client_secret",
-        "x-amz-signature",
-        "x-amz-credential",
-        "x-amz-security-token",
-        "x-goog-signature",
-        "x-goog-credential",
-    }
-)
-CREDENTIAL_MARKERS = (
-    "token",
-    "secret",
-    "signature",
-    "credential",
-    "password",
-    "passwd",
-)
+from app.services.picture_locators import locator_origin as _locator_origin
 
 
 def font_records(style: Style) -> tuple[dict[str, object], ...]:
@@ -226,27 +198,6 @@ def _native_font_rows(
     return rows
 
 
-def _locator_origin(locator: str) -> tuple[str, str | None]:
-    parsed = urlsplit(locator)
-    try:
-        port = parsed.port
-    except ValueError:
-        return "", None
-    authority = ""
-    if parsed.hostname:
-        authority = parsed.hostname if port is None else f"{parsed.hostname}:{port}"
-    origin = f"{parsed.scheme}://{authority}" if parsed.scheme and authority else ""
-    if parsed.username is not None or parsed.password is not None:
-        return origin, None
-    for key, _value in parse_qsl(parsed.query, keep_blank_values=True):
-        lowered = key.lower()
-        if lowered in CREDENTIAL_QUERY_KEYS or any(
-            marker in lowered for marker in CREDENTIAL_MARKERS
-        ):
-            return origin, None
-    return origin, locator
-
-
 def _picture_locators(plan: object) -> set[str]:
     found: set[str] = set()
 
@@ -278,18 +229,26 @@ def _picture_locators(plan: object) -> set[str]:
     return found
 
 
-def _asset_rows(page_plans: Mapping[str, Mapping[str, object]]) -> list[dict[str, object]]:
+def _asset_rows(
+    page_plans: Mapping[str, Mapping[str, object]],
+    picture_assets: Mapping[str, Mapping[str, object]] | None = None,
+) -> list[dict[str, object]]:
     locators: set[str] = set()
     for plan in page_plans.values():
         locators.update(_picture_locators(plan))
+    captured = picture_assets or {}
     rows: list[dict[str, object]] = []
     for locator in sorted(locators):
+        locator_sha = sha256_digest(locator.encode("utf-8"))
+        if locator_sha in captured:
+            rows.append(dict(captured[locator_sha]))
+            continue
         origin, safe_url = _locator_origin(locator)
         row: dict[str, object] = {
             "role": "picture",
             "reference_only": True,
             "required": False,
-            "locator_sha256": sha256_digest(locator.encode("utf-8")),
+            "locator_sha256": locator_sha,
             "origin": origin,
             "mediaType": None,
             "digest": None,
@@ -408,6 +367,7 @@ def build_artifact_manifest(
     retention: Mapping[str, object] | None = None,
     retention_mode: str = "smart_clean",
     assets_root: ShippedAssets | None = None,
+    picture_assets: Mapping[str, Mapping[str, object]] | None = None,
 ) -> dict[str, object]:
     """Build a strict v1 manifest and its digest; fail closed on missing shipped bytes."""
     assets = assets_root or shipped_assets()
@@ -454,7 +414,7 @@ def build_artifact_manifest(
             str(row["digest"]),
         )
     )
-    asset_rows = _asset_rows(page_plans)
+    asset_rows = _asset_rows(page_plans, picture_assets)
     if retention_block.get("mode") == "permanent" and asset_rows:
         raise ArtifactMissing("permanent_pin_unavailable", {})
     try:
