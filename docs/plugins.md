@@ -44,7 +44,7 @@ Restart the worker so it records the manifest in `plugins`, then `POST /v1/sourc
 
 `async fetch(ctx, config) -> FetchResult`: a list of items or a typed failure. `ctx` provides:
 
-- `ctx.http`: the shared fetch client — the only route to the network.
+- `ctx.http`: the shared fetch client — the only route to the network. `make ext` checks reject statically identifiable direct HTTP calls or client construction (including ordinary import aliases) as `direct_http`; exception-only references such as `httpx.HTTPError` are not network I/O and stay clean (coverage and limits in [extension seams](extension-seams.md#source-plugin-front-door)).
 - `ctx.render(url)`: worker-only stealth render for pages `ctx.http` cannot reach; one call is one browser launch; budget is the plugin's `timeout_s`.
 - `ctx.scrape(recipe)`: host-owned selector resolver; recipes and plugins never import Scrapling.
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
