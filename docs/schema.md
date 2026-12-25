@@ -197,9 +197,6 @@ CREATE TABLE paper_sections (
     room TEXT DEFAULT 'usual' NOT NULL,
     hidden BOOLEAN DEFAULT false NOT NULL,
     position SMALLINT,
-    name TEXT,
-    parent_section_key TEXT,
-    cloth TEXT,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (paper_id, section_key),
     CHECK ((("position" IS NULL) OR ("position" >= 0))),
@@ -207,8 +204,6 @@ CREATE TABLE paper_sections (
 );
 ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_paper_id_user_fkey
   FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
-ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_parent_fkey
-  FOREIGN KEY (paper_id, parent_section_key) REFERENCES paper_sections(paper_id, section_key) ON DELETE SET NULL (parent_section_key) DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX paper_sections_paper_user_idx ON paper_sections USING btree (paper_id, user_id);
 ```
 

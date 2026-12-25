@@ -134,6 +134,24 @@ def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(
     assert "red — 1 of 9 step(s) red against" in out, out
 
 
+@pytest.mark.parametrize("mode, source", [("source", True), (None, False)])
+def test_land_precheck_pins_stage_forwards_source_mode_and_base(
+    mode: str | None, source: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+
+    if mode is None:
+        monkeypatch.delenv("DERIVED_GATE_MODE", raising=False)
+    else:
+        monkeypatch.setenv("DERIVED_GATE_MODE", mode)
+    seen: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        land_check, "pins", lambda root, run, **kw: (seen.append(kw) or 0, "pins match")
+    )
+    assert land_precheck.stage_pins(tmp_path, run=lambda *a, **k: None, base="b")[0] == 0
+    assert seen == [{"pins_only": True, "source": source, "base": "b"}]
+
+
 def test_the_other_size_gate_callers_pair_changed_with_the_same_base(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

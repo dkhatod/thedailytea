@@ -21,6 +21,7 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_tip_stamps as ts  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _boom(*_args: object, **_kwargs: object) -> object:
@@ -104,6 +105,46 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\ndef test_hand(): pass\n"
         ">>>>>>> theirs\n",
     )
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = proc.run(("git", *args), cwd=repo)
+    assert done.code == 0, done.stderr
+    return str(done.stdout).strip()
+
+
+def test_line_conflict_pinned_git_recognizes_two_pinned_hunks(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    rel = "scripts/tests/test_check_sizes_write_tree.py"
+
+    def write(rows: str, written: str) -> None:
+        target = repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            f'PINNED_ROWS_50 = "{rows}"\nSEPARATOR = 1\nPINNED_WRITTEN_50 = "{written}"\n',
+            encoding="utf-8",
+        )
+
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "a@b.c")
+    _git(repo, "config", "user.name", "t")
+    write("1" * 64, "2" * 64)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "base")
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "-b", "ours", base)
+    write("3" * 64, "4" * 64)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "ours")
+    ours = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "-b", "theirs", base)
+    write("5" * 64, "6" * 64)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "theirs")
+    theirs = _git(repo, "rev-parse", "HEAD")
+
+    assert derive_manifest.line_conflict_pinned_git(repo, ours, theirs, rel) is True
 
 
 def test_schema_section_keeps_hand_prose_and_owns_generated_block() -> None:

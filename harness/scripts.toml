@@ -66,6 +66,9 @@ comment_git = { role = "library", owner = "harness" }
 compose_ext = { role = "gate", owner = "composition" }
 compose_ext_core = { role = "library", owner = "composition" }
 compose_ext_names = { role = "library", owner = "composition" }
+compose_ext_preview = { role = "library", owner = "composition" }
+compose_ext_scaffold = { role = "library", owner = "composition" }
+compose_ext_section = { role = "library", owner = "composition" }
 concept_families = { role = "library", owner = "docs" }
 concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
@@ -77,6 +80,7 @@ cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
 derive_coverage = { role = "library", owner = "harness" }
+derive_gate = { role = "gate", owner = "landing" }
 derive_manifest = { role = "library", owner = "harness" }
 derived_conflict = { role = "library", owner = "harness" }
 e2e_observation_class = { role = "library", owner = "product" }

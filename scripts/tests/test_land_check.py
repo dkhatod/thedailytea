@@ -665,3 +665,23 @@ def test_the_owner_tests_summary_names_the_skip_refusal_not_a_green_line(
     assert ran.code == 2
     assert detail.startswith("verify-changed: exit 2 — NOT MEASURED"), detail
     assert "missing required environment" in detail, detail
+
+
+def test_a_stage_step_merges_its_env_over_the_inherited_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "/sentinel/bin")
+    monkeypatch.setenv("TD_ENV_SENTINEL", "kept")
+    seen: dict[str, str] = {}
+
+    def fake(argv, *, cwd=None, env=None, timeout=None):
+        seen.update(env or {})
+        return Ran(0, "ok\n", "", tuple(argv))
+
+    env = {"DERIVED_GATE_MODE": "source", "PATH": "/stage/bin"}
+    land_check._step("probe", ("py", "x"), tmp_path, fake, env=env)
+    assert (seen["PATH"], seen["TD_ENV_SENTINEL"], seen["DERIVED_GATE_MODE"]) == (
+        "/stage/bin",
+        "kept",
+        "source",
+    )
