@@ -162,3 +162,56 @@ def test_section_pack_data_only_preview_edit_changes_the_result(tmp_path: Path) 
     assert before["frames"]["a4"]["section"]["form"] == "plate_hero"
     assert after["frames"]["a4"]["section"]["form"] == "band_hero"
     assert before["frames"]["a4"]["pack_pages"] != after["frames"]["a4"]["pack_pages"]
+
+
+def test_new_section_refuses_with_data_only_copy_guidance_and_limits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert compose_ext.main(["new", "section", "guided_section", "--dir", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    err = captured.err
+    assert "bad_kind" in err
+    assert "use desk or style" not in err
+    assert "copy an installed section pack" in err
+    assert "backend/app/curated/packs/record_room" in err
+    assert "backend/app/curated/packs/night_out" in err
+    assert "backend/app/curated/packs/guided_section/" in err
+    for filename in ("pack.json", "section.json", "preview.json", "words.json", "README.md"):
+        assert filename in err
+    assert "no core/engine edits" in err
+    assert 'make compose-ext ARGS="check guided_section"' in err
+    assert 'make compose-ext ARGS="preview guided_section"' in err
+    assert "preview.json fixture only" in err
+    assert "day_unsupported" in err
+    assert "frontend/node_modules/playwright" in err
+    assert "npm ci in frontend" in err
+    assert "--bundle <dir>" in err
+    assert not (tmp_path / "guided_section").exists()
+
+    with pytest.raises(compose_ext_core.ExtError) as raised:
+        compose_ext_core.scaffold("section", "guided_section", directory=tmp_path)
+    assert raised.value.code == "bad_kind"
+    assert raised.value.exit_code == 1
+    assert "copy an installed section pack" in raised.value.message
+    assert not (tmp_path / "guided_section").exists()
+
+
+def test_section_refusal_guidance_is_documented_and_drift_checked(tmp_path: Path) -> None:
+    text = compose_ext_core.DOCS.read_text(encoding="utf-8")
+    assert "new section" in text
+    assert "copy an installed section pack" in text
+    assert 'make compose-ext ARGS="check <id>"' in text
+    assert 'make compose-ext ARGS="preview <id>"' in text
+    assert "record_room" in text and "night_out" in text
+    assert "day_unsupported" in text
+    assert "frontend/node_modules/playwright" in text
+    assert "--bundle" in text
+    assert compose_ext_core.check_docs() == []
+    docs = tmp_path / "composition-packs.md"
+    docs.write_text(
+        text.replace("copy an installed section pack", "copy something"), encoding="utf-8"
+    )
+    findings = compose_ext_core.check_docs(docs_path=docs, root=REPO)
+    assert [one.code for one in findings] == ["docs_drift"]
+    assert "copy an installed section pack" in findings[0].message

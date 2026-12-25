@@ -29,6 +29,19 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's pages: present on both frames and fitted (nonnegative slack/foot/air/hole). A desk pack selects its own desk pages; a style pack selects every page. |
 | `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the selected A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
 
+There is no section recipe or generator. `make compose-ext ARGS="new section <id>"` is refused
+with `bad_kind` and guides a cold author to copy an installed section pack
+(`backend/app/curated/packs/record_room` is release-led `plate_hero`;
+`backend/app/curated/packs/night_out` is essay-led `essay_lead`) into
+`backend/app/curated/packs/<id>/` and edit only its data files (`pack.json`, `section.json`,
+`preview.json`, `words.json`, `README.md`), with no core or engine edits. The refusal names the
+exact next commands, `make compose-ext ARGS="check <id>"` and
+`make compose-ext ARGS="preview <id>"`. Section previews compose the `preview.json` fixture
+only; `--day` is refused as `day_unsupported`. `--render <dir>` needs npm and
+`frontend/node_modules/playwright` (run `npm ci` in `frontend`), while `--bundle <dir>` writes
+the station bundle and plans without drawing. The section contract and these limits are owned by
+[procedural sections](procedural-sections.md).
+
 ## Pack contract
 
 `pack.json` is `app.curated.contracts.pack.PackManifest`: `id`, `version`, `schema_version`,
