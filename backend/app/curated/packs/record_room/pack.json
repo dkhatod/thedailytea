@@ -1,0 +1,35 @@
+{
+  "id": "record_room",
+  "version": "1.0.0",
+  "schema_version": "15",
+  "kind": "section",
+  "owner": "Edition/Compiler",
+  "description": "Record Room prints a release with its complete tracklist and an optional programme strip.",
+  "base_style": "magazine",
+  "rows": [
+    "section.json",
+    "words.json"
+  ],
+  "provides": [
+    "section:record_room"
+  ],
+  "requires": [
+    "style:magazine@15"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}

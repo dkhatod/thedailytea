@@ -80,7 +80,7 @@ async def _paper_with_feed(api: httpx.AsyncClient, users: list[str]) -> tuple[uu
         json={"url": "https://stub.test/feed", "verify": False},
     )
     assert r.status_code == 201, r.text
-    paper = (await api.get("/v1/profiles/default")).json()
+    paper = (await api.get("/v1/papers/default")).json()
     return user_id, uuid.UUID(paper["id"])
 
 

@@ -195,6 +195,17 @@ tests = [
 ]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 [[tool.tdt.visibility.data_edges]]
+glob = "tools/schema_doc.py"
+tests = [
+  "backend/tests/test_schema_doc_gate.py",
+  "scripts/tests/test_gen_schema_doc.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+  "scripts/tests/test_derive_gate.py",
+]
+why = "the fail-closed DB-backed schema-doc gate: its fresh/stale/unavailable tests and the manifest/wave/land/source-gate callers"
+[[tool.tdt.visibility.data_edges]]
 glob = "scripts/gen_page_roles.py"
 tests = [
   "backend/tests/test_page_role_contract.py",
@@ -614,6 +625,18 @@ tests = [
   "backend/tests/test_curated_tokens.py",
 ]
 why = "test_curated_tokens reads every mockup html in this folder as its style-token corpus"
+[[tool.tdt.visibility.data_edges]]
+glob = "tools/openapi_codegen.py"
+tests = [
+  "backend/tests/test_openapi_freshness_gate.py",
+  "backend/tests/test_openapi_artefact_is_fresh.py",
+  "scripts/tests/test_openapi_freshness.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_rederive.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+]
+why = "the fail-closed openapi/client integration freshness gate and its manifest/rederive/wave/land/source-mode callers"
 
 [tool.tdt.obligations]
 version = 1
@@ -777,12 +800,13 @@ id = "settings-contrast"
 lane = "print-a11y"
 claim = "Settings appearance changes keep the day and night contrast browser witness."
 applies_to = [
+  "frontend/src/lib/paperSettings/**",
   "frontend/src/routes/papers/*/settings/**",
 ]
 tests = [
-  "frontend/src/routes/papers/settings.contrast.e2e.ts",
+  "frontend/src/routes/papers/settings.shelf.e2e.ts",
 ]
-owner = "frontend/src/routes/papers/settings.contrast.e2e.ts"
+owner = "frontend/src/routes/papers/settings.shelf.e2e.ts"
 why = "Vitest render tests do not read computed contrast in the browser; the contrast flow is its own accessibility witness."
 
 [[tool.tdt.obligations.entry]]
@@ -843,18 +867,12 @@ why = "Generated pins and stamps are checkable only by their own tests, and a st
 [[tool.tdt.obligations.entry]]
 id = "derived-checks"
 lane = "derived"
-claim = "Every changed path is checked against the derived pins, index, inventory and wall certificates it can stale."
+claim = "Every changed path is checked for source-owned derived defects; integration regenerates and verifies exact committed derived artifacts once at the wave or land tip."
 applies_to = ["**"]
 checks = ["make walls-refresh"]
-enforced = [
-  "uv run python scripts/size_pins.py --check",
-  "uv run python scripts/concepts.py --check --worktree",
-  "uv run python scripts/scripts_inventory.py --check",
-  "uv run python scripts/tip_stamps.py --signal",
-  "uv run python scripts/tip_audit.py --require-tip",
-]
+enforced = ["uv run python scripts/rederive.py --source-check"]
 owner = "scripts/rederive.py"
-why = "Derived pins are not import-reachable from the files that stale them, so without their owning checks a stale pin reads green in verify-changed and reds in review or CI."
+why = "Source edits stale generated artifacts by design; the source gate rejects derived edits and source defects without demanding per-PR derived churn, while integration owns exact regeneration."
 
 [[tool.tdt.obligations.entry]]
 id = "tenant-scope-guard"

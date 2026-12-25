@@ -1,0 +1,23 @@
+                                                                                     
+export const IC: Record<string,string> = {
+  video: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="m6.8 6.2 3 1.8-3 1.8z"/></svg>',
+  newsletter: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.6 4.6 5.4 4 5.4-4"/></svg>',
+  article: '<svg class="i" viewBox="0 0 16 16"><path d="M3.5 3h9M3.5 6h9M3.5 9h6M3.5 12h8"/></svg>',
+  podcast: '<svg class="i" viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="7" rx="2"/><path d="M3.8 7.5a4.2 4.2 0 0 0 8.4 0M8 11.7V14"/></svg>',
+  check: '<svg class="i" viewBox="0 0 16 16" stroke-width="2.2"><path d="m3.5 8.5 3 3 6-6.5"/></svg>',
+  chev: '<svg class="i" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>',
+  dots: '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/><circle cx="12.5" cy="8" r="1.1" fill="currentColor"/></svg>',
+  search: '<svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+  x: '<svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+  warn: '<svg class="i" viewBox="0 0 16 16"><path d="M8 2.2 14.2 13H1.8z"/><path d="M8 6.5v3.2M8 11.5v.1"/></svg>',
+  clock: '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2 1.4"/></svg>',
+  ext: '<svg class="i" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg>',
+  trash: '<svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.8h4V4M4 4l.6 9h6.8L12 4M6.8 6.6v4.2M9.2 6.6v4.2"/></svg>',
+  ribbon: '<svg class="i" viewBox="0 0 16 16"><path d="M4.5 2h7v12L8 11.2 4.5 14z"/></svg>',
+  move: '<svg class="i" viewBox="0 0 16 16"><path d="M2 4.5h4l1.2 1.5H14v6.5H2zM8.5 9.2h4M11 7.7l1.6 1.5L11 10.7"/></svg>',
+  tag: '<svg class="i" viewBox="0 0 16 16"><path d="M2.5 8.3V2.5h5.8l5.2 5.2-5.8 5.8z"/><circle cx="5.5" cy="5.5" r=".9" fill="currentColor"/></svg>',
+  split: '<svg class="i" viewBox="0 0 16 16"><path d="M8 13.5V8M8 8 3.5 3M8 8l4.5-5M3.5 3h2.6M3.5 3v2.6M12.5 3H9.9M12.5 3v2.6"/></svg>',
+  undo: '<svg class="i" viewBox="0 0 16 16"><path d="M5.5 3.5 2.5 6.5l3 3M3 6.5h6a4 4 0 0 1 0 8H7"/></svg>',
+  sun: '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>',
+  moon: '<svg class="i" viewBox="0 0 16 16"><path d="M12.8 9.6A5.3 5.3 0 0 1 6.4 3.2a5.3 5.3 0 1 0 6.4 6.4z"/></svg>',
+};

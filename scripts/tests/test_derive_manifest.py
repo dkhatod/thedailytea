@@ -21,6 +21,7 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_tip_stamps as ts  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _boom(*_args: object, **_kwargs: object) -> object:
@@ -104,6 +105,46 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\ndef test_hand(): pass\n"
         ">>>>>>> theirs\n",
     )
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = proc.run(("git", *args), cwd=repo)
+    assert done.code == 0, done.stderr
+    return str(done.stdout).strip()
+
+
+def test_line_conflict_pinned_git_recognizes_two_pinned_hunks(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    rel = "scripts/tests/test_check_sizes_write_tree.py"
+
+    def write(rows: str, written: str) -> None:
+        target = repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            f'PINNED_ROWS_50 = "{rows}"\nSEPARATOR = 1\nPINNED_WRITTEN_50 = "{written}"\n',
+            encoding="utf-8",
+        )
+
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "a@b.c")
+    _git(repo, "config", "user.name", "t")
+    write("1" * 64, "2" * 64)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "base")
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "-b", "ours", base)
+    write("3" * 64, "4" * 64)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "ours")
+    ours = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "-b", "theirs", base)
+    write("5" * 64, "6" * 64)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "theirs")
+    theirs = _git(repo, "rev-parse", "HEAD")
+
+    assert derive_manifest.line_conflict_pinned_git(repo, ours, theirs, rel) is True
 
 
 def test_schema_section_keeps_hand_prose_and_owns_generated_block() -> None:
@@ -200,21 +241,35 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
         "_docs_check",
         "_script_count_check",
         "_reachable_check",
+        "_openapi_codegen",
+        "_schema_doc",
         "_report_check",
         "_stamps_check",
     ):
         monkeypatch.setattr(
             derive_manifest,
             name,
-            lambda *args, step=name: order.append(step) or (1 if step == "_reachable_check" else 0),
+            lambda *args, step=name, **kwargs: (
+                order.append(step) or (1 if step == "_reachable_check" else 0)
+            ),
         )
-    for name in ("_docs", "_script_count", "_reachable", "_report", "_stamps"):
+    for name in (
+        "_docs",
+        "_script_count",
+        "_reachable",
+        "_openapi_codegen",
+        "_schema_doc",
+        "_report",
+        "_stamps",
+    ):
         monkeypatch.setattr(rederive, name, _boom)
     assert rederive.main(["--check"], root=Path(".")) == 1
     assert order == [
         "_docs_check",
         "_script_count_check",
         "_reachable_check",
+        "_openapi_codegen",
+        "_schema_doc",
         "_report_check",
         "_stamps_check",
     ]
@@ -264,6 +319,8 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
 ) -> None:
     root = _git_repo(tmp_path)
     monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 0)
     monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
     monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
 
@@ -299,6 +356,73 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
     assert rederive.main(["--commit"], root=root) == 0
     assert "nothing to commit" in capsys.readouterr().out
     assert _log(root)[0] == head
+
+
+def test_schema_doc_step_is_fail_closed_and_part_of_manifest_checks(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    row = next(artifact for artifact in derive_manifest.manifest() if artifact.name == "schema doc")
+    assert "--fresh-db" in row.check and "--fresh-db" in row.refresh
+    import tools.schema_doc as schema_gate  # pyrefly: ignore[missing-import]
+
+    monkeypatch.setattr(
+        schema_gate,
+        "run",
+        lambda *args, **kwargs: (2, "[schema-doc] NOT MEASURED: no database reachable"),
+    )
+    assert derive_manifest._schema_doc(Path("."), write=False) == 2
+    said = capsys.readouterr().out
+    assert "NOT MEASURED" in said and "no database reachable" in said
+
+
+def test_commit_refuses_and_writes_nothing_when_schema_doc_is_not_measured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _git_repo(tmp_path)
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+    monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 2)
+    head = _log(root)[0]
+    assert rederive.main(["--commit"], root=root) == 2
+    assert _log(root)[0] == head
+
+
+def test_commit_includes_schema_doc_writer_output_and_refuses_hand_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _git_repo(tmp_path)
+    schema = root / "docs" / "schema.md"
+    schema.parent.mkdir(parents=True)
+    schema.write_text("# Schema\n<!-- GENERATED-DDL: begin -->\nold\n<!-- GENERATED-DDL: end -->\n")
+    assert tip_audit.git("add", "-A", root=root) is not None
+    assert tip_audit.git("commit", "-qm", "schema base", root=root) is not None
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+    monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setattr(rederive, "_report", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_stamps", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
+
+    def schema_write(root: Path, write: bool) -> int:
+        assert write is True
+        (root / "docs" / "schema.md").write_text(
+            "# Schema\n<!-- GENERATED-DDL: begin -->\nnew\n<!-- GENERATED-DDL: end -->\n"
+        )
+        return 0
+
+    monkeypatch.setattr(derive_manifest, "_schema_doc", schema_write)
+    assert rederive.main(["--commit"], root=root) == 0
+    assert "new" in schema.read_text()
+    assert tip_audit.git("status", "--porcelain", root=root) == ""
+    schema.write_text("hand edit\n")
+    assert rederive.main(["--commit"], root=root) == 2
+    assert schema.read_text() == "hand edit\n"
 
 
 def test_commit_refuses_non_derived_changes(

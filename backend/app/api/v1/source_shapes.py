@@ -60,7 +60,7 @@ class AddSubstackRequest(BaseModel):
 
     handle_or_url: str = Field(min_length=1, max_length=512)
     # Omitted: the user's default paper (created if they have none).
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Omitted: the name is taken from the address. A catalog entry sends its own.
     name: str | None = Field(default=None, min_length=1, max_length=100)
     # Fetch it once before keeping it, so a link nothing can read is refused. A
@@ -75,7 +75,7 @@ class AddFeedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(min_length=1, max_length=2048)
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Fetch it once before keeping it, so a link nothing can read is refused.
     verify: bool = True
     # Omitted or empty: the source starts as `feed`. Given: the reader's own
@@ -90,7 +90,7 @@ class AddPluginRequest(BaseModel):
 
     plugin_id: str = Field(min_length=1, max_length=100)
     config: dict[str, Any]
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Omitted: the alias is derived from the name.
     alias: str | None = Field(default=None, min_length=1, max_length=32)
     # There is no address to take it from, so the caller names the source.
@@ -108,7 +108,7 @@ class AddRecipeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     recipe_id: uuid.UUID
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Omitted: the source takes the recipe's name.
     name: str | None = Field(default=None, min_length=1, max_length=100)
     verify: bool = True
@@ -124,7 +124,7 @@ class AddSourceResponse(BaseModel):
     """
 
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     name: str
     # None for a configured plugin source: its address is not a feed.
@@ -239,7 +239,7 @@ class PaperSourceChange(BaseModel):
 
 class PaperSourceOut(BaseModel):
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     desk: str | None
     treatment: str | None

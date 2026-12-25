@@ -41,6 +41,9 @@ DOC_MARKERS = (
     "backend/app/curated/packs/essays",
     "backend/app/curated/packs/longform",
     "backend/app/curated/packs/evening_paper",
+    "backend/app/curated/packs/record_room",
+    "backend/app/curated/packs/night_out",
+    "docs/procedural-sections.md",
     "make compose-ext",
     "--bundle",
     "--render",
@@ -63,6 +66,9 @@ DOC_CODES = (
     "render_broken_picture",
     "render_page_missing",
     "render_error",
+    "section_contract_invalid",
+    "section_preview_invalid",
+    "day_unsupported",
 )
 
 

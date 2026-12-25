@@ -1,12 +1,12 @@
 ---
-governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
-verified: 2026-12-24
+governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
+verified: 2026-12-25
 ---
 
 # Composition packs
 
-A composition pack is a data-first way to add a desk or a style variation without editing the
-engine or hand-mirroring rows into TypeScript or CSS. One folder under
+A composition pack is a data-first way to add a desk, a style variation or a section without
+editing the engine or hand-mirroring rows into TypeScript or CSS. One folder under
 `backend/app/curated/packs/<id>/` carries `pack.json`, the style rows or token overrides it
 adds, a self-doc and a preview fixture. The house style loader merges and validates the rows and
 token overrides with the same `Style` and `TokenSheet` contracts the paper composes with; there
@@ -25,24 +25,24 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="new desk <id> --dir <packs-dir>"` | Render the checked desk recipe at `scripts/compose_ext_recipe/desk` atomically into `<packs-dir>/<id>`. Refuses a bad id, existing folder or wrong kind; never overwrites. |
 | `make compose-ext ARGS="new style <id> --dir <packs-dir>"` | Render the checked style recipe at `scripts/compose_ext_recipe/style` atomically into `<packs-dir>/<id>`, with a partial `tokens.json` override of existing colour, type or space leaves. |
 | `make compose-ext ARGS="check [<pack-or-id>]"` | Validate manifest, style rows, token overrides, capabilities, assets/fonts/licences, self-doc, preview fixture, recipe/example drift, docs drift, core-name edits and hand mirrors offline. Fix-bearing findings. |
-| `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. A style pack also reports the house-vs-pack changed token leaves and per-frame measured deltas. |
+| `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. A style pack also reports the house-vs-pack changed token leaves and per-frame measured deltas. Section packs preview their fixture; `--day` is refused as `day_unsupported`. |
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's pages: present on both frames and fitted (nonnegative slack/foot/air/hole). A desk pack selects its own desk pages; a style pack selects every page. |
 | `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the selected A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
 
 ## Pack contract
 
 `pack.json` is `app.curated.contracts.pack.PackManifest`: `id`, `version`, `schema_version`,
-`kind` (`desk` or `style`), `owner`, `description`, `base_style`, `rows` (style fragment files
-such as `desks.json`, `words.json`, and for a style pack `tokens.json`), `provides`, `requires`
-(`style:magazine@<schema>`), `assets` (path + pinned sha256 + licence, plus an optional `cutout` claim: `source_digest`, same-frame `frame_px`, `kind` and `alignment`), `fonts`, `licences`,
-`docs`, `preview` and `checks`. The manifest `id` and every provided `desk:<id>` must be names
-the base style rows do not state: a colliding id is refused as `id_house_vocabulary` with the
-base role/key and a fix to choose a unique id. Accepted ids are unique to the pack and absent
-from core/frontend source, so the name scan is exact. A pack row is additive: a map extends, a
-list extends, and restating a base row or a duplicate id is refused with a fix. The manifest
-owns the pack's id and version; the loader writes them onto the composed `Style` together with
-a deterministic pack digest (`pack_digest` over manifest and all declared row bytes, including
-`tokens.json`).
+`kind` (`desk`, `style` or `section`), `owner`, `description`, `base_style`, `rows` (style
+fragment files such as `desks.json`, `words.json`, for a style pack `tokens.json`, and for a
+section pack `section.json`), `provides`, `requires` (`style:magazine@<schema>`), `assets`
+(path + pinned sha256 + licence), `fonts`, `licences`, `docs`, `preview` and `checks`. The
+manifest `id` and every provided `desk:<id>` must be names the base style rows do not state: a
+colliding id is refused as `id_house_vocabulary` with the base role/key and a fix to choose a
+unique id. Accepted ids are unique to the pack and absent from core/frontend source, so the name
+scan is exact. A pack row is additive: a map extends, a list extends, and restating a base row or
+a duplicate id is refused with a fix. The manifest owns the pack's id and version; the loader
+writes them onto the composed `Style` together with a deterministic pack digest (`pack_digest`
+over manifest and all declared row bytes, including `tokens.json`).
 
 A `kind: style` pack provides exactly `style:<id>` and lists `tokens.json` in its rows. That
 file is a partial override of existing leaves in the `colour`, `type` and `space` namespaces,
@@ -51,9 +51,18 @@ state is `token_override_unknown`, a namespace outside those three or an empty o
 `token_override_refused`, a wrong shape, changed list length or non-`#rrggbb` colour is
 `token_override_shape`, and a value the token sheet model refuses is `token_override_invalid`;
 a style pack without `tokens.json` is `style_tokens_missing`. A `kind: desk` pack provides
-`desk:<added-id>` and cannot carry `tokens.json`. Both kinds require `style:<base>@<schema>`.
+`desk:<added-id>` and cannot carry `tokens.json`. All kinds require `style:<base>@<schema>`.
 
-Three real packs are installed, each data-only and each its own style over the magazine rows:
+A `kind: section` pack provides `section:<id>` and ships `section.json` (`SectionContract`),
+additive style rows such as `words.json`, a self-doc and a `SectionPreview` fixture; its
+`preview` composes a standard `PagePlan` through the existing typesetter and the real reader.
+The section contract and limits are owned by `docs/procedural-sections.md`; see
+[procedural sections](procedural-sections.md). The
+section composer is `backend/app/curated/flow/section_engine.py`, resolving offers in
+`section_resolve.py`, blocks in `section_blocks.py`, timeline in `section_timeline.py`,
+palette in `section_palette.py`, and obligations in `section_obligations.py`.
+
+Five real packs are installed, each data-only and each its own style over the magazine rows:
 
 - `backend/app/curated/packs/essays` — an Essays desk that prints articles of ten minutes or
   more on a one-page briefing desk (one desk row, one word row).
@@ -68,6 +77,9 @@ Three real packs are installed, each data-only and each its own style over the m
   six colours), the body type cell on A4 and phone, and the spacing scale. `load_style`,
   `check evening_paper`, `preview evening_paper` and `--render` change the paper from data
   alone, while the house style and the two desk packs stay byte-identical.
+- `backend/app/curated/packs/record_room` and `backend/app/curated/packs/night_out` — section
+  packs sharing the same procedures and differing only in their contract, offers, mode and seed:
+  `record_room` is release-led (`plate_hero`) and `night_out` is essay-led (`essay_lead`).
 
 The generated examples live at `backend/tests/fixtures/compose_packs/recipe_desk` and
 `backend/tests/fixtures/compose_packs/recipe_style`, rendered from
@@ -105,29 +117,29 @@ frontend exports and pins stay with their owners.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
 - `render_page_missing` — a selected pack page is absent from the real-reader report.
 - `render_error` — the real reader refused or failed to draw a frame.
-- `cutout_asset_unreadable` — a pack asset with a `cutout` claim is not a readable RGBA-alpha image or grayscale mask.
-- `cutout_alignment_mismatch` — a pack asset's own pixels do not match its declared same-frame `frame_px`.
+- `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role or capability row the contract does not state.
+- `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, lists a required source as optional, or resolves to a refusal.
+- `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
 
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
-A supplied cut-out asset must pin its licence, its sha256 and its same-frame pixels, so a pack check
-catches a missing licence, changed bytes, unreadable alpha or a frame that does not match before a
-page can offer it.
 
 ## Limits
 
 Layout-form code packs, untrusted/operator code execution, a universal extension framework, a
 god-config and page-bitmap storage are deferred; a style/desk pack is data only and runs no
-code. A pack that needs a new layout procedure waits for a second real need. A style pack's
-`tokens.json` may only override existing leaves in the `colour`, `type` and `space`
-namespaces: it cannot add token keys or aliases, restate base style rows, or own `grid`,
-`rule`, `export`, `poster`, `motion` or `form` values. `preview --render` draws through the
-real SvelteKit reader with npm, Chromium/Playwright and the offline picture cache; it is a
-manual preview path, not a gate, and the geometry judge is the composer's own measured space
-plus the real reader's picture tally, not an outside human visual verdict. The core-name scan is
-exact: pack ids that appear in the base style vocabulary are refused, so a quoted mention of an
-accepted pack id in engine, service or frontend code is always a finding; a generic base-style
-word such as `briefs` is not available as a pack id. See
-[style authoring](style-authoring.md) for the house rows and
+code. A section pack is data only too: its `section.json` contract and `preview.json` fixture
+drive shared procedures, with no executable template bundle or layout DSL; the composer emits
+a standard `PagePlan` and does not add a database table, publish route or new primitive. A pack
+that needs a new layout procedure waits for a second real need. A style pack's `tokens.json` may
+only override existing leaves in the `colour`, `type` and `space` namespaces: it cannot add
+token keys or aliases, restate base style rows, or own `grid`, `rule`, `export`, `poster`,
+`motion` or `form` values. `preview --render` draws through the real SvelteKit reader with npm,
+Chromium/Playwright and the offline picture cache; it is a manual preview path, not a gate, and
+the geometry judge is the composer's own measured space plus the real reader's picture tally,
+not an outside human visual verdict. The core-name scan is exact: pack ids that appear in the
+base style vocabulary are refused, so a quoted mention of an accepted pack id in engine, service
+or frontend code is always a finding; a generic base-style word such as `briefs` is not
+available as a pack id. See [style authoring](style-authoring.md) for the house rows and
 [composition engine](composition-engine.md) for the one composition law.

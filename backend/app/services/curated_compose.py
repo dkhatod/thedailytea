@@ -426,7 +426,7 @@ class CuratedComposeService:
         source_names = {str(source.source_id): source.name for source in sources}
         source_desks = {str(source.source_id): source.desk for source in sources}
         listed = await self._desks.list(profile.id) if choices is None else choices
-        chosen = editor_choices(listed)
+        chosen = editor_choices(listed, style)
         rooms = {**stated_rooms(source_desks), **chosen.rooms}
         history = History(featured=memory.featured, opened=memory.opened)
         if fullest_desk is not None:
@@ -439,6 +439,7 @@ class CuratedComposeService:
                 rooms=rooms,
                 hidden=chosen.hidden,
                 order=chosen.order,
+                reader_desks=chosen.reader_desks,
             )
             history = History(
                 featured={k: v for k, v in memory.featured.items() if k not in forgotten},
@@ -455,6 +456,7 @@ class CuratedComposeService:
             desk_rooms=rooms,
             desk_hidden=chosen.hidden,
             desk_order=chosen.order,
+            desk_reader=chosen.reader_desks,
             source_treatment={str(source.source_id): source.treatment for source in sources},
             capped_sources={
                 source: (source_names[source], count) for source, count in (capped or {}).items()
@@ -484,6 +486,7 @@ class CuratedComposeService:
             facts=facts,
             sources=sources,
             capped=capped,
+            style=style,
         )
         with _refused_at("edit"):
             return edit(

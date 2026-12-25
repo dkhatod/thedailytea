@@ -10,7 +10,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class FollowResult:
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     name: str
     feed_url: str | None

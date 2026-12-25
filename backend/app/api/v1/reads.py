@@ -5,7 +5,7 @@ ADR-0096 amendment 1 §4).
 one open; `DELETE …/{item_id}` removes one row; `PUT …/{item_id}` records any other act the reader
 did with that printed piece (seen unopened, a quick leave, a depth, a dismissal), because every
 act is one monotonic merge into one row. "Forget what I opened" belongs to one paper's Memory
-route (`DELETE /v1/profiles/{profile_id}/memory`), never a reader-wide route here.
+route (`DELETE /v1/papers/{paper_id}/memory`), never a reader-wide route here.
 
 Another reader's edition is 404, and an item that is not on the edition cannot be recorded: the
 insert selects from `edition_items`, so the check and the write are one statement.

@@ -72,9 +72,10 @@ compose-ext:
 ext:
 	uv run python scripts/ext.py $(if $(ARGS),$(ARGS),list)
 
-# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
+# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py over tools/schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
-# exits 1 on drift. It needs a migrated database and prints a skip, exit 0, without one.
+# exits 1 on drift. Fail-closed: a database unreachable or not at this tree's Alembic head exits 2
+# NOT MEASURED (never a skipped pass); `ARGS=--fresh-db` creates, migrates and drops a disposable DB.
 .PHONY: schema-doc
 schema-doc:
 	uv run python scripts/gen_schema_doc.py $(ARGS)
@@ -88,8 +89,9 @@ setup-browsers:
 # file starts at its ceiling. A file already over a ceiling at its recorded budget is named debt, not
 # a failure (docs/decisions.md rule 4). Generated code and dev-only experiments are exempt by name in
 # scripts/check_sizes.py.
+DERIVED_MODE_SH = mode="$${DERIVED_GATE_MODE:-}"; if [ -z "$$mode" ]; then if [ "$${DERIVED_SOURCE_ONLY:-1}" = "0" ]; then mode=integration; else mode=source; fi; fi;
 check-sizes:
-	uv run python scripts/check_sizes.py
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes; else uv run python scripts/check_sizes.py; fi
 
 # The perf gate: the measured eval snapshot (harness/perf/eval.json) against the committed
 # baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, CI-safe (no database). Red
@@ -119,7 +121,11 @@ check-comments:
 # PR gate must still see the whole tree. With no base and nothing uncommitted the tool refuses and
 # exits 2 rather than print a green it did not earn: it measured nothing, so a lane has no verdict.
 check-sizes-changed:
-	uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',) $(if $(filter command line,$(origin BASE)),--base '$(BASE)',)
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then \
+		uv run python scripts/derive_gate.py sizes $(if $(filter command line,$(origin BASE)),--base '$(BASE)',); \
+	else \
+		uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',) $(if $(filter command line,$(origin BASE)),--base '$(BASE)',); \
+	fi
 
 # A lane's number as a table, without the gate: for the changed files only, `now N  budget B
 # ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second
@@ -255,7 +261,7 @@ ifeq ($(strip $(FILES)),)
 # `backend/app`, and a script nothing runs was invisible to both (`scripts/test_value.py` passed
 # every guard we owned while no gate read its answer). Whole-tree only, like the two doc sweeps: a
 # file list cannot select it. 1.6 s (557 files parsed), no suite.
-	uv run python scripts/reachable.py --check
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py reachable; else uv run python scripts/reachable.py --check; fi
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
@@ -277,7 +283,7 @@ ifeq ($(strip $(FILES)),)
 # worse" and "the checker changed" looked the same. The specifier is exact in pyproject.toml now;
 # this makes the version visible in the one place a reader of a red gate actually looks.
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
-	uv run python scripts/check_sizes.py
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes; else uv run python scripts/check_sizes.py; fi
 	uv run python scripts/check_perf.py
 	uv run python scripts/check_comments.py
 else
@@ -313,7 +319,7 @@ endif
 # (stated, not fatal) — the second is the one a lane cannot get from its own scope.
 verify-static-delta:
 	@echo "verify-static-delta: $(if $(filter command line,$(origin BASE)),comparing $(BASE) with the working tree,current state only — pass BASE=<sha> to attribute)"
-	uv run python scripts/static_delta.py $(CALLER_BASE_ARG)
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/static_delta.py --only ruff --only format --only pyrefly $(CALLER_BASE_ARG); else uv run python scripts/static_delta.py $(CALLER_BASE_ARG); fi
 
 # verify-static-changed selects the branch, not the working tree: the scoped form above, over the
 # python files this lane changed - committed on the branch and not yet, tracked or untracked. The
@@ -383,7 +389,7 @@ verify-static-changed:
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
 	$(VULTURE_RATCHET_SCOPED) && \
-	uv run python scripts/check_sizes.py --changed "$$base" --base "$$base" && \
+	{ $(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes --base "$$base"; else uv run python scripts/check_sizes.py --changed "$$base" --base "$$base"; fi; } && \
 	$(CONTRACT_CHECK) --base "$$base" && \
 	uv run python scripts/check_comments.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
@@ -413,7 +419,7 @@ verify-static-changed:
 # before `verify_changed.py` resolves a base or runs any child.
 .PHONY: verify-changed
 verify-changed:
-	@case "$(ARGS)" in *--scope*) ;; *) uv run python scripts/tip_stamps.py --signal || exit $$?;; esac; \
+	@$(DERIVED_MODE_SH) if [ "$$mode" != "source" ]; then case "$(ARGS)" in *--scope*) ;; *) uv run python scripts/tip_stamps.py --signal || exit $$?;; esac; fi; \
 	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
@@ -864,7 +870,13 @@ docs: docs-openapi docs-validate
 # artefacts differ. It does not depend on `docs-validate`, so a missing validator
 # cannot block the drift check.
 docs-drift: docs-openapi
-	git diff --exit-code openapi.json frontend/src/lib/api/generated
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ] && [ "$${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then \
+		changed="$$(git diff --name-only -- openapi.json frontend/src/lib/api/generated)"; \
+		echo "docs-openapi source mode: generation succeeded; integration regenerates committed output ($${changed:-unchanged})"; \
+		git checkout -- openapi.json frontend/src/lib/api/generated; \
+	else \
+		git diff --exit-code openapi.json frontend/src/lib/api/generated; \
+	fi
 
 # Sabotage: prove every guard *can* fail. Each entry mutates one file, asserts
 # the gate goes red for that guard's own reason string, restores the file byte

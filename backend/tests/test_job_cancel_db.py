@@ -62,7 +62,7 @@ async def _enqueue_pending(
     session: AsyncSession, client: httpx.AsyncClient, user: uuid.UUID, profile: uuid.UUID
 ) -> int:
     await auth_cookie(client, session, user)
-    response = await client.post(f"/v1/profiles/{profile}/editions")
+    response = await client.post(f"/v1/papers/{profile}/editions")
     assert response.status_code == 202, response.text
     return int(response.json()["job_id"])
 
