@@ -1,0 +1,82 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Example Venue//Shows//EN
+X-WR-CALNAME:Hideout Chicago Shows
+BEGIN:VEVENT
+UID:evt-1@example.test
+SUMMARY:Radiohead
+  Live
+DTSTART;TZID=America/Chicago:20261231T200000
+LOCATION:Lincoln Hall, 2424 N Lincoln Ave
+URL:https://venue.example/events/radiohead
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-2@example.test
+SUMMARY:Cancelled Night
+DTSTART:20261230T190000Z
+STATUS:CANCELLED
+URL:https://venue.example/events/cancelled
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-3@example.test
+SUMMARY:Recurring Jazz
+DTSTART;TZID=America/Chicago:20261229T180000
+RRULE:FREQ=WEEKLY
+URL:https://venue.example/events/jazz
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-4@example.test
+SUMMARY:Floating Date
+DTSTART:20261228T200000
+URL:https://venue.example/events/floating
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-5@example.test
+SUMMARY:All Day Festival
+DTSTART;VALUE=DATE:20261227
+URL:https://venue.example/events/allday
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-6@example.test
+SUMMARY:Past Show
+DTSTART:20261224T200000Z
+URL:https://venue.example/events/past
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-7@example.test
+SUMMARY:Radiohead Tribute Night
+DTSTART:20270102T200000Z
+URL:https://venue.example/events/tribute
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-8@example.test
+SUMMARY:No Link Show
+DTSTART:20270103T200000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-9@example.test
+SUMMARY:Late Show
+DTSTART:20261225T010000Z
+URL:https://venue.example/events/late
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-10@example.test
+SUMMARY:Next Year Show
+DTSTART:20271231T200000Z
+URL:https://venue.example/events/next-year
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-11@example.test
+SUMMARY:Radioheadish Cover Band
+DTSTART:20270101T200000Z
+URL:https://venue.example/events/cover
+END:VEVENT
+BEGIN:VEVENT
+UID:evt-1@example.test
+SUMMARY:Radiohead
+  Live
+DTSTART;TZID=America/Chicago:20261231T200000
+LOCATION:Lincoln Hall, 2424 N Lincoln Ave
+URL:https://venue.example/events/radiohead-copy
+END:VEVENT
+END:VCALENDAR
