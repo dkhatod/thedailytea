@@ -35,9 +35,9 @@ from app.curated.contracts.pack import PackError  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
+from app.curated.probes.pack_cache import compose_cached as compose_plans  # noqa: E402
 from app.curated.style_packs import pack_style, read_pack, read_section_pack  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import compose_plans  # noqa: E402
 
 
 def _desk_names(manifest: Any) -> list[str]:

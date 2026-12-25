@@ -29,7 +29,7 @@ from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
+from tests.compose_pack_cache import compose_plans, stored_plans  # noqa: E402
 
 ESSAYS = PACKS / "essays"
 LONGFORM = PACKS / "longform"
@@ -572,11 +572,11 @@ def test_longform_pack_previews_its_desk_pages_and_changes_the_paper_data_only()
     base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4",))
     assert not any(page.desk == "longform" for page in base.page_plans["a4"].pages)
     first_plan = edit(
-        edition("longform-one", "Weekend", date(2026, 12, 1)),
+        edition("curated-fixture", "Weekend", date(2026, 12, 1)),
         cut_rule=style.body_cut,
         style=style,
     )
-    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4",))
+    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4", "phone"))
     second_plan = edit(
         edition("longform-two", "Print", date(2026, 12, 2)),
         cut_rule=style.body_cut,
