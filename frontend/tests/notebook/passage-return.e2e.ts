@@ -109,6 +109,23 @@ test('returns from Notebook on a phone to the printed passage in another frame',
 	expect(versions.some((url) => url.includes('latest-version'))).toBe(false);
 });
 
+test('a drop-cap opening passage returns the exact printed range including the initial', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1200, height: 900 });
+	await openPassageArticle(page, baseURL);
+	await selectExact(page, 0, OLD_BODY0, 'The harbour board met on Tuesday.');
+	await highlightSelection(page);
+	await page.locator('.article-bar').getByRole('link', { name: 'Notebook' }).click();
+	await expect(page).toHaveURL(/\/notes/);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: 'Return to article' }).click();
+	await expect(page.locator('.printed-passage').first()).toBeVisible();
+	await expect(page.locator('.article-surface')).toHaveCount(0);
+	await expect(page.locator('.curated-page[data-frame="phone-2"] .printed-passage')).toHaveText(['T', 'he harbour board met', 'on Tuesday.']);
+	await expect(page.locator('.curated-page[data-frame="phone-2"] .curated-cap .printed-passage')).toHaveText('T');
+	await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('printed-passage') ?? false)).toBe(true);
+});
+
 test('an omitted frame and list text return to the exact article with an explicit unavailable location', async ({ page, baseURL, request }) => {
 	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
 	const note = await (await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Kept list story', body: 'My note.' } })).json();
