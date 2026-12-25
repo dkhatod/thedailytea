@@ -21,7 +21,7 @@
 	const opens = $derived(primitive.open_item_id ?? (level !== null ? primitive.item_id : null));
 	const pressed = $derived(interactive && (!!opens || !!primitive.page_ref));
 	const cut = $derived(primitive.cut ?? '');
-	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)]);
+	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)] ?? palette.ink);
 	const drawn = $derived(drawingStyle(primitive));
 	const outlined = $derived(
 		outlineStyle(primitive, palette[primitive.stroke_tone ?? 'ink'] ?? palette.ink)
