@@ -52,6 +52,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.plugins.feedparse import http_failure
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
+from .urls import match_url as match_url
+
 _DATE_RE = re.compile(
     r"(?P<dow>[A-Z][a-z]{2}),\s*(?P<day>\d{1,2})\s+(?P<mon>[A-Z][a-z]{2})"
     r"(?:,\s*(?P<year>\d{4}))?\s*[•-]\s*(?P<h>\d{1,2}):(?P<m>\d{2})\s*(?P<am>AM|PM)"

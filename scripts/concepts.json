@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1319,
-  "inline": 1743,
-  "total": 3062
+  "shared": 1343,
+  "inline": 1776,
+  "total": 3119
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 53,
+   "consumers": 55,
    "lines": 177
   },
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 50,
+   "consumers": 51,
    "lines": 31
   },
   {
@@ -34,8 +34,8 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 22,
-   "lines": 82
+   "consumers": 23,
+   "lines": 83
   },
   {
    "name": "load_settings",
@@ -484,7 +484,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 5
   },
   {
@@ -494,7 +494,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 27
   },
   {
@@ -504,7 +504,7 @@
    "symbol": "current_user",
    "area": "backend/api",
    "purpose": "The user behind the `tdt_session` cookie, or 401.",
-   "consumers": 19,
+   "consumers": 20,
    "lines": 19
   },
   {
@@ -574,7 +574,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 13
   },
   {
@@ -584,7 +584,7 @@
    "symbol": "ProviderApp",
    "area": "backend/core",
    "purpose": "The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to.",
-   "consumers": 16,
+   "consumers": 18,
    "lines": 11
   },
   {
@@ -618,6 +618,16 @@
    "lines": 23
   },
   {
+   "name": "decrypt_secrets",
+   "kind": "function",
+   "path": "backend/app/core/source_secrets.py",
+   "symbol": "decrypt_secrets",
+   "area": "backend/core",
+   "purpose": "The stored secrets; `{}` when none are stored.",
+   "consumers": 8,
+   "lines": 11
+  },
+  {
    "name": "hash_password",
    "kind": "function",
    "path": "backend/app/core/auth/passwords.py",
@@ -638,14 +648,34 @@
    "lines": 13
   },
   {
-   "name": "decrypt_secrets",
+   "name": "encrypt_secrets",
    "kind": "function",
    "path": "backend/app/core/source_secrets.py",
-   "symbol": "decrypt_secrets",
+   "symbol": "encrypt_secrets",
    "area": "backend/core",
-   "purpose": "The stored secrets; `{}` when none are stored.",
+   "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
    "consumers": 7,
-   "lines": 11
+   "lines": 5
+  },
+  {
+   "name": "InvalidConfigError",
+   "kind": "class",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "InvalidConfigError",
+   "area": "backend/core",
+   "purpose": "A source-creation config the plugin's schema refuses.",
+   "consumers": 6,
+   "lines": 13
+  },
+  {
+   "name": "InvalidSourceError",
+   "kind": "class",
+   "path": "backend/app/core/sources/__init__.py",
+   "symbol": "InvalidSourceError",
+   "area": "backend/core",
+   "purpose": "The user-supplied source could not be turned into a valid config.",
+   "consumers": 6,
+   "lines": 5
   },
   {
    "name": "Matte",
@@ -658,6 +688,16 @@
    "lines": 16
   },
   {
+   "name": "SecretsUnreadableError",
+   "kind": "class",
+   "path": "backend/app/core/source_secrets.py",
+   "symbol": "SecretsUnreadableError",
+   "area": "backend/core",
+   "purpose": "Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged.",
+   "consumers": 6,
+   "lines": 8
+  },
+  {
    "name": "decode_rgb",
    "kind": "function",
    "path": "backend/app/core/image_decode.py",
@@ -666,16 +706,6 @@
    "purpose": "The picture as an RGB copy, or `None` when the guarded decode refuses it.",
    "consumers": 6,
    "lines": 7
-  },
-  {
-   "name": "encrypt_secrets",
-   "kind": "function",
-   "path": "backend/app/core/source_secrets.py",
-   "symbol": "encrypt_secrets",
-   "area": "backend/core",
-   "purpose": "The encrypted form of `values`; `None` when there is nothing to store.",
-   "consumers": 6,
-   "lines": 5
   },
   {
    "name": "InvalidCredentialsError",
@@ -688,16 +718,6 @@
    "lines": 12
   },
   {
-   "name": "InvalidSourceError",
-   "kind": "class",
-   "path": "backend/app/core/sources/__init__.py",
-   "symbol": "InvalidSourceError",
-   "area": "backend/core",
-   "purpose": "The user-supplied source could not be turned into a valid config.",
-   "consumers": 5,
-   "lines": 5
-  },
-  {
    "name": "RoleRequiredError",
    "kind": "class",
    "path": "backend/app/core/auth/errors.py",
@@ -706,16 +726,6 @@
    "purpose": "The caller is authenticated but lacks the role a route requires (§2).",
    "consumers": 5,
    "lines": 9
-  },
-  {
-   "name": "SecretsUnreadableError",
-   "kind": "class",
-   "path": "backend/app/core/source_secrets.py",
-   "symbol": "SecretsUnreadableError",
-   "area": "backend/core",
-   "purpose": "Stored secrets do not decrypt: `SECRETS_KEY` changed or the row is damaged.",
-   "consumers": 5,
-   "lines": 8
   },
   {
    "name": "SessionRevokedError",
@@ -748,6 +758,16 @@
    "lines": 19
   },
   {
+   "name": "identity_keys",
+   "kind": "function",
+   "path": "backend/app/core/sources/identity.py",
+   "symbol": "identity_keys",
+   "area": "backend/core",
+   "purpose": "The config keys that identify a source: the schema's readOnly fields.",
+   "consumers": 5,
+   "lines": 5
+  },
+  {
    "name": "should_insert_version",
    "kind": "function",
    "path": "backend/app/core/ingest_versions.py",
@@ -766,16 +786,6 @@
    "purpose": "One marked range on one version of one item.",
    "consumers": 4,
    "lines": 12
-  },
-  {
-   "name": "InvalidConfigError",
-   "kind": "class",
-   "path": "backend/app/core/sources/settings.py",
-   "symbol": "InvalidConfigError",
-   "area": "backend/core",
-   "purpose": "A source-creation config the plugin's schema refuses.",
-   "consumers": 4,
-   "lines": 13
   },
   {
    "name": "PasswordAuthProvider",
@@ -866,6 +876,16 @@
    "purpose": "The subject of one picture, or `None` when the model cannot read it.",
    "consumers": 4,
    "lines": 42
+  },
+  {
+   "name": "validate_create",
+   "kind": "function",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "validate_create",
+   "area": "backend/core",
+   "purpose": "The config to store for a **new** source, or `InvalidConfigError`.",
+   "consumers": 4,
+   "lines": 26
   },
   {
    "name": "verdict",
@@ -1118,6 +1138,26 @@
    "lines": 7
   },
   {
+   "name": "new_session_token",
+   "kind": "function",
+   "path": "backend/app/core/auth/tokens.py",
+   "symbol": "new_session_token",
+   "area": "backend/core",
+   "purpose": "Return `(raw_token, digest)`.",
+   "consumers": 3,
+   "lines": 9
+  },
+  {
+   "name": "normalize_feed",
+   "kind": "function",
+   "path": "backend/app/core/sources/feed.py",
+   "symbol": "normalize_feed",
+   "area": "backend/core",
+   "purpose": "Normalize a pasted feed link.",
+   "consumers": 3,
+   "lines": 27
+  },
+  {
    "name": "parse_schedule",
    "kind": "function",
    "path": "backend/app/core/schedule.py",
@@ -1368,6 +1408,16 @@
    "lines": 8
   },
   {
+   "name": "config_hash",
+   "kind": "function",
+   "path": "backend/app/core/sources/identity.py",
+   "symbol": "config_hash",
+   "area": "backend/core",
+   "purpose": "Stable canonical hash of a source's identity config.",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "create_session",
    "kind": "function",
    "path": "backend/app/core/auth/provider.py",
@@ -1448,14 +1498,14 @@
    "lines": 10
   },
   {
-   "name": "identity_keys",
+   "name": "identity_config",
    "kind": "function",
    "path": "backend/app/core/sources/identity.py",
-   "symbol": "identity_keys",
+   "symbol": "identity_config",
    "area": "backend/core",
-   "purpose": "The config keys that identify a source: the schema's readOnly fields.",
+   "purpose": "The subset of config that identifies which source this is.",
    "consumers": 2,
-   "lines": 5
+   "lines": 11
   },
   {
    "name": "is_current",
@@ -1478,16 +1528,6 @@
    "lines": 6
   },
   {
-   "name": "new_session_token",
-   "kind": "function",
-   "path": "backend/app/core/auth/tokens.py",
-   "symbol": "new_session_token",
-   "area": "backend/core",
-   "purpose": "Return `(raw_token, digest)`.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "new_state",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1496,16 +1536,6 @@
    "purpose": "An unguessable one-time value that ties the callback to the sign-in that began it.",
    "consumers": 2,
    "lines": 3
-  },
-  {
-   "name": "normalize_feed",
-   "kind": "function",
-   "path": "backend/app/core/sources/feed.py",
-   "symbol": "normalize_feed",
-   "area": "backend/core",
-   "purpose": "Normalize a pasted feed link.",
-   "consumers": 2,
-   "lines": 27
   },
   {
    "name": "normalize_job_error",
@@ -1608,6 +1638,16 @@
    "lines": 12
   },
   {
+   "name": "secret_fields",
+   "kind": "function",
+   "path": "backend/app/core/sources/settings.py",
+   "symbol": "secret_fields",
+   "area": "backend/core",
+   "purpose": "Top-level properties marked `\"secret\": true`.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "secret_status",
    "kind": "function",
    "path": "backend/app/core/sources/settings.py",
@@ -1656,16 +1696,6 @@
    "purpose": "A 1..128 character visible ASCII token: never echoed, never logged.",
    "consumers": 2,
    "lines": 5
-  },
-  {
-   "name": "validate_create",
-   "kind": "function",
-   "path": "backend/app/core/sources/settings.py",
-   "symbol": "validate_create",
-   "area": "backend/core",
-   "purpose": "The config to store for a **new** source, or `InvalidConfigError`.",
-   "consumers": 2,
-   "lines": 26
   },
   {
    "name": "verify_password",
@@ -8724,7 +8754,7 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 5,
+   "consumers": 7,
    "lines": 7
   },
   {
@@ -8734,8 +8764,28 @@
    "symbol": "ScrapeError",
    "area": "backend/fetch",
    "purpose": "A recipe that could not be fetched or resolved.",
-   "consumers": 4,
+   "consumers": 6,
    "lines": 10
+  },
+  {
+   "name": "read_document",
+   "kind": "function",
+   "path": "backend/app/fetch/scrape.py",
+   "symbol": "read_document",
+   "area": "backend/fetch",
+   "purpose": "Parse a page once.",
+   "consumers": 4,
+   "lines": 8
+  },
+  {
+   "name": "resolve_document",
+   "kind": "function",
+   "path": "backend/app/fetch/scrape.py",
+   "symbol": "resolve_document",
+   "area": "backend/fetch",
+   "purpose": "Resolve one recipe against a document the host already holds.",
+   "consumers": 4,
+   "lines": 40
   },
   {
    "name": "ScrapeService",
@@ -8746,26 +8796,6 @@
    "purpose": "Resolve one recipe against one page, through the host's fetch layer.",
    "consumers": 3,
    "lines": 35
-  },
-  {
-   "name": "read_document",
-   "kind": "function",
-   "path": "backend/app/fetch/scrape.py",
-   "symbol": "read_document",
-   "area": "backend/fetch",
-   "purpose": "Parse a page once.",
-   "consumers": 3,
-   "lines": 8
-  },
-  {
-   "name": "resolve_document",
-   "kind": "function",
-   "path": "backend/app/fetch/scrape.py",
-   "symbol": "resolve_document",
-   "area": "backend/fetch",
-   "purpose": "Resolve one recipe against a document the host already holds.",
-   "consumers": 3,
-   "lines": 40
   },
   {
    "name": "BudgetTransport",
@@ -8938,24 +8968,24 @@
    "lines": 5
   },
   {
-   "name": "LoadedPlugin",
-   "kind": "class",
-   "path": "backend/app/plugins/host.py",
-   "symbol": "LoadedPlugin",
-   "area": "backend/plugins",
-   "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 36,
-   "lines": 7
-  },
-  {
    "name": "TypedFailure",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 33,
+   "consumers": 44,
    "lines": 13
+  },
+  {
+   "name": "LoadedPlugin",
+   "kind": "class",
+   "path": "backend/app/plugins/host.py",
+   "symbol": "LoadedPlugin",
+   "area": "backend/plugins",
+   "purpose": "A plugin that validated and imported cleanly.",
+   "consumers": 38,
+   "lines": 7
   },
   {
    "name": "PluginHost",
@@ -8964,7 +8994,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 32,
+   "consumers": 35,
    "lines": 74
   },
   {
@@ -8984,8 +9014,28 @@
    "symbol": "RenderedPage",
    "area": "backend/plugins",
    "purpose": "The result of a stealth render (ADR-0036).",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 10
+  },
+  {
+   "name": "parse_feed",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "parse_feed",
+   "area": "backend/plugins",
+   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
+   "consumers": 13,
+   "lines": 65
+  },
+  {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 12,
+   "lines": 22
   },
   {
    "name": "PluginManifest",
@@ -8995,27 +9045,27 @@
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
    "consumers": 10,
-   "lines": 15
+   "lines": 19
   },
   {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
+   "name": "SearchQuery",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "SearchQuery",
    "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 10,
-   "lines": 22
+   "purpose": "One typed provider-name query handed to a plugin's search entry.",
+   "consumers": 9,
+   "lines": 6
   },
   {
-   "name": "parse_feed",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "parse_feed",
+   "name": "UrlMatch",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "UrlMatch",
    "area": "backend/plugins",
-   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 10,
-   "lines": 65
+   "purpose": "A plugin's pure URL/handle detection result; no network was used.",
+   "consumers": 9,
+   "lines": 8
   },
   {
    "name": "html_to_blocks",
@@ -9034,7 +9084,7 @@
    "symbol": "ScrapeRecipe",
    "area": "backend/plugins",
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 12
   },
   {
@@ -9044,8 +9094,8 @@
    "symbol": "load_manifest",
    "area": "backend/plugins",
    "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 7,
-   "lines": 55
+   "consumers": 8,
+   "lines": 65
   },
   {
    "name": "ScrapedPage",
@@ -9054,8 +9104,28 @@
    "symbol": "ScrapedPage",
    "area": "backend/plugins",
    "purpose": "A resolved recipe, before the plugin turns it into item envelopes.",
-   "consumers": 6,
+   "consumers": 7,
    "lines": 6
+  },
+  {
+   "name": "recipe_from_config",
+   "kind": "function",
+   "path": "backend/app/plugins/recipe.py",
+   "symbol": "recipe_from_config",
+   "area": "backend/plugins",
+   "purpose": "The typed recipe in `config`, or the typed reason it is not usable.",
+   "consumers": 6,
+   "lines": 45
+  },
+  {
+   "name": "SearchCandidate",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "SearchCandidate",
+   "area": "backend/plugins",
+   "purpose": "One provider identity a plugin search returns for safe prefill.",
+   "consumers": 5,
+   "lines": 9
   },
   {
    "name": "article_blocks",
@@ -9066,16 +9136,6 @@
    "purpose": "The article, not the page around it: ads, nav and subscribe appeals go.",
    "consumers": 5,
    "lines": 81
-  },
-  {
-   "name": "recipe_from_config",
-   "kind": "function",
-   "path": "backend/app/plugins/recipe.py",
-   "symbol": "recipe_from_config",
-   "area": "backend/plugins",
-   "purpose": "The typed recipe in `config`, or the typed reason it is not usable.",
-   "consumers": 5,
-   "lines": 45
   },
   {
    "name": "ManifestError",
@@ -9148,6 +9208,16 @@
    "lines": 14
   },
   {
+   "name": "SourceRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/sources.py",
+   "symbol": "SourceRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 15,
+   "lines": 447
+  },
+  {
    "name": "EditionPagePlanRepo",
    "kind": "class",
    "path": "backend/app/repositories/page_plans.py",
@@ -9156,16 +9226,6 @@
    "purpose": "The page plans of one reader's curated editions.",
    "consumers": 14,
    "lines": 32
-  },
-  {
-   "name": "SourceRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/sources.py",
-   "symbol": "SourceRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 14,
-   "lines": 432
   },
   {
    "name": "rowcount",
@@ -9408,6 +9468,16 @@
    "lines": 30
   },
   {
+   "name": "ConnectionRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/connections.py",
+   "symbol": "ConnectionRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 194
+  },
+  {
    "name": "CuratedHistoryRepo",
    "kind": "class",
    "path": "backend/app/repositories/curated_history.py",
@@ -9518,6 +9588,16 @@
    "lines": 7
   },
   {
+   "name": "list_loaded",
+   "kind": "function",
+   "path": "backend/app/repositories/plugins.py",
+   "symbol": "list_loaded",
+   "area": "backend/repositories",
+   "purpose": "Every loaded plugin, as the catalog route returns it.",
+   "consumers": 2,
+   "lines": 29
+  },
+  {
    "name": "EditionSummary",
    "kind": "class",
    "path": "backend/app/schemas/edition_summary.py",
@@ -9528,6 +9608,26 @@
    "lines": 24
   },
   {
+   "name": "SourceCapabilityOut",
+   "kind": "class",
+   "path": "backend/app/schemas/source_preview.py",
+   "symbol": "SourceCapabilityOut",
+   "area": "backend/schemas",
+   "purpose": "One manifest-derived provider capability descriptor.",
+   "consumers": 5,
+   "lines": 11
+  },
+  {
+   "name": "SourcePreviewRequest",
+   "kind": "class",
+   "path": "backend/app/schemas/source_preview.py",
+   "symbol": "SourcePreviewRequest",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 16
+  },
+  {
    "name": "EditionItemEntry",
    "kind": "class",
    "path": "backend/app/schemas/edition_item.py",
@@ -9536,6 +9636,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 17
+  },
+  {
+   "name": "SourcePreviewOut",
+   "kind": "class",
+   "path": "backend/app/schemas/source_preview.py",
+   "symbol": "SourcePreviewOut",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 18
   },
   {
    "name": "EditionWhyResponse",
@@ -9668,6 +9778,16 @@
    "lines": 7
   },
   {
+   "name": "SearchMatchOut",
+   "kind": "class",
+   "path": "backend/app/schemas/source_preview.py",
+   "symbol": "SearchMatchOut",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
    "name": "WeatherPrefsPayload",
    "kind": "class",
    "path": "backend/app/schemas/weather_prefs.py",
@@ -9754,7 +9874,7 @@
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
    "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 9
   },
   {
@@ -9938,6 +10058,16 @@
    "lines": 3
   },
   {
+   "name": "load_provider_apps",
+   "kind": "function",
+   "path": "backend/app/services/instance_app.py",
+   "symbol": "load_provider_apps",
+   "area": "backend/services",
+   "purpose": "The provider apps in force, for a caller that holds a session factory.",
+   "consumers": 5,
+   "lines": 11
+  },
+  {
    "name": "provenance",
    "kind": "function",
    "path": "backend/app/services/cutout_store.py",
@@ -10068,16 +10198,6 @@
    "lines": 15
   },
   {
-   "name": "load_provider_apps",
-   "kind": "function",
-   "path": "backend/app/services/instance_app.py",
-   "symbol": "load_provider_apps",
-   "area": "backend/services",
-   "purpose": "The provider apps in force, for a caller that holds a session factory.",
-   "consumers": 4,
-   "lines": 11
-  },
-  {
    "name": "measure_body",
    "kind": "function",
    "path": "backend/app/services/picture_decode.py",
@@ -10188,6 +10308,16 @@
    "lines": 98
   },
   {
+   "name": "HostContext",
+   "kind": "class",
+   "path": "backend/app/services/ingest_context.py",
+   "symbol": "HostContext",
+   "area": "backend/services",
+   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
+   "consumers": 3,
+   "lines": 9
+  },
+  {
    "name": "IngestResult",
    "kind": "class",
    "path": "backend/app/services/ingest_result.py",
@@ -10196,6 +10326,36 @@
    "purpose": "",
    "consumers": 3,
    "lines": 18
+  },
+  {
+   "name": "PreviewCache",
+   "kind": "class",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "PreviewCache",
+   "area": "backend/services",
+   "purpose": "Bounded per-process TTL cache for credential-free preview answers.",
+   "consumers": 3,
+   "lines": 27
+  },
+  {
+   "name": "_reason",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_reason",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "_response",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_response",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 39
   },
   {
    "name": "_state_cutout",
@@ -10216,6 +10376,16 @@
    "purpose": "State the picture's subject, when the run may spend one pass and the model is here.",
    "consumers": 3,
    "lines": 14
+  },
+  {
+   "name": "capabilities_from_manifest",
+   "kind": "function",
+   "path": "backend/app/services/source_capabilities.py",
+   "symbol": "capabilities_from_manifest",
+   "area": "backend/services",
+   "purpose": "The API descriptor for a loaded plugin row; corrupt values degrade honestly.",
+   "consumers": 3,
+   "lines": 42
   },
   {
    "name": "cheap_passes",
@@ -10278,6 +10448,16 @@
    "lines": 38
   },
   {
+   "name": "field_picks",
+   "kind": "function",
+   "path": "backend/app/services/recipe_outline.py",
+   "symbol": "field_picks",
+   "area": "backend/services",
+   "purpose": "Where each field lives inside the block the reader picked.",
+   "consumers": 3,
+   "lines": 74
+  },
+  {
    "name": "fill_changed",
    "kind": "function",
    "path": "backend/app/services/picture_headers.py",
@@ -10306,6 +10486,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 13
+  },
+  {
+   "name": "item_candidates",
+   "kind": "function",
+   "path": "backend/app/services/recipe_outline.py",
+   "symbol": "item_candidates",
+   "area": "backend/services",
+   "purpose": "The blocks on this page that repeat, best first.",
+   "consumers": 3,
+   "lines": 87
   },
   {
    "name": "open_edition",
@@ -10488,16 +10678,6 @@
    "lines": 28
   },
   {
-   "name": "HostContext",
-   "kind": "class",
-   "path": "backend/app/services/ingest_context.py",
-   "symbol": "HostContext",
-   "area": "backend/services",
-   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "InvalidCapabilityError",
    "kind": "class",
    "path": "backend/app/services/extension_catalog.py",
@@ -10628,6 +10808,16 @@
    "lines": 28
   },
   {
+   "name": "_https",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_https",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
    "name": "_left_out",
    "kind": "function",
    "path": "backend/app/services/curated_facts.py",
@@ -10636,6 +10826,46 @@
    "purpose": "One item the engine could not read, in the shape every reason takes.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "_preview_items",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_preview_items",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
+   "name": "_setup_params",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_setup_params",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
+   "name": "_state_for_failure",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_state_for_failure",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
+   "name": "_text",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_text",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "access_token",
@@ -10708,6 +10938,16 @@
    "lines": 44
   },
   {
+   "name": "catalog_entry",
+   "kind": "function",
+   "path": "backend/app/services/plugins.py",
+   "symbol": "catalog_entry",
+   "area": "backend/services",
+   "purpose": "The loaded plugin's manifest row, or `PluginUnknownError`.",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
    "name": "check_edition_binding",
    "kind": "function",
    "path": "backend/app/services/artifact_verify.py",
@@ -10726,6 +10966,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "check_rate",
+   "kind": "function",
+   "path": "backend/app/services/throttle.py",
+   "symbol": "check_rate",
+   "area": "backend/services",
+   "purpose": "Count one attempt for `subject` in `scope`.",
+   "consumers": 2,
+   "lines": 21
   },
   {
    "name": "clean_recipe_name",
@@ -10818,16 +11068,6 @@
    "lines": 3
   },
   {
-   "name": "field_picks",
-   "kind": "function",
-   "path": "backend/app/services/recipe_outline.py",
-   "symbol": "field_picks",
-   "area": "backend/services",
-   "purpose": "Where each field lives inside the block the reader picked.",
-   "consumers": 2,
-   "lines": 74
-  },
-  {
    "name": "frozen_sources",
    "kind": "function",
    "path": "backend/app/services/edition_counts.py",
@@ -10876,16 +11116,6 @@
    "purpose": "Read a page once, keep it open, and say what it offers.",
    "consumers": 2,
    "lines": 27
-  },
-  {
-   "name": "item_candidates",
-   "kind": "function",
-   "path": "backend/app/services/recipe_outline.py",
-   "symbol": "item_candidates",
-   "area": "backend/services",
-   "purpose": "The blocks on this page that repeat, best first.",
-   "consumers": 2,
-   "lines": 87
   },
   {
    "name": "item_rows",
@@ -11246,6 +11476,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 39
+  },
+  {
+   "name": "with_access_token",
+   "kind": "function",
+   "path": "backend/app/services/plugin_auth.py",
+   "symbol": "with_access_token",
+   "area": "backend/services",
+   "purpose": "The config plus a fresh `access_token` for the source's connected account.",
+   "consumers": 2,
+   "lines": 50
   },
   {
    "name": "with_stored_facts",
@@ -12264,7 +12504,7 @@
    "symbol": "REPORTS_WINDOWS",
    "area": "tools/test_visibility",
    "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 20,
+   "consumers": 21,
    "lines": 18
   },
   {

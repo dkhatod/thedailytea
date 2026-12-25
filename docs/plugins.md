@@ -1,6 +1,6 @@
 # Plugins and ingestion
 
-A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
+A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.7.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
 
 `make ext` is the front door for source plugins: `ARGS="list"` lists every plugin, `ARGS="new source <id> --dir plugins"` scaffolds a first-party plugin from the checked recipe (`--dir <plugins-dir>` for an operator folder), and `ARGS="check [<folder>]"` checks one folder or the whole repo offline. The full contract and finding codes live in [extension seams](extension-seams.md).
 
@@ -23,7 +23,33 @@ schema = "config.schema.json" # fields may be "secret": true or "readOnly": true
 
 [auth]                        # optional connected account
 provider = "spotify"          # only provider so far
+
+[capabilities]                # optional source-provider capability descriptor
+url_extract = true            # URL/handle detection or generic feed fallback
+setup_input = "name"          # name | words | handle_or_link | url | city | connect
+
+[capabilities.name_search]    # optional typed name lookup
+mode = "name"                 # name (provider lookup) | query (compose identity from words)
+requires = "none"             # none | api_key | connected_account
+
+[capabilities.preview]        # optional live preview before adding
+name = true
+url = true
 ```
+
+Capabilities are data: `GET /v1/plugins` exposes each loaded plugin's descriptor as
+`capabilities` ({url_extract, connect, setup_input, identity_keys, name_search, preview,
+auth_kind, auth_requirements}). `connect` is derived from `[auth]`, `identity_keys` from the
+schema's `readOnly` fields, and auth requirements from the schema's `secret` fields and the
+plugin's `[auth]` declaration: each requirement carries `kind` (`optional_key|required_key|
+account_login`), `config_keys`, `label`, `benefit`, `required`, `secret`, `help`, `action`
+(`save_key|connect_account`) and `provider`; `auth_kind` summarises the strongest requirement
+(`required_key`, else `account_login`, else `optional_key`) or `none`. Schema properties may add
+an optional `auth: {benefit, help}` annotation; otherwise the existing `title`/`description` carry
+the label and help. `[auth]` may carry optional
+`label`/`benefit`/`help` for the account-login button. A plugin without `[capabilities]`
+answers with an honest unsupported descriptor; adding or removing a loaded plugin changes the
+catalogue and preview/search behaviour with no backend edit.
 
 A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
 `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
@@ -49,6 +75,34 @@ Restart the worker so it records the manifest in `plugins`, then `POST /v1/sourc
 - `ctx.scrape(recipe)`: host-owned selector resolver; recipes and plugins never import Scrapling.
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
 - `ctx.log`, `ctx.now`.
+
+Optional capability entries sit beside `fetch`:
+
+- `async search(ctx, query: SearchQuery) -> list[SearchCandidate] | TypedFailure`: typed name
+  lookup. `query` carries `text`, `limit` and host-held `credentials` (declared secret fields or
+  `access_token` for a connected account); the plugin uses `ctx.http` only and returns safe identity
+  candidates (`id`, `display_name`, `source_name`, identity `config`, `avatar_url`, `url`). The host
+  validates every candidate against the plugin identity schema, refuses credential echoes and caps
+  results.
+- `match_url(value) -> UrlMatch | None`: pure, synchronous URL/handle detection returning an
+  identity config patch, source name and optional canonical URL/feed URLs; no network.
+
+`POST /v1/sources/preview` is the one non-mutating read used before adding a source. Its request is
+`{input, plugin_id?, limit?}`; without `plugin_id` it matches loaded `url_extract` plugins' pure
+detection (a provider claims only the URL/handle forms its adapter owns; more than one claim returns
+`ambiguous` with every matching provider), then falls back to host feed extraction (feed parsing,
+HTML alternate-feed discovery and recipe inspection on repeated blocks) when no provider claims the
+input. With `plugin_id` it previews a provider URL/match or name query, calls the plugin's
+`search`/`fetch` through the shared `ctx.http` layer with a bounded timeout, and returns the typed
+`SourcePreviewOut`: `kind`, `state` (`ok|empty|no_results|no_feed|
+ambiguous|multiple_feeds|not_found|forbidden|private|auth_required|rate_limited|timeout|unreachable|
+refused|parse_error|plugin_crash|schema_violation|unsupported`), `plugin_id`, `display_name`,
+`capability`, `detected_provider`, `canonical_url`, `feed_urls`, `source_name`, safe identity
+`config`, `title`, sample `items`, `item_count`, `available`, `matches` and a structured
+`reason {kind, code, params}`. Capability absence or unmet `requires` returns typed `unsupported`
+or `requires_api_key`/`requires_account` with the provider's `setup_input`. Nothing is written to
+sources, runs or items; previews are per-user rate-limited, credential-free answers cached per-process
+for a short TTL, and every output string is plain text with only http(s) URLs.
 
 Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`), paged-feed addresses in `app.plugins.feedpages`, full-story fetching in `app.plugins.fullstory`, and declarative recipe parsing in `app.plugins.recipe`.
 
@@ -87,4 +141,4 @@ Every ingest writes a `source_runs` row: status `ok|partial|failed`, typed error
 
 At worker start the worker scans built-in plugins, then `PLUGINS_DIR` only if explicitly set. It validates each manifest for SDK compatibility and writes parsed manifest/schema rows to the `plugins` table (`loaded`/`error`/`scanned_at`); a failed plugin is skipped with its error. There is no admin UI for enabling/disabling plugins and no enabled column.
 
-Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.
+Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The API reads the worker's catalogue for setup descriptors and loads built-in plus `PLUGINS_DIR` plugin modules on demand for preview/search through the same host, with bounded timeouts and no database handle; those modules are cached after the API's first preview, so installing a folder needs an API restart as well as the worker restart that records the catalogue row. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.

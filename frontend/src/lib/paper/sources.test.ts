@@ -34,7 +34,8 @@ describe('plugins that get a generic setup card', () => {
 		name: id,
 		version: '1.0.0',
 		config_schema: {},
-		timeout_s: 30
+		timeout_s: 30,
+		capabilities: { url_extract: false, connect: false, auth_kind: 'none' }
 	});
 
 	it('leaves out substack, which has its own platform (ADR-0043)', () => {

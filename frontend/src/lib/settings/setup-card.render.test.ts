@@ -24,7 +24,8 @@ const plugin: PluginOut = {
 	name: 'AllEvents city',
 	version: '1.0.0',
 	config_schema: schema as unknown as PluginOut['config_schema'],
-	timeout_s: 180
+	timeout_s: 180,
+	capabilities: { url_extract: true, connect: false, auth_kind: 'none' }
 };
 
 const setupHtml = () =>
@@ -92,7 +93,8 @@ describe('the AllEvents setup card, from its own schema', () => {
 					name: 'YouTube',
 					version: '1.0.0',
 					config_schema: youtube as unknown as PluginOut['config_schema'],
-					timeout_s: 60
+					timeout_s: 60,
+					capabilities: { url_extract: true, connect: false, auth_kind: 'none' }
 				},
 				link: '',
 				result: null,

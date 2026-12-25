@@ -42,6 +42,7 @@ from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
 from app.api.v1.recipes import router as recipes_router
 from app.api.v1.schedules import router as schedules_router
+from app.api.v1.source_preview import router as source_preview_router
 from app.api.v1.sources import router as sources_router
 from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
@@ -137,6 +138,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.include_router(appearance_prefs_router)
     app.include_router(weather_prefs_router)
     app.include_router(sources_router)
+    app.include_router(source_preview_router)
     app.include_router(paper_library_router)
     app.include_router(connections_router)
     app.include_router(instance_router)

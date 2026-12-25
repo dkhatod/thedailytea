@@ -2,7 +2,8 @@
 
 `plugins` has no `user_id`: it belongs to the instance, like
 `instance_settings`. The worker writes what it loaded; the API reads it to
-build source settings forms, because the API never imports plugin code.
+build source settings forms and capability descriptors, while preview/search
+loads plugin modules on demand through the host (docs/plugins.md).
 """
 
 from __future__ import annotations
@@ -46,7 +47,8 @@ async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
         text(
             "SELECT id, version, manifest ->> 'name' AS name,"
             " manifest -> 'config_schema' AS schema,"
-            " manifest -> 'timeout_s' AS timeout, manifest ->> 'auth_provider' AS auth_provider"
+            " manifest -> 'timeout_s' AS timeout, manifest ->> 'auth_provider' AS auth_provider,"
+            " manifest -> 'capabilities' AS capabilities"
             " FROM plugins WHERE loaded ORDER BY id"
         )
     )
@@ -62,6 +64,7 @@ async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
                 "config_schema": schema if isinstance(schema, dict) else {},
                 "timeout_s": timeout if isinstance(timeout, int) else None,
                 "auth_provider": r["auth_provider"],
+                "capabilities": r["capabilities"] if isinstance(r["capabilities"], dict) else {},
             }
         )
     return out

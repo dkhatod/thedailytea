@@ -377,6 +377,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Source Preview
+         * @description Preview a URL or provider-name query; creates and stores nothing.
+         */
+        post: operations["post_source_preview_v1_sources_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/library/sources": {
         parameters: {
             query?: never;
@@ -2558,6 +2578,20 @@ export interface components {
             /** Editions */
             editions: number;
         };
+        /** NameSearchCapabilityOut */
+        NameSearchCapabilityOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "name" | "query";
+            /**
+             * Requires
+             * @default none
+             * @enum {string}
+             */
+            requires: "none" | "api_key" | "connected_account";
+        };
         /**
          * NativeFace
          * @description The Mincho cut to this frame's own native titles, carried in the plan.
@@ -2877,6 +2911,48 @@ export interface components {
             timeout_s?: number | null;
             /** Auth Provider */
             auth_provider?: string | null;
+            capabilities: components["schemas"]["SourceCapabilityOut"];
+        };
+        /** PreviewCapabilityOut */
+        PreviewCapabilityOut: {
+            /**
+             * Name
+             * @default false
+             */
+            name: boolean;
+            /**
+             * Url
+             * @default false
+             */
+            url: boolean;
+        };
+        /** PreviewItemOut */
+        PreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+        };
+        /** PreviewReason */
+        PreviewReason: {
+            /**
+             * Kind
+             * @default source_preview
+             * @constant
+             */
+            kind: "source_preview";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PrimitiveRef
@@ -3298,6 +3374,25 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** SearchMatchOut */
+        SearchMatchOut: {
+            /** Id */
+            id: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Source Name */
+            source_name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Url */
+            url?: string | null;
+        };
         /** SecretStatus */
         SecretStatus: {
             /** Set */
@@ -3393,6 +3488,66 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
+        /**
+         * SourceAuthRequirementOut
+         * @description One typed auth requirement derived from the schema and auth declaration.
+         */
+        SourceAuthRequirementOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "optional_key" | "required_key" | "account_login";
+            /** Config Keys */
+            config_keys?: string[];
+            /** Label */
+            label: string;
+            /** Benefit */
+            benefit: string;
+            /** Required */
+            required: boolean;
+            /** Secret */
+            secret: boolean;
+            /** Help */
+            help: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "save_key" | "connect_account";
+            /** Provider */
+            provider?: string | null;
+        };
+        /**
+         * SourceCapabilityOut
+         * @description One manifest-derived provider capability descriptor.
+         */
+        SourceCapabilityOut: {
+            /**
+             * Url Extract
+             * @default false
+             */
+            url_extract: boolean;
+            /**
+             * Connect
+             * @default false
+             */
+            connect: boolean;
+            /** Setup Input */
+            setup_input?: ("name" | "words" | "handle_or_link" | "url" | "city" | "connect") | null;
+            /** Identity Keys */
+            identity_keys?: string[];
+            name_search?: components["schemas"]["NameSearchCapabilityOut"] | null;
+            preview?: components["schemas"]["PreviewCapabilityOut"];
+            /**
+             * Auth Kind
+             * @default none
+             * @enum {string}
+             */
+            auth_kind: "none" | "optional_key" | "required_key" | "account_login";
+            /** Auth Requirements */
+            auth_requirements?: components["schemas"]["SourceAuthRequirementOut"][];
+        };
         /** SourceOut */
         SourceOut: {
             /**
@@ -3426,6 +3581,67 @@ export interface components {
             last_success_at: string | null;
             /** Last Run Items */
             last_run_items: number | null;
+        };
+        /** SourcePreviewOut */
+        SourcePreviewOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "name";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "empty" | "no_results" | "no_feed" | "ambiguous" | "multiple_feeds" | "not_found" | "forbidden" | "private" | "auth_required" | "rate_limited" | "timeout" | "unreachable" | "refused" | "parse_error" | "plugin_crash" | "schema_violation" | "unsupported";
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            capability?: components["schemas"]["SourceCapabilityOut"] | null;
+            /** Detected Provider */
+            detected_provider?: string | null;
+            /** Canonical Url */
+            canonical_url?: string | null;
+            /** Feed Urls */
+            feed_urls?: string[];
+            /** Source Name */
+            source_name?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Title */
+            title?: string | null;
+            /** Items */
+            items?: components["schemas"]["PreviewItemOut"][];
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Matches */
+            matches?: components["schemas"]["SearchMatchOut"][];
+            reason: components["schemas"]["PreviewReason"];
+        };
+        /** SourcePreviewRequest */
+        SourcePreviewRequest: {
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
         };
         /** SourceSettingsOut */
         SourceSettingsOut: {
@@ -5160,6 +5376,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_source_preview_v1_sources_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePreviewOut"];
                 };
             };
             /** @description Validation Error */

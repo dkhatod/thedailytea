@@ -19,7 +19,7 @@ Two rules shape this file:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Protocol, TypedDict, get_args
 
@@ -27,7 +27,7 @@ import httpx
 
 # The SDK contract version this package implements. A manifest's `sdk` range
 # is checked against it at load time. Version history: docs/plugins.md §2.
-SDK_VERSION = "1.6.0"
+SDK_VERSION = "1.7.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
@@ -172,6 +172,86 @@ class FetchContext(Protocol):
     now: Callable[[], datetime]  # injectable clock
 
 
+SearchMode = Literal["name", "query"]
+SearchRequires = Literal["none", "api_key", "connected_account"]
+AuthRequirementKind = Literal["optional_key", "required_key", "account_login"]
+AuthAction = Literal["save_key", "connect_account"]
+SetupInput = Literal["name", "words", "handle_or_link", "url", "city", "connect"]
+PreviewKind = Literal["url", "name"]
+
+
+@dataclass(frozen=True)
+class NameSearchCapability:
+    """A provider's typed name-search capability."""
+
+    mode: SearchMode
+    requires: SearchRequires = "none"
+
+
+@dataclass(frozen=True)
+class PreviewCapability:
+    """Whether the host can preview a name query or a URL before adding."""
+
+    name: bool = False
+    url: bool = False
+
+
+@dataclass(frozen=True)
+class AuthRequirement:
+    """Typed setup/auth metadata a source-preparation UI can render generically."""
+
+    kind: AuthRequirementKind
+    config_keys: tuple[str, ...]
+    label: str
+    benefit: str
+    required: bool
+    secret: bool
+    help: str
+    action: AuthAction
+    provider: str | None = None
+
+
+@dataclass(frozen=True)
+class ProviderCapabilities:
+    """Manifest-declared source-provider capabilities (docs/plugins.md §4)."""
+
+    url_extract: bool = False
+    setup_input: SetupInput | None = None
+    name_search: NameSearchCapability | None = None
+    preview: PreviewCapability = field(default_factory=PreviewCapability)
+
+
+@dataclass(frozen=True)
+class SearchQuery:
+    """One typed provider-name query handed to a plugin's search entry."""
+
+    text: str
+    limit: int
+    credentials: Mapping[str, str] = field(default_factory=dict)
+
+
+class SearchCandidate(TypedDict):
+    """One provider identity a plugin search returns for safe prefill."""
+
+    id: str
+    display_name: str
+    source_name: str
+    config: dict[str, object]
+    avatar_url: str | None
+    url: str | None
+
+
+@dataclass(frozen=True)
+class UrlMatch:
+    """A plugin's pure URL/handle detection result; no network was used."""
+
+    config: dict[str, object]
+    source_name: str
+    canonical_url: str | None = None
+    title: str | None = None
+    feed_urls: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class PluginManifest:
     """A parsed `plugin.toml` (§1). Validation happens in step 6."""
@@ -188,3 +268,7 @@ class PluginManifest:
     # hands the plugin `access_token` in its config for one fetch; it never sees
     # the refresh token or the app's secret.
     auth_provider: str | None = None
+    auth_label: str | None = None
+    auth_benefit: str | None = None
+    auth_help: str | None = None
+    capabilities: ProviderCapabilities = field(default_factory=ProviderCapabilities)

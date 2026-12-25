@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Required Key Demo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["slug", "api_key"],
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "readOnly": true,
+      "title": "Demo identity",
+      "description": "The demo source identity."
+    },
+    "api_key": {
+      "type": "string",
+      "secret": true,
+      "minLength": 1,
+      "maxLength": 200,
+      "title": "Required demo key",
+      "description": "A required key for the synthetic provider."
+    }
+  }
+}

@@ -424,3 +424,39 @@ enlarged_sharpness = None
 _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+# why: FastAPI route handler registered by decorator · vulture
+post_source_preview = None
+_ = post_source_preview  # why: FastAPI route handler · vulture
+
+# why: pydantic field validator registered by decorator · vulture
+_clean_input = None
+_ = _clean_input  # why: pydantic field validator · vulture
+
+# why: HTMLParser callbacks invoked by stdlib parser · vulture
+handle_starttag = None
+_ = handle_starttag  # why: HTMLParser callback · vulture
+handle_endtag = None
+_ = handle_endtag  # why: HTMLParser callback · vulture
+handle_data = None
+_ = handle_data  # why: HTMLParser callback · vulture
+
+# why: public SDK auth contract + manifest/catalog fields read via serialized JSON · vulture
+AuthRequirement = None
+_ = AuthRequirement  # why: public SDK auth descriptor · vulture
+auth_label = None
+_ = auth_label  # why: manifest field serialized to plugin catalog · vulture
+auth_benefit = None
+_ = auth_benefit  # why: manifest field serialized to plugin catalog · vulture
+auth_help = None
+_ = auth_help  # why: manifest field serialized to plugin catalog · vulture
+config_keys = None
+_ = config_keys  # why: catalog auth requirement field · vulture
+auth_kind = None
+_ = auth_kind  # why: catalog auth summary field · vulture
+auth_requirements = None
+_ = auth_requirements  # why: catalog auth requirements field · vulture
+
+# why: public SDK search candidate contract used by plugin modules · vulture
+SearchCandidate = None
+_ = SearchCandidate  # why: public SDK TypedDict · vulture
