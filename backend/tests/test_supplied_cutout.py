@@ -457,7 +457,9 @@ def test_the_route_serves_a_supplied_plate_only_to_its_owner(
     monkeypatch.setattr("app.repositories.pictures.PictureScopeRepo", FakeRepo)
     name = f"/cutouts/{key}.webp"
     served = asyncio.run(cutouts.served_for(None, user_id=owner, item_id=owner_item, name=name))
-    assert served == CutoutStore.at().read(key)[0]  # type: ignore[index]
+    stored = CutoutStore.at().read(key)
+    assert stored is not None
+    assert served == stored[0]
     for user_id, item_id in ((owner, other_item), (someone, owner_item)):
         with pytest.raises(cutouts.CutoutUnavailable):
             asyncio.run(cutouts.served_for(None, user_id=user_id, item_id=item_id, name=name))

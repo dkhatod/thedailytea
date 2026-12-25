@@ -108,7 +108,12 @@ def apply_supplied_cutout(
         frame_px=claim.frame_px,
     )
     if measured is None:
-        return SuppliedOutcome(absent=why or "provenance_inconsistent")  # type: ignore[arg-type]
+        absent: CutoutAbsent = "provenance_inconsistent"
+        if why == "alignment_mismatch":
+            absent = "alignment_mismatch"
+        elif why == "no_subject":
+            absent = "no_subject"
+        return SuppliedOutcome(absent=absent)
     key = matte.expected_digest(model, content)
     fact = _supplied_fact(measured, model, key, asset, content, url)
     store = CutoutStore.at()
