@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style
+from app.curated.style_packs import pack_added_formats
 from app.curated.typeset import Cut
 
 from . import page_templates as templates
@@ -31,10 +32,8 @@ OPENING_SHARE = 0.9
 
 def filler_for(state: Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
     """One department's page compositor, before its template is chosen."""
-    from .deskflow import TEMPLATE_ORDER
-
     frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
-    bound = desk.format not in TEMPLATE_ORDER
+    bound = desk.format in pack_added_formats(state.style)
     return PageFiller(
         style=state.style,
         cuts=state.cuts,
@@ -63,6 +62,33 @@ def opens(filler: PageFiller, template: templates.Template, body_px: int) -> int
     """The band's height when this template is a page on this material, else 0."""
     height = filler.opening_px(template)
     return height if 0 < height <= body_px * OPENING_SHARE else 0
+
+
+def oversized_block(filler: PageFiller, body_px: int) -> tuple[str, str, int] | None:
+    """A declared module block with material that cannot fit a fresh page's opening band.
+
+    No material answers zero and is not a refusal: the composer falls back to a text template.
+    A block taller than the opening share has material and would be silently dropped, so the
+    caller refuses with its field, name and measured height.
+    """
+    spec = filler.format
+    if spec is None or body_px <= 0:
+        return None
+    for template in templates.TEMPLATES:
+        slots = [
+            zone.slot
+            for band in template.opening
+            for zone in band.zones
+            if zone.slot in ("module", "module_narrow")
+        ]
+        if not slots:
+            continue
+        height = filler.opening_px(template)
+        if height > body_px * OPENING_SHARE:
+            if slots[0] == "module_narrow":
+                return "module_block_narrow", spec.module_block_narrow, height
+            return "module_block", spec.module_block, height
+    return None
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:

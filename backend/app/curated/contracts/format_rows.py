@@ -12,6 +12,8 @@ def validate_formats(rows: Mapping[str, FormatSpec], blocks: Collection[str]) ->
     """Refuse a formats map without the form names every existing plan can print."""
     for run, spec in rows.items():
         for field in ("row_block", "group_block", "module_block", "module_block_narrow"):
+            if field not in spec.model_fields_set:
+                continue
             named = getattr(spec, field)
             if named is not None and named not in blocks:
                 raise DeskRecordError(

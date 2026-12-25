@@ -23,9 +23,12 @@ from app.curated.contracts.facts import has_still  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.flow.book import cuts_for  # noqa: E402
 from app.curated.flow.compose_page import PageFiller  # noqa: E402
-from app.curated.flow.page_templates import Spine, Template, by_name  # noqa: E402
+from app.curated.flow.deskflow import _composer  # noqa: E402
+from app.curated.flow.page_templates import CLOSE_TIGHT, Spine, Template, by_name  # noqa: E402
+from app.curated.flow.section_types import Built  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import pack_style  # noqa: E402
+from app.curated.styles import load_style  # noqa: E402
 from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
 
 INDEX_PACK = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "index_desk"
@@ -257,4 +260,70 @@ def test_a_declared_row_block_that_cannot_fit_refuses_instead_of_forcing_overflo
         compose_ext.preview(pack)
     assert refused.value.code == "preview_refused"
     assert "index-row" in refused.value.message
+    assert "Fix:" in refused.value.message
+
+
+def test_house_wire_format_with_picture_material_keeps_its_house_template_family() -> None:
+    style = load_style()
+    facts = fixture_facts()
+    edition = Edition(
+        edition_id="house-wire-block",
+        date=date(2026, 12, 1),
+        pool=list(facts.values()),
+        reader_name="Probe",
+        facts_version="fixture-1",
+        preset=PRESETS["Weekend"],
+        source_desks={},
+    )
+    plan = edit(edition, cut_rule=style.body_cut, style=style)
+    news = next(one for one in plan.desks if one.desk_id == "news")
+    assert any(has_still(facts[item]) for item in news.item_ids)
+    wire = news.model_copy(update={"desk_id": "world", "format": "wire"})
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    state = Built(
+        style=style,
+        plan=plan,
+        facts=facts,
+        cuts=cuts_for(style),
+        frame_id=frame.frame_id,
+        frame_width=frame.content_px,
+        column_width=frame.columns_px[0],
+        gutter_px=frame.gutter_px,
+        scale=1.0,
+        type_scale=frame.type_scale,
+    )
+    filler, opening = _composer(state, wire, list(wire.item_ids))
+    assert opening > 0
+    assert filler.format is None
+    assert filler.template.name == "briefing_lead"
+    close = CLOSE_TIGHT.zones[0]
+    assert filler.resolve_zone(close).block == close.block == "digest-row"
+
+
+@pytest.mark.parametrize(
+    ("block", "field"),
+    [("index-lead", "module_block"), ("index-lead-narrow", "module_block_narrow")],
+)
+def test_an_oversized_declared_module_block_refuses_instead_of_being_ignored(
+    tmp_path: Path, block: str, field: str
+) -> None:
+    pack = _clone(tmp_path, block)
+    _rewrite(
+        pack / "blocks.json",
+        lambda document: document["blocks"][block]["primitives"][0]["children"].append(
+            {
+                "type": "rule",
+                "glue": {"min_px": 5000, "ideal_px": 5000, "max_px": 5000},
+                "tone": "hair",
+            }
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(pack, root=REPO)
+    assert findings == []
+    with pytest.raises(compose_ext_core.ExtError) as refused:
+        compose_ext.preview(pack)
+    assert refused.value.code == "preview_refused"
+    assert "index_desk" in refused.value.message
+    assert field in refused.value.message
+    assert block in refused.value.message
     assert "Fix:" in refused.value.message
