@@ -1704,7 +1704,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 241,
+   "consumers": 240,
    "lines": 9
   },
   {
@@ -2758,16 +2758,6 @@
    "lines": 24
   },
   {
-   "name": "SectionInput",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionInput",
-   "area": "backend/curated",
-   "purpose": "One section request: its identity, intent, mode, seed and source offers.",
-   "consumers": 7,
-   "lines": 14
-  },
-  {
    "name": "TextRun",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3098,6 +3088,16 @@
    "lines": 19
   },
   {
+   "name": "SectionInput",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionInput",
+   "area": "backend/curated",
+   "purpose": "One section request: its identity, intent, mode, seed and source offers.",
+   "consumers": 6,
+   "lines": 14
+  },
+  {
    "name": "blocks_of",
    "kind": "function",
    "path": "backend/app/curated/critic/piece.py",
@@ -3355,7 +3355,7 @@
    "area": "backend/curated",
    "purpose": "The paper's whole section configuration: sections, one-level subsections, routes, graph.",
    "consumers": 5,
-   "lines": 88
+   "lines": 92
   },
   {
    "name": "Resolution",
@@ -11465,7 +11465,7 @@
    "area": "backend/services",
    "purpose": "Dry-run a proposed configuration against the paper's real material; write nothing.",
    "consumers": 2,
-   "lines": 48
+   "lines": 44
   },
   {
    "name": "printed_owed",

@@ -1813,7 +1813,7 @@
     "gen_schema_doc": {
       "role": "probe",
       "owner": "product",
-      "lines": 401,
+      "lines": 407,
       "callers": {
         "make": [
           "schema-doc"
