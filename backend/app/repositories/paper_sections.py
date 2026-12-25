@@ -60,7 +60,7 @@ class PaperSectionRepository(BaseRepository):
     def __init__(self, session: AsyncSession, *, user_id: uuid.UUID) -> None:
         super().__init__(session, user_id=user_id)
 
-    async def list(self, paper_id: uuid.UUID) -> list[PaperSectionRow]:
+    async def rows(self, paper_id: uuid.UUID) -> list[PaperSectionRow]:
         rows = await self._session.execute(
             text(
                 "SELECT section_key, name, parent_key, custom, room, hidden, position, intent,"

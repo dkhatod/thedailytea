@@ -172,7 +172,7 @@ async def _load_state(session: AsyncSession, *, user_id: uuid.UUID, paper_id: uu
     await ProfileRepository(session, user_id=user_id).get(paper_id)
     style = await followed_style(session, user_id=user_id, profile_id=paper_id)
     repo = PaperSectionRepository(session, user_id=user_id)
-    rows = await repo.list(paper_id)
+    rows = await repo.rows(paper_id)
     links = await repo.sources(paper_id)
     route_rows = await repo.list_routes(paper_id)
     graph_raw = await repo.graph(paper_id)
