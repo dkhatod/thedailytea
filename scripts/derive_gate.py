@@ -24,6 +24,12 @@ MODE_ENV = "DERIVED_GATE_MODE"
 BASE_ENV = "DERIVED_GATE_BASE"
 SOURCE_ONLY_ENV = "DERIVED_SOURCE_ONLY"
 
+# why: source mode defers exact certificates instead of claiming certificate truth · derive_gate
+CERTIFICATE_DEFERRAL = (
+    "wall certificates deferred to integration/wave — DEFERRED/UNKNOWN: integration/land/wave "
+    "must run `make walls-refresh` and `make tip-audit ARGS=--require-tip` after refresh"
+)
+
 
 def source_only() -> bool:
     """Whether source-only ownership is on; DERIVED_SOURCE_ONLY=0 is the rollback toggle."""
@@ -341,7 +347,7 @@ def source_checks(root: Path = ROOT, base: str | None = None) -> int:
             worst = max(worst, DEFECT)
     if deferred:
         print("derived-source: deferred to integration/wave: " + ", ".join(deferred))
-    print("derived-source: wall certificates deferred to integration/wave")
+    print(f"derived-source: {CERTIFICATE_DEFERRAL}")
     if worst == 0:
         print("derived-source: source derived checks green")
     return worst
@@ -457,6 +463,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(f"tip-audit source: {problem}")
         print(f"tip-audit source: {len(problems)} red")
+        print(f"derived-source: {CERTIFICATE_DEFERRAL}")
         return DEFECT if problems else 0
     print(f"derived-source: unknown command {command!r}", file=sys.stderr)
     return REFUSED

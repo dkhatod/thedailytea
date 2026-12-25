@@ -485,7 +485,7 @@ def run_checks(
         (
             "tip-audit",
             lambda: (
-                (0, "source mode: exact certificates are integration/wave-owned")
+                (0, f"source mode: {derive_gate.CERTIFICATE_DEFERRAL}")
                 if source
                 else code_summary(
                     _step(
