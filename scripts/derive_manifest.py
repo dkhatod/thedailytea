@@ -24,6 +24,10 @@ import derive_coverage  # noqa: E402  # pyrefly: ignore[missing-import] - covera
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.schema_doc import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    SCHEMA_BEGIN,
+    SCHEMA_END,
+)
 
 documented_generated_paths = derive_coverage.documented_generated_paths
 manifest_problems = derive_coverage.manifest_problems
@@ -35,8 +39,6 @@ REPORT_MD = f"{REPORT_DIR}/report.md"
 REPORT_HTML = f"{REPORT_DIR}/report.html"
 STAMP_FILE = "scripts/tip_stamps.json"
 SCHEMA_DOC = "docs/schema.md"
-SCHEMA_BEGIN = "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->"
-SCHEMA_END = "<!-- GENERATED-DDL: end -->"
 OPENAPI_JSON = "openapi.json"
 API_CLIENT = "frontend/src/lib/api/generated/client.ts"
 SIZE_PINS_TEST = rederive_docs.SIZE_PINS_TEST

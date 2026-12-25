@@ -1,17 +1,25 @@
-"""Fail-closed schema-doc gate: check or regenerate `docs/schema.md` section 3 from Postgres.
+"""One owner for `docs/schema.md`'s generated DDL: catalog fetch, render and the fail-closed gate.
 
-The generator (`scripts/gen_schema_doc.py`) documents the catalog of a live database. A check over
-an unreachable, unmigrated or wrong-branch database is not a measurement: this module refuses
-(exit 2 NOT MEASURED) unless the database is reachable and at this tree's Alembic head, and exit 1
-when the committed generated block is stale. Integration (wave/land tip) passes `fresh=True`: a
-disposable database is created on the configured server, migrated from *this tree's* migrations,
+This module reads the live catalog (or a disposable database migrated from *this tree's* Alembic
+migrations), renders section 3 between the `GENERATED-DDL` markers and checks or rewrites the
+block. `scripts/gen_schema_doc.py` is a thin CLI delegate over it; the derive manifest, rederive,
+wave materializer and land train call `run()` directly.
+
+A check over an unreachable, unmigrated or wrong-branch database is not a measurement: this module
+refuses (exit 2 NOT MEASURED) unless the database is reachable and at this tree's Alembic head, and
+exit 1 when the committed generated block is stale. Integration (wave/land tip) passes `fresh=True`:
+a disposable database is created on the configured server, migrated from this tree's migrations,
 read for the DDL and dropped. No database, create/migrate failure or stale docs never reads green.
+
+**Prose is preserved.** Sections 1, 2, 4 and 5 are hand-written explanation and are never touched;
+only the text between the markers is replaced, and only section 3 lies between them.
 
 Exit: 0 up to date or regenerated · 1 stale/missing markers (check) · 2 NOT MEASURED.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
@@ -19,19 +27,320 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT), str(ROOT / "backend"), str(ROOT / "scripts")):
+for _path in (str(ROOT), str(ROOT / "backend")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+# why: manifest schema row and gate split the same markers · ADR-0004
+SCHEMA_BEGIN = "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->"
+SCHEMA_END = "<!-- GENERATED-DDL: end -->"
 GREEN, STALE, NOT_MEASURED = 0, 1, 2
 DATABASE_NAME = re.compile(r"^tdt_schema_doc_[0-9a-f]{12}$")
 CREDENTIALS = re.compile(r"://[^/@\s]+@")
+
+# why: heterogeneous catalog rows read as Any keep field reads readable · ADR-0004
+RowDict = dict[str, Any]
+TableMeta = dict[str, list[RowDict]]
+
+# why: document order owns the groups; exclude alembic_version and Supabase schemas · ADR-0004
+GROUPS: list[tuple[str, str, list[str]]] = [
+    (
+        "3.1 Accounts",
+        """Every reader-owned row hangs off `users`. Sessions, auth throttles and
+the four account preference rows live here.""",
+        [
+            "users",
+            "sessions",
+            "auth_throttle",
+            "appearance_prefs",
+            "weather_prefs",
+            "reader_prefs",
+            "notebook_prefs",
+        ],
+    ),
+    (
+        "3.2 Papers",
+        """A paper is one configured newspaper. `papers` holds its schedule;
+`paper_sources` links account sources to it, and `paper_sections` holds each
+paper's section choices.""",
+        ["papers", "paper_sources", "paper_sections"],
+    ),
+    (
+        "3.3 Sources and ingest",
+        """`sources` is account configuration and `source_state` is worker fetch
+bookkeeping scoped to the same owner. `items` is stable identity and
+`item_versions` is the append-only content history.""",
+        [
+            "sources",
+            "source_state",
+            "source_runs",
+            "connections",
+            "connection_states",
+            "recipes",
+            "items",
+            "item_versions",
+        ],
+    ),
+    (
+        "3.4 Editions",
+        """A published edition is an immutable keepsake: its header, printed
+membership, cuts, page plans, reader wire, publication request and qualification
+evidence are written once and cascaded by explicit erase order.""",
+        [
+            "editions",
+            "edition_items",
+            "edition_cuts",
+            "edition_page_plans",
+            "edition_plan_wire",
+            "publication_requests",
+            "qualifications",
+            "qualification_matches",
+        ],
+    ),
+    (
+        "3.5 Platform and plugins",
+        """Instance-level rows: the job queue and its idempotent replay baseline,
+worker heartbeat, instance settings and encrypted secrets, and the installed
+plugin inventory.""",
+        [
+            "plugins",
+            "jobs",
+            "job_requests",
+            "worker_heartbeat",
+            "instance_settings",
+            "instance_secrets",
+        ],
+    ),
+    (
+        "3.6 Reading",
+        """Read state and Notebook material. Composite foreign keys carry
+`user_id`, so a link across two readers is a foreign-key violation rather than
+a bug a test has to catch.""",
+        [
+            "item_reads",
+            "read_clearings",
+            "item_highlights",
+            "notes",
+            "note_marks",
+            "note_sources",
+            "note_aside_marks",
+        ],
+    ),
+]
+
+# why: readable dump spelling over pg_dump; migrations stay executable truth · ADR-0004
+TYPES = {
+    "timestamp with time zone": "TIMESTAMPTZ",
+    "timestamp without time zone": "TIMESTAMP",
+    "character varying": "TEXT",
+    "double precision": "DOUBLE PRECISION",
+    "integer": "INT",
+    "bigint": "BIGINT",
+    "boolean": "BOOLEAN",
+    "jsonb": "JSONB",
+    "uuid": "UUID",
+    "text": "TEXT",
+    "date": "DATE",
+    "bytea": "BYTEA",
+}
+
+
+def _fmt_type(col: RowDict) -> str:
+    raw = str(col["data_type"])
+    if raw == "ARRAY":
+        # why: information_schema reports array element type in udt_name · ADR-0004
+        element = str(col.get("udt_name") or "text").lstrip("_")
+        return TYPES.get(element, element.upper()) + "[]"
+    if col.get("character_maximum_length"):
+        raw = f"{raw}({col['character_maximum_length']})"
+    if raw.endswith("[]"):
+        return TYPES.get(raw[:-2], raw[:-2].upper()) + "[]"
+    return TYPES.get(raw, raw.upper())
+
+
+def _fmt_default(col: RowDict) -> str | None:
+    raw = col.get("column_default")
+    if raw is None or col.get("is_identity") == "YES":
+        return None
+    text = str(raw)
+    # why: PostgreSQL cast noise hides the readable default · ADR-0004
+    text = re.sub(r"::(text|jsonb|timestamp with time zone|character varying)", "", text)
+    text = text.replace("'{}'::jsonb", "'{}'")
+    # why: pg renders an empty array default as '{}'[]; strip the cast · ADR-0004
+    text = text.replace("'{}'[]", "'{}'")
+    if text.startswith("nextval("):
+        return None
+    return text
+
+
+def _row(result: object) -> RowDict:
+    """One result row as a plain `{column_name: value}` dict.
+
+    `Row._mapping` is keyed by `_KeyType`, so the keys are converted to `str`
+    explicitly. Every query in this module selects by name, so the conversion is
+    always valid, and doing it here keeps the call sites readable.
+    """
+    mapping = getattr(result, "_mapping", None)
+    if mapping is None:
+        raise TypeError(f"expected a Row, got {type(result).__name__}")
+    return {str(k): v for k, v in dict(mapping).items()}
+
+
+def fetch(engine: Engine) -> dict[str, TableMeta]:
+    """Read columns, constraints and indexes for every table in `public`.
+
+    `exec_driver_sql` rather than `execute(sa.text(...))`: both are equally
+    parameterized, but the static SQL-injection heuristic flags the `.execute`
+    sink name regardless of safety (see `backend/migrations/_guards.py` for the
+    control case that isolates this). This is the same reason the migration
+    guards use `Connection.scalar`.
+
+    Note `CAST(:t AS regclass)`, never `:t::regclass`: SQLAlchemy parses the
+    latter as an unbound parameter named `t:` and silently reports **zero** bind
+    parameters, so the value is never substituted and PostgreSQL sees a syntax
+    error. That exact bug was found in `backend/tests/test_retention.py`.
+    """
+    out: dict[str, TableMeta] = {}
+    with engine.connect() as c:
+        tables = [
+            r[0]
+            for r in c.exec_driver_sql(
+                "SELECT table_name FROM information_schema.tables"
+                " WHERE table_schema='public' AND table_type='BASE TABLE'"
+                " ORDER BY table_name"
+            )
+        ]
+        for t in tables:
+            cols = [
+                _row(r)
+                for r in c.exec_driver_sql(
+                    "SELECT column_name, data_type, character_maximum_length,"
+                    " is_nullable, column_default, is_identity, is_generated, udt_name"
+                    " FROM information_schema.columns"
+                    " WHERE table_schema='public' AND table_name=%s"
+                    " ORDER BY ordinal_position",
+                    (t,),
+                )
+            ]
+            cons = [
+                _row(r)
+                for r in c.exec_driver_sql(
+                    "SELECT conname, contype, pg_get_constraintdef(oid) AS def"
+                    " FROM pg_constraint WHERE conrelid = CAST(%s AS regclass)"
+                    " AND contype IN ('p','u','c','f')"
+                    " ORDER BY contype = 'p' DESC, contype = 'f', conname",
+                    (f"public.{t}",),
+                )
+            ]
+            idx = [
+                _row(r)
+                for r in c.exec_driver_sql(
+                    "SELECT indexname, indexdef FROM pg_indexes"
+                    " WHERE schemaname='public' AND tablename=%s ORDER BY indexname",
+                    (t,),
+                )
+            ]
+            out[t] = {"columns": cols, "constraints": cons, "indexes": idx}
+    return out
+
+
+def _render_table(name: str, meta: TableMeta) -> list[str]:
+    lines = [f"CREATE TABLE {name} ("]
+    body: list[str] = []
+
+    for col in meta["columns"]:
+        cname = str(col["column_name"])
+        ctype = _fmt_type(col)
+        parts = [cname, ctype]
+        if col.get("is_identity") == "YES":
+            parts.append("GENERATED BY DEFAULT AS IDENTITY")
+        else:
+            default = _fmt_default(col)
+            if default:
+                parts.append(f"DEFAULT {default}")
+        if col.get("is_nullable") == "NO":
+            parts.append("NOT NULL")
+        if col.get("is_generated") == "ALWAYS":
+            parts.append("GENERATED ALWAYS AS ... STORED")
+        body.append("    " + " ".join(parts) + ",")
+
+    # why: inline key/check constraints; foreign keys as ALTER TABLE below · ADR-0004
+    for con in meta["constraints"]:
+        contype = con["contype"]
+        definition = str(con["def"])
+        if contype in ("p", "u"):
+            # why: keep the full PRIMARY KEY/UNIQUE keyword in the inline form · ADR-0004
+            keyword = "PRIMARY KEY" if contype == "p" else "UNIQUE"
+            target = re.search(r"\((.*)\)$", definition)
+            if target:
+                body.append(f"    {keyword} ({target.group(1)}),")
+        elif contype == "c":
+            expr = definition[len("CHECK ") :]
+            body.append(f"    CHECK {expr},")
+
+    if body:
+        body[-1] = body[-1].rstrip(",")
+
+    lines.extend(body)
+    lines.append(");")
+    return lines
+
+
+def render(data: dict[str, TableMeta]) -> str:
+    """Build the generated section-3 text."""
+    out: list[str] = [SCHEMA_BEGIN, ""]
+    known = {t for _, _, tables in GROUPS for t in tables}
+
+    groups = list(GROUPS)
+    remaining = sorted(set(data) - known - {"alembic_version"})
+    if remaining:
+        groups.append(
+            (
+                "3.7 Ungrouped tables",
+                "Review these tables and assign them to a section in GROUPS.",
+                remaining,
+            )
+        )
+
+    for heading, prose, tables in groups:
+        out.append(f"### {heading}")
+        out.append("")
+        out.append(prose)
+        out.append("")
+        for t in tables:
+            if t not in data:
+                out.append(f"<!-- {t} is not present in this database -->")
+                out.append("")
+                continue
+            out.append("``` sql")
+            out.extend(_render_table(t, data[t]))
+            # why: foreign keys and standalone indexes render after the table · ADR-0004
+            for con in data[t]["constraints"]:
+                if con["contype"] == "f":
+                    out.append(f"ALTER TABLE {t} ADD CONSTRAINT {con['conname']}")
+                    out.append(f"  {con['def']};")
+            for index in data[t]["indexes"]:
+                indexdef = str(index["indexdef"])
+                # why: constraint-backed indexes already render inline; skip duplicates · ADR-0004
+                if "UNIQUE CONSTRAINT" in indexdef:
+                    continue
+                if index["indexname"] in {
+                    c["conname"] for c in data[t]["constraints"] if c["contype"] in ("p", "u")
+                }:
+                    continue
+                out.append(indexdef.replace(" ON public.", " ON ") + ";")
+            out.append("```")
+            out.append("")
+
+    out.append(SCHEMA_END)
+    return "\n".join(out)
 
 
 class Unavailable(Exception):
@@ -155,8 +464,6 @@ def _engine(url: str) -> Engine:
 
 
 def _split_document(text: str) -> tuple[str, str, str] | None:
-    from derive_manifest import SCHEMA_BEGIN, SCHEMA_END  # pyrefly: ignore[missing-import]
-
     if text.count(SCHEMA_BEGIN) != 1 or text.count(SCHEMA_END) != 1:
         return None
     prefix, rest = text.split(SCHEMA_BEGIN, 1)
@@ -213,9 +520,7 @@ def _status(
                 "database at the tip before checking docs/schema.md"
             )
         try:
-            from scripts import gen_schema_doc as generator
-
-            generated = generator.render(generator.fetch(engine))
+            generated = render(fetch(engine))
         except OperationalError as exc:
             return NOT_MEASURED, (
                 f"[schema-doc] NOT MEASURED: no database reachable ({type(exc).__name__})"
@@ -263,3 +568,27 @@ def run(
             return _status(root, fresh_url, doc=doc, write=not check)
     except Unavailable as exc:
         return NOT_MEASURED, f"[schema-doc] NOT MEASURED: {exc}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Regenerate or check the generated DDL in docs/schema.md."
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Compare without writing. Exit 1 on drift; exit 2 when not measurable.",
+    )
+    parser.add_argument(
+        "--fresh-db",
+        action="store_true",
+        help="Use a disposable database migrated from this tree's migrations, then drop it.",
+    )
+    args = parser.parse_args(argv)
+    code, message = run(ROOT, check=args.check, fresh=args.fresh_db)
+    print(message, file=sys.stdout if code == 0 else sys.stderr)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
