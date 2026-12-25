@@ -2175,7 +2175,7 @@
    "area": "backend/curated",
    "purpose": "One material offer from any source plugin; kind is open, routing uses capabilities.",
    "consumers": 14,
-   "lines": 34
+   "lines": 31
   },
   {
    "name": "body_items",
