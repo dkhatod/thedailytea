@@ -216,6 +216,7 @@ def test_section_reason_codes_are_asserted_by_behavior() -> None:
         "single_file",
         "soft_adjusted",
     } <= codes
+    assert result.plan is not None
     picture = next(one for one in result.plan.pages[0].primitives if one.type == "picture")
     assert picture.picture_scale is not None
     assert "image_sized" in {one.code for one in picture.picture_scale.reasons}
