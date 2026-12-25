@@ -235,6 +235,30 @@ def test_red_detail_dedupes_repeated_nodeid_assertion_and_static_lines() -> None
     assert detail.count("static: ruff format: Would reformat: scripts/x.py") == 1, detail
 
 
+def test_matched_static_and_derived_lines_redact_secret_values() -> None:
+    comments = land_rows.static_red_detail(
+        "comments: scripts/x.py:4: unmarked comment added: # token=abc123 Bearer xyz\n" + MAKE_ERROR
+    )
+    assert comments[0].startswith("static: comments: scripts/x.py:4:"), comments
+    assert "static: comments: comments:" not in comments[0], comments
+    assert "token=abc123" not in comments[0] and "Bearer xyz" not in comments[0], comments
+    assert "token=***" in comments[0] and "Bearer ***" in comments[0], comments
+
+    ruff = land_rows.static_red_detail(
+        "scripts/y.py:2:8: F401 api_key=zzz imported but unused\n" + MAKE_ERROR
+    )
+    assert "api_key=zzz" not in ruff[0] and "api_key=***" in ruff[0], ruff
+
+    detail = land_rows.red_detail(
+        "verify-changed: derived check cmd --token=derivedsecret — red, exit 1 · 0.1 s\n"
+        "verify-changed: derived red — exit 1; token=derivedsecret\n"
+    )
+    assert "derivedsecret" not in detail, detail
+    assert detail.count("derived: derived check") == 1, detail
+    assert detail.count("derived: derived red") == 1, detail
+    assert detail.count("token=***") == 2, detail
+
+
 def test_static_red_detail_falls_back_without_logging_raw_output() -> None:
     output = (
         "starting\n"

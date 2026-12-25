@@ -58,7 +58,11 @@ def _bounded(text: str, width: int = STATIC_WIDTH) -> str:
 
 
 def _labeled(label: str, text: str) -> str:
-    return f"static: {label}: {text}"[:STATIC_LINE]
+    clean = _bounded(text)
+    prefix = f"{label}: "
+    if clean.startswith(prefix):
+        clean = clean[len(prefix) :]
+    return f"static: {label}: {clean}"[:STATIC_LINE]
 
 
 def _location(lines: list[str], index: int) -> str:
