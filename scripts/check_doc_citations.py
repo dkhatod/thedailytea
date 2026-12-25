@@ -5,7 +5,7 @@ and one provenance string kept pointing at the old file and the old lines, so a 
 evidence landed on `cuts_for` where the table promised `compose`. Nothing measured it, because a
 wrong line number is still a valid Markdown link.
 
-The sweep reads every citation in `docs/` and in the scripts and checks three cheap facts, with no
+The sweep reads every citation in `docs/` and in the scripts and checks cheap facts, with no
 Python parse:
 
 * **the file** — `path.py` resolves to exactly one file, trying the source roots a doc writes from
@@ -21,6 +21,11 @@ Python parse:
   asserts a location, so ADR-0095 specified a resolver at a file nobody ever wrote and the sweep
   read past it for a month. The `docs/adr/` records are where a reader follows
   a path to a conclusion, so that is where the strict form is held.
+* **the route** — a backticked source API call (`POST /v1/sources/feed`) names a method and path
+  that `openapi.json` mounts; placeholder names are normalized, so `/v1/sources/{id}/tags` matches
+  `/v1/sources/{source_id}/tags`. This is focused on `/v1/sources` because the derived OpenAPI
+  still names the old paper paths while the source routes it owns are current; historical
+  `docs/archive/` and `docs/mockups/` pages are records and are skipped.
 
 Write a citation as the file plus the symbol (`repositories/read_state.py::forget`). A line range
 survives only the first two checks, so a moved function inside a surviving file passes it — say
@@ -45,8 +50,15 @@ SCRIPTS = Path(__file__).resolve().parent
 if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, from any cwd
     sys.path.insert(0, str(SCRIPTS))
 
-import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+    MAKEFILE,
+    check_makefile,
+    route_findings,
+)
+from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+    _targets as _targets,
+)
 
 #: The floor, per population: how many citations this tree holds in `root/` pages, in `docs/` and
 #: in `scripts/`, under exactly the `CITATION` and `MAKEFILE` rules below. Constants, not recounts,
@@ -103,14 +115,6 @@ CITATION = re.compile(
     r"(?![\w])"
 )
 
-#: `Makefile::verify-fast` is a name you can type, so it is checkable; `Makefile:3` is a line, and
-#: that one read as `verify-fast` for months while line 3 was a setup recipe — so a line number is
-#: a finding named `fragile`. The `(?![:\w])` refuses the sabotage catalogue's guard strings
-#: (`Makefile::TARGET::command`), which name a variable and a command, not a target.
-MAKEFILE = re.compile(
-    r"(?<![\w/])Makefile(?:::(?P<target>[A-Za-z0-9_.-]+)(?![:\w])|:(?P<line>\d+)(?!\w))"
-)
-
 #: A whole repository path, as a record writes it. Same group names as `CITATION` so `_check`
 #: reads it with no special case: it simply never carries a symbol or a line.
 #:
@@ -124,20 +128,6 @@ FULL_PATH = re.compile(r"(?<![\w/])(?P<path>backend/[\w./-]+\.py)(?![\w])")
 #: pages. Held here rather than as a suffix, because `docs/adr/` is a record of what was decided on
 #: a date and `docs/schema.md` is a description of today -- only the first may name a file gone.
 RECORD_TREES = ("docs/tooling.md",)
-
-
-def _targets(root: Path) -> set[str] | None:
-    """Every name `make` accepts here, or None without a readable Makefile.
-
-    The parser is `scripts/explain_targets.makefile_targets`, the one owner of what a target is,
-    so this sweep and `make explain` cannot disagree about which names exist. None is not
-    `set()`: a tree with no Makefile is not a tree whose targets are all missing.
-    """
-    try:
-        text = (root / "Makefile").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    return set(explain_targets.makefile_targets(text))
 
 
 #: Citations of code that was deliberately deleted, or never written. Keyed by the doc and the
@@ -231,6 +221,7 @@ def _documents(root: Path) -> list[Path]:
         and not IGNORED & set(path.parts)
         and TEST_DIR not in path.relative_to(root).parts
         and path.resolve() != Path(__file__).resolve()  # its own citations are its input
+        and not path.resolve().is_relative_to(SCRIPTS / "doc_checks")
     ]
 
 
@@ -291,7 +282,8 @@ def _check(
     if (doc.relative_to(root).as_posix(), cited) in HISTORICAL:
         return None
     if match.re is MAKEFILE:
-        return _check_makefile(root, doc, number, match)
+        result = check_makefile(root, doc, number, match)
+        return Finding(*result) if result else None
     # `groupdict`, not `group`: a whole-path match (`FULL_PATH`) carries only the path, and the
     # line and symbol it never has are what the two checks below are written against.
     groups = match.groupdict()
@@ -310,17 +302,6 @@ def _check(
     if symbol and not _defines(text, symbol):
         return Finding(*where, "no such symbol")
     return None
-
-
-def _check_makefile(root: Path, doc: Path, number: int, match: re.Match[str]) -> Finding | None:
-    """A target citation must name a target; a line citation is fragile and says so."""
-    where = (str(doc.relative_to(root)), number, match.group(0))
-    if match.group("line"):
-        return Finding(*where, "fragile: cite the target (`Makefile::verify-fast`), not a line")
-    targets = _targets(root)
-    if targets is None:
-        return Finding(*where, "this tree has no readable Makefile")
-    return None if match.group("target") in targets else Finding(*where, "no such target")
 
 
 def _population(doc: Path, root: Path) -> str:
@@ -349,8 +330,14 @@ def seen(root: Path = ROOT) -> int:
 def scan(root: Path = ROOT) -> list[Finding]:
     """Every citation in the docs and the scripts whose target is not there."""
     index = _python_index(root)
-    found = (_check(root, index, doc, number, match) for doc, number, match in _walk(root))
-    return [one for one in found if one is not None]
+    found: list[Finding] = []
+    for doc, number, match in _walk(root):
+        one = _check(root, index, doc, number, match)
+        if one is not None:
+            found.append(one)
+    for one in route_findings(root, _documents(root)):
+        found.append(Finding(*one))
+    return found
 
 
 def format(findings: list[Finding]) -> list[str]:

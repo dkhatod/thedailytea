@@ -834,6 +834,7 @@ applies_to = [
 ]
 tests = [
   "scripts/tests/test_check_doc_citations.py",
+  "scripts/tests/test_source_api_doc_truth.py",
   "scripts/tests/test_check_doc_freshness.py",
   "scripts/tests/test_check_doc_headings.py",
 ]
