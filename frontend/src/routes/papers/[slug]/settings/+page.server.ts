@@ -1,5 +1,6 @@
 import { load as loadSourceWorkspace, actions as sourceWorkspaceActions } from '../../../sources/+page.server';
 import { sourceActions } from '../../../../lib/server/sourceActions';
+import { connectionActions } from '../../../../lib/server/connectionActions';
 /**
  * The v5 paper settings route (ADR-0126).
  *
@@ -17,6 +18,7 @@ import type { DeskApi, DeskChoiceBody } from '../../../../lib/settingsV5/deskCho
 import type {
 	LibraryPage, MemoryReport, PaperSettingsData, SourceChange, Treatment
 } from '../../../../lib/settingsV5/types';
+import type { Connection, PluginOut, ProviderStatus, StarterSource } from '../../../../lib/paper/types';
 
 const profile = (event: RequestEvent) =>
 	`/v1/profiles/${encodeURIComponent(event.params.slug ?? '')}`;
@@ -40,12 +42,16 @@ export const load: PageServerLoad = async (event) => {
 	if (afterName) search.set('after_name', afterName);
 	if (afterId) search.set('after_id', afterId);
 
-	const [schedule, page, memory, paper, desks] = await Promise.all([
+	const [schedule, page, memory, paper, desks, plugins, catalog, providers, connections] = await Promise.all([
 		apiFetch<PaperSchedule>(event, `${profile(event)}/schedule`),
 		apiFetch<LibraryPage>(event, `${profile(event)}/library/sources?${search}`),
 		apiFetch<MemoryReport>(event, `${profile(event)}/memory`),
 		apiFetch<{ id: string; name: string }>(event, profile(event)),
-		apiFetch<{ desks: DeskApi[] }>(event, `${profile(event)}/desks`)
+		apiFetch<{ desks: DeskApi[] }>(event, `${profile(event)}/desks`),
+		apiFetch<PluginOut[]>(event, '/v1/plugins'),
+		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
+		apiFetch<ProviderStatus[]>(event, '/v1/connections/providers'),
+		apiFetch<Connection[]>(event, '/v1/connections')
 	]);
 	for (const result of [schedule, page, memory, paper, desks]) {
 		if (!result.ok) {
@@ -72,7 +78,13 @@ export const load: PageServerLoad = async (event) => {
 		scope,
 		latest: await latestEdition(event),
 		next_name: page.data.next_name,
-		next_id: page.data.next_id
+		next_id: page.data.next_id,
+		quickAdd: {
+			plugins: plugins.ok ? plugins.data : [],
+			catalog: catalog.ok ? catalog.data : [],
+			providers: providers.ok ? providers.data : null,
+			connections: connections.ok ? connections.data : null
+		}
 	};
 };
 
@@ -82,6 +94,9 @@ export const actions: Actions = {
 	fetchNow: sourceActions.fetchNow,
 	removeSource: sourceActions.removeSource,
 	saveSource: (event) => sourceWorkspaceActions.save(event as never),
+	connectProvider: connectionActions.connectProvider,
+	disconnectProvider: connectionActions.disconnectProvider,
+	addConnected: connectionActions.addConnected,
 	save: async (event) => {
 		const form = await event.request.formData();
 		// The Library form carries source fields only. It must not rewrite arrival

@@ -4,6 +4,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { sourceSettingsPath } from './routes';
 	import ConnectedAccountCard from './ConnectedAccountCard.svelte';
+	import SourceAuthAffordance from '../settingsV5/SourceAuthAffordance.svelte';
 	import {
 		asSourceResult,
 		detectSource,
@@ -70,6 +71,9 @@
 		onsettinghover?: (event: PointerEvent) => void;
 		onsettinghoverleave?: (event: PointerEvent) => void;
 	} = $props();
+
+	const authSaveAction = $derived(actionPath.endsWith('/settings') ? '?/saveSource' : '?/save');
+	const authSourcesHref = $derived(actionPath.endsWith('/settings') ? actionPath.replace(/\/settings$/, '/sources') : (actionPath || '/sources'));
 
 	let mounted = $state(false);
 	onMount(() => {
@@ -492,6 +496,17 @@
 										<button class="btn small" disabled={pendingActions.has(source.id)}>Remove</button>
 									</form>
 								</details>
+								<SourceAuthAffordance
+									plugin={plugins.find((one) => one.id === source.plugin_id) ?? null}
+									{providers}
+									{connections}
+									{actionPath}
+									saveAction={authSaveAction}
+									sourcesHref={authSourcesHref}
+									sourceId={source.id}
+									{form}
+									uid={`source-auth-${source.id}`}
+								/>
 							</div>
 							{#if note || empty || (message && ('message' in message || !message.finished))}
 								<div class="row-note">

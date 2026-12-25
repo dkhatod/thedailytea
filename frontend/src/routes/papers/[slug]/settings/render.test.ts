@@ -22,7 +22,8 @@ const data: PaperSettingsData = {
 	scope: 'paper',
 	latest: 2,
 	next_name: null,
-	next_id: null
+	next_id: null,
+	quickAdd: { catalog: [], plugins: [], providers: null, connections: null }
 };
 
 const page = () => render(Page, { props: { data: { ...data, sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;

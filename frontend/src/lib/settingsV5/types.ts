@@ -56,6 +56,13 @@ export interface MemoryReport {
 	editions: number;
 }
 
+export interface QuickAddData {
+	catalog: import('../paper/types').StarterSource[];
+	plugins: import('../paper/types').PluginOut[];
+	providers: import('../paper/types').ProviderStatus[] | null;
+	connections: import('../paper/types').Connection[] | null;
+}
+
 export interface PaperSettingsData {
 	slug: string;
 	paperName: string;
@@ -72,6 +79,7 @@ export interface PaperSettingsData {
 	latest: number | null;
 	next_name: string | null;
 	next_id: string | null;
+	quickAdd: QuickAddData;
 }
 
 /** One source's unsaved change, keyed by source id. */

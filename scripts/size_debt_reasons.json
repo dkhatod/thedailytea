@@ -23,6 +23,8 @@
   "backend/tests/test_proof3_zone_edit_db.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/tests/test_reader_plan.py": "base sync a347dda95: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/tests/test_worker_fair_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "frontend/src/lib/paper/SourceManager.svelte": "source auth affordance derived from plugin schema/auth_provider in SourceManager and QuickAddSource (well under 1900 ceiling)",
+  "frontend/src/lib/settingsV5/QuickAddSource.svelte": "source auth affordance derived from plugin schema/auth_provider in SourceManager and QuickAddSource (well under 1900 ceiling)",
   "harness/scorecard/facts.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "harness/tests/test_product_boundary.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "harness/tests/test_scorecard.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",

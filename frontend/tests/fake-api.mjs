@@ -45,6 +45,12 @@ const SPOTIFY_SCHEMA = JSON.parse(
 		'utf8'
 	)
 );
+const SUBSTACK_SCHEMA = JSON.parse(
+	readFileSync(
+		fileURLToPath(new URL('../../plugins/substack/config.schema.json', import.meta.url)),
+		'utf8'
+	)
+);
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
 export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 /** A paper of its own for the save-path spec (TASK-DK0108). */
@@ -59,6 +65,7 @@ export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
 /** The v5 settings spec's paper: the only one the v5 fixture writes (ADR-0126). */
 export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
+export const REVAMP_PROFILE = '00000000-0000-4000-8000-00000000000c';
 /** Papers of their own for the two other specs that WRITE a layout: parallel
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
@@ -69,6 +76,7 @@ export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 // Separate mutable settings for enhanced and native form submissions.
 /** Sources the setup card created in this fake: the e2e asserts the create. */
 const createdSources = [];
+const pluginOverrides = new Map();
 
 const sourceSettings = Object.fromEntries(
 	[
@@ -138,6 +146,12 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[TAGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[REVAMP_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -358,7 +372,12 @@ const sources = {
 const V5_ROOMS = ['less', 'usual', 'more'];
 const v5Desks = () => [
 	{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
-	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false },
+	{ desk_id: 'technology', name: 'Technology', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+	{ desk_id: 'watching', name: 'Watching', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false, recent_sources: ['Wendover Productions'] },
+	{ desk_id: 'youtube', name: 'YouTube', room: 'more', hidden: false, position: null, parent: 'watching', default_hidden: false, stated: false, recent_sources: ['Veritasium'] },
+	{ desk_id: 'listening', name: 'Listening', room: 'less', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+	{ desk_id: 'long_reads', name: 'Long reads', room: 'usual', hidden: true, position: null, parent: null, default_hidden: true, stated: false }
 ];
 const v5Paper = () => ({
 	memory: { placed: 41, opened: 6, editions: 14 },
@@ -384,10 +403,38 @@ const v5Paper = () => ({
 			desk: null, treatment: null, muted: false,
 			kinds: ['article'], tags: [], health: 'ok',
 			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000004',
+			name: 'Ledger & Signal', alias: 'ledger-signal', in_paper: true,
+			desk: 'technology', treatment: 'always_feature', muted: false,
+			kinds: ['article'], tags: ['technology'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000005',
+			name: 'Wendover Productions', alias: 'wendover', in_paper: true,
+			desk: 'watching', treatment: null, muted: false,
+			kinds: ['video'], tags: ['video'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000006',
+			name: 'Veritasium', alias: 'veritasium', in_paper: true,
+			desk: 'youtube', treatment: null, muted: false,
+			kinds: ['video'], tags: ['video'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000007',
+			name: 'The Night Desk', alias: 'night-desk', in_paper: true,
+			desk: 'listening', treatment: 'list_only', muted: false,
+			kinds: ['podcast'], tags: ['audio'], health: 'ok',
+			failing: false, quiet: true, changed: false
 		}
 	]
 });
-const v5Papers = { [V5_PROFILE]: v5Paper(), [TAGS_PROFILE]: v5Paper() };
+const v5Papers = { [V5_PROFILE]: v5Paper(), [TAGS_PROFILE]: v5Paper(), [REVAMP_PROFILE]: v5Paper() };
 
 function v5LibraryPage(paper, url) {
 	const all = url.searchParams.get('all_sources') === 'true';
@@ -1083,7 +1130,8 @@ const server = http.createServer(async (req, res) => {
 					WORKSPACE_PROFILE,
 					PREVIEW_PROFILE,
 					LEGACY_PROFILE,
-					V5_PROFILE
+					V5_PROFILE,
+					REVAMP_PROFILE
 				];
 		for (const id of ids) {
 			// The schedule is settings too, and a spec that saves one must not
@@ -1091,6 +1139,7 @@ const server = http.createServer(async (req, res) => {
 			if (schedules[id]) schedules[id] = defaultSchedule();
 			if (v5Papers[id]) v5Papers[id] = v5Paper();
 		}
+		pluginOverrides.delete(sessionOf(req) ?? '');
 		return send(res, 200, { reset: ids });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
@@ -1393,7 +1442,7 @@ const server = http.createServer(async (req, res) => {
 	const paper = url.pathname.match(/^\/v1\/profiles\/([^/]+)$/);
 	if (paper && req.method === 'GET') {
 		const id = paper[1];
-		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE, REVAMP_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
 		return send(res, 200, { id, name: 'Popup test paper' });
 	}
 	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
@@ -1427,7 +1476,7 @@ const server = http.createServer(async (req, res) => {
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
-	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
+	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, REVAMP_PROFILE].includes(anySources[1])) return send(res, 200,
 		[
 			...Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })),
 			// Sources a connected Spotify account added in this session (ADR-0118).
@@ -1583,23 +1632,76 @@ const server = http.createServer(async (req, res) => {
 	// keystroke never fetched the page again.
 	if (url.pathname === '/__recipe-calls') return send(res, 200, { inspections, probes });
 
-	if (url.pathname === '/v1/plugins') return send(res, 200, [
-		{
-			id: 'all_events',
-			name: 'AllEvents city',
-			version: '1.0.0',
-			config_schema: ALL_EVENTS_SCHEMA,
-			timeout_s: 180
-		},
-		{
-			id: 'spotify',
-			name: 'Spotify',
-			version: '1.0.0',
-			config_schema: SPOTIFY_SCHEMA,
-			timeout_s: 45,
-			auth_provider: 'spotify'
+	if (url.pathname === '/__plugins' && req.method === 'POST') {
+		const body = await readJson(req);
+		const key = sessionOf(req) ?? '';
+		if (body?.reset) {
+			pluginOverrides.delete(key);
+			return send(res, 200, { reset: true });
 		}
-	]);
+		if (!Array.isArray(body?.plugins)) return send(res, 422, { code: 'validation_error' });
+		pluginOverrides.set(key, body.plugins);
+		return send(res, 200, { count: body.plugins.length });
+	}
+	if (url.pathname === '/v1/plugins') {
+		const loaded = pluginOverrides.get(sessionOf(req) ?? '') ?? [
+			{
+				id: 'substack',
+				name: 'Substack',
+				version: '1.2.0',
+				config_schema: SUBSTACK_SCHEMA,
+				timeout_s: 60
+			},
+			{
+				id: 'all_events',
+				name: 'AllEvents city',
+				version: '1.0.0',
+				config_schema: ALL_EVENTS_SCHEMA,
+				timeout_s: 180
+			},
+			{
+				id: 'spotify',
+				name: 'Spotify',
+				version: '1.0.0',
+				config_schema: SPOTIFY_SCHEMA,
+				timeout_s: 45,
+				auth_provider: 'spotify'
+			}
+		];
+		return send(res, 200, loaded);
+	}
+	if (url.pathname === '/v1/sources/feed' && req.method === 'POST') {
+		const body = await readJson(req);
+		if (typeof body?.url !== 'string' || !/^https?:\/\//.test(body.url)) {
+			return send(res, 422, { code: 'validation_error' });
+		}
+		if (body.url.includes('unreadable')) return send(res, 422, { code: 'unsupported_source' });
+		return send(res, 201, {
+			source_id: '30000000-0000-4000-8000-0000000000cc',
+			profile_id: body.profile_id ?? PROFILE,
+			alias: 'feed',
+			name: new URL(body.url).hostname,
+			feed_url: body.url,
+			created: true,
+			already_following: false,
+			checked: true
+		});
+	}
+	if (url.pathname === '/v1/sources/substack' && req.method === 'POST') {
+		const body = await readJson(req);
+		const value = String(body?.handle_or_url ?? '').trim();
+		if (!value) return send(res, 422, { code: 'validation_error' });
+		return send(res, 201, {
+			source_id: '30000000-0000-4000-8000-0000000000bb',
+			profile_id: body.profile_id ?? PROFILE,
+			alias: 'substack',
+			name: body.name ?? value.replace(/^@/, ''),
+			feed_url: null,
+			created: true,
+			already_following: false,
+			checked: true
+		});
+	}
 	if (url.pathname === '/v1/sources/plugin' && req.method === 'POST') {
 		const body = await readJson(req);
 		if (body?.plugin_id === 'spotify') {
@@ -1627,6 +1729,18 @@ const server = http.createServer(async (req, res) => {
 				created: !existing,
 				already_following: Boolean(existing),
 				checked: false
+			});
+		}
+		if (body?.plugin_id === 'ledger_wire' && typeof body?.config?.place === 'string') {
+			return send(res, 201, {
+				source_id: '30000000-0000-4000-8000-0000000000dd',
+				profile_id: body.profile_id ?? PROFILE,
+				alias: 'ledger-wire',
+				name: body.name ?? 'Ledger Wire',
+				feed_url: null,
+				created: true,
+				already_following: false,
+				checked: true
 			});
 		}
 		const city = body?.config?.city;
