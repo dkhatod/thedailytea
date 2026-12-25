@@ -7,6 +7,7 @@ train merge re-pins them mechanically after a derived conflict.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -36,6 +37,8 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Scratch only: the recorded delta is empty and both >= 50 name sets are pinned."""
+    if os.environ.get("DERIVED_GATE_MODE") == "source":
+        return
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"

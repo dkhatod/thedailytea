@@ -7,7 +7,7 @@ derive is named and fails (1), never invented; a writer failure is 2. Codegen is
 manifest `make docs-openapi` row, materialized by wave_materialize. Exit: 0 green · 1 drift or
 hand decision · 2 refused.
 
-    uv run python scripts/rederive.py --check|--commit|--manifest|--ownership
+    uv run python scripts/rederive.py --check|--commit|--manifest|--ownership|--source-check
 """
 
 from __future__ import annotations
@@ -139,6 +139,13 @@ def _stamps(root: Path, clean: bool) -> int:
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     """Run the writers in their order; return the worst exit: 0 ok · 1 hand decision · 2 refused."""
     args = [arg for arg in (sys.argv[1:] if argv is None else argv) if arg]
+    if args and args[0] == "--source-check":
+        if len(args) > 1:
+            print(f"rederive: unexpected argument(s) {args[1:]}; nothing changed", file=sys.stderr)
+            return REFUSED
+        import derive_gate  # pyrefly: ignore[missing-import]
+
+        return derive_gate.source_dispatch(root)
     if args and args[0] in ("--check", "--commit", "--manifest", "--ownership"):
         import derive_manifest  # pyrefly: ignore[missing-import]
 

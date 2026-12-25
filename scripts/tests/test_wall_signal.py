@@ -22,6 +22,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_digest  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -371,6 +372,10 @@ def test_the_real_four_wall_table_and_stamps_are_current_at_head(capsys) -> None
     `_repo` fixture could never see either.
     """
     assert len(tip_audit.WALLS) == 4, [wall.name for wall in tip_audit.WALLS]
+    if not derive_gate.integration_mode():
+        assert derive_gate.wall_problems(tip_audit.ROOT) == []
+        assert derive_gate.reachable_problems(tip_audit.ROOT) == []
+        return
     recorded = tip_stamps.at_ref()
     for wall in tip_audit.WALLS:
         paths = tip_audit.wall_paths(wall)
@@ -408,7 +413,18 @@ def test_a_real_wall_with_a_moved_input_reds_naming_the_wall_and_the_input(
             break
     assert chosen is not None, "no real wall's history has a moved input to test"
     wall, paths, older, moved = chosen
-    table = {name: dict(row) for name, row in tip_stamps.at_ref().items()}
+    if derive_gate.integration_mode():
+        table = {name: dict(row) for name, row in tip_stamps.at_ref().items()}
+    else:
+        head = tip_audit.git("rev-parse", "--short=9", "HEAD")
+        table = {
+            item.name: {
+                "sha": head,
+                "inputs": tip_audit.inputs_digest(tip_audit.wall_paths(item)),
+                "state": "green",
+            }
+            for item in tip_audit.WALLS
+        }
     table[wall.name] = {
         "sha": tip_audit.git("rev-parse", "--short=9", older),
         "inputs": tip_audit.inputs_digest(paths, ref=older),
