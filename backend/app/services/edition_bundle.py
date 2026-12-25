@@ -71,6 +71,7 @@ _READING_CSS = (
     ".text[data-role='masthead']{font-size:2em;font-weight:700}"
     ".rows{margin:.45rem 0}.row{display:block}"
     "figure{margin:1rem 0;padding:1rem;border:1px solid #b8aa92}"
+    "figure.picture img{display:block;max-width:100%;height:auto;margin:0 0 .6rem}"
     "hr{border:0;border-top:1px solid #b8aa92;margin:1.2rem 0}"
     ".decorative{display:none}"
     ".unsupported{font:13px/1.4 system-ui,sans-serif;color:#8a2b1c}"
@@ -120,7 +121,49 @@ def _add_asset(entries: dict[str, bytes], name: str, body: bytes) -> None:
     entries[name] = body
 
 
-def _asset_entries(manifest: Mapping[str, Any], assets: ShippedAssets) -> dict[str, bytes]:
+async def _stored_picture_entries(
+    session: AsyncSession,
+    *,
+    user_id: Any,
+    edition_id: Any,
+    manifest: Mapping[str, Any],
+) -> dict[str, bytes]:
+    from app.repositories.edition_pictures import EditionPictureRepo
+
+    rows = manifest.get("assets")
+    declared = {
+        str(asset.get("digest")).removeprefix("sha256:")
+        for asset in (rows if isinstance(rows, list) else [])
+        if isinstance(asset, Mapping)
+        and asset.get("reference_only") is False
+        and isinstance(asset.get("digest"), str)
+        and str(asset.get("digest")).startswith("sha256:")
+    }
+    if not declared:
+        return {}
+    stored = await EditionPictureRepo(session, user_id=user_id).list(edition_id=edition_id)
+    found: dict[str, bytes] = {}
+    for row in stored:
+        digest = str(row["digest"])
+        if digest not in declared:
+            continue
+        raw = row.get("bytes")
+        if not isinstance(raw, (bytes, bytearray)):
+            raise EditionArtifactUnavailable()
+        body = bytes(raw)
+        if sha256_digest(body) != "sha256:" + digest:
+            raise EditionArtifactUnavailable()
+        found[f"assets/pictures/{digest}.webp"] = body
+    if set(found) != {f"assets/pictures/{digest}.webp" for digest in declared}:
+        raise EditionArtifactUnavailable()
+    return found
+
+
+def _asset_entries(
+    manifest: Mapping[str, Any],
+    assets: ShippedAssets,
+    pictures: Mapping[str, bytes] | None = None,
+) -> dict[str, bytes]:
     entries: dict[str, bytes] = {}
     style_assets = manifest.get("style_assets")
     if not isinstance(style_assets, list):
@@ -179,6 +222,8 @@ def _asset_entries(manifest: Mapping[str, Any], assets: ShippedAssets) -> dict[s
             f"assets/licenses/{licence_name}",
             _verified_asset(licence_path, licence),
         )
+    for name, body in (pictures or {}).items():
+        _add_asset(entries, name, body)
     return entries
 
 
@@ -252,7 +297,9 @@ def _primitive_text(primitive: Mapping[str, Any]) -> str:
     return ""
 
 
-def _render_primitive(primitive: Mapping[str, Any]) -> str:
+def _render_primitive(
+    primitive: Mapping[str, Any], pictures: Mapping[str, str] | None = None
+) -> str:
     kind = primitive.get("type")
     kind_text = kind if isinstance(kind, str) and kind else "unknown"
     escaped_kind = html.escape(kind_text, quote=True)
@@ -287,11 +334,28 @@ def _render_primitive(primitive: Mapping[str, Any]) -> str:
         alt = primitive.get("alt")
         credit = primitive.get("credit")
         parts = ['<figure class="picture" data-primitive="picture">']
+        rendition = primitive.get("picture_rendition")
+        digest = rendition.get("digest") if isinstance(rendition, Mapping) else None
+        stored = (
+            isinstance(rendition, Mapping)
+            and rendition.get("state") == "stored"
+            and isinstance(digest, str)
+            and pictures is not None
+            and digest in pictures
+        )
+        if stored:
+            alt_text = html.escape(alt if isinstance(alt, str) else "", quote=True)
+            parts.append(
+                f'<img src="assets/pictures/{digest}.webp" alt="{alt_text}" loading="lazy">'
+            )
         if isinstance(alt, str) and alt:
             parts.append(f"<figcaption>{html.escape(alt)}</figcaption>")
         if isinstance(credit, str) and credit:
             parts.append(f'<p class="credit">{html.escape(credit)}</p>')
-        parts.append('<p class="picture-note">Picture reference only; not stored in this copy.</p>')
+        if not stored:
+            parts.append(
+                '<p class="picture-note">Picture reference only; not stored in this copy.</p>'
+            )
         parts.append("</figure>")
         return "".join(parts)
     if kind_text in {"rule", "line"}:
@@ -314,6 +378,11 @@ def _reading_copy_html(
     header = edition if isinstance(edition, Mapping) else {}
     title = f"The Daily Tea — No. {header.get('number')} — {header.get('local_date')}"
     css = _inline_font_css(manifest, asset_entries) + _native_font_css(plans) + _READING_CSS
+    pictures = {
+        name.removeprefix("assets/pictures/").removesuffix(".webp"): name
+        for name in asset_entries
+        if name.startswith("assets/pictures/")
+    }
     parts = [
         "<!doctype html>",
         '<html lang="en">',
@@ -321,7 +390,7 @@ def _reading_copy_html(
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
-        "style-src 'unsafe-inline'; font-src data:; base-uri 'none'; "
+        "style-src 'unsafe-inline'; font-src data:; img-src 'self'; base-uri 'none'; "
         "form-action 'none'\">",
         f"<title>{html.escape(title)}</title>",
         f"<style>{css}</style>",
@@ -356,7 +425,7 @@ def _reading_copy_html(
             primitives = page.get("primitives")
             for primitive in primitives if isinstance(primitives, list) else []:
                 if isinstance(primitive, Mapping):
-                    parts.append(_render_primitive(primitive))
+                    parts.append(_render_primitive(primitive, pictures))
             parts.append("</section>")
         parts.append("</section>")
     manifest_text = json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False)
@@ -434,7 +503,10 @@ async def export_edition_bundle(
         ):
             raise EditionArtifactUnavailable()
         wires[(str(row["frame_id"]), page_n)] = bytes(payload)
-    asset_entries = _asset_entries(manifest, assets)
+    picture_entries = await _stored_picture_entries(
+        session, user_id=user_id, edition_id=edition_id, manifest=manifest
+    )
+    asset_entries = _asset_entries(manifest, assets, picture_entries)
     entries: dict[str, bytes] = {
         "manifest.json": jcs_bytes(manifest, reject_floats=True),
         "index.html": _reading_copy_html(manifest, plans, asset_entries),

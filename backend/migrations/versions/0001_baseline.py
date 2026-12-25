@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from migrations import baseline_indexes, baseline_tables_a, baseline_tables_b
+from migrations import (
+    baseline_edition_pictures,
+    baseline_indexes,
+    baseline_tables_a,
+    baseline_tables_b,
+)
 
 revision = "0001_baseline"
 down_revision = None
@@ -11,6 +16,7 @@ depends_on = None
 def upgrade() -> None:
     baseline_tables_a.upgrade()
     baseline_tables_b.upgrade()
+    baseline_edition_pictures.upgrade()
     baseline_indexes.upgrade()
 
 

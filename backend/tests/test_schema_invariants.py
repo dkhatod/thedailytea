@@ -106,7 +106,7 @@ async def _cut(
     return value
 
 
-async def test_clean_baseline_has_exactly_the_39_application_tables(session: AsyncSession) -> None:
+async def test_clean_baseline_has_exactly_the_40_application_tables(session: AsyncSession) -> None:
     rows = await session.execute(
         text(
             "SELECT table_name FROM information_schema.tables"
@@ -116,7 +116,7 @@ async def test_clean_baseline_has_exactly_the_39_application_tables(session: Asy
     )
     live = {row[0] for row in rows}
     assert live == set(Base.tables)
-    assert len(live) == 39
+    assert len(live) == 40
     for gone in (
         "profiles",
         "profile_sources",
@@ -411,6 +411,7 @@ async def test_append_only_guards_deny_update_bulk_and_upsert(session: AsyncSess
         "UPDATE edition_items SET position = position WHERE edition_id = :e",
         "UPDATE edition_page_plans SET frame_id = frame_id WHERE edition_id = :e",
         "UPDATE edition_plan_wire SET etag = etag WHERE edition_id = :e",
+        "UPDATE edition_pictures SET credit = credit WHERE edition_id = :e",
         "UPDATE publication_requests SET request_key = request_key WHERE edition_id = :e",
         "UPDATE qualifications SET evidence_key = evidence_key WHERE edition_id = :e",
         "UPDATE qualification_matches SET rule_key = rule_key WHERE user_id = :u",
@@ -437,6 +438,15 @@ async def test_append_only_guards_deny_update_bulk_and_upsert(session: AsyncSess
             " VALUES (:e, :u, 'a4', 0, 'x'::bytea, 't')"
         ),
         {"e": ids["edition_id"], "u": user},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO edition_pictures (edition_id, user_id, digest, source_digest,"
+            " input_digest, transform, source_url, media_type, width_px, height_px, bytes)"
+            " VALUES (:e, :u, :d, :d, :d, 'rendition-v1', 'https://example.test/a.jpg',"
+            " 'image/webp', 1, 1, 'x'::bytea)"
+        ),
+        {"e": ids["edition_id"], "u": user, "d": "a" * 64},
     )
     await session.execute(
         text(

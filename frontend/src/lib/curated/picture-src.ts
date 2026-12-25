@@ -33,6 +33,18 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
 	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${derived}`;
 }
 
+export function storedPictureSrc(
+	primitive: ReaderPrimitive,
+	editionId: string | null | undefined,
+	mode: PictureMode = 'proxy'
+): string | null {
+	const stated = primitive.picture_rendition;
+	if (!stated || (stated.state !== 'stored' && stated.state !== 'missing')) return null;
+	if (mode !== 'proxy' || !editionId || !/^[0-9a-f-]{36}$/i.test(editionId)) return null;
+	if (stated.state !== 'stored' || !stated.digest || !/^[0-9a-f]{64}$/.test(stated.digest)) return null;
+	return `/api/editions/${encodeURIComponent(editionId)}/pictures/${stated.digest}`;
+}
+
 export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
 	const clip = primitive.clip;
 	if (!clip) return null;

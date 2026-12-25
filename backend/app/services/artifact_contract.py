@@ -462,13 +462,23 @@ def _validate_assets(value: object, mode: str) -> None:
             size = raw.get("size")
             if not _is_safe_int(size) or size < 0:
                 raise ManifestInvalid("assets_invalid", {"path": path, "field": "size"})
-        else:
-            if not reference_only or required:
+        elif reference_only:
+            if required:
                 raise ManifestInvalid("assets_invalid", {"path": path, "field": "reference_only"})
             if raw.get("digest") is not None or raw.get("mediaType") is not None:
                 raise ManifestInvalid("assets_invalid", {"path": path})
             if raw.get("size") is not None:
                 raise ManifestInvalid("assets_invalid", {"path": path})
+        else:
+            if required:
+                raise ManifestInvalid("assets_invalid", {"path": path, "field": "required"})
+            if not _is_text(raw.get("mediaType")):
+                raise ManifestInvalid("assets_invalid", {"path": path, "field": "mediaType"})
+            if not _is_digest(raw.get("digest")):
+                raise ManifestInvalid("bad_digest", {"path": path})
+            size = raw.get("size")
+            if not _is_safe_int(size) or size < 0:
+                raise ManifestInvalid("assets_invalid", {"path": path, "field": "size"})
         if str(locator) in seen:
             raise ManifestInvalid("duplicate_descriptor", {"path": path})
         seen.add(str(locator))

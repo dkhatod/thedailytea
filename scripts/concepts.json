@@ -1765,7 +1765,7 @@
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
    "consumers": 69,
-   "lines": 102
+   "lines": 103
   },
   {
    "name": "of",
@@ -7855,7 +7855,7 @@
    "area": "backend/curated",
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 2,
-   "lines": 156
+   "lines": 157
   },
   {
    "name": "pictures_of",
@@ -9795,7 +9795,7 @@
    "area": "backend/services",
    "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
    "consumers": 7,
-   "lines": 92
+   "lines": 93
   },
   {
    "name": "claim_batch",
@@ -9905,7 +9905,7 @@
    "area": "backend/services",
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 5,
-   "lines": 57
+   "lines": 58
   },
   {
    "name": "OwedStateStore",
@@ -10265,7 +10265,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 3,
-   "lines": 203
+   "lines": 213
   },
   {
    "name": "fetch_source_now",
@@ -10435,7 +10435,7 @@
    "area": "backend/services",
    "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
    "consumers": 3,
-   "lines": 88
+   "lines": 93
   },
   {
    "name": "ArtifactUnavailable",
@@ -11305,7 +11305,7 @@
    "area": "frontend/curated",
    "purpose": "One primitive of the page plan, drawn as its own type (ADR-0122 item 8): the dispatcher.",
    "consumers": 2,
-   "lines": 46
+   "lines": 54
   },
   {
    "name": "EditionPage",

@@ -73,6 +73,7 @@ def part_of(primitive: Primitive, *, origin_x: int = 0, origin_y: int = 0) -> Pa
         lines=tuple(primitive.lines),
         alt=primitive.alt,
         src=primitive.src,
+        credit=primitive.credit,
         play=primitive.play,
         badge=primitive.badge,
         picture_item_id=primitive.picture_item_id,

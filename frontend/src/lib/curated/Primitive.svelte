@@ -21,18 +21,26 @@
 	interface Props {
 		primitive: One;
 		palette: Palette;
+		editionId?: string | null;
 		eager?: boolean;
 		interactive?: boolean;
 		highlight?: PrintedLineRange[] | null;
 	}
 
-	let { primitive, palette, eager = false, interactive = false, highlight = null }: Props = $props();
+	let {
+		primitive,
+		palette,
+		editionId = null,
+		eager = false,
+		interactive = false,
+		highlight = null
+	}: Props = $props();
 </script>
 
 {#if primitive.type === 'text'}
 	<Text {primitive} {palette} {interactive} {highlight} />
 {:else if primitive.type === 'picture'}
-	<Picture {primitive} {palette} {eager} />
+	<Picture {primitive} {palette} {editionId} {eager} />
 {:else if primitive.type === 'shape'}
 	<Shape {primitive} {palette} />
 {:else if primitive.type === 'line' || primitive.type === 'rule'}

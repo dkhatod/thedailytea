@@ -5,7 +5,7 @@ verified: 2026-12-24
 
 # Data model
 
-What the clean 39-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
+What the clean 40-table baseline promises, in prose: reader-owned papers and sources, append-only publication records, reading and Notebook material, retention and erase order. The concrete catalog is in [schema](schema.md); interaction sequences live in [user flows](user-flows.md). `schema.md` is generated from a database at the single baseline revision (`0001_baseline`); the Core metadata catalog in `backend/app/models/` is the runtime model.
 
 UUID primary keys, `timestamptz` in UTC. Every press decision reads one injected UTC instant from `app.services.clock`; `editions.local_date` is the paper-local calendar date of the intended schedule slot (schedule/catch-up) or of the compose instant (manual), never a browser or UTC date. A malformed stored paper zone is typed unavailable, never silently UTC.
 
@@ -33,6 +33,7 @@ users ─┬─ sessions
        │          └─ editions ─┬─ edition_items ──► item_versions (RESTRICT)
        │                       ├─ edition_cuts  ──► item_versions (SET NULL)
        │                       ├─ edition_page_plans
+       │                       ├─ edition_pictures
        │                       ├─ edition_plan_wire
        │                       ├─ publication_requests
        │                       └─ qualifications ──► qualification_matches
@@ -47,8 +48,8 @@ users ─┬─ sessions
 jobs, plugins, worker_heartbeat, instance_settings, instance_secrets, auth_throttle
 ```
 
-Context ownership: accounts 7, papers 3, sources 6, ingest 2, editions 8,
-reading 7, plugins 1, platform 5 = **39 tables**. Composition owns no table and
+Context ownership: accounts 7, papers 3, sources 6, ingest 2, editions 9,
+reading 7, plugins 1, platform 5 = **40 tables**. Composition owns no table and
 no network.
 
 ## 2. Accounts and instance
@@ -143,6 +144,16 @@ no network.
 - `edition_plan_wire`: stored publish-time gzip/ETag slices per frame/page
   (`PK(edition_id, frame_id, page_n)`), write-once. There is no on-demand
   pre-wire fallback; a missing stored slice is absent.
+- `edition_pictures`: the readable recompressed picture renditions kept with an
+  edition (`PK(edition_id, digest)`), write-once and owned through `(edition_id,
+  user_id)`. Each row states the stored WebP digest, the source and input
+  digests, the `rendition-v1` recompression (plus `enlarge-v3` when the bytes
+  came from an enlarged plate), the source locator and credit, the stored
+  pixels and bytes. The plan's `picture_rendition` names a stored digest or an
+  explicit missing state; the reader route serves only these exact bytes for the
+  edition's owner, and a missing or corrupt row never refetches the source. The
+  table is a keepsake root and part of the account erase order; backups carry
+  it with the edition.
 - `publication_requests`: retry identity `PK(user_id, paper_id, request_key)`
   bound in the same transaction to one edition of that paper. A composite
   `(edition_id, paper_id, user_id)` FK to `editions` refuses a receipt whose
@@ -160,17 +171,20 @@ no network.
   `edition_id` with composite `ON DELETE SET NULL (edition_id)`; paper/source
   cascade still erases it on account/paper erase. Match `reason` is a checked
   `{kind, code, params}` object.
-- `editions`, `edition_items`, `edition_page_plans`, `edition_plan_wire`,
-  `publication_requests`, `qualifications` and `qualification_matches` deny
-  every UPDATE; `item_versions`, `edition_cuts` and `qualifications` permit
+- `editions`, `edition_items`, `edition_page_plans`, `edition_pictures`,
+  `edition_plan_wire`, `publication_requests`, `qualifications` and
+  `qualification_matches` deny every UPDATE; `item_versions`, `edition_cuts` and `qualifications` permit
   only the documented null-pointer transition while every other column is
   identical.
 - `artifact_manifest`: strict frozen-edition v1 envelope stored with each edition:
   an RFC 8785 JCS `manifest_digest`, OCI-shaped descriptors for plan and gzip
   wire parts, pinned shipped font, CSS and licence descriptors checked against
   `frontend/static/fonts/curated/shipped-assets-pins.json`, embedded native-face
-  digests, reference-only picture locators (no userinfo, credential or signed
-  query; origin plus locator hash only), compact `inclusions` provenance anchors
+  digests, picture locators and optional stored-rendition descriptors (reference-only
+  for a missing picture; a stored rendition carries its digest, size,
+  `image/webp` media type and state/credit/source-digest annotations; no
+  userinfo, credential or signed query; origin plus locator hash only), compact
+  `inclusions` provenance anchors
   and the publication-time `retention` promise (`smart_clean` default; the
   `permanent` variant requires pinned descriptors and fails closed without a
   pinned-byte store). Publish fails closed on missing or changed shipped bytes,
@@ -186,9 +200,11 @@ no network.
   edition as a single zip on demand and stores nothing new: canonical
   `manifest.json` (the artifact_manifest v1 with every locator and digest),
   exact manifest-bound `plans/frame-*.json` and `wire/frame-*/<page_n>.gz`,
-  pinned `assets/` (font CSS, base WOFF2, licence texts) and a script-free
-  `index.html` reading copy with inline fonts and the full manifest. Pictures
-  stay reference-only and the copy never loads a remote source. Owned corrupt
+  pinned `assets/` (font CSS, base WOFF2, licence texts), stored edition
+  pictures under `assets/pictures/<digest>.webp` when the manifest states them,
+  and a script-free `index.html` reading copy with inline fonts and the full
+  manifest. A reference-only picture keeps its stated note and the copy never
+  loads a remote source. Owned corrupt
   editions answer the same typed 503 as reopen and foreign editions 404;
   `uv run python scripts/verify_edition_bundle.py <bundle.zip> [--json]` is a
   stdlib-only offline verifier that recomputes every digest, checks wire slices
@@ -307,10 +323,10 @@ no network.
 
 | Retention class | Baseline objects | Smart Clean | Permanent |
 |---|---|---|---|
-| Keepsake root | `editions` (+ `artifact_manifest`, `edition_page_plans`, `edition_plan_wire`), `publication_requests` receipts, `edition_items` printed inclusions, `edition_cuts` records, `qualifications`/`qualification_matches` evidence, `item_highlights` clippings, `notes`/`note_marks`/`note_aside_marks`, `note_sources` | never prune; pinned versions stay | same |
+| Keepsake root | `editions` (+ `artifact_manifest`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`), `publication_requests` receipts, `edition_items` printed inclusions, `edition_cuts` records, `qualifications`/`qualification_matches` evidence, `item_highlights` clippings, `notes`/`note_marks`/`note_aside_marks`, `note_sources` | never prune; pinned versions stay | same |
 | Pinned provenance | `items`, `sources`, `source_runs` reachable from a kept version or manifest inclusion | keep while referenced | same |
 | Working material | unpinned `item_versions` and unprinted pool rows, including one-version feeds | eligible only when unreferenced, unpinned, outside the compose floor and past grace (proposed 14 days, owner-gated); **the latest revision has no privilege**; pruning the last version removes the whole empty item | no aggressive pruning of reader-owned rows; compress/dedupe bytes only |
-| Pinned/derived bytes (manifest v1; B3 future) | manifest v1 pins shipped font, CSS and licence descriptors and stores reference-only picture locators; B3 adds picture/cutout renditions and a pinned-byte CAS | reference-only locators stay; unpinned and zero-ref cache bytes go after grace | manifest v1 fails closed (`permanent_pin_unavailable`) when pictures need pinned bytes; B3 pins only drawn renditions with exact-byte dedupe and zero-ref GC after grace |
+| Pinned/derived bytes (manifest v1; B3 future) | manifest v1 pins shipped font, CSS and licence descriptors, stores reference-only locators for missing pictures and optional stored-rendition descriptors (bytes in `edition_pictures`); B3 adds cut-out renditions and a pinned-byte CAS | stored edition renditions and reference-only locators stay; unpinned and zero-ref cache bytes go after grace | manifest v1 fails closed (`permanent_pin_unavailable`) when pictures need pinned bytes; B3 pins only drawn renditions with exact-byte dedupe and zero-ref GC after grace |
 | Operational ephemera | `sessions`, `auth_throttle`, expired `connection_states`, `job_requests` past 24 h, finished jobs/scratch, `worker_heartbeat`, temporary exports | expire per feature window | same (security/operational TTL, not reader content) |
 | Reading state | `item_reads`, `read_clearings` | not a pin; dies with edition/paper/erase | same |
 
@@ -348,8 +364,9 @@ no network.
   (without password hash), preferences, papers (with schedules), links and section
   choices (room/hidden/position), non-secret source config, recipes,
   notes/marks/sources, highlights, read state/clearings, publication metadata and
-  qualification evidence, plus a separate artifacts list with each edition's
-  manifest, page plans and stored wire bytes. It omits password/token hashes,
+  qualification evidence, stored edition picture renditions (metadata and verified
+  bytes), plus a separate artifacts list with each edition's manifest, page plans
+  and stored wire bytes. It omits password/token hashes,
   encrypted secrets/tokens, sessions and every cross-account row.
 - **Production role split / SECURITY DEFINER erase/retention is later work**; the
   baseline relies on explicit order, composite FKs and append guards.
@@ -358,7 +375,8 @@ no network.
 
 - Durable content-addressed asset/font pinning (B3), backup/RPO/RTO commitments
   (B5) and renderer retirement policy (B6) remain pending owner design; manifest
-  v1 pins shipped asset descriptors and reference-only picture locators, while
-  pinned picture bytes and CAS remain B3.
+  v1 pins shipped asset descriptors, reference-only picture locators and optional
+  stored edition picture descriptors (bytes in `edition_pictures`), while pinned
+  cut-out/CAS bytes remain B3.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.
