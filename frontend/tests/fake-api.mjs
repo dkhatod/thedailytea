@@ -1390,13 +1390,13 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, shown);
 	}
 	if (url.pathname === '/v1/papers/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
-	const paper = url.pathname.match(/^\/v1\/profiles\/([^/]+)$/);
+	const paper = url.pathname.match(/^\/v1\/papers\/([^/]+)$/);
 	if (paper && req.method === 'GET') {
 		const id = paper[1];
 		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
 		return send(res, 200, { id, name: 'Popup test paper' });
 	}
-	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
+	const settingsSearch = url.pathname.match(/^\/v1\/papers\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
 		const [, id, kind] = settingsSearch;
 		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
@@ -1424,9 +1424,9 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, { items: choices.slice(offset, offset + 25), next_cursor: choices.length > offset + 25 ? String(offset + 25) : null });
 		}
 	}
-	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	const paperSourceList = url.pathname.match(/^\/v1\/papers\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
-	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	const anySources = url.pathname.match(/^\/v1\/papers\/([^/]+)\/sources$/);
 	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		[
 			...Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })),
@@ -1694,9 +1694,9 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, current);
 		}
 	}
-	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
+	const list = url.pathname.match(/^\/v1\/papers\/([^/]+)\/editions$/);
 	// The reader's open path resolves its edition by number (read-path-1).
-	const byNumber = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/by-number\/(\d+)$/);
+	const byNumber = url.pathname.match(/^\/v1\/papers\/([^/]+)\/editions\/by-number\/(\d+)$/);
 	if (byNumber && req.method === 'GET') {
 		const rows = Object.values(DETAILS)
 			.filter((detail) => detail?.paper_id === byNumber[1])
@@ -1760,7 +1760,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	// TASK-U0004: a session cookie `status-<code>` picks the paper's status, so
 	// each case seeds its own without shared state. Anything else is on track.
-	const paperStatus = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/status$/);
+	const paperStatus = url.pathname.match(/^\/v1\/papers\/([^/]+)\/status$/);
 	if (paperStatus && req.method === 'GET') {
 		const scenario = /^status-(.+)$/.exec(sessionOf(req) ?? '')?.[1] ?? null;
 		const reasons = {
@@ -1775,7 +1775,7 @@ const server = http.createServer(async (req, res) => {
 			: [];
 		return send(res, 200, { status, notes });
 	}
-	const v5DesksRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
+	const v5DesksRoute = url.pathname.match(/^\/v1\/papers\/([^/]+)\/desks$/);
 	if (v5DesksRoute) {
 		const paper = v5Papers[v5DesksRoute[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
@@ -1801,14 +1801,14 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 200, { rooms: V5_ROOMS, desks: paper.desks.map((row) => ({ ...row, recent_sources: row.recent_sources ?? [] })) });
 	}
-	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
+	const v5Library = url.pathname.match(/^\/v1\/papers\/([^/]+)\/library\/sources$/);
 	if (v5Library) {
 		const paper = v5Papers[v5Library[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'GET') return send(res, 200, v5LibraryPage(paper, url));
 		return send(res, 405, { code: 'method_not_allowed' });
 	}
-	const v5Source = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources\/([^/]+)$/);
+	const v5Source = url.pathname.match(/^\/v1\/papers\/([^/]+)\/sources\/([^/]+)$/);
 	if (v5Source) {
 		const paper = v5Papers[v5Source[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
@@ -1839,7 +1839,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 405, { code: 'method_not_allowed' });
 	}
-	const v5Memory = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/memory$/);
+	const v5Memory = url.pathname.match(/^\/v1\/papers\/([^/]+)\/memory$/);
 	if (v5Memory) {
 		const paper = v5Papers[v5Memory[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
@@ -1851,7 +1851,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 405, { code: 'method_not_allowed' });
 	}
-	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
+	const schedule = url.pathname.match(/^\/v1\/papers\/([^/]+)\/schedule$/);
 	if (schedule && schedules[schedule[1]]) {
 		const id = schedule[1];
 		if (req.method === 'GET') return send(res, 200, schedules[id]);
