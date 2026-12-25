@@ -33,7 +33,7 @@ def capture_plugin(*, consume: bool) -> tuple[LoadedPlugin, dict[str, object]]:
         seen["follows"] = ctx.follows
         return []
 
-    module.fetch = fetch  # type: ignore[attr-defined]
+    module.__dict__["fetch"] = fetch
     manifest = PluginManifest(
         id="followsdemo",
         name="Follows Demo",
@@ -86,7 +86,7 @@ async def test_opt_in_plugin_receives_owner_follows_read_only(session: AsyncSess
     assert follows == (FollowedArtist(mbid=MBID, name="Radiohead", disambiguation="UK rock band"),)
     assert isinstance(follows, tuple)
     with pytest.raises(FrozenInstanceError):
-        follows[0].name = "changed"  # type: ignore[index]
+        follows[0].__setattr__("name", "changed")
 
 
 async def test_plugin_without_opt_in_receives_no_follows_and_identity_is_unchanged(

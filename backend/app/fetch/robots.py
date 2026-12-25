@@ -17,6 +17,8 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from app.fetch.pacing import OriginPacer
+
 ROBOTS_AGENT = "thedailytea"
 ROBOTS_TTL_S = 3600.0
 ROBOTS_TIMEOUT_S = 5.0
@@ -174,11 +176,11 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
         *,
         cache: RobotsCache | None = None,
         sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._inner = inner
         self._cache = cache or RobotsCache()
-        self._sleep = sleep
-        self._next_at: dict[str, float] = {}
+        self._pacer = OriginPacer(sleep=sleep, monotonic=monotonic)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -199,11 +201,7 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
             )
         delay = rules.crawl_delay_s or 0.0
         if delay > 0:
-            now = time.monotonic()
-            wait = self._next_at.get(origin, now) - now
-            if wait > 0:
-                await self._sleep(wait)
-            self._next_at[origin] = time.monotonic() + delay
+            await self._pacer.wait(origin, delay)
         return await self._inner.handle_async_request(request)
 
     async def _fetch_robots(self, origin: str, request: httpx.Request) -> httpx.Response:

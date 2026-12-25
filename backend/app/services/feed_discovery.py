@@ -22,11 +22,12 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
 from app.fetch import STEALTH, build_client
 from app.fetch.render import RenderService
 from app.plugins.feedparse import parse_feed
 from app.plugins.sdk import TypedFailure
+from app.services.discovery_url import InvalidDiscoveryUrlError as InvalidDiscoveryUrlError
+from app.services.discovery_url import normalize_discovery_url
 from app.services.fetch_policy import resolve_effective_policy
 
 MAX_PROBES = 10
@@ -53,11 +54,6 @@ FEED_TYPES = {
     "application/xml",
     "text/xml",
 }
-
-
-class InvalidDiscoveryUrlError(AppError):
-    code = "invalid_discovery_url"
-    http_status = 422
 
 
 @dataclass
@@ -105,20 +101,6 @@ class _Links(HTMLParser):
             href = values.get("href", "")
             if href:
                 self.anchors.append(href)
-
-
-def _normalize_url(raw: str) -> str:
-    value = raw.strip()
-    if not value:
-        raise InvalidDiscoveryUrlError("url is required")
-    if "://" not in value:
-        value = "https://" + value
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise InvalidDiscoveryUrlError("url must be http(s)")
-    if parts.username or parts.password:
-        raise InvalidDiscoveryUrlError("credentials in URLs are not accepted")
-    return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", parts.query, ""))
 
 
 def _origin(url: str) -> str:
@@ -225,7 +207,7 @@ async def _body_for(
 ) -> tuple[str, bytes, int] | None:
     try:
         response = await http.get(url, follow_redirects=True)
-    except httpx.HTTPError:
+    except (httpx.HTTPError, httpx.InvalidURL):
         response = None
     if response is not None and response.status_code < 400:
         return str(response.url), response.content, response.status_code
@@ -250,7 +232,7 @@ async def discover_feeds(
     render: Any | None = None,
 ) -> dict[str, Any]:
     """Discover and preview feed candidates without writing anything."""
-    target = _normalize_url(url)
+    target = normalize_discovery_url(url)
     if mode not in ("safe", STEALTH):
         from app.fetch.policy import SAFE
 
@@ -322,7 +304,7 @@ async def discover_feeds(
             if robots.status_code == 200:
                 for loc in _robots_sitemaps(robots.text):
                     queue.append((loc, "robots_sitemap", 0.6))
-        except httpx.HTTPError:
+        except (httpx.HTTPError, httpx.InvalidURL):
             pass
     else:
         for path in COMMON_FEED_PATHS:

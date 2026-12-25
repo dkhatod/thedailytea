@@ -31,6 +31,7 @@
   "backend/app/services/ingest_context.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
   "backend/app/services/job_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/job_replay.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/app/services/plugin_auth.py": "PR #265 blocker fixes: robots-exempt provider API/OAuth transport for token refresh and new provider/discovery/recipe policy test modules",
   "backend/app/services/reader_plan.py": "base sync a347dda95: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/recipe_desk.py": "Host-owned fetch policy, capability gating and non-mutating discovery seam for safe-default/opt-out stealth",
   "backend/app/services/recipe_preview.py": "Host-owned fetch policy, capability gating and non-mutating discovery seam for safe-default/opt-out stealth",

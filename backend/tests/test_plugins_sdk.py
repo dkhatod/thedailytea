@@ -119,7 +119,7 @@ def test_followed_artist_is_frozen_and_has_no_provider_payload() -> None:
     row = FollowedArtist(mbid="a74b1b7f-71a5-4011-9441-d0b5e4122711", name="Radiohead")
     assert row.disambiguation == ""
     with pytest.raises(FrozenInstanceError):
-        row.name = "changed"  # type: ignore[misc]
+        typing.cast(typing.Any, row).name = "changed"
 
 
 def test_context_now_is_an_injectable_clock() -> None:

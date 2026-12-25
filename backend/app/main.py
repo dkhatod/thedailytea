@@ -49,7 +49,7 @@ from app.api.v1.sources import router as sources_router
 from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
-from app.fetch import build_client
+from app.fetch.client import PROVIDER_API, build_client
 from app.health_support import script_heads
 from app.http_compression import install_http_compression
 from app.http_telemetry import enable_if_configured
@@ -126,8 +126,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.clock = clock or SYSTEM_CLOCK
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
-    app.state.musicbrainz_http_factory = lambda: build_client(timeout_s=15.0)
+    app.state.provider_http_factory = lambda: build_client(timeout_s=15.0, scope=PROVIDER_API)
+    app.state.musicbrainz_http_factory = lambda: build_client(timeout_s=15.0, scope=PROVIDER_API)
     app.state.musicbrainz_pacer = MusicBrainzPacer()
     # The off-path session touch (TASK-DK0064): one shared scheduler, and a
     # set keeping the fire-and-forget tasks alive until they finish.

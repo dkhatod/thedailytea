@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.fetch import build_client
+from app.fetch import FetchMode, build_client
 from tests.fixtures_app import app_with_client
 from tests.support import make_user
 
@@ -135,9 +135,9 @@ async def test_discovery_returns_candidates_without_creating_a_source(
     async def resolver(host: str, port: int) -> list[str]:
         return [PUBLIC]
 
-    def fake_build(*, mode: str = "safe", **kwargs: object) -> httpx.AsyncClient:
+    def fake_build(*, mode: FetchMode = "safe", **kwargs: object) -> httpx.AsyncClient:
         return build_client(
-            mode=mode,  # type: ignore[arg-type]
+            mode=mode,
             inner=httpx.MockTransport(handler),
             resolver=resolver,
         )

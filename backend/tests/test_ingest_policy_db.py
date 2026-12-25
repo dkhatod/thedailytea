@@ -41,7 +41,7 @@ def _plugin(*, capabilities: tuple[str, ...] = ("render",)) -> LoadedPlugin:
             return [ITEM]
         return page
 
-    module.fetch = fetch  # type: ignore[attr-defined]
+    module.__dict__["fetch"] = fetch
     return LoadedPlugin(
         manifest=PluginManifest(
             id="policydemo",

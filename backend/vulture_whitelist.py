@@ -452,8 +452,6 @@ write_token = None
 _ = write_token
 
 
-# Fetch policy, discovery and optional stealth backend: FastAPI route handlers, pydantic response
-# fields and HTMLParser callbacks are invoked by their frameworks, and Scrapling is imported lazily.
 post_discover = None
 _ = post_discover  # why: FastAPI route handler · vulture
 get_my_fetch_policy = None

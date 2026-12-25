@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import NeedsReconnectError, ProviderApp, ProviderUnavailableError
 from app.core.source_secrets import SecretsUnreadableError
+from app.fetch.client import provider_api_http
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import REFUSED_401_DETAIL, TypedFailure
 from app.repositories.errors import NotFoundError
@@ -55,25 +56,26 @@ async def with_access_token(
     app = (provider_apps or {}).get(provider)
     if app is None or secrets_key is None:
         return TypedFailure("auth_required", f"{provider} is not set up on this instance")
-    try:
-        token = await access_token(
-            session,
-            user_id=user_id,
-            connection_id=connection_id,
-            app=app,
-            secrets_key=secrets_key,
-            http=http,
-            now=now,
-            force_refresh=force_refresh,
-        )
-    except NeedsReconnectError:
-        return TypedFailure("auth_required", f"reconnect {provider}")
-    except NotFoundError:
-        return TypedFailure("auth_required", "no connected account")
-    except ProviderUnavailableError:
-        return TypedFailure("unreachable", f"{provider} account service unavailable")
-    except SecretsUnreadableError:
-        return TypedFailure("auth_required", "connection tokens unreadable")
+    async with provider_api_http(http) as api_http:
+        try:
+            token = await access_token(
+                session,
+                user_id=user_id,
+                connection_id=connection_id,
+                app=app,
+                secrets_key=secrets_key,
+                http=api_http,
+                now=now,
+                force_refresh=force_refresh,
+            )
+        except NeedsReconnectError:
+            return TypedFailure("auth_required", f"reconnect {provider}")
+        except NotFoundError:
+            return TypedFailure("auth_required", "no connected account")
+        except ProviderUnavailableError:
+            return TypedFailure("unreachable", f"{provider} account service unavailable")
+        except SecretsUnreadableError:
+            return TypedFailure("auth_required", "connection tokens unreadable")
     return {**config, "access_token": token}
 
 
