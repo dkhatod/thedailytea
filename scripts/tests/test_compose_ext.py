@@ -33,6 +33,7 @@ from app.services.curated_compose import compose_plans, stored_plans  # noqa: E4
 
 ESSAYS = PACKS / "essays"
 LONGFORM = PACKS / "longform"
+EVENING = PACKS / "evening_paper"
 
 
 @cache
@@ -41,6 +42,7 @@ def longform_preview() -> dict[str, Any]:
 
 
 EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
+STYLE_EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_style"
 DOCS = REPO / "docs" / "composition-packs.md"
 
 
@@ -85,6 +87,14 @@ def test_list_names_pack_example_docs_owner_version_and_schema() -> None:
     example = next(line for line in lines if line.startswith("example recipe_desk "))
     assert f"schema={SCHEMA_VERSION}" in example
     assert str(EXAMPLE / "README.md") in example
+    style_example = next(line for line in lines if line.startswith("example recipe_style "))
+    assert "kind=style" in style_example
+    assert f"schema={SCHEMA_VERSION}" in style_example
+    assert str(STYLE_EXAMPLE / "README.md") in style_example
+    evening = next(line for line in lines if line.startswith("evening_paper "))
+    assert "kind=style" in evening
+    assert "provides=style:evening_paper" in evening
+    assert str(EVENING / "README.md") in evening
     assert any(line == f"docs {DOCS}" for line in lines)
 
 
@@ -114,7 +124,7 @@ def test_new_scaffolds_a_valid_pack_and_refuses_invalid_or_existing(tmp_path: Pa
         compose_ext_core.scaffold("desk", "Bad-Id", directory=tmp_path)
     assert bad_id.value.code == "bad_id"
     with pytest.raises(compose_ext_core.ExtError) as bad_kind:
-        compose_ext_core.scaffold("style", "some_style", directory=tmp_path)
+        compose_ext_core.scaffold("form", "some_form", directory=tmp_path)
     assert bad_kind.value.code == "bad_kind"
     first = compose_ext_core.render_recipe("plain_desk", name="Plain Desk")
     second = compose_ext_core.render_recipe("plain_desk", name="Plain Desk")
@@ -313,6 +323,7 @@ def test_asset_path_and_missing_asset_findings_still_refuse(tmp_path: Path) -> N
 
 def test_recipe_example_and_docs_drift_fail_if_one_side_changes(tmp_path: Path) -> None:
     assert compose_ext_core.check_example() == []
+    assert compose_ext_core.check_example(kind="style") == []
     assert compose_ext_core.check_docs() == []
     committed = {
         path.relative_to(EXAMPLE).as_posix(): path.read_text(encoding="utf-8")
@@ -330,6 +341,12 @@ def test_recipe_example_and_docs_drift_fail_if_one_side_changes(tmp_path: Path) 
     findings = compose_ext_core.check_example(example_dir=example, root=REPO)
     assert [one.code for one in findings] == ["example_drift"]
     assert "new desk recipe_desk" in findings[0].fix
+    style_example = tmp_path / "style_example"
+    shutil.copytree(STYLE_EXAMPLE, style_example)
+    (style_example / "README.md").write_text("# changed by hand\n", encoding="utf-8")
+    findings = compose_ext_core.check_example(kind="style", example_dir=style_example, root=REPO)
+    assert [one.code for one in findings] == ["example_drift"]
+    assert "new style recipe_style" in findings[0].fix
     docs = tmp_path / "composition-packs.md"
     docs.write_text(
         DOCS.read_text(encoding="utf-8").replace("make compose-ext", "make other"), encoding="utf-8"
@@ -355,7 +372,9 @@ def test_new_cli_creates_pack_and_refuses_wrong_kind(
     assert compose_ext.main(["new", "desk", "cli_desk", "--dir", str(tmp_path)]) == 0
     assert (tmp_path / "cli_desk" / "pack.json").is_file()
     assert "created" in capsys.readouterr().out
-    assert compose_ext.main(["new", "style", "cli_look", "--dir", str(tmp_path)]) == 1
+    assert compose_ext.main(["new", "style", "cli_style", "--dir", str(tmp_path)]) == 0
+    assert (tmp_path / "cli_style" / "tokens.json").is_file()
+    assert compose_ext.main(["new", "form", "cli_form", "--dir", str(tmp_path)]) == 1
     assert "bad_kind" in capsys.readouterr().err
 
 

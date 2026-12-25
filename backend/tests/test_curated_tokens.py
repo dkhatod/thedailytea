@@ -503,3 +503,77 @@ def test_every_reference_in_a_fragment_resolves() -> None:
             if found is None or found.group("path").split(".")[0] not in NAMESPACES:
                 continue
             sheet.value(found.group("path"))  # raises TokenError with the path
+
+
+def test_token_overrides_replace_only_existing_colour_type_space_leaves() -> None:
+    base = TokenSheet.load(SHEET)
+    sheet = TokenSheet.load(
+        SHEET,
+        overrides={
+            "colour": {"paper": "#efe6d2", "look": {"paper": {"accent": "#8a3a1d"}}},
+            "type": {"body": {"a4": {"size_px": 19}}},
+            "space": {"scale_px": [6, 14, 26, 52], "read_floor_px": 12},
+        },
+    )
+    assert sheet.colour.paper == "#efe6d2"
+    assert sheet.colour.ink == base.colour.ink
+    assert sheet.colour.look["paper"]["accent"] == "#8a3a1d"
+    assert sheet.colour.look["paper"]["paper"] == base.colour.look["paper"]["paper"]
+    body = sheet.type["body"]
+    assert body.a4.size_px == 19
+    assert body.a4.line_px == base.type["body"].a4.line_px
+    assert body.phone == base.type["body"].phone
+    assert sheet.space.scale_px == [6, 14, 26, 52]
+    assert sheet.space.measure_ceil_chars == base.space.measure_ceil_chars
+
+
+def test_token_overrides_refuse_unknown_refused_shape_and_invalid_values() -> None:
+    cases = [
+        (
+            {"colour": {"teal": "#000000"}},
+            "token_override_unknown",
+            "no token",
+        ),
+        (
+            {"grid": {"a4": {"gutter_px": 24}}},
+            "token_override_refused",
+            "outside colour, type and space",
+        ),
+        (
+            {"colour": {"ink": "red"}},
+            "token_override_shape",
+            "#rrggbb",
+        ),
+        (
+            {"space": {"scale_px": [6, 12]}},
+            "token_override_shape",
+            "entries",
+        ),
+        (
+            {"type": {"body": {"a4": {"size_px": {"value": 19}}}}},
+            "token_override_shape",
+            "not an object",
+        ),
+        (
+            {},
+            "token_override_refused",
+            "no leaf",
+        ),
+    ]
+    for overrides, code, message in cases:
+        with pytest.raises(TokenError) as raised:
+            TokenSheet.load(SHEET, overrides=overrides, where="pack/tokens.json")
+        assert raised.value.code == code
+        assert message in str(raised.value)
+        assert raised.value.fix
+    with pytest.raises(TokenError) as raised:
+        TokenSheet.load(SHEET, overrides={"colour": {"ink": "red"}})
+    assert "tokens.json" in str(raised.value)
+
+
+def test_token_overrides_refuse_a_sheet_model_invalid_value() -> None:
+    with pytest.raises(TokenError) as raised:
+        TokenSheet.load(SHEET, overrides={"space": {"read_floor_px": 0}}, where="pack/tokens.json")
+    assert raised.value.code == "token_override_invalid"
+    assert "read_floor_px" in str(raised.value)
+    assert raised.value.fix
