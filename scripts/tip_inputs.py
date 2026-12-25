@@ -226,9 +226,7 @@ def inputs_for(
         current = queue.pop()
         literals = _literals_of(current, root)
         inputs |= (
-            literals
-            if keep_docs
-            else {one for one in literals if not tip_digest.is_document(one)}
+            literals if keep_docs else {one for one in literals if not tip_digest.is_document(one)}
         )
         if depth[current] >= CLOSURE_DEPTH:
             continue
