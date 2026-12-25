@@ -712,10 +712,10 @@ jobs:
   # fuzzes the ASGI app behind a cookie-injecting wrapper. The seed rotates
   # daily; accepted failure classes live in the baseline, keyed by
   # operation+check+status so they hold at any seed: ST202 on POST
-  # /v1/profiles (the free-form layout is validated server-side, so
+  # /v1/papers (the free-form layout is validated server-side, so
   # schema-valid layouts are rightly rejected), ST103 404 on the editions
-  # list (fuzzed profile ids that do not exist, until seeded ids exist),
-  # and ST103 400 on POST /v1/profiles (malformed-JSON bodies the coverage
+  # list (fuzzed paper ids that do not exist, until seeded ids exist),
+  # and ST103 400 on POST /v1/papers (malformed-JSON bodies the coverage
   # phase mutates into existence). Excluded checks, each for a stated
   # reason: content_type_conformance (errors are problem+json by design,
   # the spec declares application/json — one global mismatch, not per-op
@@ -723,7 +723,7 @@ jobs:
   # deliberate and undeclared), ignored_auth and
   # object_level_authorization (the injected cookie makes auth-replay
   # checks meaningless; foreign-resource 404s are the backend tests' job).
-  # NUL generation stays on: profile validation rejects NUL strings with
+  # NUL generation stays on: paper validation rejects NUL strings with
   # a 422 (the paper name in `services/papers.py`, layout strings in
   # `services/layouts.py`), so the seed-777 psycopg 500 cannot recur —
   # Postgres text/jsonb cannot store NUL at all.
@@ -799,10 +799,10 @@ jobs:
           seed=$(( $(date +%s) % 100000 ))
           uv run schemathesis run ./openapi.json \
             --app harness.tests.schemathesis_app:app_wrapper \
-            --include-operation-id post_paper_v1_profiles_post \
-            --include-operation-id list_user_papers_v1_profiles_get \
+            --include-operation-id post_paper_v1_papers_post \
+            --include-operation-id list_user_papers_v1_papers_get \
             --include-operation-id get_providers_v1_connections_providers_get \
-            --include-operation-id list_editions_v1_profiles__profile_id__editions_get \
+            --include-operation-id list_editions_v1_papers__paper_id__editions_get \
             --exclude-checks content_type_conformance,response_headers_conformance,ignored_auth,object_level_authorization \
             -n 20 -w 1 --seed "$seed" \
             --baseline harness/tests/schemathesis-baseline.json

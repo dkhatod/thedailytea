@@ -15,6 +15,7 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _path)
 
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import derived_conflict  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
 import merge_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -66,7 +67,15 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     names = [row.name for row in rows]
     assert names.index("openapi codegen") < names.index("wall stamps")
     classes = {row.path: row.ownership_class for row in derive_manifest.OWNERSHIP}
-    assert set(classes.values()) == {"tree", "line", "codegen", "commit", "section", "hand"}
+    assert set(classes.values()) == {
+        "tree",
+        "line",
+        "codegen",
+        "commit",
+        "section",
+        "hand",
+        "union",
+    }
     assert classes[derive_manifest.STYLE_ROWS] == "tree"
     assert classes[derive_manifest.CURATED_FONTS] == "tree"
     assert classes[derive_manifest.SCHEMA_DOC] == "section"
@@ -96,11 +105,11 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     assert not derive_manifest.changed_lines_are_pinned(
         "scripts/tests/test_script_cli_imports.py", ["def test_hand(): pass"]
     )
-    assert derive_manifest.conflict_text_is_pinned(
+    assert derived_conflict.conflict_text_is_pinned(
         "scripts/tests/test_script_cli_imports.py",
         "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\n>>>>>>> theirs\n",
     )
-    assert not derive_manifest.conflict_text_is_pinned(
+    assert not derived_conflict.conflict_text_is_pinned(
         "scripts/tests/test_script_cli_imports.py",
         "<<<<<<< ours\nEXPECTED = 198\n=======\nEXPECTED = 199\ndef test_hand(): pass\n"
         ">>>>>>> theirs\n",
@@ -144,7 +153,7 @@ def test_line_conflict_pinned_git_recognizes_two_pinned_hunks(tmp_path: Path) ->
     _git(repo, "commit", "-qm", "theirs")
     theirs = _git(repo, "rev-parse", "HEAD")
 
-    assert derive_manifest.line_conflict_pinned_git(repo, ours, theirs, rel) is True
+    assert derived_conflict.line_conflict_pinned_git(repo, ours, theirs, rel) is True
 
 
 def test_schema_section_keeps_hand_prose_and_owns_generated_block() -> None:
@@ -185,8 +194,6 @@ def test_documented_generated_paths_are_owned() -> None:
 
 
 def test_section_conflict_stops_and_unlisted_generated_path_stops(tmp_path: Path) -> None:
-    import derived_conflict  # pyrefly: ignore[missing-import]
-
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "schema.md").write_text(
         f"{derive_manifest.SCHEMA_BEGIN}\nold\n{derive_manifest.SCHEMA_END}\n",
@@ -220,6 +227,7 @@ def test_manifest_cli_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
         "commit",
         "section",
         "hand",
+        "union",
     ]
     assert data["ownership"]["section_paths"] == [derive_manifest.SCHEMA_DOC]
     assert "scripts/view.py" in data["ownership"]["hand_paths"]

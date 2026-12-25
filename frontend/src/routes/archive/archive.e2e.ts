@@ -14,7 +14,7 @@ for (const browserName of ["chromium", "webkit"] as const) {
 			const url = new URL(req.url ?? "/", "http://localhost");
 			res.end(
 				JSON.stringify(
-					url.pathname === "/v1/profiles/default"
+					url.pathname === "/v1/papers/default"
 						? { id: profile, name: "Archive fixture paper" }
 						: {
 								items: (url.searchParams.has("cursor")

@@ -4,7 +4,7 @@
  * - The source manager: add a source (a starter name, a Substack handle or a feed
  *   link), see each source's status, fetch one now, remove one. Those actions
  *   are shared with setup (`lib/server/sourceActions.ts`).
- * - "Generate my paper": `POST /v1/profiles/{id}/editions` (TASK-DK0003)
+ * - "Generate my paper": `POST /v1/papers/{id}/editions` (TASK-DK0003)
  *   queues a compose and answers with a job id. The page then reloads itself
  *   (meta refresh, so it works without JavaScript) until `GET /v1/jobs/{id}`
  *   is finished, and shows the newest edition from the edition list.
@@ -78,7 +78,7 @@ function tagsFrom(form: FormData): string[] | null {
 /** The user's default paper, or a redirect to /login when the session is gone. */
 async function defaultPaper(event: ApiEvent): Promise<Paper> {
   const slug = (event as ApiEvent & { params?: { slug?: string } }).params?.slug;
-  const path = slug ? `/v1/profiles/${encodeURIComponent(slug)}` : "/v1/profiles/default";
+  const path = slug ? `/v1/papers/${encodeURIComponent(slug)}` : "/v1/papers/default";
   const paper = await apiFetch<Paper>(event, path);
   if (!paper.ok) {
     if (paper.status === 401) redirect(303, "/login");
@@ -128,7 +128,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
     editions,
     pageLimitFailures,
   ] = await Promise.all([
-    apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
+    apiFetch<Source[]>(event, `/v1/papers/${paper.id}/sources`),
     apiFetch<StarterSource[]>(event, "/v1/onboarding/catalog"),
     apiFetch<PluginOut[]>(event, "/v1/plugins"),
     apiFetch<ProviderStatus[]>(event, "/v1/connections/providers"),
@@ -136,10 +136,10 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
     jobId && /^[\w-]{1,64}$/.test(jobId)
       ? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
       : Promise.resolve(null),
-    apiFetch<unknown>(event, `/v1/profiles/${paper.id}/editions`),
+    apiFetch<unknown>(event, `/v1/papers/${paper.id}/editions`),
     apiFetch<{ items: unknown[] }>(
       event,
-      `/v1/jobs/failures?profile_id=${encodeURIComponent(paper.id)}&unresolved=true&error_code=edition_page_limit&limit=1`,
+      `/v1/jobs/failures?paper_id=${encodeURIComponent(paper.id)}&unresolved=true&error_code=edition_page_limit&limit=1`,
     ),
   ]);
 
@@ -345,7 +345,7 @@ export const actions: Actions = {
     const paper = await defaultPaper(event);
     const result = await apiFetch<GenerateResponse>(
       event,
-      `/v1/profiles/${paper.id}/editions`,
+      `/v1/papers/${paper.id}/editions`,
       { method: "POST" },
     );
     if (!result.ok) {

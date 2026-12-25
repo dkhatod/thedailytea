@@ -20,28 +20,28 @@ DEAD_URL = "postgresql+psycopg://dailytea:dailytea@127.0.0.1:1/not_used"
 
 RETIRED_PATHS = (
     "/v1/sources/tags",
-    "/v1/profiles/{profile_id}/settings/sources",
-    "/v1/profiles/{profile_id}/settings/tags",
-    "/v1/profiles/{profile_id}/settings/sources/lookup",
-    "/v1/profiles/{profile_id}/settings/coverage",
+    "/v1/papers/{paper_id}/settings/sources",
+    "/v1/papers/{paper_id}/settings/tags",
+    "/v1/papers/{paper_id}/settings/sources/lookup",
+    "/v1/papers/{paper_id}/settings/coverage",
     "/v1/reads",
 )
 
 LIVE_PATHS = (
     "/v1/sources/{source_id}/tags",
     "/v1/sources/{source_id}/settings",
-    "/v1/profiles/{profile_id}/library/sources",
-    "/v1/profiles/{profile_id}/memory",
+    "/v1/papers/{paper_id}/library/sources",
+    "/v1/papers/{paper_id}/memory",
     "/v1/editions/{edition_id}/reads",
     "/v1/editions/{edition_id}/reads/{item_id}",
 )
 
 REQUESTS = (
     ("PUT", "/v1/sources/tags"),
-    ("GET", "/v1/profiles/{profile}/settings/sources"),
-    ("GET", "/v1/profiles/{profile}/settings/tags"),
-    ("POST", "/v1/profiles/{profile}/settings/sources/lookup"),
-    ("POST", "/v1/profiles/{profile}/settings/coverage"),
+    ("GET", "/v1/papers/{profile}/settings/sources"),
+    ("GET", "/v1/papers/{profile}/settings/tags"),
+    ("POST", "/v1/papers/{profile}/settings/sources/lookup"),
+    ("POST", "/v1/papers/{profile}/settings/coverage"),
     ("DELETE", "/v1/reads"),
 )
 

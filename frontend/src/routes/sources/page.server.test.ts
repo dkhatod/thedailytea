@@ -27,8 +27,8 @@ beforeEach(() => {
 describe('scheduled compose status', () => {
 	it('loads an unresolved page-limit failure for the current paper', async () => {
 		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
-			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
-			if (path === '/v1/profiles/other') return { ok: false, status: 404 };
+			if (path === '/v1/papers/default' || path === '/v1/papers/paper-1') return { ok: true, data: { id: 'paper-1' } };
+			if (path === '/v1/papers/other') return { ok: false, status: 404 };
 			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [{ id: 42 }] } };
 			return { ok: true, data: [] };
 		});
@@ -36,7 +36,7 @@ describe('scheduled compose status', () => {
 		const result = await load(event as unknown as Parameters<typeof load>[0]);
 		expect(result).toMatchObject({ pageLimitFailure: true });
 		expect(fetchMock).toHaveBeenCalledWith(expect.anything(),
-			'/v1/jobs/failures?profile_id=paper-1&unresolved=true&error_code=edition_page_limit&limit=1');
+			'/v1/jobs/failures?paper_id=paper-1&unresolved=true&error_code=edition_page_limit&limit=1');
 	});
 });
 
@@ -49,7 +49,7 @@ describe('the generate action', () => {
 			status: 303,
 			location: '/sources?build=compose-1'
 		});
-		expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/profiles/paper-1/editions', { method: 'POST' });
+		expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/papers/paper-1/editions', { method: 'POST' });
 	});
 });
 
@@ -149,13 +149,13 @@ describe('the save action', () => {
 describe('the legacy layout model is gone (ADR-0088 am.09)', () => {
 	it('reads no /layout and offers no blockLook action', async () => {
 		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
-			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
+			if (path === '/v1/papers/default' || path === '/v1/papers/paper-1') return { ok: true, data: { id: 'paper-1' } };
 			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
 			return { ok: true, data: [] };
 		});
 		const event = { ...makeEvent(new FormData()), params: { slug: 'paper-1' }, url: new URL('http://localhost/papers/paper-1/sources') };
 		await load(event as unknown as Parameters<typeof load>[0]);
-		expect(fetchMock.mock.calls.map((call) => String(call[1]))).not.toContain('/v1/profiles/paper-1/layout');
+		expect(fetchMock.mock.calls.map((call) => String(call[1]))).not.toContain('/v1/papers/paper-1/layout');
 		expect(Object.keys(actions)).not.toContain('blockLook');
 	});
 });
@@ -163,8 +163,8 @@ describe('the legacy layout model is gone (ADR-0088 am.09)', () => {
 describe('sources belong to a paper (ADR-0140)', () => {
 	beforeEach(() => {
 		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
-			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
-			if (path === '/v1/profiles/other') return { ok: false, status: 404 };
+			if (path === '/v1/papers/default' || path === '/v1/papers/paper-1') return { ok: true, data: { id: 'paper-1' } };
+			if (path === '/v1/papers/other') return { ok: false, status: 404 };
 			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
 			return { ok: true, data: [] };
 		});
@@ -185,8 +185,8 @@ describe('sources belong to a paper (ADR-0140)', () => {
 
 it('loads the requested paper rather than the default paper', async () => {
 	fetchMock.mockImplementation(async (_event: unknown, path: string) => {
-		if (path === '/v1/profiles/paper-2') return { ok: true, data: { id: 'paper-2', name: 'Second paper' } };
-		if (path === '/v1/profiles/default') return { ok: true, data: { id: 'paper-1' } };
+		if (path === '/v1/papers/paper-2') return { ok: true, data: { id: 'paper-2', name: 'Second paper' } };
+		if (path === '/v1/papers/default') return { ok: true, data: { id: 'paper-1' } };
 		if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
 		return { ok: true, data: [] };
 	});
@@ -194,7 +194,7 @@ it('loads the requested paper rather than the default paper', async () => {
 	const request = { ...makeEvent(new FormData()), params: { slug: 'paper-2' }, url: new URL('http://localhost/papers/paper-2/sources') };
 	const result = await paperLoad(request as never);
 	expect(result).toMatchObject({ paper: { id: 'paper-2' } });
-	expect(fetchMock).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper-2/sources');
+	expect(fetchMock).toHaveBeenCalledWith(expect.anything(), '/v1/papers/paper-2/sources');
 });
 
 it('generates the addressed paper and keeps its pour on that paper', async () => {
@@ -202,5 +202,5 @@ it('generates the addressed paper and keeps its pour on that paper', async () =>
 	fetchMock.mockResolvedValueOnce({ ok: true, data: { job_id: 'compose-2' } });
 	const request = { ...makeEvent(new FormData()), params: { slug: 'paper-2' } };
 	await expect(actions.generate(request as never)).rejects.toMatchObject({ status: 303, location: '/papers/paper-2/sources?build=compose-2' });
-	expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/profiles/paper-2/editions', { method: 'POST' });
+	expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/papers/paper-2/editions', { method: 'POST' });
 });
