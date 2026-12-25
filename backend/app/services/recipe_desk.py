@@ -59,7 +59,9 @@ class RecipePageGone(AppError):
         super().__init__("the open page is no longer held")
 
 
-async def inspect_page(*, url: object, mode: object, user_id: uuid.UUID) -> dict[str, Any]:
+async def inspect_page(
+    *, url: object, mode: object, user_id: uuid.UUID, allow_stealth_render: bool = False
+) -> dict[str, Any]:
     """Read a page once, keep it open, and say what it offers."""
     target = page_url(url)
     if isinstance(target, TypedFailure):
@@ -71,7 +73,7 @@ async def inspect_page(*, url: object, mode: object, user_id: uuid.UUID) -> dict
         {"url": target, "mode": fetch_mode, "items": "body", "fields": _READ_ONLY_FIELDS}
     )
     started = time.monotonic()
-    page = await fetch_page(reader)
+    page = await fetch_page(reader, allow_stealth_render=allow_stealth_render)
     document = read_document(page.html, url=page.url)
     candidates = item_candidates(document)
     token = TABS.open(user_id=user_id, url=page.url, status=page.status, html=page.html)

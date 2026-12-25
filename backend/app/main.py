@@ -27,11 +27,14 @@ from app.api.v1.account import router as account_router
 from app.api.v1.appearance_prefs import router as appearance_prefs_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.connections import router as connections_router
+from app.api.v1.discovery import router as discovery_router
 from app.api.v1.editions import router as editions_router
+from app.api.v1.fetch_policy import router as fetch_policy_router
 from app.api.v1.highlights import router as highlights_router
 from app.api.v1.instance import router as instance_router
 from app.api.v1.item_search import router as item_search_router
 from app.api.v1.item_versions import router as item_versions_router
+from app.api.v1.music_follows import router as music_follows_router
 from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
@@ -56,6 +59,7 @@ from app.openapi_contract import install_openapi_contract
 from app.platform.errors import install_error_handlers
 from app.request_ids import install_request_ids, request_id_var
 from app.services.clock import SYSTEM_CLOCK, Clock
+from app.services.musicbrainz import MusicBrainzPacer
 
 
 class _RedactionFilter(logging.Filter):
@@ -123,6 +127,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
+    app.state.musicbrainz_http_factory = lambda: build_client(timeout_s=15.0)
+    app.state.musicbrainz_pacer = MusicBrainzPacer()
     # The off-path session touch (TASK-DK0064): one shared scheduler, and a
     # set keeping the fire-and-forget tasks alive until they finish.
     app.state.session_toucher = SessionToucher()
@@ -153,6 +159,9 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.include_router(reads_router)
     app.include_router(schedules_router)
     app.include_router(paper_desks_router)
+    app.include_router(music_follows_router)
+    app.include_router(fetch_policy_router)
+    app.include_router(discovery_router)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

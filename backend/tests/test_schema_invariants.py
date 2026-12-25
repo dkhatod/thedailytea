@@ -106,7 +106,7 @@ async def _cut(
     return value
 
 
-async def test_clean_baseline_has_exactly_the_39_application_tables(session: AsyncSession) -> None:
+async def test_clean_baseline_has_exactly_the_40_application_tables(session: AsyncSession) -> None:
     rows = await session.execute(
         text(
             "SELECT table_name FROM information_schema.tables"
@@ -116,7 +116,7 @@ async def test_clean_baseline_has_exactly_the_39_application_tables(session: Asy
     )
     live = {row[0] for row in rows}
     assert live == set(Base.tables)
-    assert len(live) == 39
+    assert len(live) == 40
     for gone in (
         "profiles",
         "profile_sources",

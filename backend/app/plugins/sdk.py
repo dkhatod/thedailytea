@@ -27,7 +27,7 @@ import httpx
 
 # The SDK contract version this package implements. A manifest's `sdk` range
 # is checked against it at load time. Version history: docs/plugins.md §2.
-SDK_VERSION = "1.6.0"
+SDK_VERSION = "1.7.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
@@ -170,6 +170,14 @@ class FetchContext(Protocol):
     state: dict[str, object]  # per-source values persisted between runs (ETag, cursor)
     log: Callable[..., None]  # (level, message, ...) — structured, host-side
     now: Callable[[], datetime]  # injectable clock
+    follows: tuple[FollowedArtist, ...]
+
+
+@dataclass(frozen=True)
+class FollowedArtist:
+    mbid: str
+    name: str
+    disambiguation: str = ""
 
 
 @dataclass(frozen=True)
@@ -188,3 +196,5 @@ class PluginManifest:
     # hands the plugin `access_token` in its config for one fetch; it never sees
     # the refresh token or the app's secret.
     auth_provider: str | None = None
+    consume_follows: bool = False
+    capabilities: tuple[str, ...] = ()

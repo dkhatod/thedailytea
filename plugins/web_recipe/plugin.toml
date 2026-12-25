@@ -11,5 +11,7 @@ sdk = ">=1.5,<2.0"
 produces = ["article@1"]
 data_class = "public"
 timeout_s = 60
+capabilities = ["render"]
+
 [config]
 schema = "config.schema.json"

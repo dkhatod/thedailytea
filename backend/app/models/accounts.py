@@ -17,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.models import Base
 
@@ -35,6 +35,9 @@ users = Table(
     Column("password_hash", Text, nullable=False),
     Column("timezone", Text, nullable=False, server_default=text("'UTC'")),
     Column("role", Text, nullable=False, server_default=text("'user'")),
+    Column("fetch_policy", Text, nullable=False, server_default=text("'safe'")),
+    Column("fetch_policy_warning_version", Text),
+    Column("fetch_policy_acknowledged_at", DateTime(timezone=True)),
     Column("onboarded_at", DateTime(timezone=True)),
     Column("disabled_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
@@ -46,6 +49,13 @@ users = Table(
     ),
     CheckConstraint("role IN ('user', 'admin')", name="users_role_check"),
     CheckConstraint("timezone <> ''", name="users_timezone_check"),
+    CheckConstraint("fetch_policy IN ('safe', 'stealth')", name="users_fetch_policy_known"),
+    CheckConstraint(
+        "fetch_policy <> 'stealth' OR"
+        " (fetch_policy_warning_version = 'stealth-fetch-v1'"
+        " AND fetch_policy_acknowledged_at IS NOT NULL)",
+        name="users_fetch_policy_ack_required",
+    ),
 )
 
 sessions = Table(
@@ -120,6 +130,24 @@ weather_prefs = Table(
         "AND longitude BETWEEN -180 AND 180)",
         name="weather_prefs_location_valid",
     ),
+)
+
+music_follows = Table(
+    "music_follows",
+    Base,
+    Column("user_id", UUID(as_uuid=True), primary_key=True, nullable=False),
+    Column("schema_version", Integer, nullable=False, server_default=text("1")),
+    Column(
+        "artists",
+        JSONB,
+        nullable=False,
+        server_default=text("'[]'::jsonb"),
+    ),
+    ForeignKeyConstraint(
+        ["user_id"], ["users.id"], name="music_follows_user_id_fkey", ondelete="CASCADE"
+    ),
+    CheckConstraint("schema_version = 1", name="music_follows_schema_one"),
+    CheckConstraint("jsonb_typeof(artists) = 'array'", name="music_follows_artists_array"),
 )
 
 reader_prefs = Table(

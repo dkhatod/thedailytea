@@ -1,6 +1,6 @@
 # Database schema
 
-The concrete PostgreSQL catalog for the clean 39-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
+The concrete PostgreSQL catalog for the clean 40-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
@@ -15,7 +15,7 @@ The generated DDL in section 3 is the table catalog; there is no hand-maintained
 ### 3.1 Accounts
 
 Every reader-owned row hangs off `users`. Sessions, auth throttles and
-the four account preference rows live here.
+the five account preference rows live here.
 
 ``` sql
 CREATE TABLE users (
@@ -24,11 +24,16 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     timezone TEXT DEFAULT 'UTC' NOT NULL,
     role TEXT DEFAULT 'user' NOT NULL,
+    fetch_policy TEXT DEFAULT 'safe' NOT NULL,
+    fetch_policy_warning_version TEXT,
+    fetch_policy_acknowledged_at TIMESTAMPTZ,
     onboarded_at TIMESTAMPTZ,
     disabled_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (id),
+    CHECK (((fetch_policy <> 'stealth'::text) OR ((fetch_policy_warning_version = 'stealth-fetch-v1'::text) AND (fetch_policy_acknowledged_at IS NOT NULL)))),
+    CHECK ((fetch_policy = ANY (ARRAY['safe'::text, 'stealth'::text]))),
     CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text]))),
     CHECK ((timezone <> ''::text)),
     CHECK (((username ~ '^[a-z0-9_]{3,}$'::text) AND (username <> 'admin'::text))),
@@ -92,6 +97,19 @@ CREATE TABLE weather_prefs (
     CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
 );
 ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE music_follows (
+    user_id UUID NOT NULL,
+    schema_version INT DEFAULT 1 NOT NULL,
+    artists JSONB DEFAULT '[]' NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((jsonb_typeof(artists) = 'array'::text)),
+    CHECK ((schema_version = 1))
+);
+ALTER TABLE music_follows ADD CONSTRAINT music_follows_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
@@ -277,11 +295,15 @@ CREATE TABLE source_runs (
     items_new INT DEFAULT 0 NOT NULL,
     items_invalid INT DEFAULT 0 NOT NULL,
     duration_ms INT,
+    fetch_policy TEXT DEFAULT 'safe' NOT NULL,
+    policy_reason JSONB,
     PRIMARY KEY (id),
     CHECK (((items_seen >= 0) AND (items_new >= 0) AND (items_invalid >= 0))),
     CHECK (((duration_ms IS NULL) OR (duration_ms >= 0))),
+    CHECK ((fetch_policy = ANY (ARRAY['safe'::text, 'stealth'::text]))),
     CHECK (((status = 'running'::text) = (finished_at IS NULL))),
     UNIQUE (id, user_id),
+    CHECK (((policy_reason IS NULL) OR (jsonb_typeof(policy_reason) = 'object'::text))),
     CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'partial'::text, 'failed'::text])))
 );
 ALTER TABLE source_runs ADD CONSTRAINT source_runs_source_id_user_fkey

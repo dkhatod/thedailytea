@@ -36,6 +36,41 @@ metadata, and are checked by `backend/tests/test_subset_font_licences.py`.
 Confirm the source, license and font-name requirements for every other exact
 file against the SIL OFL before publication.
 
+## Optional fetch engine
+
+Scrapling (`D4Vinci/Scrapling`, PyPI `scrapling 0.5.4`, git tag `v0.5.4` commit
+`47eb841fe5c8873d629f9dc5b5a09dddedc0f259`) is BSD-3-Clause (Copyright (c) 2024,
+Karim shoair). Its base package parses recipe selectors; the optional `stealth`
+extra installs `scrapling[fetchers]` (curl_cffi, playwright, patchright,
+browserforge, apify-fingerprint-datapoints, protego, playwright-blocker) and is
+not installed by default. The project is not vendored or copied; the package's
+own license and notices ship with the installed distribution. The worker imports
+it lazily behind the host transport seam (`backend/app/fetch/stealth.py`); no
+`magic-scraper` or legacy anti-bot package is used. Browser binaries are an
+explicit operator step (`uv sync --extra stealth` then Playwright's Chromium
+install or `--build-arg INSTALL_STEALTH=1`) and are never downloaded by package
+install. Verify the license text against the exact resolved wheel when upgrading.
+
+## Source content
+
+Source plugins show third-party facts and link out; they do not bundle provider
+media.
+
+- **Ticketmaster Discovery (`plugins/concerts`):** Event Content belongs to its
+  organizers and/or Ticketmaster. The plugin stores minimal facts (title, start,
+  venue/place, price, event URL), credits Ticketmaster, stores no images or
+  descriptions, and links to the Ticketmaster event page. Ticketmaster's
+  [General Terms](https://developer.ticketmaster.com/support/terms-of-use/)
+  (last updated 2023-06-27) require removing Event Content within 24 hours of a
+  request and caching or storing it only for reasonable periods; append-only
+  `item_versions` needs an owner retention/removal decision. The
+  [FAQ](https://developer.ticketmaster.com/support/faq/) states 2 requests per
+  second and 5,000 per day (the API page states 5 per second).
+- **MusicBrainz and ListenBrainz (`plugins/music_releases`, manual follows import):** MusicBrainz core data (artists, release groups, release dates, artist credits) is CC0; supplementary data and search indexes are CC BY-NC-SA 3.0 and only release-group facts/search candidates are used. ListenBrainz listen data is CC0. Both require a contact User-Agent and at most one request per second; the import sends `MUSICBRAINZ_USER_AGENT` (default `TheDailyTea/1.0 (https://github.com/dkhatod/thedailytea)`) and the plugin sends the same contact. Cover art (Cover Art Archive) is not fetched or stored.
+- **Venue and festival iCalendar feeds:** the plugin credits `X-WR-CALNAME` or
+  the feed host and links to the event URL when one is stated. Each venue's or
+  feed's terms and robots policy belong to that venue.
+
 ## Screenshots and illustrative images
 
 The repository includes rendered screenshots in `docs/mockups/`.

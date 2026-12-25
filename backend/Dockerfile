@@ -31,6 +31,10 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
+# Opt-in stealth browser stack; the default image installs no browser and the
+# safe fetch mode needs none (docs/plugins.md).
+ARG INSTALL_STEALTH=0
+
 # Dependency files first, so a source change does not invalidate the layer that
 # installs packages. This is the single biggest build-time saving.
 COPY pyproject.toml uv.lock ./
@@ -55,7 +59,11 @@ COPY alembic.ini ./
 COPY README.md ./
 
 # Installs the project itself now that the source is present.
-RUN uv sync --frozen --no-dev
+RUN if [ "$INSTALL_STEALTH" = "1" ]; then \
+        uv sync --frozen --no-dev --extra stealth; \
+    else \
+        uv sync --frozen --no-dev; \
+    fi
 
 # Download the browser into a fixed path (not the build user's home) so the
 # non-root runtime user can read it. The API process ships it but never
@@ -63,13 +71,14 @@ RUN uv sync --frozen --no-dev
 # copied between stages (they are apt packages in the FROM image), so they are
 # installed in the runtime stage below, not here.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN /app/.venv/bin/python -m playwright install chromium
-# 10001 is the runtime user (created in the next stage).
-RUN chown -R 10001:10001 /opt/ms-playwright
+RUN mkdir -p /opt/ms-playwright \
+    && if [ "$INSTALL_STEALTH" = "1" ]; then /app/.venv/bin/python -m playwright install chromium; fi \
+    && chown -R 10001:10001 /opt/ms-playwright
 
 
 # --- Runtime stage -----------------------------------------------------------
 FROM python:3.13-slim-bookworm AS runtime
+ARG INSTALL_STEALTH=0
 
 # libpq is not needed: psycopg[binary] ships its own libpq. curl is omitted
 # deliberately so nothing in the image can accidentally depend on it.
@@ -93,10 +102,12 @@ COPY --from=build --chown=dailytea:dailytea /opt/ms-playwright /opt/ms-playwrigh
 # installed in THIS stage: a fresh FROM does not inherit the build stage's
 # apt state. Run as root (before USER below); the list is whatever Playwright
 # reports for this Chromium, so it tracks the pinned Playwright version.
-RUN apt-get update \
-    && /app/.venv/bin/python -m playwright install-deps chromium \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+RUN if [ "$INSTALL_STEALTH" = "1" ]; then \
+        apt-get update \
+        && /app/.venv/bin/python -m playwright install-deps chromium \
+        && apt-get clean \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 # Every directory the process writes to is created here and owned by 10001: `/app` belongs to
 # root, so a relative default cannot be created at run time. The picture cache is one of them:

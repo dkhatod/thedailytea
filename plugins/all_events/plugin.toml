@@ -18,5 +18,7 @@ data_class = "public"
 # plugin fetch.
 timeout_s = 180
 
+capabilities = ["render"]
+
 [config]
 schema = "config.schema.json"

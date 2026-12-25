@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import cast
+from typing import Any, cast
 
 import httpcore
 import httpx
 
 from app.fetch.address import Resolver, is_public_address, system_resolver
 from app.fetch.budget import BudgetTransport, HostBudget
+from app.fetch.policy import SAFE, FetchMode
+from app.fetch.robots import RobotsGuardTransport
+from app.fetch.stealth import stealth_headers
 
 USER_AGENT = "TheDailyTea/0.1 (+self-hosted feed reader)"
 DEFAULT_TIMEOUT_S = 10.0
@@ -162,17 +165,37 @@ def build_client(
     max_bytes: int = DEFAULT_MAX_BYTES,
     inner: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver = system_resolver,
+    budget: HostBudget | None = None,
+    mode: FetchMode = SAFE,
 ) -> httpx.AsyncClient:
-    """The client handed to plugins as `ctx.http`. One per worker process.
+    """The guarded client for one fetch policy. Safe mode enforces robots.txt.
 
     `inner` and `resolver` exist for tests: pass an `httpx.MockTransport` and a
-    fake resolver to exercise the guard without the network.
+    fake resolver to exercise the guard without the network. The returned client
+    remembers how to rebuild itself for another policy (a per-source stealth
+    opt-out shares the same budget and mock transport).
     """
+    shared_budget = budget if budget is not None else HostBudget()
     guarded = GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes)
-    return httpx.AsyncClient(
-        transport=BudgetTransport(guarded, budget=HostBudget()),
+    transport: httpx.AsyncBaseTransport = BudgetTransport(guarded, budget=shared_budget)
+    if mode == SAFE:
+        transport = RobotsGuardTransport(transport)
+        headers = {"User-Agent": USER_AGENT}
+    else:
+        headers = stealth_headers() or {"User-Agent": USER_AGENT}
+    client = httpx.AsyncClient(
+        transport=transport,
         timeout=httpx.Timeout(timeout_s),
         follow_redirects=True,
         max_redirects=MAX_REDIRECTS,
-        headers={"User-Agent": USER_AGENT},
+        headers=headers,
     )
+    cast(Any, client)._tea_rebuild = lambda next_mode: build_client(
+        timeout_s=timeout_s,
+        max_bytes=max_bytes,
+        inner=inner,
+        resolver=resolver,
+        budget=shared_budget,
+        mode=next_mode,
+    )
+    return client

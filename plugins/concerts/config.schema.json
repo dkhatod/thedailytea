@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Concerts & live shows",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "watch"
+  ],
+  "properties": {
+    "watch": {
+      "type": "string",
+      "readOnly": true,
+      "maxLength": 512,
+      "pattern": "^(?:calendar:https://[^\\s?#]+\\.[iI][cC][sS](?:[?#][^\\s]*)?|follows:artists|artist:(?:tm:[A-Za-z0-9_-]{1,64}|[^\\s](?:.{0,198}[^\\s])?))$",
+      "title": "Artist or calendar",
+      "description": "What this source follows. calendar:<https://…ics> reads a venue or festival calendar without any key; artist:<name> or artist:tm:<id> follows one artist's upcoming shows through Ticketmaster Discovery and needs its optional API key."
+    },
+    "api_key": {
+      "type": "string",
+      "secret": true,
+      "minLength": 1,
+      "maxLength": 200,
+      "title": "Ticketmaster Discovery API key (optional)",
+      "description": "Needed only for an artist: watch. Create a free key at developer.ticketmaster.com; calendar: watches work without one. Stored encrypted and never shown again."
+    },
+    "locations": {
+      "type": "array",
+      "default": [],
+      "maxItems": 5,
+      "title": "Places to look (artist watches)",
+      "description": "One or more places to search for an artist's shows, such as Home and Travel. Each place is a separate bounded provider request; events are tagged with the place that found them and duplicates are kept once. No coordinates are stored or sent. A calendar: watch already comes from one venue or festival.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Label",
+            "description": "Optional name for this place, such as Home or Travel."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "title": "City",
+            "description": "City name the provider matches."
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "title": "State or region code",
+            "description": "State or region code or name, such as IL or CA."
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$",
+            "title": "Country code",
+            "description": "Two-letter ISO 3166-1 country code, such as US or GB."
+          },
+          "postal_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "title": "Postal code",
+            "description": "Postal code to narrow the search."
+          }
+        }
+      }
+    },
+    "artists_filter": {
+      "type": "string",
+      "default": "",
+      "maxLength": 1000,
+      "title": "Artists to keep in a calendar (optional)",
+      "description": "For a calendar: watch, keep only events whose title contains one of these artist names as a whole phrase, case-insensitive. Separate names with a new line or comma. Ignored for artist: watches."
+    },
+    "max_artists": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10,
+      "title": "Followed artists per fetch",
+      "description": "For a follows:artists watch, the most followed artists one fetch resolves through Ticketmaster."
+    },
+    "days_ahead": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "default": 180,
+      "title": "Days ahead",
+      "description": "How far ahead events are kept: 180 days by default, at most one year."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 20,
+      "title": "Events per fetch",
+      "description": "The most events one fetch keeps after sorting by start time and removing duplicates. Ticketmaster returns at most 20 shows per request."
+    }
+  }
+}

@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 
 from app.fetch import BlockedDestinationError, Resolver, check_destination, system_resolver
+from app.fetch.stealth import ScraplingBackend, StealthBackend, StealthUnavailable
 from app.plugins.sdk import FailureKind, RenderedPage
 
 logger = logging.getLogger("app.fetch.render")
@@ -75,18 +76,24 @@ class RenderService:
         *,
         timeout_ms: int = DEFAULT_TIMEOUT_MS,
         solver: Solver | None = None,
+        backend: StealthBackend | None = None,
         resolver: Resolver = system_resolver,
     ) -> None:
         self._timeout_ms = timeout_ms
         self._solver = solver
+        self._backend = backend if backend is not None else ScraplingBackend()
         self._resolver = resolver
+
+    @property
+    def available(self) -> bool:
+        return bool(self._backend.available)
 
     async def _check(self, url: str) -> None:
         await _check_public(url, self._resolver)
 
     async def render(self, url: str) -> RenderedPage:
         await self._check(url)
-        solver = self._solver or _scrapling_solver
+        solver = self._solver or self._backend.render
         try:
             inner_ms = max(self._timeout_ms - 10_000, 1_000)
             html, final_url, status = await asyncio.wait_for(
@@ -94,6 +101,8 @@ class RenderService:
             )
         except TimeoutError:
             raise RenderError("timeout", "render timed out") from None
+        except StealthUnavailable as exc:
+            raise RenderError("unreachable", str(exc)) from None
         except RenderError:
             raise
         except Exception as exc:
@@ -102,26 +111,3 @@ class RenderService:
         if len(html) > MAX_HTML_CHARS:
             raise RenderError("unreachable", "page over size cap")
         return RenderedPage(html=html, final_url=final_url, status=status)
-
-
-async def _scrapling_solver(url: str, timeout_ms: int, check: Check) -> tuple[str, str, int]:
-    """The production solver. Imported per call so the API process pays nothing
-    for Scrapling unless a render preview is requested.
-
-    `disable_resources` drops images, fonts, stylesheets and other subresources
-    the HTML does not need: on the Cloudflare-walled target a cold render goes
-    from ~5 minutes to ~20s with them off. `block_ads` keeps the challenge
-    page from waiting on tracking beacons.
-    """
-    from scrapling.fetchers import StealthyFetcher
-
-    page = await StealthyFetcher.async_fetch(
-        url,
-        headless=True,
-        solve_cloudflare=True,
-        disable_resources=True,
-        block_ads=True,
-        timeout=timeout_ms,
-        page_setup=_page_setup(check),
-    )
-    return page.html_content or "", str(page.url), int(page.status)

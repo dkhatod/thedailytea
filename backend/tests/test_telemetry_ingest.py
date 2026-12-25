@@ -28,7 +28,9 @@ async def test_ingest_emits_fetch_and_storage_timings(monkeypatch):
     monkeypatch.setattr("app.services.ingest.fetch_with_auth_retry", AsyncMock(return_value=[]))
     monkeypatch.setattr("app.services.ingest.store_batch", AsyncMock(return_value=0))
     monkeypatch.setattr("app.services.ingest.budget_for", MagicMock())
-    plugin = SimpleNamespace(manifest=SimpleNamespace(produces=()))
+    plugin = SimpleNamespace(
+        manifest=SimpleNamespace(produces=(), consume_follows=False, capabilities=())
+    )
     callback = MagicMock()
     await run_ingest(
         AsyncMock(),

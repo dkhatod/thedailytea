@@ -30,8 +30,11 @@ _KNOWN_FIELDS = frozenset(
         "timeout_s",
         "config",
         "auth",
+        "consume_follows",
+        "capabilities",
     }
 )
+_VALID_CAPABILITIES = frozenset({"render"})
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # max 32 chars
 _PRODUCES_RE = re.compile(r"^[a-z][a-z0-9]*@\d+$")
@@ -123,6 +126,22 @@ def load_manifest(path: Path) -> PluginManifest:
 
     auth_provider = read_auth_provider(raw)
 
+    consume_follows = raw.get("consume_follows", False)
+    if not isinstance(consume_follows, bool):
+        raise ManifestError(
+            "bad_consume_follows", f"consume_follows {consume_follows!r} must be true or false"
+        )
+
+    raw_capabilities = raw.get("capabilities", [])
+    if not isinstance(raw_capabilities, list) or not all(
+        isinstance(item, str) for item in raw_capabilities
+    ):
+        raise ManifestError("bad_capabilities", "capabilities must be a list of strings")
+    unknown = sorted(set(raw_capabilities) - _VALID_CAPABILITIES)
+    if unknown:
+        raise ManifestError("bad_capabilities", f"unknown capabilities: {', '.join(unknown)}")
+    capabilities = tuple(dict.fromkeys(raw_capabilities))
+
     check_sdk_range(raw["sdk"])
 
     return PluginManifest(
@@ -135,4 +154,6 @@ def load_manifest(path: Path) -> PluginManifest:
         timeout_s=timeout_s,
         config_schema=config_schema,
         auth_provider=auth_provider,
+        consume_follows=consume_follows,
+        capabilities=capabilities,
     )

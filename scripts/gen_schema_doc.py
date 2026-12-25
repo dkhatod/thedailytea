@@ -56,13 +56,14 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     (
         "3.1 Accounts",
         """Every reader-owned row hangs off `users`. Sessions, auth throttles and
-the four account preference rows live here.""",
+the five account preference rows live here.""",
         [
             "users",
             "sessions",
             "auth_throttle",
             "appearance_prefs",
             "weather_prefs",
+            "music_follows",
             "reader_prefs",
             "notebook_prefs",
         ],
