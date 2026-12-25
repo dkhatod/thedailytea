@@ -9,13 +9,19 @@ and requires the generator's `edition_plan_wire` row to stay in the Editions gro
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "docs" / "schema.md"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def load_generator() -> ModuleType:
@@ -134,3 +140,22 @@ def test_the_rendered_output_of_a_table_is_the_committed_golden() -> None:
     start = block[1].index("``` sql")
     end = block[1].index("```", start + 5) + 3
     assert block[1][start:end] == GOLDEN_WIDGETS
+
+
+def test_cli_check_fails_closed_when_database_is_unreachable() -> None:
+    bad = "postgresql+psycopg://u:p@127.0.0.1:1/none"
+    env = {
+        **os.environ,
+        "DATABASE_URL": bad,
+        "DATABASE_DIRECT_URL": bad,
+        "SECRETS_KEY": "schema-doc-test-only-key-32-bytes",
+    }
+    ran = proc.run(
+        (sys.executable, "scripts/gen_schema_doc.py", "--check"),
+        cwd=ROOT,
+        env=env,
+        timeout=60,
+    )
+    text = str(ran.stdout) + str(ran.stderr)
+    assert ran.code == 2
+    assert "NOT MEASURED" in text and "skipped" not in text

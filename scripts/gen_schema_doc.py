@@ -12,15 +12,15 @@ replaced, and only section 3 lies between them.
 
 Usage:
 
-    uv run python scripts/gen_schema_doc.py            # rewrite docs/schema.md
-    uv run python scripts/gen_schema_doc.py --check    # exit 1 if it would change
+    uv run python scripts/gen_schema_doc.py                  # rewrite docs/schema.md
+    uv run python scripts/gen_schema_doc.py --check          # exit 1 if it would change
+    uv run python scripts/gen_schema_doc.py --fresh-db       # disposable DB at this tree's head
+    uv run python scripts/gen_schema_doc.py --check --fresh-db
 
-Run `--check` against a migrated database. A skipped connection is not a match.
-
-The generator reads through SQLAlchemy so it uses the same connection settings
-as everything else (`.env`, `DATABASE_DIRECT_URL`), and it does not need the
-schema to be at the migration head: it documents whatever the database it is
-pointed at actually contains.
+Fail-closed: the database must be reachable and at this tree's Alembic head. An
+unreachable or unmigrated database is exit 2 NOT MEASURED (never a skipped pass);
+stale docs/schema.md is exit 1. `--fresh-db` creates a disposable database on the
+configured server, migrates it from this tree's migrations, reads it and drops it.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy.exc import OperationalError
 
 # A row read from `information_schema`/`pg_catalog`, keyed by column name.
 # Values are heterogeneous (text, int, bool, None). `Any` at the boundary keeps
@@ -42,7 +41,7 @@ RowDict = dict[str, Any]
 TableMeta = dict[str, list[RowDict]]
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (ROOT / "backend", ROOT / "scripts"):
+for _path in (ROOT, ROOT / "backend", ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
@@ -354,47 +353,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Compare without writing. Exit 1 on drift; an unreachable database skips the check.",
+        help="Compare without writing. Exit 1 on drift; exit 2 when not measurable.",
+    )
+    parser.add_argument(
+        "--fresh-db",
+        action="store_true",
+        help="Use a disposable database migrated from this tree's migrations, then drop it.",
     )
     args = parser.parse_args(argv)
+    from tools import schema_doc as gate
 
-    from app.config import load_settings
-    from app.db import create_sync_engine_from_settings
-
-    settings = load_settings()
-    url = str(settings.database_direct_url or settings.database_url)
-    engine = create_sync_engine_from_settings(settings, url=url)
-    try:
-        generated = render(fetch(engine))
-    except OperationalError as exc:
-        # No database reachable. A contributor without one should see a skip,
-        # not a failure (§1, the same rule the `slow` suite follows).
-        print(f"[schema-doc] skipped: no database reachable ({type(exc).__name__})")
-        return 0
-    finally:
-        engine.dispose()
-
-    text = DOC.read_text(encoding="utf-8")
-    if derive_manifest.SCHEMA_BEGIN not in text or derive_manifest.SCHEMA_END not in text:
-        print(f"[schema-doc] {DOC} is missing the generated markers", file=sys.stderr)
-        return 1
-
-    prefix, rest = text.split(derive_manifest.SCHEMA_BEGIN, 1)
-    _, suffix = rest.split(derive_manifest.SCHEMA_END, 1)
-    updated = prefix + generated + suffix
-
-    if updated == text:
-        print("[schema-doc] up to date")
-        return 0
-    if args.check:
-        print(
-            "[schema-doc] docs/schema.md is stale. Run: uv run python scripts/gen_schema_doc.py",
-            file=sys.stderr,
-        )
-        return 1
-    DOC.write_text(updated, encoding="utf-8")
-    print(f"[schema-doc] regenerated {DOC}")
-    return 0
+    code, message = gate.run(ROOT, check=args.check, fresh=args.fresh_db)
+    print(message, file=sys.stdout if code == 0 else sys.stderr)
+    return code
 
 
 if __name__ == "__main__":
