@@ -10,7 +10,9 @@ did not move the stamp and a red wall kept a green certificate.
 A derivation answers that by reading the command: the recipe `make <target>` really runs, the `-m`
 module it names, the data paths it passes, and -- through the import closure of every python file in
 that set -- the repo paths those files name and read. One owner, the command; a wall that learns a
-new input cannot drift from its own stamp.
+new input cannot drift from its own stamp. The certificate file `scripts/tip_stamps.json` is
+never an input: every refresh rewrites it, so a wall that watched it could never be certified green
+at the commit that recorded it.
 
 **It is united with the declared table, never substituted for it**, and the union is a measurement,
 not a preference. Against the four walls of this repository the derivation alone loses five of the
@@ -222,12 +224,13 @@ def inputs_for(
     queue = sorted(entries)
     inputs |= entries
     keep_docs = "scripts/sabotage.py" in entries
+    certificate = "scripts/tip_stamps.json"
     while queue:
         current = queue.pop()
         literals = _literals_of(current, root)
         inputs |= (
             literals if keep_docs else {one for one in literals if not tip_digest.is_document(one)}
-        )
+        ) - {certificate}
         if depth[current] >= CLOSURE_DEPTH:
             continue
         for reached in sorted(graph.files_imported_by(current)):
