@@ -17,6 +17,7 @@ from tests.curated_procedural_coverage_fixtures import (
     GAP39_SEED25_NONCOL,
     GAP39_SEED27_NONCOL,
     NEUTRAL_GAP39_NONCOL,
+    NIGHT,
     RECORD,
     assert_no_contradictory_reasons,
     assert_plan_bounds,
@@ -317,6 +318,27 @@ def test_obligation_failure_names_its_own_cause_not_page_budget() -> None:
     assert "form_rejected" not in codes
     assert not any(entry.params.get("cause") == "page_budget" for entry in result.reasons)
     assert not reasons_with(result, "form_preference_yielded")
+
+
+def test_paragraph_trim_yield_names_body_coverage() -> None:
+    _, contract, preview, style = loaded(NIGHT)
+    wanted = preview.input.model_copy(update={"form_preference": ("plate_hero", "essay_lead")})
+    result = compose_section(style, contract, wanted, "phone", page_id="night_out")
+    assert not result.refused and result.plan is not None
+    page = result.plan.pages[0]
+    assert result.form == "essay_lead"
+    assert result.dropped == ("release_blonde",)
+    assert result.used_paragraphs == 1 and result.total_paragraphs == 4
+    assert "article_nightout" in emitted_ids(page)
+    yields = reasons_with(result, "form_preference_yielded")
+    assert len(yields) == 1
+    params = dict(yields[0].params)
+    assert params["knob"] == "section.input.form_preference"
+    assert params["preferred"] == "plate_hero"
+    assert params["chosen"] == "essay_lead"
+    assert params["cause"] == "body_coverage"
+    assert params["kept_extra"] == 0
+    assert_no_contradictory_reasons(result)
 
 
 def test_decoration_that_cannot_fit_is_suppressed_keeping_neutral_membership(monkeypatch) -> None:
