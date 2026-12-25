@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1344,
-  "inline": 1751,
+  "shared": 1345,
+  "inline": 1750,
   "total": 3095
  },
  "concepts": [
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 53,
+   "consumers": 54,
    "lines": 177
   },
   {
@@ -84,7 +84,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 6
   },
   {
@@ -108,14 +108,14 @@
    "lines": 2
   },
   {
-   "name": "create_sync_engine_from_settings",
+   "name": "alembic_config",
    "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "create_sync_engine_from_settings",
+   "path": "backend/app/migrations.py",
+   "symbol": "alembic_config",
    "area": "backend",
-   "purpose": "Build a sync engine for migrations and scripts.",
+   "purpose": "Build the Alembic config.",
    "consumers": 4,
-   "lines": 24
+   "lines": 12
   },
   {
    "name": "ConfigRefused",
@@ -158,14 +158,24 @@
    "lines": 15
   },
   {
-   "name": "alembic_config",
+   "name": "build_spec",
    "kind": "function",
-   "path": "backend/app/migrations.py",
-   "symbol": "alembic_config",
+   "path": "backend/app/export_openapi.py",
+   "symbol": "build_spec",
    "area": "backend",
-   "purpose": "Build the Alembic config.",
+   "purpose": "The spec the committed `openapi.json` must equal.",
    "consumers": 3,
-   "lines": 12
+   "lines": 18
+  },
+  {
+   "name": "create_sync_engine_from_settings",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "create_sync_engine_from_settings",
+   "area": "backend",
+   "purpose": "Build a sync engine for migrations and scripts.",
+   "consumers": 3,
+   "lines": 24
   },
   {
    "name": "etag_body",
@@ -226,6 +236,16 @@
    "purpose": "Return the fixed report for a job over the owner's local socket.",
    "consumers": 3,
    "lines": 21
+  },
+  {
+   "name": "run_migrations",
+   "kind": "function",
+   "path": "backend/app/migrations.py",
+   "symbol": "run_migrations",
+   "area": "backend",
+   "purpose": "Apply migrations to `revision` under the advisory lock.",
+   "consumers": 3,
+   "lines": 26
   },
   {
    "name": "safe_exception",
@@ -426,16 +446,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 30
-  },
-  {
-   "name": "run_migrations",
-   "kind": "function",
-   "path": "backend/app/migrations.py",
-   "symbol": "run_migrations",
-   "area": "backend",
-   "purpose": "Apply migrations to `revision` under the advisory lock.",
-   "consumers": 2,
-   "lines": 26
   },
   {
    "name": "same_database",
