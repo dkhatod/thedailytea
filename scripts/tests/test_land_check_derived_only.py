@@ -43,6 +43,8 @@ PIN_TEST_NEXT = (
 IMPORTS_TEST = "EXPECTED = 212\n\ndef test_hand():\n    pass\n"
 IMPORTS_TEST_NEXT = "EXPECTED = 213\n\ndef test_hand():\n    pass\n"
 IMPORTS_TEST_HAND = "EXPECTED = 212\n\ndef test_hand():\n    assert True\n"
+IMPORTS_TEST_NEXT_HAND = "EXPECTED = 213\n\ndef test_hand():\n    assert True\n"
+PIN_TEST_NEXT_HAND = PIN_TEST_NEXT.replace("    pass\n", "    assert True\n")
 BASE_FILES: dict[str, str] = {
     "docs/concepts.md": "old concepts\n",
     "scripts/concepts.json": '{"old": 1}\n',
@@ -154,6 +156,29 @@ def test_derived_content_moves_classify_but_hand_only_or_ledger_only_stays_sourc
     root, base = _repo(tmp_path)
     _write(root, rel, text)
     assert derive_gate.integration_owned_derived_only(root, base) is expected
+
+
+@pytest.mark.parametrize(
+    "rel, text",
+    [
+        ("scripts/tests/test_script_cli_imports.py", IMPORTS_TEST_NEXT_HAND),
+        ("scripts/tests/test_check_sizes_write_tree.py", PIN_TEST_NEXT_HAND),
+        ("docs/schema.md", f"# Schema\n{BEGIN}\nnew ddl\n{END}\nnew hand prose\n"),
+        ("docs/schema.md", "# Schema\nnew ddl\nhand prose\n"),
+        ("docs/schema.md", f"# Schema\n{BEGIN}\n{BEGIN}\nnew ddl\n{END}\nhand prose\n"),
+        ("docs/schema.md", f"# Schema\n{BEGIN}\nnew ddl\n{END}\n{END}\nhand prose\n"),
+    ],
+)
+def test_same_path_mixed_hand_and_derived_edits_or_broken_markers_stay_source_mode(
+    tmp_path: Path, rel: str, text: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.delenv(derive_gate.MODE_ENV, raising=False)
+    monkeypatch.delenv(derive_gate.SOURCE_ONLY_ENV, raising=False)
+    _apply_280_plus(root, rel, text)
+    assert derive_gate.integration_owned_derived_only(root, base) is False
+    assert derive_gate.pull_request_source(base, root=root) is True
 
 
 def test_derived_path_plus_the_size_reason_ledger_is_still_derived_only(tmp_path: Path) -> None:

@@ -113,6 +113,35 @@ def _pinned_lines(path: str, text: str) -> list[str]:
     ]
 
 
+def _non_pinned_lines(path: str, text: str) -> list[str]:
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    patterns = derive_manifest.line_patterns(path)
+    return [
+        line.rstrip("\r\n")
+        for line in text.splitlines()
+        if not any(pattern.match(line.rstrip("\r\n")) for pattern in patterns)
+    ]
+
+
+def _section_parts(path: str, text: str) -> tuple[str, str, str] | None:
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    markers = derive_manifest.SECTION_MARKERS.get(path)
+    if not markers or len(markers) != 2:
+        return None
+    begin, end = markers
+    if begin not in text or end not in text:
+        return None
+    if text.count(begin) != 1 or text.count(end) != 1:
+        return None
+    head, rest = text.split(begin, 1)
+    if end not in rest:
+        return None
+    body, tail = rest.split(end, 1)
+    return head, body, tail
+
+
 def derived_path_problems(root: Path, base: str) -> list[str]:
     """Derived-path changes a source PR made, with the integration owner to route them to."""
     import derive_manifest  # pyrefly: ignore[missing-import]
@@ -175,8 +204,16 @@ def _integration_change(root: Path, base: str, path: str) -> str:
         return "source"
     if cls == derive_manifest.LINE:
         moved = _pinned_lines(path, before) != _pinned_lines(path, current)
-    else:
-        moved = derive_manifest.section_generated_changed(path, before, current)
+        hand_same = _non_pinned_lines(path, before) == _non_pinned_lines(path, current)
+        return "derived" if moved and hand_same else "source"
+    before_parts, current_parts = _section_parts(path, before), _section_parts(path, current)
+    if before_parts is None or current_parts is None:
+        return "source"
+    moved = (
+        before_parts[1] != current_parts[1]
+        and before_parts[0] == current_parts[0]
+        and before_parts[2] == current_parts[2]
+    )
     return "derived" if moved else "source"
 
 
