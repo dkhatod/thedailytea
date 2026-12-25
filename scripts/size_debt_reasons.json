@@ -46,7 +46,7 @@
   "scripts/derive_manifest.py": "policy A: justified raise within the 700-line ceiling for the size-budget policy implementation and its tests",
   "scripts/edition_reel/loop.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/explain_gates.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "scripts/ext.py": "provider capability, preview/search and auth metadata seam: split adapters/services into sibling modules and record new tests plus fix-bearing ext check within ceiling",
+  "scripts/ext.py": "provider capability ext check accepts sibling-module search export (import alias) alongside top-level async search",
   "scripts/impact.py": "PR #235 preserves its reviewed data_edges guard-row slice on base PR #236 size policy: scripts/impact.py declared_tests rows 667->669 and scripts/tests/test_selector_data_edges.py guard regression tests 264->356, both within the 700 Python ceiling",
   "scripts/run_drills.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/setup.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",

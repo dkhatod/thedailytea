@@ -1630,7 +1630,7 @@
     "ext": {
       "role": "gate",
       "owner": "product",
-      "lines": 664,
+      "lines": 680,
       "callers": {
         "make": [
           "ext"

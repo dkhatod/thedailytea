@@ -1882,7 +1882,7 @@
   "scripts/export_faces.py": 145,
   "scripts/export_style_rows.py": 141,
   "scripts/export_tokens.py": 254,
-  "scripts/ext.py": 664,
+  "scripts/ext.py": 680,
   "scripts/fetch_core_models.py": 64,
   "scripts/fetch_models.py": 95,
   "scripts/flake_hunt.py": 592,

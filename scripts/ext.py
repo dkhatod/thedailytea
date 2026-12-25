@@ -321,7 +321,23 @@ def _search_findings(tree: ast.Module, rel: str, manifest: object) -> list[Findi
         for node in tree.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "search"
     ]
-    if not searches or not isinstance(searches[-1], ast.AsyncFunctionDef):
+    imported = any(
+        isinstance(node, ast.ImportFrom)
+        and node.level == 1
+        and any(alias.name == "search" for alias in node.names)
+        for node in tree.body
+    )
+    if not searches:
+        if imported:
+            return []
+        return [
+            finding(
+                "missing_search",
+                rel,
+                "name_search capability needs a top-level async def search(ctx, query)",
+            )
+        ]
+    if not isinstance(searches[-1], ast.AsyncFunctionDef):
         return [
             finding(
                 "missing_search",
