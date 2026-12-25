@@ -29,7 +29,7 @@ const SECTIONS: SectionRow[] = [
 	sec({ id: 'watching', name: 'Watching', position: 0 }),
 	sec({ id: 'anime', name: 'Anime', parent: 'watching', position: 0 }),
 	sec({ id: 'reading', name: 'Reading', position: 1 }),
-	sec({ id: 'essays', name: 'Essays', parent: 'reading', position: 0 }),
+	sec({ id: 'fieldnotes', name: 'Fieldnotes', parent: 'reading', position: 0 }),
 	sec({ id: 'orphan', name: 'Orphan', parent: 'ghost', position: 2 })
 ];
 
@@ -55,7 +55,7 @@ const VELVET = src({
 	name: 'Velvet Noise',
 	alias: 'vn',
 	kinds: ['newsletter'],
-	tags: ['music', 'essays'],
+	tags: ['music', 'fieldnotes'],
 	url: 'https://velvetnoise.substack.com'
 });
 const MARA = src({
@@ -73,7 +73,7 @@ const HALFTONE = src({
 	inPaper: true,
 	desk: null,
 	kinds: ['article'],
-	tags: ['essays', 'print'],
+	tags: ['fieldnotes', 'print'],
 	url: 'https://medium.com/@halftone'
 });
 const SOURCES: SourceRow[] = [VELVET, MARA, HALFTONE];
@@ -192,13 +192,13 @@ describe('searchLibrary', () => {
 	});
 
 	it('requires every token (AND), across fields', () => {
-		expect(searchLibrary('velvet essays', SOURCES).map((s) => s.id)).toEqual(['velvet']);
+		expect(searchLibrary('velvet fieldnotes', SOURCES).map((s) => s.id)).toEqual(['velvet']);
 		expect(searchLibrary('velvet video', SOURCES)).toEqual([]);
 		expect(searchLibrary('halftone print', SOURCES).map((s) => s.id)).toEqual(['halftone']);
 	});
 
 	it('excludes nothing: in-paper and not-in-paper sources both come back, in order', () => {
-		const hits = searchLibrary('essays', SOURCES);
+		const hits = searchLibrary('fieldnotes', SOURCES);
 		expect(hits.map((s) => s.id)).toEqual(['velvet', 'halftone']);
 		expect(hits.map((s) => s.inPaper)).toEqual([false, true]);
 	});
@@ -235,7 +235,7 @@ describe('sectionPath', () => {
 	it('joins a sub-section to its parent with ›', () => {
 		expect(sectionPath('watching', SECTIONS)).toBe('Watching');
 		expect(sectionPath('anime', SECTIONS)).toBe('Watching › Anime');
-		expect(sectionPath('essays', SECTIONS)).toBe('Reading › Essays');
+		expect(sectionPath('fieldnotes', SECTIONS)).toBe('Reading › Fieldnotes');
 	});
 
 	it('reads null and unknown ids as Unsorted, and a missing parent as the section itself', () => {
@@ -250,18 +250,18 @@ describe('sectionPath', () => {
 describe('destinationModel', () => {
 	const videoToWatching = rule({ id: 'r1', sectionId: 'watching' });
 	const videoToAnime = rule({ id: 'r2', sectionId: 'anime' });
-	const labelEssaysAuto = rule({
+	const labelFieldnotesAuto = rule({
 		id: 'r3',
 		sectionId: 'reading',
 		mode: 'auto',
-		conditions: [{ field: 'label', op: 'contains', value: 'essays' }]
+		conditions: [{ field: 'label', op: 'contains', value: 'fieldnotes' }]
 	});
 
 	it('auto wins: an auto match is reported beside (not instead of) suggestions', () => {
 		const m = destinationModel({
 			candidate: VELVET,
 			sections: SECTIONS,
-			rules: [labelEssaysAuto],
+			rules: [labelFieldnotesAuto],
 			currentSectionId: 'watching'
 		});
 		expect(m.auto?.params.sectionId).toBe('reading');
@@ -351,14 +351,14 @@ describe('destinationModel', () => {
 			'watching',
 			'anime',
 			'reading',
-			'essays',
+			'fieldnotes',
 			'orphan'
 		]);
 		expect(m.allSections.map((s) => s.path)).toEqual([
 			'Watching',
 			'Watching › Anime',
 			'Reading',
-			'Reading › Essays',
+			'Reading › Fieldnotes',
 			'Orphan'
 		]);
 		expect(m.allSections.map((s) => s.depth)).toEqual([0, 1, 0, 1, 0]);

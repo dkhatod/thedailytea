@@ -57,7 +57,7 @@ const SOURCES: SourceRow[] = [
 		inPaper: true,
 		desk: null,
 		kinds: ['article'],
-		tags: ['essays'],
+		tags: ['fieldnotes'],
 		url: 'https://medium.com/@halftone'
 	}),
 	src({
@@ -65,7 +65,7 @@ const SOURCES: SourceRow[] = [
 		name: 'Velvet Noise',
 		alias: 'vn',
 		kinds: ['newsletter'],
-		tags: ['music', 'essays'],
+		tags: ['music', 'fieldnotes'],
 		url: 'https://velvetnoise.substack.com'
 	}),
 	src({
@@ -91,7 +91,7 @@ const AUTO_RULE: ShelfRule = {
 	id: 'r-auto',
 	sectionId: 'reading',
 	mode: 'auto',
-	conditions: [{ field: 'label', op: 'contains', value: 'essays' }],
+	conditions: [{ field: 'label', op: 'contains', value: 'fieldnotes' }],
 	enabled: true
 };
 
