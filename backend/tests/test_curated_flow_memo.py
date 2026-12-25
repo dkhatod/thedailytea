@@ -317,7 +317,7 @@ def test_the_byte_weight_constants_are_pinned_to_their_contract_shapes() -> None
     }
     pinned: dict[str, tuple[str, str]] = {
         "Part": ("45", "67bbe04b5684f9db"),
-        "TextLine": ("3", "fa6abfb54cb83682"),
+        "TextLine": ("5", "5c77ada49388ae63"),
         "Primitive": ("55", "7868d14fd736ab72"),
         "Page": ("17", "c6085d883f2b4076"),
         "PagePlan": ("15", "3476286f5beae3da"),

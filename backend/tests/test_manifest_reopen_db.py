@@ -449,8 +449,8 @@ async def test_offline_reopen_after_composer_and_schema_bump(
         user_id=owner,
         paper_id=paper_id,
         number=70,
-        renderer_version="page-plan/12",
-        plan_schema_version=12,
+        renderer_version="page-plan/13",
+        plan_schema_version=13,
     )
     old = await client.get(
         f"/v1/editions/{n_minus_two}/plan",

@@ -496,7 +496,7 @@ class PageFiller:
             item,
             width,
             self.type_scale,
-            rows=item.tracks if zone.tracks else (),
+            rows=item.rows if zone.tracks else (),
         )
 
     def note_drawn(self, parts: Sequence[Part]) -> None:
@@ -591,7 +591,7 @@ class PageFiller:
             # The block sets the item's own deck as a display statement: a deck of one clause
             # is a brief, and a display band with no prose is a box the page pretends to fill.
             return False
-        if zone.tracks and not item.tracks:
+        if zone.tracks and not item.rows:
             return False
         if zone.quote and quote_of(item) is None:
             # The poster anchor prints a source pull-quote: an item with no quote fills it
