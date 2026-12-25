@@ -2095,7 +2095,7 @@
    "area": "backend/curated",
    "purpose": "Everything a department may ask of one picture, measured once at ingest.",
    "consumers": 17,
-   "lines": 50
+   "lines": 56
   },
   {
    "name": "cleaned",
@@ -5973,9 +5973,9 @@
    "path": "backend/app/curated/contracts/picture_cutout.py",
    "symbol": "PictureCutout",
    "area": "backend/curated",
-   "purpose": "A matting model's alpha cut-out of this picture: the offer ADR-0122's break-out prints.",
+   "purpose": "A picture's alpha cut-out: the offer ADR-0122's break-out prints.",
    "consumers": 2,
-   "lines": 24
+   "lines": 63
   },
   {
    "name": "PictureFloors",
@@ -9735,7 +9735,7 @@
    "area": "backend/services",
    "purpose": "One run's allowance of the model passes a decode may spend: the subject and the cut-out.",
    "consumers": 13,
-   "lines": 32
+   "lines": 34
   },
   {
    "name": "Decoded",
@@ -10205,7 +10205,7 @@
    "area": "backend/services",
    "purpose": "State the picture's cut-out, or why it has none: the offer the page negotiates with.",
    "consumers": 3,
-   "lines": 116
+   "lines": 134
   },
   {
    "name": "_state_subject",

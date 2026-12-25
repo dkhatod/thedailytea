@@ -34,7 +34,7 @@ refusal · 2 not measured):
 `pack.json` is `app.curated.contracts.pack.PackManifest`: `id`, `version`, `schema_version`,
 `kind` (`desk` or `style`), `owner`, `description`, `base_style`, `rows` (style fragment files
 such as `desks.json`, `words.json`, and for a style pack `tokens.json`), `provides`, `requires`
-(`style:magazine@<schema>`), `assets` (path + pinned sha256 + licence), `fonts`, `licences`,
+(`style:magazine@<schema>`), `assets` (path + pinned sha256 + licence, plus an optional `cutout` claim: `source_digest`, same-frame `frame_px`, `kind` and `alignment`), `fonts`, `licences`,
 `docs`, `preview` and `checks`. The manifest `id` and every provided `desk:<id>` must be names
 the base style rows do not state: a colliding id is refused as `id_house_vocabulary` with the
 base role/key and a fix to choose a unique id. Accepted ids are unique to the pack and absent
@@ -105,10 +105,15 @@ frontend exports and pins stay with their owners.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
 - `render_page_missing` — a selected pack page is absent from the real-reader report.
 - `render_error` — the real reader refused or failed to draw a frame.
+- `cutout_asset_unreadable` — a pack asset with a `cutout` claim is not a readable RGBA-alpha image or grayscale mask.
+- `cutout_alignment_mismatch` — a pack asset's own pixels do not match its declared same-frame `frame_px`.
 
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+A supplied cut-out asset must pin its licence, its sha256 and its same-frame pixels, so a pack check
+catches a missing licence, changed bytes, unreadable alpha or a frame that does not match before a
+page can offer it.
 
 ## Limits
 
