@@ -29,6 +29,18 @@ class TextLine(CuratedModel):
             "(NR1d). A plan stored before the field existed indents nothing."
         ),
     )
+    tail: str | None = Field(
+        default=None,
+        description=(
+            "A row's trailing stated value, drawn against the right edge of its measure: "
+            "a duration the source states. None prints no tail."
+        ),
+    )
+    tail_w_px: Px = Field(
+        default=0,
+        ge=0,
+        description="The measured width of `tail`, reserved from the row's title lines.",
+    )
 
 
 class EndMark(CuratedModel):

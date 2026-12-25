@@ -113,7 +113,7 @@ def _inputs(tmp_path: Path) -> dict[str, Any]:
     item_id = uuid.UUID("44444444-4444-4444-4444-444444444444")
     source_id = uuid.UUID("55555555-5555-5555-5555-555555555555")
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": str(edition_id),
         "frame_id": "a4",
         "page_count": 1,
@@ -471,4 +471,4 @@ def test_renderer_retirement_gate_keeps_stored_contracts_supported() -> None:
         )
     assert renderer_supported(RENDERER_VERSION, PLAN_SCHEMA_VERSION)
     assert not renderer_supported("page-plan/11", 11)
-    assert frozenset({12, 13, 14}) == SUPPORTED_PLAN_SCHEMAS
+    assert frozenset({13, 14, 15}) == SUPPORTED_PLAN_SCHEMAS

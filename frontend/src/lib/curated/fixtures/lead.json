@@ -1,5 +1,5 @@
 {
-  "schema_version": "14",
+  "schema_version": "15",
   "edition_id": "days-reading",
   "frame_id": "a4",
   "provenance": {
@@ -8,10 +8,10 @@
     "style_name": "magazine",
     "style_version": "3",
     "contract_versions": {
-      "facts": "14",
-      "editorial": "14",
-      "style": "14",
-      "page_plan": "14"
+      "facts": "15",
+      "editorial": "15",
+      "style": "15",
+      "page_plan": "15"
     }
   },
   "palette": {
@@ -83,12 +83,16 @@
             {
               "text": "The tide mill that grinds on",
               "width_px": 638,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "the ebb",
               "width_px": 173,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": null,
@@ -156,7 +160,9 @@
             {
               "text": "Iris Okafor 16 min read",
               "width_px": 136,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": null,
@@ -224,12 +230,16 @@
             {
               "text": "It has no engine, no dam and no staff. It still turns out flour for four bakeries, for two",
               "width_px": 608,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "hours a day.",
               "width_px": 87,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": null,
@@ -407,32 +417,44 @@
             {
               "text": "At the top of the tide the wheel turns",
               "width_px": 282,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "backward for an hour, and nobody at",
               "width_px": 283,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "the mill tries to stop it. The stones lift,",
               "width_px": 290,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "the water does what water does, and the",
               "width_px": 305,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "miller walks down to the sill with a mug",
               "width_px": 303,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and waits for the ebb.",
               "width_px": 165,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -500,37 +522,51 @@
             {
               "text": "The building is four hundred years old",
               "width_px": 294,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and has been repaired so often that its",
               "width_px": 290,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "oldest part is the ironwork. Two sets of",
               "width_px": 298,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "stones, one sack hoist, a wall of elm",
               "width_px": 268,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "boards that swells shut in wet weather",
               "width_px": 290,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and has to be pushed. There is no",
               "width_px": 254,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "engine anywhere in it, and no",
               "width_px": 227,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -598,12 +634,16 @@
             {
               "text": "electricity beyond one cable that runs a",
               "width_px": 299,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "lamp.",
               "width_px": 43,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -671,27 +711,37 @@
             {
               "text": "It works two hours in twenty-four, and",
               "width_px": 297,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "those two hours grind about three",
               "width_px": 259,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "hundredweight of flour. That is enough",
               "width_px": 301,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "for four bakeries and a farm shop,",
               "width_px": 258,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "which is the whole of the business.",
               "width_px": 263,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -862,47 +912,65 @@
             {
               "text": "People ask how I make it pay.",
               "width_px": 293,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "It pays because it is small. If I",
               "width_px": 289,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "doubled it I would need a",
               "width_px": 249,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "second man, and then I would",
               "width_px": 297,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "need to sell twice as much, and",
               "width_px": 305,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "then I would need to grind",
               "width_px": 262,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "three tides a day and I would",
               "width_px": 285,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "be buying grain instead of",
               "width_px": 257,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "growing it.",
               "width_px": 107,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -970,7 +1038,9 @@
             {
               "text": "Alice Fenwick, the miller",
               "width_px": 138,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1100,12 +1170,16 @@
             {
               "text": "Why the ebb and not the",
               "width_px": 272,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "flood",
               "width_px": 59,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1173,32 +1247,44 @@
             {
               "text": "A tide mill can be built to work on",
               "width_px": 261,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "either flow. This one works on the ebb",
               "width_px": 293,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "because the pond behind the wall fills",
               "width_px": 286,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "over six hours and empties in four, and",
               "width_px": 297,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a wheel wants a steady head rather than",
               "width_px": 303,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a large one.",
               "width_px": 87,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1266,37 +1352,51 @@
             {
               "text": "The gear is oak, with apple for the",
               "width_px": 260,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "teeth, because apple wears smooth",
               "width_px": 262,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "instead of splintering. Fenwick replaces",
               "width_px": 302,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "about a dozen teeth a year, on a bench",
               "width_px": 290,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "by the door, in the weeks when the",
               "width_px": 267,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "tides are poor and there is nothing to",
               "width_px": 282,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "grind.",
               "width_px": 46,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1364,17 +1464,23 @@
             {
               "text": "The wall itself is the expensive part. It is",
               "width_px": 305,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a scheduled monument, which means",
               "width_px": 285,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "that when a stone moves nobody may",
               "width_px": 288,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1442,12 +1548,16 @@
             {
               "text": "simply put it back. A survey in March",
               "width_px": 288,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "cost more than the year's flour sales.",
               "width_px": 275,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1515,7 +1625,9 @@
             {
               "text": "The two hours",
               "width_px": 162,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1583,32 +1695,44 @@
             {
               "text": "Work starts when the water has fallen",
               "width_px": 288,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "far enough to clear the wheel, which on",
               "width_px": 300,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a spring tide is about an hour and a half",
               "width_px": 300,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "after high water. The sluice gate is a",
               "width_px": 272,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "rack and pinion that takes two hands",
               "width_px": 282,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and most of a person's weight.",
               "width_px": 230,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1676,42 +1800,58 @@
             {
               "text": "Then it is filling, watching, knocking",
               "width_px": 280,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "the hopper, and sweeping. The stones",
               "width_px": 288,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "have to be fed evenly or they heat, and",
               "width_px": 295,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a heated stone scorches the meal, which",
               "width_px": 302,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "cannot be sold. Fenwick judges the feed",
               "width_px": 302,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "by ear from the far end of the room,",
               "width_px": 274,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and stops the whole thing if the note",
               "width_px": 279,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "changes.",
               "width_px": 65,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1841,32 +1981,44 @@
             {
               "text": "The grain comes from two",
               "width_px": 262,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "fields I can see from the door.",
               "width_px": 293,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "There is no part of this that I",
               "width_px": 282,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "cannot walk to in ten minutes,",
               "width_px": 299,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and that is the whole of the",
               "width_px": 267,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "design.",
               "width_px": 71,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -1934,7 +2086,9 @@
             {
               "text": "Alice Fenwick",
               "width_px": 79,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -2064,27 +2218,37 @@
             {
               "text": "The flour is stoneground and",
               "width_px": 222,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "wholemeal and tastes of the wheat it",
               "width_px": 277,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "came from, which changes in June",
               "width_px": 261,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "when the new crop comes in. Two of",
               "width_px": 280,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "the bakeries have stopped buying it at",
               "width_px": 289,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -2235,17 +2399,23 @@
             {
               "text": "least once, for the ordinary reason that",
               "width_px": 295,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a mill with no engine can also have a",
               "width_px": 277,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "week with no wind to dry the grain.",
               "width_px": 273,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -2313,42 +2483,58 @@
             {
               "text": "Fenwick took the mill over from her",
               "width_px": 277,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "uncle in 2011, when the last",
               "width_px": 215,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "commercial miller on this coast retired.",
               "width_px": 298,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "She had been a marine surveyor. She",
               "width_px": 281,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "says the two jobs are the same job: you",
               "width_px": 293,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "look at a thing that is mostly",
               "width_px": 216,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "underwater and you decide what is",
               "width_px": 266,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "holding it up.",
               "width_px": 103,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
@@ -2416,47 +2602,65 @@
             {
               "text": "The wheel was rebuilt in 2018 by a firm",
               "width_px": 305,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "from the other side of the country, and",
               "width_px": 296,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "it has not been touched since. The next",
               "width_px": 297,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "big job is the wall, and there is no",
               "width_px": 253,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "money for the wall, and there is no plan",
               "width_px": 303,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "for the wall that does not involve a",
               "width_px": 264,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "grant. Meanwhile the tide comes twice",
               "width_px": 294,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "a day and the stones turn for two hours,",
               "width_px": 303,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             },
             {
               "text": "and the flour goes out on a bicycle.",
               "width_px": 264,
-              "indent_px": 0
+              "indent_px": 0,
+              "tail": null,
+              "tail_w_px": 0
             }
           ],
           "item_id": "d-reading-r1",
