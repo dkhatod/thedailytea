@@ -66,6 +66,8 @@ comment_git = { role = "library", owner = "harness" }
 compose_ext = { role = "gate", owner = "composition" }
 compose_ext_core = { role = "library", owner = "composition" }
 compose_ext_names = { role = "library", owner = "composition" }
+compose_ext_preview = { role = "library", owner = "composition" }
+compose_ext_scaffold = { role = "library", owner = "composition" }
 concept_families = { role = "library", owner = "docs" }
 concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
