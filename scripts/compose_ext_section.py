@@ -173,11 +173,12 @@ def section_preview_result(
     *,
     started: float,
 ) -> dict[str, Any]:
+    composed_started = time.perf_counter()
+    edited = composed_started - started
     results = compose_sections(
         style, contract, preview.input, frames=preview.frames, page_id=manifest.id
     )
-    edited = time.perf_counter() - started
-    composed_started = time.perf_counter()
+    composed = time.perf_counter() - composed_started
     frames = {frame.frame_id: frame for frame in style.frames}
     measures: dict[str, Any] = {}
     for frame_id, result in results.items():
@@ -230,7 +231,6 @@ def section_preview_result(
                 "total_paragraphs": result.total_paragraphs,
             },
         }
-    composed = time.perf_counter() - composed_started
     return {
         "pack": manifest.id,
         "version": manifest.version,
