@@ -35,6 +35,8 @@ def match_url(value: str) -> UrlMatch | None:
             return None
         city = path[0].lower()
     else:
+        if any(ch in raw for ch in "./:@?#\\"):
+            return None
         city = re.sub(r"[^a-z0-9]+", "-", lowered.split(",")[0]).strip("-")
         if not city or not _CITY.match(city) or len(city) > 63:
             return None

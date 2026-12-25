@@ -11,7 +11,9 @@ import pytest
 from app.plugins.host import PluginHost
 from app.plugins.manifest import ManifestError, load_manifest
 from app.plugins.sdk import SearchQuery, TypedFailure
+from app.schemas.source_preview import SourcePreviewRequest
 from app.services.source_capabilities import capabilities_from_manifest
+from app.services.source_preview_support import PreviewCache, _reason, _response
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "backend" / "tests" / "fixtures"
@@ -257,3 +259,68 @@ def test_substack_and_allevent_url_detection_is_pure() -> None:
     events = plugins["all_events"].module
     assert events.match_url("https://allevents.in/blacksburg/all").config == {"city": "blacksburg"}
     assert events.match_url("Blacksburg, Virginia").config == {"city": "blacksburg"}
+
+
+def test_detection_ownership_rejects_generic_urls_and_handles() -> None:
+    plugins = _host()
+    substack = plugins["substack"].module
+    events = plugins["all_events"].module
+    for value in (
+        "example.com",
+        "example.com/feed.xml",
+        "https://example.com/p/post",
+        "@Platformer",
+        "https://evil.test/feed",
+    ):
+        assert events.match_url(value) is None, value
+    assert substack.match_url("https://example.com/p/post") is None
+    assert substack.match_url("@Platformer").config == {
+        "url": "https://platformer.substack.com/feed"
+    }
+    assert events.match_url("https://allevents.in/blacksburg/all").config == {"city": "blacksburg"}
+    assert events.match_url("Blacksburg, Virginia").config == {"city": "blacksburg"}
+
+
+def test_auth_kind_priority_covers_mixed_requirements() -> None:
+    mixed_key = capabilities_from_manifest(
+        {
+            "name": "Mixed",
+            "config_schema": {
+                "required": ["api_key"],
+                "properties": {
+                    "api_key": {"type": "string", "secret": True},
+                    "session_cookie": {"type": "string", "secret": True},
+                },
+            },
+            "auth_provider": "spotify",
+        }
+    )
+    assert mixed_key.auth_kind == "required_key"
+    mixed_login = capabilities_from_manifest(
+        {
+            "name": "Mixed",
+            "config_schema": {
+                "required": [],
+                "properties": {"session_cookie": {"type": "string", "secret": True}},
+            },
+            "auth_provider": "spotify",
+        }
+    )
+    assert mixed_login.auth_kind == "account_login"
+
+
+def test_preview_cache_expires_entries_and_evicts_oldest() -> None:
+    request = SourcePreviewRequest(input="https://example.com/feed.xml")
+    value = _response(kind="url", state="ok", request=request, reason=_reason("ok"))
+    cache = PreviewCache(max_entries=2, ttl_s=10.0)
+    key = ("user", "url", "rss", "https://example.com/feed.xml", "5")
+    cache.put(key, value, now=100.0)
+    assert cache.get(key, now=109.9) is not None
+    assert cache.get(key, now=110.0) is None
+    first, second, third = ("a",), ("b",), ("c",)
+    cache.put(first, value, now=0.0)
+    cache.put(second, value, now=0.0)
+    cache.put(third, value, now=0.0)
+    assert cache.get(first, now=1.0) is None
+    assert cache.get(second, now=1.0) is not None
+    assert cache.get(third, now=1.0) is not None

@@ -8974,7 +8974,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 43,
+   "consumers": 44,
    "lines": 13
   },
   {
@@ -9048,6 +9048,16 @@
    "lines": 19
   },
   {
+   "name": "SearchQuery",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "SearchQuery",
+   "area": "backend/plugins",
+   "purpose": "One typed provider-name query handed to a plugin's search entry.",
+   "consumers": 9,
+   "lines": 6
+  },
+  {
    "name": "UrlMatch",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -9076,16 +9086,6 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 8,
    "lines": 12
-  },
-  {
-   "name": "SearchQuery",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "SearchQuery",
-   "area": "backend/plugins",
-   "purpose": "One typed provider-name query handed to a plugin's search entry.",
-   "consumers": 8,
-   "lines": 6
   },
   {
    "name": "load_manifest",
@@ -9618,6 +9618,16 @@
    "lines": 11
   },
   {
+   "name": "SourcePreviewRequest",
+   "kind": "class",
+   "path": "backend/app/schemas/source_preview.py",
+   "symbol": "SourcePreviewRequest",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 16
+  },
+  {
    "name": "EditionItemEntry",
    "kind": "class",
    "path": "backend/app/schemas/edition_item.py",
@@ -9636,16 +9646,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 18
-  },
-  {
-   "name": "SourcePreviewRequest",
-   "kind": "class",
-   "path": "backend/app/schemas/source_preview.py",
-   "symbol": "SourcePreviewRequest",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 16
   },
   {
    "name": "EditionWhyResponse",
@@ -10328,6 +10328,36 @@
    "lines": 18
   },
   {
+   "name": "PreviewCache",
+   "kind": "class",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "PreviewCache",
+   "area": "backend/services",
+   "purpose": "Bounded per-process TTL cache for credential-free preview answers.",
+   "consumers": 3,
+   "lines": 27
+  },
+  {
+   "name": "_reason",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_reason",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "_response",
+   "kind": "function",
+   "path": "backend/app/services/source_preview_support.py",
+   "symbol": "_response",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 39
+  },
+  {
    "name": "_state_cutout",
    "kind": "function",
    "path": "backend/app/services/picture_passes.py",
@@ -10708,16 +10738,6 @@
    "lines": 6
   },
   {
-   "name": "PreviewCache",
-   "kind": "class",
-   "path": "backend/app/services/source_preview_support.py",
-   "symbol": "PreviewCache",
-   "area": "backend/services",
-   "purpose": "Bounded per-process TTL cache for credential-free preview answers.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
    "name": "Provenance",
    "kind": "class",
    "path": "backend/app/services/cutout_store.py",
@@ -10816,26 +10836,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 13
-  },
-  {
-   "name": "_reason",
-   "kind": "function",
-   "path": "backend/app/services/source_preview_support.py",
-   "symbol": "_reason",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "_response",
-   "kind": "function",
-   "path": "backend/app/services/source_preview_support.py",
-   "symbol": "_response",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 39
   },
   {
    "name": "_setup_params",
@@ -10945,7 +10945,7 @@
    "area": "backend/services",
    "purpose": "The loaded plugin's manifest row, or `PluginUnknownError`.",
    "consumers": 2,
-   "lines": 10
+   "lines": 11
   },
   {
    "name": "check_edition_binding",
@@ -12504,7 +12504,7 @@
    "symbol": "REPORTS_WINDOWS",
    "area": "tools/test_visibility",
    "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 20,
+   "consumers": 21,
    "lines": 18
   },
   {

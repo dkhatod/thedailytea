@@ -2,7 +2,8 @@
 
 `plugins` has no `user_id`: it belongs to the instance, like
 `instance_settings`. The worker writes what it loaded; the API reads it to
-build source settings forms, because the API never imports plugin code.
+build source settings forms and capability descriptors, while preview/search
+loads plugin modules on demand through the host (docs/plugins.md).
 """
 
 from __future__ import annotations

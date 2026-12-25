@@ -43,9 +43,10 @@ auth_kind, auth_requirements}). `connect` is derived from `[auth]`, `identity_ke
 schema's `readOnly` fields, and auth requirements from the schema's `secret` fields and the
 plugin's `[auth]` declaration: each requirement carries `kind` (`optional_key|required_key|
 account_login`), `config_keys`, `label`, `benefit`, `required`, `secret`, `help`, `action`
-(`save_key|connect_account`) and `provider`; `auth_kind` summarises the first requirement or
-`none`. Schema properties may add an optional `auth: {benefit, help}` annotation; otherwise the
-existing `title`/`description` carry the label and help. `[auth]` may carry optional
+(`save_key|connect_account`) and `provider`; `auth_kind` summarises the strongest requirement
+(`required_key`, else `account_login`, else `optional_key`) or `none`. Schema properties may add
+an optional `auth: {benefit, help}` annotation; otherwise the existing `title`/`description` carry
+the label and help. `[auth]` may carry optional
 `label`/`benefit`/`help` for the account-login button. A plugin without `[capabilities]`
 answers with an honest unsupported descriptor; adding or removing a loaded plugin changes the
 catalogue and preview/search behaviour with no backend edit.
@@ -88,10 +89,12 @@ Optional capability entries sit beside `fetch`:
 
 `POST /v1/sources/preview` is the one non-mutating read used before adding a source. Its request is
 `{input, plugin_id?, limit?}`; without `plugin_id` it matches loaded `url_extract` plugins' pure
-detection, then falls back to host feed extraction (feed parsing, HTML alternate-feed discovery and
-recipe inspection on repeated blocks). With `plugin_id` it previews a provider URL/match or name
-query, calls the plugin's `search`/`fetch` through the shared `ctx.http` layer with a bounded
-timeout, and returns the typed `SourcePreviewOut`: `kind`, `state` (`ok|empty|no_results|no_feed|
+detection (a provider claims only the URL/handle forms its adapter owns; more than one claim returns
+`ambiguous` with every matching provider), then falls back to host feed extraction (feed parsing,
+HTML alternate-feed discovery and recipe inspection on repeated blocks) when no provider claims the
+input. With `plugin_id` it previews a provider URL/match or name query, calls the plugin's
+`search`/`fetch` through the shared `ctx.http` layer with a bounded timeout, and returns the typed
+`SourcePreviewOut`: `kind`, `state` (`ok|empty|no_results|no_feed|
 ambiguous|multiple_feeds|not_found|forbidden|private|auth_required|rate_limited|timeout|unreachable|
 refused|parse_error|plugin_crash|schema_violation|unsupported`), `plugin_id`, `display_name`,
 `capability`, `detected_provider`, `canonical_url`, `feed_urls`, `source_name`, safe identity
@@ -138,4 +141,4 @@ Every ingest writes a `source_runs` row: status `ok|partial|failed`, typed error
 
 At worker start the worker scans built-in plugins, then `PLUGINS_DIR` only if explicitly set. It validates each manifest for SDK compatibility and writes parsed manifest/schema rows to the `plugins` table (`loaded`/`error`/`scanned_at`); a failed plugin is skipped with its error. There is no admin UI for enabling/disabling plugins and no enabled column.
 
-Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The API reads the worker's catalogue for setup descriptors and loads built-in plus `PLUGINS_DIR` plugin modules on demand for preview/search through the same host, with bounded timeouts and no database handle. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.
+Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The API reads the worker's catalogue for setup descriptors and loads built-in plus `PLUGINS_DIR` plugin modules on demand for preview/search through the same host, with bounded timeouts and no database handle; those modules are cached after the API's first preview, so installing a folder needs an API restart as well as the worker restart that records the catalogue row. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.

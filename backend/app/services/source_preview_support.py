@@ -83,9 +83,6 @@ def _reason(code: str, **params: object) -> PreviewReason:
     return PreviewReason(kind="source_preview", code=code, params=params)
 
 
-_TAG = re.compile(r"<[^>]*>")
-
-
 def _text(value: object, limit: int = _TEXT_MAX) -> str | None:
     if not isinstance(value, str):
         return None

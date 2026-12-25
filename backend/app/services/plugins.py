@@ -1,8 +1,10 @@
 """The plugin catalog the API reads (docs/plugins.md §7).
 
-The worker loads plugin code; the API never does. So the worker records each
-loaded manifest — config schema included — in `plugins`, and the API builds
-settings forms from that row.
+The worker records each loaded manifest — config schema included — in
+`plugins`, and the API builds settings forms and capability descriptors from
+that row. Preview and name search additionally load built-in and `PLUGINS_DIR`
+plugin modules on demand through the plugin host, with bounded timeouts and no
+database handle (docs/plugins.md).
 """
 
 from __future__ import annotations
@@ -68,7 +70,8 @@ async def catalog_entry(session: AsyncSession, plugin_id: str) -> dict[str, Any]
     """The loaded plugin's manifest row, or `PluginUnknownError`.
 
     What the setup card reads: the name and the config schema the form is
-    generated from (the API never imports plugin code, docs/plugins.md §7).
+    generated from. Preview also reads this row before loading the plugin module
+    on demand through the host (docs/plugins.md §7).
     """
     manifest = await get_manifest(session, plugin_id)
     if manifest is None:

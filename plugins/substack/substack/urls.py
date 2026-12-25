@@ -65,8 +65,4 @@ def match_url(value: str) -> UrlMatch | None:
             return None
         feed = f"https://{label}.substack.com/feed"
         return UrlMatch(config={"url": feed}, source_name=label, canonical_url=feed)
-    if len(path) >= 2 and path[0] == "p":
-        label = host.removeprefix("www.").split(".")[0]
-        feed = f"https://{host.removeprefix('www.')}/feed"
-        return UrlMatch(config={"url": feed}, source_name=label[:100], canonical_url=feed)
     return None

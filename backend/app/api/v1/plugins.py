@@ -1,9 +1,11 @@
 """Plugin catalog routes (docs/plugins.md §7; docs/auth-and-api.md §4).
 
 The worker writes the loaded plugins to the `plugins` table at start-up,
-including each plugin's parsed config schema. The API never imports plugin
-code, so this read is the only way a client learns which plugins exist and
-what their settings forms look like.
+including each plugin's parsed config schema. This read is the catalogue for
+which plugins exist and what their settings forms look like; preview and name
+search separately load built-in and `PLUGINS_DIR` plugin modules on demand
+through the plugin host with bounded timeouts and no database handle
+(docs/plugins.md).
 
 One route, one model: the sources page fetches this once per load and opens a
 plugin's setup card from it. There is no separate per-plugin read — the list

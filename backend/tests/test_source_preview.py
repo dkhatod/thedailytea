@@ -24,6 +24,7 @@ from app.db import Database
 from app.main import create_app
 from app.plugins.host import PluginHost
 from app.services.plugins import record_loaded_plugins
+from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import feed
 from tests.support import app_settings, make_user, sweep_users
 
@@ -307,6 +308,8 @@ async def test_url_preview_feed_html_and_error_states(
             return httpx.Response(403)
         if host == "example.com" and path == "/missing.xml":
             return httpx.Response(404)
+        if host == "example.com" and path == "/slow.xml":
+            raise httpx.ReadTimeout("slow", request=request)
         if host == "search.example" and path == "/alpha.xml":
             return httpx.Response(
                 200, content=FEED_BYTES, headers={"content-type": "application/rss+xml"}
@@ -370,6 +373,11 @@ async def test_url_preview_feed_html_and_error_states(
             )
         ).json()
         assert missing["state"] == "not_found"
+        timeout = (
+            await client.post("/v1/sources/preview", json={"input": "https://example.com/slow.xml"})
+        ).json()
+        assert timeout["state"] == "timeout" and timeout["available"] is False
+        assert timeout["reason"]["code"] == "timeout"
         paper = (await client.get("/v1/profiles/default")).json()
         assert (await client.get(f"/v1/profiles/{paper['id']}/sources")).json() == []
     await sweep_users(session, [user_id])
@@ -510,6 +518,131 @@ async def test_synthetic_plugin_present_absent_removed_and_host_held_key(
         assert removed.status_code == 404
         assert removed.json()["code"] == "plugin_unknown"
     await sweep_users(session, [user_one, user_two])
+
+
+async def test_no_plugin_id_detection_uses_provider_ownership_and_generic_fallback(
+    database: Database, session: AsyncSession, clean_plugins: None
+) -> None:
+    await _seed(session)
+    user_id = await make_user(session)
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        host, path = request.url.host, request.url.path
+        if host == "example.com" and path == "/feed.xml":
+            return httpx.Response(
+                200, content=FEED_BYTES, headers={"content-type": "application/rss+xml"}
+            )
+        if host == "example.com" and path in ("/", "/p/post"):
+            return httpx.Response(
+                200,
+                text="<html><head><title>Plain Page</title></head><body>hi</body></html>",
+                headers={"content-type": "text/html"},
+            )
+        if host == "platformer.substack.com" and path == "/feed":
+            return httpx.Response(
+                200, content=FEED_BYTES, headers={"content-type": "application/rss+xml"}
+            )
+        if host == "www.youtube.com":
+            return httpx.Response(500)
+        return httpx.Response(500)
+
+    async with _client(database, handler=handler) as (_app, client, router):
+        await _auth(client, session, user_id)
+        scheme_less = (
+            await client.post(
+                "/v1/sources/preview", json={"input": "example.com/feed.xml", "limit": 1}
+            )
+        ).json()
+        assert scheme_less["state"] == "ok", scheme_less
+        assert scheme_less["plugin_id"] == "rss"
+        assert scheme_less["detected_provider"] == "rss"
+        assert scheme_less["config"] == {"url": "https://example.com/feed.xml"}
+        assert scheme_less["available"] is True
+        bare = (await client.post("/v1/sources/preview", json={"input": "example.com"})).json()
+        assert bare["plugin_id"] == "rss" and bare["detected_provider"] == "rss"
+        assert bare["state"] == "no_feed" and bare["available"] is False
+        misleading = (
+            await client.post("/v1/sources/preview", json={"input": "https://example.com/p/post"})
+        ).json()
+        assert misleading["plugin_id"] == "rss" and misleading["detected_provider"] == "rss"
+        assert misleading["state"] == "no_feed" and misleading["available"] is False
+        assert "https://example.com/p/post" in seen
+        assert "https://example.com/feed" not in seen
+        before = len(router.requests)
+        handle = (await client.post("/v1/sources/preview", json={"input": "@Platformer"})).json()
+        assert handle["state"] == "ambiguous" and handle["available"] is False
+        assert handle["plugin_id"] is None and handle["detected_provider"] is None
+        assert handle["reason"]["code"] == "ambiguous"
+        assert handle["reason"]["params"]["providers"] == ["substack", "youtube"]
+        assert len(router.requests) == before
+        substack_choice = (
+            await client.post(
+                "/v1/sources/preview",
+                json={"plugin_id": "substack", "input": "@Platformer", "limit": 1},
+            )
+        ).json()
+        assert substack_choice["state"] == "ok", substack_choice
+        assert substack_choice["plugin_id"] == "substack"
+        assert substack_choice["detected_provider"] == "substack"
+        assert substack_choice["config"] == {"url": "https://platformer.substack.com/feed"}
+        youtube_choice = (
+            await client.post(
+                "/v1/sources/preview", json={"plugin_id": "youtube", "input": "@Platformer"}
+            )
+        ).json()
+        assert youtube_choice["plugin_id"] == "youtube"
+        assert youtube_choice["detected_provider"] == "youtube"
+        assert youtube_choice["state"] != "ambiguous"
+        assert any("youtube.com" in url for url in seen)
+        city = (
+            await client.post("/v1/sources/preview", json={"input": "Blacksburg, Virginia"})
+        ).json()
+        assert city["state"] == "unsupported" and city["plugin_id"] == "all_events"
+        assert city["detected_provider"] == "all_events" and city["available"] is False
+        assert city["reason"]["params"]["setup_input"] == "city"
+        paper = (await client.get("/v1/profiles/default")).json()
+        assert (await client.get(f"/v1/profiles/{paper['id']}/sources")).json() == []
+    await sweep_users(session, [user_id])
+
+
+async def test_connected_account_preview_injects_and_refreshes_access_token(
+    stack: Stack,
+    session: AsyncSession,
+    clean_plugins: None,
+    users: list[str],
+) -> None:
+    await _seed(session, {"login_demo"}, fixture_dir=FIXTURE_PLUGINS)
+    stack.app.state.settings = stack.app.state.settings.model_copy(
+        update={"plugins_dir": FIXTURE_PLUGINS}
+    )
+    client, _ = await signed_in(stack, users)
+    connected = await connect(stack, client)
+    assert connected.status_code == 200, connected.text
+    connection_id = connected.json()["connection"]["id"]
+    first = await client.post(
+        "/v1/sources/preview", json={"plugin_id": "login_demo", "input": "account"}
+    )
+    assert first.status_code == 200, first.text
+    data = first.json()
+    assert data["state"] == "empty" and data["available"] is True
+    assert data["plugin_id"] == "login_demo"
+    assert data["matches"][0]["config"] == {"connection_id": "00000000-0000-0000-0000-000000000001"}
+    _refresh, access = stack.fake.tokens_of("spotify_ada")
+    assert access and access[-1] not in first.text
+    assert stack.fake.refresh_calls == 0
+    await expire_access_token(session, connection_id)
+    second = await client.post(
+        "/v1/sources/preview", json={"plugin_id": "login_demo", "input": "account"}
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["state"] == "empty" and second.json()["available"] is True
+    assert stack.fake.refresh_calls == 1
+    _refresh2, access2 = stack.fake.tokens_of("spotify_ada")
+    assert len(access2) > len(access)
+    assert access2[-1] not in second.text
+    assert access[-1] not in second.text
 
 
 async def test_preview_rate_limit_is_typed(
