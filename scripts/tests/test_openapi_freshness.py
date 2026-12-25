@@ -62,6 +62,7 @@ def test_manifest_check_includes_openapi_codegen_and_propagates_failures(
         "_stamps_check",
     ):
         monkeypatch.setattr(derive_manifest, name, lambda *args, **kwargs: 0)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda *args, **kwargs: 0)
     for code in (1, 2):
         seen: list[bool] = []
         monkeypatch.setattr(derive_manifest, "_openapi_codegen", _counting_gate(code, seen))
@@ -85,6 +86,7 @@ def test_manifest_commit_runs_openapi_writer_and_stops_not_measured(
         return 2
 
     monkeypatch.setattr(derive_manifest, "_openapi_codegen", gate)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 0)
     assert derive_manifest.commit(tmp_path) == 2
     assert seen == [True], "commit must regenerate the pair through the manifest writer"
 
@@ -96,6 +98,7 @@ def test_rederive_writer_flow_includes_openapi_and_propagates_not_measured(
     for name in ("_docs", "_script_count", "_reachable", "_report", "_stamps"):
         monkeypatch.setattr(rederive, name, lambda *args, **kwargs: 0)
     monkeypatch.setattr(rederive, "_openapi_codegen", lambda root: 0)
+    monkeypatch.setattr(rederive, "_schema_doc", lambda root: 0)
     assert rederive.main([], root=tmp_path) == 0
     monkeypatch.setattr(rederive, "_openapi_codegen", lambda root: 2)
     assert rederive.main([], root=tmp_path) == 2

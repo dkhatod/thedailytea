@@ -24,6 +24,12 @@ import derive_coverage  # noqa: E402  # pyrefly: ignore[missing-import] - covera
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.derive_gates import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    openapi_codegen as _openapi_codegen,
+)
+from tools.derive_gates import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    schema_doc as _schema_doc,
+)
 from tools.schema_doc import (  # noqa: E402  # pyrefly: ignore[missing-import]
     SCHEMA_BEGIN,
     SCHEMA_END,
@@ -546,22 +552,6 @@ def _manifest_gate(root: Path) -> int:
     for problem in problems:
         rederive._say("manifest", problem)
     return rederive.REFUSED if problems else 0
-
-
-def _openapi_codegen(root: Path, *, write: bool) -> int:
-    from tools import openapi_codegen as gate
-
-    code, detail = gate.run(root, check=not write)
-    rederive._say("openapi codegen", detail)
-    return code
-
-
-def _schema_doc(root: Path, *, write: bool) -> int:
-    from tools import schema_doc as gate
-
-    code, detail = gate.run(root, check=not write, fresh=True)
-    rederive._say("schema doc", detail)
-    return code
 
 
 def check(root: Path = ROOT) -> int:

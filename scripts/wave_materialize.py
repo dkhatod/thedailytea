@@ -363,7 +363,7 @@ def materialize(
             if code != 0:
                 raise Refusal(
                     code if code == NOT_MEASURED else REFUSED,
-                    f"canonical rederive --commit exited {code} (openapi/codegen/schema doc/DB fail-closed)",
+                    f"canonical rederive --commit exited {code} (schema doc/DB fail-closed)",
                 )
             if ws.git(wt, "status", "--porcelain").stdout.strip():
                 raise Refusal(REFUSED, "rederive --commit left a dirty worktree")
