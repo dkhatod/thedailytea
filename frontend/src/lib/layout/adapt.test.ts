@@ -13,7 +13,7 @@ import {
 
 const DETAIL: EditionDetailDto = {
 	id: '0b3a',
-	profile_id: '0b3a-profile',
+	paper_id: '0b3a-profile',
 	number: 7,
 	composed_at: '2026-10-13T10:02:00+00:00',
 	status: 'ready',
@@ -339,7 +339,7 @@ describe('blocksFrom', () => {
 describe('the frozen page reaches the reader', () => {
 	const detail = {
 		id: 'e1',
-		profile_id: 'p1',
+		paper_id: 'p1',
 		number: 42,
 		composed_at: '2026-10-18T06:00:00Z',
 		status: 'ready',

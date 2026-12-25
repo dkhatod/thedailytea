@@ -58,7 +58,7 @@ def test_edition_list_declares_its_response_model() -> None:
     # must name exactly the wire shape the handler already sends.
     app = create_app(make_settings())
     spec = app.openapi()
-    operation = spec["paths"]["/v1/profiles/{profile_id}/editions"]["get"]
+    operation = spec["paths"]["/v1/papers/{paper_id}/editions"]["get"]
     schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema == {"$ref": "#/components/schemas/EditionListResponse"}
     props = spec["components"]["schemas"]["EditionListResponse"]["properties"]

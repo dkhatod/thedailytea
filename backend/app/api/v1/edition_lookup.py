@@ -1,6 +1,6 @@
 """Edition lookup by number: the open path without a list scan (read-path-1).
 
-`findEdition` on the reader side paged `GET /v1/profiles/{id}/editions?limit=100` until the
+`findEdition` on the reader side paged `GET /v1/papers/{id}/editions?limit=100` until the
 number appeared: 1-5 requests, up to 100 summaries each. This route resolves the number,
 its nearest older/newer neighbours and the sidebar's newest page in one HTTP call, scoped
 to the caller (another reader's paper is 404, never 403).
@@ -58,7 +58,7 @@ def _summary(row: dict[str, Any]) -> EditionSummary:
 
 
 @router.get(
-    "/profiles/{profile_id}/editions/by-number/{number}",
+    "/papers/{paper_id}/editions/by-number/{number}",
     response_model=EditionLookupResponse,
     responses={
         200: {"headers": _LOOKUP_HEADERS},
@@ -70,7 +70,7 @@ def _summary(row: dict[str, Any]) -> EditionSummary:
     openapi_extra={"security": [{"cookieAuth": []}]},
 )
 async def get_edition_by_number(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     number: int,
     request: Request,
     session: AsyncSession = Depends(get_session),
@@ -79,7 +79,7 @@ async def get_edition_by_number(
 ) -> Response:
     found = await edition_by_number(
         session,
-        profile_id=profile_id,
+        profile_id=paper_id,
         user_id=user.id,
         number=number,
         recent_limit=limit,

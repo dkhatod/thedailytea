@@ -2,7 +2,7 @@
  * The one place the edition page gets its data (docs/auth-and-api.md §5).
  *
  * Resolves the edition by its paper number in one call
- * (`GET /v1/profiles/{id}/editions/by-number/{number}`, read-path-1), then its
+ * (`GET /v1/papers/{id}/editions/by-number/{number}`, read-path-1), then its
  * detail, forwarding the session cookie on the internal network, as `api.ts`
  * does for auth. FastAPI is never reached from the browser.
  */
@@ -57,7 +57,7 @@ async function lookupEdition(
 	return getJson<EditionLookupDto>(
 		reader,
 		token,
-		`/v1/profiles/${encodeURIComponent(profileId)}/editions/by-number/${number}?limit=${SIDEBAR_LIMIT}`
+		`/v1/papers/${encodeURIComponent(profileId)}/editions/by-number/${number}?limit=${SIDEBAR_LIMIT}`
 	);
 }
 
@@ -150,7 +150,7 @@ async function readNextEdition(
 ): Promise<NextEdition | null> {
 	try {
 		const response = await reader.fetch(
-			`${baseUrl()}/v1/profiles/${encodeURIComponent(paperId)}/schedule`,
+			`${baseUrl()}/v1/papers/${encodeURIComponent(paperId)}/schedule`,
 			{ headers: { cookie: `${SESSION_COOKIE}=${token}` } }
 		);
 		if (!response.ok) return null;

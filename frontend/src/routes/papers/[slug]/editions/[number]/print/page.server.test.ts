@@ -31,7 +31,7 @@ const PLAN: ReaderPagePlan = {
 };
 const DETAIL: EditionDetailDto = {
 	id: EDITION_ID,
-	profile_id: PROFILE,
+	paper_id: PROFILE,
 	number: 3,
 	composed_at: '2026-10-12T10:00:00Z',
 	status: 'ready',
@@ -85,8 +85,8 @@ interface PlanOptions {
 function api(options: PlanOptions = {}) {
 	return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = new URL(String(input));
-		if (url.pathname === `/v1/profiles/${PROFILE}/schedule`) return json(SCHEDULE);
-		if (url.pathname === `/v1/profiles/${PROFILE}/editions/by-number/3`) {
+		if (url.pathname === `/v1/papers/${PROFILE}/schedule`) return json(SCHEDULE);
+		if (url.pathname === `/v1/papers/${PROFILE}/editions/by-number/3`) {
 			if (options.editionStatus) return json({ code: 'not_found' }, options.editionStatus);
 			const edition = signature();
 			return json({
@@ -97,7 +97,7 @@ function api(options: PlanOptions = {}) {
 				has_more: false
 			});
 		}
-		if (/^\/v1\/profiles\/[^/]+\/editions\/by-number\/\d+$/.test(url.pathname)) {
+		if (/^\/v1\/papers\/[^/]+\/editions\/by-number\/\d+$/.test(url.pathname)) {
 			return json({ code: 'not_found' }, 404);
 		}
 		if (url.pathname === `/v1/editions/${EDITION_ID}`) return json(DETAIL);

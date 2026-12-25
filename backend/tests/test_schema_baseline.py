@@ -389,7 +389,7 @@ async def test_live_foreign_keys_match_columns_targets_and_delete_actions(
         match = re.match(
             r"FOREIGN KEY \((?P<local>[^)]+)\) REFERENCES (?P<target>[^(]+)"
             r"\((?P<remote>[^)]+)\)(?: ON DELETE (?P<delete>.+?))?"
-            r"(?: NOT DEFERRABLE)?$",
+            r"(?:(?: DEFERRABLE INITIALLY DEFERRED)|(?: NOT DEFERRABLE))?$",
             definition,
         )
         assert match is not None, definition

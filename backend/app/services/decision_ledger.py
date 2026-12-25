@@ -408,7 +408,7 @@ def build_edition_why(
     )
     return EditionWhyResponse(
         edition_id=str(edition["id"]),
-        profile_id=str(edition["profile_id"]),
+        paper_id=str(edition["paper_id"]),
         number=int(cast("int", edition["number"])),
         local_date=cast("date", edition["local_date"]),
         composed_at=cast("datetime", edition["composed_at"]),
