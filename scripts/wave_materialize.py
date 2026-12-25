@@ -6,13 +6,16 @@ exact-SHA review JSON, review_currency exit 0, required PR CI success, wave-owne
 owner hold absence and revamp criteria disposition PASS. Builds source-only wave commits from the
 frozen base and PR heads, prechecks source equivalence against the source-only tip before
 creating a branch/worktree or running codegen, then materializes codegen (`make docs-openapi`)
-and one canonical `rederive.py --commit` in a temporary worktree, rechecks equivalence at the
-wave tip and writes a receipt mapping each reviewed head source blob to the wave-tip blob with
-status exact, line_hand_exact, section_hand_exact, base_merge_exact or declared_delta. Any
-refusal removes a newly created wave branch/worktree/receipt and preserves pre-existing refs.
-Never pushes, merges or edits PR branches.
+and one canonical `rederive.py --commit` in a temporary worktree -- including the DB-backed
+`docs/schema.md` section from a fresh disposable database migrated at the wave tip, failing closed
+when no database/migration is measurable -- rechecks equivalence at the wave tip and writes a
+receipt mapping each reviewed head source blob to the wave-tip blob with status exact,
+line_hand_exact, section_hand_exact, base_merge_exact or declared_delta. Any refusal removes a
+newly created wave branch/worktree/receipt and preserves pre-existing refs. Never pushes, merges or
+edits PR branches.
 
-Exit: 0 green + receipt · 1 refused · 2 NOT MEASURED (offline codegen/live base/preflight)."""
+Exit: 0 green + receipt · 1 refused · 2 NOT MEASURED (offline codegen/live base/preflight or
+unavailable database/migration for the schema doc)."""
 
 from __future__ import annotations
 
@@ -360,7 +363,7 @@ def materialize(
             if code != 0:
                 raise Refusal(
                     code if code == NOT_MEASURED else REFUSED,
-                    f"canonical rederive --commit exited {code} (codegen/schema fail-closed)",
+                    f"canonical rederive --commit exited {code} (openapi/codegen/schema doc/DB fail-closed)",
                 )
             if ws.git(wt, "status", "--porcelain").stdout.strip():
                 raise Refusal(REFUSED, "rederive --commit left a dirty worktree")
@@ -384,7 +387,8 @@ def materialize(
                     for line in ws.git_ok(
                         root, "diff", "--name-only", f"{base}..{final_tip}", what="wave tip diff"
                     ).splitlines()
-                    if line.strip() in derive_manifest.DERIVED_PATHS
+                    if line.strip()
+                    in (derive_manifest.DERIVED_PATHS | derive_manifest.SECTION_PATHS)
                 }
             )
             removed = _clean_worktree(root, wt) if wt.exists() else True

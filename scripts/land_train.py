@@ -353,7 +353,11 @@ def _rederive_and_commit(tree: Path, message: str, commands: Commands, run: Runn
     touched = changes(tree, run)
     if not touched:
         return 0
-    foreign = [path for path in touched if path not in derive_manifest.DERIVED_PATHS]
+    foreign = [
+        path
+        for path in touched
+        if path not in (derive_manifest.DERIVED_PATHS | derive_manifest.SECTION_PATHS)
+    ]
     if foreign:
         print(
             f"land-train: STOP: rederive touched non-derived {', '.join(foreign)} — a hand "

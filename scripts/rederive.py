@@ -1,11 +1,13 @@
 """One command for every generated derived artifact, in the canonical order that keeps them true.
 
 Order: size pins (a raise refuses before anything writes), concepts, scripts inventory, EXPECTED,
-reachable pins, report page, wall stamps. Worktree-derived artifacts run on any tree; report and
+reachable pins, docs/schema.md DDL (DB-backed; fail-closed when no database/migration is
+measurable), report page, wall stamps. Worktree-derived artifacts run on any tree; report and
 stamps name a commit and run only on a clean tree (a dirty tree skips them). A pin the tree cannot
-derive is named and fails (1), never invented; a writer failure is 2. Codegen is owned by the
-manifest `make docs-openapi` row, materialized by wave_materialize. Exit: 0 green · 1 drift or
-hand decision · 2 refused.
+derive is named
+and fails (1), never invented; a writer failure is 2. Codegen is owned by the manifest
+`make docs-openapi` row, materialized by wave_materialize. Exit: 0 green · 1 drift or hand
+decision · 2 refused.
 
     uv run python scripts/rederive.py --check|--commit|--manifest|--ownership|--source-check
 """
@@ -133,6 +135,13 @@ def _openapi_codegen(root: Path) -> int:
     return derive_manifest._openapi_codegen(root, write=True)
 
 
+def _schema_doc(root: Path) -> int:
+    """Regenerate docs/schema.md section 3 from a disposable DB migrated at this tree's head."""
+    import derive_manifest  # pyrefly: ignore[missing-import] - the manifest owns the step
+
+    return derive_manifest._schema_doc(root, write=True)
+
+
 def _stamps(root: Path, clean: bool) -> int:
     """Refresh the stale wall stamps, only on a clean tree: a stamp's inputs are a HEAD tree."""
     if not clean:
@@ -167,7 +176,15 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_docs(root, _say), _script_count(root), _reachable(root), _openapi_codegen(root)])
+    pins = max(
+        [
+            _docs(root, _say),
+            _script_count(root),
+            _reachable(root),
+            _openapi_codegen(root),
+            _schema_doc(root),
+        ]
+    )
     worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")

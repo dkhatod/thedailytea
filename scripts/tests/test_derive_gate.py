@@ -244,6 +244,22 @@ def test_source_only_tree_passes_source_gate_and_real_defects_fail(source_tree) 
     assert derive_gate.derived_path_problems(tree, base)
 
 
+def test_source_gate_defers_schema_doc_without_touching_a_database(
+    source_tree, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree, base = source_tree
+    _copy_untracked(tree)
+    import tools.schema_doc as schema_gate  # pyrefly: ignore[missing-import]
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("the source gate must not require a database for the schema doc")
+
+    monkeypatch.setattr(schema_gate, "run", boom)
+    assert derive_gate.source_checks(tree, base) == 0
+    out = capsys.readouterr().out
+    assert "deferred to integration/wave" in out and "schema doc" in out
+
+
 def test_source_gate_rejects_derived_path_edits_and_source_inventory_defects(source_tree) -> None:
     tree, base = source_tree
     _copy_untracked(tree)

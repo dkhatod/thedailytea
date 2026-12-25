@@ -99,7 +99,14 @@ def test_main_runs_the_writers_in_the_documented_order(
 ) -> None:
     order: list[str] = []
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
-    for name in ("_script_count", "_reachable", "_openapi_codegen", "_report", "_stamps"):
+    for name in (
+        "_script_count",
+        "_reachable",
+        "_openapi_codegen",
+        "_schema_doc",
+        "_report",
+        "_stamps",
+    ):
         monkeypatch.setattr(rederive, name, lambda *args, step=name: order.append(step) or 0)
     monkeypatch.setattr(rederive, "_docs", lambda *a, step="_docs": order.append(step) or 0)
 
@@ -109,6 +116,7 @@ def test_main_runs_the_writers_in_the_documented_order(
         "_script_count",
         "_reachable",
         "_openapi_codegen",
+        "_schema_doc",
         "_report",
         "_stamps",
     ]

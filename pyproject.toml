@@ -195,6 +195,17 @@ tests = [
 ]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 [[tool.tdt.visibility.data_edges]]
+glob = "tools/schema_doc.py"
+tests = [
+  "backend/tests/test_schema_doc_gate.py",
+  "scripts/tests/test_gen_schema_doc.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+  "scripts/tests/test_derive_gate.py",
+]
+why = "the fail-closed DB-backed schema-doc gate: its fresh/stale/unavailable tests and the manifest/wave/land/source-gate callers"
+[[tool.tdt.visibility.data_edges]]
 glob = "scripts/gen_page_roles.py"
 tests = [
   "backend/tests/test_page_role_contract.py",
