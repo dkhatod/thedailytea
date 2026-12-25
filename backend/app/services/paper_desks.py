@@ -4,61 +4,18 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.curated.contracts.style import Style
-from app.curated.editor.ledger import ROOM_WEIGHTS
 from app.curated.editor.topic_desks import style_for_followed_topics
 from app.curated.facts.build import topic_word
 from app.curated.styles import load_style
 from app.repositories.profile_desks import DeskChoice, ProfileDeskRepository
 from app.repositories.sources import SourceRepository
+from app.services.paper_reader_desks import READER_DESK_ID, ROOMS, editor_choices, validate
 
-ROOMS = tuple(ROOM_WEIGHTS)
-
-
-@dataclass(frozen=True)
-class EditorChoices:
-    """What the editor reads: opens, rooms, hides and positions, in the engine's own shapes."""
-
-    rooms: dict[str, str] = field(default_factory=dict)
-    hidden: frozenset[str] = frozenset()
-    order: dict[str, int] = field(default_factory=dict)
-
-
-def editor_choices(choices: Iterable[DeskChoice]) -> EditorChoices:
-    """Rooms open desks (opt-in ones too), hides leave them out, positions order them."""
-    rooms: dict[str, str] = {}
-    hidden: set[str] = set()
-    order: dict[str, int] = {}
-    for choice in choices:
-        if choice.hidden:
-            hidden.add(choice.desk_id)
-        else:
-            rooms[choice.desk_id] = choice.room
-        if choice.position is not None:
-            order[choice.desk_id] = choice.position
-    return EditorChoices(rooms, frozenset(hidden), order)
-
-
-def validate(choices: Iterable[DeskChoice], style: Style) -> list[DeskChoice]:
-    """Refuse a choice the style cannot honour, naming the fix; never repair it silently."""
-    known = {row.id: row for row in style.desks}
-    kept: list[DeskChoice] = []
-    for choice in choices:
-        row = known.get(choice.desk_id)
-        if row is None:
-            raise ValueError(f"unknown section {choice.desk_id!r}; Fix: name a style desk")
-        if choice.room not in ROOMS:
-            raise ValueError(f"room {choice.room!r} is not one of {', '.join(ROOMS)}")
-        if row.fallback and choice.hidden:
-            raise ValueError(f"{row.name} is where the rest of the paper goes and cannot be hidden")
-        kept.append(choice)
-    if len({choice.desk_id for choice in kept}) != len(kept):
-        raise ValueError("a section is named twice")
-    return kept
+__all__ = ["ROOMS", "DeskChoice", "editor_choices", "validate"]
 
 
 async def get_choices(
@@ -80,7 +37,11 @@ async def set_choices(
     known = {row.id for row in style.desks}
     # A topic can disappear when its source is removed or muted. Keep its stated
     # choices so following it again does not silently reset the reader's paper.
-    absent = [choice for choice in await repository.list(profile_id) if choice.desk_id not in known]
+    absent = [
+        choice
+        for choice in await repository.list(profile_id)
+        if choice.desk_id not in known and not READER_DESK_ID.match(choice.desk_id)
+    ]
     await repository.replace(profile_id, [*kept, *absent])
     return kept
 

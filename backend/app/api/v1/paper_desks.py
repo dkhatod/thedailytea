@@ -11,73 +11,17 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
+from app.api.v1.paper_desks_shapes import DesksIn, DesksOut, desks_out
 from app.core.auth.service import AuthenticatedUser
-from app.curated.contracts.style import Style
-from app.curated.styles import load_style
 from app.services.desk_contributors import latest_contributors
-from app.services.paper_desks import ROOMS, DeskChoice, followed_style, get_choices, set_choices
+from app.services.paper_desks import DeskChoice, followed_style, get_choices, set_choices
 from app.services.paper_errors import InvalidDeskChoiceError
 from app.services.papers import get_paper
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
-
-
-class DeskChoiceIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    desk_id: str = Field(min_length=1, max_length=64)
-    room: str = "usual"
-    hidden: bool = False
-    position: int | None = Field(default=None, ge=0, le=999)
-
-
-class DesksIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    desks: list[DeskChoiceIn] = Field(max_length=64)
-
-
-class DeskOut(BaseModel):
-    desk_id: str
-    name: str
-    room: str
-    hidden: bool
-    position: int | None
-    parent: str | None
-    #: What the style does with no choice: an opt-in desk starts hidden.
-    default_hidden: bool
-    stated: bool
-    recent_sources: list[str] = Field(default_factory=list)
-
-
-class DesksOut(BaseModel):
-    rooms: list[str]
-    desks: list[DeskOut]
-
-
-def _out(choices: list[DeskChoice], style: Style | None = None) -> DesksOut:
-    style = style or load_style("magazine")
-    said = {choice.desk_id: choice for choice in choices}
-    rows = []
-    for row in sorted(style.desks, key=lambda one: (one.position, one.id)):
-        choice = said.get(row.id)
-        rows.append(
-            DeskOut(
-                desk_id=row.id,
-                name=row.name,
-                room=choice.room if choice else "usual",
-                hidden=choice.hidden if choice else (row.hidden and not row.fallback),
-                position=choice.position if choice else None,
-                parent=row.parent,
-                default_hidden=row.hidden and not row.fallback,
-                stated=choice is not None,
-            )
-        )
-    return DesksOut(rooms=list(ROOMS), desks=rows)
 
 
 @router.get("/papers/{paper_id}/desks", response_model=DesksOut)
@@ -88,7 +32,7 @@ async def get_paper_desks(
 ) -> DesksOut:
     await get_paper(session, user_id=user.id, profile_id=paper_id)
     style = await followed_style(session, user_id=user.id, profile_id=paper_id)
-    out = _out(await get_choices(session, user_id=user.id, profile_id=paper_id), style)
+    out = desks_out(await get_choices(session, user_id=user.id, profile_id=paper_id), style)
     recent = await latest_contributors(session, user_id=user.id, profile_id=paper_id)
     for row in out.desks:
         row.recent_sources = recent.get(row.desk_id, [])
@@ -114,4 +58,4 @@ async def put_paper_desks(
     except ValueError as error:
         raise InvalidDeskChoiceError() from error
     await session.commit()
-    return _out(kept, await followed_style(session, user_id=user.id, profile_id=paper_id))
+    return desks_out(kept, await followed_style(session, user_id=user.id, profile_id=paper_id))

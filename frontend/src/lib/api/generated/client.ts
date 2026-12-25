@@ -1697,6 +1697,12 @@ export interface components {
             hidden: boolean;
             /** Position */
             position?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Parent Desk Id */
+            parent_desk_id?: string | null;
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DeskOut */
         DeskOut: {
@@ -1718,6 +1724,8 @@ export interface components {
             stated: boolean;
             /** Recent Sources */
             recent_sources?: string[];
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DesksIn */
         DesksIn: {

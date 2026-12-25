@@ -1,18 +1,21 @@
 import { load as loadSourceWorkspace, actions as sourceWorkspaceActions } from '../../../sources/+page.server';
 import { sourceActions } from '../../../../lib/server/sourceActions';
-/**
- * The v5 paper settings route (ADR-0126).
- *
- * One loader reads the paper, its schedule, its Library page, its Memory counts
- * and the latest edition's number. One action writes the arrival and source
- * changes. The browser only ever sees this SvelteKit boundary; FastAPI stays
- * internal (docs/auth-and-api.md).
- */
+   
+                                                                         
+  
+                                                                             
+                                                                           
+                                                                            
+                                                                           
+                                                                          
+                                                                          
+   
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 import { parseScheduleForm, type PaperSchedule } from '../../../../lib/paper/schedule';
 import { changesFrom } from '../../../../lib/settingsV5/form';
+import { DESKS } from '../../../../lib/settingsV5/desks';
 import type { DeskApi, DeskChoiceBody } from '../../../../lib/settingsV5/deskChoices';
 import type {
 	LibraryPage, MemoryReport, PaperSettingsData, SourceChange, Treatment
@@ -32,29 +35,44 @@ export const load: PageServerLoad = async (event) => {
 	const view = event.url.searchParams.get('view') === 'library' || event.url.searchParams.has('setup') || event.url.searchParams.has('settings') ? 'library' : 'paper';
 	const q = event.url.searchParams.get('q') ?? '';
 	const scope = event.url.searchParams.get('scope') === 'all' ? 'all' : 'paper';
-	const afterName = event.url.searchParams.get('after_name') ?? '';
-	const afterId = event.url.searchParams.get('after_id') ?? '';
-	const search = new URLSearchParams({ limit: '100' });
-	if (q) search.set('q', q);
-	if (scope === 'all') search.set('all_sources', 'true');
-	if (afterName) search.set('after_name', afterName);
-	if (afterId) search.set('after_id', afterId);
-
-	const [schedule, page, memory, paper, desks] = await Promise.all([
+	const [schedule, memory, paper, desks] = await Promise.all([
 		apiFetch<PaperSchedule>(event, `${profile(event)}/schedule`),
-		apiFetch<LibraryPage>(event, `${profile(event)}/library/sources?${search}`),
 		apiFetch<MemoryReport>(event, `${profile(event)}/memory`),
 		apiFetch<{ id: string; name: string }>(event, profile(event)),
 		apiFetch<{ desks: DeskApi[] }>(event, `${profile(event)}/desks`)
 	]);
-	for (const result of [schedule, page, memory, paper, desks]) {
+	for (const result of [schedule, memory, paper, desks]) {
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			if (result.status === 404 || result.status === 422) error(404, 'Paper not found');
 			error(502, messageFor(result.code));
 		}
 	}
-	if (!schedule.ok || !page.ok || !memory.ok || !paper.ok || !desks.ok) error(502, 'Something went wrong.');
+	if (!schedule.ok || !memory.ok || !paper.ok || !desks.ok) error(502, 'Something went wrong.');
+
+	                                                                         
+	                                                              
+	const allItems: LibraryPage['items'] = [];
+	let summary: LibraryPage['summary'] | null = null;
+	let nextName: string | null = null;
+	let nextId: string | null = null;
+	for (let pageNo = 0; pageNo < 50; pageNo++) {
+		const search = new URLSearchParams({ limit: '100', all_sources: 'true' });
+		if (nextName) search.set('after_name', nextName);
+		if (nextId) search.set('after_id', nextId);
+		const page = await apiFetch<LibraryPage>(event, `${profile(event)}/library/sources?${search}`);
+		if (!page.ok) {
+			if (page.status === 401) redirect(303, '/login');
+			if (page.status === 404 || page.status === 422) error(404, 'Paper not found');
+			error(502, messageFor(page.code));
+		}
+		if (!page.ok) error(502, 'Something went wrong.');
+		summary ??= page.data.summary;
+		allItems.push(...page.data.items);
+		nextName = page.data.next_name;
+		nextId = page.data.next_id;
+		if (!nextName || !nextId) break;
+	}
 
 	return {
 		slug: event.params.slug!,
@@ -62,17 +80,19 @@ export const load: PageServerLoad = async (event) => {
 		days: schedule.data.days,
 		time: schedule.data.time,
 		timezone: schedule.data.timezone,
-		sources: page.data.items,
+		sources: allItems,
 		deskRows: desks.data.desks,
-		summary: page.data.summary,
+		summary: summary ?? { total: 0, in_paper: 0, changed: 0, failing: 0, quiet: 0, by_desk: [], by_kind: [] },
 		memory: memory.data,
 		view,
 		sourceWorkspace: view === 'library' ? await loadSourceWorkspace(event as never) : null,
 		q,
 		scope,
 		latest: await latestEdition(event),
-		next_name: page.data.next_name,
-		next_id: page.data.next_id
+		next_name: null,
+		next_id: null,
+		tab: event.url.searchParams.get('tab') ?? 'following',
+		desk: event.url.searchParams.get('desk') ?? 'all'
 	};
 };
 
@@ -82,17 +102,83 @@ export const actions: Actions = {
 	fetchNow: sourceActions.fetchNow,
 	removeSource: sourceActions.removeSource,
 	saveSource: (event) => sourceWorkspaceActions.save(event as never),
+	                                                                                         
+	sourceChange: async (event) => {
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		if (!id) return fail(400, { message: 'No source was selected.' });
+		const sourcePath = `/v1/papers/${encodeURIComponent(event.params.slug!)}/sources/${encodeURIComponent(id)}`;
+		const guard = (ok: boolean, status: number, code: string) => {
+			if (ok) return null;
+			if (status === 401) redirect(303, '/login');
+			if (status === 404) error(404, 'Paper not found');
+			return fail(status >= 500 ? 502 : status, { message: `That change was not saved: ${messageFor(code)}` });
+		};
+		if (form.get('remove') === '1') {
+			const result = await apiFetch(event, sourcePath, { method: 'DELETE' });
+			return guard(result.ok, result.status, result.ok ? '' : (result.code ?? 'unknown')) ?? { ok: true, id };
+		}
+		const body: Record<string, string | boolean | null> = {};
+		if (form.has('desk')) {
+			const desk = String(form.get('desk') ?? '');
+			                                                                    
+			                                                                 
+			if (
+				desk !== '' &&
+				!DESKS.some((one) => one.id === desk) &&
+				!/^(reader_[a-z0-9][a-z0-9_]*|topic-[a-z0-9][a-z0-9-]*)$/.test(desk)
+			) {
+				return fail(400, { message: 'That section is not on this paper’s style.' });
+			}
+			body.desk = desk === '' ? null : desk;
+		}
+		if (form.has('treatment')) {
+			const raw = String(form.get('treatment') ?? '');
+			const map: Record<string, Treatment> = { auto: null, always: 'always_feature', list: 'list_only' };
+			if (!(raw in map)) return fail(400, { message: 'That treatment is not understood.' });
+			body.treatment = map[raw];
+		}
+		if (form.has('muted')) body.muted = form.get('muted') === '1';
+		if (!Object.keys(body).length) return { ok: true, id };
+		const result = await apiFetch(event, sourcePath, { method: 'PUT', body });
+		return guard(result.ok, result.status, result.ok ? '' : (result.code ?? 'unknown')) ?? { ok: true, id };
+	},
+	                                                       
+	tags: async (event) => {
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		if (!id) return fail(400, { message: 'No source was selected.' });
+		let tags: string[];
+		try {
+			tags = JSON.parse(String(form.get('tags') ?? '[]')) as string[];
+			if (!Array.isArray(tags) || tags.some((one) => typeof one !== 'string')) throw new Error('tags');
+		} catch {
+			return fail(400, { message: 'Those labels were not understood.' });
+		}
+		const result = await apiFetch(event, `/v1/sources/${encodeURIComponent(id)}/tags`, {
+			method: 'PUT',
+			body: { tags }
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			if (result.status === 404) error(404, 'Paper not found');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				message: `Those labels were not saved: ${messageFor(result.code)}`
+			});
+		}
+		return { ok: true, id };
+	},
 	save: async (event) => {
 		const form = await event.request.formData();
-		// The Library form carries source fields only. It must not rewrite arrival
-		// with invented days, and a source change there must still be saveable.
+		                                                                           
+		                                                                        
 		const hasArrival = form.has('day') || form.has('time');
 		const schedule = hasArrival ? parseScheduleForm(form) : null;
 		if (schedule && !schedule.ok) return fail(400, { message: schedule.message });
 		const changes = changesFrom(form);
 		const written: string[] = [];
 
-		// Sections are one JSON field: the whole set is replaced in one write (ADR-0138).
+		                                                                                  
 		const deskField = form.get('desks');
 		if (typeof deskField === 'string') {
 			let body: DeskChoiceBody[];
@@ -168,7 +254,7 @@ export const actions: Actions = {
 				message: `The paper was not started: ${messageFor(result.code)}`
 			});
 		}
-		// The sources page owns the pour that follows a build.
+		                                                       
 		redirect(303, `/sources?build=${encodeURIComponent(String(result.data.job_id))}`);
 	},
 

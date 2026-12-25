@@ -10877,6 +10877,42 @@
               }
             ],
             "title": "Position"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "parent_desk_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Desk Id"
+          },
+          "cloth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloth"
           }
         },
         "additionalProperties": false,
@@ -10940,6 +10976,17 @@
             },
             "type": "array",
             "title": "Recent Sources"
+          },
+          "cloth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloth"
           }
         },
         "type": "object",

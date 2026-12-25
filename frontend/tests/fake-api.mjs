@@ -174,8 +174,8 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[V5_PROFILE]: {
-		days: [1, 2, 3, 4, 5],
-		time: '07:00',
+		days: [1, 2, 3, 4, 5, 7],
+		time: '06:30',
 		timezone: 'America/New_York',
 		next_compose_at: '2026-10-13T11:00:00Z'
 	}
@@ -356,13 +356,14 @@ const sources = {
  * as it is in the API. `__layout-reset` restores the whole fixture.
  */
 const V5_ROOMS = ['less', 'usual', 'more'];
-const v5Desks = () => [
+const v5BaseDesks = () => [
 	{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
-	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false },
+	{ desk_id: 'world', name: 'World', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false }
 ];
 const v5Paper = () => ({
 	memory: { placed: 41, opened: 6, editions: 14 },
-	desks: v5Desks(),
+	deskChoices: {},
 	sources: [
 		{
 			id: '30000000-0000-4000-8000-000000000001',
@@ -382,7 +383,56 @@ const v5Paper = () => ({
 			id: '30000000-0000-4000-8000-000000000003',
 			name: 'Harbour Watch', alias: 'harbour-watch', in_paper: false,
 			desk: null, treatment: null, muted: false,
-			kinds: ['article'], tags: [], health: 'ok',
+			kinds: ['article'], tags: ['local'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000004',
+			name: 'Field Notes Weekly', alias: 'field-notes', in_paper: true,
+			desk: 'science', treatment: 'always_feature', muted: false,
+			kinds: ['article'], tags: ['science'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000005',
+			name: 'The Quiet Lab', alias: 'quiet-lab', in_paper: true,
+			desk: 'science', treatment: null, muted: false,
+			kinds: ['article'], tags: [], health: 'failing',
+			failing: true, quiet: false, changed: true
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000006',
+			name: 'Meridian Wire', alias: 'meridian', in_paper: true,
+			desk: 'world', treatment: null, muted: false,
+			kinds: ['newsletter'], tags: ['news'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000007',
+			name: 'Studio Notes', alias: 'studio-notes', in_paper: true,
+			desk: 'news', treatment: null, muted: true,
+			kinds: ['video'], tags: ['film'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000008',
+			name: 'Night Frequency', alias: 'night-frequency', in_paper: true,
+			desk: 'science', treatment: 'list_only', muted: false,
+			kinds: ['podcast'], tags: [], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000009',
+			name: 'Slow Harbour', alias: 'slow-harbour', in_paper: true,
+			desk: null, treatment: null, muted: false,
+			kinds: ['newsletter'], tags: ['local'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-00000000000a',
+			name: 'Paper Trail', alias: 'paper-trail', in_paper: false,
+			desk: null, treatment: null, muted: false,
+			kinds: ['video'], tags: ['film'], health: 'ok',
 			failing: false, quiet: false, changed: false
 		}
 	]
@@ -392,15 +442,27 @@ const v5Papers = { [V5_PROFILE]: v5Paper(), [TAGS_PROFILE]: v5Paper() };
 function v5LibraryPage(paper, url) {
 	const all = url.searchParams.get('all_sources') === 'true';
 	const q = (url.searchParams.get('q') ?? '').toLowerCase();
+	const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 100) || 100));
+	const afterName = (url.searchParams.get('after_name') ?? '').toLowerCase();
+	const afterId = url.searchParams.get('after_id') ?? '';
 	const inScope = paper.sources.filter((source) => all || source.in_paper);
 	const matched = inScope.filter((source) => !q || [source.name, source.alias, ...source.kinds, ...source.tags]
 		.some((value) => (value ?? '').toLowerCase().includes(q)));
 	const count = (key) => matched.filter((source) => key(source)).length;
+	const sorted = [...matched].sort((a, b) => {
+		const an = a.name.toLowerCase(), bn = b.name.toLowerCase();
+		return an === bn ? (a.id < b.id ? -1 : 1) : an < bn ? -1 : 1;
+	});
+	const after = afterName
+		? sorted.filter((source) => { const n = source.name.toLowerCase(); return n > afterName || (n === afterName && source.id > afterId); })
+		: sorted;
+	const pageItems = after.slice(0, limit);
+	const next = after.length > limit ? pageItems[pageItems.length - 1] : null;
 	return {
-		items: matched.slice(0, 100).map((source) => ({ ...source, kinds: [...source.kinds], tags: [...source.tags] })),
+		items: pageItems.map((source) => ({ ...source, kinds: [...source.kinds], tags: [...source.tags] })),
 		total: matched.length,
-		next_name: null,
-		next_id: null,
+		next_name: next ? next.name.toLowerCase() : null,
+		next_id: next ? next.id : null,
 		summary: {
 			total: matched.length,
 			in_paper: count((source) => source.in_paper),
@@ -1093,6 +1155,24 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 200, { reset: ids });
 	}
+	if (url.pathname === '/__seed-scale' && req.method === 'POST') {
+		const count = Math.min(5000, Math.max(0, Number(url.searchParams.get('count') ?? 0) || 0));
+		const paper = v5Papers[V5_PROFILE];
+		const desks = ['news', 'science', 'world', null];
+		const kinds = [['article'], ['video'], ['newsletter'], ['podcast']];
+		const tags = [['local'], ['film'], ['science'], []];
+		paper.sources = Array.from({ length: count }, (_, i) => ({
+			id: `scale-${i}`,
+			name: `Scale Source ${String(i).padStart(4, '0')}`,
+			alias: `scale-${i}`,
+			in_paper: true,
+			desk: desks[i % desks.length],
+			treatment: null, muted: false,
+			kinds: kinds[i % kinds.length], tags: tags[i % tags.length],
+			health: 'ok', failing: false, quiet: false, changed: false
+		}));
+		return send(res, 200, { seeded: count });
+	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
 		db.preferenceStatus = (await readJson(req))?.get ?? 200;
@@ -1394,7 +1474,7 @@ const server = http.createServer(async (req, res) => {
 	if (paper && req.method === 'GET') {
 		const id = paper[1];
 		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
-		return send(res, 200, { id, name: 'Popup test paper' });
+		return send(res, 200, { id, name: id === V5_PROFILE ? 'After Hours' : 'Popup test paper' });
 	}
 	const settingsSearch = url.pathname.match(/^\/v1\/papers\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
@@ -1659,7 +1739,8 @@ const server = http.createServer(async (req, res) => {
 	const oneTags = url.pathname.match(/^\/v1\/sources\/([^/]+)\/tags$/);
 	if (oneTags && req.method === 'PUT') {
 		const body = await readJson(req);
-		const source = sourceSettings[oneTags[1]] ?? Object.values(paperSources).flat().find((entry) => entry.id === oneTags[1]);
+		const v5SourceMatch = Object.values(v5Papers).flatMap((one) => one.sources).find((entry) => entry.id === oneTags[1]);
+		const source = sourceSettings[oneTags[1]] ?? Object.values(paperSources).flat().find((entry) => entry.id === oneTags[1]) ?? v5SourceMatch;
 		if (!source) return send(res, 404, { code: 'not_found' });
 		if (!Array.isArray(body?.tags) || body.tags.some((tag) => typeof tag !== 'string')) {
 			return send(res, 422, { code: 'validation_error' });
@@ -1668,7 +1749,7 @@ const server = http.createServer(async (req, res) => {
 		if (next.length > 12) return send(res, 422, { code: 'too_many_channels' });
 		if (next.some((tag) => tag.length > 40)) return send(res, 422, { code: 'invalid_channel' });
 		source.channels = next;
-		source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...next];
+		source.tags = v5SourceMatch ? [...next] : [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...next];
 		// The real API answers with the reader's channels, not the markers.
 		return send(res, 200, { source_id: source.id, channels: next });
 	}
@@ -1781,25 +1862,30 @@ const server = http.createServer(async (req, res) => {
 		if (!paper) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'PUT') {
 			const body = await readJson(req);
-			if (!body || typeof body !== 'object' || !Array.isArray(body.desks)) {
-				return send(res, 422, { code: 'validation_error' });
+			const choices = Array.isArray(body?.desks) ? body.desks : null;
+			if (!choices) return send(res, 422, { code: 'validation_error' });
+			paper.deskChoices = {};
+			for (const choice of choices) {
+				if (choice && typeof choice.desk_id === 'string') paper.deskChoices[choice.desk_id] = choice;
 			}
-			const byId = new Map(v5Desks().map((row) => [row.desk_id, row]));
-			const next = new Map(byId);
-			for (const choice of body.desks) {
-				const base = byId.get(choice?.desk_id);
-				if (!base || !V5_ROOMS.includes(choice.room) || typeof choice.hidden !== 'boolean' ||
-					(choice.position !== null && choice.position !== undefined && (!Number.isInteger(choice.position) || choice.position < 0 || choice.position > 999))) {
-					return send(res, 422, { code: 'validation_error' });
-				}
-				next.set(choice.desk_id, { ...base, room: choice.room, hidden: choice.hidden, position: choice.position ?? null });
-			}
-			// A section the body omits returns to the style's default (PUT replaces the choices).
-			paper.desks = [...next.values()];
 		} else if (req.method !== 'GET') {
 			return send(res, 405, { code: 'method_not_allowed' });
 		}
-		return send(res, 200, { rooms: V5_ROOMS, desks: paper.desks.map((row) => ({ ...row, recent_sources: row.recent_sources ?? [] })) });
+		const desks = v5BaseDesks().map((row) => {
+			const choice = paper.deskChoices?.[row.desk_id];
+			return choice ? { ...row, room: choice.room ?? row.room, hidden: choice.hidden ?? row.hidden, position: choice.position ?? null, stated: true, cloth: choice.cloth ?? null } : { ...row, cloth: null };
+		});
+		for (const choice of Object.values(paper.deskChoices ?? {})) {
+			if (!v5BaseDesks().some((row) => row.desk_id === choice.desk_id)) {
+				desks.push({
+					desk_id: choice.desk_id, name: choice.name ?? choice.desk_id,
+					room: choice.room ?? 'usual', hidden: choice.hidden ?? false,
+					position: choice.position ?? null, parent: choice.parent_desk_id ?? null,
+					default_hidden: false, stated: true, cloth: choice.cloth ?? null
+				});
+			}
+		}
+		return send(res, 200, { rooms: V5_ROOMS, desks });
 	}
 	const v5Library = url.pathname.match(/^\/v1\/papers\/([^/]+)\/library\/sources$/);
 	if (v5Library) {
