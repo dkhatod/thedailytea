@@ -165,6 +165,22 @@ def frame_box(frame: Any) -> dict[str, Any]:
     }
 
 
+def compose_section_results(
+    manifest: Any,
+    style: Any,
+    contract: Any,
+    preview: Any,
+    *,
+    started: float,
+) -> tuple[dict[str, Any], float, float]:
+    composed_started = time.perf_counter()
+    edited = composed_started - started
+    results = compose_sections(
+        style, contract, preview.input, frames=preview.frames, page_id=manifest.id
+    )
+    return results, edited, time.perf_counter() - composed_started
+
+
 def section_preview_result(
     manifest: Any,
     style: Any,
@@ -172,13 +188,13 @@ def section_preview_result(
     preview: Any,
     *,
     started: float,
+    measured: tuple[dict[str, Any], float, float] | None = None,
 ) -> dict[str, Any]:
-    composed_started = time.perf_counter()
-    edited = composed_started - started
-    results = compose_sections(
-        style, contract, preview.input, frames=preview.frames, page_id=manifest.id
+    results, edited, composed = (
+        compose_section_results(manifest, style, contract, preview, started=started)
+        if measured is None
+        else measured
     )
-    composed = time.perf_counter() - composed_started
     frames = {frame.frame_id: frame for frame in style.frames}
     measures: dict[str, Any] = {}
     for frame_id, result in results.items():
@@ -249,9 +265,18 @@ def section_preview_result(
     }
 
 
-def section_bundle(manifest: Any, style: Any, contract: Any, preview: Any) -> dict[str, Any]:
-    results = compose_sections(
-        style, contract, preview.input, frames=preview.frames, page_id=manifest.id
+def section_bundle(
+    manifest: Any,
+    style: Any,
+    contract: Any,
+    preview: Any,
+    *,
+    measured: tuple[dict[str, Any], float, float] | None = None,
+) -> dict[str, Any]:
+    results = (
+        compose_sections(style, contract, preview.input, frames=preview.frames, page_id=manifest.id)
+        if measured is None
+        else measured[0]
     )
     frames = {frame.frame_id: frame for frame in style.frames}
     entries = []
@@ -299,6 +324,7 @@ def section_bundle(manifest: Any, style: Any, contract: Any, preview: Any) -> di
 
 
 __all__ = [
+    "compose_section_results",
     "frame_box",
     "section_bundle",
     "section_findings",
