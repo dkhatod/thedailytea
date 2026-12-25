@@ -303,7 +303,7 @@ def test_nightly_schemathesis_job_fuzzes_the_curated_operations() -> None:
         "post_paper_v1_papers_post",
         "list_user_papers_v1_papers_get",
         "get_providers_v1_connections_providers_get",
-        "list_editions_v1_papers__profile_id__editions_get",
+        "list_editions_v1_papers__paper_id__editions_get",
     ):
         assert f"--include-operation-id {operation}" in section
     assert "--exclude-checks content_type_conformance" in section
