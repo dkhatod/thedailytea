@@ -128,6 +128,13 @@ def _report(root: Path, clean: bool) -> int:
     return 0
 
 
+def _openapi_codegen(root: Path) -> int:
+    """Regenerate the openapi/client pair with the manifest writer, fail-closed."""
+    import derive_manifest  # pyrefly: ignore[missing-import] - the manifest owns the step
+
+    return derive_manifest._openapi_codegen(root, write=True)
+
+
 def _schema_doc(root: Path) -> int:
     """Regenerate docs/schema.md section 3 from a disposable DB migrated at this tree's head."""
     import derive_manifest  # pyrefly: ignore[missing-import] - the manifest owns the step
@@ -169,7 +176,15 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_docs(root, _say), _script_count(root), _reachable(root), _schema_doc(root)])
+    pins = max(
+        [
+            _docs(root, _say),
+            _script_count(root),
+            _reachable(root),
+            _openapi_codegen(root),
+            _schema_doc(root),
+        ]
+    )
     worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")

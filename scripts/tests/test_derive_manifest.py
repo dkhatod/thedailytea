@@ -241,6 +241,7 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
         "_docs_check",
         "_script_count_check",
         "_reachable_check",
+        "_openapi_codegen",
         "_schema_doc",
         "_report_check",
         "_stamps_check",
@@ -252,13 +253,22 @@ def test_check_runs_in_order_and_never_calls_a_refresh_writer(
                 order.append(step) or (1 if step == "_reachable_check" else 0)
             ),
         )
-    for name in ("_docs", "_script_count", "_reachable", "_schema_doc", "_report", "_stamps"):
+    for name in (
+        "_docs",
+        "_script_count",
+        "_reachable",
+        "_openapi_codegen",
+        "_schema_doc",
+        "_report",
+        "_stamps",
+    ):
         monkeypatch.setattr(rederive, name, _boom)
     assert rederive.main(["--check"], root=Path(".")) == 1
     assert order == [
         "_docs_check",
         "_script_count_check",
         "_reachable_check",
+        "_openapi_codegen",
         "_schema_doc",
         "_report_check",
         "_stamps_check",
@@ -309,6 +319,7 @@ def test_commit_refreshes_and_commits_all_derived_in_one_run(
 ) -> None:
     root = _git_repo(tmp_path)
     monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
     monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 0)
     monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
     monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
@@ -372,6 +383,7 @@ def test_commit_refuses_and_writes_nothing_when_schema_doc_is_not_measured(
     monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
     monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
     monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
     monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 2)
     head = _log(root)[0]
     assert rederive.main(["--commit"], root=root) == 2
@@ -394,6 +406,8 @@ def test_commit_includes_schema_doc_writer_output_and_refuses_hand_edit(
     monkeypatch.setattr(rederive, "_report", lambda root, clean: 0)
     monkeypatch.setattr(rederive, "_stamps", lambda root, clean: 0)
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
+
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
 
     def schema_write(root: Path, write: bool) -> int:
         assert write is True
