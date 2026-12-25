@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import] - manifest owner
 from tools import openapi_codegen  # noqa: E402
 from tools.test_visibility.proc import Ran  # noqa: E402
 
@@ -94,7 +93,7 @@ def test_moved_manifest_ownership_refuses_before_running_the_writer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _tree(tmp_path, "old-spec\n", "old-client\n")
-    monkeypatch.setattr(derive_manifest, "owner_for", lambda path: None)
+    monkeypatch.setattr(openapi_codegen._manifest(), "owner_for", lambda path: None)
 
     def boom(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("moved ownership must refuse before any writer runs")
