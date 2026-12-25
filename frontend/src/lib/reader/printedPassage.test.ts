@@ -112,6 +112,45 @@ describe('resolvePrintedPassage', () => {
 		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 21, startOffset: 0, endOffset: 4 }), chromeHeavy)).toEqual({ status: 'unavailable', reason: 'not-in-frame' });
 	});
 
+	it('reconstructs a drop-cap block from initial_text and the carved lines and maps the cap and text', () => {
+		const dropCapBody = [{ kind: 'paragraph', text: 'The lighthouse keeper logged the tide at dawn.' }];
+		const plan = {
+			pages: [
+				page(1, [
+					{
+						...text('story', 'body:0', ['he lighthouse keeper logged']),
+						initial_text: 'T',
+						initial_lines: 3
+					}
+				]),
+				page(2, [text('story', 'body:0', ['the tide at dawn.'])])
+			]
+		};
+		const result = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 4, endOffset: 14 }), dropCapBody);
+		expect(result.status).toBe('exact');
+		if (result.status !== 'exact') return;
+		expect(result.pageN).toBe(1);
+		expect(result.fragments).toEqual([{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 3, end: 13 }]);
+		expect(highlightLineRuns('he lighthouse keeper logged', result.fragments.filter((f) => f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('lighthouse');
+
+		const withInitial = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 3 }), dropCapBody);
+		expect(withInitial.status).toBe('exact');
+		if (withInitial.status !== 'exact') return;
+		expect(withInitial.fragments).toEqual([
+			{ pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true },
+			{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 2 }
+		]);
+		expect(highlightLineRuns('he lighthouse keeper logged', withInitial.fragments.filter((f) => f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('he');
+
+		const onlyInitial = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 1 }), dropCapBody);
+		expect(onlyInitial).toEqual({
+			status: 'exact',
+			pageN: 1,
+			fragments: [{ pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true }]
+		});
+		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 11 }), [{ kind: 'paragraph', text: 'Wrong opening.' }])).toEqual({ status: 'unavailable', reason: 'unverifiable-print' });
+	});
+
 	it('refuses a corrected version, an omitted frame, unverifiable whitespace and out-of-range offsets', () => {
 		const plan = { pages: [page(1, [text('story', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board', 'met again.'])])] };
 		expect(resolvePrintedPassage(plan, editionItems, target({ versionId: 'v-new' }), sourceBody)).toEqual({ status: 'unavailable', reason: 'version-not-in-edition' });
