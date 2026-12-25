@@ -121,9 +121,7 @@ class PaperSectionRepository(BaseRepository):
                     "c": row.custom,
                     "i": json.dumps(row.intent) if row.intent is not None else None,
                     "caps": (
-                        json.dumps(list(row.capabilities))
-                        if row.capabilities is not None
-                        else None
+                        json.dumps(list(row.capabilities)) if row.capabilities is not None else None
                     ),
                     "req": json.dumps(list(row.required_capabilities)),
                     "pri": row.priority,
@@ -157,9 +155,7 @@ class PaperSectionRepository(BaseRepository):
             for row in rows.mappings()
         ]
 
-    async def set_homes(
-        self, paper_id: uuid.UUID, homes: Mapping[uuid.UUID, str | None]
-    ) -> None:
+    async def set_homes(self, paper_id: uuid.UUID, homes: Mapping[uuid.UUID, str | None]) -> None:
         await self._lock_paper(paper_id)
         for source_id, section in homes.items():
             await self._session.execute(
@@ -220,9 +216,7 @@ class PaperSectionRepository(BaseRepository):
 
     async def graph(self, paper_id: uuid.UUID) -> dict[str, object] | None:
         value = await self._session.scalar(
-            text(
-                "SELECT graph FROM paper_section_graphs WHERE paper_id = :p AND user_id = :u"
-            ),
+            text("SELECT graph FROM paper_section_graphs WHERE paper_id = :p AND user_id = :u"),
             {"p": paper_id, "u": self.user_id},
         )
         return value if isinstance(value, dict) else None
@@ -231,9 +225,7 @@ class PaperSectionRepository(BaseRepository):
         await self._lock_paper(paper_id)
         if graph is None or graph == {"groups": [], "relations": []}:
             await self._session.execute(
-                text(
-                    "DELETE FROM paper_section_graphs WHERE paper_id = :p AND user_id = :u"
-                ),
+                text("DELETE FROM paper_section_graphs WHERE paper_id = :p AND user_id = :u"),
                 {"p": paper_id, "u": self.user_id},
             )
             return

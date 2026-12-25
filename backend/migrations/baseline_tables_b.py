@@ -651,4 +651,3 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
     )
-

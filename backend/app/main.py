@@ -36,8 +36,8 @@ from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.paper_desks import router as paper_desks_router
-from app.api.v1.paper_sections import router as paper_sections_router
 from app.api.v1.paper_library import router as paper_library_router
+from app.api.v1.paper_sections import router as paper_sections_router
 from app.api.v1.plugins import router as plugins_router
 from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router

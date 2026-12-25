@@ -75,14 +75,28 @@ def _capability_gate(
         return (
             False,
             "",
-            (_reason("routing.capability_not_allowed", section=spec.id, source=offer.id, capability=offer.capabilities[0]),),
+            (
+                _reason(
+                    "routing.capability_not_allowed",
+                    section=spec.id,
+                    source=offer.id,
+                    capability=offer.capabilities[0],
+                ),
+            ),
         )
     missing = [cap for cap in constraints.required_capabilities if cap not in offer.capabilities]
     if missing:
         return (
             False,
             "",
-            (_reason("routing.capability_missing", section=spec.id, source=offer.id, capability=missing[0]),),
+            (
+                _reason(
+                    "routing.capability_missing",
+                    section=spec.id,
+                    source=offer.id,
+                    capability=missing[0],
+                ),
+            ),
         )
     if allowed is None and not constraints.required_capabilities:
         return True, "", ()
@@ -90,7 +104,11 @@ def _capability_gate(
     return (
         True,
         chosen,
-        (_reason("routing.capability_accepted", section=spec.id, source=offer.id, capability=chosen),),
+        (
+            _reason(
+                "routing.capability_accepted", section=spec.id, source=offer.id, capability=chosen
+            ),
+        ),
     )
 
 
@@ -107,9 +125,13 @@ def _claim_gate(
     for predicate in claims:
         if passes_predicate(predicate, resolve_fact(predicate.path, [facts], ())):
             return True, (
-                _reason("routing.claim_matched", section=spec.id, source=offer.id, path=predicate.path),
+                _reason(
+                    "routing.claim_matched", section=spec.id, source=offer.id, path=predicate.path
+                ),
             )
-    return False, (_reason("routing.claim_unmatched", section=spec.id, source=offer.id, kind=offer.kind),)
+    return False, (
+        _reason("routing.claim_unmatched", section=spec.id, source=offer.id, kind=offer.kind),
+    )
 
 
 def _route_relation(
@@ -125,9 +147,7 @@ def _route_relation(
     return 2, True, None
 
 
-def _style_accept(
-    spec: PaperSectionSpec, offer: SectionOffer
-) -> tuple[bool, Reason]:
+def _style_accept(spec: PaperSectionSpec, offer: SectionOffer) -> tuple[bool, Reason]:
     if spec.fallback:
         return True, _reason("routing.fallback", section=spec.id, source=offer.id)
     return True, _reason("routing.capability_any", section=spec.id, source=offer.id)
@@ -174,7 +194,10 @@ class _Router:
         reasons: list[Reason] = []
         hidden = self._hidden(spec)
         if hidden is not None:
-            return False, [hidden, *_self_relation_reason(self.routes, offer, spec.id, reject_only=True)]
+            return False, [
+                hidden,
+                *_self_relation_reason(self.routes, offer, spec.id, reject_only=True),
+            ]
         ok, _chosen, cap_reasons = _capability_gate(spec, offer)
         reasons.extend(cap_reasons)
         if not ok:
@@ -186,7 +209,9 @@ class _Router:
             reasons.extend(claim_reasons)
             if not claim_ok:
                 return False, reasons
-        hardened = spec.constraints.allowed_capabilities is not None or bool(spec.constraints.required_capabilities)
+        hardened = spec.constraints.allowed_capabilities is not None or bool(
+            spec.constraints.required_capabilities
+        )
         if not hardened and not claims:
             _ok, reason = _style_accept(spec, offer)
             reasons.append(reason)
@@ -213,12 +238,20 @@ class _Router:
             return _reason("routing.cap_full", section=spec.id, cap=spec.cap)
         if spec.parent is not None:
             parent = self.specs.get(spec.parent)
-            if parent is not None and parent.cap is not None and self.counts[parent.id] >= parent.cap:
-                return _reason("routing.cap_full", section=parent.id, cap=parent.cap, from_section=spec.id)
+            if (
+                parent is not None
+                and parent.cap is not None
+                and self.counts[parent.id] >= parent.cap
+            ):
+                return _reason(
+                    "routing.cap_full", section=parent.id, cap=parent.cap, from_section=spec.id
+                )
         return None
 
     def _fill(self, offer: SectionOffer) -> None:
-        candidates: list[tuple[tuple[int, int, int, int, str], PaperSectionSpec, int, list[Reason]]] = []
+        candidates: list[
+            tuple[tuple[int, int, int, int, str], PaperSectionSpec, int, list[Reason]]
+        ] = []
         rejected_reasons: list[Reason] = []
         for spec in self.sections:
             ok, reasons = self._gate(spec, offer)
@@ -236,7 +269,13 @@ class _Router:
             candidates.append((key, spec, relation_rank, reasons))
         candidates.sort(key=lambda row: row[0])
         ladder: list[Reason] = [
-            _reason("routing.material", offer=offer.id, source=offer.source, kind=offer.kind, capabilities=len(offer.capabilities))
+            _reason(
+                "routing.material",
+                offer=offer.id,
+                source=offer.source,
+                kind=offer.kind,
+                capabilities=len(offer.capabilities),
+            )
         ]
         ladder.extend(rejected_reasons)
         while candidates:
@@ -249,7 +288,15 @@ class _Router:
             self.assigned[spec.id].append(offer.id)
             self._bump(spec.id, 1)
             self.placed_section[offer.id] = spec.id
-            ladder.append(_reason("routing.assigned", section=spec.id, source=offer.source, priority=spec.priority, position=spec.position))
+            ladder.append(
+                _reason(
+                    "routing.assigned",
+                    section=spec.id,
+                    source=offer.source,
+                    priority=spec.priority,
+                    position=spec.position,
+                )
+            )
             self.ladder[offer.id] = ladder
             return
         self.placed_section[offer.id] = None
@@ -282,7 +329,11 @@ class _Router:
             return False
         if spec.parent is not None:
             parent = self.specs.get(spec.parent)
-            if parent is not None and parent.cap is not None and self.counts[parent.id] + moving > parent.cap:
+            if (
+                parent is not None
+                and parent.cap is not None
+                and self.counts[parent.id] + moving > parent.cap
+            ):
                 return False
         return True
 
@@ -298,7 +349,9 @@ class _Router:
         self.assigned[target].append(offer.id)
         self._bump(target, 1)
         self.placed_section[offer.id] = target
-        self.ladder[offer.id].append(_reason("routing.relation_moved", offer=offer.id, section=target, code=code, a=a, b=b))
+        self.ladder[offer.id].append(
+            _reason("routing.relation_moved", offer=offer.id, section=target, code=code, a=a, b=b)
+        )
         return True
 
     def _apply_graph(self) -> None:
@@ -312,13 +365,22 @@ class _Router:
                     for offer in self.offers:
                         if offer.id in members:
                             self.ladder[offer.id].append(
-                                _reason("routing.relation_unsatisfied", code="cohesive_group", a=group.id, b=offer.id)
+                                _reason(
+                                    "routing.relation_unsatisfied",
+                                    code="cohesive_group",
+                                    a=group.id,
+                                    b=offer.id,
+                                )
                             )
                 continue
             first = members[0]
             for other in members[1:]:
-                pair_relations.append(("together" if group.atomic else "cohesive_group", first, other))
-                if not self._colocate(group.id, first, other, "together" if group.atomic else "cohesive_group"):
+                pair_relations.append(
+                    ("together" if group.atomic else "cohesive_group", first, other)
+                )
+                if not self._colocate(
+                    group.id, first, other, "together" if group.atomic else "cohesive_group"
+                ):
                     pass
         for relation in self.graph.relations:
             if relation.code == "protected":
@@ -350,7 +412,12 @@ class _Router:
                         if shared:
                             for offer_id in (one.id, two.id):
                                 self.ladder[offer_id].append(
-                                    _reason("routing.capability_shared", a=one.id, b=two.id, capability=shared[0])
+                                    _reason(
+                                        "routing.capability_shared",
+                                        a=one.id,
+                                        b=two.id,
+                                        capability=shared[0],
+                                    )
                                 )
                         else:
                             self._unsatisfied(relation, one.id, two.id)
@@ -378,15 +445,18 @@ class _Router:
             return False
         moved = True
         for offer in (first, second):
-            if self.placed_section.get(offer.id) != target:
-                if not self._move(offer, target, code, ref, other if offer.id == first.id else anchor):
-                    moved = False
+            if self.placed_section.get(offer.id) != target and not self._move(
+                offer, target, code, ref, other if offer.id == first.id else anchor
+            ):
+                moved = False
         if not moved:
             self._unsatisfied_pair(code, anchor, other)
         else:
             for offer in (first, second):
                 self.ladder[offer.id].append(
-                    _reason("routing.relation_satisfied", code=code, a=ref, b=offer.id, section=target)
+                    _reason(
+                        "routing.relation_satisfied", code=code, a=ref, b=offer.id, section=target
+                    )
                 )
         return moved
 
@@ -406,14 +476,28 @@ class _Router:
                 ids.insert(position, b)
                 for offer_id in (a, b):
                     self.ladder[offer_id].append(
-                        _reason("routing.relation_ordered", section=section_id, offer=offer_id, code=code, a=a, b=b)
+                        _reason(
+                            "routing.relation_ordered",
+                            section=section_id,
+                            offer=offer_id,
+                            code=code,
+                            a=a,
+                            b=b,
+                        )
                     )
             elif code == "cohesive_group":
                 ids.remove(b)
                 ids.insert(ids.index(a) + 1, b)
                 for offer_id in (a, b):
                     self.ladder[offer_id].append(
-                        _reason("routing.relation_ordered", section=section_id, offer=offer_id, code=code, a=a, b=b)
+                        _reason(
+                            "routing.relation_ordered",
+                            section=section_id,
+                            offer=offer_id,
+                            code=code,
+                            a=a,
+                            b=b,
+                        )
                     )
         return ids
 
@@ -431,9 +515,7 @@ class _Router:
             if not has_relations:
                 ids = [
                     offer.id
-                    for offer in sorted(
-                        (self.offer_by_id[oid] for oid in ids), key=_recency_key
-                    )
+                    for offer in sorted((self.offer_by_id[oid] for oid in ids), key=_recency_key)
                 ]
             placements: list[Placement] = []
             for position, offer_id in enumerate(ids):
@@ -441,7 +523,13 @@ class _Router:
                 reasons = list(self.ladder.get(offer_id, []))
                 published = offer.published_at or "unstated"
                 reasons.append(
-                    _reason("routing.recency_ordered", section=spec.id, offer=offer_id, position=position, published_at=published)
+                    _reason(
+                        "routing.recency_ordered",
+                        section=spec.id,
+                        offer=offer_id,
+                        position=position,
+                        published_at=published,
+                    )
                 )
                 placements.append(
                     Placement(
@@ -462,7 +550,13 @@ class _Router:
                 section_reasons.append(hidden)
             else:
                 section_reasons.append(
-                    _reason("routing.section_filled", section=spec.id, filled=len(placements), cap=spec.cap if spec.cap is not None else 0, hidden=False)
+                    _reason(
+                        "routing.section_filled",
+                        section=spec.id,
+                        filled=len(placements),
+                        cap=spec.cap if spec.cap is not None else 0,
+                        hidden=False,
+                    )
                 )
             sections.append(
                 SectionForecast(

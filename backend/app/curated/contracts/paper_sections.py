@@ -87,13 +87,17 @@ class PaperSectionConfig(CuratedModel):
         by_id: dict[str, PaperSectionSpec] = {}
         for section in self.sections:
             if section.id in by_id:
-                raise ValueError(f"section {section.id!r} is named twice; Fix: give each section one id")
+                raise ValueError(
+                    f"section {section.id!r} is named twice; Fix: give each section one id"
+                )
             by_id[section.id] = section
         for section in self.sections:
             if section.parent is None:
                 continue
             if section.parent == section.id:
-                raise ValueError(f"section {section.id!r} is its own parent; Fix: name another parent")
+                raise ValueError(
+                    f"section {section.id!r} is its own parent; Fix: name another parent"
+                )
             parent = by_id.get(section.parent)
             if parent is None:
                 raise ValueError(
@@ -110,8 +114,8 @@ class PaperSectionConfig(CuratedModel):
             key = (section.parent, section.position)
             if key in positions:
                 raise ValueError(
-                    f"sections {positions[key]!r} and {section.id!r} share position {section.position}; "
-                    "Fix: give siblings distinct positions"
+                    f"sections {positions[key]!r} and {section.id!r} share position"
+                    f" {section.position}; Fix: give siblings distinct positions"
                 )
             positions[key] = section.id
         fallbacks = [section.id for section in self.sections if section.fallback]
@@ -245,8 +249,8 @@ class RoutingPreview(CuratedModel):
 
 
 __all__ = [
-    "ROOMS",
     "RELATIONS",
+    "ROOMS",
     "ChangeCode",
     "PaperSectionConfig",
     "PaperSectionSpec",

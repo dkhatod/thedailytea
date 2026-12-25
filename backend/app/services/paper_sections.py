@@ -10,7 +10,7 @@ moved to Unfiled. Published editions are never touched.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -43,7 +43,6 @@ from app.curated.contracts.style import Style
 from app.curated.facts import FactsError, StoredVersion
 from app.curated.facts.material_offers import offer_from_facts
 from app.curated.flow.section_routing import route_materials
-from app.curated.styles import load_style
 from app.plugins.builtin import BUILTIN_PLUGINS_DIR
 from app.plugins.materials import MaterialDeclarationError, declaration_for
 from app.repositories.editions import EditionReadRepo
@@ -99,16 +98,12 @@ def _style_spec(style: Style, desk: DeskRecord) -> PaperSectionSpec:
     )
 
 
-def _row_constraints(
-    row: PaperSectionRow | None, base: SectionConstraints
-) -> SectionConstraints:
+def _row_constraints(row: PaperSectionRow | None, base: SectionConstraints) -> SectionConstraints:
     if row is None:
         return base
     allowed = row.capabilities if row.capabilities is not None else base.allowed_capabilities
     required = (
-        row.required_capabilities
-        if row.required_capabilities
-        else base.required_capabilities
+        row.required_capabilities if row.required_capabilities else base.required_capabilities
     )
     return SectionConstraints(
         allowed_capabilities=tuple(allowed) if allowed is not None else None,
@@ -173,9 +168,7 @@ def _tree_order(sections: Sequence[PaperSectionSpec]) -> tuple[PaperSectionSpec,
     return tuple(ordered)
 
 
-async def _load_state(
-    session: AsyncSession, *, user_id: uuid.UUID, paper_id: uuid.UUID
-) -> _State:
+async def _load_state(session: AsyncSession, *, user_id: uuid.UUID, paper_id: uuid.UUID) -> _State:
     await ProfileRepository(session, user_id=user_id).get(paper_id)
     style = await followed_style(session, user_id=user_id, profile_id=paper_id)
     repo = PaperSectionRepository(session, user_id=user_id)
@@ -188,7 +181,9 @@ async def _load_state(
     sections: list[PaperSectionSpec] = []
     for desk in sorted(style.desks, key=lambda one: (one.position, one.id)):
         sections.append(_apply_row(style, desk, by_key.pop(desk.id, None)))
-    for row in sorted(by_key.values(), key=lambda one: (one.position if one.position is not None else 0, one.key)):
+    for row in sorted(
+        by_key.values(), key=lambda one: (one.position if one.position is not None else 0, one.key)
+    ):
         if row.custom:
             sections.append(_custom_spec(row))
     config_sections = _tree_order(sections)
@@ -224,7 +219,8 @@ def _validate_supported(spec: PaperSectionSpec) -> None:
     constraints = spec.constraints
     if spec.mode != "derived":
         raise ValueError(
-            f"section {spec.id!r} states mode {spec.mode!r}; Fix: paper sections route in derived mode"
+            f"section {spec.id!r} states mode {spec.mode!r};"
+            " Fix: paper sections route in derived mode"
         )
     if (
         constraints.forbidden
@@ -254,9 +250,7 @@ def _normalize(state: _State, proposed: PaperSectionConfig) -> PaperSectionConfi
                 f"section {spec.id!r} is a style desk, not the fallback; "
                 "Fix: leave fallback unset on style desks"
             )
-        sections.append(
-            spec.model_copy(update={"fallback": base.fallback})
-        )
+        sections.append(spec.model_copy(update={"fallback": base.fallback}))
     for spec in proposed_by_id.values():
         if spec.id in state.style_ids:
             continue
@@ -318,11 +312,7 @@ def _rows_for_config(state: _State, config: PaperSectionConfig) -> list[PaperSec
             rows.append(_row_for_section(spec, custom=False))
         else:
             rows.append(_row_for_section(spec, custom=True))
-    carried = [
-        row
-        for row in state.rows
-        if not row.custom and row.key not in style_desks
-    ]
+    carried = [row for row in state.rows if not row.custom and row.key not in style_desks]
     return [*rows, *carried]
 
 
@@ -341,7 +331,9 @@ def _receipt(saved: PaperSectionConfig, proposed: PaperSectionConfig) -> Routing
             changes.append(ReceiptChange(code="section_deleted", section=section_id))
     saved_routes = set(saved.routes)
     proposed_routes = set(proposed.routes)
-    for route in sorted(proposed_routes - saved_routes, key=lambda r: (r.source, r.section, r.relation)):
+    for route in sorted(
+        proposed_routes - saved_routes, key=lambda r: (r.source, r.section, r.relation)
+    ):
         changes.append(
             ReceiptChange(
                 code="route_added",
@@ -350,7 +342,9 @@ def _receipt(saved: PaperSectionConfig, proposed: PaperSectionConfig) -> Routing
                 relation=route.relation,
             )
         )
-    for route in sorted(saved_routes - proposed_routes, key=lambda r: (r.source, r.section, r.relation)):
+    for route in sorted(
+        saved_routes - proposed_routes, key=lambda r: (r.source, r.section, r.relation)
+    ):
         changes.append(
             ReceiptChange(
                 code="route_removed",
@@ -361,7 +355,9 @@ def _receipt(saved: PaperSectionConfig, proposed: PaperSectionConfig) -> Routing
         )
     if saved.graph != proposed.graph:
         changes.append(ReceiptChange(code="graph_updated"))
-    dropped = tuple(sorted(saved_routes - proposed_routes, key=lambda r: (r.source, r.section, r.relation)))
+    dropped = tuple(
+        sorted(saved_routes - proposed_routes, key=lambda r: (r.source, r.section, r.relation))
+    )
     unfiled_sources: list[UnfiledSource] = []
     saved_specs = {section.id: section for section in saved.sections}
     proposed_specs = {section.id: section for section in proposed.sections}
@@ -433,7 +429,9 @@ async def save_sections(
         ],
     )
     graph_json = config.graph.model_dump()
-    await repo.set_graph(paper_id, graph_json if config.graph.groups or config.graph.relations else None)
+    await repo.set_graph(
+        paper_id, graph_json if config.graph.groups or config.graph.relations else None
+    )
     return _view(state, config), receipt
 
 
@@ -467,7 +465,11 @@ async def _forecast(
         ).model_copy(
             update={
                 "reasons": (
-                    Reason(kind="desk", code="routing.no_sources", params={"sections": len(config.sections)}),
+                    Reason(
+                        kind="desk",
+                        code="routing.no_sources",
+                        params={"sections": len(config.sections)},
+                    ),
                 )
             }
         )
@@ -528,9 +530,7 @@ async def _forecast(
             stated_name=link.stated_name,
         )
         try:
-            facts = facts_with_memo(
-                stored, siblings=(), source_pictures={}, named_hosts={}
-            )
+            facts = facts_with_memo(stored, siblings=(), source_pictures={}, named_hosts={})
         except FactsError as error:
             extra.append(
                 Reason(
@@ -565,9 +565,7 @@ async def _forecast(
     return forecast.model_copy(update={"reasons": tuple(extra)})
 
 
-def _style_claims(
-    style: Style, config: PaperSectionConfig
-) -> dict[str, tuple[FormPredicate, ...]]:
+def _style_claims(style: Style, config: PaperSectionConfig) -> dict[str, tuple[FormPredicate, ...]]:
     claims: dict[str, tuple[FormPredicate, ...]] = {}
     for spec in config.sections:
         desk = style.desk_row(spec.id)
@@ -610,14 +608,10 @@ async def preview_routing(
             plugins_dir=plugins_dir,
         )
         placed_before = {
-            placement.offer
-            for section in saved_forecast.sections
-            for placement in section.items
+            placement.offer for section in saved_forecast.sections for placement in section.items
         }
         moved = tuple(
-            placement
-            for placement in proposed_forecast.unfiled
-            if placement.offer in placed_before
+            placement for placement in proposed_forecast.unfiled if placement.offer in placed_before
         )
         unfiled = moved
     return RoutingPreview(

@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.compose import ComposeService
-from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.paper_library_fixtures import client as client
 from tests.paper_library_fixtures import make_paper, make_source, reader
 from tests.test_curated_compose_db import NOW as CURATED_NOW
@@ -166,14 +166,9 @@ async def test_preview_forecasts_real_pool_with_home_cap_recency_and_reasons(
     )
     payload["routes"] = [
         {"source": "alpha", "section": "stories", "relation": "home"},
-        *[
-            {"source": "alpha", "section": section, "relation": "never"}
-            for section in style_ids
-        ],
+        *[{"source": "alpha", "section": section, "relation": "never"} for section in style_ids],
     ]
-    preview = await client.post(
-        f"/v1/profiles/{paper}/routing/preview", json={"config": payload}
-    )
+    preview = await client.post(f"/v1/profiles/{paper}/routing/preview", json={"config": payload})
     assert preview.status_code == 200, preview.text
     forecast = preview.json()["forecast"]
     stories = next(s for s in forecast["sections"] if s["section"] == "stories")
@@ -226,13 +221,10 @@ async def test_delete_section_moves_sources_and_material_to_unfiled_without_dest
     assert preview.status_code == 200, preview.text
     stories = next(s for s in preview.json()["forecast"]["sections"] if s["section"] == "stories")
     assert stories["items"]
-    proposed = config_from_get(
-        (await client.get(f"/v1/profiles/{paper}/sections")).json()
-    )
+    proposed = config_from_get((await client.get(f"/v1/profiles/{paper}/sections")).json())
     proposed["sections"] = [row for row in proposed["sections"] if row["id"] != "stories"]
     proposed["routes"] = [
-        {"source": "alpha", "section": section, "relation": "never"}
-        for section in style_ids
+        {"source": "alpha", "section": section, "relation": "never"} for section in style_ids
     ]
     after_preview = await client.post(
         f"/v1/profiles/{paper}/routing/preview", json={"config": proposed}
@@ -293,7 +285,10 @@ async def test_tenancy_404_and_invalid_config_refusals(
     await make_source(session, user_id=user_id, papers=(paper,), alias="alpha")
     await session.commit()
     body = config_from_get((await client.get(f"/v1/profiles/{paper}/sections")).json())
-    bad_source = {**body, "routes": [{"source": "ghost", "section": body["sections"][0]["id"], "relation": "home"}]}
+    bad_source = {
+        **body,
+        "routes": [{"source": "ghost", "section": body["sections"][0]["id"], "relation": "home"}],
+    }
     refused = await client.put(f"/v1/profiles/{paper}/sections", json=bad_source)
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "invalid_section_config"
@@ -432,12 +427,14 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
     )
     assert not next(s for s in removed.forecast.sections if s.section == "zines").items
     assert any(
-        reason.code == "routing.material_undeclared"
-        and reason.params.get("plugin") == "zine_press"
+        reason.code == "routing.material_undeclared" and reason.params.get("plugin") == "zine_press"
         for reason in removed.forecast.reasons
     )
     still_source = await session.scalar(
-        text("SELECT count(*) FROM paper_sources WHERE user_id = :u AND paper_id = :p AND alias = 'zine'"),
+        text(
+            "SELECT count(*) FROM paper_sources"
+            " WHERE user_id = :u AND paper_id = :p AND alias = 'zine'"
+        ),
         {"u": user_id, "p": paper},
     )
     assert still_source == 1

@@ -64,7 +64,8 @@ def read_material_declaration(plugin_dir: Path) -> dict[str, tuple[str, ...]]:
             raise MaterialDeclarationError(
                 "bad_kind",
                 f"material type {item_type!r} is not an open kind slug",
-                "Name the produced item type in lower case letters, digits, dots, dashes or underscores.",
+                "Name the produced item type in lower case letters, digits, dots,"
+                " dashes or underscores.",
             )
         if not isinstance(tags, list) or not tags:
             raise MaterialDeclarationError(

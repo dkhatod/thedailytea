@@ -24,7 +24,6 @@ from app.curated.contracts.procedural_section import (
     SectionFacts,
     SectionGraph,
     SectionGroup,
-    SectionInput,
     SectionOffer,
     SectionRelation,
 )
@@ -35,8 +34,22 @@ from app.curated.flow.section_routing import route_materials
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 from app.plugins.materials import declaration_for, read_material_declaration
 
-
-CATEGORIES = {"facts", "signal", "limit", "desk", "room", "layout", "editor", "critic", "art", "faces", "mood", "body", "accent", "material"}
+CATEGORIES = {
+    "facts",
+    "signal",
+    "limit",
+    "desk",
+    "room",
+    "layout",
+    "editor",
+    "critic",
+    "art",
+    "faces",
+    "mood",
+    "body",
+    "accent",
+    "material",
+}
 
 
 def offer(
@@ -148,7 +161,9 @@ def test_home_override_wins_priority_cap_then_recency_orders_the_rest() -> None:
     assert "routing.source_never" in codes(placement_of(forecast, "cap-overflow")[1])
     assert "routing.capability_not_allowed" in codes(unfiled)
     assert "routing.unfiled" in codes(unfiled)
-    features_items = [p.offer for p in next(s for s in forecast.sections if s.section == "features").items]
+    features_items = [
+        p.offer for p in next(s for s in forecast.sections if s.section == "features").items
+    ]
     assert features_items == ["cap-overflow", "newer"]
     assert any(
         reason.code == "routing.recency_ordered"
@@ -329,7 +344,7 @@ def test_plugin_materials_json_added_and_removed_changes_offers_without_code(
     plugin = tmp_path / "zine-press"
     plugin.mkdir()
     (plugin / "plugin.toml").write_text(
-        '\n'.join(
+        "\n".join(
             [
                 'id = "zine-press"',
                 'name = "Zine press"',
