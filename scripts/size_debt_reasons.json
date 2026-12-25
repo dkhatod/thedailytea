@@ -66,7 +66,7 @@
   "scripts/edition_reel/loop.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/explain_gates.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/impact.py": "base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice",
-  "scripts/land_check.py": "source floor tip-audit row names explicit DEFERRED/UNKNOWN certificate deferral; integration keeps exact tip-audit fail-closed",
+  "scripts/land_check.py": "derived-only integration-owned PRs run the exact integration floor while source, hand, mixed and unknown changes stay source mode; within the 700 ceiling",
   "scripts/land_precheck.py": "delivery fix: source-mode precheck pins stage dispatches to the source gate; exact merged-tree pins stay integration",
   "scripts/prepush.py": "prepush floor runs source mode so source PRs validate source obligations without rewriting integration-owned derived files",
   "scripts/rederive.py": "source-only derived gate dispatch plus the fail-closed openapi/client and schema doc writer steps in the integration rederive flow",
