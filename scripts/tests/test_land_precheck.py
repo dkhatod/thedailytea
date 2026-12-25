@@ -622,7 +622,7 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
         lines = module.read_text(encoding="utf-8").splitlines()
         module.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
         _commit(tree, "docs(pin): shrink one module by a docstring line")
-        # Source mode defers integration pins; exact mode re-derives from the committed tree.
+        # why: source mode defers integration pins · fix-pr259-blockers-1
         if os.environ.get("DERIVED_GATE_MODE") != "source":
             _rederive(tree)
             _commit(tree, "chore(derived): re-derive the pins before the suite")
@@ -633,7 +633,7 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
             line = _stage_line(ran, name)
             assert line.split("·")[1].strip() == "exit 0"
             assert "skipped —" not in line, f"{name} is skipped on a clean tree: {line}"
-        # Detail checks prove owning tests and pins ran, not a fallback, kill, or full rederive.
+        # why: detail checks catch fallback/kill/full rederive · fix-pr259-blockers-1
         assert "test file(s) attributable, green" in _stage_line(ran, "owning-tests")
         pins_line = _stage_line(ran, "derived-pins")
         if os.environ.get("DERIVED_GATE_MODE") == "source":
