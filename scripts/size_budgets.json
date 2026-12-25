@@ -561,7 +561,7 @@
   "backend/app/models/accounts.py": 174,
   "backend/app/models/editions.py": 345,
   "backend/app/models/ingest.py": 118,
-  "backend/app/models/paper_sections.py": 111,
+  "backend/app/models/paper_sections.py": 110,
   "backend/app/models/papers.py": 95,
   "backend/app/models/platform.py": 134,
   "backend/app/models/reading.py": 248,
