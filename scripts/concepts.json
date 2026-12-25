@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1340,
-  "inline": 1724,
-  "total": 3064
+  "shared": 1341,
+  "inline": 1743,
+  "total": 3084
  },
  "concepts": [
   {
@@ -484,7 +484,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 5
   },
   {
@@ -494,7 +494,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 27
   },
   {
@@ -514,7 +514,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 16,
+   "consumers": 17,
    "lines": 12
   },
   {
@@ -574,7 +574,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 28,
+   "consumers": 29,
    "lines": 13
   },
   {
@@ -646,6 +646,16 @@
    "purpose": "The stored secrets; `{}` when none are stored.",
    "consumers": 7,
    "lines": 11
+  },
+  {
+   "name": "Matte",
+   "kind": "class",
+   "path": "backend/app/core/matte_image.py",
+   "symbol": "Matte",
+   "area": "backend/core",
+   "purpose": "One measured cut-out: the plate's bytes and every number a page may ask of it.",
+   "consumers": 6,
+   "lines": 16
   },
   {
    "name": "decode_rgb",
@@ -928,14 +938,14 @@
    "lines": 5
   },
   {
-   "name": "Matte",
+   "name": "MatteRow",
    "kind": "class",
-   "path": "backend/app/core/matte_image.py",
-   "symbol": "Matte",
+   "path": "backend/app/core/matte.py",
+   "symbol": "MatteRow",
    "area": "backend/core",
-   "purpose": "One measured cut-out: the plate's bytes and every number a page may ask of it.",
+   "purpose": "One tool row: the model that cuts one kind of material, and what it costs to run.",
    "consumers": 3,
-   "lines": 16
+   "lines": 31
   },
   {
    "name": "NeedsReconnectError",
@@ -1368,6 +1378,16 @@
    "lines": 25
   },
   {
+   "name": "decontaminate",
+   "kind": "function",
+   "path": "backend/app/core/matte_image.py",
+   "symbol": "decontaminate",
+   "area": "backend/core",
+   "purpose": "Unmix the old ground out of the soft edge: `F = C + ((1-a)/a)(C - B)`.",
+   "consumers": 2,
+   "lines": 30
+  },
+  {
    "name": "edition_notes",
    "kind": "function",
    "path": "backend/app/core/paper_status.py",
@@ -1416,6 +1436,16 @@
    "purpose": "What is stored for a `state`.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "holds_px",
+   "kind": "function",
+   "path": "backend/app/core/matte_image.py",
+   "symbol": "holds_px",
+   "area": "backend/core",
+   "purpose": "The print width this edge holds: a ramp wider than the tolerance holds a smaller size.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "identity_keys",
@@ -1538,6 +1568,16 @@
    "lines": 3
   },
   {
+   "name": "ramp_px",
+   "kind": "function",
+   "path": "backend/app/core/matte_image.py",
+   "symbol": "ramp_px",
+   "area": "backend/core",
+   "purpose": "The typical width of the alpha's outside-to-inside crossing, in px (the edge's own ramp).",
+   "consumers": 2,
+   "lines": 25
+  },
+  {
    "name": "read_only_fields",
    "kind": "function",
    "path": "backend/app/core/sources/settings.py",
@@ -1644,7 +1684,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 244,
+   "consumers": 245,
    "lines": 207
   },
   {
@@ -1664,7 +1704,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 239,
+   "consumers": 240,
    "lines": 9
   },
   {
@@ -1674,7 +1714,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 231,
+   "consumers": 232,
    "lines": 32
   },
   {
@@ -1734,7 +1774,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 65,
+   "consumers": 68,
    "lines": 3
   },
   {
@@ -1744,7 +1784,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 63,
+   "consumers": 64,
    "lines": 4
   },
   {
@@ -1784,7 +1824,7 @@
    "symbol": "Entry",
    "area": "backend/curated",
    "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 38,
+   "consumers": 39,
    "lines": 26
   },
   {
@@ -1898,6 +1938,16 @@
    "lines": 8
   },
   {
+   "name": "sized",
+   "kind": "function",
+   "path": "backend/app/curated/facts/pictures.py",
+   "symbol": "sized",
+   "area": "backend/curated",
+   "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
+   "consumers": 26,
+   "lines": 191
+  },
+  {
    "name": "FormDirection",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_grammar.py",
@@ -1916,16 +1966,6 @@
    "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
    "consumers": 24,
    "lines": 15
-  },
-  {
-   "name": "sized",
-   "kind": "function",
-   "path": "backend/app/curated/facts/pictures.py",
-   "symbol": "sized",
-   "area": "backend/curated",
-   "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
-   "consumers": 24,
-   "lines": 170
   },
   {
    "name": "Palette",
@@ -1985,7 +2025,7 @@
    "area": "backend/curated",
    "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
    "consumers": 21,
-   "lines": 49
+   "lines": 51
   },
   {
    "name": "score",
@@ -2048,6 +2088,16 @@
    "lines": 16
   },
   {
+   "name": "PictureFacts",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureFacts",
+   "area": "backend/curated",
+   "purpose": "Everything a department may ask of one picture, measured once at ingest.",
+   "consumers": 17,
+   "lines": 50
+  },
+  {
    "name": "cleaned",
    "kind": "function",
    "path": "backend/app/curated/facts/body.py",
@@ -2058,6 +2108,16 @@
    "lines": 187
   },
   {
+   "name": "lead_picture",
+   "kind": "function",
+   "path": "backend/app/curated/facts/pictures.py",
+   "symbol": "lead_picture",
+   "area": "backend/curated",
+   "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
+   "consumers": 17,
+   "lines": 38
+  },
+  {
    "name": "FormPredicate",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -2066,16 +2126,6 @@
    "purpose": "One ordered test on a typed fact.",
    "consumers": 16,
    "lines": 15
-  },
-  {
-   "name": "lead_picture",
-   "kind": "function",
-   "path": "backend/app/curated/facts/pictures.py",
-   "symbol": "lead_picture",
-   "area": "backend/curated",
-   "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
-   "consumers": 16,
-   "lines": 38
   },
   {
    "name": "Box",
@@ -2106,16 +2156,6 @@
    "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
    "consumers": 15,
    "lines": 28
-  },
-  {
-   "name": "PictureFacts",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureFacts",
-   "area": "backend/curated",
-   "purpose": "Everything a department may ask of one picture, measured once at ingest.",
-   "consumers": 14,
-   "lines": 49
   },
   {
    "name": "body_items",
@@ -2328,6 +2368,16 @@
    "lines": 27
   },
   {
+   "name": "PictureScale",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_scale.py",
+   "symbol": "PictureScale",
+   "area": "backend/curated",
+   "purpose": "One placed picture's scale, written on the plan next to its box.",
+   "consumers": 10,
+   "lines": 35
+  },
+  {
    "name": "Placement",
    "kind": "class",
    "path": "backend/app/curated/editor/types.py",
@@ -2366,6 +2416,16 @@
    "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
    "consumers": 10,
    "lines": 105
+  },
+  {
+   "name": "row",
+   "kind": "function",
+   "path": "backend/app/curated/critic/art/art_finding.py",
+   "symbol": "row",
+   "area": "backend/curated",
+   "purpose": "One finding, with the rule's severity and page, as the contract's reason shape.",
+   "consumers": 10,
+   "lines": 10
   },
   {
    "name": "visible_share",
@@ -2458,16 +2518,6 @@
    "lines": 8
   },
   {
-   "name": "row",
-   "kind": "function",
-   "path": "backend/app/curated/critic/art/art_finding.py",
-   "symbol": "row",
-   "area": "backend/curated",
-   "purpose": "One finding, with the rule's severity and page, as the contract's reason shape.",
-   "consumers": 9,
-   "lines": 10
-  },
-  {
    "name": "subject_trust",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -2516,16 +2566,6 @@
    "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
    "consumers": 8,
    "lines": 574
-  },
-  {
-   "name": "PictureScale",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_scale.py",
-   "symbol": "PictureScale",
-   "area": "backend/curated",
-   "purpose": "One placed picture's scale, written on the plan next to its box.",
-   "consumers": 8,
-   "lines": 28
   },
   {
    "name": "_lines",
@@ -2638,6 +2678,16 @@
    "lines": 102
   },
   {
+   "name": "Clip",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "Clip",
+   "area": "backend/curated",
+   "purpose": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.",
+   "consumers": 7,
+   "lines": 44
+  },
+  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/curated/flow/choices.py",
@@ -2706,6 +2756,16 @@
    "purpose": "The longest run of consecutive printed full articles, and the words it sets.",
    "consumers": 7,
    "lines": 12
+  },
+  {
+   "name": "WallSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/wall_spec.py",
+   "symbol": "WallSpec",
+   "area": "backend/curated",
+   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
+   "consumers": 7,
+   "lines": 38
   },
   {
    "name": "arc",
@@ -2845,7 +2905,7 @@
    "area": "backend/curated",
    "purpose": "One scale fact from a source's stated pixels and, when measured, its drawn box.",
    "consumers": 7,
-   "lines": 35
+   "lines": 39
   },
   {
    "name": "AlsoLine",
@@ -2906,16 +2966,6 @@
    "purpose": "The board's numbers: one row a designer tunes, keyed in `forms.json` as `board`.",
    "consumers": 6,
    "lines": 101
-  },
-  {
-   "name": "Clip",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "Clip",
-   "area": "backend/curated",
-   "purpose": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.",
-   "consumers": 6,
-   "lines": 44
   },
   {
    "name": "EditError",
@@ -3016,16 +3066,6 @@
    "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
    "consumers": 6,
    "lines": 19
-  },
-  {
-   "name": "WallSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/wall_spec.py",
-   "symbol": "WallSpec",
-   "area": "backend/curated",
-   "purpose": "A wall of screens sized by one fact: the procedure's whole vocabulary, as data.",
-   "consumers": 6,
-   "lines": 38
   },
   {
    "name": "blocks_of",
@@ -4325,7 +4365,7 @@
    "area": "backend/curated",
    "purpose": "The rectangle a whole-fit picture prints in, and the scale that states why.",
    "consumers": 4,
-   "lines": 20
+   "lines": 19
   },
   {
    "name": "with_continuation",
@@ -4925,7 +4965,7 @@
    "area": "backend/curated",
    "purpose": "The picture for one cell: the form that holds the box, at the pixels it claims.",
    "consumers": 3,
-   "lines": 109
+   "lines": 110
   },
   {
    "name": "badness",
@@ -5538,6 +5578,16 @@
    "lines": 10
   },
   {
+   "name": "picture_record",
+   "kind": "function",
+   "path": "backend/app/curated/critic/art/art_finding.py",
+   "symbol": "picture_record",
+   "area": "backend/curated",
+   "purpose": "The measured picture record a print primitive draws, or `None` when the pool lacks it.",
+   "consumers": 3,
+   "lines": 17
+  },
+  {
    "name": "preview_grid",
    "kind": "function",
    "path": "backend/app/curated/flow/makeup_row.py",
@@ -5636,16 +5686,6 @@
    "purpose": "The backdrop colours under a run's own glyphs, scrim included, one per sample.",
    "consumers": 3,
    "lines": 42
-  },
-  {
-   "name": "scale_of",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_scale.py",
-   "symbol": "scale_of",
-   "area": "backend/curated",
-   "purpose": "Drawn px ÷ native px, by the mode the plan states (round-7's own formula).",
-   "consumers": 3,
-   "lines": 16
   },
   {
    "name": "selected_recipe",
@@ -6134,6 +6174,16 @@
    "symbol": "PictureQuietCell",
    "area": "backend/curated",
    "purpose": "One cell of the coarse quiet map: fine detail and mean lightness, from the 64 px copy.",
+   "consumers": 2,
+   "lines": 5
+  },
+  {
+   "name": "PictureTolerance",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_scale.py",
+   "symbol": "PictureTolerance",
+   "area": "backend/curated",
+   "purpose": "What one role may claim: a maximum factor and the treatments that earn it.",
    "consumers": 2,
    "lines": 5
   },
@@ -6658,16 +6708,6 @@
    "lines": 39
   },
   {
-   "name": "allowed_limit",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_scale.py",
-   "symbol": "allowed_limit",
-   "area": "backend/curated",
-   "purpose": "A treated ground gets its style tolerance; every other picture gets 1.0.",
-   "consumers": 2,
-   "lines": 7
-  },
-  {
    "name": "answer_key",
    "kind": "function",
    "path": "backend/app/curated/probes/review.py",
@@ -7116,16 +7156,6 @@
    "purpose": "The box of `aspect` a plate draws: the largest window that keeps what it can.",
    "consumers": 2,
    "lines": 39
-  },
-  {
-   "name": "data_uri_px",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "data_uri_px",
-   "area": "backend/curated",
-   "purpose": "The size an inline PNG or GIF states in its own header, or `None`.",
-   "consumers": 2,
-   "lines": 14
   },
   {
    "name": "derive_palette",
@@ -8006,16 +8036,6 @@
    "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
    "consumers": 2,
    "lines": 156
-  },
-  {
-   "name": "picture_record",
-   "kind": "function",
-   "path": "backend/app/curated/critic/art/art_finding.py",
-   "symbol": "picture_record",
-   "area": "backend/curated",
-   "purpose": "The measured picture record a print primitive draws, or `None` when the pool lacks it.",
-   "consumers": 2,
-   "lines": 17
   },
   {
    "name": "pictures_of",
@@ -9568,6 +9588,16 @@
    "lines": 60
   },
   {
+   "name": "verify_range",
+   "kind": "function",
+   "path": "backend/app/repositories/highlight_marks.py",
+   "symbol": "verify_range",
+   "area": "backend/repositories",
+   "purpose": "Refuse a mark whose range/quote the version's own text contradicts.",
+   "consumers": 3,
+   "lines": 29
+  },
+  {
    "name": "Account",
    "kind": "class",
    "path": "backend/app/repositories/users.py",
@@ -9696,16 +9726,6 @@
    "purpose": "A loaded plugin's recorded manifest; `None` when unknown or not loaded.",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "verify_range",
-   "kind": "function",
-   "path": "backend/app/repositories/highlight_marks.py",
-   "symbol": "verify_range",
-   "area": "backend/repositories",
-   "purpose": "Refuse a mark whose range/quote the version's own text contradicts.",
-   "consumers": 2,
-   "lines": 29
   },
   {
    "name": "EditionSummary",
@@ -9924,7 +9944,7 @@
    "symbol": "DecodePasses",
    "area": "backend/services",
    "purpose": "One run's allowance of the model passes a decode may spend: the subject and the cut-out.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 32
   },
   {
@@ -9968,6 +9988,16 @@
    "lines": 5
   },
   {
+   "name": "CutoutStore",
+   "kind": "class",
+   "path": "backend/app/services/cutout_store.py",
+   "symbol": "CutoutStore",
+   "area": "backend/services",
+   "purpose": "A directory of cut-out plates and their facts, keyed by digest, with no database.",
+   "consumers": 7,
+   "lines": 54
+  },
+  {
    "name": "build_artifact_manifest",
    "kind": "function",
    "path": "backend/app/services/artifact_manifest.py",
@@ -10006,16 +10036,6 @@
    "purpose": "Ingest every enabled, unmuted source linked to the paper.",
    "consumers": 7,
    "lines": 45
-  },
-  {
-   "name": "CutoutStore",
-   "kind": "class",
-   "path": "backend/app/services/cutout_store.py",
-   "symbol": "CutoutStore",
-   "area": "backend/services",
-   "purpose": "A directory of cut-out plates and their facts, keyed by digest, with no database.",
-   "consumers": 6,
-   "lines": 54
   },
   {
    "name": "ManifestInvalid",
@@ -10068,6 +10088,16 @@
    "lines": 28
   },
   {
+   "name": "Cache",
+   "kind": "class",
+   "path": "backend/app/services/picture_cache.py",
+   "symbol": "Cache",
+   "area": "backend/services",
+   "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
+   "consumers": 5,
+   "lines": 63
+  },
+  {
    "name": "CanonicalizationError",
    "kind": "class",
    "path": "backend/app/services/jcs.py",
@@ -10086,6 +10116,16 @@
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 5,
    "lines": 57
+  },
+  {
+   "name": "OwedStateStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_owed_state.py",
+   "symbol": "OwedStateStore",
+   "area": "backend/services",
+   "purpose": "A directory of one JSON record per address+params key.",
+   "consumers": 5,
+   "lines": 124
   },
   {
    "name": "ShippedAssets",
@@ -10118,6 +10158,16 @@
    "lines": 30
   },
   {
+   "name": "reader_plan",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "reader_plan",
+   "area": "backend/services",
+   "purpose": "Project one stored plan to the fields the reader draws.",
+   "consumers": 5,
+   "lines": 18
+  },
+  {
    "name": "transition",
    "kind": "function",
    "path": "backend/app/services/job_lifecycle.py",
@@ -10148,16 +10198,6 @@
    "lines": 19
   },
   {
-   "name": "Cache",
-   "kind": "class",
-   "path": "backend/app/services/picture_cache.py",
-   "symbol": "Cache",
-   "area": "backend/services",
-   "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
-   "consumers": 4,
-   "lines": 63
-  },
-  {
    "name": "Clock",
    "kind": "class",
    "path": "backend/app/services/clock.py",
@@ -10168,16 +10208,6 @@
    "lines": 4
   },
   {
-   "name": "OwedStateStore",
-   "kind": "class",
-   "path": "backend/app/services/picture_owed_state.py",
-   "symbol": "OwedStateStore",
-   "area": "backend/services",
-   "purpose": "A directory of one JSON record per address+params key.",
-   "consumers": 4,
-   "lines": 124
-  },
-  {
    "name": "SettingsUnavailableError",
    "kind": "class",
    "path": "backend/app/services/plugins.py",
@@ -10186,6 +10216,16 @@
    "purpose": "The source's plugin has no recorded config schema.",
    "consumers": 4,
    "lines": 12
+  },
+  {
+   "name": "SubjectBudget",
+   "kind": "class",
+   "path": "backend/app/services/picture_budgets.py",
+   "symbol": "SubjectBudget",
+   "area": "backend/services",
+   "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
+   "consumers": 4,
+   "lines": 29
   },
   {
    "name": "cap_source_pool",
@@ -10206,6 +10246,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 7
+  },
+  {
+   "name": "cutout_params",
+   "kind": "function",
+   "path": "backend/app/services/picture_owed_state.py",
+   "symbol": "cutout_params",
+   "area": "backend/services",
+   "purpose": "The params of a cut-out offer: the model that cuts and the matte fact's version.",
+   "consumers": 4,
+   "lines": 5
   },
   {
    "name": "failure_error",
@@ -10268,24 +10318,14 @@
    "lines": 78
   },
   {
-   "name": "reader_plan",
+   "name": "remember_facts",
    "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "reader_plan",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_facts",
    "area": "backend/services",
-   "purpose": "Project one stored plan to the fields the reader draws.",
+   "purpose": "State one picture's facts, then keep the original bytes beside them.",
    "consumers": 4,
-   "lines": 18
-  },
-  {
-   "name": "root_from_env",
-   "kind": "function",
-   "path": "backend/app/services/derived_pictures.py",
-   "symbol": "root_from_env",
-   "area": "backend/services",
-   "purpose": "The store the process writes and reads: one directory, configurable, disposable.",
-   "consumers": 4,
-   "lines": 3
+   "lines": 13
   },
   {
    "name": "schedule_due",
@@ -10368,16 +10408,6 @@
    "lines": 18
   },
   {
-   "name": "Store",
-   "kind": "class",
-   "path": "backend/app/services/derived_pictures.py",
-   "symbol": "Store",
-   "area": "backend/services",
-   "purpose": "A directory of derived plates, keyed by source and transform, with no database.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
    "name": "_state_cutout",
    "kind": "function",
    "path": "backend/app/services/picture_passes.py",
@@ -10385,7 +10415,7 @@
    "area": "backend/services",
    "purpose": "State the picture's cut-out, or why it has none: the offer the page negotiates with.",
    "consumers": 3,
-   "lines": 110
+   "lines": 116
   },
   {
    "name": "_state_subject",
@@ -10416,16 +10446,6 @@
    "purpose": "Refuse a version or plan that does not match the one current engine.",
    "consumers": 3,
    "lines": 23
-  },
-  {
-   "name": "cutout_params",
-   "kind": "function",
-   "path": "backend/app/services/picture_owed_state.py",
-   "symbol": "cutout_params",
-   "area": "backend/services",
-   "purpose": "The params of a cut-out offer: the model that cuts and the matte fact's version.",
-   "consumers": 3,
-   "lines": 5
   },
   {
    "name": "ensure_renderer_supported",
@@ -10566,16 +10586,6 @@
    "purpose": "This user's job state and typed error, or `None` for a foreign/absent job.",
    "consumers": 3,
    "lines": 12
-  },
-  {
-   "name": "remember_facts",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "remember_facts",
-   "area": "backend/services",
-   "purpose": "State one picture's facts, then keep the original bytes beside them.",
-   "consumers": 3,
-   "lines": 13
   },
   {
    "name": "squeeze",
@@ -10808,16 +10818,6 @@
    "lines": 23
   },
   {
-   "name": "SubjectBudget",
-   "kind": "class",
-   "path": "backend/app/services/picture_budgets.py",
-   "symbol": "SubjectBudget",
-   "area": "backend/services",
-   "purpose": "One run's allowance of subject passes, counted so a run can say what it did not read.",
-   "consumers": 2,
-   "lines": 29
-  },
-  {
    "name": "UnsupportedCapabilityError",
    "kind": "class",
    "path": "backend/app/services/extension_catalog.py",
@@ -10826,6 +10826,16 @@
    "purpose": "A package names a capability kind or contract this app does not implement.",
    "consumers": 2,
    "lines": 10
+  },
+  {
+   "name": "_derived",
+   "kind": "function",
+   "path": "backend/app/services/picture_sources.py",
+   "symbol": "_derived",
+   "area": "backend/services",
+   "purpose": "One derived plate, only when the request names its transform, artifact and source identity.",
+   "consumers": 2,
+   "lines": 28
   },
   {
    "name": "_left_out",
