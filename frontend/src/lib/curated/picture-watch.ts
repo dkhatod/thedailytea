@@ -3,6 +3,40 @@ type Watch = {
 	set: (broken: boolean) => void;
 };
 
+type MaskWatch = Watch;
+
+export function watchMask(_node: HTMLElement, watch: MaskWatch) {
+	let current = watch.src;
+	let token = 0;
+	const probe = (src: string | null | undefined) => {
+		const mine = ++token;
+		if (!src) {
+			watch.set(false);
+			return;
+		}
+		const image = new Image();
+		image.onload = () => {
+			if (mine === token) watch.set(false);
+		};
+		image.onerror = () => {
+			if (mine === token) watch.set(true);
+		};
+		image.src = src;
+	};
+	probe(current);
+	return {
+		update(next: MaskWatch) {
+			watch = next;
+			if (next.src === current) return;
+			current = next.src;
+			probe(current);
+		},
+		destroy() {
+			token += 1;
+		}
+	};
+}
+
 export function watchImage(node: HTMLElement, watch: Watch) {
 	let current = watch.src;
 	const fail = (event: Event) => {

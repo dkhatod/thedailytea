@@ -332,6 +332,13 @@
             "blur_sigma_px": null,
             "floor_px": null,
             "clip": null,
+            "px_source": null,
+            "enlarged_from": null,
+            "enlarged_model": null,
+            "enlarged_sharpness": null,
+            "enlarged_transform": null,
+            "source_digest": null,
+            "artifact_digest": null,
             "reasons": [
               {
                 "kind": "art",

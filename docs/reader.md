@@ -30,7 +30,7 @@ Notebook returns a kept mark to its exact version, block and UTF-16 range in the
 
 ## Pictures and masks
 
-A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask image load does not yet emit a browser drawing diagnostic; that reader diagnostic and the required-asset fallback policy remain an explicit follow-up.
+A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask or cut-out preload emits `data-mask-missing` (`mask` or `cutout`), drops the mask so the picture prints uncut, and never reports success as a drawn figure. A `picture_scale.fit` of `whole` draws the picture with `contain` inside its plan box on the page's mat tone; the required-asset pin policy remains an explicit follow-up.
 
 ## Preferences: what is stored where
 
