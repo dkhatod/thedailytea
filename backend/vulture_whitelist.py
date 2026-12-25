@@ -135,6 +135,11 @@ _ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
 
 get_edition_why = None
 _ = get_edition_why  # why: FastAPI route handler · vulture
+
+_forms_and_orders_are_not_empty = None
+_ = _forms_and_orders_are_not_empty  # why: pydantic model validator · vulture
+read_section_pack = None
+_ = read_section_pack  # why: section pack reader called by scripts/compose_ext*.py · vulture
 words_basis = None
 _ = words_basis  # why: pydantic response field · vulture
 

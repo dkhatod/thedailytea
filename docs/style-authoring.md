@@ -33,9 +33,11 @@ A net-new desk or style variation can live as a data-first pack under
 carry a frozen identity and a preview fixture, and never hand-mirror rows; the pack id and
 provided desk ids must not appear in the base style vocabulary, so choose a unique id such as
 `daily_briefs` rather than a house word such as `briefs`. See
-[composition packs](composition-packs.md). The installed packs are
+[composition packs](composition-packs.md). The installed desk packs are
 `backend/app/curated/packs/essays` (articles from ten minutes on a briefing desk) and
 `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk).
+Section packs (`kind: section`) compose a procedural section from offered material through the same
+front door; see [procedural sections](procedural-sections.md).
 
 ## Worked extensions
 

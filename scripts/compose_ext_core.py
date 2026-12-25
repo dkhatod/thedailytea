@@ -24,6 +24,7 @@ for _p in (str(ROOT), str(ROOT / "backend")):
         sys.path.insert(0, _p)
 
 import compose_ext_names  # pyrefly: ignore[missing-import]
+from compose_ext_section import section_findings  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError
 
 from app.curated.contracts import block_rows
@@ -60,6 +61,9 @@ DOC_MARKERS = (
     "backend/tests/fixtures/compose_packs/recipe_desk",
     "backend/app/curated/packs/essays",
     "backend/app/curated/packs/longform",
+    "backend/app/curated/packs/record_room",
+    "backend/app/curated/packs/night_out",
+    "docs/procedural-sections.md",
     "make compose-ext",
     "--bundle",
     "--render",
@@ -77,6 +81,9 @@ DOC_CODES = (
     "render_broken_picture",
     "render_page_missing",
     "render_error",
+    "section_contract_invalid",
+    "section_preview_invalid",
+    "day_unsupported",
 )
 
 
@@ -235,21 +242,32 @@ def read_preview(pack_dir: Path, manifest: Any, style: Style) -> tuple[dict[str,
 
 
 def provided_desks(manifest: Any, style: Style) -> tuple[list[str], list[str]]:
-    desks: list[str] = []
+    names: list[str] = []
     errors: list[str] = []
     for capability in manifest.provides:
         kind, separator, name = capability.partition(":")
-        if not separator or kind != "desk" or not name:
+        if not separator or not name:
+            errors.append(f"provides {capability!r} must be <kind>:<id>")
+            continue
+        if manifest.kind == "section":
+            if kind != "section" or name != manifest.id:
+                errors.append(
+                    f"provides {capability!r} must name section:{manifest.id} for a section pack"
+                )
+            else:
+                names.append(name)
+            continue
+        if kind != "desk":
             errors.append(f"provides {capability!r} must be desk:<id> for a desk pack")
         elif style.desk_row(name) is None:
             errors.append(f"provides {capability!r} names no desk row in the loaded style")
         else:
-            desks.append(name)
+            names.append(name)
     expected = f"style:{manifest.base_style}@{manifest.schema_version}"
     for requirement in manifest.requires:
         if not requirement.startswith("style:") or requirement != expected:
             errors.append(f"requires {requirement!r} is unsupported; this pack needs {expected!r}")
-    return desks, errors
+    return names, errors
 
 
 def _read_manifest(pack_dir: Path, shown: str) -> tuple[Any, list[Finding]]:
@@ -429,7 +447,7 @@ def _check_docs_preview(
                     f"Update {manifest.docs} to state the pack id and the check/preview commands.",
                 )
             )
-    if style is not None:
+    if style is not None and manifest.kind != "section":
         _value, why = read_preview(pack_dir, manifest, style)
         if why:
             findings.append(
@@ -549,10 +567,13 @@ def check_pack(pack_dir: Path, *, root: Path = ROOT) -> tuple[list[Finding], Sty
                     "capability_unknown",
                     shown,
                     message,
-                    "Provide desk:<added-desk-id> and require "
-                    f"style:{manifest.base_style}@{SCHEMA_VERSION}.",
+                    "Provide desk:<added-desk-id> for a desk pack or section:<id> for a "
+                    f"section pack, and require style:{manifest.base_style}@{SCHEMA_VERSION}.",
                 )
             )
+    if manifest.kind == "section":
+        for code, path, message, fix in section_findings(pack_dir, manifest, style, shown):
+            findings.append(finding(code, path, message, fix))
     findings.extend(_check_assets(pack_dir, manifest, style, shown, root))
     findings.extend(_check_docs_preview(pack_dir, manifest, style, shown, root))
     findings.extend(_check_names(pack_dir, manifest, desks, root))

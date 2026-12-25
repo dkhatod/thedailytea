@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py scripts/derive_manifest.py scripts/wave_materialize.py
-verified: 2026-12-24
+verified: 2026-12-25
 ---
 
 # Documentation
@@ -20,7 +20,7 @@ One row per task; start at the owner and follow only the next question.
 | Change data or migrate | [Data model](data-model.md) | [Migrations](migrations.md) · [Schema](schema.md) |
 | Add a source plugin | [Plugins](plugins.md) | [Seams](extension-seams.md) · [Spotify](connect-spotify.md) |
 | Manage extensions | [Extensions](extensions.md) | [Plugins](plugins.md) · [Seams](extension-seams.md) |
-| Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) |
+| Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) · [Procedural sections](procedural-sections.md) |
 | Style, art, printed pages | [Style authoring](style-authoring.md) | [Composition packs](composition-packs.md) · [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) · [Picture facts](picture-facts.md) |
 | Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) · [Reader boundary](extension-seams.md#reader-extension-boundary) |
 | Explain why a story printed | [Decision ledger](decision-ledger.md) | [Reader](reader.md) |

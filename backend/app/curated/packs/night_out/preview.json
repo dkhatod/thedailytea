@@ -1,0 +1,487 @@
+{
+  "frames": [
+    "a4",
+    "phone"
+  ],
+  "input": {
+    "id": "night_out",
+    "name": "Night Out",
+    "date": "2026-12-24",
+    "intent": {
+      "emphasis": "image_first"
+    },
+    "mode": "arranged",
+    "seed": 20261225,
+    "constraints": {
+      "allowed_kinds": [
+        "release",
+        "article",
+        "image",
+        "events"
+      ],
+      "forbidden": [],
+      "assignments": [
+        "article_nightout",
+        "image_graduation",
+        "events_nightout",
+        "release_blonde"
+      ],
+      "featured_source": "article_nightout",
+      "optional": [
+        "release_blonde"
+      ],
+      "palette_from": "featured_image",
+      "obligations": [],
+      "require": [
+        {
+          "code": "source.featured",
+          "source": "article_nightout"
+        },
+        {
+          "code": "kinds_allowed",
+          "source": null
+        },
+        {
+          "code": "timeline_sole_presentation",
+          "source": "events_nightout"
+        },
+        {
+          "code": "release_as_card",
+          "source": "release_blonde"
+        },
+        {
+          "code": "palette_from",
+          "source": "image_graduation"
+        }
+      ]
+    },
+    "reading_order": [],
+    "form_preference": null,
+    "sources": [
+      {
+        "id": "article_nightout",
+        "kind": "article",
+        "priority": 1,
+        "capabilities": [
+          "display",
+          "body",
+          "deck"
+        ],
+        "facts": {
+          "title": "After hours: three rooms, one city, one record",
+          "artist": null,
+          "date": null,
+          "label": null,
+          "deck": "What starts when: one evening, one record.",
+          "byline": "Night desk fixture",
+          "reading_minutes": 3,
+          "body": [
+            "The evening begins before the first record does. Doors, a first room, a second room opening later: a programme is a sequence of starts, and the page should let you see them at once.",
+            "A single horizontal line is enough. Each mark sits at the instant it names, not at a pleasing interval, so two things that begin together stand on the same vertical and share one time label below the rule.",
+            "This is the smallest useful diagram for the material: a start-time strip from explicit instants in one named zone. It does not invent durations, travel times or causal links.",
+            "The rest of the section does the reading: a photographic plate, an essay in two columns, and one record kept as a compact card with its full track order intact."
+          ],
+          "tracks": [],
+          "tracklist_complete": false,
+          "credits": [],
+          "caption": null,
+          "credit": null,
+          "alt": null,
+          "zone": null,
+          "events": []
+        },
+        "picture": null,
+        "credit": "The Daily Tea editorial fixture \u2014 authored for this probe; not a real article"
+      },
+      {
+        "id": "image_graduation",
+        "kind": "image",
+        "priority": 2,
+        "capabilities": [
+          "image",
+          "caption",
+          "palette"
+        ],
+        "facts": {
+          "title": null,
+          "artist": null,
+          "date": null,
+          "label": null,
+          "deck": null,
+          "byline": null,
+          "reading_minutes": null,
+          "body": [],
+          "tracks": [],
+          "tracklist_complete": false,
+          "credits": [],
+          "caption": "Graduation artwork \u2014 Kanye West (2007)",
+          "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)",
+          "alt": "Graduation artwork \u2014 Kanye West (2007)",
+          "zone": null,
+          "events": []
+        },
+        "picture": {
+          "kind": "sleeve",
+          "url": "https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/39/25/2d/39252d65-2d50-b991-0962-f7a98a761271/00602517483507.rgb.jpg/3000x3000bb.jpg",
+          "label": null,
+          "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)",
+          "caption": "Graduation artwork \u2014 Kanye West (2007)",
+          "credit_label": null,
+          "facts": {
+            "capacity": {
+              "px_w": 1500,
+              "px_h": 1500,
+              "aspect_label": "1:1",
+              "shape": null,
+              "focus": null,
+              "sharpness": 0.82,
+              "contrast": 0.52,
+              "ink": 0.18,
+              "flat": 0.12,
+              "edge": 0.61,
+              "value_weight": 0.22,
+              "quiet_cells": [],
+              "quiet_region": null,
+              "subject": null,
+              "animated": null,
+              "frame": null,
+              "bars": null,
+              "caption": null,
+              "caption_top": null,
+              "enlarged_from": null,
+              "px_source": null,
+              "baked_text": []
+            },
+            "palette": {
+              "night": "#462652",
+              "accent": "#9c2a7e",
+              "ink": "#462652",
+              "chroma": 0.4471,
+              "vivid": "#9c2a7e",
+              "deep": null,
+              "vivid_source": "#9c2a7e",
+              "vivid_share": 0.0679,
+              "vivid_hue": 315.79,
+              "white_share": null,
+              "sky_share": null,
+              "key_hue": null,
+              "darkest_saturated": {
+                "hex": "#9c2a7e",
+                "share": 0.0679,
+                "L": 0.1023,
+                "C": 0.4471,
+                "H": 315.79
+              },
+              "clusters": [
+                {
+                  "hex": "#793688",
+                  "share": 0.1571,
+                  "L": 0.0848,
+                  "C": 0.3216,
+                  "H": 289.02
+                },
+                {
+                  "hex": "#c36667",
+                  "share": 0.127,
+                  "L": 0.2208,
+                  "C": 0.3647,
+                  "H": 359.35
+                },
+                {
+                  "hex": "#b05583",
+                  "share": 0.1219,
+                  "L": 0.1737,
+                  "C": 0.3569,
+                  "H": 329.67
+                },
+                {
+                  "hex": "#8e5c85",
+                  "share": 0.0846,
+                  "L": 0.151,
+                  "C": 0.1961,
+                  "H": 310.8
+                },
+                {
+                  "hex": "#5f377b",
+                  "share": 0.0812,
+                  "L": 0.066,
+                  "C": 0.2667,
+                  "H": 275.29
+                },
+                {
+                  "hex": "#984179",
+                  "share": 0.0699,
+                  "L": 0.1184,
+                  "C": 0.3412,
+                  "H": 321.38
+                },
+                {
+                  "hex": "#462652",
+                  "share": 0.068,
+                  "L": 0.033,
+                  "C": 0.1725,
+                  "H": 283.64
+                },
+                {
+                  "hex": "#9c2a7e",
+                  "share": 0.0679,
+                  "L": 0.1023,
+                  "C": 0.4471,
+                  "H": 315.79
+                }
+              ]
+            },
+            "colour": null,
+            "affordance": {
+              "usable_work_art": true,
+              "refusal": null,
+              "measured": true,
+              "unmeasured_reason": null
+            },
+            "renditions": [],
+            "absent": [],
+            "cutout": null,
+            "cutout_absent": null,
+            "content_hash": "b877085f44358b1e15b8f2eb950bafe07192829bc1bd87c302dc3a7c13feedf4"
+          }
+        },
+        "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)"
+      },
+      {
+        "id": "events_nightout",
+        "kind": "events",
+        "priority": 3,
+        "capabilities": [
+          "timeline",
+          "rows"
+        ],
+        "facts": {
+          "title": "Night Out \u2014 Thursday programme",
+          "artist": null,
+          "date": "2026-12-24",
+          "label": null,
+          "deck": null,
+          "byline": null,
+          "reading_minutes": null,
+          "body": [],
+          "tracks": [],
+          "tracklist_complete": false,
+          "credits": [],
+          "caption": null,
+          "credit": null,
+          "alt": null,
+          "zone": "Europe/London",
+          "events": [
+            {
+              "id": "n1",
+              "label": "Doors \u00b7 first room",
+              "at": "2026-12-24T19:00:00+00:00"
+            },
+            {
+              "id": "n2",
+              "label": "Opening set",
+              "at": "2026-12-24T19:40:00+00:00"
+            },
+            {
+              "id": "n3",
+              "label": "Reading \u00b7 the sleeve",
+              "at": "2026-12-24T20:15:00+00:00"
+            },
+            {
+              "id": "n4",
+              "label": "Second room opens",
+              "at": "2026-12-24T20:15:00+00:00"
+            },
+            {
+              "id": "n5",
+              "label": "Full album \u00b7 side A",
+              "at": "2026-12-24T21:00:00+00:00"
+            },
+            {
+              "id": "n6",
+              "label": "Last train / close behind",
+              "at": "2026-12-24T22:00:00+00:00"
+            }
+          ]
+        },
+        "picture": null,
+        "credit": "Representative programme fixture for this section preview; not a live listing."
+      },
+      {
+        "id": "release_blonde",
+        "kind": "release",
+        "priority": 1,
+        "capabilities": [
+          "display",
+          "cover_image",
+          "tracklist",
+          "metadata"
+        ],
+        "facts": {
+          "title": "Blonde",
+          "artist": "Frank Ocean",
+          "date": "20 August 2016",
+          "label": "Boys Don't Cry",
+          "deck": "A white-framed portrait and its measured palette \u2014 17 tracks, 60:08.",
+          "byline": null,
+          "reading_minutes": null,
+          "body": [],
+          "tracks": [
+            "Nikes",
+            "Ivy",
+            "Pink + White",
+            "Be Yourself",
+            "Solo",
+            "Skyline To",
+            "Self Control",
+            "Good Guy",
+            "Nights",
+            "Solo (Reprise)",
+            "Pretty Sweet",
+            "Facebook Story",
+            "Close to You",
+            "White Ferrari",
+            "Seigfried",
+            "Godspeed",
+            "Futura Free"
+          ],
+          "tracklist_complete": true,
+          "credits": [
+            "Boys Don't Cry"
+          ],
+          "caption": null,
+          "credit": null,
+          "alt": null,
+          "zone": null,
+          "events": []
+        },
+        "picture": {
+          "kind": "sleeve",
+          "url": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg/3000x3000bb.jpg",
+          "label": null,
+          "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)",
+          "caption": "Blonde \u2014 Frank Ocean (20 August 2016)",
+          "credit_label": null,
+          "facts": {
+            "capacity": {
+              "px_w": 1500,
+              "px_h": 1500,
+              "aspect_label": "1:1",
+              "shape": null,
+              "focus": null,
+              "sharpness": 0.82,
+              "contrast": 0.52,
+              "ink": 0.18,
+              "flat": 0.12,
+              "edge": 0.61,
+              "value_weight": 0.22,
+              "quiet_cells": [],
+              "quiet_region": null,
+              "subject": null,
+              "animated": null,
+              "frame": null,
+              "bars": null,
+              "caption": null,
+              "caption_top": null,
+              "enlarged_from": null,
+              "px_source": null,
+              "baked_text": []
+            },
+            "palette": {
+              "night": "#281612",
+              "accent": "#281612",
+              "ink": "#281612",
+              "chroma": 0.0863,
+              "vivid": "#281612",
+              "deep": null,
+              "vivid_source": "#281612",
+              "vivid_share": 0.1203,
+              "vivid_hue": 10.91,
+              "white_share": null,
+              "sky_share": null,
+              "key_hue": null,
+              "darkest_saturated": {
+                "hex": "#281612",
+                "share": 0.1203,
+                "L": 0.0107,
+                "C": 0.0863,
+                "H": 10.91
+              },
+              "clusters": [
+                {
+                  "hex": "#635d5c",
+                  "share": 0.1795,
+                  "L": 0.1125,
+                  "C": 0.0275,
+                  "H": 8.57
+                },
+                {
+                  "hex": "#281612",
+                  "share": 0.1203,
+                  "L": 0.0107,
+                  "C": 0.0863,
+                  "H": 10.91
+                },
+                {
+                  "hex": "#e2e2e3",
+                  "share": 0.1177,
+                  "L": 0.7611,
+                  "C": 0.0039,
+                  "H": 240.0
+                },
+                {
+                  "hex": "#e2e3e4",
+                  "share": 0.1058,
+                  "L": 0.7671,
+                  "C": 0.0078,
+                  "H": 210.0
+                },
+                {
+                  "hex": "#e1e1e2",
+                  "share": 0.0849,
+                  "L": 0.7535,
+                  "C": 0.0039,
+                  "H": 240.0
+                },
+                {
+                  "hex": "#fafafa",
+                  "share": 0.0844,
+                  "L": 0.956,
+                  "C": 0.0,
+                  "H": 0.0
+                },
+                {
+                  "hex": "#e0e1e1",
+                  "share": 0.0802,
+                  "L": 0.7513,
+                  "C": 0.0039,
+                  "H": 180.0
+                },
+                {
+                  "hex": "#e3e3e5",
+                  "share": 0.0801,
+                  "L": 0.7693,
+                  "C": 0.0078,
+                  "H": 240.0
+                }
+              ]
+            },
+            "colour": null,
+            "affordance": {
+              "usable_work_art": true,
+              "refusal": null,
+              "measured": true,
+              "unmeasured_reason": null
+            },
+            "renditions": [],
+            "absent": [],
+            "cutout": null,
+            "cutout_absent": null,
+            "content_hash": "6aeeda0e657a94953f4351b75a8d3acc5d5d62810b4ab7cebe5a0bc08ed430c1"
+          }
+        },
+        "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)"
+      }
+    ]
+  }
+}

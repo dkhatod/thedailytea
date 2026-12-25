@@ -1,6 +1,6 @@
 ---
-governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
-verified: 2026-12-24
+governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
+verified: 2026-12-25
 ---
 
 # Composition packs
@@ -25,7 +25,7 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="check [<pack-or-id>]"` | Validate manifest, style rows, capabilities, assets/fonts/licences, self-doc, preview fixture, recipe/example drift, docs drift, core-name edits and hand mirrors offline. Fix-bearing findings. |
 | `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. |
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's own pages: present on both frames and fitted (nonnegative slack/foot/air/hole). |
-| `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the pack's own A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
+| `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the pack's own A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. Section packs preview their fixture; `--day` is refused as `day_unsupported`. |
 
 ## Pack contract
 
@@ -42,7 +42,9 @@ refused with a fix. The manifest owns the pack's id and version; the loader writ
 the composed `Style`
 together with a deterministic pack digest (`pack_digest` over manifest and row bytes).
 
-Two real packs are installed, each data-only and each its own style over the magazine rows:
+Three kinds exist: `desk` and `style` packs merge additive style rows, and `section` packs add the procedural section path in [procedural sections](procedural-sections.md). A section pack ships `section.json` (`SectionContract`), additive style rows such as `words.json`, a self-doc and a `SectionPreview` fixture; its `preview` composes a standard `PagePlan` through the existing typesetter and the real reader. Two data-only section packs are installed: `backend/app/curated/packs/record_room` (release-led, `plate_hero`) and `backend/app/curated/packs/night_out` (essay-led, `essay_lead`); both use the same procedures and differ only in their contract, offers, mode and seed. The section contract and limits are owned by `docs/procedural-sections.md`. The section composer is `backend/app/curated/flow/procedural_section.py`, resolving offers in `section_resolve.py`, blocks in `section_blocks.py`, timeline in `section_timeline.py`, palette in `section_palette.py`, and obligations in `section_obligations.py`.
+
+Two real desk packs are installed, each data-only and each its own style over the magazine rows:
 
 - `backend/app/curated/packs/essays` — an Essays desk that prints articles of ten minutes or
   more on a one-page briefing desk (one desk row, one word row).
@@ -82,6 +84,9 @@ and pins stay with their owners.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
 - `render_page_missing` — a selected pack page is absent from the real-reader report.
 - `render_error` — the real reader refused or failed to draw a frame.
+- `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role the base style does not state.
+- `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, or resolves to a refusal.
+- `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
 
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
@@ -91,7 +96,9 @@ Other findings name the row or asset they refuse (`missing_manifest`, `row_resta
 
 Layout-form code packs, untrusted/operator code execution, a universal extension framework, a
 god-config and page-bitmap storage are deferred; a style/desk pack is data only and runs no
-code. A pack that needs a new layout procedure waits for a second real need. `preview --render`
+code. A section pack is data only too: its `section.json` contract and `preview.json` fixture
+drive shared procedures, with no executable template bundle or layout DSL; the composer emits
+a standard `PagePlan` and does not add a database table, publish route or new primitive. A pack that needs a new layout procedure waits for a second real need. `preview --render`
 draws through the real SvelteKit reader with npm, Chromium/Playwright and the offline picture
 cache; it is a manual preview path, not a gate, and the geometry judge is the composer's own
 measured space plus the real reader's picture tally, not an outside human visual verdict. The

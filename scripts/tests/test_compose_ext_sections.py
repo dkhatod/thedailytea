@@ -1,0 +1,143 @@
+"""Composition pack front door for procedural section packs: list, check, preview, bundle."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+REPO = SCRIPTS.parent
+for _path in (str(SCRIPTS), str(REPO), str(REPO / "backend")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
+
+from app.curated.contracts.page_plan import PagePlan  # noqa: E402
+from app.curated.style_packs import PACKS  # noqa: E402
+
+RECORD = PACKS / "record_room"
+NIGHT = PACKS / "night_out"
+
+
+def _copy_pack(tmp_path: Path, source: Path, name: str | None = None) -> Path:
+    target = tmp_path / (name or source.name)
+    shutil.copytree(source, target)
+    return target
+
+
+def _rewrite(path: Path, mutate) -> None:
+    document = json.loads(path.read_text())
+    mutate(document)
+    path.write_text(json.dumps(document, indent=2) + "\n")
+
+
+def test_section_packs_list_check_and_preview_through_the_front_door() -> None:
+    lines = compose_ext.list_packs()
+    record_line = next(line for line in lines if line.startswith("record_room "))
+    night_line = next(line for line in lines if line.startswith("night_out "))
+    assert "kind=section" in record_line and "provides=section:record_room" in record_line
+    assert "kind=section" in night_line and "provides=section:night_out" in night_line
+    for pack in (RECORD, NIGHT):
+        findings, style = compose_ext_core.check_pack(pack, root=REPO)
+        assert findings == []
+        assert style is not None and style.pack is not None
+    record = compose_ext.preview(RECORD)
+    night = compose_ext.preview(NIGHT)
+    assert record["kind"] == "section" and night["kind"] == "section"
+    assert record["desks"] == ["record_room"] and night["desks"] == ["night_out"]
+    assert record["digest"] != night["digest"]
+    for result, form in ((record, "plate_hero"), (night, "essay_lead")):
+        for frame_id in ("a4", "phone"):
+            row = result["frames"][frame_id]
+            assert row["pages"] == 1
+            assert row["section"]["form"] == form
+            assert row["section"]["refused"] is False
+            assert row["pack_pages"]
+            for one in row["pack_pages"]:
+                assert one["desk"] == result["desks"][0]
+                for field in ("slack_px", "foot_px", "air_px", "hole_px"):
+                    assert one[field] >= 0
+            assert row["reasons"]["layout.form_chosen"] == 1
+    with pytest.raises(compose_ext_core.ExtError) as raised:
+        compose_ext.preview(RECORD, day="day-2026-11-29")
+    assert raised.value.code == "day_unsupported"
+    assert raised.value.exit_code == 2
+
+
+def test_section_pack_bundle_writes_standard_page_plans(tmp_path: Path) -> None:
+    report = compose_ext.write_preview_bundle(RECORD, tmp_path)
+    assert report["desks"] == ["record_room"]
+    assert report["frames"]["a4"] == [1]
+    assert report["frames"]["phone"] == [1]
+    bundle_path = Path(report["path"])
+    assert bundle_path.is_file()
+    bundle = json.loads(bundle_path.read_text())
+    assert bundle["kind"] == "section"
+    frames = {entry["frame"]["frame_id"]: entry for entry in bundle["frames"]}
+    for frame_id in ("a4", "phone"):
+        plan = PagePlan.model_validate(frames[frame_id]["plan"])
+        assert plan.frame_id == frame_id
+        page = plan.pages[0]
+        assert page.desk == "record_room"
+        assert page.section == "record_room"
+        assert len(plan.reading_order) == len(page.primitives)
+        plan_file = tmp_path / f"{report['name']}-{frame_id}.json"
+        assert plan_file.is_file()
+        PagePlan.model_validate_json(plan_file.read_text())
+    assert (tmp_path / f"{report['name']}.json").is_file()
+
+
+def test_invalid_section_pack_rows_refuse_with_finding_codes_and_fixes(tmp_path: Path) -> None:
+    bad_role = _copy_pack(tmp_path, RECORD, "bad_role")
+    _rewrite(
+        bad_role / "section.json",
+        lambda document: document["type_roles"].update({"kicker": "not-a-role"}),
+    )
+    findings, _style = compose_ext_core.check_pack(bad_role, root=REPO)
+    assert any(one.code == "section_contract_invalid" and one.fix for one in findings)
+
+    bad_preview = _copy_pack(tmp_path, RECORD, "bad_preview")
+    _rewrite(
+        bad_preview / "preview.json",
+        lambda document: document["input"]["sources"][2]["facts"]["events"][0].update(
+            {"at": "2026-12-24T20:00:00"}
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(bad_preview, root=REPO)
+    assert any(one.code == "section_preview_invalid" and one.fix for one in findings)
+
+    missing_contract = _copy_pack(tmp_path, RECORD, "missing_contract")
+    (missing_contract / "section.json").unlink()
+    findings, _style = compose_ext_core.check_pack(missing_contract, root=REPO)
+    assert any(one.code == "missing_row" and one.fix for one in findings)
+
+    wrong_provides = _copy_pack(tmp_path, RECORD, "wrong_provides")
+    _rewrite(
+        wrong_provides / "pack.json",
+        lambda document: document.update(provides=["desk:record_room"]),
+    )
+    findings, _style = compose_ext_core.check_pack(wrong_provides, root=REPO)
+    assert any(one.code == "capability_unknown" and one.fix for one in findings)
+
+
+def test_section_pack_data_only_preview_edit_changes_the_result(tmp_path: Path) -> None:
+    target = _copy_pack(tmp_path, RECORD, "record_room")
+    before = compose_ext.preview(target)
+    _rewrite(
+        target / "section.json",
+        lambda document: (
+            document["layout"].update({"seed_jitter_px": 16})
+            or document["emphasis_forms"].update({"image_first": ["band_hero", "plate_hero"]})
+        ),
+    )
+    after = compose_ext.preview(target)
+    assert before["digest"] != after["digest"]
+    assert before["frames"]["a4"]["section"]["form"] == "plate_hero"
+    assert after["frames"]["a4"]["section"]["form"] == "band_hero"
+    assert before["frames"]["a4"]["pack_pages"] != after["frames"]["a4"]["pack_pages"]

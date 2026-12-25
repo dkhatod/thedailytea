@@ -14,6 +14,7 @@ from typing import Any
 
 from .contracts.common import SCHEMA_VERSION
 from .contracts.pack import PackError, PackManifest, pack_identity
+from .contracts.procedural_section import SECTION_FILE, SectionContract, SectionPreview
 from .contracts.style import Style
 from .contracts.tokens import sheet_for
 
@@ -174,13 +175,23 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
     row_bytes: dict[str, bytes] = {}
     rows: dict[str, dict[str, Any]] = {}
     for name in manifest.rows:
-        part = name.removesuffix(".json")
-        if not name.endswith(".json") or part not in STYLE_PARTS:
-            raise PackError(
-                "row_unknown",
-                f"{manifest_path}: rows names {name!r}, which is not a style fragment",
-                f"Use one of: {', '.join(f'{one}.json' for one in STYLE_PARTS)}",
-            )
+        if name == SECTION_FILE:
+            if manifest.kind != "section":
+                raise PackError(
+                    "row_unknown",
+                    f"{manifest_path}: {SECTION_FILE} belongs only to a section pack",
+                    "Set kind to section or drop section.json from rows.",
+                )
+            part = "section"
+        else:
+            part = name.removesuffix(".json")
+            if not name.endswith(".json") or part not in STYLE_PARTS:
+                raise PackError(
+                    "row_unknown",
+                    f"{manifest_path}: rows names {name!r}, which is not a style fragment",
+                    f"Use one of: {', '.join(f'{one}.json' for one in STYLE_PARTS)} plus "
+                    f"{SECTION_FILE} for a section pack",
+                )
         path = pack_dir / name
         if not path.is_file():
             raise PackError(
@@ -300,6 +311,8 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     )
     document = base_document(manifest.base_style)
     for name in manifest.rows:
+        if name == SECTION_FILE:
+            continue
         merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
     collision = check_house_ids(
         manifest.base_style,
@@ -316,6 +329,48 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
 def pack_style(pack_dir: Path) -> Style:
     """One pack folder's style, read fresh from disk and validated by the house loader."""
     return Style.model_validate(pack_style_document(pack_dir))
+
+
+def read_section_pack(pack_dir: Path) -> tuple[PackManifest, SectionContract, SectionPreview]:
+    """One section pack's manifest, typed contract and preview fixture."""
+    manifest, _row_bytes, rows = read_pack(pack_dir)
+    if manifest.kind != "section":
+        raise PackError(
+            "bad_kind",
+            f"{pack_dir.name} is a {manifest.kind} pack, not a section pack",
+            "Set kind to section and ship a section.json row.",
+        )
+    if SECTION_FILE not in rows:
+        raise PackError(
+            "missing_row",
+            f"{pack_dir}: a section pack needs {SECTION_FILE} in rows",
+            f"Add {SECTION_FILE} beside pack.json and list it in rows.",
+        )
+    try:
+        contract = SectionContract.model_validate(rows[SECTION_FILE])
+    except ValueError as error:
+        raise PackError(
+            "section_contract_invalid",
+            f"{pack_dir / SECTION_FILE}: {error}",
+            "Fix section.json to the SectionContract shape.",
+        ) from error
+    relative = manifest.preview
+    preview_path = pack_dir / relative
+    if not preview_path.is_file():
+        raise PackError(
+            "section_preview_invalid",
+            f"{pack_dir}: preview fixture {relative!r} is missing",
+            "Add preview.json as a SectionPreview with frames and input.",
+        )
+    try:
+        preview = SectionPreview.model_validate_json(preview_path.read_text())
+    except ValueError as error:
+        raise PackError(
+            "section_preview_invalid",
+            f"{preview_path}: {error}",
+            "Fix preview.json to the SectionPreview shape: frames and input.",
+        ) from error
+    return manifest, contract, preview
 
 
 def resolve_document(name: str) -> dict[str, Any]:
