@@ -1,5 +1,5 @@
 {
-  "schema_version": "14",
+  "schema_version": "15",
   "labels": {
     "desk.how.recipe_desk": "Recipe Desk prints the long articles this paper gives room to."
   }

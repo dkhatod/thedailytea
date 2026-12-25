@@ -84,6 +84,8 @@ export interface TextLine {
   width_px: number;
   /** How far this line starts past the primitive's left edge: a drop cap's cap width. */
   indent_px?: number;
+  tail?: string | null;
+  tail_w_px?: number;
 }
 
 /** The form decision carried by one drawn part; the reader draws it, not the form. */

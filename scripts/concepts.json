@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1342,
-  "inline": 1753,
+  "shared": 1344,
+  "inline": 1751,
   "total": 3095
  },
  "concepts": [
@@ -658,6 +658,16 @@
    "lines": 16
   },
   {
+   "name": "content_hash",
+   "kind": "function",
+   "path": "backend/app/core/ingest_versions.py",
+   "symbol": "content_hash",
+   "area": "backend/core",
+   "purpose": "Hash the declared stable fields of a normalized payload.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "decode_rgb",
    "kind": "function",
    "path": "backend/app/core/image_decode.py",
@@ -736,16 +746,6 @@
    "purpose": "What the paper does with one stored item, and why (the frozen snapshot).",
    "consumers": 5,
    "lines": 6
-  },
-  {
-   "name": "content_hash",
-   "kind": "function",
-   "path": "backend/app/core/ingest_versions.py",
-   "symbol": "content_hash",
-   "area": "backend/core",
-   "purpose": "Hash the declared stable fields of a normalized payload.",
-   "consumers": 5,
-   "lines": 19
   },
   {
    "name": "should_insert_version",
@@ -1685,7 +1685,7 @@
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
    "consumers": 245,
-   "lines": 207
+   "lines": 210
   },
   {
    "name": "Style",
@@ -1704,7 +1704,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 240,
+   "consumers": 241,
    "lines": 9
   },
   {
@@ -1784,7 +1784,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 64,
+   "consumers": 65,
    "lines": 4
   },
   {
@@ -1794,7 +1794,7 @@
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
-   "consumers": 50,
+   "consumers": 51,
    "lines": 52
   },
   {
@@ -2338,6 +2338,16 @@
    "lines": 84
   },
   {
+   "name": "Block",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/block_language.py",
+   "symbol": "Block",
+   "area": "backend/curated",
+   "purpose": "A named block: what it needs, and its parts in reading order.",
+   "consumers": 10,
+   "lines": 51
+  },
+  {
    "name": "Extent",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2428,6 +2438,16 @@
    "lines": 10
   },
   {
+   "name": "text",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "text",
+   "area": "backend/curated",
+   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
+   "consumers": 10,
+   "lines": 5
+  },
+  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2446,16 +2466,6 @@
    "purpose": "One edition's art direction: one decision per move, and the one print switch.",
    "consumers": 9,
    "lines": 34
-  },
-  {
-   "name": "Block",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/block_language.py",
-   "symbol": "Block",
-   "area": "backend/curated",
-   "purpose": "A named block: what it needs, and its parts in reading order.",
-   "consumers": 9,
-   "lines": 51
   },
   {
    "name": "Edition",
@@ -2526,16 +2536,6 @@
    "purpose": "Whether a crop may follow this picture's subject, and the fact that says not.",
    "consumers": 9,
    "lines": 17
-  },
-  {
-   "name": "text",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "text",
-   "area": "backend/curated",
-   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
-   "consumers": 9,
-   "lines": 5
   },
   {
    "name": "DeskRecord",
@@ -2706,6 +2706,16 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "OrderedRow",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/ordered_rows.py",
+   "symbol": "OrderedRow",
+   "area": "backend/curated",
+   "purpose": "One stated row of ordered material, in the source's own order.",
+   "consumers": 7,
+   "lines": 11
   },
   {
    "name": "PaletteCluster",
@@ -3148,6 +3158,16 @@
    "lines": 3
   },
   {
+   "name": "prose",
+   "kind": "function",
+   "path": "backend/app/curated/facts/clean.py",
+   "symbol": "prose",
+   "area": "backend/curated",
+   "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
+   "consumers": 6,
+   "lines": 7
+  },
+  {
    "name": "reason",
    "kind": "function",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -3458,6 +3478,16 @@
    "lines": 39
   },
   {
+   "name": "mapping",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "mapping",
+   "area": "backend/curated",
+   "purpose": "A JSON object as a mapping, or an empty one.",
+   "consumers": 5,
+   "lines": 3
+  },
+  {
    "name": "mattering",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -3508,6 +3538,16 @@
    "lines": 23
   },
   {
+   "name": "positive",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "positive",
+   "area": "backend/curated",
+   "purpose": "A whole number above zero, or `None`.",
+   "consumers": 5,
+   "lines": 4
+  },
+  {
    "name": "pour",
    "kind": "function",
    "path": "backend/app/curated/flow/pour/pour.py",
@@ -3536,16 +3576,6 @@
    "purpose": "The one definition of the words an item printed on the paper.",
    "consumers": 5,
    "lines": 31
-  },
-  {
-   "name": "prose",
-   "kind": "function",
-   "path": "backend/app/curated/facts/clean.py",
-   "symbol": "prose",
-   "area": "backend/curated",
-   "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
-   "consumers": 5,
-   "lines": 7
   },
   {
    "name": "refusal_of",
@@ -3998,6 +4028,16 @@
    "lines": 23
   },
   {
+   "name": "clock_text",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/minutes.py",
+   "symbol": "clock_text",
+   "area": "backend/curated",
+   "purpose": "A stated running time in the words a film's edge print uses: `36:46`.",
+   "consumers": 4,
+   "lines": 11
+  },
+  {
    "name": "column_spans",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -4128,16 +4168,6 @@
    "lines": 7
   },
   {
-   "name": "mapping",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "mapping",
-   "area": "backend/curated",
-   "purpose": "A JSON object as a mapping, or an empty one.",
-   "consumers": 4,
-   "lines": 3
-  },
-  {
    "name": "minutes",
    "kind": "function",
    "path": "backend/app/curated/editor/modes.py",
@@ -4216,16 +4246,6 @@
    "purpose": "The identity `same_photograph` compares, exposed for the pool's per-source counts.",
    "consumers": 4,
    "lines": 3
-  },
-  {
-   "name": "positive",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "positive",
-   "area": "backend/curated",
-   "purpose": "A whole number above zero, or `None`.",
-   "consumers": 4,
-   "lines": 4
   },
   {
    "name": "previously_words",
@@ -4575,7 +4595,7 @@
    "area": "backend/curated",
    "purpose": "The notices of one edition, run by run (§7.4), drawn as heads and pairs.",
    "consumers": 3,
-   "lines": 213
+   "lines": 168
   },
   {
    "name": "PageBox",
@@ -6355,7 +6375,7 @@
    "area": "backend/curated",
    "purpose": "One line, already broken by the composer, with its measured width.",
    "consumers": 2,
-   "lines": 14
+   "lines": 26
   },
   {
    "name": "TransformRow",
@@ -6825,7 +6845,7 @@
    "area": "backend/curated",
    "purpose": "The facts of one stored item version, or `FactsError` if they cannot be stated.",
    "consumers": 2,
-   "lines": 182
+   "lines": 183
   },
   {
    "name": "build_real_bundles",
@@ -6956,16 +6976,6 @@
    "purpose": "A plate that bleeds off the foot owns the foot where it stands: a folio part under it goes.",
    "consumers": 2,
    "lines": 27
-  },
-  {
-   "name": "clock_text",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/minutes.py",
-   "symbol": "clock_text",
-   "area": "backend/curated",
-   "purpose": "A stated running time in the words a film's edge print uses: `36:46`.",
-   "consumers": 2,
-   "lines": 11
   },
   {
    "name": "colophon_facts",
@@ -7286,6 +7296,16 @@
    "purpose": "The negotiated address and the width it really asks for (the rule's bounds applied).",
    "consumers": 2,
    "lines": 23
+  },
+  {
+   "name": "fact_slots",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/rules.py",
+   "symbol": "fact_slots",
+   "area": "backend/curated",
+   "purpose": "The slots this item can fill: the words, the body, the picture, the rows.",
+   "consumers": 2,
+   "lines": 19
   },
   {
    "name": "family_reason",
