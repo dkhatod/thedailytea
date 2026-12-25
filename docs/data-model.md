@@ -187,7 +187,9 @@ no network.
   `manifest.json` (the artifact_manifest v1 with every locator and digest),
   exact manifest-bound `plans/frame-*.json` and `wire/frame-*/<page_n>.gz`,
   pinned `assets/` (font CSS, base WOFF2, licence texts) and a script-free
-  `index.html` reading copy with inline fonts and the full manifest. Pictures
+  `index.html` reading copy with inline fonts and the full manifest. Each
+  reading-copy block keeps its text whole, including a drop cap's carved
+  `initial_text` joined tight to its printed lines. Pictures
   stay reference-only and the copy never loads a remote source. Owned corrupt
   editions answer the same typed 503 as reopen and foreign editions 404;
   `uv run python scripts/verify_edition_bundle.py <bundle.zip> [--json]` is a

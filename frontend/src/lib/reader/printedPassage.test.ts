@@ -137,7 +137,7 @@ describe('resolvePrintedPassage', () => {
 		expect(withInitial.status).toBe('exact');
 		if (withInitial.status !== 'exact') return;
 		expect(withInitial.fragments).toEqual([
-			{ pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true },
+			{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true },
 			{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 2 }
 		]);
 		expect(highlightLineRuns('he lighthouse keeper logged', withInitial.fragments.filter((f) => f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('he');
@@ -146,7 +146,7 @@ describe('resolvePrintedPassage', () => {
 		expect(onlyInitial).toEqual({
 			status: 'exact',
 			pageN: 1,
-			fragments: [{ pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true }]
+			fragments: [{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true }]
 		});
 		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 11 }), [{ kind: 'paragraph', text: 'Wrong opening.' }])).toEqual({ status: 'unavailable', reason: 'unverifiable-print' });
 	});

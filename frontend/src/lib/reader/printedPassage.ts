@@ -8,11 +8,11 @@ export interface PassageTarget {
 export interface PrintedLineRange {
 	pageN: number;
 	primitiveIndex: number;
-	lineIndex: number;
+	lineIndex?: number;
 	start: number;
 	end: number;
 	// why: a drop cap's carved initial letter is not one of the primitive's lines · docs/reader.md
-	initial?: boolean;
+	initial?: true;
 }
 
 export interface PrintedPassage {
@@ -142,10 +142,10 @@ export function resolvePrintedPassage(
 	const lineStarts: Array<{
 		pageN: number;
 		primitiveIndex: number;
-		lineIndex: number;
+		lineIndex?: number;
 		start: number;
 		end: number;
-		initial?: boolean;
+		initial?: true;
 	}> = [];
 	for (const candidate of candidates) {
 		const lines = Array.isArray(candidate.primitive.lines) ? candidate.primitive.lines : [];
@@ -158,7 +158,6 @@ export function resolvePrintedPassage(
 			lineStarts.push({
 				pageN: candidate.pageN,
 				primitiveIndex: candidate.primitiveIndex,
-				lineIndex: -1,
 				start,
 				end: reconstructed.length,
 				initial: true
@@ -196,10 +195,9 @@ export function resolvePrintedPassage(
 			fragments.push({
 				pageN: line.pageN,
 				primitiveIndex: line.primitiveIndex,
-				lineIndex: line.lineIndex,
 				start,
 				end,
-				...(line.initial ? { initial: true } : {})
+				...(line.initial ? { initial: true } : { lineIndex: line.lineIndex })
 			});
 		}
 	}
