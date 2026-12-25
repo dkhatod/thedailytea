@@ -20,7 +20,7 @@ import size_pins  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
 PINNED_ROWS_50 = "5f788cc949b67447a310e6c5aee0587f132624c022f1b5778e5ad56ddfff120f"
-PINNED_BUDGETS = "c7c7cc6106f814c2f200c9f18194f7fa4434790906224888e88ff8b34dc9bffd"
+PINNED_BUDGETS = "523aebefbec860baa7ebfd34643b40ae86e71f27825e223e27b31a0b985884bf"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,

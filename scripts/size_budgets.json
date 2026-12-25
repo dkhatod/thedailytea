@@ -1165,7 +1165,7 @@
   "backend/tests/test_curated_title_first_templates.py": 22,
   "backend/tests/test_curated_title_semantics.py": 71,
   "backend/tests/test_curated_titles_position.py": 29,
-  "backend/tests/test_curated_tokens.py": 576,
+  "backend/tests/test_curated_tokens.py": 579,
   "backend/tests/test_curated_treatment.py": 210,
   "backend/tests/test_curated_truth_minutes.py": 150,
   "backend/tests/test_curated_two_columns.py": 70,
