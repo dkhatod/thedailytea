@@ -965,7 +965,7 @@
     "derive_coverage": {
       "role": "library",
       "owner": "harness",
-      "lines": 96,
+      "lines": 118,
       "callers": {
         "make": [],
         "scripts": [
@@ -985,7 +985,7 @@
     "derive_gate": {
       "role": "gate",
       "owner": "landing",
-      "lines": 584,
+      "lines": 589,
       "callers": {
         "make": [
           "check-sizes",
@@ -1007,7 +1007,8 @@
           "scripts/tests/test_scripts_inventory.py",
           "scripts/tests/test_size_pins.py",
           "scripts/tests/test_wall_certificate_truth.py",
-          "scripts/tests/test_wall_signal.py"
+          "scripts/tests/test_wall_signal.py",
+          "scripts/tests/test_wave_hub_union.py"
         ],
         "docs": [
           "docs/tooling.md"
@@ -1026,7 +1027,7 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 695,
+      "lines": 648,
       "callers": {
         "make": [],
         "scripts": [
@@ -1044,7 +1045,8 @@
           "scripts/tests/test_land_train_derived_docs.py",
           "scripts/tests/test_openapi_freshness.py",
           "scripts/tests/test_rederive_docs.py",
-          "scripts/tests/test_size_pins.py"
+          "scripts/tests/test_size_pins.py",
+          "scripts/tests/test_wave_hub_union.py"
         ],
         "docs": [
           "CONTRIBUTING.md",
@@ -1065,23 +1067,27 @@
     "derived_conflict": {
       "role": "library",
       "owner": "harness",
-      "lines": 92,
+      "lines": 334,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_train.py"
+          "scripts/land_train.py",
+          "scripts/wave_source.py"
         ],
         "tests": [
-          "scripts/tests/test_derive_manifest.py"
+          "scripts/tests/test_derive_manifest.py",
+          "scripts/tests/test_wave_hub_union.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/tooling.md"
+        ],
         "ci": []
       },
       "selftest": [],
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/land_train.py"
+        "via": "import from scripts/wave_source.py"
       }
     },
     "e2e_observation_class": {
@@ -2391,7 +2397,7 @@
     "land_train": {
       "role": "gate",
       "owner": "landing",
-      "lines": 664,
+      "lines": 672,
       "callers": {
         "make": [
           "land-train"
@@ -5306,14 +5312,18 @@
     "wave_source": {
       "role": "library",
       "owner": "landing",
-      "lines": 427,
+      "lines": 516,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/wave_materialize.py"
         ],
-        "tests": [],
-        "docs": [],
+        "tests": [
+          "scripts/tests/test_wave_hub_union.py"
+        ],
+        "docs": [
+          "docs/tooling.md"
+        ],
         "ci": []
       },
       "selftest": [],
