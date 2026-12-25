@@ -15,14 +15,13 @@ from sqlalchemy import (
     DateTime,
     ForeignKeyConstraint,
     Index,
-    JSONB,
     PrimaryKeyConstraint,
     SmallInteger,
     Table,
     Text,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.models import Base
 

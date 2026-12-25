@@ -140,9 +140,8 @@ ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
 ### 3.2 Papers
 
 A paper is one configured newspaper. `papers` holds its schedule;
-`paper_sources` links account sources to it, `paper_sections` holds each
-paper's section configuration, `paper_source_routes` its Also/Never source
-relations, and `paper_section_graphs` its optional routing graph.
+`paper_sources` links account sources; `paper_sections`, `paper_source_routes`
+and `paper_section_graphs` hold its sections, source routes and routing graph.
 
 ``` sql
 CREATE TABLE papers (
