@@ -1,5 +1,5 @@
 {
- "schema_version": "14",
+ "schema_version": "15",
  "name": "magazine",
  "version": "2",
  "blocks": {
@@ -752,7 +752,7 @@
    "needs": [
     "title",
     "creator",
-    "tracks"
+    "rows"
    ],
    "primitives": [
     {
@@ -780,6 +780,7 @@
         {
          "type": "rows",
          "style": "row",
+         "gap_px": 12,
          "glue": {
           "min_px": 12,
           "ideal_px": 12,
@@ -922,7 +923,7 @@
    "needs": [
     "title",
     "creator",
-    "tracks"
+    "rows"
    ],
    "primitives": [
     {
@@ -954,6 +955,7 @@
         {
          "type": "rows",
          "style": "row",
+         "gap_px": 12,
          "glue": {
           "min_px": 12,
           "ideal_px": 12,
@@ -2502,7 +2504,7 @@
    "needs": [
     "title",
     "creator",
-    "tracks"
+    "rows"
    ],
    "primitives": [
     {
@@ -2536,6 +2538,7 @@
       {
        "type": "rows",
        "style": "feature-title",
+       "gap_px": 12,
        "glue": {
         "min_px": 12,
         "ideal_px": 12,

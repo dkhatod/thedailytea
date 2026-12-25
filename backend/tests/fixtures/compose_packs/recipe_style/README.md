@@ -6,7 +6,7 @@ A data-first style pack generated from `scripts/compose_ext_recipe/style`.
 - version: 0.1.0
 - kind: style
 - owner: Edition/Compiler
-- base style: magazine (schema 14)
+- base style: magazine (schema 15)
 - rows: tokens.json
 - provides: style:recipe_style
 - ids: the pack id must not appear in the base style vocabulary; check refuses a colliding id (id_house_vocabulary)
