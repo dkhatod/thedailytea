@@ -94,6 +94,22 @@ def section_findings(
                     "Name roles the base style's type sheet states.",
                 )
             )
+    required_sources = {
+        requirement.source
+        for requirement in preview.input.constraints.require
+        if requirement.source
+    }
+    overlap = sorted(set(preview.input.constraints.optional) & required_sources)
+    if overlap:
+        out.append(
+            (
+                "section_preview_invalid",
+                shown,
+                f"preview optional sources are required by require: {', '.join(overlap)}",
+                "Remove those sources from constraints.optional or remove the require entry; "
+                "required sources cannot be dropped during fit.",
+            )
+        )
     resolved = resolve_section(contract, preview.input)
     if resolved.status != "ok":
         code = resolved.reasons[-1].code if resolved.reasons else "refused"

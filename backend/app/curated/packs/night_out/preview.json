@@ -49,10 +49,6 @@
           "source": "events_nightout"
         },
         {
-          "code": "ordered_rows_as_card",
-          "source": "release_blonde"
-        },
-        {
           "code": "palette_from",
           "source": "image_graduation"
         }

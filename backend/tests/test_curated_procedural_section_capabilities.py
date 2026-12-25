@@ -10,12 +10,14 @@ from app.curated.contracts.procedural_section import (
     SectionFacts,
     SectionInput,
     SectionOffer,
+    SectionRequirement,
 )
 from app.curated.flow.procedural_section import compose_section, resolve_section
 from app.curated.flow.section_result import Resolution, SectionResult
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 
 RECORD = PACKS / "record_room"
+NIGHT = PACKS / "night_out"
 
 
 def resolution_of(result: SectionResult) -> Resolution:
@@ -139,6 +141,47 @@ def test_plugin_material_kind_and_capability_are_data_only_and_degrade_honestly(
     assert not_allowed.refused and not_allowed.plan is None
     assert any(one.code == "capability_not_allowed" for one in not_allowed.reasons)
     assert any(one.code == "empty_section" for one in not_allowed.reasons)
+
+
+def test_every_require_source_protects_optional_material_from_fit_drop() -> None:
+    _, contract, preview, style = loaded(RECORD)
+    base = preview.input
+    for code, source in (
+        ("source_present", "events_listening"),
+        ("start_times_sole_presentation", "events_listening"),
+        ("palette_from", "events_listening"),
+    ):
+        constraints = base.constraints.model_copy(
+            update={
+                "optional": (source,),
+                "require": (SectionRequirement(code=code, source=source),),
+            }
+        )
+        result = compose_section(
+            style,
+            contract,
+            base.model_copy(update={"constraints": constraints}),
+            "phone",
+            page_id="record_room",
+        )
+        assert result.refused and result.plan is None
+        assert any(one.code == "optional_protected" for one in result.reasons)
+    _, night_contract, night_preview, night_style = loaded(NIGHT)
+    night_constraints = night_preview.input.constraints.model_copy(
+        update={
+            "optional": ("release_blonde",),
+            "require": (SectionRequirement(code="ordered_rows_as_card", source="release_blonde"),),
+        }
+    )
+    contradicted = compose_section(
+        night_style,
+        night_contract,
+        night_preview.input.model_copy(update={"constraints": night_constraints}),
+        "a4",
+        page_id="night_out",
+    )
+    assert contradicted.refused and contradicted.plan is None
+    assert any(one.code == "optional_protected" for one in contradicted.reasons)
 
 
 def test_engine_has_no_closed_material_kind_branches() -> None:

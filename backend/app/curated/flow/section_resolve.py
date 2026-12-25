@@ -451,7 +451,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
     if hero is not None:
         protected_optional.add(hero.id)
     for requirement in constraints.require:
-        if requirement.code in ("source.featured", "source_present") and requirement.source:
+        if requirement.source:
             protected_optional.add(requirement.source)
     protected_hit = next((sid for sid in optional if sid in protected_optional), None)
     if protected_hit is not None:

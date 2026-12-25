@@ -117,6 +117,27 @@ def test_invalid_section_pack_rows_refuse_with_finding_codes_and_fixes(tmp_path:
     findings, _style = compose_ext_core.check_pack(missing_contract, root=REPO)
     assert any(one.code == "missing_row" and one.fix for one in findings)
 
+    require_optional = _copy_pack(tmp_path, RECORD, "require_optional")
+    _rewrite(
+        require_optional / "preview.json",
+        lambda document: (
+            document["input"]["constraints"].update(
+                {"optional": ["events_listening", "image_rainbows"]}
+            ),
+            document["input"]["constraints"]["require"].append(
+                {
+                    "code": "start_times_sole_presentation",
+                    "source": "events_listening",
+                }
+            ),
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(require_optional, root=REPO)
+    assert any(
+        one.code == "section_preview_invalid" and "required by require" in one.message and one.fix
+        for one in findings
+    )
+
     wrong_provides = _copy_pack(tmp_path, RECORD, "wrong_provides")
     _rewrite(
         wrong_provides / "pack.json",
