@@ -73,7 +73,7 @@ class PackManifest(CuratedModel):
     id: str = Field(pattern=PACK_ID_PATTERN)
     version: str = Field(pattern=SEMVER_PATTERN)
     schema_version: str = Field(min_length=1)
-    kind: Literal["style", "desk"]
+    kind: Literal["style", "desk", "section"]
     owner: str = Field(min_length=1)
     description: str = Field(min_length=1)
     base_style: str = Field(default="magazine", pattern=PACK_ID_PATTERN)
