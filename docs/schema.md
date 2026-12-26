@@ -15,7 +15,7 @@ The generated DDL in section 3 is the table catalog; there is no hand-maintained
 ### 3.1 Accounts
 
 Every reader-owned row hangs off `users`. Sessions, auth throttles and
-the four account preference rows live here.
+the five account preference rows live here.
 
 ``` sql
 CREATE TABLE users (
@@ -92,6 +92,19 @@ CREATE TABLE weather_prefs (
     CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
 );
 ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE music_follows (
+    user_id UUID NOT NULL,
+    schema_version INT DEFAULT 1 NOT NULL,
+    artists JSONB DEFAULT '[]' NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((jsonb_typeof(artists) = 'array'::text)),
+    CHECK ((schema_version = 1))
+);
+ALTER TABLE music_follows ADD CONSTRAINT music_follows_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
