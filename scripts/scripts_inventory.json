@@ -562,7 +562,7 @@
     "compose_ext": {
       "role": "gate",
       "owner": "composition",
-      "lines": 346,
+      "lines": 349,
       "callers": {
         "make": [
           "compose-ext"
@@ -631,7 +631,7 @@
     "compose_ext_preview": {
       "role": "library",
       "owner": "composition",
-      "lines": 508,
+      "lines": 553,
       "callers": {
         "make": [],
         "scripts": [
@@ -653,7 +653,7 @@
     "compose_ext_scaffold": {
       "role": "library",
       "owner": "composition",
-      "lines": 304,
+      "lines": 337,
       "callers": {
         "make": [],
         "scripts": [
@@ -675,7 +675,7 @@
     "compose_ext_section": {
       "role": "library",
       "owner": "composition",
-      "lines": 306,
+      "lines": 332,
       "callers": {
         "make": [],
         "scripts": [
@@ -683,7 +683,9 @@
           "scripts/compose_ext_preview.py"
         ],
         "tests": [],
-        "docs": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
         "ci": []
       },
       "selftest": [],
