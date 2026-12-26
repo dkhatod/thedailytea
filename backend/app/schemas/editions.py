@@ -90,6 +90,12 @@ class EditionNote(BaseModel):
     row: int
 
 
+class ComposeJobResponse(BaseModel):
+    """The compose job accepted or already active for this paper: its id."""
+
+    job_id: int
+
+
 class EditionDetailResponse(BaseModel):
     id: str
     paper_id: str

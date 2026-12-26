@@ -30,7 +30,15 @@ router = APIRouter(tags=["pictures"], dependencies=[Depends(require_same_origin)
 router.include_router(cutout_router)
 
 
-@router.get("/items/{item_id}/picture")
+@router.get(
+    "/items/{item_id}/picture",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
 async def get_picture(
     item_id: uuid.UUID,
     url: Annotated[str, Query(min_length=1, max_length=2048)],

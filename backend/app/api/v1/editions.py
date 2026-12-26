@@ -32,6 +32,7 @@ from app.core.errors import AppError
 from app.http_caching import etag_body
 from app.schemas.edition_summary import EditionListResponse, EditionSummary
 from app.schemas.editions import (
+    ComposeJobResponse,
     EditionCutEntry,
     EditionCutsResponse,
     EditionDetailResponse,
@@ -90,7 +91,11 @@ async def _own_paper(session: AsyncSession, user_id: uuid.UUID, paper_id: uuid.U
         raise NotFoundError("paper")
 
 
-@router.post("/papers/{paper_id}/editions")
+@router.post(
+    "/papers/{paper_id}/editions",
+    response_model=ComposeJobResponse,
+    responses={202: {"model": ComposeJobResponse}},
+)
 async def post_editions(
     paper_id: uuid.UUID,
     request: Request,
@@ -195,7 +200,7 @@ async def get_edition(
     return await etag_body(request, body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
 
-@router.get("/editions/{edition_id}/cuts")
+@router.get("/editions/{edition_id}/cuts", response_model=EditionCutsResponse)
 async def get_edition_cuts(
     edition_id: uuid.UUID,
     request: Request,

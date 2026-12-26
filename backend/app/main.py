@@ -55,6 +55,7 @@ from app.logging_utils import safe_exception
 from app.openapi_contract import install_openapi_contract
 from app.platform.errors import install_error_handlers
 from app.request_ids import install_request_ids, request_id_var
+from app.schemas.health import ReadyzResponse
 from app.services.clock import SYSTEM_CLOCK, Clock
 
 
@@ -158,7 +159,11 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/readyz")
+    @app.get(
+        "/readyz",
+        response_model=ReadyzResponse,
+        responses={503: {"model": ReadyzResponse}},
+    )
     async def readyz():
         database = False
         current_head: str | None = None
