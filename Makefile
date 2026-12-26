@@ -93,12 +93,14 @@ DERIVED_MODE_SH = mode="$${DERIVED_GATE_MODE:-}"; if [ -z "$$mode" ]; then if [ 
 check-sizes:
 	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes; else uv run python scripts/check_sizes.py; fi
 
-# The perf gate: the measured eval snapshot (harness/perf/eval.json) against the committed
-# baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, CI-safe (no database). Red
-# names the family share or the journey numbers; exit 2 is NOT MEASURED / NOT COMPARABLE (a
-# re-frozen pool is a new baseline, never a green comparison). `--write` records lower values
-# only; a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json. The loop and
-# its limits are docs/harness/PERF.md; `make explain ARGS=check-perf` says the same to a stranger.
+# The perf snapshot pin: compare the committed eval snapshot (harness/perf/eval.json) against
+# the committed baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, no database.
+# It does not measure and is not a live gate; a fresh `make eval ARGS=--record` measures.
+# Red names the family share or journey/p95/rss numbers; exit 2 is NOT MEASURED / NOT COMPARABLE
+# (missing/null p95 or rss_mb fields, or a re-frozen pool, are never green). `--write` records
+# lower values only; a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json.
+# Owner data: harness/perf/journeys.toml ([contract], [targets]) and scripts/perf_baseline.json;
+# docs owner: docs/tooling.md (Performance snapshot pin); `make explain ARGS=check-perf` says the same.
 .PHONY: check-perf
 check-perf:
 	uv run python scripts/check_perf.py $(ARGS)
@@ -491,7 +493,8 @@ grab-probe:
 bench:
 	uv run python scripts/probes/compose_bench.py $(ARGS)
 
-# The visible evaluation loop (docs/harness/PERF.md; perf-loop-design + ecosystem-scout §(b)):
+# The visible evaluation loop (owner: scripts/probes/eval.py, harness/perf/journeys.toml,
+# docs/tooling.md; perf-loop-design + ecosystem-scout §(b)):
 # scorecard (journeys x stages), bottleneck leaderboard and the 10x ladder. One command answers
 # "where does the reader's wait go, and how far are we from 10x?".
 #

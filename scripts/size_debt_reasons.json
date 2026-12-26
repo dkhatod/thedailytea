@@ -163,6 +163,14 @@
   "frontend/src/lib/reader/Reader.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/reader/ReaderArticle.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/reader/ReaderChrome.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
+  "scripts/check_perf.py": "PR-A perf truth slice: honest snapshot-pin label and p95/rss_mb contract fields with exit 2 when missing",
+  "scripts/check_perf_rules.py": "PR-A perf truth slice: p95/rss_mb map problems, comparison and only-falls merge rules split beside the gate",
   "scripts/check_tenant_scope.py": "PR #306 credit attribution: manifest the instance-wide plugins credit read within the 700 ceiling",
-  "scripts/tests/test_config_explain.py": "PR #306 credit attribution: cover enum and bool Settings env rules in the config_explain witness within the 700 ceiling"
+  "scripts/explain_gate_lane.py": "PR-A perf truth slice: check-perf gate explanation now states committed snapshot pin and p95/rss fields",
+  "scripts/probes/eval.py": "PR-B perf refresh: --rss-json feeds the snapshot rss_mb producer",
+  "scripts/probes/eval_sources.py": "PR-A/PR-B perf truth refresh: p95_pin snapshots, baseline p95/rss_mb copy, and read_rss_mb per-frame RSS producer",
+  "scripts/tests/test_check_perf.py": "PR-A perf truth slice: red-first p95/RSS missing-field exit 2, target/pin reds, write door and perf doc-owner tests",
+  "scripts/tests/test_check_perf_bytes.py": "PR-A perf truth slice: byte-pin fixtures include the required p95/rss_mb contract maps",
+  "scripts/tests/test_config_explain.py": "PR #306 credit attribution: cover enum and bool Settings env rules in the config_explain witness within the 700 ceiling",
+  "scripts/tests/test_eval.py": "PR-A/PR-B perf truth refresh: compose p95 pin plus red-first RSS producer and --rss-json CLI tests"
 }

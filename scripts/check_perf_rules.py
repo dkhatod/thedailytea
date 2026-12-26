@@ -19,7 +19,84 @@ def known_metrics(pin: dict[str, Any] | None, measured: dict[str, Any] | None) -
         keys |= set(doc.get("journeys") or {})
         keys |= set(doc.get("bytes") or {})
         keys |= set(doc.get("family_share_pct") or {})
+        keys |= set(doc.get("p95") or {})
+        keys |= set(doc.get("rss_mb") or {})
     return keys
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+
+
+def map_problems(doc: dict[str, Any], section: str, keys: list[str], label: str) -> list[str]:
+    """Missing or null p95/RSS fields are NOT MEASURED, never zero or green."""
+    table = doc.get(section)
+    if not isinstance(table, dict):
+        return [f"{label} has no {section} section"]
+    problems: list[str] = []
+    for key in keys:
+        if not _number(table.get(key)):
+            problems.append(f"{label} {section}.{key} is NOT MEASURED")
+    return problems
+
+
+def map_compare(
+    pin: dict[str, Any],
+    measured: dict[str, Any],
+    section: str,
+    keys: list[str],
+    tolerance: float,
+    *,
+    unit: str,
+    target: float | None = None,
+) -> list[str]:
+    """Gate p95/RSS maps against pin x tolerance and an optional absolute target."""
+    reds: list[str] = []
+    pin_map = pin.get(section) or {}
+    cur_map = measured.get(section) or {}
+    for key in sorted(set(keys) | set(pin_map)):
+        pinned = pin_map.get(key)
+        current = cur_map.get(key)
+        if not isinstance(pinned, (int, float)) or not isinstance(current, (int, float)):
+            continue
+        if target is not None and float(current) > float(target) + 1e-9:
+            reds.append(
+                f"{section}.{key}: {float(current):.1f} {unit} > target {float(target):.1f} {unit}"
+            )
+        limit = float(pinned) * tolerance
+        if float(current) > limit + 1e-9:
+            reds.append(
+                f"{section}.{key}: {float(current):.1f} {unit} > pin {float(pinned):.1f} {unit}"
+                f" x tolerance {tolerance:.2f} = {limit:.1f} {unit}"
+            )
+    return reds
+
+
+def map_merge(
+    pin: dict[str, Any], measured: dict[str, Any], section: str, raises: dict[str, Any]
+) -> tuple[dict[str, Any], list[str], list[str]]:
+    """Only-falls merge for the p95/RSS maps with the same raise-reason door."""
+    new_map: dict[str, Any] = dict(pin.get(section) or {})
+    changed: list[str] = []
+    refused: list[str] = []
+    for key, value in (measured.get(section) or {}).items():
+        if value is None:
+            continue
+        old = new_map.get(key)
+        if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:
+            if key not in raises:
+                refused.append(
+                    f"{section}.{key}: pin {old} -> measured {value} (raise has no reason row)"
+                )
+            else:
+                changed.append(
+                    f"{section}.{key}: {old} -> {value}"
+                    f" (raised, reason: {raises[key]['reason'][:60]})"
+                )
+        elif old != value:
+            changed.append(f"{section}.{key}: {old} -> {value}")
+        new_map[key] = value
+    return new_map, changed, refused
 
 
 def raise_problems(raises: dict[str, Any], known: set[str], today: date) -> list[str]:
