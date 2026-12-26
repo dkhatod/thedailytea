@@ -352,7 +352,8 @@
           "scripts/tests/test_size_debt_reasons.py",
           "scripts/tests/test_size_near_budget.py",
           "scripts/tests/test_size_pins.py",
-          "scripts/tests/test_verdict_end_to_end.py"
+          "scripts/tests/test_verdict_end_to_end.py",
+          "scripts/tests/test_wave_materialize_size_pins.py"
         ],
         "docs": [
           "AGENTS.md",
@@ -1008,7 +1009,8 @@
           "scripts/tests/test_size_pins.py",
           "scripts/tests/test_wall_certificate_truth.py",
           "scripts/tests/test_wall_signal.py",
-          "scripts/tests/test_wave_hub_union.py"
+          "scripts/tests/test_wave_hub_union.py",
+          "scripts/tests/test_wave_materialize_size_pins.py"
         ],
         "docs": [
           "docs/tooling.md"
@@ -1046,7 +1048,8 @@
           "scripts/tests/test_openapi_freshness.py",
           "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_size_pins.py",
-          "scripts/tests/test_wave_hub_union.py"
+          "scripts/tests/test_wave_hub_union.py",
+          "scripts/tests/test_wave_materialize_size_pins.py"
         ],
         "docs": [
           "CONTRIBUTING.md",
@@ -4118,7 +4121,8 @@
           "scripts/tests/test_check_sizes_write_tree.py",
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_size_pins.py",
-          "scripts/tests/test_size_pins_conflict.py"
+          "scripts/tests/test_size_pins_conflict.py",
+          "scripts/tests/test_wave_materialize_size_pins.py"
         ],
         "docs": [
           "AGENTS.md",
@@ -4132,7 +4136,7 @@
       "test": "scripts/tests/test_size_pins.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_size_pins_conflict.py"
+        "via": "argv from scripts/tests/test_wave_materialize_size_pins.py"
       }
     },
     "skip_guard": {
@@ -5290,12 +5294,13 @@
     "wave_materialize": {
       "role": "probe",
       "owner": "landing",
-      "lines": 529,
+      "lines": 643,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
           "scripts/tests/test_wave_materialize.py",
+          "scripts/tests/test_wave_materialize_size_pins.py",
           "scripts/tests/test_wave_source_equivalence.py"
         ],
         "docs": [

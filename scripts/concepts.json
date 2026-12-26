@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 51,
+   "consumers": 52,
    "lines": 31
   },
   {
