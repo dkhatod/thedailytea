@@ -2188,6 +2188,7 @@
   "scripts/tests/test_size_pins_conflict.py": 51,
   "scripts/tests/test_skip_guard.py": 433,
   "scripts/tests/test_static_argv_parity.py": 672,
+  "scripts/tests/test_static_asset_references.py": 79,
   "scripts/tests/test_static_changed.py": 393,
   "scripts/tests/test_static_delta.py": 249,
   "scripts/tests/test_static_delta_base_env.py": 207,
