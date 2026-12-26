@@ -21,3 +21,9 @@ schema = "config.schema.json"
 
 [auth]
 provider = "spotify"
+label = "Spotify account"
+benefit = "Reads new releases from the artists you follow and new episodes of podcasts you save."
+help = "Connect your Spotify account; the host stores and refreshes the login, never the browser."
+
+[capabilities]
+setup_input = "connect"
