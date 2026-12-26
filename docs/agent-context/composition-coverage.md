@@ -5,4 +5,4 @@ Entry point: `backend/app/curated/flow/more_entries.py::collect_more` owns resid
 Consumes / produces: editorial plan and ledger, `backend/app/curated/flow/printed.py::PrintedIds`, cuts and style rows -> `MoreEntries` with reasons, the More pages, and restated desk detail lines.
 Never owns: desk claims (`backend/app/curated/editor/desks.py::desk_for`), front caps or plan order, style words.
 Targeted verification: `uv run pytest backend/tests/test_curated_more.py backend/tests/test_curated_more_cuts.py backend/tests/test_curated_desk_truth.py backend/tests/test_curated_page_end.py -q`
-Verified ref: `cb464fdb0` (2026-12-20)
+Verified ref: `93c81023d` (2026-12-25)

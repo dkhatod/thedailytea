@@ -100,7 +100,7 @@ from tools.test_visibility import install_plan, obligations, reconcile_cli  # no
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
-from scripts import impact_frontend, skip_guard  # noqa: E402
+from scripts import impact_frontend, selection_bounds, skip_guard  # noqa: E402
 from scripts.impact import MAX_LIST, Selection, selector_closure  # noqa: E402
 from scripts.impact import select as impact_select  # noqa: E402
 
@@ -535,9 +535,11 @@ def _run_stage(
         return 0
     argv = [_tests_target(found), found.files_arg()]
     timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests" else None
-    if timeout is not None:
-        argv.append(f"TIMEOUT={timeout}")
-    code, tests_seconds = _run(argv, run, env=_child_env(run_file))
+    bounded = selection_bounds.bounds_for(found.tests, timeout)
+    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)
+    code, tests_seconds = _run(argv, run, env=env)
+    if receipt:
+        print(receipt)
     _record_selection(found, kind, run_file, pr)
     audit = _audit_run(found, kind, run_file)
     refusal = _refusal_for(code, audit)

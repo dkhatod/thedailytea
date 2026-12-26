@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -136,6 +137,29 @@ def base_document(name: str) -> dict[str, Any]:
         fragment = json.loads((directory / f"{part}.json").read_text())
         merge_fragment(document, part, fragment)
     return document
+
+
+@cache
+def house_formats() -> frozenset[str]:
+    """The format keys the house style rows state: the base formats every pack inherits."""
+    found: set[str] = set()
+    for directory in sorted(STYLES.iterdir()):
+        row = directory / "desks.json"
+        if directory.is_dir() and row.is_file():
+            found.update(json.loads(row.read_text(encoding="utf-8")).get("formats", {}))
+    return frozenset(found)
+
+
+def pack_added_formats(style: Style) -> frozenset[str]:
+    """The formats a pack adds: the keys the house rows do not state.
+
+    Provenance is the base rows on disk, never a template-table guess: a house format outside
+    `TEMPLATE_ORDER` such as `wire` stays the house paper's, and only a pack's added format binds
+    its declared row and module blocks.
+    """
+    if style.pack is None:
+        return frozenset()
+    return frozenset(style.formats) - house_formats()
 
 
 def pack_paths(directory: Path = PACKS) -> tuple[Path, ...]:

@@ -202,6 +202,7 @@ sabotage_selftest = { role = "library", owner = "harness" }
 scratch_cleanup = { role = "probe", owner = "harness" }
 scripts_inventory = { role = "gate", owner = "harness" }
 seam_impact = { role = "library", owner = "harness" }
+selection_bounds = { role = "library", owner = "landing" }
 setup = { role = "probe", owner = "product" }
 setup_db = { role = "library", owner = "product" }
 reset_dev_db = { role = "probe", owner = "product" }

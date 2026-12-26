@@ -43,7 +43,13 @@ installed packs are `backend/app/curated/packs/essays` (articles from ten minute
 desk), `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk)
 and `backend/app/curated/packs/evening_paper` (a style pack overriding palette, body type and
 spacing). Section packs (`kind: section`) compose a procedural section from offered material
-through the same front door; see [procedural sections](procedural-sections.md).
+through the same front door; see [procedural sections](procedural-sections.md). A format names
+its `row_block`, `module_block`, `module_block_narrow` and `group_block`; each stated
+block must exist in `blocks.json` and every block text `style` must name a type role. Changing the named block
+changes the composed page; unknown names or roles are refused at load, check and preview, and a
+declared block with material that overflows a fresh page's box refuses `preview_refused` with a
+fix rather than being silently dropped. See
+[format blocks and template slots](composition-packs.md#format-blocks-and-template-slots).
 
 ## Worked extensions
 

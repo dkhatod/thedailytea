@@ -42,7 +42,10 @@ from compose_ext_preview import (  # noqa: E402  # pyrefly: ignore[missing-impor
     _finding_rows,
     geometry_judge,
     preview,
-    write_preview_bundle,
+    preview_with_bundle,
+)
+from compose_ext_preview import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    write_preview_bundle as write_preview_bundle,
 )
 from pydantic import ValidationError  # noqa: E402
 
@@ -115,8 +118,7 @@ def render_preview(
             2,
         )
     bundles_dir = out_dir / "bundles"
-    bundle_report = write_preview_bundle(pack_dir, bundles_dir, day=day, frames=frames)
-    result = preview(pack_dir, day=day)
+    result, bundle_report = preview_with_bundle(pack_dir, bundles_dir, day=day, frames=frames)
     import page_png  # pyrefly: ignore[missing-import]
 
     chosen_cache = (cache or PICTURE_CACHE).expanduser().resolve()
@@ -309,8 +311,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
             if args.bundle:
                 out_dir = Path(args.bundle).expanduser().resolve()
-                bundle_report = write_preview_bundle(pack_dir, out_dir, day=args.day, frames=frames)
-                result = preview(pack_dir, day=args.day)
+                result, bundle_report = preview_with_bundle(
+                    pack_dir, out_dir, day=args.day, frames=frames
+                )
                 rows = _finding_rows(geometry_judge(result))
                 payload = {**result, "bundle": bundle_report, "findings": rows}
                 out_dir.mkdir(parents=True, exist_ok=True)

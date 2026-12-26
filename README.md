@@ -107,6 +107,6 @@ to report a vulnerability privately.
 
 ## License
 
-The Daily Tea is available under the [GNU AGPL-3.0-only](LICENSE). Third-party
+The Daily Tea is available under the [GNU AGPL-3.0-or-later](LICENSE). Third-party
 models, fonts and other assets retain their own licenses; see the
 [third-party asset inventory](docs/third-party-assets.md).

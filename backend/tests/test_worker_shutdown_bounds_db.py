@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from tests.compose_fixtures import seed_profile
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.job_api_support import auth_cookie, counts, insert_job, paper_with_item
 from tests.support import make_user
 
