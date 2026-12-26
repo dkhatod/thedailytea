@@ -27,18 +27,20 @@
 </script>
 
 <div class="curated-print">
-	{#each plan.pages as page (page.n)}
+	{#each plan.pages as page, index (page.n)}
 		<div
 			class="curated-print-sheet"
 			style:width="{frame.width_px}px"
 			style:height="{frame.height_px}px"
 		>
 			<Page {page} plan={printed} {frame} />
+			{#if index === plan.pages.length - 1 && credits.length > 0}
+				<div class="curated-print-credit" style:color={printed.palette.ink}>
+					<CreditLine {credits} compact />
+				</div>
+			{/if}
 		</div>
 	{/each}
-	{#if credits.length > 0}
-		<div class="curated-print-credit"><CreditLine {credits} /></div>
-	{/if}
 </div>
 
 <style>
@@ -55,5 +57,25 @@
 	.curated-print-sheet:last-child {
 		break-after: auto;
 		page-break-after: auto;
+	}
+	.curated-print-credit {
+		/* The foot band below the folio: the last sheet keeps the credit instead of adding
+		   a page; 29px clears the 30px cover/back inset and the body flow foot. */
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		box-sizing: border-box;
+		max-height: 29px;
+		padding: 3px 24px;
+		overflow: hidden;
+		font-size: 9px;
+		line-height: 1.2;
+	}
+	.curated-print-credit :global(.credit-line) {
+		margin: 0;
+		color: inherit;
+		font-size: inherit;
+		line-height: inherit;
 	}
 </style>

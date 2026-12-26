@@ -108,4 +108,37 @@ describe('the reading column', () => {
 		const anchored = render(ReaderArticle, { props: { ...props, anchoredPresentation: true } }).body;
 		expect(anchored).toContain('aria-label="Open comment"');
 	});
+
+	it('shows the item source credit in the article overlay with a safe link', () => {
+		const body = render(ReaderArticle, {
+			props: {
+				...props,
+				item: {
+					...ITEM,
+					credit: { text: 'Data from Example', url: 'https://example.org/data' }
+				}
+			}
+		}).body;
+		expect(body.match(/Data from Example/g)).toHaveLength(1);
+		expect(body).toContain('item-credit');
+		expect(body).toContain('data-credit-line');
+		expect(body).toContain('href="https://example.org/data"');
+		expect(body).toContain('rel="noopener noreferrer"');
+	});
+
+	it('draws no item credit when the source declares none', () => {
+		const body = render(ReaderArticle, { props }).body;
+		expect(body).not.toContain('data-credit-line');
+	});
+
+	it('keeps an unsafe item credit URL as plain text', () => {
+		const body = render(ReaderArticle, {
+			props: {
+				...props,
+				item: { ...ITEM, credit: { text: 'Unsafe credit', url: 'javascript:alert(1)' } }
+			}
+		}).body;
+		expect(body).toContain('Unsafe credit');
+		expect(body).not.toContain('href="javascript:');
+	});
 });

@@ -1,8 +1,8 @@
 """Generic, data-driven attribution seam (owner credit policy 2026-12-26).
 
-Red-first behaviour proof: optional plugin credit metadata, frozen source attribution,
-safe URL/fallback on picture credits, default-ON operator configuration with an explicit
-acknowledged private opt-out, and old stored plan wire bytes left without a credit_url key.
+Red-first behaviour proof: optional plugin credit metadata, frozen source attribution on
+new editions, snapshot-boundary URL revalidation, default-ON operator configuration with
+an explicit acknowledged private opt-out, and item content hashes left without credit fields.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from pydantic import ValidationError
@@ -18,7 +19,10 @@ from pydantic import ValidationError
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
 from app.config_profiles import ConfigRefused
 from app.plugins.manifest import ManifestError, load_manifest
+from app.repositories.curated_history import CuratedMemory
 from app.repositories.edition_sources import Source
+from app.repositories.editions import PoolRead, Profile
+from app.services import curated_compose, curated_inputs
 from app.services.edition_counts import frozen_sources
 
 VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
@@ -187,6 +191,124 @@ async def test_plugin_credit_catalog_read_queries_plugin_ids_not_source_ids() ->
     }
     assert found["bare"] == {"text": "Bare credit"}
     assert "none" not in found
+
+
+@pytest.mark.asyncio()
+async def test_plugin_credit_catalog_read_drops_unsafe_urls_and_invalid_entries() -> None:
+    from app.repositories.plugins import credits_for_sources
+
+    class _MixedRows:
+        async def execute(self, _statement: object, _params: dict[str, object]) -> _Rows:
+            return _Rows(
+                [
+                    {
+                        "id": "safe",
+                        "credit": {"text": "Safe credit", "url": "https://example.org/data"},
+                    },
+                    {
+                        "id": "unsafe",
+                        "credit": {"text": "Unsafe credit", "url": "javascript:alert(1)"},
+                    },
+                    {"id": "relative", "credit": {"text": "Relative", "url": "/data"}},
+                    {
+                        "id": "credentials",
+                        "credit": {"text": "Creds", "url": "https://u:p@example.org/"},
+                    },
+                    {
+                        "id": "badtext",
+                        "credit": {"text": "bad\nline", "url": "https://example.org/data"},
+                    },
+                    {"id": "toolong", "credit": {"text": "x" * 201}},
+                    {"id": "blank", "credit": {"text": "  "}},
+                ]
+            )
+
+    found = await credits_for_sources(
+        cast("Any", _MixedRows()),
+        plugin_ids=["safe", "unsafe", "relative", "credentials", "badtext", "toolong", "blank"],
+    )
+    assert found == {
+        "safe": {"text": "Safe credit", "url": "https://example.org/data"},
+        "unsafe": {"text": "Unsafe credit"},
+        "relative": {"text": "Relative"},
+        "credentials": {"text": "Creds"},
+    }
+
+
+class _PluginSession:
+    """Loaded plugin rows as the catalog read sees them: requested ids only."""
+
+    def __init__(self) -> None:
+        self.rows = [
+            {
+                "id": "with_credit",
+                "credit": {"text": "Data from Example", "url": "https://example.org/data"},
+            },
+            {"id": "no_credit", "credit": None},
+            {
+                "id": "unsafe_credit",
+                "credit": {"text": "Unsafe credit", "url": "javascript:alert(1)"},
+            },
+        ]
+        self.params: dict[str, object] | None = None
+
+    async def execute(self, _statement: object, params: dict[str, object]) -> _Rows:
+        self.params = params
+        ids = cast("list[str]", params["ids"])
+        return _Rows([row for row in self.rows if row["id"] in ids])
+
+
+@pytest.mark.asyncio()
+async def test_read_raw_maps_source_plugin_credit_into_frozen_snapshot(monkeypatch) -> None:
+    now = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
+    user_id, profile_id = uuid.uuid4(), uuid.uuid4()
+    credited = source("credited", "Credited")
+    bare = source("bare", "Bare")
+    unsafe = source("unsafe", "Unsafe")
+    profile = Profile(profile_id, user_id, "Paper", {"timezone": "UTC"})
+    session = _PluginSession()
+    service = curated_compose.CuratedComposeService(AsyncMock(), user_id=user_id)
+    service._session = cast("Any", session)
+    service._reads = MagicMock()
+    service._reads.load_sources = AsyncMock(return_value=[credited, bare, unsafe])
+    service._reads.load_pool = AsyncMock(return_value=PoolRead([], [], {}))
+    service._reads.next_edition_number = AsyncMock(return_value=7)
+    service._history.read = AsyncMock(return_value=CuratedMemory())
+    service._desks.list = AsyncMock(return_value=[])
+    service._plugins.plugins = AsyncMock(
+        return_value={
+            credited.source_id: "with_credit",
+            bare.source_id: "no_credit",
+            unsafe.source_id: "unsafe_credit",
+        }
+    )
+    monkeypatch.setattr(curated_inputs, "source_configs", AsyncMock(return_value={}))
+
+    raw = await curated_inputs.read_raw(service, profile=profile, now=now)
+    assert raw.credits == {
+        credited.source_id: {
+            "text": "Data from Example",
+            "url": "https://example.org/data",
+        },
+        unsafe.source_id: {"text": "Unsafe credit"},
+    }
+    assert session.params == {"ids": ["no_credit", "unsafe_credit", "with_credit"]}
+
+    captured = await curated_inputs.capture_inputs(
+        service,
+        profile=profile,
+        now=now,
+        trigger="manual",
+        slot=None,
+        pinned_timezone=None,
+    )
+    assert captured.number == 7
+    assert captured.frozen_sources["credited"]["credit"] == {
+        "text": "Data from Example",
+        "url": "https://example.org/data",
+    }
+    assert captured.frozen_sources["unsafe"]["credit"] == {"text": "Unsafe credit"}
+    assert "credit" not in captured.frozen_sources["bare"]
 
 
 def test_credit_metadata_never_enters_the_item_content_hash_fields() -> None:

@@ -15,6 +15,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plugins.manifest_credit import valid_credit_text, valid_credit_url
+
 
 async def upsert_loaded(
     session: AsyncSession, *, plugin_id: str, version: str, manifest: dict[str, Any]
@@ -46,7 +48,8 @@ async def credits_for_sources(
     """Declared `[credit]` metadata of the loaded plugins named, by plugin id.
 
     Opt-in and default-off: a plugin with no credit table is absent, so existing sources
-    compose the same frozen snapshot as before.
+    compose the same frozen snapshot as before. Revalidates the snapshot boundary: invalid
+    text is omitted and an unsafe or non-http(s) URL is dropped, leaving text-only credit.
     """
     values = plugin_ids.values() if isinstance(plugin_ids, Mapping) else plugin_ids
     ids = sorted({plugin_id for plugin_id in values if plugin_id})
@@ -63,13 +66,13 @@ async def credits_for_sources(
         credit = row["credit"]
         if not isinstance(credit, dict):
             continue
-        text_value = credit.get("text")
-        if not isinstance(text_value, str) or not text_value.strip():
+        text_value = valid_credit_text(credit.get("text"))
+        if text_value is None:
             continue
-        entry: dict[str, object] = {"text": text_value.strip()}
-        url = credit.get("url")
-        if isinstance(url, str) and url.strip():
-            entry["url"] = url.strip()
+        entry: dict[str, object] = {"text": text_value}
+        url = valid_credit_url(credit.get("url"))
+        if url is not None:
+            entry["url"] = url
         out[str(row["id"])] = entry
     return out
 
