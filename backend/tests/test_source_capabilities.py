@@ -24,6 +24,7 @@ EXPECTED = {
     "google_news": (True, "words", ("query", "none"), True, True),
     "anilist": (True, "name", ("name", "none"), True, True),
     "concerts": (False, None, None, False, False),
+    "music_releases": (False, None, None, False, False),
     "all_events": (True, "city", None, False, False),
     "rss": (True, "url", None, False, True),
     "web_recipe": (False, "url", None, False, True),
