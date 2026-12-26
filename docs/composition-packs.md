@@ -98,6 +98,11 @@ pins the old frozen edition and plan bytes before and after desk and style packs
 upgraded. The recipes, examples, this page and the schema version are drift-checked; generated
 frontend exports and pins stay with their owners.
 
+Fixture previews share one process-local content-keyed composition memo
+(`backend/app/curated/probes/pack_cache.py`): identical style, editorial plan, ordered facts,
+frames and close return a deep copy of one result, while changed inputs, refusals and observable
+stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
+
 ## Finding codes
 
 - `id_dir_mismatch` — manifest id and folder name disagree.

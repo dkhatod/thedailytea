@@ -23,8 +23,8 @@ from app.curated.editor import PRESETS, Edition, edit
 from app.curated.probes.fixture_inputs import fixture_facts
 from app.curated.style_packs import PACKS, pack_style
 from app.curated.styles import load_style
-from app.services.curated_compose import compose_plans, stored_plans
 from app.services.curated_frozen import frozen_style
+from tests.compose_pack_cache import compose_plans, stored_plans
 
 ESSAYS = PACKS / "essays"
 
@@ -33,6 +33,19 @@ def _copy_pack(tmp_path: Path, name: str = "essays") -> Path:
     target = tmp_path / name
     shutil.copytree(ESSAYS, target)
     return target
+
+
+def _pack_edition(preset: str, day: date) -> Edition:
+    facts = fixture_facts()
+    return Edition(
+        edition_id=f"pack-fixture-{preset.lower()}-{day.isoformat()}",
+        date=day,
+        pool=list(facts.values()),
+        reader_name="Pack test",
+        facts_version="fixture-1",
+        preset=PRESETS[preset],
+        source_desks={},
+    )
 
 
 def test_the_installed_essays_pack_loads_through_the_house_validator() -> None:
@@ -85,15 +98,7 @@ def test_an_upgraded_pack_leaves_an_old_frozen_edition_and_its_plan_unchanged(
     tmp_path: Path,
 ) -> None:
     facts = fixture_facts()
-    edition = Edition(
-        edition_id="pack-upgrade",
-        date=date(2026, 12, 1),
-        pool=list(facts.values()),
-        reader_name="Pack test",
-        facts_version="fixture-1",
-        preset=PRESETS["Weekend"],
-        source_desks={},
-    )
+    edition = _pack_edition("Weekend", date(2026, 12, 1))
     first_style = load_style("essays")
     first_plan = edit(edition, cut_rule=first_style.body_cut, style=first_style)
     first = compose_plans(style=first_style, editorial=first_plan, facts=facts, frames=("a4",))
@@ -123,24 +128,12 @@ def test_an_upgraded_pack_leaves_an_old_frozen_edition_and_its_plan_unchanged(
 
 def test_pack_rows_change_paper_and_a_second_edition_uses_them_data_only() -> None:
     facts = fixture_facts()
-
-    def _edition(name: str, preset: str, day: date) -> Edition:
-        return Edition(
-            edition_id=name,
-            date=day,
-            pool=list(facts.values()),
-            reader_name="Pack test",
-            facts_version="fixture-1",
-            preset=PRESETS[preset],
-            source_desks={},
-        )
-
     house = load_style()
-    base_edition = _edition("base-paper", "Weekend", date(2026, 12, 1))
+    base_edition = _pack_edition("Weekend", date(2026, 12, 1))
     base_plan = edit(base_edition, cut_rule=house.body_cut, style=house)
     base = compose_plans(style=house, editorial=base_plan, facts=facts, frames=("a4",))
     pack = load_style("essays")
-    first_edition = _edition("pack-paper-one", "Weekend", date(2026, 12, 1))
+    first_edition = _pack_edition("Weekend", date(2026, 12, 1))
     first_plan = edit(first_edition, cut_rule=pack.body_cut, style=pack)
     first = compose_plans(style=pack, editorial=first_plan, facts=facts, frames=("a4",))
     assert not any(page.desk == "essays" for page in base.page_plans["a4"].pages)
@@ -148,7 +141,7 @@ def test_pack_rows_change_paper_and_a_second_edition_uses_them_data_only() -> No
     assert json.dumps(stored_plans(base)["a4"], sort_keys=True) != json.dumps(
         stored_plans(first)["a4"], sort_keys=True
     )
-    second_edition = _edition("pack-paper-two", "Print", date(2026, 12, 2))
+    second_edition = _pack_edition("Print", date(2026, 12, 2))
     second_plan = edit(second_edition, cut_rule=pack.body_cut, style=pack)
     second = compose_plans(style=pack, editorial=second_plan, facts=facts, frames=("a4",))
     assert any(page.desk == "essays" for page in second.page_plans["a4"].pages)
@@ -262,19 +255,6 @@ def test_colliding_pack_and_desk_ids_refuse_with_base_vocabulary_role(tmp_path: 
 LONGFORM = PACKS / "longform"
 
 
-def _pack_edition(name: str, preset: str, day: date) -> Edition:
-    facts = fixture_facts()
-    return Edition(
-        edition_id=name,
-        date=day,
-        pool=list(facts.values()),
-        reader_name="Pack test",
-        facts_version="fixture-1",
-        preset=PRESETS[preset],
-        source_desks={},
-    )
-
-
 def test_the_second_installed_longform_pack_routes_its_desk_for_two_fixture_editions() -> None:
     house = load_style()
     longform = load_style("longform")
@@ -292,21 +272,21 @@ def test_the_second_installed_longform_pack_routes_its_desk_for_two_fixture_edit
     assert house.desk_row("longform") is None
     facts = fixture_facts()
     house_plan = edit(
-        _pack_edition("house", "Weekend", date(2026, 12, 1)),
+        _pack_edition("Weekend", date(2026, 12, 1)),
         cut_rule=house.body_cut,
         style=house,
     )
     base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4",))
     assert not any(page.desk == "longform" for page in base.page_plans["a4"].pages)
     first_plan = edit(
-        _pack_edition("longform-one", "Weekend", date(2026, 12, 1)),
+        _pack_edition("Weekend", date(2026, 12, 1)),
         cut_rule=longform.body_cut,
         style=longform,
     )
     first = compose_plans(style=longform, editorial=first_plan, facts=facts, frames=("a4",))
     assert any(page.desk == "longform" for page in first.page_plans["a4"].pages)
     second_plan = edit(
-        _pack_edition("longform-two", "Print", date(2026, 12, 2)),
+        _pack_edition("Print", date(2026, 12, 2)),
         cut_rule=longform.body_cut,
         style=longform,
     )
@@ -322,24 +302,20 @@ def test_adding_and_upgrading_the_second_pack_leaves_old_frozen_editions_byte_id
 ) -> None:
     facts = fixture_facts()
 
-    def freeze(style, name: str, day: date) -> tuple[bytes, bytes, Any]:
-        edition = _pack_edition(name, "Weekend", day)
+    def freeze(style, day: date) -> tuple[bytes, bytes, Any]:
+        edition = _pack_edition("Weekend", day)
         plan = edit(edition, cut_rule=style.body_cut, style=style)
         plans = compose_plans(style=style, editorial=plan, facts=facts, frames=("a4",))
         frozen = json.dumps(frozen_style(style), sort_keys=True).encode()
         stored = json.dumps(stored_plans(plans), sort_keys=True).encode()
         return frozen, stored, plans
 
-    house_frozen, house_plan, _house_plans = freeze(load_style(), "house-old", date(2026, 12, 1))
-    essays_frozen, essays_plan, _essays_plans = freeze(
-        load_style("essays"), "essays-old", date(2026, 12, 1)
-    )
+    house_frozen, house_plan, _house_plans = freeze(load_style(), date(2026, 12, 1))
+    essays_frozen, essays_plan, _essays_plans = freeze(load_style("essays"), date(2026, 12, 1))
     assert b'"pack"' not in house_frozen
     assert b'"essays"' in essays_frozen
     longform_one = load_style("longform")
-    longform_frozen, longform_plan, longform_plans = freeze(
-        longform_one, "longform-old", date(2026, 12, 1)
-    )
+    longform_frozen, longform_plan, longform_plans = freeze(longform_one, date(2026, 12, 1))
     assert b'"longform"' in longform_frozen
     assert any(page.desk == "longform" for page in longform_plans.page_plans["a4"].pages)
     upgraded = tmp_path / "longform"
@@ -356,21 +332,19 @@ def test_adding_and_upgrading_the_second_pack_leaves_old_frozen_editions_byte_id
     assert longform_two.pack.digest != longform_one.pack.digest
     row = longform_two.desk_row("longform")
     assert row is not None and row.length_min_minutes == 21
-    assert freeze(load_style(), "house-old", date(2026, 12, 1))[:2] == (
+    assert freeze(load_style(), date(2026, 12, 1))[:2] == (
         house_frozen,
         house_plan,
     )
-    assert freeze(load_style("essays"), "essays-old", date(2026, 12, 1))[:2] == (
+    assert freeze(load_style("essays"), date(2026, 12, 1))[:2] == (
         essays_frozen,
         essays_plan,
     )
-    assert freeze(longform_one, "longform-old", date(2026, 12, 1))[:2] == (
+    assert freeze(longform_one, date(2026, 12, 1))[:2] == (
         longform_frozen,
         longform_plan,
     )
-    upgraded_frozen, _upgraded_plan, _upgraded_plans = freeze(
-        longform_two, "longform-new", date(2026, 12, 1)
-    )
+    upgraded_frozen, _upgraded_plan, _upgraded_plans = freeze(longform_two, date(2026, 12, 1))
     assert upgraded_frozen != longform_frozen
     identity = cast(dict[str, Any], frozen_style(longform_two)["style"])
     assert identity["name"] == "longform"
@@ -503,25 +477,19 @@ def test_adding_and_upgrading_evening_leaves_house_and_desk_editions_byte_identi
 ) -> None:
     facts = fixture_facts()
 
-    def freeze(style, name: str, day: date) -> tuple[bytes, bytes, Any]:
-        edition = _pack_edition(name, "Weekend", day)
+    def freeze(style, day: date) -> tuple[bytes, bytes, Any]:
+        edition = _pack_edition("Weekend", day)
         plan = edit(edition, cut_rule=style.body_cut, style=style)
         plans = compose_plans(style=style, editorial=plan, facts=facts, frames=("a4",))
         frozen = json.dumps(frozen_style(style), sort_keys=True).encode()
         stored = json.dumps(stored_plans(plans), sort_keys=True).encode()
         return frozen, stored, plans
 
-    house_frozen, house_plan, _house = freeze(load_style(), "house-style-old", date(2026, 12, 1))
-    essays_frozen, essays_plan, _essays = freeze(
-        load_style("essays"), "essays-style-old", date(2026, 12, 1)
-    )
-    longform_frozen, longform_plan, _longform = freeze(
-        load_style("longform"), "longform-style-old", date(2026, 12, 1)
-    )
+    house_frozen, house_plan, _house = freeze(load_style(), date(2026, 12, 1))
+    essays_frozen, essays_plan, _essays = freeze(load_style("essays"), date(2026, 12, 1))
+    longform_frozen, longform_plan, _longform = freeze(load_style("longform"), date(2026, 12, 1))
     evening_one = load_style("evening_paper")
-    evening_frozen, evening_plan, _evening = freeze(
-        evening_one, "evening-style-old", date(2026, 12, 1)
-    )
+    evening_frozen, evening_plan, _evening = freeze(evening_one, date(2026, 12, 1))
     assert evening_plan != house_plan
     upgraded = _copy_evening(tmp_path, "evening_upgrade")
     _rewrite_json(upgraded / "pack.json", lambda document: document.update(version="1.1.0"))
@@ -532,26 +500,22 @@ def test_adding_and_upgrading_evening_leaves_house_and_desk_editions_byte_identi
     evening_two = pack_style(upgraded)
     assert evening_one.pack is not None and evening_two.pack is not None
     assert evening_two.pack.digest != evening_one.pack.digest
-    assert freeze(load_style(), "house-style-old", date(2026, 12, 1))[:2] == (
+    assert freeze(load_style(), date(2026, 12, 1))[:2] == (
         house_frozen,
         house_plan,
     )
-    assert freeze(load_style("essays"), "essays-style-old", date(2026, 12, 1))[:2] == (
+    assert freeze(load_style("essays"), date(2026, 12, 1))[:2] == (
         essays_frozen,
         essays_plan,
     )
-    assert freeze(load_style("longform"), "longform-style-old", date(2026, 12, 1))[:2] == (
+    assert freeze(load_style("longform"), date(2026, 12, 1))[:2] == (
         longform_frozen,
         longform_plan,
     )
-    assert freeze(evening_one, "evening-style-old", date(2026, 12, 1))[:2] == (
+    assert freeze(evening_one, date(2026, 12, 1))[:2] == (
         evening_frozen,
         evening_plan,
     )
-    evening_new_frozen, _new_plan, _new = freeze(
-        evening_two, "evening-style-new", date(2026, 12, 1)
-    )
+    evening_new_frozen, _new_plan, _new = freeze(evening_two, date(2026, 12, 1))
     assert evening_new_frozen != evening_frozen
-    PagePlan.model_validate(
-        json.loads(freeze(evening_one, "evening-style-old", date(2026, 12, 1))[1])["a4"]
-    )
+    PagePlan.model_validate(json.loads(freeze(evening_one, date(2026, 12, 1))[1])["a4"])
