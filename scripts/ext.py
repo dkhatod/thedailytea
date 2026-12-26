@@ -130,8 +130,8 @@ FIXES: dict[str, str] = {
     ),
     "manifest_bad_auth": ("set auth.provider to a supported provider, or remove the [auth] table"),
     "manifest_bad_credit": (
-        'set [credit] to a table with non-empty single-line \"text\" and an optional absolute '
-        'http(s) \"url\", or remove the table for default-off credit metadata'
+        'set [credit] to a table with non-empty single-line "text" and an optional absolute '
+        'http(s) "url", or remove the table for default-off credit metadata'
     ),
     "bad_kind": (
         'only "source" has a checked recipe; add a second real seam before extending kinds'
