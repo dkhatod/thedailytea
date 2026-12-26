@@ -1,6 +1,6 @@
 # Database schema
 
-The concrete PostgreSQL catalog for the clean 39-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
+The concrete PostgreSQL catalog for the clean 41-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
