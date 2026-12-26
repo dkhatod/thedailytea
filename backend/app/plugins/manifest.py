@@ -42,6 +42,7 @@ _KNOWN_FIELDS = frozenset(
         "config",
         "auth",
         "capabilities",
+        "consume_follows",
         "credit",
     }
 )
@@ -210,6 +211,12 @@ def load_manifest(path: Path) -> PluginManifest:
         else ProviderCapabilities()
     )
 
+    consume_follows = raw.get("consume_follows", False)
+    if not isinstance(consume_follows, bool):
+        raise ManifestError(
+            "bad_consume_follows", f"consume_follows {consume_follows!r} must be true or false"
+        )
+
     check_sdk_range(raw["sdk"])
 
     return PluginManifest(
@@ -225,6 +232,7 @@ def load_manifest(path: Path) -> PluginManifest:
         auth_label=auth.label if auth is not None else None,
         auth_benefit=auth.benefit if auth is not None else None,
         auth_help=auth.help if auth is not None else None,
-        capabilities=capabilities,
         credit=credit,
+        capabilities=capabilities,
+        consume_follows=consume_follows,
     )

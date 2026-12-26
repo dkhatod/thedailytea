@@ -18,11 +18,16 @@ source.
 - `artist:<name>` — resolves one exact artist name through Ticketmaster
   Discovery, skipping ambiguous or unmatched names instead of guessing.
 - `artist:tm:<id>` — follows a Ticketmaster attraction id directly.
+- `follows:artists` — resolves the reader's canonical MusicBrainz follows
+  injected by the host (`consume_follows = true`) through Ticketmaster's exact
+  attraction name match; ambiguous or unmatched names are skipped, never
+  guessed. Needs the optional Ticketmaster key. An empty follow list returns no
+  items; a calendar watch does not require the key.
 
 ## Settings
 
 - `api_key` (optional, write-only secret): Ticketmaster Discovery API key,
-  needed only for `artist:` watches. Stored encrypted and never echoed.
+  needed only for `artist:` and `follows:artists` watches. Stored encrypted and never echoed.
   Without it an artist watch fails honestly with `auth_required`.
 - `locations`: up to five places (city, state/region, two-letter country code,
   postal code, optional label) such as Home and Travel. Each place is one
@@ -30,6 +35,8 @@ source.
   deduplicated by provider event id. No coordinates are stored or sent.
 - `artists_filter`: optional whole-phrase, case-insensitive title filter for
   calendar feeds (separate names with a new line or comma).
+- `max_artists` (1–50, default 10): for a `follows:artists` watch, the most
+  followed artists one fetch resolves.
 - `days_ahead` (1–365, default 180) and `limit` (1–50, default 20).
 
 ## What an item contains
@@ -62,7 +69,8 @@ when they still state a start.
 
 Spotify followed-artist import, list/file import UI, location context in
 preview, and provider-name search/preview capabilities are follow-ups once the
-connection_id and source capability/material contracts land. This plugin
+connection_id and source capability/material contracts land. The canonical
+follow list and injection contract are in [docs/music-follows.md](../../docs/music-follows.md). This plugin
 stores provider-qualified artist identity (`{"provider":"ticketmaster","id":…,
 "name":…}`) so a future canonical artist id provider can be added without
 assuming Spotify.

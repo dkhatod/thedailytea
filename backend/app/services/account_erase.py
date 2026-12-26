@@ -50,6 +50,7 @@ ERASE_ORDER: tuple[tuple[str, str], ...] = (
     ("jobs", "DELETE FROM jobs WHERE user_id = ANY(:ids)"),
     ("appearance_prefs", "DELETE FROM appearance_prefs WHERE user_id = ANY(:ids)"),
     ("weather_prefs", "DELETE FROM weather_prefs WHERE user_id = ANY(:ids)"),
+    ("music_follows", "DELETE FROM music_follows WHERE user_id = ANY(:ids)"),
     ("reader_prefs", "DELETE FROM reader_prefs WHERE user_id = ANY(:ids)"),
     ("notebook_prefs", "DELETE FROM notebook_prefs WHERE user_id = ANY(:ids)"),
     ("sessions", "DELETE FROM sessions WHERE user_id = ANY(:ids)"),

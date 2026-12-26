@@ -122,6 +122,18 @@ def upgrade() -> None:
     )
 
     op.create_table(
+        "music_follows",
+        sa.Column("user_id", sa.Uuid(), nullable=False, primary_key=True),
+        sa.Column("schema_version", sa.Integer(), server_default=sa.text("1"), nullable=False),
+        sa.Column("artists", pgsql.JSONB(), server_default=sa.text("'[]'::jsonb"), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["user_id"], ["users.id"], name="music_follows_user_id_fkey", ondelete="CASCADE"
+        ),
+        sa.CheckConstraint("schema_version = 1", name="music_follows_schema_one"),
+        sa.CheckConstraint("jsonb_typeof(artists) = 'array'", name="music_follows_artists_array"),
+    )
+
+    op.create_table(
         "reader_prefs",
         sa.Column("user_id", sa.Uuid(), nullable=False, primary_key=True),
         sa.Column("pace", sa.Text(), server_default=sa.text("'paper'"), nullable=False),
