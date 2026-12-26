@@ -3,12 +3,13 @@
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
 sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same HEAD-stamp signal
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
-copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
-`check_sizes.py --changed <base> --base <base>`, the static delta, `check_comments.py` (the
-unmarked-comment pins, whole tree: 2 s, and the ratchet `make verify-static` alone never ran in CI
--- the +428 drift the 18 Dec rebaseline reconciled), the pins re-derived from this tree,
-`make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one line per step
-with its exit code.
+copy), the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta,
+`check_comments.py` (the unmarked-comment pins, whole tree: 2 s, and the ratchet
+`make verify-static` alone never ran in CI -- the +428 drift the 18 Dec rebaseline reconciled),
+the pins re-derived from this tree, `make tip-audit ARGS=--require-tip`, `verify_changed.py`
+(the owner tests by the diff), and the corpus-quality stage -- and prints one line per step with
+its exit code. Cheap stages run before owner-tests and the first red stage stops the floor;
+remaining stages print their skipped line.
 Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
@@ -106,6 +107,8 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     OWNER_TESTS_CAP_ENV,
+    PARITY_TRIO_FILES,
+    PARITY_TRIO_OWNED_ENV,
     SUITE_PATHS,
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
@@ -423,32 +426,11 @@ def run_checks(
             lambda: code_summary(_step("wall-signal", wall_step, root, run, env=env)),
         ),
         (
-            "owner-tests",
-            lambda: code_summary(
-                _step(
-                    "owner-tests",
-                    (python, "scripts/verify_changed.py", "--base", base),
-                    root,
-                    run,
-                    timeout=OWNER_TESTS_CAP,
-                    env={**env, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
-                )
-            ),
-        ),
-        (
             "parity trio",
             lambda: code_summary(
                 _step(
                     "parity",
-                    (
-                        python,
-                        "-m",
-                        "pytest",
-                        "scripts/tests/test_static_argv_parity.py",
-                        "harness/tests/test_selftest.py",
-                        "harness/tests/test_primitive_duplication.py",
-                        "-q",
-                    ),
+                    (python, "-m", "pytest", *PARITY_TRIO_FILES, "-q"),
                     root,
                     run,
                     timeout=600,
@@ -499,14 +481,26 @@ def run_checks(
                 )
             ),
         ),
+        (
+            "owner-tests",
+            lambda: code_summary(
+                _step(
+                    "owner-tests",
+                    (python, "scripts/verify_changed.py", "--base", base),
+                    root,
+                    run,
+                    timeout=OWNER_TESTS_CAP,
+                    env={
+                        **env,
+                        OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP),
+                        PARITY_TRIO_OWNED_ENV: "1",
+                    },
+                )
+            ),
+        ),
         *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
-    rows: list[tuple[str, int, str]] = []
-    for name, action in steps:
-        code, detail = action()
-        rows.append((name, code, detail))
-        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
-    return land_rows.finish_floor(rows, base, root)
+    return land_rows.run_steps(steps, base, root)
 
 
 def run_suite(

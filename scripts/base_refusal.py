@@ -18,8 +18,17 @@ never advises a command that itself exits 128 there.
 
 from __future__ import annotations
 
-import lanes_ledger as ledger  # pyrefly: ignore[missing-import] - a sibling script
-import verdict_base  # pyrefly: ignore[missing-import] - a sibling script
+import sys
+from pathlib import Path
+
+_HERE = Path(__file__).resolve()
+for _entry in (str(_HERE.parents[1]), str(_HERE.parent)):
+    if _entry not in sys.path:
+        sys.path.insert(0, _entry)
+
+import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The one sentence every surface prints for "my base"; the law is `docs/harness/HEAD.md`.
 RULE = "BASE = the sha your lane started from"
@@ -28,6 +37,17 @@ RULE = "BASE = the sha your lane started from"
 def start_sha() -> str:
     """The sha this lane branch started from: merge-base HEAD with its upstream, or ""."""
     return ledger.git_line("merge-base", "HEAD", "@{upstream}") or ""
+
+
+def diff_ref(root: Path, base: str) -> str:
+    """The commit changed-path diffs use: merge-base(base, HEAD), else exact base.
+
+    Branch-unique changes are what the branch introduced, not what the base added after the
+    fork. Base-derived content/budget comparisons keep the exact base passed by the caller.
+    """
+    done = proc.run(("git", "merge-base", base, "HEAD"), cwd=root, timeout=60)
+    found = str(done.stdout).strip() if done.code == 0 else ""
+    return found or base
 
 
 def no_start() -> str:

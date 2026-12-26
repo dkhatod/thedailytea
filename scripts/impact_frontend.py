@@ -45,6 +45,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] -
 from tools.test_visibility import obligations  # noqa: E402
 from tools.test_visibility.selection import Selection  # noqa: E402
 
+from scripts import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts.impact import MAX_LIST, _git  # noqa: E402
 
 #: Suffixes that are frontend code the selection can reason about.
@@ -112,14 +113,16 @@ def _universe(root: Path) -> int:
 
 def _changed(root: Path, base: str) -> list[str]:
     """Frontend inputs this tree changes against `base`, tracked or untracked, sorted."""
-    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base, "--", "frontend")
+    ref = base_refusal.diff_ref(root, base)
+    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", ref, "--", "frontend")
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "frontend")
     roots = {line.strip() for line in (tracked + untracked).splitlines() if line.strip()}
     return sorted(path for path in roots if _is_input(path))
 
 
 def _deletions(root: Path, base: str) -> list[str]:
-    status = _git(root, "diff", "--name-status", "--diff-filter=D", base, "--", "frontend")
+    ref = base_refusal.diff_ref(root, base)
+    status = _git(root, "diff", "--name-status", "--diff-filter=D", ref, "--", "frontend")
     paths = [line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line]
     return sorted(path for path in paths if _is_input(path))
 
@@ -149,8 +152,9 @@ def _vitest_affected(root: Path, base: str) -> tuple[tuple[str, ...], str]:
 
 def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     """The frontend tests that reach this tree's change against `base`, or why none are trusted."""
-    touched = _changed(root, base)
-    removed = _deletions(root, base)
+    ref = base_refusal.diff_ref(root, base)
+    touched = _changed(root, ref)
+    removed = _deletions(root, ref)
     selection = Selection(
         base=base,
         changed=tuple(touched),
@@ -161,7 +165,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
         runner="frontend",
     )
     manifest = obligations.load(root)
-    evaluation = obligations.evaluate_changed(manifest, root, base)
+    evaluation = obligations.evaluate_changed(manifest, root, ref)
     if not touched and not removed:
         return obligations.apply(selection, evaluation, "frontend")
     if removed:
@@ -201,7 +205,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     )
     vitest_tests: tuple[str, ...] = ()
     if source:
-        vitest_tests, error = vitest(root, base)
+        vitest_tests, error = vitest(root, ref)
         if error:
             return obligations.apply(
                 replace(

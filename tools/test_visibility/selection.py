@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 
 from . import selector_closure
 from .obligations import Evaluation
@@ -50,6 +51,16 @@ class Selection:
         `FILES="a b"` literally, quotes included, so the unquoted form is the one that runs.
         """
         return "FILES=" + " ".join(self.tests)
+
+    def drop_owned(self, files: Sequence[str]) -> tuple[Selection, tuple[str, ...]]:
+        """The selection without stage-owned test files, and the dropped paths."""
+        drop = frozenset(files)
+        dropped = tuple(path for path in self.tests if path in drop)
+        if not dropped:
+            return self, ()
+        kept = tuple(path for path in self.tests if path not in drop)
+        reasons = tuple((path, rule) for path, rule in self.reasons if path not in drop)
+        return replace(self, tests=kept, reasons=reasons), dropped
 
     def command(self) -> str:
         """The same selection as the line a lane types, or `""` when it is empty.
