@@ -138,6 +138,10 @@ services:
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
       AVATARS_DIR: /var/lib/dailytea/avatars
+      # Source credits default ON (docs/reader.md#credits-and-attribution).
+      CREDIT_DISPLAY: ${CREDIT_DISPLAY:-show}
+      CREDIT_PLACEMENT: ${CREDIT_PLACEMENT:-all}
+      CREDIT_OPTOUT_ACKNOWLEDGED: ${CREDIT_OPTOUT_ACKNOWLEDGED:-false}
       # Local telemetry (job spans, request spans, resource samples) is isolated from the
       # application database and shared with the worker so both write one store.
       TDT_TELEMETRY_DIR: /var/lib/dailytea/telemetry
@@ -191,6 +195,9 @@ services:
       # built-in plugins only.
       PLUGINS_DIR: ${PLUGINS_DIR:-}
       MODELS_DIR: ${MODELS_DIR:-}
+      CREDIT_DISPLAY: ${CREDIT_DISPLAY:-show}
+      CREDIT_PLACEMENT: ${CREDIT_PLACEMENT:-all}
+      CREDIT_OPTOUT_ACKNOWLEDGED: ${CREDIT_OPTOUT_ACKNOWLEDGED:-false}
     volumes:
       - performance-data:/var/lib/dailytea/telemetry
       - derived-picture-data:/var/lib/dailytea/derived-pictures
@@ -231,6 +238,10 @@ services:
       TDT_VAULT_PATH: ${TDT_VAULT_PATH:-/vault}
       # 2 MiB PNG plus multipart framing; retain the route's 2 MiB file cap.
       BODY_SIZE_LIMIT: "3M"
+      # Source credits default ON (docs/reader.md#credits-and-attribution).
+      CREDIT_DISPLAY: ${CREDIT_DISPLAY:-show}
+      CREDIT_PLACEMENT: ${CREDIT_PLACEMENT:-all}
+      CREDIT_OPTOUT_ACKNOWLEDGED: ${CREDIT_OPTOUT_ACKNOWLEDGED:-false}
       # Same private store the API and worker write: hooks.server.ts appends web_spans.jsonl
       # here (route template, ms, outcome; no content or URL parameters).
       TDT_TELEMETRY_DIR: /var/lib/dailytea/telemetry

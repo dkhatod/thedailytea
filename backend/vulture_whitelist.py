@@ -56,6 +56,12 @@ _local_filesystem_path = None
 _ = _local_filesystem_path  # why: pydantic field validator decorator · vulture
 _tool_name_not_blank = None
 _ = _tool_name_not_blank  # why: pydantic field validator decorator · vulture
+_credit_opt_out_is_acknowledged = None
+_ = _credit_opt_out_is_acknowledged  # why: pydantic model validator callback · vulture
+FOOTER = None
+_ = FOOTER  # why: pydantic config enum member serialised from env · vulture
+credit_placement = None
+_ = credit_placement  # why: pydantic env config field read by tests and frontend env · vulture
 db_backup_dir = None
 _ = db_backup_dir  # why: settings field read by scripts/db_backup.py · vulture
 db_backup_enabled = None
@@ -240,6 +246,11 @@ _ = held_back  # unused variable (backend/app/schemas/editions.py:152)
 # why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 paid = None
 _ = paid  # unused variable (backend/app/schemas/editions.py:120)
+
+# why: `migration_head` is a pydantic response field serialised dynamically, not read · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
+migration_head = None
+_ = migration_head  # why: pydantic response field serialised dynamically, not read · vulture
 
 # why: `needed_mb` is an Admission dataclass field read by tests and the worker log · vulture
 # why: the scan-set has no caller outside it, so this flag is a false positive · vulture

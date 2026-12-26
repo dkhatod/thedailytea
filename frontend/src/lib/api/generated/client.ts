@@ -1651,6 +1651,14 @@ export interface components {
             /** Return To */
             return_to: string;
         };
+        /**
+         * ComposeJobResponse
+         * @description The compose job accepted or already active for this paper: its id.
+         */
+        ComposeJobResponse: {
+            /** Job Id */
+            job_id: number;
+        };
         /** ConnectedAppIn */
         ConnectedAppIn: {
             /** Client Id */
@@ -1738,6 +1746,30 @@ export interface components {
             rooms: string[];
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
+        };
+        /** EditionCutEntry */
+        EditionCutEntry: {
+            /** Section Key */
+            section_key: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Version Id */
+            item_version_id?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** EditionCutsResponse */
+        EditionCutsResponse: {
+            /** Items */
+            items: components["schemas"]["EditionCutEntry"][];
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -3097,6 +3129,21 @@ export interface components {
              * @enum {string}
              */
             motion: "auto" | "reduce";
+        };
+        /**
+         * ReadyzResponse
+         * @description The readiness body: database reachability, migration head and status.
+         */
+        ReadyzResponse: {
+            /** Database */
+            database: boolean;
+            /** Migration Head */
+            migration_head: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded";
         };
         /** RecipeIn */
         RecipeIn: {
@@ -5833,7 +5880,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
@@ -5890,7 +5937,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
@@ -6552,7 +6599,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ComposeJobResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeJobResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6702,7 +6758,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionCutsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9045,7 +9101,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReadyzResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyzResponse"];
                 };
             };
         };

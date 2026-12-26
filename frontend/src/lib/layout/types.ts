@@ -1,4 +1,5 @@
 import type { ReaderPagePlan } from "../curated/page-plan";
+import type { Credit } from "./credits";
 import type { FrameSelection } from "./frames";
 
 /**
@@ -188,6 +189,7 @@ export interface EditionItem {
   publishedAt: string | null;
   /** The source's own display name, from the edition's frozen source snapshot. */
   source: string;
+  credit?: Credit;
   /** The platform the source lives on ("Substack", "YouTube"), when known. */
   platform?: string;
   /** The creator or author, when the source gives one. */
@@ -461,6 +463,7 @@ export interface Edition {
   status: "ready" | "partial";
   layout: FrozenLayout;
   items: EditionItem[];
+  credits?: Credit[];
   /** Sources that were unavailable for this edition. */
   notices?: SourceNotice[];
   /** Sections that printed nothing, so the page can say so. */

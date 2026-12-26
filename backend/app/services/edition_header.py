@@ -10,6 +10,7 @@ word, deferral) is `edition_counts.frozen_sources`.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
@@ -30,6 +31,7 @@ async def edition_header(
     trigger: str = "manual",
     slot: datetime | None = None,
     pinned_timezone: str | None = None,
+    credits: Mapping[uuid.UUID, Mapping[str, object]] | None = None,
 ) -> tuple[int, date, dict[str, dict[str, object]]]:
     """The edition's number, date and source snapshot. Reads only.
 
@@ -38,7 +40,7 @@ async def edition_header(
     the unmeasured ones, so an omission is named (ADR-0091 am. 03/04).
     """
     number = await reads.next_edition_number(profile.id, user_id=profile.user_id)
-    frozen = frozen_sources(sources, pool, refused, now)
+    frozen = frozen_sources(sources, pool, refused, now, credits=credits)
     day = local_date(
         now=now,
         schedule=profile.schedule,

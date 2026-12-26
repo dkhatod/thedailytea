@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1358,
-  "inline": 1769,
-  "total": 3127
+  "shared": 1365,
+  "inline": 1774,
+  "total": 3139
  },
  "concepts": [
   {
@@ -14,8 +14,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 54,
-   "lines": 177
+   "consumers": 55,
+   "lines": 178
   },
   {
    "name": "Database",
@@ -35,7 +35,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 23,
-   "lines": 82
+   "lines": 86
   },
   {
    "name": "load_settings",
@@ -98,6 +98,16 @@
    "lines": 4
   },
   {
+   "name": "ConfigRefused",
+   "kind": "class",
+   "path": "backend/app/config_profiles.py",
+   "symbol": "ConfigRefused",
+   "area": "backend",
+   "purpose": "A boot-time configuration refusal that never echoes a secret value.",
+   "consumers": 5,
+   "lines": 6
+  },
+  {
    "name": "TargetRefused",
    "kind": "class",
    "path": "backend/app/db_targets.py",
@@ -136,16 +146,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 45
-  },
-  {
-   "name": "ConfigRefused",
-   "kind": "class",
-   "path": "backend/app/config_profiles.py",
-   "symbol": "ConfigRefused",
-   "area": "backend",
-   "purpose": "A boot-time configuration refusal that never echoes a secret value.",
-   "consumers": 3,
-   "lines": 6
   },
   {
    "name": "JobTelemetry",
@@ -9355,7 +9355,7 @@
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
    "consumers": 10,
-   "lines": 15
+   "lines": 16
   },
   {
    "name": "http_failure",
@@ -9388,6 +9388,16 @@
    "lines": 9
   },
   {
+   "name": "load_manifest",
+   "kind": "function",
+   "path": "backend/app/plugins/manifest.py",
+   "symbol": "load_manifest",
+   "area": "backend/plugins",
+   "purpose": "Parse and validate `plugin.toml`.",
+   "consumers": 8,
+   "lines": 57
+  },
+  {
    "name": "ScrapeRecipe",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -9396,16 +9406,6 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 7,
    "lines": 12
-  },
-  {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
-   "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 7,
-   "lines": 55
   },
   {
    "name": "ScrapedPage",
@@ -9444,7 +9444,7 @@
    "symbol": "ManifestError",
    "area": "backend/plugins",
    "purpose": "Why a manifest failed validation.",
-   "consumers": 3,
+   "consumers": 4,
    "lines": 14
   },
   {
@@ -9574,7 +9574,7 @@
    "symbol": "Profile",
    "area": "backend/repositories",
    "purpose": "The profile row as the composer needs it.",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 7
   },
   {
@@ -9584,7 +9584,7 @@
    "symbol": "Source",
    "area": "backend/repositories",
    "purpose": "One source of one paper: what it is, and what the reader made of it.",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 22
   },
   {
@@ -9604,7 +9604,7 @@
    "symbol": "CuratedMemory",
    "area": "backend/repositories",
    "purpose": "The paper's recent past: the items it printed, and the items the reader opened.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 5
   },
   {
@@ -9858,6 +9858,16 @@
    "lines": 12
   },
   {
+   "name": "credits_for_sources",
+   "kind": "function",
+   "path": "backend/app/repositories/plugins.py",
+   "symbol": "credits_for_sources",
+   "area": "backend/repositories",
+   "purpose": "Declared `[credit]` metadata of the loaded plugins named, by plugin id.",
+   "consumers": 2,
+   "lines": 33
+  },
+  {
    "name": "get_manifest",
    "kind": "function",
    "path": "backend/app/repositories/plugins.py",
@@ -9926,6 +9936,26 @@
    "purpose": "",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "ComposeJobResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/editions.py",
+   "symbol": "ComposeJobResponse",
+   "area": "backend/schemas",
+   "purpose": "The compose job accepted or already active for this paper: its id.",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
+   "name": "EditionCutEntry",
+   "kind": "class",
+   "path": "backend/app/schemas/edition_cuts.py",
+   "symbol": "EditionCutEntry",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "EditionDetailResponse",
@@ -10016,6 +10046,16 @@
    "purpose": "One frame's reader plan, in the envelope that names what it is.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "ReadyzResponse",
+   "kind": "class",
+   "path": "backend/app/schemas/health.py",
+   "symbol": "ReadyzResponse",
+   "area": "backend/schemas",
+   "purpose": "The readiness body: database reachability, migration head and status.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "WeatherPrefsPayload",
@@ -10688,6 +10728,16 @@
    "lines": 13
   },
   {
+   "name": "frozen_sources",
+   "kind": "function",
+   "path": "backend/app/services/edition_counts.py",
+   "symbol": "frozen_sources",
+   "area": "backend/services",
+   "purpose": "The edition's frozen source snapshot: counts, state word, reason and next check.",
+   "consumers": 3,
+   "lines": 57
+  },
+  {
    "name": "open_edition",
    "kind": "function",
    "path": "backend/app/services/edition_artifacts.py",
@@ -11065,7 +11115,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 44
+   "lines": 45
   },
   {
    "name": "check_edition_binding",
@@ -11125,7 +11175,7 @@
    "area": "backend/services",
    "purpose": "The edition's number, date and source snapshot.",
    "consumers": 2,
-   "lines": 28
+   "lines": 29
   },
   {
    "name": "enqueue_compose",
@@ -11176,16 +11226,6 @@
    "purpose": "Where each field lives inside the block the reader picked.",
    "consumers": 2,
    "lines": 74
-  },
-  {
-   "name": "frozen_sources",
-   "kind": "function",
-   "path": "backend/app/services/edition_counts.py",
-   "symbol": "frozen_sources",
-   "area": "backend/services",
-   "purpose": "The edition's frozen source snapshot: counts, state word, reason and next check.",
-   "consumers": 2,
-   "lines": 50
   },
   {
    "name": "get_paper",
@@ -11668,6 +11708,26 @@
    "lines": 46
   },
   {
+   "name": "Print",
+   "kind": "component",
+   "path": "frontend/src/lib/curated/Print.svelte",
+   "symbol": "Print",
+   "area": "frontend/curated",
+   "purpose": "The curated edition as print: one plan page per A4 sheet, in the print palette (page kit §6, ADR-0089 §7).",
+   "consumers": 2,
+   "lines": 80
+  },
+  {
+   "name": "CreditLine",
+   "kind": "component",
+   "path": "frontend/src/lib/layout/CreditLine.svelte",
+   "symbol": "CreditLine",
+   "area": "frontend/layout",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 52
+  },
+  {
    "name": "EditionPage",
    "kind": "component",
    "path": "frontend/src/lib/layout/EditionPage.svelte",
@@ -11675,7 +11735,7 @@
    "area": "frontend/layout",
    "purpose": "A full-width wrapper, so the sheet's max-width follows the screen, not its own 720px.",
    "consumers": 3,
-   "lines": 262
+   "lines": 263
   },
   {
    "name": "Masthead",
@@ -11696,6 +11756,16 @@
    "purpose": "\"Why here?\" (TASK-DK0095, design §10).",
    "consumers": 3,
    "lines": 159
+  },
+  {
+   "name": "Colophon",
+   "kind": "component",
+   "path": "frontend/src/lib/layout/Colophon.svelte",
+   "symbol": "Colophon",
+   "area": "frontend/layout",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 98
   },
   {
    "name": "QuietNotice",
@@ -11928,6 +11998,16 @@
    "lines": 209
   },
   {
+   "name": "ReaderChrome",
+   "kind": "component",
+   "path": "frontend/src/lib/reader/ReaderChrome.svelte",
+   "symbol": "ReaderChrome",
+   "area": "frontend/reader",
+   "purpose": "The reader's chrome: what just happened (the edge hint and the flash), how to move (the help line), and the print edition, which is a separate output rather than a style of the screen.",
+   "consumers": 3,
+   "lines": 119
+  },
+  {
    "name": "SheetGallery",
    "kind": "component",
    "path": "frontend/src/lib/reader/SheetGallery.svelte",
@@ -11965,7 +12045,7 @@
    "area": "frontend/reader",
    "purpose": "The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014).",
    "consumers": 2,
-   "lines": 400
+   "lines": 404
   },
   {
    "name": "ReaderBar",
@@ -11976,16 +12056,6 @@
    "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
    "lines": 551
-  },
-  {
-   "name": "ReaderChrome",
-   "kind": "component",
-   "path": "frontend/src/lib/reader/ReaderChrome.svelte",
-   "symbol": "ReaderChrome",
-   "area": "frontend/reader",
-   "purpose": "The reader's chrome: what just happened (the edge hint and the flash), how to move (the help line), and the print edition, which is a separate output rather than a style of the screen.",
-   "consumers": 2,
-   "lines": 97
   },
   {
    "name": "ReaderComments",
