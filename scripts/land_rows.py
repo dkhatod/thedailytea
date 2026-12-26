@@ -17,7 +17,7 @@ import hashlib
 import json
 import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -545,7 +545,34 @@ def _pick_summary(kind: str, lines: list[str], found: list[str]) -> str:
     return found[-1] if found else (lines[-1] if lines else "no output")
 
 
-def finish_floor(rows: Sequence[tuple[str, int, str]], base: str, root: Path) -> int:
+def run_steps(
+    steps: Sequence[tuple[str, Callable[[], tuple[int, str]]]], base: str, root: Path
+) -> int:
+    """Run floor stages in order, stop at the first red, print skipped rows, finish the floor."""
+    rows: list[tuple[str, int, str]] = []
+    stopped: str | None = None
+    for name, action in steps:
+        code, detail = action()
+        rows.append((name, code, detail))
+        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
+        if code != 0:
+            stopped = name
+            break
+    if stopped is not None:
+        seen = {name for name, _code, _detail in rows}
+        for name, _action in steps:
+            if name not in seen:
+                print(f"land-check: {name:<12} · skipped — earlier stage red", flush=True)
+    return finish_floor(rows, base, root, planned=len(steps), stopped=stopped)
+
+
+def finish_floor(
+    rows: Sequence[tuple[str, int, str]],
+    base: str,
+    root: Path,
+    planned: int | None = None,
+    stopped: str | None = None,
+) -> int:
     """Print the floor's verdict from its (name, exit, detail) rows; NOT MEASURED is named.
 
     A stage that ran no measurement on purpose (the absent private corpus in CI) still returns 0,
@@ -558,7 +585,11 @@ def finish_floor(rows: Sequence[tuple[str, int, str]], base: str, root: Path) ->
     red = sum(1 for _name, code, _detail in rows if code != 0)
     blocking = land_obligations.report({f"land-check:{n}": c for n, c in exits.items()}, root)
     if red:
-        print(f"land-check: red — {red} of {len(rows)} step(s) red against {base}")
+        total = planned if planned is not None else len(rows)
+        stopped_note = (
+            f" (stopped at {stopped}; {total - len(rows)} stage(s) not run)" if stopped else ""
+        )
+        print(f"land-check: red — {red} of {total} step(s) red against {base}{stopped_note}")
         return 1
     if blocking:
         print(f"land-check: red — {blocking} blocking obligation(s) not PASSED against {base}")

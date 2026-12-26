@@ -259,6 +259,24 @@ def test_matched_static_and_derived_lines_redact_secret_values() -> None:
     assert detail.count("token=***") == 2, detail
 
 
+def test_non_fatal_doc_freshness_stale_pointer_does_not_mask_a_failing_static_check() -> None:
+    output = (
+        "docs/testing-visibility.md: STALE — verified 2026-12-25, tools/test_visibility/ moved"
+        " 2026-12-26 (0 d ago)\n"
+        "  re-read the page against that file, then set `verified: 2026-12-26`; or delete"
+        " the page\n"
+        "doc-freshness: look here, 1 page(s) to re-read — 21 doc(s) verified, 0 expired, 0"
+        " unverified, 0 partly expired, measured 2026-12-26\n"
+        "comments: scripts/x.py:4: unmarked comment added: # todo\n"
+        "  fix: delete it, or mark the constraint '# why: <reason> · <owner>'\n"
+        "comments: 1 unmarked comment(s) added since abc\n" + STATIC_RED_LINE + MAKE_ERROR
+    )
+    lines = land_rows.static_red_detail(output)
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("static: comments: scripts/x.py:4:"), lines
+    assert "doc freshness" not in lines[0], lines
+
+
 def test_static_red_detail_falls_back_without_logging_raw_output() -> None:
     output = (
         "starting\n"
