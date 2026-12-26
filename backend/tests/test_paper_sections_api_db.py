@@ -80,7 +80,7 @@ async def test_sections_get_put_custom_subsection_and_legacy_desks_stay(
     paper = await make_paper(session, user_id)
     source_id = await make_source(session, user_id=user_id, papers=(paper,), alias="alpha")
     await session.commit()
-    before = await client.get(f"/v1/profiles/{paper}/sections")
+    before = await client.get(f"/v1/papers/{paper}/sections")
     assert before.status_code == 200, before.text
     body = before.json()
     assert body["rooms"] == ["less", "usual", "more"]
@@ -93,7 +93,7 @@ async def test_sections_get_put_custom_subsection_and_legacy_desks_stay(
         ]
     )
     payload["routes"] = [{"source": "alpha", "section": "zines", "relation": "home"}]
-    saved = await client.put(f"/v1/profiles/{paper}/sections", json=payload)
+    saved = await client.put(f"/v1/papers/{paper}/sections", json=payload)
     assert saved.status_code == 200, saved.text
     out = saved.json()
     codes = [change["code"] for change in out["receipt"]["changes"]]
@@ -110,15 +110,15 @@ async def test_sections_get_put_custom_subsection_and_legacy_desks_stay(
         "section": "zines",
         "relation": "home",
     }
-    again = await client.get(f"/v1/profiles/{paper}/sections")
+    again = await client.get(f"/v1/papers/{paper}/sections")
     assert again.status_code == 200
     assert any(row["id"] == "pulp" and row["parent"] == "zines" for row in again.json()["sections"])
-    desks = await client.get(f"/v1/profiles/{paper}/desks")
+    desks = await client.get(f"/v1/papers/{paper}/desks")
     assert desks.status_code == 200, desks.text
     assert "zines" not in {row["desk_id"] for row in desks.json()["desks"]}
-    reset = await client.put(f"/v1/profiles/{paper}/desks", json={"desks": []})
+    reset = await client.put(f"/v1/papers/{paper}/desks", json={"desks": []})
     assert reset.status_code == 200, reset.text
-    preserved = await client.get(f"/v1/profiles/{paper}/sections")
+    preserved = await client.get(f"/v1/papers/{paper}/sections")
     assert any(row["id"] == "zines" for row in preserved.json()["sections"])
 
 
@@ -155,7 +155,7 @@ async def test_preview_forecasts_real_pool_with_home_cap_recency_and_reasons(
         payload=rss_payload("Undeclared material"),
     )
     await session.commit()
-    before = await client.get(f"/v1/profiles/{paper}/sections")
+    before = await client.get(f"/v1/papers/{paper}/sections")
     payload = config_from_get(before.json())
     style_ids = [row["id"] for row in before.json()["sections"]]
     payload["sections"].extend(
@@ -168,7 +168,7 @@ async def test_preview_forecasts_real_pool_with_home_cap_recency_and_reasons(
         {"source": "alpha", "section": "stories", "relation": "home"},
         *[{"source": "alpha", "section": section, "relation": "never"} for section in style_ids],
     ]
-    preview = await client.post(f"/v1/profiles/{paper}/routing/preview", json={"config": payload})
+    preview = await client.post(f"/v1/papers/{paper}/routing/preview", json={"config": payload})
     assert preview.status_code == 200, preview.text
     forecast = preview.json()["forecast"]
     stories = next(s for s in forecast["sections"] if s["section"] == "stories")
@@ -191,7 +191,7 @@ async def test_preview_forecasts_real_pool_with_home_cap_recency_and_reasons(
         reason for reason in forecast["reasons"] if reason["code"] == "routing.material_undeclared"
     )
     assert undeclared["params"] == {"plugin": "test", "kind": "article"}
-    unchanged = await client.get(f"/v1/profiles/{paper}/sections")
+    unchanged = await client.get(f"/v1/papers/{paper}/sections")
     assert not any(row["id"] == "stories" for row in unchanged.json()["sections"])
 
 
@@ -210,24 +210,24 @@ async def test_delete_section_moves_sources_and_material_to_unfiled_without_dest
         ),
         {"e": edition, "u": user_id, "p": paper},
     )
-    before = await client.get(f"/v1/profiles/{paper}/sections")
+    before = await client.get(f"/v1/papers/{paper}/sections")
     payload = config_from_get(before.json())
     style_ids = [row["id"] for row in before.json()["sections"]]
     payload["sections"].append(custom("stories", allowed=["body"], position=200))
     payload["routes"] = [{"source": "alpha", "section": "stories", "relation": "home"}]
-    saved = await client.put(f"/v1/profiles/{paper}/sections", json=payload)
+    saved = await client.put(f"/v1/papers/{paper}/sections", json=payload)
     assert saved.status_code == 200, saved.text
-    preview = await client.post(f"/v1/profiles/{paper}/routing/preview", json={})
+    preview = await client.post(f"/v1/papers/{paper}/routing/preview", json={})
     assert preview.status_code == 200, preview.text
     stories = next(s for s in preview.json()["forecast"]["sections"] if s["section"] == "stories")
     assert stories["items"]
-    proposed = config_from_get((await client.get(f"/v1/profiles/{paper}/sections")).json())
+    proposed = config_from_get((await client.get(f"/v1/papers/{paper}/sections")).json())
     proposed["sections"] = [row for row in proposed["sections"] if row["id"] != "stories"]
     proposed["routes"] = [
         {"source": "alpha", "section": section, "relation": "never"} for section in style_ids
     ]
     after_preview = await client.post(
-        f"/v1/profiles/{paper}/routing/preview", json={"config": proposed}
+        f"/v1/papers/{paper}/routing/preview", json={"config": proposed}
     )
     assert after_preview.status_code == 200, after_preview.text
     routed = after_preview.json()
@@ -235,7 +235,7 @@ async def test_delete_section_moves_sources_and_material_to_unfiled_without_dest
     assert routed["forecast"]["sections"]
     assert all(not s["items"] for s in routed["forecast"]["sections"])
     assert routed["forecast"]["unfiled"]
-    deleted = await client.put(f"/v1/profiles/{paper}/sections", json=proposed)
+    deleted = await client.put(f"/v1/papers/{paper}/sections", json=proposed)
     assert deleted.status_code == 200, deleted.text
     receipt = deleted.json()["receipt"]
     assert any(
@@ -248,7 +248,7 @@ async def test_delete_section_moves_sources_and_material_to_unfiled_without_dest
     assert receipt["unfiled_sources"] == [
         {"source": "alpha", "from_section": "stories", "code": "section_deleted"}
     ]
-    saved_preview = await client.post(f"/v1/profiles/{paper}/routing/preview", json={})
+    saved_preview = await client.post(f"/v1/papers/{paper}/routing/preview", json={})
     assert saved_preview.status_code == 200, saved_preview.text
     assert saved_preview.json()["forecast"]["unfiled"]
     link = await session.scalar(
@@ -284,12 +284,12 @@ async def test_tenancy_404_and_invalid_config_refusals(
     paper = await make_paper(session, user_id)
     await make_source(session, user_id=user_id, papers=(paper,), alias="alpha")
     await session.commit()
-    body = config_from_get((await client.get(f"/v1/profiles/{paper}/sections")).json())
+    body = config_from_get((await client.get(f"/v1/papers/{paper}/sections")).json())
     bad_source = {
         **body,
         "routes": [{"source": "ghost", "section": body["sections"][0]["id"], "relation": "home"}],
     }
-    refused = await client.put(f"/v1/profiles/{paper}/sections", json=bad_source)
+    refused = await client.put(f"/v1/papers/{paper}/sections", json=bad_source)
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "invalid_section_config"
     arranged = {
@@ -299,7 +299,7 @@ async def test_tenancy_404_and_invalid_config_refusals(
             {**custom("notes", allowed=["body"]), "mode": "arranged"},
         ],
     }
-    refused = await client.put(f"/v1/profiles/{paper}/sections", json=arranged)
+    refused = await client.put(f"/v1/papers/{paper}/sections", json=arranged)
     assert refused.status_code == 422
     assert refused.json()["code"] == "invalid_section_config"
     extra = {
@@ -312,7 +312,7 @@ async def test_tenancy_404_and_invalid_config_refusals(
             },
         ],
     }
-    refused = await client.put(f"/v1/profiles/{paper}/sections", json=extra)
+    refused = await client.put(f"/v1/papers/{paper}/sections", json=extra)
     assert refused.status_code == 422
     assert refused.json()["code"] == "invalid_section_config"
     nested = {
@@ -324,18 +324,20 @@ async def test_tenancy_404_and_invalid_config_refusals(
             custom("c-section", parent="b-section", position=0),
         ],
     }
-    refused = await client.put(f"/v1/profiles/{paper}/sections", json=nested)
+    refused = await client.put(f"/v1/papers/{paper}/sections", json=nested)
     assert refused.status_code == 422
     other = await reader(client, session)
     assert other != user_id
-    assert (await client.get(f"/v1/profiles/{paper}/sections")).status_code == 404
-    assert (await client.put(f"/v1/profiles/{paper}/sections", json=body)).status_code == 404
-    assert (await client.post(f"/v1/profiles/{paper}/routing/preview", json={})).status_code == 404
+    assert (await client.get(f"/v1/papers/{paper}/sections")).status_code == 404
+    assert (await client.put(f"/v1/papers/{paper}/sections", json=body)).status_code == 404
+    assert (await client.post(f"/v1/papers/{paper}/routing/preview", json={})).status_code == 404
 
 
 async def test_plugin_materials_added_and_removed_changes_offers_and_routing_data_only(
-    client: httpx.AsyncClient, session: AsyncSession, tmp_path: Any
+    client: httpx.AsyncClient, session: AsyncSession, tmp_path: Any, monkeypatch: Any
 ) -> None:
+    from app.curated.facts import FactsError
+    from app.services import paper_sections as paper_sections_service
     from app.services.paper_sections import preview_routing
 
     user_id = await reader(client, session)
@@ -416,6 +418,24 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
     assert zines.items[0].kind == "zine_issue"
     assert zines.items[0].capabilities == ("body", "deck")
     assert any(reason.code == "routing.capability_accepted" for reason in zines.items[0].reasons)
+
+    def unreadable(*_args: Any, **_kwargs: Any) -> Any:
+        raise FactsError("unreadable")
+
+    monkeypatch.setattr(paper_sections_service, "facts_with_memo", unreadable)
+    unreadable_preview = await preview_routing(
+        session,
+        user_id=user_id,
+        paper_id=paper,
+        proposed=proposed,
+        now=CURATED_NOW,
+        plugins_dir=plugin_root,
+    )
+    monkeypatch.undo()
+    assert any(
+        reason.code == "routing.material_unreadable"
+        for reason in unreadable_preview.forecast.reasons
+    )
     (plugin / "materials.json").unlink()
     removed = await preview_routing(
         session,
@@ -438,3 +458,33 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
         {"u": user_id, "p": paper},
     )
     assert still_source == 1
+    (plugin / "materials.json").write_text(
+        json.dumps({"schema": 1, "materials": {"zine_issue": []}}), encoding="utf-8"
+    )
+    invalid = await preview_routing(
+        session,
+        user_id=user_id,
+        paper_id=paper,
+        proposed=proposed,
+        now=CURATED_NOW,
+        plugins_dir=plugin_root,
+    )
+    assert any(reason.code == "routing.material_invalid" for reason in invalid.forecast.reasons)
+
+
+async def test_preview_without_sources_states_no_sources(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from app.services.paper_sections import preview_routing
+
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await session.commit()
+    preview = await preview_routing(
+        session,
+        user_id=user_id,
+        paper_id=paper,
+        proposed=None,
+        now=CURATED_NOW,
+    )
+    assert any(reason.code == "routing.no_sources" for reason in preview.forecast.reasons)

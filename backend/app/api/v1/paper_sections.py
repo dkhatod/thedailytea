@@ -1,9 +1,9 @@
 """Paper sections, source routing and routing preview (docs/paper-sections.md).
 
-- `GET /v1/profiles/{id}/sections` — style desks plus paper-owned sections, routes, graph.
-- `PUT /v1/profiles/{id}/sections` — replace the whole configuration in one write; returns
+- `GET /v1/papers/{paper_id}/sections` — style desks plus paper-owned sections, routes, graph.
+- `PUT /v1/papers/{paper_id}/sections` — replace the whole configuration in one write; returns
   the saved configuration and a receipt of changes and Unfiled moves.
-- `POST /v1/profiles/{id}/routing/preview` — dry-run a proposed configuration over the
+- `POST /v1/papers/{paper_id}/routing/preview` — dry-run a proposed configuration over the
   paper's real material with a deterministic forecast and why ladder; writes nothing.
 """
 
@@ -75,26 +75,26 @@ def _out(view: SectionsView) -> SectionsOut:
     )
 
 
-@router.get("/profiles/{profile_id}/sections", response_model=SectionsOut)
+@router.get("/papers/{paper_id}/sections", response_model=SectionsOut)
 async def get_paper_sections(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> SectionsOut:
-    view = await get_sections(session, user_id=user.id, paper_id=profile_id)
+    view = await get_sections(session, user_id=user.id, paper_id=paper_id)
     return _out(view)
 
 
-@router.put("/profiles/{profile_id}/sections", response_model=SaveSectionsOut)
+@router.put("/papers/{paper_id}/sections", response_model=SaveSectionsOut)
 async def put_paper_sections(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     body: PaperSectionConfig,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> SaveSectionsOut:
     try:
         view, receipt = await save_sections(
-            session, user_id=user.id, paper_id=profile_id, proposed=body
+            session, user_id=user.id, paper_id=paper_id, proposed=body
         )
     except (ValueError, ValidationError) as error:
         raise InvalidSectionConfigError() from error
@@ -102,9 +102,9 @@ async def put_paper_sections(
     return SaveSectionsOut(sections=_out(view), receipt=receipt)
 
 
-@router.post("/profiles/{profile_id}/routing/preview", response_model=RoutingPreview)
+@router.post("/papers/{paper_id}/routing/preview", response_model=RoutingPreview)
 async def post_routing_preview(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     body: RoutingPreviewIn,
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
@@ -115,7 +115,7 @@ async def post_routing_preview(
         preview = await preview_routing(
             session,
             user_id=user.id,
-            paper_id=profile_id,
+            paper_id=paper_id,
             proposed=body.config,
             now=now,
             plugins_dir=settings.plugins_dir,

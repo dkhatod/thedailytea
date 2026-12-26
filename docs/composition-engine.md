@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # The composition engine
@@ -29,7 +29,7 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 | Ledger, reasons, critic | `curated/critic/`, `flow/cut_trace.py` | Plan + style → findings with reasons (a finding is not a repair) |
 | PagePlan and reader wire | `curated/contracts/page_plan.py::PagePlan` | Stored per-frame plan → projected reader wire |
 
-`schema_version` is `14` (`curated/contracts/common.py`), and the curated style fragments declare `"14"`; `STYLE_PARTS` has 15 parts including `beat` (`curated/styles/__init__.py`). A shape change raises the schema version and updates the contract docs. A facts body block carries its stored payload-body index as a facts-only handoff (excluded from plans and wire); flow prints `body:{source_index}`, so a printed body group and a saved highlight's `block_index` name the same block after the facts builder drops page chrome.
+`schema_version` is `15` (`curated/contracts/common.py`), and the curated style fragments declare `"15"`; `STYLE_PARTS` has 15 parts including `beat` (`curated/styles/__init__.py`). A shape change raises the schema version and updates the contract docs. An item's ordered material is `ItemFacts.rows` (`contracts/ordered_rows.py::OrderedRow`): a stated title and optional duration in source order; the `rows` block part wraps a long title in the room its stated duration leaves and draws the duration as the last line's right-aligned tail, never a zero for an absent duration. A facts body block carries its stored payload-body index as a facts-only handoff (excluded from plans and wire); flow prints `body:{source_index}`, so a printed body group and a saved highlight's `block_index` name the same block after the facts builder drops page chrome.
 
 ## What the reader receives
 

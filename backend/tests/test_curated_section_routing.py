@@ -13,6 +13,7 @@ from typing import cast
 
 import pytest
 
+from app.curated.contracts.form_route import FormPredicate
 from app.curated.contracts.paper_sections import (
     PaperSectionConfig,
     PaperSectionSpec,
@@ -27,8 +28,9 @@ from app.curated.contracts.procedural_section import (
     SectionOffer,
     SectionRelation,
 )
+from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.material_offers import offer_from_facts
-from app.curated.flow.procedural_section import compose_section, resolve_section
+from app.curated.flow.section_engine import compose_section, resolve_section
 from app.curated.flow.section_result import Resolution, SectionResult
 from app.curated.flow.section_routing import route_materials
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
@@ -156,6 +158,9 @@ def test_home_override_wins_priority_cap_then_recency_orders_the_rest() -> None:
     section, unfiled = placement_of(forecast, "nowhere")
     assert section is None and unfiled.section is None
     assert "routing.capability_not_allowed" in codes(placement_of(forecast, "picture-only")[1])
+    assert "routing.material" in codes(placement_of(forecast, "home-story")[1])
+    assert "routing.assigned" in codes(placement_of(forecast, "home-story")[1])
+    assert "routing.section_eligible" in codes(placement_of(forecast, "picture-only")[1])
     assert "routing.source_home" in codes(placement_of(forecast, "home-story")[1])
     assert "routing.source_also" in codes(placement_of(forecast, "older")[1])
     assert "routing.source_never" in codes(placement_of(forecast, "cap-overflow")[1])
@@ -165,6 +170,8 @@ def test_home_override_wins_priority_cap_then_recency_orders_the_rest() -> None:
         p.offer for p in next(s for s in forecast.sections if s.section == "features").items
     ]
     assert features_items == ["cap-overflow", "newer"]
+    features_section = next(s for s in forecast.sections if s.section == "features")
+    assert any(reason.code == "routing.section_filled" for reason in features_section.reasons)
     assert any(
         reason.code == "routing.recency_ordered"
         for reason in placement_of(forecast, "newer")[1].reasons
@@ -261,6 +268,22 @@ def test_graph_groups_and_relations_change_routing_from_data_alone() -> None:
     assert placement_of(routed, "a-story")[0] == placement_of(routed, "c-story")[0] == "news"
     moved = placement_of(routed, "c-story")[1]
     assert any(reason.code == "routing.relation_moved" for reason in moved.reasons)
+    assert any(reason.code == "routing.relation_satisfied" for reason in moved.reasons)
+    ordered = placement_of(routed, "a-story")[1]
+    assert any(reason.code == "routing.relation_ordered" for reason in ordered.reasons)
+    lonely = route_materials(
+        sections=sections,
+        routes=routes,
+        offers=offers,
+        graph=SectionGraph(
+            groups=(SectionGroup(id="lonely", kind="article", members=("a-story", "ghost")),)
+        ),
+    )
+    unsatisfied = placement_of(lonely, "a-story")[1]
+    relation_reason = next(
+        reason for reason in unsatisfied.reasons if reason.code == "routing.relation_unsatisfied"
+    )
+    assert relation_reason.params["code"] == "cohesive_group"
     news_items = [p.offer for p in next(s for s in routed.sections if s.section == "news").items]
     assert news_items.index("b-story") < news_items.index("a-story")
     same = SectionGraph(
@@ -407,3 +430,91 @@ def test_routing_and_contract_have_no_closed_provider_kind_branches() -> None:
         for closed in ('"zine_issue"', '"zine-press"', '"release"'):
             assert closed not in text
     assert ReceiptChange(code="section_deleted", section="books").section == "books"
+
+
+def test_style_acceptance_states_fallback_or_capability_any() -> None:
+    fallback = route_materials(
+        sections=(spec("rest", fallback=True),),
+        routes=(),
+        offers=(offer("story", "s1", ("body",)),),
+    )
+    assert "routing.fallback" in codes(placement_of(fallback, "story")[1])
+    plain = route_materials(
+        sections=(spec("news"),),
+        routes=(),
+        offers=(offer("story", "s1", ("body",)),),
+    )
+    assert "routing.capability_any" in codes(placement_of(plain, "story")[1])
+
+
+def test_style_claim_predicates_state_matched_unmatched_and_facts_missing() -> None:
+    sections = (spec("topical", allowed=("body",), position=0),)
+    claims = {"topical": (FormPredicate(path="facts.kind", op="eq", value="article"),)}
+    missing = route_materials(
+        sections=sections,
+        routes=(),
+        offers=(offer("story", "s1", ("body",)),),
+        style_claims=claims,
+    )
+    assert "routing.facts_missing" in codes(placement_of(missing, "story")[1])
+    facts = build_facts(
+        StoredVersion(
+            item_id="i-routing",
+            version_id="v-routing",
+            source_id="s1",
+            plugin_id="rss",
+            type="article",
+            payload={
+                "title": "A story",
+                "url": "https://example.test/a",
+                "summary": "From the claim test.",
+            },
+            title="A story",
+            url="https://example.test/a",
+            outlet="Some Source",
+        )
+    )
+    matched = route_materials(
+        sections=sections,
+        routes=(),
+        offers=(offer("story", "s1", ("body",)),),
+        style_claims=claims,
+        facts={"story": facts},
+    )
+    assert placement_of(matched, "story")[0] == "topical"
+    assert "routing.claim_matched" in codes(placement_of(matched, "story")[1])
+    unmatched = route_materials(
+        sections=sections,
+        routes=(),
+        offers=(offer("story", "s1", ("body",)),),
+        style_claims={"topical": (FormPredicate(path="facts.kind", op="eq", value="podcast"),)},
+        facts={"story": facts},
+    )
+    assert placement_of(unmatched, "story")[0] is None
+    assert "routing.claim_unmatched" in codes(placement_of(unmatched, "story")[1])
+
+
+def test_receipt_states_section_updated_route_removed_graph_updated_and_section_hidden() -> None:
+    from app.services.paper_sections import _receipt
+
+    saved = PaperSectionConfig(
+        sections=(spec("news", position=0),),
+        routes=(
+            SourceRoute(source="s1", section="news", relation="also"),
+            SourceRoute(source="s2", section="news", relation="home"),
+        ),
+    )
+    proposed = PaperSectionConfig(
+        sections=(spec("news", name="Renamed", hidden=True, position=0),),
+        routes=(SourceRoute(source="s2", section="news", relation="home"),),
+        graph=SectionGraph(
+            groups=(SectionGroup(id="pair", kind="article", members=("a-story", "b-story")),)
+        ),
+    )
+    receipt = _receipt(saved, proposed)
+    change_codes = {change.code for change in receipt.changes}
+    assert "section_updated" in change_codes
+    assert "route_removed" in change_codes
+    assert "graph_updated" in change_codes
+    unfiled_codes = {row.code for row in receipt.unfiled_sources}
+    assert "section_hidden" in unfiled_codes

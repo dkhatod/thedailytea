@@ -1,4 +1,4 @@
-"""`GET`/`PUT /v1/profiles/{id}/layout` are gone (ADR-0088 amendment 09; S2).
+"""`GET`/`PUT /v1/papers/{id}/layout` are gone (ADR-0088 amendment 09; S2).
 
 The per-source look editor was the only caller. The routes, their schemas and the
 layout store/resolution services were deleted; the stored column stays inert until
@@ -17,12 +17,12 @@ pytestmark = pytest.mark.slow
 
 async def _paper(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
-    return (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get("/v1/papers/default")).json()["id"]
 
 
 async def test_the_layout_route_is_gone(api: httpx.AsyncClient, users: list[str]) -> None:
     paper = await _paper(api, users)
-    got = await api.get(f"/v1/profiles/{paper}/layout")
-    put = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": {}})
+    got = await api.get(f"/v1/papers/{paper}/layout")
+    put = await api.put(f"/v1/papers/{paper}/layout", json={"layout": {}})
     assert got.status_code == 404, got.text
     assert put.status_code == 404, put.text

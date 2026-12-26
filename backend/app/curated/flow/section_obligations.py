@@ -80,8 +80,8 @@ def check_obligations(
         if missing:
             problems.append(
                 reason(
-                    "layout",
                     "block_incomplete",
+                    "layout",
                     source=block.source_id,
                     form=block.kind,
                     missing=missing[0],
@@ -91,8 +91,8 @@ def check_obligations(
         if ids and ids != {block.source_id}:
             problems.append(
                 reason(
-                    "layout",
                     "atomic_source_mixed",
+                    "layout",
                     source=block.source_id,
                     other=sorted(ids - {block.source_id})[0],
                 )
@@ -103,8 +103,8 @@ def check_obligations(
             if primitive.item_id != block.source_id:
                 problems.append(
                     reason(
-                        "layout",
                         "atomic_source_split",
+                        "layout",
                         source=block.source_id,
                         position=start + index,
                     )
@@ -130,8 +130,8 @@ def check_obligations(
                 if absent:
                     problems.append(
                         reason(
-                            "layout",
                             "obligation_violated",
+                            "layout",
                             rule="atomic",
                             a=block.source_id,
                             b=absent[0],
@@ -150,8 +150,8 @@ def check_obligations(
         if not left or not right:
             problems.append(
                 reason(
-                    "layout",
                     "obligation_unresolved",
+                    "layout",
                     rule=code,
                     a=obligation.a,
                     b=obligation.b,
@@ -200,8 +200,8 @@ def check_obligations(
             if violated:
                 problems.append(
                     reason(
-                        "layout",
                         "obligation_violated",
+                        "layout",
                         rule=code,
                         a=obligation.a,
                         b=obligation.b,

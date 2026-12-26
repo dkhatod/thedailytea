@@ -19,6 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.models import Base
+from app.models.paper_sections import paper_sections as paper_sections
 
 papers = Table(
     "papers",

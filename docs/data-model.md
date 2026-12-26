@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # Data model
@@ -87,11 +87,19 @@ no network.
   `RESTRICT` while items or links exist, and deleting a paper cascades its
   links and sections.
 - `paper_sections`: the per-paper section configuration under the same paper
-  lock and composite FK: `room` less/usual/more, `hidden`, `position`,
-  `name`, one-level `parent_key`, `custom` (style choice vs paper-owned
-  section), `intent` JSONB, `capabilities` JSONB (allowed capability tags or
-  NULL), `required_capabilities` JSONB, `priority` (NULL = style default) and
-  `cap`. `custom` rows must state a name; a row never parents itself.
+  lock and composite FK. `room` is less/usual/more, with `hidden`, `position`,
+  `name`, `parent_section_key`, optional `cloth`, `custom` (style choice vs
+  paper-owned section), `intent` JSONB, `capabilities` JSONB (allowed capability
+  tags or NULL), `required_capabilities` JSONB, `priority` (NULL = style default)
+  and `cap`. A reader-owned `reader_*` section adds a `name` and a required
+  `parent_section_key` whose row must be stated in the same update; a `custom` row
+  must state a name, and no row parents itself. The composite self-FK
+  `(paper_id, parent_section_key) → paper_sections(paper_id, section_key)` uses
+  `ON DELETE SET NULL (parent_section_key) DEFERRABLE INITIALLY DEFERRED`, so
+  deleting a parent detaches the child while `paper_id` and `user_id` survive. Absent
+  followed-topic `topic-*` choices are preserved for a later refollow but
+  `GET /v1/papers/{id}/desks` reports style desks and genuine `reader_*` sections,
+  while paper-owned custom sections stay in the sections wire.
 - `paper_source_routes`: per-paper source Also/Never relations
   (`relation IN ('also','never')`) to a `section_key`, composite FKs to
   `papers` and `paper_sources` with `ON DELETE CASCADE`. Home stays
@@ -215,7 +223,7 @@ no network.
   `EditionDetailResponse.local_date`, and paper read shapes carry the schedule
   snapshot `timezone`, observation `as_of` and paper-local `today`
   (`PaperOut`), with `PaperStatusOut.as_of` under the same captured instant.
-  `GET /v1/profiles/{id}/home` returns paper, latest edition, bounded stored-date
+  `GET /v1/papers/{id}/home` returns paper, latest edition, bounded stored-date
   counts and status at one `as_of` (`HomeObservationResponse`). Scheduled and
   catch-up editions use the intended slot's paper-local day; manual editions use
   the paper-local compose day, while `composed_at` and `trigger` stay the real
@@ -275,9 +283,10 @@ no network.
   rows must change a non-NULL pointer to NULL with every other column identical.
 - **Composite SET NULL edges:** `item_versions.source_run_id`,
   `edition_cuts.item_version_id` / `source_id`, `item_highlights.origin_edition_id`,
-  and `qualifications.edition_id` all use column-list `SET NULL (column)` so
-  `user_id` survives. `instance_secrets.updated_by` is the single-column actor
-  exception. Optional composite pointers use `MATCH SIMPLE`.
+  `qualifications.edition_id` and `paper_sections.parent_section_key` all use
+  column-list `SET NULL (column)` so ownership (`user_id` / `paper_id`) survives.
+  `instance_secrets.updated_by` is the single-column actor exception. Optional
+  composite pointers use `MATCH SIMPLE`.
 - **Triggers:** one `set_updated_at()` function drives `users`, `papers`,
   `paper_sections`, `paper_source_routes`, `paper_section_graphs`, `sources`,
   `source_state`, `connections`, `recipes`,

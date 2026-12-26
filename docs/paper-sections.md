@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/contracts/paper_sections.py backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/section_routing.py backend/app/curated/facts/material_offers.py backend/app/plugins/materials.py backend/app/repositories/paper_sections.py backend/app/services/paper_sections.py backend/app/api/v1/paper_sections.py
-verified: 2026-12-25
+verified: 2026-12-26
 ---
 
 # Paper sections and routing
@@ -36,12 +36,12 @@ Material no section claims lands in the explicit **Unfiled** bucket with `routin
 
 ## API
 
-- `GET /v1/profiles/{id}/sections` — style desks and paper-owned sections with effective fields, routes (with `source_id`) and graph.
-- `PUT /v1/profiles/{id}/sections` — replaces the whole configuration in one transaction and returns the saved configuration plus a receipt (`changes`, `dropped_routes`, `unfiled_sources`).
-- `POST /v1/profiles/{id}/routing/preview` — dry-run of an optional proposed `config` over the paper's real material; returns the forecast and receipt and writes nothing. With no body it previews the saved configuration.
+- `GET /v1/papers/{paper_id}/sections` — style desks and paper-owned sections with effective fields, routes (with `source_id`) and graph.
+- `PUT /v1/papers/{paper_id}/sections` — replaces the whole configuration in one transaction and returns the saved configuration plus a receipt (`changes`, `dropped_routes`, `unfiled_sources`).
+- `POST /v1/papers/{paper_id}/routing/preview` — dry-run of an optional proposed `config` over the paper's real material; returns the forecast and receipt and writes nothing. With no body it previews the saved configuration.
 
 Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, home cleared), drops its routes, and never deletes sources or items; material that no remaining section claims appears in `receipt.unfiled` and `forecast.unfiled` on the preview. Discard is simply not saving; Undo is saving the previous `GET` configuration again. Published editions are immutable and untouched by any section or route change.
 
 ## Existing desks endpoint
 
-`GET`/`PUT /v1/profiles/{id}/desks` keeps its style-desk placement contract for the current settings surface. Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows.
+`GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for the current settings surface. Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows.

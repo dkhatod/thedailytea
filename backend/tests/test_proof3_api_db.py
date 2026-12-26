@@ -39,7 +39,7 @@ async def _client(database: Database, clock: FixedClock) -> AsyncIterator[httpx.
 
 async def _paper(client: httpx.AsyncClient, users: list[str]) -> dict:
     await sign_up(client, users)
-    response = await client.get("/v1/profiles/default")
+    response = await client.get("/v1/papers/default")
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -160,20 +160,20 @@ async def test_paper_and_status_expose_captured_clock_zone_today_and_unavailable
         assert _iso(paper["as_of"]) == now
         assert paper["today"] == "2026-10-13"
         await _set_schedule(database, paper["id"], NY_7AM, now + timedelta(hours=1))
-        owned = await client.get(f"/v1/profiles/{paper['id']}")
+        owned = await client.get(f"/v1/papers/{paper['id']}")
         assert owned.status_code == 200, owned.text
         assert owned.json()["timezone"] == "America/New_York"
         assert _iso(owned.json()["as_of"]) == now
         assert owned.json()["today"] == "2026-10-12"
-        status = await client.get(f"/v1/profiles/{paper['id']}/status")
+        status = await client.get(f"/v1/papers/{paper['id']}/status")
         assert status.status_code == 200, status.text
         assert _iso(status.json()["as_of"]) == now
         assert status.json()["status"] is None
         broken = {**NY_7AM, "timezone": "Mars/Olympus"}
         await _set_schedule(database, paper["id"], broken, now + timedelta(hours=1))
-        bad_paper = (await client.get(f"/v1/profiles/{paper['id']}")).json()
+        bad_paper = (await client.get(f"/v1/papers/{paper['id']}")).json()
         assert bad_paper["timezone"] is None and bad_paper["today"] is None
-        bad_status = (await client.get(f"/v1/profiles/{paper['id']}/status")).json()
+        bad_status = (await client.get(f"/v1/papers/{paper['id']}/status")).json()
         assert _iso(bad_status["as_of"]) == now
         assert bad_status["status"] == {
             "kind": "paper_status",
@@ -191,15 +191,15 @@ async def test_edition_list_lookup_and_detail_expose_stored_local_date_and_keep_
         edition = await _insert_edition(
             database, paper["id"], number=1, local_date=date(2026, 10, 12), composed_at=now
         )
-        listed = await client.get(f"/v1/profiles/{paper['id']}/editions")
+        listed = await client.get(f"/v1/papers/{paper['id']}/editions")
         assert listed.status_code == 200, listed.text
         assert listed.json()["items"][0]["local_date"] == "2026-10-12"
         tag = listed.headers["etag"]
         cached = await client.get(
-            f"/v1/profiles/{paper['id']}/editions", headers={"If-None-Match": tag}
+            f"/v1/papers/{paper['id']}/editions", headers={"If-None-Match": tag}
         )
         assert cached.status_code == 304 and cached.content == b""
-        lookup = await client.get(f"/v1/profiles/{paper['id']}/editions/by-number/1")
+        lookup = await client.get(f"/v1/papers/{paper['id']}/editions/by-number/1")
         assert lookup.status_code == 200, lookup.text
         assert lookup.json()["edition"]["local_date"] == "2026-10-12"
         detail = await client.get(f"/v1/editions/{edition}")
@@ -240,7 +240,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
             statements.append(statement)
 
         event.listen(engine, "before_cursor_execute", count)
-        ten_response = await client.get(f"/v1/profiles/{paper['id']}/home")
+        ten_response = await client.get(f"/v1/papers/{paper['id']}/home")
         ten_count = len(statements)
         statements.clear()
         for n in range(11, 401):
@@ -251,7 +251,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
                 local_date=date(2026, 10, 11),
                 composed_at=now - timedelta(days=2) - timedelta(minutes=n),
             )
-        many_response = await client.get(f"/v1/profiles/{paper['id']}/home")
+        many_response = await client.get(f"/v1/papers/{paper['id']}/home")
         many_count = len(statements)
         event.remove(engine, "before_cursor_execute", count)
         assert ten_response.status_code == 200, ten_response.text
@@ -279,7 +279,7 @@ async def test_home_observation_is_one_instant_and_bounded_at_10_and_400_edition
             )
             fresh, quiet = independent.one()
         assert many["counts"] == {"fresh": fresh, "quiet": quiet}
-        foreign = await client.get(f"/v1/profiles/{uuid.uuid4()}/home")
+        foreign = await client.get(f"/v1/papers/{uuid.uuid4()}/home")
         assert foreign.status_code == 404
 
 
@@ -313,11 +313,11 @@ async def test_midnight_changes_counts_by_stored_local_date_not_utc(
             with_item=True,
         )
         token = client.cookies.get(COOKIE)
-        first = (await client.get(f"/v1/profiles/{paper['id']}/home")).json()
+        first = (await client.get(f"/v1/papers/{paper['id']}/home")).json()
     assert token is not None
     async with _client(database, FixedClock(after)) as client:
         client.cookies.set(COOKIE, token)
-        second = (await client.get(f"/v1/profiles/{paper['id']}/home")).json()
+        second = (await client.get(f"/v1/papers/{paper['id']}/home")).json()
     assert first["paper"]["today"] == "2026-10-12"
     assert first["counts"] == {"fresh": 1, "quiet": 0}
     assert second["paper"]["today"] == "2026-10-13"
@@ -330,7 +330,7 @@ async def test_another_users_paper_status_is_404(database: Database, users: list
         paper = await _paper(client, users)
         client.cookies.clear()
         await sign_up(client, users)
-        response = await client.get(f"/v1/profiles/{paper['id']}/status")
+        response = await client.get(f"/v1/papers/{paper['id']}/status")
         assert response.status_code == 404, response.text
 
 
@@ -342,12 +342,12 @@ async def test_production_ignores_header_query_cookie_and_body_clock_input(
         before = datetime.now(UTC)
         injected = "2030-06-01T12:00:00Z"
         response = await client.get(
-            "/v1/profiles/default?clock=2030-06-01T12:00:00Z&now=2030-06-01T12:00:00Z",
+            "/v1/papers/default?clock=2030-06-01T12:00:00Z&now=2030-06-01T12:00:00Z",
             headers={"X-Clock": injected, "X-Now": injected, "Clock": injected},
             cookies={"clock-1893456000": "1", "tdt_clock": injected},
         )
         body = await client.post(
-            "/v1/profiles",
+            "/v1/papers",
             json={"name": "Clockless", "clock": injected, "as_of": injected, "now": injected},
         )
         after = datetime.now(UTC)

@@ -18,14 +18,16 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationError, model_validator
 
 from .common import CuratedModel
 from .form_route import FormIds
 from .grid_spec import Grid
+from .token_overrides import apply_overrides
 from .tokens_error import TokenError
 from .tokens_space import RuleTones, Space
 
@@ -286,7 +288,13 @@ class TokenSheet(CuratedModel):
     form: FormIds = Field(default_factory=lambda: FormIds(root={}))
 
     @classmethod
-    def load(cls, path: Path | str | None = None) -> TokenSheet:
+    def load(
+        cls,
+        path: Path | str | None = None,
+        *,
+        overrides: Mapping[str, Any] | None = None,
+        where: str = "tokens.json",
+    ) -> TokenSheet:
         """Read and validate the sheet. A malformed sheet raises, naming the file."""
         source = Path(path) if path is not None else DEFAULT_SHEET
         try:
@@ -295,7 +303,20 @@ class TokenSheet(CuratedModel):
             raise TokenError(f"no token sheet at {source}") from error
         except json.JSONDecodeError as error:
             raise TokenError(f"{source} is not JSON: {error}") from error
-        return cls.model_validate(data)
+        if overrides is not None:
+            apply_overrides(data, overrides, where)
+        try:
+            return cls.model_validate(data)
+        except ValidationError as error:
+            if overrides is None:
+                raise
+            first = error.errors()[0]
+            at = ".".join(str(one) for one in first.get("loc", ())) or "tokens"
+            raise TokenError(
+                f"{where}: token override refused at {at}: {first.get('msg')}",
+                code="token_override_invalid",
+                fix=f"State a valid value for {at} on the token sheet.",
+            ) from error
 
     # ---- references -------------------------------------------------------------------
     def value(self, path: str) -> Any:
@@ -448,7 +469,13 @@ def _whole(value: float) -> int:
     return round(value)
 
 
-def sheet_for(document: dict[str, Any], path: Path | str | None = None) -> dict[str, Any]:
+def sheet_for(
+    document: dict[str, Any],
+    path: Path | str | None = None,
+    *,
+    overrides: Mapping[str, Any] | None = None,
+    where: str = "tokens.json",
+) -> dict[str, Any]:
     """Resolve a merged style document's references and apply the sheet."""
-    sheet = TokenSheet.load(path)
+    sheet = TokenSheet.load(path, overrides=overrides, where=where)
     return sheet.apply(sheet.resolve(document, where="style"))

@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,8 @@ from app.curated.contracts.paper_sections import (
     PaperSectionSpec,
     Placement,
     ReceiptChange,
+    Room,
+    RouteRelation,
     RoutingForecast,
     RoutingPreview,
     RoutingReceipt,
@@ -127,7 +130,7 @@ def _apply_row(style: Style, desk: DeskRecord, row: PaperSectionRow | None) -> P
         parent=row.parent if row.parent is not None else base.parent,
         position=row.position if row.position is not None else base.position,
         hidden=row.hidden,
-        room=row.room,  # type: ignore[arg-type]
+        room=cast(Room, row.room),
         intent=_row_intent(row, base.intent),
         mode=base.mode,
         constraints=_row_constraints(row, base.constraints),
@@ -145,7 +148,7 @@ def _custom_spec(row: PaperSectionRow) -> PaperSectionSpec:
         parent=row.parent,
         position=row.position if row.position is not None else 0,
         hidden=row.hidden,
-        room=row.room,  # type: ignore[arg-type]
+        room=cast(Room, row.room),
         intent=_row_intent(row, SectionIntent()),
         mode="derived",
         constraints=_row_constraints(row, base),
@@ -198,7 +201,7 @@ async def _load_state(session: AsyncSession, *, user_id: uuid.UUID, paper_id: uu
                 SourceRoute(
                     source=route.alias,
                     section=route.section,
-                    relation=route.relation,  # type: ignore[arg-type]
+                    relation=cast(RouteRelation, route.relation),
                 )
             )
     graph = SectionGraph.model_validate(graph_raw) if graph_raw is not None else _empty_graph()

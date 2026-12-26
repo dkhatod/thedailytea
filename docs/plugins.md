@@ -1,3 +1,8 @@
+---
+governs: backend/app/api/v1/sources.py backend/app/api/v1/source_shapes.py backend/app/api/v1/source_tags.py backend/app/services/sources.py backend/app/services/plugins.py backend/app/plugins/sdk.py
+verified: 2026-12-26
+---
+
 # Plugins and ingestion
 
 A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
@@ -25,7 +30,20 @@ schema = "config.schema.json" # fields may be "secret": true or "readOnly": true
 
 [auth]                        # optional connected account
 provider = "spotify"          # only provider so far
+
+[credit]                      # optional attribution metadata; absent keeps credit metadata off
+text = "Data from Example"    # required with the table; single line, rendered as text
+url = "https://example.org/data"  # optional absolute http(s) link
 ```
+
+`[credit]` is source-plugin metadata, **opt-in and default-off**: a manifest without the table
+states no credit and changes no source's output. When declared, the host validates text and URL
+at load time (`bad_credit` on failure), freezes `credit` into a new edition's
+`frozen_sources` snapshot (text, plus URL when stated), and renders it default-ON once per
+surface in the reader, colophon and footers — a safe external link with
+`rel="noopener noreferrer"`, or text alone when no URL is stated. Existing frozen editions keep
+their stored snapshot bytes and ETags unchanged. Operator placement/opt-out configuration,
+terms warning and rendering details are owned by [the reader](reader.md#credits-and-attribution).
 
 A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
 `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
@@ -46,7 +64,7 @@ Restart the worker so it records the manifest in `plugins`, then `POST /v1/sourc
 
 `async fetch(ctx, config) -> FetchResult`: a list of items or a typed failure. `ctx` provides:
 
-- `ctx.http`: the shared fetch client — the only route to the network.
+- `ctx.http`: the shared fetch client — the only route to the network. `make ext` checks reject statically identifiable direct HTTP calls or client construction (including ordinary import aliases) as `direct_http`; exception-only references such as `httpx.HTTPError` are not network I/O and stay clean (coverage and limits in [extension seams](extension-seams.md#source-plugin-front-door)).
 - `ctx.render(url)`: worker-only stealth render for pages `ctx.http` cannot reach; one call is one browser launch; budget is the plugin's `timeout_s`.
 - `ctx.scrape(recipe)`: host-owned selector resolver; recipes and plugins never import Scrapling.
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
@@ -68,16 +86,17 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 - `payload.coverage.position` is the item's 1-based place in the feed before Google News sorts by date and applies its limit; it sits beside `outlets` in the existing `Coverage` shape and the date sort does not renumber it.
 - A paywalled type states `payload.paywall: {state: free|paid|unverified, body: full|preview|unknown, audience}`. Only `body: "full"` prints; absent means no paywall.
 - A `longform` type tag marks items above roughly 1500 words or 20 minutes.
+- `payload.rows` is a source's ordered material: each record states a `title` and, when stated, a duration in milliseconds (`ms`). Facts keep the title and whole seconds in source order (`ItemFacts.rows`, `OrderedRow.duration_s`); a row without a readable title is absent and a row without a positive duration states none.
 
 ### Content hash
 
-`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
+`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `rows`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
 
-`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 6). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
+`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 7). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
 
 ## Sources and configuration
 
-Source creation is one discriminated `POST /v1/sources` body (`type: feed|substack|plugin|recipe`) with shared `profile_id`/`verify`/`tags` fields; the old per-type add routes and the `PUT /v1/sources/tags` bulk route are retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: a failed first fetch removes the source unless the failure is `unreachable`, `timeout` or `rate_limited`, which keeps it marked failing for later retry. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
+Source creation has four per-type routes: `POST /v1/sources/substack` (`handle_or_url`), `POST /v1/sources/feed` (`url`), `POST /v1/sources/plugin` (`plugin_id`, `config` and `name`; optional `alias`), and `POST /v1/sources/recipe` (`recipe_id`). Each accepts optional `paper_id`, `verify` (default true) and `tags` fields, and Substacks and recipes also accept optional `name`; there is no collection-wide add route and no discriminated `type` body. `PUT /v1/sources/{source_id}/tags` replaces one source's channels; the old bulk tags route is retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: an empty first fetch is accepted for a configured plugin source or a recipe; a failed first fetch removes the source, except that `POST /v1/sources/plugin` keeps it for later retry when the failure is `unreachable`, `timeout` or `rate_limited`. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
 
 ## Fetch layer and failures
 

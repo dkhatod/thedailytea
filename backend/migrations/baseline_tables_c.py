@@ -17,7 +17,8 @@ def upgrade() -> None:
         sa.Column("hidden", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("position", sa.SmallInteger()),
         sa.Column("name", sa.Text()),
-        sa.Column("parent_key", sa.Text()),
+        sa.Column("parent_section_key", sa.Text()),
+        sa.Column("cloth", sa.Text()),
         sa.Column("custom", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("intent", pgsql.JSONB()),
         sa.Column("capabilities", pgsql.JSONB()),
@@ -36,7 +37,7 @@ def upgrade() -> None:
         sa.CheckConstraint("cap IS NULL OR cap >= 1", name="paper_sections_cap_ok"),
         sa.CheckConstraint("priority BETWEEN 0 AND 99", name="paper_sections_priority_ok"),
         sa.CheckConstraint(
-            "parent_key IS NULL OR parent_key <> section_key",
+            "parent_section_key IS NULL OR parent_section_key <> section_key",
             name="paper_sections_parent_not_self",
         ),
         sa.CheckConstraint(
@@ -47,6 +48,14 @@ def upgrade() -> None:
             ["papers.id", "papers.user_id"],
             name="paper_sections_paper_id_user_fkey",
             ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["paper_id", "parent_section_key"],
+            ["paper_sections.paper_id", "paper_sections.section_key"],
+            name="paper_sections_parent_fkey",
+            ondelete="SET NULL (parent_section_key)",
+            deferrable=True,
+            initially="DEFERRED",
         ),
     )
     op.create_table(

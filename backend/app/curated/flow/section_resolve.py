@@ -9,6 +9,7 @@ structured reason, and required capabilities must still be declared by assigned 
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.curated.contracts.common import Reason
@@ -45,25 +46,25 @@ def _picture_problem(offer: SectionOffer, *, caption: bool = False) -> list[Reas
     picture = offer.picture
     problems: list[Reason] = []
     if picture is None:
-        return [reason("source", "image_missing", source=offer.id)]
+        return [reason("image_missing", "source", source=offer.id)]
     if of(picture).affordance.refusal is not None:
         problems.append(
             reason(
-                "source",
                 "image_unavailable",
+                "source",
                 source=offer.id,
                 cause=str(of(picture).affordance.refusal),
             )
         )
     elif not (picture.url or "").strip():
-        problems.append(reason("source", "image_missing", source=offer.id))
+        problems.append(reason("image_missing", "source", source=offer.id))
     credit = facts.credit or picture.credit or ""
     if not credit.strip():
-        problems.append(reason("source", "credit_missing", source=offer.id))
+        problems.append(reason("credit_missing", "source", source=offer.id))
     if caption:
         words = facts.caption or picture.caption or ""
         if not words.strip():
-            problems.append(reason("source", "caption_missing", source=offer.id))
+            problems.append(reason("caption_missing", "source", source=offer.id))
     return problems
 
 
@@ -72,14 +73,14 @@ def _form_problems(offer: SectionOffer, form: str) -> list[Reason]:
     problems: list[Reason] = []
     if form == "ordered_rows":
         if not (facts.title or "").strip():
-            problems.append(reason("source", "facts_missing", source=offer.id, field="facts.title"))
-        if not facts.rows:
-            problems.append(reason("source", "facts_missing", source=offer.id, field="facts.rows"))
+            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.title"))
+        if not facts.rows or not any(row.strip() for row in facts.rows):
+            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.rows"))
         elif not facts.rows_complete:
             problems.append(
                 reason(
-                    "source",
                     "rows_not_complete",
+                    "source",
                     source=offer.id,
                     rows=len(facts.rows),
                 )
@@ -88,33 +89,33 @@ def _form_problems(offer: SectionOffer, form: str) -> list[Reason]:
             problems.extend(_picture_problem(offer))
     elif form == "prose":
         if not (facts.title or "").strip():
-            problems.append(reason("source", "facts_missing", source=offer.id, field="facts.title"))
+            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.title"))
         if not (facts.byline or "").strip():
             problems.append(
-                reason("source", "facts_missing", source=offer.id, field="facts.byline")
+                reason("facts_missing", "source", source=offer.id, field="facts.byline")
             )
         if not any(part.strip() for part in facts.body):
-            problems.append(reason("source", "facts_missing", source=offer.id, field="facts.body"))
+            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.body"))
     elif form == "picture":
         problems.extend(_picture_problem(offer, caption=True))
     elif form == "start_times":
         if not facts.zone:
-            problems.append(reason("source", "facts_missing", source=offer.id, field="facts.zone"))
+            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.zone"))
         else:
             try:
                 ZoneInfo(facts.zone)
             except ZoneInfoNotFoundError:
-                problems.append(reason("source", "zone_invalid", source=offer.id, zone=facts.zone))
+                problems.append(reason("zone_invalid", "source", source=offer.id, zone=facts.zone))
         if not facts.events:
             problems.append(
-                reason("source", "facts_missing", source=offer.id, field="facts.events")
+                reason("facts_missing", "source", source=offer.id, field="facts.events")
             )
         for event in facts.events:
             if not event.id or not event.label or _aware(event.at) is None:
                 problems.append(
                     reason(
-                        "source",
                         "event_invalid",
+                        "source",
                         source=offer.id,
                         event=event.id or "unidentified",
                         need="id, label, aware at",
@@ -156,20 +157,18 @@ def _score(contract: SectionContract, capability: str | None) -> int:
 
 
 def _refused(reasons: list[Reason], **fields: object) -> Resolution:
-    return Resolution(status="refused", reasons=tuple(reasons), **fields)  # type: ignore[arg-type]
+    return Resolution(status="refused", reasons=tuple(reasons), **cast(Any, fields))
 
 
 def resolve_section(contract: SectionContract, input_: SectionInput) -> Resolution:
     """Resolve the request into ordered atomic blocks, or refuse with structured reasons."""
     reasons: list[Reason] = []
-    if input_.mode not in ("derived", "arranged"):
-        return _refused([reason("section", "mode_unknown", mode=str(input_.mode))])
     constraints = input_.constraints
     allowed = constraints.allowed_capabilities
     reasons.append(
         reason(
-            "section",
             "mode_selected",
+            "section",
             mode=input_.mode,
             section_id=input_.id,
             name=input_.name,
@@ -178,14 +177,14 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
     )
     for requirement in constraints.require:
         if requirement.code not in SUPPORTED_REQUIRE:
-            return _refused([reason("constraint", "unknown_code", code=requirement.code)])
+            return _refused([reason("unknown_code", "constraint", code=requirement.code)])
     for obligation in (*contract.obligations, *constraints.obligations):
         if obligation.code in ("together", "subordinate") and obligation.max_gap_px is None:
             return _refused(
                 [
                     reason(
-                        "constraint",
                         "obligation_invalid",
+                        "constraint",
                         code=obligation.code,
                         a=obligation.a,
                         b=obligation.b,
@@ -198,8 +197,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
             return _refused(
                 [
                     reason(
-                        "constraint",
                         "obligation_invalid",
+                        "constraint",
                         code=obligation.code,
                         a=obligation.a or "-",
                         b=obligation.b or "-",
@@ -214,14 +213,14 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
     excluded_ids: list[str] = []
     for offer_id, offer in offers.items():
         if offer_id in forbidden:
-            problem = [reason("section", "source_forbidden", source=offer_id)]
+            problem = [reason("source_forbidden", "section", source=offer_id)]
         else:
             capability, form, failure, detail = _select_block(contract, offer, allowed)
             if failure == "not_allowed":
                 problem = [
                     reason(
-                        "section",
                         "capability_not_allowed",
+                        "section",
                         source=offer_id,
                         capability=detail,
                     )
@@ -229,8 +228,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
             elif failure == "unsupported" or capability is None or form is None:
                 problem = [
                     reason(
-                        "section",
                         "capability_unsupported",
+                        "section",
                         source=offer_id,
                         kind=offer.kind,
                         capability=detail,
@@ -259,18 +258,18 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
         for offer_id in assignments:
             if offer_id in seen_assignments:
                 return _refused(
-                    [*reasons, reason("constraint", "assignment_duplicate", source=offer_id)]
+                    [*reasons, reason("assignment_duplicate", "constraint", source=offer_id)]
                 )
             seen_assignments.add(offer_id)
             if offer_id not in offers:
                 return _refused(
-                    [*reasons, reason("constraint", "assignment_unknown", source=offer_id)]
+                    [*reasons, reason("assignment_unknown", "constraint", source=offer_id)]
                 )
         assigned_ids = [offer_id for offer_id in assignments if offer_id in eligible]
         reasons.append(
             reason(
-                "section",
                 "assignments_explicit",
+                "section",
                 mode="arranged",
                 assigned=len(assigned_ids),
                 excluded=len(excluded_ids),
@@ -291,8 +290,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
         ]
         reasons.append(
             reason(
-                "section",
                 "assignments_derived",
+                "section",
                 mode="derived",
                 assigned=len(assigned_ids),
                 excluded=len(excluded_ids),
@@ -303,8 +302,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
             [
                 *reasons,
                 reason(
-                    "section",
                     "empty_section",
+                    "section",
                     fix="supply at least one eligible material offer",
                 ),
             ],
@@ -314,14 +313,14 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
     for capability in constraints.required_capabilities:
         if not any(capability in offer.capabilities for offer in assigned):
             return _refused(
-                [*reasons, reason("section", "capability_missing", capability=capability)],
+                [*reasons, reason("capability_missing", "section", capability=capability)],
                 excluded=tuple(excluded_ids),
             )
     for offer in assigned:
         reasons.append(
             reason(
-                "section",
                 "capability_selected",
+                "section",
                 source=offer.id,
                 capability=capabilities[offer.id],
                 form=forms[offer.id],
@@ -333,7 +332,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
         if requested:
             if requested not in offers:
                 return _refused(
-                    [*reasons, reason("constraint", "featured_unknown", source=requested)],
+                    [*reasons, reason("featured_unknown", "constraint", source=requested)],
                     excluded=tuple(excluded_ids),
                 )
             if requested not in assigned_ids:
@@ -341,8 +340,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
                     [
                         *reasons,
                         reason(
-                            "constraint",
                             "featured_not_assigned",
+                            "constraint",
                             source=requested,
                             fix="add source to assignments and allowed capabilities",
                         ),
@@ -351,7 +350,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
                 )
             featured = eligible[requested]
             reasons.append(
-                reason("constraint", "featured_source_satisfied", source=requested, mode="arranged")
+                reason("featured_source_satisfied", "constraint", source=requested, mode="arranged")
             )
         else:
             featured = min(
@@ -360,8 +359,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
             )
             reasons.append(
                 reason(
-                    "section",
                     "feature_default_assigned",
+                    "section",
                     featured_source=featured.id,
                     capability=capabilities[featured.id],
                     kind=featured.kind,
@@ -375,8 +374,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
         )
         reasons.append(
             reason(
-                "section",
                 "feature_derived",
+                "section",
                 featured_source=featured.id,
                 capability=capabilities[featured.id],
                 kind=featured.kind,
@@ -398,15 +397,15 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
     if hero is not None:
         reasons.append(
             reason(
-                "layout",
                 "hero_image_selected",
+                "layout",
                 source=hero.id,
                 rule=hero_rule,
                 asset=hero.picture.url if hero.picture and hero.picture.url else "unidentified",
             )
         )
     else:
-        reasons.append(reason("layout", "no_image_available", note="text-first fallback"))
+        reasons.append(reason("no_image_available", "layout", note="text-first fallback"))
     palette_source: SectionOffer | None
     palette_rule: str
     requested_palette = constraints.palette_from
@@ -426,8 +425,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
             palette_rule = "explicit_source"
             reasons.append(
                 reason(
-                    "palette",
                     "source_unavailable",
+                    "palette",
                     requested=requested_palette,
                     fix="assign an image source or use featured_image",
                 )
@@ -441,7 +440,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
             return _refused(
                 [
                     *reasons,
-                    reason("constraint", "optional_unknown", source=offer_id),
+                    reason("optional_unknown", "constraint", source=offer_id),
                 ],
                 excluded=tuple(excluded_ids),
             )
@@ -458,7 +457,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
         return _refused(
             [
                 *reasons,
-                reason("constraint", "optional_protected", source=protected_hit),
+                reason("optional_protected", "constraint", source=protected_hit),
             ],
             excluded=tuple(excluded_ids),
         )
@@ -469,7 +468,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
                 return _refused(
                     [
                         *reasons,
-                        reason("constraint", "reading_order_duplicate", source=offer_id),
+                        reason("reading_order_duplicate", "constraint", source=offer_id),
                     ],
                     excluded=tuple(excluded_ids),
                 )
@@ -478,7 +477,7 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
                 return _refused(
                     [
                         *reasons,
-                        reason("constraint", "reading_order_unknown", source=offer_id),
+                        reason("reading_order_unknown", "constraint", source=offer_id),
                     ],
                     excluded=tuple(excluded_ids),
                 )
@@ -488,8 +487,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
                 [
                     *reasons,
                     reason(
-                        "constraint",
                         "reading_order_incomplete",
+                        "constraint",
                         source=missing[0],
                         missing=len(missing),
                     ),
@@ -540,8 +539,8 @@ def resolve_section(contract: SectionContract, input_: SectionInput) -> Resoluti
                 [
                     *reasons,
                     reason(
-                        "constraint",
                         "require_unsatisfied",
+                        "constraint",
                         code=code,
                         source=source or "-",
                         featured=featured.id,

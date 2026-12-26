@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.db import Database
 from app.services.job_failures import error_json
 from tests.compose_fixtures import seed_profile
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow

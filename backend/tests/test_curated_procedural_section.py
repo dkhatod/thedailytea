@@ -21,7 +21,7 @@ from app.curated.contracts.procedural_section import (
     SectionObligation,
     SectionRequirement,
 )
-from app.curated.flow.procedural_section import (
+from app.curated.flow.section_engine import (
     check_obligations,
     compose_section,
     compose_sections,
@@ -85,7 +85,7 @@ def test_installed_section_packs_load_through_the_house_pack_contract() -> None:
         assert style.name == manifest.id
         assert style.pack is not None and style.pack.id == manifest.id
         assert len(style.pack.digest) == 64
-        assert contract.schema_version == "14"
+        assert contract.schema_version == "15"
         assert preview.frames == ("a4", "phone")
         assert preview.input.sources
         assert style.types

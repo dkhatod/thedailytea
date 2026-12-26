@@ -63,8 +63,8 @@ class PaperSectionRepository(BaseRepository):
     async def rows(self, paper_id: uuid.UUID) -> list[PaperSectionRow]:
         rows = await self._session.execute(
             text(
-                "SELECT section_key, name, parent_key, custom, room, hidden, position, intent,"
-                " capabilities, required_capabilities, priority, cap"
+                "SELECT section_key, name, parent_section_key, custom, room, hidden,"
+                " position, intent, capabilities, required_capabilities, priority, cap"
                 " FROM paper_sections WHERE paper_id = :p AND user_id = :u"
                 " ORDER BY position NULLS LAST, section_key"
             ),
@@ -74,7 +74,7 @@ class PaperSectionRepository(BaseRepository):
             PaperSectionRow(
                 key=row["section_key"],
                 name=row["name"],
-                parent=row["parent_key"],
+                parent=row["parent_section_key"],
                 custom=bool(row["custom"]),
                 room=row["room"],
                 hidden=bool(row["hidden"]),
@@ -104,8 +104,9 @@ class PaperSectionRepository(BaseRepository):
             await self._session.execute(
                 text(
                     "INSERT INTO paper_sections"
-                    " (paper_id, user_id, section_key, room, hidden, position, name, parent_key,"
-                    " custom, intent, capabilities, required_capabilities, priority, cap)"
+                    " (paper_id, user_id, section_key, room, hidden, position, name,"
+                    " parent_section_key, custom, intent, capabilities,"
+                    " required_capabilities, priority, cap)"
                     " VALUES (:p, :u, :k, :r, :h, :pos, :n, :par, :c, CAST(:i AS jsonb),"
                     " CAST(:caps AS jsonb), CAST(:req AS jsonb), :pri, :cap)"
                 ),

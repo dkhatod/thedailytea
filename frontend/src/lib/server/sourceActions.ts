@@ -24,7 +24,7 @@ type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 /** Keep onboarding's default while addressing a paper explicitly on its own route. */
 function paperContext(event: RequestEvent) {
 	const id = event.params?.slug;
-	return id ? { profile_id: id } : {};
+	return id ? { paper_id: id } : {};
 }
 
 function sourcesPath(event: RequestEvent) {
@@ -38,7 +38,7 @@ async function fileInSection(event: RequestEvent, form: FormData, source: AddSou
 	// News is the topic group: a Google News source needs its own child desk,
 	// rather than a parent assignment that overrides the editor's topic claim.
 	if (!section || !event.params?.slug || (section === 'news' && pluginId === 'google_news')) return null;
-	const path = `/v1/profiles/${encodeURIComponent(event.params.slug)}/sources/${encodeURIComponent(source.source_id)}`;
+	const path = `/v1/papers/${encodeURIComponent(event.params.slug)}/sources/${encodeURIComponent(source.source_id)}`;
 	const result = await apiFetch(event, path, { method: 'PUT', body: { desk: section } });
 	return result.ok ? null : 'The source was added, but could not be filed in that section. Choose its section in Library.';
 }
@@ -230,7 +230,7 @@ export const sourceActions = {
 		const name = String(form.get('name') ?? '');
 		const paperId = event.params?.slug;
 		const path = paperId
-			? `/v1/profiles/${encodeURIComponent(paperId)}/sources/${encodeURIComponent(id)}`
+			? `/v1/papers/${encodeURIComponent(paperId)}/sources/${encodeURIComponent(id)}`
 			: `/v1/sources/${encodeURIComponent(id)}`;
 		const result = await apiFetch<null>(event, path, { method: 'DELETE' });
 		if (!result.ok) {

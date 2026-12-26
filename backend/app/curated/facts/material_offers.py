@@ -34,8 +34,8 @@ def _body_paragraphs(facts: ItemFacts) -> tuple[str, ...]:
 
 
 def _rows(facts: ItemFacts) -> tuple[tuple[str, ...], bool]:
-    if facts.tracks:
-        return tuple(facts.tracks), True
+    if facts.rows:
+        return tuple(row.title for row in facts.rows), True
     return (), False
 
 

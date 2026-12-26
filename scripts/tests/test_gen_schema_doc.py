@@ -1,25 +1,33 @@
 """`docs/schema.md` section 3 is generated: every table must belong to a group.
 
-`scripts/gen_schema_doc.py` prints a “Review these tables” placeholder for any table not
-named in `GROUPS`; a new migration adds a table and the catalog silently grows an ungrouped
-row. This test reads the committed `docs/schema.md` DDL against the generator's own groups,
-and requires the generator's `edition_plan_wire` row to stay in the Editions group (ADR-0197).
+`tools/schema_doc.py` owns the fetch/render/gate and its `GROUPS`; `scripts/gen_schema_doc.py`
+is a thin CLI delegate over it. The owner prints a “Review these tables” placeholder for any table
+not named in `GROUPS`; a new migration adds a table and the catalog silently grows an ungrouped
+row. This test reads the committed `docs/schema.md` DDL against the owner's groups, requires the
+`edition_plan_wire` row to stay in the Editions group (ADR-0197), and proves the CLI is fail-closed.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "docs" / "schema.md"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools import schema_doc  # noqa: E402
 
 
-def load_generator() -> ModuleType:
-    """`scripts/gen_schema_doc.py` is a script, not a package module: load it by path."""
+def load_delegate() -> ModuleType:
+    """`scripts/gen_schema_doc.py` is a thin CLI delegate: load it by path, never as a gate."""
     spec = importlib.util.spec_from_file_location(
         "gen_schema_doc_under_test", ROOT / "scripts" / "gen_schema_doc.py"
     )
@@ -30,21 +38,21 @@ def load_generator() -> ModuleType:
 
 
 def test_every_generated_table_is_in_a_documented_group() -> None:
-    module: Any = load_generator()
-    grouped = {name for _title, _blurb, tables in module.GROUPS for name in tables}
+    grouped = {name for _title, _blurb, tables in schema_doc.GROUPS for name in tables}
     created = set(re.findall(r"^CREATE TABLE ([a-z_][a-z0-9_]*)", SCHEMA.read_text(), re.M))
     assert created, "docs/schema.md has no generated DDL"
     # `read_clearings` predates this pin: it sits in the generator's review placeholder at
     # the base. Naming it here keeps a *new* ungrouped table a red without hiding the debt.
     ungrouped = created - grouped - {"alembic_version"}
     assert ungrouped <= {"read_clearings"}, (
-        f"tables in docs/schema.md but not in gen_schema_doc.GROUPS: {sorted(ungrouped)}"
+        f"tables in docs/schema.md but not in schema_doc.GROUPS: {sorted(ungrouped)}"
     )
 
 
 def test_the_editions_group_names_the_reader_wire_table() -> None:
-    module: Any = load_generator()
-    editions = next(tables for title, _blurb, tables in module.GROUPS if title == "3.4 Editions")
+    editions = next(
+        tables for title, _blurb, tables in schema_doc.GROUPS if title == "3.4 Editions"
+    )
     assert "edition_plan_wire" in editions
     assert "edition_page_plans" in editions
 
@@ -127,10 +135,43 @@ CREATE INDEX widgets_name_idx ON widgets USING btree (name);
 
 def test_the_rendered_output_of_a_table_is_the_committed_golden() -> None:
     """`render()` prints the golden DDL: a wrong column type or default is a red."""
-    module: Any = load_generator()
-    rendered = module.render(FIXTURE)
+    rendered = schema_doc.render(FIXTURE)
     block = rendered.split("### 3.7 Ungrouped tables", 1)
     assert len(block) == 2, "the ungrouped fixture table must render under the review heading"
     start = block[1].index("``` sql")
     end = block[1].index("```", start + 5) + 3
     assert block[1][start:end] == GOLDEN_WIDGETS
+
+
+def test_the_script_delegate_maps_cli_flags_and_exit_code(monkeypatch) -> None:
+    """`scripts/gen_schema_doc.py` is a thin delegate: flags map to the gate, its code exits."""
+    delegate = load_delegate()
+    calls: list[tuple[Path, dict[str, Any]]] = []
+
+    def fake_run(root: Path, **kwargs: Any) -> tuple[int, str]:
+        calls.append((root, kwargs))
+        return 2, "[schema-doc] NOT MEASURED: planted"
+
+    monkeypatch.setattr(delegate.schema_doc, "run", fake_run)
+    assert delegate.main(["--check", "--fresh-db"]) == 2
+    assert calls == [(ROOT, {"check": True, "fresh": True})]
+    assert delegate.schema_doc is schema_doc
+
+
+def test_cli_check_fails_closed_when_database_is_unreachable() -> None:
+    bad = "postgresql+psycopg://u:p@127.0.0.1:1/none"
+    env = {
+        **os.environ,
+        "DATABASE_URL": bad,
+        "DATABASE_DIRECT_URL": bad,
+        "SECRETS_KEY": "schema-doc-test-only-key-32-bytes",
+    }
+    ran = proc.run(
+        (sys.executable, "tools/schema_doc.py", "--check"),
+        cwd=ROOT,
+        env=env,
+        timeout=60,
+    )
+    text = str(ran.stdout) + str(ran.stderr)
+    assert ran.code == 2
+    assert "NOT MEASURED" in text and "skipped" not in text

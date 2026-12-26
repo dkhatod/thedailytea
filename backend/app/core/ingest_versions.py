@@ -61,6 +61,7 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         # and its price, so a payload that gains them is a new version.
         "topics",
         "coverage",
+        "rows",
         # Opening on the source rather than in the paper is reader-visible.
         "open_at",
         # The paywall claim decides whether the item may print at all

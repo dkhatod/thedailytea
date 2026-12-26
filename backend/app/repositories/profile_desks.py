@@ -3,32 +3,21 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
 
 from sqlalchemy import text
 
 from app.repositories.base import BaseRepository
 from app.repositories.errors import NotFoundError
-
-
-@dataclass(frozen=True)
-class DeskChoice:
-    desk_id: str
-    room: str
-    hidden: bool
-    position: int | None
-
-
-# `list` is also a method name below, so method annotations read the builtin
-# `list` through this module-scope alias, not the shadowing method.
-DeskChoices = list[DeskChoice]
+from app.repositories.paper_section_choices import DeskChoice as DeskChoice
+from app.repositories.paper_section_choices import DeskChoices as DeskChoices
 
 
 class ProfileDeskRepository(BaseRepository):
     async def list(self, profile_id: uuid.UUID) -> DeskChoices:
         rows = await self._session.execute(
             text(
-                "SELECT section_key AS desk_id, room, hidden, position FROM paper_sections"
+                "SELECT section_key AS desk_id, room, hidden, position, name,"
+                " parent_section_key AS parent_desk_id, cloth FROM paper_sections"
                 " WHERE paper_id = :p AND user_id = :u AND custom = false"
                 " ORDER BY position NULLS LAST, section_key"
             ),
@@ -40,6 +29,9 @@ class ProfileDeskRepository(BaseRepository):
                 room=row["room"],
                 hidden=row["hidden"],
                 position=row["position"],
+                name=row["name"],
+                parent_desk_id=row["parent_desk_id"],
+                cloth=row["cloth"],
             )
             for row in rows.mappings()
         ]
@@ -64,11 +56,13 @@ class ProfileDeskRepository(BaseRepository):
             await self._session.execute(
                 text(
                     "INSERT INTO paper_sections"
-                    " (paper_id, user_id, section_key, room, hidden, position)"
-                    " VALUES (:p, :u, :d, :r, :h, :pos)"
+                    " (paper_id, user_id, section_key, room, hidden, position, name,"
+                    " parent_section_key, cloth)"
+                    " VALUES (:p, :u, :d, :r, :h, :pos, :name, :parent, :cloth)"
                     " ON CONFLICT (paper_id, section_key) DO UPDATE"
                     " SET room = EXCLUDED.room, hidden = EXCLUDED.hidden,"
-                    " position = EXCLUDED.position"
+                    " position = EXCLUDED.position, name = EXCLUDED.name,"
+                    " parent_section_key = EXCLUDED.parent_section_key, cloth = EXCLUDED.cloth"
                     " WHERE paper_sections.custom = false"
                 ),
                 {
@@ -78,5 +72,8 @@ class ProfileDeskRepository(BaseRepository):
                     "r": choice.room,
                     "h": choice.hidden,
                     "pos": choice.position,
+                    "name": choice.name,
+                    "parent": choice.parent_desk_id,
+                    "cloth": choice.cloth,
                 },
             )

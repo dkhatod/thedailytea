@@ -16,7 +16,6 @@ from app.curated.contracts.procedural_section import (
     SectionContract,
     SectionInput,
     SectionOffer,
-    reason,
 )
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
@@ -220,14 +219,11 @@ def _ordered_rows(
             findings=findings,
         )
         if placed is None:
-            reasons.append(
-                reason("layout", "tracklist_unmeasurable", source=offer.id, tracks=len(rows))
-            )
-        else:
-            prims, box, height = placed
-            primitives.extend(prims)
-            boxes["tracklist"] = box
-            y = box[1] + height
+            raise ValueError("validated ordered rows must measure")
+        prims, box, height = placed
+        primitives.extend(prims)
+        boxes["tracklist"] = box
+        y = box[1] + height
     credit_sep = style.labels.get("section.credit_sep", " · ")
     credits = [c for c in (offer.picture.credit if offer.picture else None, facts.credit) if c]
     credits.extend(facts.credits)

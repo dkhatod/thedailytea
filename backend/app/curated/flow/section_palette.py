@@ -111,8 +111,8 @@ def derive_palette(
             palette=house,
             reasons=(
                 reason(
-                    "palette",
                     "fallback",
+                    "palette",
                     cause="no_image_source",
                     revision=PALETTE_REVISION,
                     rule=rule or "none",
@@ -149,8 +149,8 @@ def derive_palette(
         return _fallback(house, source.id, digest, rule, "soft_contrast_unmet")
     reasons = [
         reason(
-            "palette",
             "source_selected",
+            "palette",
             source=source.id,
             rule=rule or "hero_image",
             content_hash=digest,
@@ -158,8 +158,8 @@ def derive_palette(
             swatches=len(clusters),
         ),
         reason(
-            "palette",
             "derived",
+            "palette",
             source=source.id,
             paper=paper,
             ink=ink,
@@ -172,8 +172,8 @@ def derive_palette(
         adjustments += 1
         reasons.append(
             reason(
-                "palette",
                 "contrast_adjusted",
+                "palette",
                 role="ink",
                 target=targets.ink,
                 initial=initial_ink,
@@ -185,8 +185,8 @@ def derive_palette(
         adjustments += 1
         reasons.append(
             reason(
-                "palette",
                 "accent_adjusted",
+                "palette",
                 role="accent",
                 target=targets.accent,
                 initial=initial_accent,
@@ -198,8 +198,8 @@ def derive_palette(
         adjustments += 1
         reasons.append(
             reason(
-                "palette",
                 "soft_adjusted",
+                "palette",
                 role="soft",
                 target=targets.soft,
                 initial=initial_soft,
@@ -214,8 +214,8 @@ def derive_palette(
     ):
         reasons.append(
             reason(
-                "palette",
                 "role_contrast",
+                "palette",
                 role=role,
                 target=target,
                 achieved=achieved,
@@ -243,8 +243,8 @@ def _fallback(
         palette=house,
         reasons=(
             reason(
-                "palette",
                 "fallback",
+                "palette",
                 source=source_id,
                 cause=cause,
                 revision=PALETTE_REVISION,

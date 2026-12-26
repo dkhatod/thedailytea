@@ -37,9 +37,9 @@ KINDS = {
 }
 
 
-def reason(family: str, event: str, /, **params: str | int | float | bool) -> Reason:
+def reason(code: str, family: str = "layout", /, **params: str | int | float | bool) -> Reason:
     """One structured reason from scalar params, never prose."""
-    return Reason(kind=cast(Any, KINDS.get(family, family)), code=event, params=params)
+    return Reason(kind=cast(Any, KINDS.get(family, family)), code=code, params=params)
 
 
 class SectionEvent(CuratedModel):

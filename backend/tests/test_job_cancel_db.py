@@ -20,7 +20,6 @@ from app.services.job_failures import error_json
 from app.services.jobs import enqueue_compose, finish_job
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
     counts,
@@ -62,7 +61,7 @@ async def _enqueue_pending(
     session: AsyncSession, client: httpx.AsyncClient, user: uuid.UUID, profile: uuid.UUID
 ) -> int:
     await auth_cookie(client, session, user)
-    response = await client.post(f"/v1/profiles/{profile}/editions")
+    response = await client.post(f"/v1/papers/{profile}/editions")
     assert response.status_code == 202, response.text
     return int(response.json()["job_id"])
 

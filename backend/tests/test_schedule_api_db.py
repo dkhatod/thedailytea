@@ -1,4 +1,4 @@
-"""`GET`/`PUT /v1/profiles/{id}/schedule` (TASK-U0003; docs/auth-and-api.md).
+"""`GET`/`PUT /v1/papers/{id}/schedule` (TASK-U0003; docs/auth-and-api.md).
 
 A paper's schedule is weekdays plus one local time. The timezone is the
 account's, never the request's. Every response carries `next_compose_at`, so
@@ -25,14 +25,14 @@ pytestmark = pytest.mark.slow
 
 async def _paper(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
-    return (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get("/v1/papers/default")).json()["id"]
 
 
 async def test_a_new_paper_has_the_default_schedule_and_a_next_run(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     paper = await _paper(api, users)
-    r = await api.get(f"/v1/profiles/{paper}/schedule")
+    r = await api.get(f"/v1/papers/{paper}/schedule")
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["days"] == [1, 2, 3, 4, 5]
@@ -58,7 +58,7 @@ async def test_put_stores_days_and_time_and_recomputes_next_run(
         )
         await s.commit()
 
-    r = await api.put(f"/v1/profiles/{paper}/schedule", json={"days": [6, 7], "time": "09:30"})
+    r = await api.put(f"/v1/papers/{paper}/schedule", json={"days": [6, 7], "time": "09:30"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body == {**body, "days": [6, 7], "time": "09:30", "timezone": "America/New_York"}
@@ -67,13 +67,13 @@ async def test_put_stores_days_and_time_and_recomputes_next_run(
     assert nxt.isoweekday() in {6, 7}
     assert nxt - datetime.now(UTC) <= timedelta(days=7)
 
-    again = (await api.get(f"/v1/profiles/{paper}/schedule")).json()
+    again = (await api.get(f"/v1/papers/{paper}/schedule")).json()
     assert again == body
 
 
 async def test_put_sorts_and_dedupes_days(api: httpx.AsyncClient, users: list[str]) -> None:
     paper = await _paper(api, users)
-    r = await api.put(f"/v1/profiles/{paper}/schedule", json={"days": [5, 1, 5], "time": "06:00"})
+    r = await api.put(f"/v1/papers/{paper}/schedule", json={"days": [5, 1, 5], "time": "06:00"})
     assert r.status_code == 200, r.text
     assert r.json()["days"] == [1, 5]
 
@@ -97,21 +97,21 @@ async def test_put_rejects_a_bad_schedule(
     api: httpx.AsyncClient, users: list[str], body: dict
 ) -> None:
     paper = await _paper(api, users)
-    before = (await api.get(f"/v1/profiles/{paper}/schedule")).json()
-    r = await api.put(f"/v1/profiles/{paper}/schedule", json=body)
+    before = (await api.get(f"/v1/papers/{paper}/schedule")).json()
+    r = await api.put(f"/v1/papers/{paper}/schedule", json=body)
     assert r.status_code == 422, r.text
-    assert (await api.get(f"/v1/profiles/{paper}/schedule")).json() == before
+    assert (await api.get(f"/v1/papers/{paper}/schedule")).json() == before
 
 
 async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[str]) -> None:
     theirs = await _paper(api, users)
     await _paper(api, users)  # now signed in as someone else
-    assert (await api.get(f"/v1/profiles/{theirs}/schedule")).status_code == 404
-    r = await api.put(f"/v1/profiles/{theirs}/schedule", json={"days": [1], "time": "07:00"})
+    assert (await api.get(f"/v1/papers/{theirs}/schedule")).status_code == 404
+    r = await api.put(f"/v1/papers/{theirs}/schedule", json={"days": [1], "time": "07:00"})
     assert r.status_code == 404
 
 
 async def test_signed_out_is_401(api: httpx.AsyncClient, users: list[str]) -> None:
     paper = await _paper(api, users)
     api.cookies.clear()
-    assert (await api.get(f"/v1/profiles/{paper}/schedule")).status_code == 401
+    assert (await api.get(f"/v1/papers/{paper}/schedule")).status_code == 401

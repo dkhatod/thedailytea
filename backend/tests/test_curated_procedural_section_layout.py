@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app.curated.contracts.common import contrast_ratio
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.flow.procedural_section import compose_section, compose_sections
+from app.curated.flow.section_engine import compose_section, compose_sections
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 from app.services.reader_plan import reader_plan, slice_plan
 

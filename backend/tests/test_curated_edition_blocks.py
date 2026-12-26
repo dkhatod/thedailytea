@@ -156,7 +156,7 @@ def _notice(kind: str, scale: float = 0.0) -> tuple[list[Part], int]:
         BlockContext(
             values={**item_words(style(), item), **previously_words(style(), item, ())},
             item=item,
-            rows=tuple(item.tracks or ()),
+            rows=item.rows,
             scale=scale,
         ),
         frame().content_px,

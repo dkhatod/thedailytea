@@ -24,9 +24,14 @@ _ = signum  # unused variable (backend/app/worker_cli.py:58)
 _every_quote_stands_once = None
 _ = _every_quote_stands_once  # unused method (backend/app/curated/contracts/quote_display.py:41)
 
+_origin_states_its_provenance = None
+_ = _origin_states_its_provenance  # why: pydantic model validator callback · vulture
+
 # `law_share` / `unstated_air` — the air law's owner exposes them to the air tests
 # (`backend/tests/page_air.py` re-exports both); vulture scans `backend/app` only, so a
 # test-facing API has no caller in its scan set. Import-boundary false positive.
+style_issues = None
+_ = style_issues  # why: pack front door imports this entry · vulture
 law_share = None
 _ = law_share  # unused function (backend/app/curated/flow/page_air.py:64)
 unstated_air = None
@@ -51,6 +56,12 @@ _local_filesystem_path = None
 _ = _local_filesystem_path  # why: pydantic field validator decorator · vulture
 _tool_name_not_blank = None
 _ = _tool_name_not_blank  # why: pydantic field validator decorator · vulture
+_credit_opt_out_is_acknowledged = None
+_ = _credit_opt_out_is_acknowledged  # why: pydantic model validator callback · vulture
+FOOTER = None
+_ = FOOTER  # why: pydantic config enum member serialised from env · vulture
+credit_placement = None
+_ = credit_placement  # why: pydantic env config field read by tests and frontend env · vulture
 db_backup_dir = None
 _ = db_backup_dir  # why: settings field read by scripts/db_backup.py · vulture
 db_backup_enabled = None
@@ -236,6 +247,11 @@ _ = held_back  # unused variable (backend/app/schemas/editions.py:152)
 paid = None
 _ = paid  # unused variable (backend/app/schemas/editions.py:120)
 
+# why: `migration_head` is a pydantic response field serialised dynamically, not read · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
+migration_head = None
+_ = migration_head  # why: pydantic response field serialised dynamically, not read · vulture
+
 # why: `needed_mb` is an Admission dataclass field read by tests and the worker log · vulture
 # why: the scan-set has no caller outside it, so this flag is a false positive · vulture
 needed_mb = None
@@ -418,6 +434,11 @@ _ = _omit_absent_reason  # why: pydantic model serializer · vulture
 retryable = None
 _ = retryable  # why: JobError typed/model field serialized by API · vulture
 
+_title_is_words = None
+_ = _title_is_words  # why: pydantic model validator · vulture
+tail_w_px = None
+_ = tail_w_px  # why: plan field reserves the stated duration column · vulture
+
 # why: FastAPI cut-out route handler is registered by decorator · vulture
 get_cutout = None
 _ = get_cutout  # why: FastAPI route handler · vulture
@@ -429,6 +450,11 @@ enlarged_sharpness = None
 _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+flavor = None
+_ = flavor  # why: fontTools TTFont attribute set for woff2 save · vulture
+recalcTimestamp = None
+_ = recalcTimestamp  # why: fontTools TTFont dynamic attribute read on save · vulture
 
 get_paper_sections = None
 _ = get_paper_sections  # why: FastAPI route handler · paper sections

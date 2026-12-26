@@ -35,7 +35,8 @@ paper_sections = Table(
     Column("hidden", Boolean, nullable=False, server_default=text("false")),
     Column("position", SmallInteger),
     Column("name", Text),
-    Column("parent_key", Text),
+    Column("parent_section_key", Text),
+    Column("cloth", Text),
     Column("custom", Boolean, nullable=False, server_default=text("false")),
     Column("intent", JSONB),
     Column("capabilities", JSONB),
@@ -50,12 +51,21 @@ paper_sections = Table(
         name="paper_sections_paper_id_user_fkey",
         ondelete="CASCADE",
     ),
+    ForeignKeyConstraint(
+        ["paper_id", "parent_section_key"],
+        ["paper_sections.paper_id", "paper_sections.section_key"],
+        name="paper_sections_parent_fkey",
+        ondelete="SET NULL (parent_section_key)",
+        deferrable=True,
+        initially="DEFERRED",
+    ),
     CheckConstraint("room IN ('less', 'usual', 'more')", name="paper_sections_room_known"),
     CheckConstraint("position IS NULL OR position >= 0", name="paper_sections_position_ok"),
     CheckConstraint("cap IS NULL OR cap >= 1", name="paper_sections_cap_ok"),
     CheckConstraint("priority BETWEEN 0 AND 99", name="paper_sections_priority_ok"),
     CheckConstraint(
-        "parent_key IS NULL OR parent_key <> section_key", name="paper_sections_parent_not_self"
+        "parent_section_key IS NULL OR parent_section_key <> section_key",
+        name="paper_sections_parent_not_self",
     ),
     CheckConstraint("custom = false OR name IS NOT NULL", name="paper_sections_custom_named"),
 )
