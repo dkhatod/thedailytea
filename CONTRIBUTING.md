@@ -42,4 +42,4 @@ Generated files are owned by one manifest, `scripts/derive_manifest.py` (classes
 
 ## Security and license
 
-Report vulnerabilities privately as [SECURITY.md](SECURITY.md) describes, never in a public issue. The project is licensed under [AGPL-3.0-only](LICENSE); contributions must be compatible with that license and preserve third-party license notices.
+Report vulnerabilities privately as [SECURITY.md](SECURITY.md) describes, never in a public issue. The project is licensed under [AGPL-3.0-or-later](LICENSE); contributions must be compatible with that license and preserve third-party license notices.

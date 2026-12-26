@@ -53,7 +53,7 @@ def request_digest(
 def compose_digest(resource_id: uuid.UUID) -> str:
     return request_digest(
         method="POST",
-        path=f"/v1/profiles/{resource_id}/editions",
+        path=f"/v1/papers/{resource_id}/editions",
         resource_id=resource_id,
         verb="compose",
         body={},

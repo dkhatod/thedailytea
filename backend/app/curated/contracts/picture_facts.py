@@ -452,6 +452,12 @@ class PictureFacts(CuratedModel):
         """An offer and the reason there is none cannot both be true."""
         if self.cutout is not None and self.cutout_absent is not None:
             raise ValueError("a picture states a cut-out or why it has none, never both")
+        if (
+            self.cutout is not None
+            and self.cutout.origin == "supplied"
+            and self.cutout.source_digest != self.content_hash
+        ):
+            raise ValueError("a supplied cut-out binds the picture's content_hash")
         return self
 
 

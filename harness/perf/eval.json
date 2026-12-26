@@ -1,15 +1,15 @@
 {
   "bench": {
-    "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
+    "commit": "26e9f46610e5544f6d0279a3b10a295465b5a88b",
     "compose_ms": [
-      41577.0,
-      54109.0,
-      38339.0,
-      17809.0,
-      10025.0
+      16344.0,
+      16643.0,
+      15698.0,
+      6219.0,
+      6435.0
     ],
-    "compose_p50_ms": 38339.0,
-    "label": "baseline",
+    "compose_p50_ms": 15698.0,
+    "label": "perf-pool-rebaseline",
     "n": 5,
     "path": "harness/perf/bench.json",
     "schema": "tdt.bench.v2"
@@ -17,86 +17,105 @@
   "bytes": {
     "open_edition_plan_gzip_bytes": 13301.0
   },
-  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/evidence/studies/data/open-edition-eval-1/samples.json --record\"",
-  "commit": "7a8a60f63b490c67f5d7f9f1fac90993065dbd65",
+  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir harness-local/evidence/resume-perf-pr-b-option-a-1/perf_capture --journey-json harness-local/records/studies/data/open-edition-eval-1/samples.json --rss-json harness-local/evidence/resume-perf-pr-b-option-a-1/rss_per_frame.json --record\"",
+  "commit": "84e81204d1362cfda66c2c850785bdb5a98d8b6e",
   "cores": 18,
   "families": {
     "compose.arrangements": {
       "measured": true,
-      "median_ms": 5171.0,
+      "median_ms": 1701.0,
       "n": 5,
-      "share_pct": 13.5
+      "share_pct": 10.8
     },
     "compose.axes_trials": {
       "measured": true,
-      "median_ms": 3018.0,
+      "median_ms": 961.0,
       "n": 5,
-      "share_pct": 7.9
+      "share_pct": 6.1
     },
     "compose.critic": {
       "measured": true,
-      "median_ms": 6748.0,
+      "median_ms": 208.0,
       "n": 5,
-      "share_pct": 17.6
+      "share_pct": 1.3
     },
     "compose.crowns": {
       "measured": true,
-      "median_ms": 2158.0,
+      "median_ms": 16.0,
       "n": 5,
-      "share_pct": 5.6
+      "share_pct": 0.1
     },
     "compose.editorial": {
       "measured": true,
-      "median_ms": 796.0,
+      "median_ms": 72.0,
       "n": 5,
-      "share_pct": 2.1
+      "share_pct": 0.5
     },
     "compose.facts": {
       "measured": true,
-      "median_ms": 2053.0,
+      "median_ms": 47.0,
       "n": 5,
-      "share_pct": 5.4
+      "share_pct": 0.3
+    },
+    "compose.finish": {
+      "measured": true,
+      "median_ms": 33.0,
+      "n": 5,
+      "share_pct": 0.2
+    },
+    "compose.scales": {
+      "measured": false,
+      "why": "no `compose.scales` span in any of 5 issues \u2014 this tree records no family stage"
     },
     "compose.settle_pinned": {
       "measured": true,
-      "median_ms": 4003.0,
+      "median_ms": 2413.0,
       "n": 5,
-      "share_pct": 10.4
+      "share_pct": 15.4
+    },
+    "compose.setup": {
+      "measured": true,
+      "median_ms": 8.0,
+      "n": 5,
+      "share_pct": 0.1
     },
     "compose.templates": {
       "measured": true,
-      "median_ms": 20318.0,
+      "median_ms": 5508.0,
       "n": 5,
-      "share_pct": 53.0
+      "share_pct": 35.1
     }
   },
   "family_share_pct": {
-    "compose.arrangements": 13.5,
-    "compose.axes_trials": 7.9,
-    "compose.critic": 17.6,
-    "compose.crowns": 5.6,
-    "compose.editorial": 2.1,
-    "compose.facts": 5.4,
-    "compose.settle_pinned": 10.4,
-    "compose.templates": 53.0
+    "compose.arrangements": 10.8,
+    "compose.axes_trials": 6.1,
+    "compose.critic": 1.3,
+    "compose.crowns": 0.1,
+    "compose.editorial": 0.5,
+    "compose.facts": 0.3,
+    "compose.settle_pinned": 15.4,
+    "compose.templates": 35.1
   },
   "journeys": {
-    "cold_first_p50_ms": 65628.0,
-    "compose_p50_ms": 38339.0,
-    "grab_p50_ms": 15466.0,
+    "cold_first_p50_ms": 36701.0,
+    "compose_p50_ms": 15698.0,
+    "grab_p50_ms": 9090.0,
     "open_edition_p50_ms": 120.0,
-    "warm_build_p50_ms": 75503.0
+    "warm_build_p50_ms": 16024.5
   },
   "machine": {
     "cores": 18,
     "machine": "arm64",
     "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
     "profile": "laptop-shared",
-    "workers": 2
+    "workers": 3
   },
   "n": 5,
   "owner": "owner",
-  "pool_sha": "3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221",
+  "p95": {
+    "compose_p95_ms": 16583.2
+  },
+  "pool_sha": "ca6f71e46f0498b375579ff8be4c68712475d24b73119149f3b423482e22e388",
   "profile": "laptop-shared",
   "rows": [
     {
@@ -106,25 +125,34 @@
       "kind": "journey",
       "label": "warm-build",
       "measured": true,
-      "median_ci95_ms": null,
+      "median_ci95_ms": [
+        6437.0,
+        16646.0
+      ],
       "metric": "",
-      "n": 1,
+      "n": 6,
       "outliers_ms": [],
-      "p50_ms": 75503.0,
-      "p95_ms": 75503.0,
+      "p50_ms": 16024.5,
+      "p95_ms": 21701.8,
+      "p95_pin": "",
       "parent": "",
       "pin": "warm_build_p50_ms",
       "samples_ms": [
-        75503.0
+        23387.0,
+        16646.0,
+        16346.0,
+        6437.0,
+        15703.0,
+        6222.0
       ],
       "share_pct": 100.0,
       "stage": "",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.0,
-      "x_baseline": 1.0
+      "x_10x": 2.12,
+      "x_baseline": 0.21
     },
     {
       "baseline_ms": 38339.0,
@@ -134,31 +162,32 @@
       "label": "compose",
       "measured": true,
       "median_ci95_ms": [
-        10025.0,
-        54109.0
+        6219.0,
+        16643.0
       ],
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 38339.0,
-      "p95_ms": 51602.6,
+      "p50_ms": 15698.0,
+      "p95_ms": 16583.2,
+      "p95_pin": "compose_p95_ms",
       "parent": "",
       "pin": "compose_p50_ms",
       "samples_ms": [
-        41577.0,
-        54109.0,
-        38339.0,
-        17809.0,
-        10025.0
+        16344.0,
+        16643.0,
+        15698.0,
+        6219.0,
+        6435.0
       ],
       "share_pct": 100.0,
       "stage": "",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.0,
-      "x_baseline": 1.0
+      "x_10x": 4.09,
+      "x_baseline": 0.41
     },
     {
       "baseline_ms": 15466.0,
@@ -171,22 +200,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 15466.0,
-      "p95_ms": 15812.5,
+      "p50_ms": 9090.0,
+      "p95_ms": 9220.5,
+      "p95_pin": "",
       "parent": "",
       "pin": "grab_p50_ms",
       "samples_ms": [
-        15851.0,
-        15081.0
+        9235.0,
+        8945.0
       ],
       "share_pct": 100.0,
       "stage": "refresh",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.0,
-      "x_baseline": 1.0
+      "x_10x": 5.88,
+      "x_baseline": 0.59
     },
     {
       "baseline_ms": 65628.0,
@@ -197,23 +227,25 @@
       "measured": true,
       "median_ci95_ms": null,
       "metric": "",
-      "n": 1,
+      "n": 2,
       "outliers_ms": [],
-      "p50_ms": 65628.0,
-      "p95_ms": 65628.0,
+      "p50_ms": 36701.0,
+      "p95_ms": 39329.9,
+      "p95_pin": "",
       "parent": "",
       "pin": "cold_first_p50_ms",
       "samples_ms": [
-        65628.0
+        33780.0,
+        39622.0
       ],
       "share_pct": 100.0,
       "stage": "",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.0,
-      "x_baseline": 1.0
+      "x_10x": 5.59,
+      "x_baseline": 0.56
     },
     {
       "baseline_ms": 120.0,
@@ -233,6 +265,7 @@
       ],
       "p50_ms": 120.0,
       "p95_ms": 152.9,
+      "p95_pin": "",
       "parent": "",
       "pin": "open_edition_p50_ms",
       "samples_ms": [
@@ -272,6 +305,7 @@
       "outliers_bytes": [],
       "p50_bytes": 13301.0,
       "p95_bytes": 13301.0,
+      "p95_pin": "",
       "parent": "",
       "pin": "open_edition_plan_gzip_bytes",
       "samples_bytes": [
@@ -313,6 +347,7 @@
       ],
       "p50_ms": 33.8,
       "p95_ms": 56.5,
+      "p95_pin": "",
       "parent": "open_edition",
       "pin": "",
       "samples_ms": [
@@ -352,6 +387,7 @@
       "outliers_ms": [],
       "p50_ms": 114.0,
       "p95_ms": 139.0,
+      "p95_pin": "",
       "parent": "open_edition",
       "pin": "",
       "samples_ms": [
@@ -391,6 +427,7 @@
       "outliers_ms": [],
       "p50_ms": 0.7,
       "p95_ms": 0.9,
+      "p95_pin": "",
       "parent": "open_edition",
       "pin": "",
       "samples_ms": [
@@ -420,50 +457,23 @@
       "id": "open_edition.detail",
       "kind": "stage",
       "label": "open-edition \u00b7 detail",
-      "measured": true,
-      "median_ci95_ms": [
-        9.2,
-        17.3
-      ],
+      "measured": false,
+      "median_ci95_ms": null,
       "metric": "",
-      "n": 20,
-      "outliers_ms": [
-        39.3,
-        49.5,
-        183.3
-      ],
-      "p50_ms": 13.1,
-      "p95_ms": 56.2,
+      "n": 0,
+      "outliers_ms": [],
+      "p50_ms": null,
+      "p95_ms": null,
+      "p95_pin": "",
       "parent": "open_edition",
       "pin": "",
-      "samples_ms": [
-        5.8,
-        7.3,
-        17.3,
-        8.4,
-        5.9,
-        17.3,
-        12.4,
-        17.1,
-        20.8,
-        13.5,
-        49.5,
-        9.6,
-        183.3,
-        14.3,
-        6.9,
-        39.3,
-        12.7,
-        32.9,
-        8.3,
-        9.2
-      ],
-      "share_pct": 10.9,
+      "samples_ms": [],
+      "share_pct": null,
       "stage": "",
-      "status": "measured",
+      "status": "NOT MEASURED",
       "target": null,
       "unit": "ms",
-      "why": "",
+      "why": "no GET /v1/editions/{edition_id} product span in the telemetry dir",
       "x_10x": null,
       "x_baseline": null
     },
@@ -473,39 +483,23 @@
       "id": "open_edition.plan_api",
       "kind": "stage",
       "label": "open-edition \u00b7 plan api",
-      "measured": true,
-      "median_ci95_ms": [
-        21.0,
-        29.4
-      ],
+      "measured": false,
+      "median_ci95_ms": null,
       "metric": "",
-      "n": 10,
-      "outliers_ms": [
-        49.6,
-        73.9
-      ],
-      "p50_ms": 22.5,
-      "p95_ms": 63.0,
+      "n": 0,
+      "outliers_ms": [],
+      "p50_ms": null,
+      "p95_ms": null,
+      "p95_pin": "",
       "parent": "open_edition",
       "pin": "",
-      "samples_ms": [
-        21.2,
-        29.4,
-        24.0,
-        73.9,
-        16.2,
-        21.6,
-        49.6,
-        23.4,
-        21.0,
-        16.3
-      ],
-      "share_pct": 18.8,
+      "samples_ms": [],
+      "share_pct": null,
       "stage": "",
-      "status": "measured",
+      "status": "NOT MEASURED",
       "target": null,
       "unit": "ms",
-      "why": "",
+      "why": "no GET /v1/editions/{edition_id}/plan product span in the telemetry dir",
       "x_10x": null,
       "x_baseline": null
     },
@@ -515,48 +509,23 @@
       "id": "open_edition.web",
       "kind": "stage",
       "label": "open-edition \u00b7 web",
-      "measured": true,
-      "median_ci95_ms": [
-        26.6,
-        33.6
-      ],
+      "measured": false,
+      "median_ci95_ms": null,
       "metric": "",
-      "n": 20,
-      "outliers_ms": [
-        253.4
-      ],
-      "p50_ms": 29.0,
-      "p95_ms": 78.9,
+      "n": 0,
+      "outliers_ms": [],
+      "p50_ms": null,
+      "p95_ms": null,
+      "p95_pin": "",
       "parent": "open_edition",
       "pin": "",
-      "samples_ms": [
-        15.4,
-        15.6,
-        33.6,
-        17.8,
-        15.0,
-        32.0,
-        28.5,
-        29.6,
-        67.4,
-        29.4,
-        68.7,
-        26.7,
-        253.4,
-        34.5,
-        16.6,
-        64.5,
-        27.5,
-        69.7,
-        20.9,
-        26.6
-      ],
-      "share_pct": 24.2,
+      "samples_ms": [],
+      "share_pct": null,
       "stage": "",
-      "status": "measured",
+      "status": "NOT MEASURED",
       "target": null,
       "unit": "ms",
-      "why": "",
+      "why": "no SvelteKit web span for /papers/[slug]/editions/[number] in the telemetry dir",
       "x_10x": null,
       "x_baseline": null
     },
@@ -571,19 +540,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 2053.0,
+      "p50_ms": 47.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.facts",
       "samples_ms": [],
-      "share_pct": 5.4,
+      "share_pct": 0.3,
       "stage": "compose.facts",
-      "status": "baseline",
+      "status": "at 10x",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 9.92,
-      "x_baseline": 0.99
+      "x_10x": 0.23,
+      "x_baseline": 0.02
     },
     {
       "baseline_ms": 805.1,
@@ -596,19 +566,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 796.0,
+      "p50_ms": 72.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.editorial",
       "samples_ms": [],
-      "share_pct": 2.1,
+      "share_pct": 0.5,
       "stage": "compose.editorial",
-      "status": "baseline",
+      "status": "at 10x",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 9.89,
-      "x_baseline": 0.99
+      "x_10x": 0.89,
+      "x_baseline": 0.09
     },
     {
       "baseline_ms": 20319.7,
@@ -621,19 +592,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 20318.0,
+      "p50_ms": 5508.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.templates",
       "samples_ms": [],
-      "share_pct": 53.0,
+      "share_pct": 35.1,
       "stage": "compose.templates",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.0,
-      "x_baseline": 1.0
+      "x_10x": 2.71,
+      "x_baseline": 0.27
     },
     {
       "baseline_ms": 5175.8,
@@ -646,19 +618,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 5171.0,
+      "p50_ms": 1701.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.arrangements",
       "samples_ms": [],
-      "share_pct": 13.5,
+      "share_pct": 10.8,
       "stage": "compose.arrangements",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 9.99,
-      "x_baseline": 1.0
+      "x_10x": 3.29,
+      "x_baseline": 0.33
     },
     {
       "baseline_ms": 2147.0,
@@ -671,19 +644,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 2158.0,
+      "p50_ms": 16.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.crowns",
       "samples_ms": [],
-      "share_pct": 5.6,
+      "share_pct": 0.1,
       "stage": "compose.crowns",
-      "status": "baseline",
+      "status": "at 10x",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.05,
-      "x_baseline": 1.01
+      "x_10x": 0.07,
+      "x_baseline": 0.01
     },
     {
       "baseline_ms": 3028.8,
@@ -696,19 +670,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 3018.0,
+      "p50_ms": 961.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.axes_trials",
       "samples_ms": [],
-      "share_pct": 7.9,
+      "share_pct": 6.1,
       "stage": "compose.axes_trials",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 9.96,
-      "x_baseline": 1.0
+      "x_10x": 3.17,
+      "x_baseline": 0.32
     },
     {
       "baseline_ms": 3987.3,
@@ -721,19 +696,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 4003.0,
+      "p50_ms": 2413.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.settle_pinned",
       "samples_ms": [],
-      "share_pct": 10.4,
+      "share_pct": 15.4,
       "stage": "compose.settle_pinned",
-      "status": "baseline",
+      "status": "faster",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.04,
-      "x_baseline": 1.0
+      "x_10x": 6.05,
+      "x_baseline": 0.61
     },
     {
       "baseline_ms": 6747.7,
@@ -746,19 +722,20 @@
       "metric": "",
       "n": 5,
       "outliers_ms": [],
-      "p50_ms": 6748.0,
+      "p50_ms": 208.0,
       "p95_ms": null,
+      "p95_pin": "",
       "parent": "compose",
       "pin": "compose.critic",
       "samples_ms": [],
-      "share_pct": 17.6,
+      "share_pct": 1.3,
       "stage": "compose.critic",
-      "status": "baseline",
+      "status": "at 10x",
       "target": null,
       "unit": "ms",
       "why": "",
-      "x_10x": 10.0,
-      "x_baseline": 1.0
+      "x_10x": 0.31,
+      "x_baseline": 0.03
     },
     {
       "baseline_ms": null,
@@ -768,41 +745,42 @@
       "label": "grab \u00b7 source",
       "measured": true,
       "median_ci95_ms": [
-        1734.0,
-        6515.0
+        3294.0,
+        7065.0
       ],
       "metric": "",
       "n": 22,
       "outliers_ms": [],
-      "p50_ms": 3233.5,
-      "p95_ms": 14976.5,
+      "p50_ms": 3601.0,
+      "p95_ms": 8909.6,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1390.0,
-        1460.0,
-        1461.0,
-        1462.0,
-        1468.0,
-        2221.0,
-        2351.0,
-        5135.0,
-        13419.0,
-        13467.0,
-        15783.0,
-        868.0,
-        1734.0,
-        2353.0,
-        2639.0,
-        3828.0,
-        4914.0,
-        4964.0,
-        6515.0,
-        12307.0,
-        12952.0,
-        15056.0
+        823.0,
+        2621.0,
+        2679.0,
+        3294.0,
+        3474.0,
+        3521.0,
+        6228.0,
+        7577.0,
+        7721.0,
+        8485.0,
+        9223.0,
+        298.0,
+        2738.0,
+        2908.0,
+        3458.0,
+        3505.0,
+        3681.0,
+        5268.0,
+        6814.0,
+        7065.0,
+        8099.0,
+        8932.0
       ],
-      "share_pct": 20.9,
+      "share_pct": 39.6,
       "stage": "source",
       "status": "measured",
       "target": null,
@@ -819,41 +797,42 @@
       "label": "grab \u00b7 fetch",
       "measured": true,
       "median_ci95_ms": [
-        1190.0,
-        4593.0
+        2213.0,
+        3054.0
       ],
       "metric": "",
       "n": 22,
       "outliers_ms": [],
-      "p50_ms": 1419.5,
-      "p95_ms": 10633.0,
+      "p50_ms": 2884.0,
+      "p95_ms": 3115.6,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1190.0,
-        1393.0,
-        1394.0,
-        1443.0,
-        1396.0,
-        1454.0,
-        1947.0,
-        4593.0,
-        10463.0,
-        10638.0,
-        10982.0,
-        818.0,
-        973.0,
-        962.0,
-        985.0,
-        969.0,
-        977.0,
-        1280.0,
-        3803.0,
-        9538.0,
-        10305.0,
-        10537.0
+        778.0,
+        1638.0,
+        1733.0,
+        2252.0,
+        2795.0,
+        2813.0,
+        3054.0,
+        3080.0,
+        3085.0,
+        3117.0,
+        3155.0,
+        238.0,
+        1696.0,
+        1716.0,
+        2213.0,
+        2865.0,
+        2904.0,
+        2903.0,
+        3001.0,
+        3003.0,
+        3068.0,
+        3089.0
       ],
-      "share_pct": 9.2,
+      "share_pct": 31.7,
       "stage": "fetch",
       "status": "measured",
       "target": null,
@@ -870,41 +849,42 @@
       "label": "grab \u00b7 store",
       "measured": true,
       "median_ci95_ms": [
-        214.0,
-        2607.0
+        691.0,
+        3961.0
       ],
       "metric": "",
       "n": 22,
       "outliers_ms": [],
-      "p50_ms": 1330.0,
-      "p95_ms": 5191.3,
+      "p50_ms": 1781.0,
+      "p95_ms": 5807.5,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        11.0,
-        4.0,
-        6.0,
-        3.0,
-        2.0,
-        214.0,
-        895.0,
-        487.0,
-        2721.0,
-        2416.0,
-        5256.0,
         16.0,
-        726.0,
-        1024.0,
-        1636.0,
-        2821.0,
-        3910.0,
-        3962.0,
-        2607.0,
-        1963.0,
-        2380.0,
-        5483.0
+        847.0,
+        387.0,
+        434.0,
+        1798.0,
+        691.0,
+        3077.0,
+        4492.0,
+        4623.0,
+        5381.0,
+        6056.0,
+        28.0,
+        483.0,
+        1139.0,
+        560.0,
+        1764.0,
+        746.0,
+        2335.0,
+        3776.0,
+        3961.0,
+        5083.0,
+        5830.0
       ],
-      "share_pct": 8.6,
+      "share_pct": 19.6,
       "stage": "store",
       "status": "measured",
       "target": null,
@@ -915,10 +895,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 10587.5,
+      "fetch_ms": 1724.5,
       "fetch_samples_ms": [
-        10638.0,
-        10537.0
+        1733.0,
+        1716.0
       ],
       "fixture": "",
       "id": "source.149646b1",
@@ -929,22 +909,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 13185.5,
-      "p95_ms": 13395.6,
+      "p50_ms": 2764.5,
+      "p95_ms": 2893.7,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        13419.0,
-        12952.0
+        2621.0,
+        2908.0
       ],
-      "share_pct": 85.3,
+      "share_pct": 30.4,
       "source_id": "149646b1-c0df-4377-b12c-7009042a86de",
       "stage": "source",
       "status": "measured",
-      "store_ms": 2550.5,
+      "store_ms": 993.0,
       "store_samples_ms": [
-        2721.0,
-        2380.0
+        847.0,
+        1139.0
       ],
       "target": null,
       "unit": "ms",
@@ -954,10 +935,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1183.0,
+      "fetch_ms": 3043.0,
       "fetch_samples_ms": [
-        1393.0,
-        973.0
+        3085.0,
+        3001.0
       ],
       "fixture": "",
       "id": "source.2d2b3640",
@@ -968,22 +949,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 3632.5,
-      "p95_ms": 4785.9,
+      "p50_ms": 8292.0,
+      "p95_ms": 8465.7,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        2351.0,
-        4914.0
+        8485.0,
+        8099.0
       ],
-      "share_pct": 23.5,
+      "share_pct": 91.2,
       "source_id": "2d2b3640-6b85-435a-8173-8a7706904e45",
       "stage": "source",
       "status": "measured",
-      "store_ms": 2402.5,
+      "store_ms": 5232.0,
       "store_samples_ms": [
-        895.0,
-        3910.0
+        5381.0,
+        5083.0
       ],
       "target": null,
       "unit": "ms",
@@ -993,10 +975,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1613.5,
+      "fetch_ms": 2232.5,
       "fetch_samples_ms": [
-        1947.0,
-        1280.0
+        2252.0,
+        2213.0
       ],
       "fixture": "",
       "id": "source.3937a1f2",
@@ -1007,22 +989,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 2287.0,
-      "p95_ms": 2346.4,
+      "p50_ms": 2708.5,
+      "p95_ms": 2735.1,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        2221.0,
-        2353.0
+        2679.0,
+        2738.0
       ],
-      "share_pct": 14.8,
+      "share_pct": 29.8,
       "source_id": "3937a1f2-8cde-4367-bd84-57dbb71ee813",
       "stage": "source",
       "status": "measured",
-      "store_ms": 619.0,
+      "store_ms": 435.0,
       "store_samples_ms": [
-        214.0,
-        1024.0
+        387.0,
+        483.0
       ],
       "target": null,
       "unit": "ms",
@@ -1032,10 +1015,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1004.0,
+      "fetch_ms": 508.0,
       "fetch_samples_ms": [
-        1190.0,
-        818.0
+        778.0,
+        238.0
       ],
       "fixture": "",
       "id": "source.6a0cc041",
@@ -1046,22 +1029,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 1129.0,
-      "p95_ms": 1363.9,
+      "p50_ms": 560.5,
+      "p95_ms": 796.8,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1390.0,
-        868.0
+        823.0,
+        298.0
       ],
-      "share_pct": 7.3,
+      "share_pct": 6.2,
       "source_id": "6a0cc041-d357-447b-8c7d-f9948372256b",
       "stage": "source",
       "status": "measured",
-      "store_ms": 13.5,
+      "store_ms": 22.0,
       "store_samples_ms": [
-        11.0,
-        16.0
+        16.0,
+        28.0
       ],
       "target": null,
       "unit": "ms",
@@ -1071,10 +1055,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1215.5,
+      "fetch_ms": 2992.0,
       "fetch_samples_ms": [
-        1454.0,
-        977.0
+        3080.0,
+        2904.0
       ],
       "fixture": "",
       "id": "source.77ee56da",
@@ -1085,22 +1069,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 1601.0,
-      "p95_ms": 1720.7,
+      "p50_ms": 6494.5,
+      "p95_ms": 7598.4,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1468.0,
-        1734.0
+        7721.0,
+        5268.0
       ],
-      "share_pct": 10.4,
+      "share_pct": 71.4,
       "source_id": "77ee56da-ee15-46cf-b621-c62bc50b276b",
       "stage": "source",
       "status": "measured",
-      "store_ms": 364.0,
+      "store_ms": 3479.0,
       "store_samples_ms": [
-        2.0,
-        726.0
+        4623.0,
+        2335.0
       ],
       "target": null,
       "unit": "ms",
@@ -1110,10 +1095,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 10000.5,
+      "fetch_ms": 1667.0,
       "fetch_samples_ms": [
-        10463.0,
-        9538.0
+        1638.0,
+        1696.0
       ],
       "fixture": "",
       "id": "source.7c992b67",
@@ -1124,22 +1109,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 15419.5,
-      "p95_ms": 15746.6,
+      "p50_ms": 3489.5,
+      "p95_ms": 3503.4,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        15783.0,
-        15056.0
+        3474.0,
+        3505.0
       ],
-      "share_pct": 99.7,
+      "share_pct": 38.4,
       "source_id": "7c992b67-815c-4bd3-96e2-b26108aa329b",
       "stage": "source",
       "status": "measured",
-      "store_ms": 5369.5,
+      "store_ms": 1781.0,
       "store_samples_ms": [
-        5256.0,
-        5483.0
+        1798.0,
+        1764.0
       ],
       "target": null,
       "unit": "ms",
@@ -1149,10 +1135,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1179.0,
+      "fetch_ms": 3092.5,
       "fetch_samples_ms": [
-        1396.0,
-        962.0
+        3117.0,
+        3068.0
       ],
       "fixture": "",
       "id": "source.afb97312",
@@ -1163,22 +1149,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 2050.5,
-      "p95_ms": 2580.1,
+      "p50_ms": 6646.5,
+      "p95_ms": 7023.1,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1462.0,
-        2639.0
+        6228.0,
+        7065.0
       ],
-      "share_pct": 13.3,
+      "share_pct": 73.1,
       "source_id": "afb97312-ddf2-4e34-909f-f8048084fa30",
       "stage": "source",
       "status": "measured",
-      "store_ms": 819.5,
+      "store_ms": 3519.0,
       "store_samples_ms": [
-        3.0,
-        1636.0
+        3077.0,
+        3961.0
       ],
       "target": null,
       "unit": "ms",
@@ -1188,10 +1175,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 4198.0,
+      "fetch_ms": 2849.0,
       "fetch_samples_ms": [
-        4593.0,
-        3803.0
+        2795.0,
+        2903.0
       ],
       "fixture": "",
       "id": "source.be02a7b6",
@@ -1202,22 +1189,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 5825.0,
-      "p95_ms": 6446.0,
+      "p50_ms": 3601.0,
+      "p95_ms": 3673.0,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        5135.0,
-        6515.0
+        3521.0,
+        3681.0
       ],
-      "share_pct": 37.7,
+      "share_pct": 39.6,
       "source_id": "be02a7b6-d9cd-4c54-b273-4303fe5d2d4e",
       "stage": "source",
       "status": "measured",
-      "store_ms": 1547.0,
+      "store_ms": 718.5,
       "store_samples_ms": [
-        487.0,
-        2607.0
+        691.0,
+        746.0
       ],
       "target": null,
       "unit": "ms",
@@ -1227,10 +1215,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1181.5,
+      "fetch_ms": 3028.5,
       "fetch_samples_ms": [
-        1394.0,
-        969.0
+        3054.0,
+        3003.0
       ],
       "fixture": "",
       "id": "source.c07c45fa",
@@ -1241,22 +1229,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 2644.5,
-      "p95_ms": 3709.7,
+      "p50_ms": 7195.5,
+      "p95_ms": 7538.9,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1461.0,
-        3828.0
+        7577.0,
+        6814.0
       ],
-      "share_pct": 17.1,
+      "share_pct": 79.2,
       "source_id": "c07c45fa-8d11-496e-9a41-24e71638974f",
       "stage": "source",
       "status": "measured",
-      "store_ms": 1413.5,
+      "store_ms": 4134.0,
       "store_samples_ms": [
-        6.0,
-        2821.0
+        4492.0,
+        3776.0
       ],
       "target": null,
       "unit": "ms",
@@ -1266,10 +1255,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 1214.0,
+      "fetch_ms": 3122.0,
       "fetch_samples_ms": [
-        1443.0,
-        985.0
+        3155.0,
+        3089.0
       ],
       "fixture": "",
       "id": "source.d7a797b8",
@@ -1280,22 +1269,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 3212.0,
-      "p95_ms": 4788.8,
+      "p50_ms": 9077.5,
+      "p95_ms": 9208.5,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        1460.0,
-        4964.0
+        9223.0,
+        8932.0
       ],
-      "share_pct": 20.8,
+      "share_pct": 99.9,
       "source_id": "d7a797b8-3cc2-4f22-becf-ab0af5019980",
       "stage": "source",
       "status": "measured",
-      "store_ms": 1983.0,
+      "store_ms": 5943.0,
       "store_samples_ms": [
-        4.0,
-        3962.0
+        6056.0,
+        5830.0
       ],
       "target": null,
       "unit": "ms",
@@ -1305,10 +1295,10 @@
     },
     {
       "baseline_ms": null,
-      "fetch_ms": 10643.5,
+      "fetch_ms": 2839.0,
       "fetch_samples_ms": [
-        10982.0,
-        10305.0
+        2813.0,
+        2865.0
       ],
       "fixture": "",
       "id": "source.fa098d02",
@@ -1319,22 +1309,23 @@
       "metric": "",
       "n": 2,
       "outliers_ms": [],
-      "p50_ms": 12887.0,
-      "p95_ms": 13409.0,
+      "p50_ms": 3376.0,
+      "p95_ms": 3449.8,
+      "p95_pin": "",
       "parent": "grab",
       "pin": "",
       "samples_ms": [
-        13467.0,
-        12307.0
+        3294.0,
+        3458.0
       ],
-      "share_pct": 83.3,
+      "share_pct": 37.1,
       "source_id": "fa098d02-a2a6-4f0c-805d-de3859926d86",
       "stage": "source",
       "status": "measured",
-      "store_ms": 2189.5,
+      "store_ms": 497.0,
       "store_samples_ms": [
-        2416.0,
-        1963.0
+        434.0,
+        560.0
       ],
       "target": null,
       "unit": "ms",
@@ -1343,6 +1334,10 @@
       "x_baseline": null
     }
   ],
+  "rss_mb": {
+    "compose_per_frame_a4_mb": 307.9,
+    "compose_per_frame_phone_mb": 314.1
+  },
   "schema": "tdt.eval.v1",
   "tolerance": 1.5,
   "tolerance_basis": "three runs at the joined stack tip, pool_sha 3227f638, profile laptop-shared, workers 2: compose p50 38 339 / 48 157 / 55 227 ms (max/min 1.44 under machine load 15-19 on 18 cores); band 1.50",
@@ -1353,5 +1348,5 @@
     "regrade": "eval.py --json (the snapshot carries every raw sample)"
   },
   "why": "the measured baseline of the reader's waits at the joined stack tip (telemetry-chain-pass2 + perf-loop-a-stages-pass3 + perf-loop-b-bench-followups); the 10x programme lowers these pins",
-  "workers": 2
+  "workers": 3
 }

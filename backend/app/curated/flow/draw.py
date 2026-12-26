@@ -220,8 +220,10 @@ def clip_of(
 
 
 def _missing_offer(picture: Picture | None) -> str:
-    """Why the requested clip has no material: no picture, or no offer on this picture."""
-    return "missing_picture" if picture is None else "missing_offer"
+    """Why the requested clip has no material: no picture, a stated absence, or no offer."""
+    if picture is None:
+        return "missing_picture"
+    return of(picture).cutout_absent or "missing_offer"
 
 
 def _unavailable(need: int, kind: str, cause: str) -> Reason:

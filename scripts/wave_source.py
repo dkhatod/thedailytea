@@ -1,4 +1,4 @@
-"""Source-only wave tree builder and source-equivalence receipt helpers."""
+"""Source-only wave tree builder and source-equivalence receipt helpers (including hub unions)."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import derived_conflict  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -75,14 +76,30 @@ def _merge_tree(root: Path, ours: str, theirs: str) -> tuple[str, list[str]]:
     return _parse_tree_list(str(done.stdout))
 
 
+def _union_step(root: Path, ours: str, theirs: str, path: str) -> tuple[bool, str | None, str]:
+    done = git(root, "merge-base", ours, theirs)
+    if done.code != 0 or not str(done.stdout).strip():
+        return False, None, "merge-base failed"
+    base = str(done.stdout).splitlines()[0].strip()
+    return derived_conflict.union_merge(
+        path,
+        show_text(root, base, path),
+        show_text(root, ours, path),
+        show_text(root, theirs, path),
+    )
+
+
 def _conflict_mechanical(root: Path, ours: str, theirs: str, path: str) -> tuple[bool, str]:
     cls = derive_manifest.ownership_class(path)
     if cls in derive_manifest.WHOLE_DERIVED_CLASSES:
         return True, f"derived:{cls}"
-    if cls == derive_manifest.LINE and derive_manifest.line_conflict_pinned_git(
+    if cls == derive_manifest.LINE and derived_conflict.line_conflict_pinned_git(
         root, ours, theirs, path
     ):
         return True, "line:pinned"
+    if cls == derive_manifest.UNION:
+        ok, _text, why = _union_step(root, ours, theirs, path)
+        return (True, "union") if ok else (False, f"union conflict: {why}")
     owner = derive_manifest.owner_for(path)
     return False, f"{cls or 'unknown'} owner={owner.owner if owner else 'unknown'}"
 
@@ -132,7 +149,9 @@ def _reset_pinned_text(path: str, merged: str, base: str) -> str | None:
     return "".join(out)
 
 
-def _reset_derived_tree(root: Path, tree: str, ours: str) -> str:
+def _reset_derived_tree(
+    root: Path, tree: str, ours: str, union_overrides: dict[str, str | None] | None = None
+) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         index = str(Path(tmp) / "index")
         env = dict(os.environ, GIT_INDEX_FILE=index)
@@ -174,6 +193,20 @@ def _reset_derived_tree(root: Path, tree: str, ours: str) -> str:
             )
             if done.code != 0:
                 raise Refusal(REFUSED, f"update-index failed for {path}")
+        for path, text in sorted((union_overrides or {}).items()):
+            if text is None:
+                cmd = ("git", "update-index", "--force-remove", "--", path)
+            else:
+                blobfile = Path(tmp) / "union"
+                blobfile.write_text(text, encoding="utf-8")
+                hashed = proc.run(("git", "hash-object", "-w", str(blobfile)), cwd=root, timeout=30)
+                if hashed.code != 0:
+                    raise Refusal(REFUSED, f"hash-object failed for {path}")
+                blob = str(hashed.stdout).strip()
+                cmd = ("git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+            done = proc.run(cmd, cwd=root, timeout=30, env=env)
+            if done.code != 0:
+                raise Refusal(REFUSED, f"update-index failed for {path}")
         written = proc.run(("git", "write-tree"), cwd=root, timeout=60, env=env)
         if written.code != 0 or not str(written.stdout).strip():
             raise Refusal(REFUSED, "write-tree failed while resetting derived paths")
@@ -195,14 +228,40 @@ def build_source_only(
     for item in prs:
         head = item["head"]
         tree, conflicts = _merge_tree(root, current, head)
+        merge_base = (
+            git_ok(root, "merge-base", current, head, what=f"PR #{item['pr']} merge-base")
+            .splitlines()[0]
+            .strip()
+        )
+        changed = git_ok(
+            root, "diff", "--name-only", f"{merge_base}..{head}", what=f"PR #{item['pr']} diff"
+        )
+        union_changed = sorted(
+            {line.strip() for line in changed.splitlines() if line.strip()}
+            & derive_manifest.UNION_PATHS
+        )
+        union_overrides: dict[str, str | None] = {}
         semantic: list[dict[str, str]] = []
+        for path in union_changed:
+            ok, text, why = derived_conflict.union_merge(
+                path,
+                show_text(root, merge_base, path),
+                show_text(root, current, path),
+                show_text(root, head, path),
+            )
+            if ok:
+                union_overrides[path] = text
+            else:
+                semantic.append({"path": path, "reason": f"hub-union conflict: {why}"})
         for path in conflicts:
+            if path in union_overrides or any(one["path"] == path for one in semantic):
+                continue
             ok, why = _conflict_mechanical(root, current, head, path)
             if not ok:
                 semantic.append({"path": path, "reason": why})
         if semantic:
             raise Refusal(REFUSED, f"PR #{item['pr']} has non-mechanical conflict: {semantic}")
-        fixed = _reset_derived_tree(root, tree, current)
+        fixed = _reset_derived_tree(root, tree, current, union_overrides)
         commit = _commit_tree(
             root,
             fixed,
@@ -290,6 +349,24 @@ def _base_merge_blob(
     return blob(root, tree, path)
 
 
+def _union_expected(
+    root: Path, base: str, prs: list[dict[str, Any]], path: str
+) -> tuple[bool, str | None, str]:
+    current = show_text(root, base, path)
+    for item in prs:
+        head = str(item["head"])
+        done = git(root, "merge-base", base, head)
+        if done.code != 0 or not str(done.stdout).strip():
+            return False, None, "merge-base failed"
+        merge_base = str(done.stdout).splitlines()[0].strip()
+        ok, current, why = derived_conflict.union_merge(
+            path, show_text(root, merge_base, path), current, show_text(root, head, path)
+        )
+        if not ok:
+            return False, None, why
+    return True, current, ""
+
+
 def source_equivalence(
     root: Path,
     base: str,
@@ -299,6 +376,7 @@ def source_equivalence(
 ) -> dict[str, Any]:
     report: dict[str, Any] = {"all_preserved": True, "prs": {}}
     merge_cache: dict[tuple[str, str], tuple[str, list[str]] | None] = {}
+    union_cache: dict[str, tuple[bool, str | None, str]] = {}
     for item in prs:
         num, head = int(item["pr"]), str(item["head"])
         merge_base = git_ok(root, "merge-base", base, head, what=f"PR #{num} merge-base").strip()
@@ -347,7 +425,18 @@ def source_equivalence(
                         entry["note"] = (
                             "generated block differs; hand text outside markers byte-identical"
                         )
-                if entry["status"] == "mismatch":
+                if kind == derive_manifest.UNION and texts:
+                    if path not in union_cache:
+                        union_cache[path] = _union_expected(root, base, prs, path)
+                    ok_union, expected_text, _why = union_cache[path]
+                    if ok_union and expected_text == tip_text:
+                        entry["status"] = "wave_union_exact"
+                        entry["note"] = (
+                            "wave-owned hub union preserves reviewed changes with wave peers"
+                        )
+                if entry["status"] == "mismatch" and kind == derive_manifest.UNION:
+                    preserved = False
+                elif entry["status"] == "mismatch":
                     declared = _declared_delta(meta, path, tip)
                     if declared is not None:
                         entry["status"] = "declared_delta"

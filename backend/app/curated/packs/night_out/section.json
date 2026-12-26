@@ -1,0 +1,105 @@
+{
+  "schema_version": "15",
+  "forms": [
+    "essay_lead",
+    "band_hero",
+    "plate_hero"
+  ],
+  "emphasis_forms": {
+    "image_first": [
+      "essay_lead",
+      "band_hero"
+    ],
+    "text_first": [
+      "essay_lead",
+      "plate_hero"
+    ]
+  },
+  "reading_order": [
+    "body",
+    "image",
+    "timeline",
+    "tracklist"
+  ],
+  "layout": {
+    "gap_px": 6,
+    "block_gap_px": 8,
+    "paragraph_gap_px": 8,
+    "caption_gap_px": 4,
+    "credit_gap_px": 2,
+    "picture_width_share": 0.58,
+    "picture_height_share": 0.34,
+    "band_width_share": 1,
+    "band_height_share": 0.1,
+    "cover_width_share": 0.3,
+    "cover_height_share": 0.22,
+    "seed_jitter_px": 6,
+    "body_columns": 2,
+    "timeline_pad_px": 10,
+    "timeline_dot_px": 4,
+    "timeline_gap_px": 10,
+    "timeline_label_gap_px": 6,
+    "track_columns": 2,
+    "track_gap_px": 12
+  },
+  "palette_targets": {
+    "ink": 7,
+    "soft": 4.5,
+    "accent": 4.5,
+    "paper_tint": 0.12
+  },
+  "type_roles": {
+    "kicker": "label",
+    "title": "feature-title",
+    "heading": "heading",
+    "deck": "deck",
+    "meta": "meta",
+    "body": "body",
+    "track": "meta",
+    "credit": "meta",
+    "colophon": "label"
+  },
+  "allow_cutout": false,
+  "obligations": [
+    {
+      "code": "atomic",
+      "a": "",
+      "b": ""
+    },
+    {
+      "code": "subordinate",
+      "a": "picture:caption",
+      "b": "picture:credit",
+      "max_gap_px": 10
+    },
+    {
+      "code": "protected",
+      "a": "prose:body",
+      "b": "picture:picture",
+      "min_gap_px": 0
+    },
+    {
+      "code": "together",
+      "a": "ordered_rows:tracklist",
+      "b": "ordered_rows:credit",
+      "max_gap_px": 24
+    }
+  ],
+  "capability_blocks": {
+    "tracklist": "ordered_rows",
+    "rows": "ordered_rows",
+    "ordered_rows": "ordered_rows",
+    "body": "prose",
+    "prose": "prose",
+    "image": "picture",
+    "picture": "picture",
+    "timeline": "start_times",
+    "start_times": "start_times"
+  },
+  "capability_scores": {
+    "tracklist": 105,
+    "body": 94,
+    "image": 83,
+    "timeline": 70
+  }
+}

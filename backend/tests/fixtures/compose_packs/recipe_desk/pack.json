@@ -1,7 +1,7 @@
 {
   "id": "recipe_desk",
   "version": "0.1.0",
-  "schema_version": "14",
+  "schema_version": "15",
   "kind": "desk",
   "owner": "Edition/Compiler",
   "description": "Recipe Desk: a desk pack generated from the checked recipe.",
@@ -14,7 +14,7 @@
     "desk:recipe_desk"
   ],
   "requires": [
-    "style:magazine@14"
+    "style:magazine@15"
   ],
   "assets": [],
   "fonts": [],

@@ -31,6 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO))
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_edges  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_graph  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -63,6 +64,9 @@ def _pins(live: int, manual: int, orphan: int, one_shot: int = 0, **tables: dict
 
 def test_this_tree_is_as_pinned() -> None:
     """The real tree: no problem line at all. The gate `verify-static` runs, re-stated as a test."""
+    if not derive_gate.integration_mode():
+        assert derive_gate.reachable_problems(REPO) == []
+        return
     verdicts, live = reachable.judged()
     assert reachable.check_lines(verdicts, reachable.pins_of(), live) == []
 
@@ -72,6 +76,9 @@ def test_every_state_is_counted_and_named() -> None:
     verdicts, live = reachable.judged()
     table = reachable.counts(verdicts)
     assert sum(table.values()) == len(reachable_graph.modules())
+    if not derive_gate.integration_mode():
+        assert derive_gate.reachable_problems(REPO) == []
+        return
     page = reachable.report_lines(verdicts, reachable.pins_of(), live)
     assert page[0].startswith(f"live {table[reachable.LIVE]}")
     named = ("manual ", "one-shot ", "orphan ")

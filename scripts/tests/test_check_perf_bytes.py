@@ -24,6 +24,11 @@ def pin_doc(**overrides: object) -> dict:
         "profile": "laptop-shared",
         "tolerance": 1.5,
         "journeys": {},
+        "p95": {"compose_p95_ms": 70000.0},
+        "rss_mb": {
+            "compose_per_frame_a4_mb": 300.0,
+            "compose_per_frame_phone_mb": 310.0,
+        },
         "bytes": {},
         "family_share_pct": {},
     }
@@ -38,6 +43,11 @@ def measured_doc(**overrides: object) -> dict:
         "workers": 2,
         "n": 5,
         "journeys": {},
+        "p95": {"compose_p95_ms": 70000.0},
+        "rss_mb": {
+            "compose_per_frame_a4_mb": 300.0,
+            "compose_per_frame_phone_mb": 310.0,
+        },
         "bytes": {},
         "family_share_pct": {},
         "families": {},

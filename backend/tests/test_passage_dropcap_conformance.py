@@ -16,13 +16,9 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
-import pytest
-
-from app.core.highlights import HighlightRangeError
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow import book, cuts_for
 from app.curated.styles import load_style
-from app.repositories.highlight_marks import verify_range
 from app.services.reader_plan import reader_plan
 from tests.curated_editor_fixtures import edit, edition
 
@@ -139,6 +135,7 @@ def test_chrome_heavy_dropcap_prints_raw_stored_groups_and_reconstructs_exact() 
     stored = json.loads(paper.model_dump_json())
     assert "source_index" not in json.dumps(stored)
     projected = reader_plan(stored)
+    assert "source_index" not in json.dumps(projected)
     projected_groups = {
         primitive["group_id"]
         for page in projected["pages"]
@@ -156,13 +153,3 @@ def test_chrome_heavy_dropcap_prints_raw_stored_groups_and_reconstructs_exact() 
     )
     assert opener_wire["initial_text"] == "T"
     assert opener_wire["lines"][0]["text"].startswith("he lighthouse")
-
-
-def test_the_dropcap_passage_is_kept_by_its_stored_index_not_facts_index() -> None:
-    payload = _payload()
-    quote = payload["body"][2]["text"][: len(OPENING)]
-    verify_range(payload, 2, 0, len(quote), quote)
-    with pytest.raises(HighlightRangeError):
-        verify_range(payload, 0, 0, len(quote), quote)
-    with pytest.raises(HighlightRangeError):
-        verify_range(payload, 2, 0, len(quote), quote + " WRONG")

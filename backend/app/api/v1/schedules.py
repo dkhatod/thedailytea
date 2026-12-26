@@ -1,10 +1,10 @@
 """Paper schedule and status routes (TASK-U0003; docs/composition-engine.md).
 
-- `GET /v1/profiles/{id}/schedule` — days, local time, timezone and the next
+- `GET /v1/papers/{id}/schedule` — days, local time, timezone and the next
   compose time.
-- `PUT /v1/profiles/{id}/schedule` — set days and local time. The timezone is
+- `PUT /v1/papers/{id}/schedule` — set days and local time. The timezone is
   the account's; a body that names one is rejected.
-- `GET /v1/profiles/{id}/status` — why the paper is late or missing: at most
+- `GET /v1/papers/{id}/status` — why the paper is late or missing: at most
   one status reason plus notes on the latest edition, under the captured as_of.
 """
 
@@ -37,38 +37,38 @@ def _out(schedule: PaperSchedule) -> ScheduleOut:
     )
 
 
-@router.get("/profiles/{profile_id}/schedule", response_model=ScheduleOut)
+@router.get("/papers/{paper_id}/schedule", response_model=ScheduleOut)
 async def get_paper_schedule(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> ScheduleOut:
-    return _out(await get_schedule(session, user_id=user.id, profile_id=profile_id))
+    return _out(await get_schedule(session, user_id=user.id, profile_id=paper_id))
 
 
-@router.put("/profiles/{profile_id}/schedule", response_model=ScheduleOut)
+@router.put("/papers/{paper_id}/schedule", response_model=ScheduleOut)
 async def put_paper_schedule(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     body: ScheduleIn,
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> ScheduleOut:
     schedule = await set_schedule(
-        session, user_id=user.id, profile_id=profile_id, days=body.days, time=body.time, now=now
+        session, user_id=user.id, profile_id=paper_id, days=body.days, time=body.time, now=now
     )
     await session.commit()
     return _out(schedule)
 
 
-@router.get("/profiles/{profile_id}/status", response_model=PaperStatusOut)
+@router.get("/papers/{paper_id}/status", response_model=PaperStatusOut)
 async def get_paper_status_route(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PaperStatusOut:
-    result = await get_paper_status(session, user_id=user.id, profile_id=profile_id, now=now)
+    result = await get_paper_status(session, user_id=user.id, profile_id=paper_id, now=now)
     return paper_status_out(result)
 
 

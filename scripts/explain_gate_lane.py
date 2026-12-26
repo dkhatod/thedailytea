@@ -319,11 +319,12 @@ LANE_GATES: tuple[Gate, ...] = (
             "fix the row the red names, or lower the pin with `make check-perf ARGS=--write`"
         ),
         proves=(
-            "the measured eval snapshot (harness/perf/eval.json) is within the pinned baseline: "
-            "no family share above its pin, no journey p50 above pin x tolerance, same pool_sha"
+            "the committed eval snapshot (harness/perf/eval.json) is within the pinned baseline: "
+            "no family share above its pin, no journey p50/p95 above pin x tolerance, per-frame "
+            "rss_mb within pin and target, same pool_sha; it does not measure"
         ),
         cost="about 0.05 s (JSON vs JSON, no database)",
-        when="inside `make verify-static`; after `make eval ARGS=--record`",
+        when="inside `make verify-static`; after `make eval ARGS=--record` (snapshot pin)",
         sha="54b552d83",
         prevents=(
             "the 10x programme had no visible baseline or regression gate: a 47 s compose was "
@@ -331,7 +332,8 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "NOT COMPARABLE (exit 2) means pool_sha changed: re-freeze the pool, then re-baseline",
-            "NOT MEASURED (exit 2) means eval.json or its bench section is missing or partial",
+            "NOT MEASURED (exit 2) means eval.json, its bench section, or a p95/rss_mb field is "
+            "missing or null (never a zero; a stale snapshot is not green)",
             "a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json;"
             " expired is red",
             "only-falls: --write records lower values, never a raise without a row",

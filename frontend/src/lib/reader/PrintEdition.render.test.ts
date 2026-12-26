@@ -65,6 +65,27 @@ it("refuses a phone plan passed as print output", () => {
   expect(html).not.toContain("390px");
 });
 
+it("prints the edition source credits once in the print footer", () => {
+  const credited = {
+    ...data,
+    edition: {
+      ...data.edition,
+      credits: [
+        { text: "Data from Example", url: "https://example.org/data" },
+        { text: "Data from Example", url: "https://example.org/data" },
+      ],
+    },
+  } as EditionPageData;
+  const html = render(PrintEdition, {
+    props: { data: credited, printPlan: plan("a4") },
+  }).body;
+  expect(html.match(/Data from Example/g)).toHaveLength(1);
+  expect(html).toContain("curated-print-credit");
+  expect(html).toContain('href="https://example.org/data"');
+  expect(html).toContain('rel="noopener noreferrer"');
+  expect(html.match(/curated-print-sheet/g)).toHaveLength(1);
+});
+
 it("renders one sheet per plan page in the print palette", () => {
   const screen = { ...palette, stock: "#f5efe3", paper: "#f5efe3", ink: "#111" };
   const printed = { ...palette, stock: "#fff", paper: "#fff", ink: "#000" };

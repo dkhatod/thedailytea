@@ -116,4 +116,42 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 		expect(pictureSrc(incomplete)).not.toContain('transform=');
 		expect(pictureSrc(incomplete)).not.toContain('artifact=');
 	});
+
+	it('a frozen picture digest travels with the proxied source request and is absent when unstated', () => {
+		const frozen = pictureSrc(plate({ picture_digest: DIGEST } as Partial<ReaderPrimitive>));
+		expect(frozen).toContain(`&digest=${DIGEST}`);
+		expect(pictureSrc(plate({ picture_digest: null } as Partial<ReaderPrimitive>))).not.toContain('digest=');
+		expect(pictureSrc(plate({ picture_digest: DIGEST } as Partial<ReaderPrimitive>), 'raw')).toBe(
+			'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195516.jpg'
+		);
+	});
+
+	it('a source picture takes a stated duotone or one-colour filter and draws it', () => {
+		for (const one of [
+			{ kind: 'duotone' as const, dark_hex: '#111111', light_hex: '#eeeeee' },
+			{ kind: 'one_colour' as const, ink_hex: '#663311' }
+		]) {
+			const style = drawingStyle(plate({ filter: one } as Partial<ReaderPrimitive>), 'proxy');
+			expect(style).toContain('filter: url(#curated-filter-');
+		}
+	});
+
+	it('a derived enlargement and a frozen digest both travel on one picture request', () => {
+		const both = plate({
+			picture_digest: DIGEST,
+			picture_scale: {
+				basis: 'css_px',
+				fit: 'cover',
+				native_px: [1840, 2608],
+				factor: 0.5,
+				px_source: 'enlarged',
+				enlarged_transform: 'enlarge-v3',
+				artifact_digest: DIGEST
+			}
+		} as Partial<ReaderPrimitive>);
+		const src = pictureSrc(both);
+		expect(src).toContain('transform=enlarge-v3');
+		expect(src).toContain(`artifact=${DIGEST}`);
+		expect(src).toContain(`digest=${DIGEST}`);
+	});
 });

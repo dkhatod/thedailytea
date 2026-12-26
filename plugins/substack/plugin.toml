@@ -19,3 +19,10 @@ timeout_s = 60
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "handle_or_link"
+
+[capabilities.preview]
+url = true

@@ -259,7 +259,7 @@ async def _one_issue(
             profile_id=profile,
             slot=slot,
             run_at=bench_now,
-            payload={"trigger": "schedule"},
+            payload={"trigger": "schedule", "slot": bench_now.isoformat()},
         )
         await session.commit()
     started = time.monotonic()
@@ -316,8 +316,8 @@ async def _measure_issue(
         items = (
             await session.execute(
                 sql(
-                    "select position, item_version_id, section_key, display, block_key, role,"
-                    " page, part, lines from edition_items where edition_id=:e order by position"
+                    "select rundown_group, position, item_version_id, reasons"
+                    " from edition_items where edition_id=:e order by rundown_group, position"
                 ),
                 {"e": edition_id},
             )

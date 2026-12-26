@@ -1,8 +1,8 @@
 """The Library listing, one source link, and Memory.
 
-`GET /v1/profiles/{id}/library/sources` (choices, summary, keyset walk),
-`PUT|DELETE /v1/profiles/{id}/sources/{source_id}` (desk, treatment, mute) and
-`GET|DELETE /v1/profiles/{id}/memory`.
+`GET /v1/papers/{id}/library/sources` (choices, summary, keyset walk),
+`PUT|DELETE /v1/papers/{id}/sources/{source_id}` (desk, treatment, mute) and
+`GET|DELETE /v1/papers/{id}/memory`.
 
 **Written before the implementation** (TDD). Real Postgres, real routes, real
 sessions. Every case names the scope it falsifies: two readers, two papers of
@@ -46,7 +46,7 @@ async def test_library_page_maps_paper_choices_summary_and_keyset(
     await make_source(session, user_id=user_id, papers=(), alias="zeta")
     await session.commit()
 
-    path = f"/v1/profiles/{paper_id}/library/sources"
+    path = f"/v1/papers/{paper_id}/library/sources"
     first = await client.get(path, params={"limit": 2})
     assert first.status_code == 200, first.text
     page = first.json()
@@ -111,13 +111,13 @@ async def test_a_paper_change_round_trips_and_keeps_omitted_fields(
     paper_id = await make_paper(session, user_id)
     source_id = await make_source(session, user_id=user_id, papers=(paper_id,), alias="alpha")
     await session.commit()
-    path = f"/v1/profiles/{paper_id}/sources/{source_id}"
+    path = f"/v1/papers/{paper_id}/sources/{source_id}"
 
     full = await client.put(path, json={"desk": "Culture", "treatment": "list_only", "muted": True})
     assert full.status_code == 200, full.text
     assert full.json() == {
         "source_id": str(source_id),
-        "profile_id": str(paper_id),
+        "paper_id": str(paper_id),
         "alias": "alpha",
         "desk": "Culture",
         "treatment": "list_only",
@@ -140,7 +140,7 @@ async def test_a_paper_change_round_trips_and_keeps_omitted_fields(
     assert cleared.json()["treatment"] is None
     assert cleared.json()["muted"] is True
 
-    listed = await client.get(f"/v1/profiles/{paper_id}/library/sources", params={"q": "alpha"})
+    listed = await client.get(f"/v1/papers/{paper_id}/library/sources", params={"q": "alpha"})
     assert listed.status_code == 200, listed.text
     assert listed.json()["items"][0]["desk"] == "Sports"
     assert listed.json()["items"][0]["treatment"] is None
@@ -170,7 +170,7 @@ async def test_another_readers_paper_and_source_are_404(
         "/v1/sources/feed",
         json={
             "url": "https://example.org/foreign.xml",
-            "profile_id": str(first_paper),
+            "paper_id": str(first_paper),
             "verify": False,
         },
     )
@@ -179,26 +179,26 @@ async def test_another_readers_paper_and_source_are_404(
         await session.scalar(text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": other})
         == count_before
     )
-    assert (await client.get(f"/v1/profiles/{first_paper}/library/sources")).status_code == 404
-    assert (await client.get(f"/v1/profiles/{first_paper}/desks")).status_code == 404
+    assert (await client.get(f"/v1/papers/{first_paper}/library/sources")).status_code == 404
+    assert (await client.get(f"/v1/papers/{first_paper}/desks")).status_code == 404
     assert (
         await client.put(
-            f"/v1/profiles/{first_paper}/desks", json={"desks": [{"desk_id": "unknown"}]}
+            f"/v1/papers/{first_paper}/desks", json={"desks": [{"desk_id": "unknown"}]}
         )
     ).status_code == 404
     assert (
         await client.put(
-            f"/v1/profiles/{first_paper}/sources/{first_source}", json={"desk": "Stolen"}
+            f"/v1/papers/{first_paper}/sources/{first_source}", json={"desk": "Stolen"}
         )
     ).status_code == 404
     assert (
-        await client.delete(f"/v1/profiles/{first_paper}/sources/{first_source}")
+        await client.delete(f"/v1/papers/{first_paper}/sources/{first_source}")
     ).status_code == 404
-    assert (await client.get(f"/v1/profiles/{first_paper}/memory")).status_code == 404
-    assert (await client.delete(f"/v1/profiles/{first_paper}/memory")).status_code == 404
+    assert (await client.get(f"/v1/papers/{first_paper}/memory")).status_code == 404
+    assert (await client.delete(f"/v1/papers/{first_paper}/memory")).status_code == 404
 
     # A source the reader cannot see is 404 even under their own paper, and writes nothing.
-    foreign = f"/v1/profiles/{own_paper}/sources/{first_source}"
+    foreign = f"/v1/papers/{own_paper}/sources/{first_source}"
     assert (await client.put(foreign, json={"desk": "Stolen"})).status_code == 404
     assert (await client.delete(foreign)).status_code == 404
     assert await read_link(session, first, first_paper, first_source) == {
@@ -218,7 +218,7 @@ async def test_an_invalid_treatment_is_400_and_writes_nothing(
     await session.commit()
 
     refused = await client.put(
-        f"/v1/profiles/{paper_id}/sources/{source_id}", json={"treatment": "featured"}
+        f"/v1/papers/{paper_id}/sources/{source_id}", json={"treatment": "featured"}
     )
 
     assert refused.status_code == 400, refused.text
@@ -239,7 +239,7 @@ async def test_removing_a_link_leaves_the_source_and_the_other_paper(
         session, user_id=user_id, papers=(first_paper, second_paper), alias="shared"
     )
     await session.commit()
-    path = f"/v1/profiles/{first_paper}/sources/{source_id}"
+    path = f"/v1/papers/{first_paper}/sources/{source_id}"
     assert (await client.put(path, json={"desk": "News", "muted": True})).status_code == 200
 
     removed = await client.delete(path)
@@ -251,20 +251,20 @@ async def test_removing_a_link_leaves_the_source_and_the_other_paper(
     )
     assert account.scalar_one() == 1
     first_list = await client.get(
-        f"/v1/profiles/{first_paper}/library/sources",
+        f"/v1/papers/{first_paper}/library/sources",
         params={"q": "shared", "all_sources": True},
     )
     assert first_list.status_code == 200, first_list.text
     assert first_list.json()["items"][0]["in_paper"] is False
     second_list = await client.get(
-        f"/v1/profiles/{second_paper}/library/sources", params={"q": "shared"}
+        f"/v1/papers/{second_paper}/library/sources", params={"q": "shared"}
     )
     assert second_list.status_code == 200, second_list.text
     assert second_list.json()["items"][0]["in_paper"] is True
     assert second_list.json()["items"][0]["desk"] is None
 
     still_writable = await client.put(
-        f"/v1/profiles/{second_paper}/sources/{source_id}", json={"desk": "Local"}
+        f"/v1/papers/{second_paper}/sources/{source_id}", json={"desk": "Local"}
     )
     assert still_writable.status_code == 200, still_writable.text
     assert await read_link(session, user_id, second_paper, source_id) == {
@@ -291,11 +291,11 @@ async def test_forget_keeps_dismissals_and_counts_only_opens(
         await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"dismissed": True})
     ).status_code == 204
 
-    before = (await client.get(f"/v1/profiles/{paper_id}/memory")).json()
+    before = (await client.get(f"/v1/papers/{paper_id}/memory")).json()
     assert before["opened"] == 1
-    assert (await client.delete(f"/v1/profiles/{paper_id}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{paper_id}/memory")).status_code == 204
 
-    after = (await client.get(f"/v1/profiles/{paper_id}/memory")).json()
+    after = (await client.get(f"/v1/papers/{paper_id}/memory")).json()
     assert after["opened"] == 0
     kept = (
         await session.execute(
@@ -337,16 +337,16 @@ async def test_memory_counts_and_forget_are_scoped_to_this_paper(
     ).status_code == 204
 
     for paper_id, placed in ((first_paper, len(first_items)), (second_paper, len(second_items))):
-        memory = await client.get(f"/v1/profiles/{paper_id}/memory")
+        memory = await client.get(f"/v1/papers/{paper_id}/memory")
         assert memory.status_code == 200, memory.text
         assert memory.json() == {"placed": placed, "opened": 1, "editions": 1}
 
-    forget = await client.delete(f"/v1/profiles/{first_paper}/memory")
+    forget = await client.delete(f"/v1/papers/{first_paper}/memory")
     assert forget.status_code == 204
-    first_memory = await client.get(f"/v1/profiles/{first_paper}/memory")
+    first_memory = await client.get(f"/v1/papers/{first_paper}/memory")
     assert first_memory.status_code == 200, first_memory.text
     assert first_memory.json()["opened"] == 0
-    second_memory = await client.get(f"/v1/profiles/{second_paper}/memory")
+    second_memory = await client.get(f"/v1/papers/{second_paper}/memory")
     assert second_memory.status_code == 200, second_memory.text
     assert second_memory.json() == {"placed": len(second_items), "opened": 1, "editions": 1}
 
@@ -370,7 +370,7 @@ async def test_memory_counts_and_forget_are_scoped_to_this_paper(
             f"/v1/editions/{other_edition}/reads", json={"item_id": str(other_items[0])}
         )
     ).status_code == 204
-    untouched = await client.get(f"/v1/profiles/{other_paper}/memory")
+    untouched = await client.get(f"/v1/papers/{other_paper}/memory")
     assert untouched.status_code == 200, untouched.text
     assert untouched.json() == {"placed": len(other_items), "opened": 1, "editions": 1}
-    assert (await client.get(f"/v1/profiles/{first_paper}/memory")).status_code == 404
+    assert (await client.get(f"/v1/papers/{first_paper}/memory")).status_code == 404

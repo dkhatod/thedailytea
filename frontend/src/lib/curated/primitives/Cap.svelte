@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { highlightLineRuns, type PrintedLineRange } from '../../reader/printedPassage';
+	import { highlightLineRuns, initialIsMarked, type PrintedLineRange } from '../../reader/printedPassage';
 	import type { ReaderPrimitive } from '../page-plan';
 
 	interface Props {
@@ -17,7 +17,7 @@
 				)
 			: []
 	);
-	const marked = $derived(runs.some((run) => run.marked));
+	const marked = $derived(initialIsMarked(primitive.initial_text, highlight));
 </script>
 
 <!-- why: a drop cap is its own box, never a floated glyph · docs/reader.md -->

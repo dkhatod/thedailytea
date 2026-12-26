@@ -84,6 +84,8 @@ export interface TextLine {
   width_px: number;
   /** How far this line starts past the primitive's left edge: a drop cap's cap width. */
   indent_px?: number;
+  tail?: string | null;
+  tail_w_px?: number;
 }
 
 /** The form decision carried by one drawn part; the reader draws it, not the form. */
@@ -194,6 +196,8 @@ export interface ReaderPrimitive {
   credit?: string | null;
   /** A picture's image url: the reader fits it inside the box the plan states. */
   src?: string | null;
+  picture_digest?: string | null;
+  picture_placeholder?: boolean | null;
   /** A video's still: the reader draws a play mark on its box. */
   play?: boolean;
   /** The words a picture carries over it: a still's length. */
