@@ -31,11 +31,11 @@ size on `--write` (never invented headroom).
 3. Applies the drop, the lowerings, the unrecorded rows and any justified raises, then recomputes
    all three pins and rewrites only the `PINNED_*` constant lines in the pin test.
 
-**Safety rules.** A raise without `--why`, a raise above its ceiling, an unreasoned hand-edit
-raise versus `HEAD`, an unreasoned new or recorded over-ceiling row, conflict markers in any
-input file, or an unreadable file all refuse exit 2 and write nothing; any failed verification is
-rolled back to the original bytes of the budget table, pin test and reasons file. Exit:
-0 green/unchanged · 1 drift (`--check`) · 2 refused.
+**Safety rules.** A raise without `--why`/`--why-row`, a raise above its ceiling, an unreasoned
+hand-edit raise versus `HEAD`, an unreasoned new or recorded over-ceiling row, conflict markers
+in any input file, or an unreadable file all refuse exit 2 and write nothing; any failed
+verification is rolled back to the original bytes of the budget table, pin test and reasons
+file. Exit: 0 green/unchanged · 1 drift (`--check`) · 2 refused.
 """
 
 from __future__ import annotations
@@ -244,13 +244,7 @@ def run(
     ]
     justified: list[str] = []
     if raised:
-        missing = [
-            rel
-            for rel, _recorded, _actual in raised
-            if rel not in targeted
-            and not check_sizes_guard.has_reason(reasons, rel)
-            and not generic
-        ]
+        missing = [rel for rel, _recorded, _actual in raised if rel not in targeted and not generic]
         if not write or missing:
             for rel, recorded, actual in raised:
                 if write and rel not in missing:

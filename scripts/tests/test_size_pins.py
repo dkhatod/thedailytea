@@ -531,6 +531,30 @@ def test_a_targeted_reason_never_authorizes_another_unreasoned_raise(
     assert {rel: (root / rel).read_bytes() for rel in before} == before
 
 
+def test_an_existing_reason_does_not_authorize_a_raise_without_a_fresh_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    probe = "backend/tests/probe.py"
+    root = _fixture(tmp_path / "refuse")
+    _seed_reasons(root, {probe: "old reason that predates this raise"})
+    _write(root / probe, _lines(105, "P"))
+    before = {
+        rel: (root / rel).read_bytes()
+        for rel in (BUDGETS, TEST_REL, "scripts/size_debt_reasons.json")
+    }
+    assert size_pins.run(root, write=True) == 2
+    err = capsys.readouterr().err
+    assert probe in err and "split" in err.lower()
+    assert {rel: (root / rel).read_bytes() for rel in before} == before
+    root = _fixture(tmp_path / "generic")
+    _seed_reasons(root, {probe: "old reason that predates this raise"})
+    _write(root / probe, _lines(105, "P"))
+    assert size_pins.run(root, write=True, why="fresh lane reason") == 0
+    assert _reasons(root)[probe] == "old reason that predates this raise"
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    assert table[probe] == 105
+
+
 # --- the train: conflicts on the two budget paths resolve; a kept-out path still stops ----------
 
 
