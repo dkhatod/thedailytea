@@ -36,9 +36,9 @@ router = APIRouter(
 )
 
 
-@router.get("/profiles/{profile_id}/library/sources", response_model=LibraryPageOut)
+@router.get("/papers/{paper_id}/library/sources", response_model=LibraryPageOut)
 async def get_library_sources(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
     q: str = Query(default="", max_length=100),
@@ -62,7 +62,7 @@ async def get_library_sources(
     result = await list_library(
         session,
         user_id=user.id,
-        profile_id=profile_id,
+        profile_id=paper_id,
         q=q,
         desk=desk,
         kind=kind,
@@ -112,9 +112,9 @@ async def get_library_sources(
     )
 
 
-@router.put("/profiles/{profile_id}/sources/{source_id}", response_model=PaperSourceOut)
+@router.put("/papers/{paper_id}/sources/{source_id}", response_model=PaperSourceOut)
 async def put_paper_source(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     source_id: uuid.UUID,
     body: PaperSourceChange,
     user: AuthenticatedUser = Depends(current_user),
@@ -135,7 +135,7 @@ async def put_paper_source(
         link = await change_source(
             session,
             user_id=user.id,
-            profile_id=profile_id,
+            profile_id=paper_id,
             source_id=source_id,
             **changes,
         )
@@ -144,7 +144,7 @@ async def put_paper_source(
     await session.commit()
     return PaperSourceOut(
         source_id=link.source_id,
-        profile_id=link.profile_id,
+        paper_id=link.paper_id,
         alias=link.alias,
         desk=link.desk,
         treatment=link.treatment,
@@ -152,38 +152,38 @@ async def put_paper_source(
     )
 
 
-@router.delete("/profiles/{profile_id}/sources/{source_id}", status_code=204)
+@router.delete("/papers/{paper_id}/sources/{source_id}", status_code=204)
 async def delete_paper_source(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     source_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     """Remove this paper's link. The account keeps the source."""
-    await remove_source(session, user_id=user.id, profile_id=profile_id, source_id=source_id)
+    await remove_source(session, user_id=user.id, profile_id=paper_id, source_id=source_id)
     await session.commit()
     return Response(status_code=204)
 
 
-@router.get("/profiles/{profile_id}/memory", response_model=MemoryOut)
+@router.get("/papers/{paper_id}/memory", response_model=MemoryOut)
 async def get_paper_memory(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> MemoryOut:
     """This paper's recent editions and this reader's opens, never another paper's."""
-    report = await memory(session, user_id=user.id, profile_id=profile_id)
+    report = await memory(session, user_id=user.id, profile_id=paper_id)
     return MemoryOut(placed=report.placed, opened=report.opened, editions=report.editions)
 
 
-@router.delete("/profiles/{profile_id}/memory", status_code=204)
+@router.delete("/papers/{paper_id}/memory", status_code=204)
 async def forget_paper_what_i_opened(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
     """Forget this reader's opens in this paper; printed editions are untouched."""
-    await forget(session, user_id=user.id, profile_id=profile_id)
+    await forget(session, user_id=user.id, profile_id=paper_id)
     await session.commit()

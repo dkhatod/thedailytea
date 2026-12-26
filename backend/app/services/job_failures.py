@@ -32,7 +32,7 @@ READER_ERRORS = frozenset(
 
 class FailedPaperJob(TypedDict):
     id: int
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     status: str
     error: JobError | None
     updated_at: datetime
@@ -50,19 +50,19 @@ async def recent_failed_paper_jobs(
     *,
     user_id: uuid.UUID,
     limit: int,
-    profile_id: uuid.UUID | None = None,
+    paper_id: uuid.UUID | None = None,
     unresolved: bool = False,
     error_code: str | None = None,
 ) -> list[FailedPaperJob]:
     """Return only this user's failed compose jobs for papers they still own."""
     rows = await session.execute(
         text(
-            "SELECT j.id, p.id AS profile_id, j.state AS status,"
+            "SELECT j.id, p.id AS paper_id, j.state AS status,"
             " j.error AS error, j.updated_at"
             " FROM jobs j JOIN papers p ON p.id::text = j.payload->>'profile_id'"
             " AND p.user_id = :u WHERE j.user_id = :u AND j.kind = 'compose'"
             " AND j.state IN (:failed, :dead)"
-            " AND (CAST(:profile_id AS uuid) IS NULL OR p.id = CAST(:profile_id AS uuid))"
+            " AND (CAST(:paper_id AS uuid) IS NULL OR p.id = CAST(:paper_id AS uuid))"
             " AND (CAST(:error_code AS text) IS NULL"
             " OR j.error->>'code' = CAST(:error_code AS text))"
             " AND (NOT :unresolved OR NOT EXISTS ("
@@ -77,7 +77,7 @@ async def recent_failed_paper_jobs(
             "dead": JobState.DEAD.value,
             "succeeded": JobState.SUCCEEDED.value,
             "limit": limit,
-            "profile_id": profile_id,
+            "paper_id": paper_id,
             "unresolved": unresolved,
             "error_code": error_code,
         },
@@ -90,7 +90,7 @@ async def recent_failed_paper_jobs(
         items.append(
             FailedPaperJob(
                 id=row["id"],
-                profile_id=row["profile_id"],
+                paper_id=row["paper_id"],
                 status=row["status"],
                 error=error,
                 updated_at=row["updated_at"],

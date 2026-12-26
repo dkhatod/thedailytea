@@ -23,6 +23,7 @@ Migrations use `DATABASE_DIRECT_URL` (default `DATABASE_URL`) and take a session
 
 ```bash
 uv run python scripts/gen_schema_doc.py --check
+uv run python scripts/gen_schema_doc.py --check --fresh-db
 ```
 
-Require `up to date`; an unreachable database skips the comparison and exit zero alone is not proof. Then regenerate §3 with `make schema-doc` (or bare `uv run python scripts/gen_schema_doc.py`) and commit the generated block. Relevant tests: `backend/tests/test_migration_graph.py` and the schema/model drift tests.
+The check is fail-closed: it requires `up to date`; an unreachable database or a database not at this tree's Alembic head exits 2 NOT MEASURED (never a skipped pass), and stale docs exit 1. `--fresh-db` creates a disposable database on the configured server, migrates it from this tree's migrations, compares and drops it, so the answer is about this tree rather than whichever migration a shared dev database last ran. Then regenerate §3 with `make schema-doc` (or `uv run python scripts/gen_schema_doc.py --fresh-db`) and commit the generated block. Source PRs never commit the generated block; integration/wave and the land train tip run the same DB-backed `rederive` gate and fail closed when no database/migration is measurable. Relevant tests: `backend/tests/test_schema_doc_gate.py`, `backend/tests/test_migration_graph.py` and the schema/model drift tests.

@@ -25,6 +25,7 @@ from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     read_preview,
 )
 from compose_ext_section import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    compose_section_results,
     section_bundle,
     section_preview_result,
 )
@@ -36,9 +37,10 @@ from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.errors import Refusal  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
+from app.curated.probes.pack_cache import compose_cached as compose_plans  # noqa: E402
 from app.curated.style_packs import pack_style, read_pack, read_section_pack  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import CuratedFailure, compose_plans  # noqa: E402
+from app.services.curated_compose import CuratedFailure  # noqa: E402
 
 
 def _desk_names(manifest: Any) -> list[str]:
@@ -296,6 +298,25 @@ def _read_validated(pack_dir: Path) -> tuple[Any, Any, Any]:
     return manifest, style, fixture
 
 
+def _section_station(
+    manifest: Any,
+    style: Any,
+    contract: Any,
+    section_preview: Any,
+    *,
+    measured: tuple[dict[str, Any], float, float] | None = None,
+) -> dict[str, Any]:
+    return {
+        "manifest": manifest,
+        "style": style,
+        "bundle": section_bundle(manifest, style, contract, section_preview, measured=measured),
+        "fixture": {"frames": list(section_preview.frames)},
+        "desks": _desk_names(manifest),
+        "contract": contract,
+        "preview": section_preview,
+    }
+
+
 def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
     manifest, style, fixture = _read_validated(pack_dir)
     if manifest.kind == "section":
@@ -306,15 +327,7 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
                 2,
             )
         contract, section_preview = fixture
-        return {
-            "manifest": manifest,
-            "style": style,
-            "bundle": section_bundle(manifest, style, contract, section_preview),
-            "fixture": {"frames": list(section_preview.frames)},
-            "desks": _desk_names(manifest),
-            "contract": contract,
-            "preview": section_preview,
-        }
+        return _section_station(manifest, style, contract, section_preview)
     from app.curated.flow import cuts_for
 
     source_desks: dict[str, str] = {}
@@ -379,10 +392,13 @@ def _wanted_frames(frames: str, known: Sequence[str]) -> tuple[str, ...]:
     return wanted
 
 
-def write_preview_bundle(
-    pack_dir: Path, out_dir: Path, *, day: str | None = None, frames: Sequence[str] | None = None
+def _write_bundle(
+    station: Mapping[str, Any],
+    out_dir: Path,
+    *,
+    day: str | None = None,
+    frames: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    station = station_bundle(pack_dir, day=day)
     name = _bundle_name(station["manifest"].id, day)
     wanted = _wanted_frames(
         ",".join(frames or ()),
@@ -415,6 +431,36 @@ def write_preview_bundle(
         "frames": selected,
         "desks": station["desks"],
     }
+
+
+def write_preview_bundle(
+    pack_dir: Path, out_dir: Path, *, day: str | None = None, frames: Sequence[str] | None = None
+) -> dict[str, Any]:
+    station = station_bundle(pack_dir, day=day)
+    return _write_bundle(station, out_dir, day=day, frames=frames)
+
+
+def preview_with_bundle(
+    pack_dir: Path, out_dir: Path, *, day: str | None = None, frames: Sequence[str] | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    manifest, style, fixture = _read_validated(pack_dir)
+    if manifest.kind != "section":
+        bundle_report = write_preview_bundle(pack_dir, out_dir, day=day, frames=frames)
+        return preview(pack_dir, day=day), bundle_report
+    if day is not None:
+        raise ExtError(
+            "day_unsupported",
+            "a section pack previews its fixture; --day is not supported",
+            2,
+        )
+    contract, section_preview = fixture
+    started = time.perf_counter()
+    measured = compose_section_results(manifest, style, contract, section_preview, started=started)
+    result = section_preview_result(
+        manifest, style, contract, section_preview, started=started, measured=measured
+    )
+    station = _section_station(manifest, style, contract, section_preview, measured=measured)
+    return result, _write_bundle(station, out_dir, day=day, frames=frames)
 
 
 def geometry_judge(

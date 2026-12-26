@@ -322,6 +322,43 @@ def _check_assets(
                     "State the font's licence in the asset row beside its sha256.",
                 )
             )
+        if asset.cutout is not None:
+            if not asset.licence.strip():
+                findings.append(
+                    finding(
+                        "missing_licence",
+                        shown,
+                        f"supplied cut-out asset {relative} states no licence",
+                        "Pin the asset's licence in the asset row beside its sha256.",
+                    )
+                )
+            from app.core.supplied_alpha import AlphaUnreadable, read_alpha
+
+            try:
+                supplied = read_alpha(path.read_bytes())
+            except AlphaUnreadable as error:
+                findings.append(
+                    finding(
+                        "cutout_asset_unreadable",
+                        shown,
+                        f"supplied cut-out asset {relative} is not a readable alpha: {error}",
+                        "Ship a same-frame RGBA PNG/WebP alpha or grayscale mask, then pin its "
+                        "sha256 in pack.json.",
+                    )
+                )
+            else:
+                if (supplied.px_w, supplied.px_h) != asset.cutout.frame_px:
+                    findings.append(
+                        finding(
+                            "cutout_alignment_mismatch",
+                            shown,
+                            f"supplied cut-out asset {relative} is "
+                            f"{supplied.px_w}x{supplied.px_h}, manifest frame is "
+                            f"{asset.cutout.frame_px[0]}x{asset.cutout.frame_px[1]}",
+                            "Supply the alpha in the source picture's same frame and update "
+                            "frame_px or the asset.",
+                        )
+                    )
     for licence in manifest.licences:
         relative = inside(licence)
         if relative is None or not (pack_dir / relative).is_file():

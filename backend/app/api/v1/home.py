@@ -16,14 +16,14 @@ from app.services.home_observation import home_observation
 router = APIRouter(dependencies=[Depends(require_same_origin)])
 
 
-@router.get("/profiles/{profile_id}/home", response_model=HomeObservationResponse)
+@router.get("/papers/{paper_id}/home", response_model=HomeObservationResponse)
 async def get_home(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     response: Response,
     now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> HomeObservationResponse:
-    observation = await home_observation(session, user_id=user.id, profile_id=profile_id, now=now)
+    observation = await home_observation(session, user_id=user.id, profile_id=paper_id, now=now)
     response.headers["Cache-Control"] = "private, no-store"
     return observation

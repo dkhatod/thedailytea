@@ -14,7 +14,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.job_failures import error_json
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
     counts,
@@ -34,7 +33,7 @@ async def _post(
     **kwargs: Any,
 ) -> httpx.Response:
     headers = {"Idempotency-Key": key} if key is not None else None
-    return await client.post(f"/v1/profiles/{profile}/editions", headers=headers, **kwargs)
+    return await client.post(f"/v1/papers/{profile}/editions", headers=headers, **kwargs)
 
 
 async def _rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict[str, Any]]:

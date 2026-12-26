@@ -39,23 +39,23 @@ async def test_adding_and_removing_a_source_affects_only_the_selected_paper(
         "/v1/sources/feed",
         json={
             "url": "https://example.org/isolated-feed.xml",
-            "profile_id": str(second),
+            "paper_id": str(second),
             "verify": False,
         },
     )
     assert added.status_code == 201, added.text
     source_id = uuid.UUID(added.json()["source_id"])
-    assert added.json()["profile_id"] == str(second)
+    assert added.json()["paper_id"] == str(second)
     assert await read_link(session, user_id, first, source_id) is None
     assert await read_link(session, user_id, second, source_id) is not None
 
-    first_sources = await client.get(f"/v1/profiles/{first}/sources")
-    second_sources = await client.get(f"/v1/profiles/{second}/sources")
+    first_sources = await client.get(f"/v1/papers/{first}/sources")
+    second_sources = await client.get(f"/v1/papers/{second}/sources")
     assert first_sources.status_code == second_sources.status_code == 200
     assert str(source_id) not in {source["id"] for source in first_sources.json()}
     assert str(source_id) in {source["id"] for source in second_sources.json()}
 
-    assert (await client.delete(f"/v1/profiles/{second}/sources/{source_id}")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{second}/sources/{source_id}")).status_code == 204
     assert await read_link(session, user_id, first, source_id) is None
     assert await read_link(session, user_id, second, source_id) is None
 
@@ -73,7 +73,7 @@ async def test_links_are_per_paper_and_refollow_restores_one_link(
             "/v1/sources/feed",
             json={
                 "url": "https://example.org/episode-feed.xml",
-                "profile_id": str(paper),
+                "paper_id": str(paper),
                 "verify": False,
             },
         )
@@ -88,7 +88,7 @@ async def test_links_are_per_paper_and_refollow_restores_one_link(
     assert (await follow(first)).status_code == 201
     assert await read_link(session, user_id, first, source_id) is not None
 
-    assert (await client.delete(f"/v1/profiles/{first}/sources/{source_id}")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{first}/sources/{source_id}")).status_code == 204
     assert await read_link(session, user_id, first, source_id) is None
     assert await read_link(session, user_id, second, source_id) is not None
 
@@ -114,7 +114,7 @@ async def test_existing_feed_is_a_new_follow_only_once_per_paper(
     async def follow(paper: uuid.UUID) -> httpx.Response:
         return await client.post(
             "/v1/sources/feed",
-            json={**feed, "profile_id": str(paper)},
+            json={**feed, "paper_id": str(paper)},
         )
 
     # A failed first-fetch check can archive the source for every paper.
@@ -157,7 +157,7 @@ async def test_adding_existing_feed_to_second_paper_preserves_shared_health(
             json={
                 "url": "https://example.org/shared-health.xml",
                 "verify": True,
-                "profile_id": str(paper),
+                "paper_id": str(paper),
             },
         )
 

@@ -54,8 +54,8 @@ describe("archive loader", () => {
 			error: null,
 		});
 		expect(api.mock.calls.map((call) => call[1])).toEqual([
-			"/v1/profiles/default",
-			"/v1/profiles/paper%2Fa/editions?limit=20",
+			"/v1/papers/default",
+			"/v1/papers/paper%2Fa/editions?limit=20",
 		]);
 		expect(request.setHeaders).toHaveBeenCalledWith({
 			"cache-control": "private, no-store",
@@ -73,7 +73,7 @@ describe("archive loader", () => {
 		});
 		expect(api).toHaveBeenLastCalledWith(
 			expect.anything(),
-			"/v1/profiles/paper%2Fa/editions?limit=20&cursor=a%2B%2F%3D",
+			"/v1/papers/paper%2Fa/editions?limit=20&cursor=a%2B%2F%3D",
 		);
 		success();
 		expect(await load(event("/archive?view=unknown"))).toMatchObject({

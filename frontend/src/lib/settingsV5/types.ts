@@ -43,7 +43,7 @@ export interface LibraryPage {
 
 export interface PaperSource {
 	source_id: string;
-	profile_id: string;
+	paper_id: string;
 	alias: string;
 	desk: string | null;
 	treatment: Treatment;

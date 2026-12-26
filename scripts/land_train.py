@@ -324,12 +324,17 @@ def _commit(tree: Path, message: str, run: Runner = proc.run) -> int:
 
 
 def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) -> int:
-    """Resolve whole-derived paths to `--ours`, line files pinned-only, then commit the merge."""
+    """Resolve whole-derived paths to `--ours`, line pins and hub unions, then commit."""
     whole = [
         path for path in conflicted if derive_manifest.ownership_class(path) in MECHANICAL_CLASSES
     ]
     line_paths = [
         path for path in conflicted if derive_manifest.ownership_class(path) == derive_manifest.LINE
+    ]
+    union_paths = [
+        path
+        for path in conflicted
+        if derive_manifest.ownership_class(path) == derive_manifest.UNION
     ]
     if whole:
         ours = _git(tree, "checkout", "--ours", "--", *whole, run=run)
@@ -337,6 +342,9 @@ def _resolve_derived(tree: Path, conflicted: list[str], run: Runner = proc.run) 
             return ours.code
     for path in line_paths:
         if conflict.resolve_line_pinned(tree, path) != 0:
+            return REFUSED
+    for path in union_paths:
+        if conflict.resolve_wave_union(tree, path) != 0:
             return REFUSED
     added = _git(tree, "add", "--", *conflicted, run=run)
     if added.code != 0:
@@ -353,7 +361,11 @@ def _rederive_and_commit(tree: Path, message: str, commands: Commands, run: Runn
     touched = changes(tree, run)
     if not touched:
         return 0
-    foreign = [path for path in touched if path not in derive_manifest.DERIVED_PATHS]
+    foreign = [
+        path
+        for path in touched
+        if path not in (derive_manifest.DERIVED_PATHS | derive_manifest.SECTION_PATHS)
+    ]
     if foreign:
         print(
             f"land-train: STOP: rederive touched non-derived {', '.join(foreign)} — a hand "
@@ -485,15 +497,16 @@ def run(
                     flush=True,
                 )
                 return REFUSED
-            if _rederive_and_commit(
+            code = _rederive_and_commit(
                 tree, f"chore(pins): re-derive after resolving {row.lane}", cmds, run_proc
-            ):
+            )
+            if code:
                 print(
                     f"land-train: STOP at {row.lane}: the re-derive refused after the derived "
                     f"resolution ({tree})",
                     flush=True,
                 )
-                return REFUSED
+                return NOT_MEASURED if code == NOT_MEASURED else REFUSED
         code = cmds.per_branch(tree, base_sha)
         if code != 0:
             print(
@@ -507,9 +520,10 @@ def run(
         if _commit(tree, f"docs(state): land train of {len(active)} lane(s)", run_proc) != 0:
             print(f"land-train: STOP at the tip: could not write {STATE} ({tree})", flush=True)
             return REFUSED
-    if _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc):
+    code = _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc)
+    if code:
         print(f"land-train: STOP at the tip: the re-derive refused ({tree})", flush=True)
-        return REFUSED
+        return NOT_MEASURED if code == NOT_MEASURED else REFUSED
     suite_code = cmds.suite(tree)
     if suite_code != 0:
         print(

@@ -1,6 +1,6 @@
 ---
 governs: backend/app/platform/errors/ openapi.json backend/app/main.py
-verified: 2026-12-24
+verified: 2026-12-25
 ---
 
 # API errors
@@ -22,7 +22,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 
 ## Field errors
 
-`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. For a top-level discriminated body the handler strips the `type` discriminator, so field pointers are body-relative (for example `/url`) and root tag errors point to `""`. Pydantic `input` and `msg` are never echoed.
+`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. Validation errors drop the leading `body` loc and point into the body as sent: a missing or invalid `url` on `POST /v1/sources/feed` is `/url`; errors under `invalid_config` and `invalid_recipe` are prefixed `/config` and `/recipe`, and `invalid_settings` errors point under `/config` or `/secrets`. Pydantic `input` and `msg` are never echoed.
 
 ## Headers
 

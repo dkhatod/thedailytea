@@ -184,6 +184,44 @@ def test_generated_section_conflict_stops_and_never_takes_ours(
     assert rec.tree is None
 
 
+def test_schema_doc_rederive_output_is_committed_at_the_train_tip(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _doc_repo(tmp_path)
+    lt._lane(root, "lane/a", {"a_new.py": "X = 1\n"})
+    lt._verdict(root, "lane/a")
+
+    class SchemaRecorder(lt.Recorder):
+        def rederive(self, tree: Path) -> int:
+            self.rederive_calls += 1
+            (tree / SCHEMA_FILE).write_text(
+                SCHEMA_BASE.replace("old_table", f"derived_{self.rederive_calls}"),
+                encoding="utf-8",
+            )
+            return 0
+
+    rec = SchemaRecorder()
+    assert lt._train(root, ["lane/a"], rec, tmp_path) == 0
+    tree = rec.tree
+    assert tree is not None
+    assert "derived_1" in lt._git(tree, "show", f"HEAD:{SCHEMA_FILE}")
+    assert lt._remote(root) == lt._git(tree, "rev-parse", "HEAD").strip()
+
+
+def test_schema_doc_rederive_not_measured_returns_2_and_pushes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _doc_repo(tmp_path)
+    floor = lt._floor(root)
+    lt._lane(root, "lane/a", {"a_new.py": "X = 1\n"})
+    lt._verdict(root, "lane/a")
+    rec = lt.Recorder()
+    rec.rederive = lambda tree: 2
+    assert lt._train(root, ["lane/a"], rec, tmp_path) == 2
+    assert lt._remote(root) == floor
+    assert "rederive" in capsys.readouterr().out.lower()
+
+
 def test_unlisted_generated_style_path_stops_without_silent_ours(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
