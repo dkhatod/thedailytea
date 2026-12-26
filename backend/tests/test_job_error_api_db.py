@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.job_claims import claim_batch
 from app.services.job_failures import error_json
 from app.services.jobs import reap_stale_running
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
     insert_job,

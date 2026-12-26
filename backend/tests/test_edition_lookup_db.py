@@ -23,7 +23,6 @@ from tests.edition_lookup_fixtures import (
     seed_placement,
     seed_versions,
 )
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
