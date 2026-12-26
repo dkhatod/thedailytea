@@ -16,6 +16,7 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _path)
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_size_pins as tsp  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_wave_materialize as twm  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -112,7 +113,7 @@ def _commands(on_size_pins: Any = None) -> tuple[wm.Commands, list[str]]:
                 "openapi.json",
                 "frontend/src/lib/api/generated/client.ts",
             ],
-            "fake rederive",
+            "chore(derived): refresh fake rederive",
         )
         return 0, "fake rederive"
 
@@ -242,6 +243,11 @@ def test_h1_like_wave_materializes_size_growth_and_new_file_budget_row(
     assert data["derived_before_materialize"] == []
     assert BUDGETS in data["derived_changed_paths"]
     assert TEST_REL in data["derived_changed_paths"]
+    twm._run(root, "checkout", "-q", "wave/h1")
+    try:
+        assert derive_gate.wave_materialized_derived_refresh(root, base) is True
+    finally:
+        twm._run(root, "checkout", "-q", BASE)
 
 
 def test_wave_refuses_wave_tip_growth_above_ceiling(

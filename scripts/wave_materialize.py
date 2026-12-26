@@ -385,7 +385,7 @@ def _commit_size_pin_outputs(
             "commit",
             "-q",
             "-m",
-            "chore(derived): record wave-tip size budgets and pins",
+            "chore(derived): refresh wave-tip size budgets and pins",
             "--",
             *changed,
             what="size-pins commit",
