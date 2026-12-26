@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1414,
-  "inline": 1834,
-  "total": 3248
+  "shared": 1416,
+  "inline": 1842,
+  "total": 3258
  },
  "concepts": [
   {
@@ -9554,7 +9554,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 44,
+   "consumers": 48,
    "lines": 13
   },
   {
@@ -9574,7 +9574,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 74
   },
   {
@@ -9584,7 +9584,7 @@
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 16,
+   "consumers": 18,
    "lines": 15
   },
   {
@@ -9598,6 +9598,16 @@
    "lines": 10
   },
   {
+   "name": "http_failure",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "http_failure",
+   "area": "backend/plugins",
+   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
+   "consumers": 14,
+   "lines": 22
+  },
+  {
    "name": "parse_feed",
    "kind": "function",
    "path": "backend/app/plugins/feedparse.py",
@@ -9606,16 +9616,6 @@
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
    "consumers": 13,
    "lines": 65
-  },
-  {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 12,
-   "lines": 22
   },
   {
    "name": "PluginManifest",
@@ -12796,6 +12796,26 @@
    "purpose": "Point the harness at `root` and load its config.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "Location",
+   "kind": "class",
+   "path": "plugins/concerts/concerts/common.py",
+   "symbol": "Location",
+   "area": "plugins/concerts",
+   "purpose": "One reader-chosen place to search, without coordinates.",
+   "consumers": 2,
+   "lines": 18
+  },
+  {
+   "name": "text_field",
+   "kind": "function",
+   "path": "plugins/concerts/concerts/common.py",
+   "symbol": "text_field",
+   "area": "plugins/concerts",
+   "purpose": "A stated non-empty string, whitespace-collapsed, or None.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "Found",

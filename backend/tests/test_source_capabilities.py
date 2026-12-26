@@ -23,6 +23,7 @@ EXPECTED = {
     "youtube": (True, "handle_or_link", ("name", "api_key"), True, True),
     "google_news": (True, "words", ("query", "none"), True, True),
     "anilist": (True, "name", ("name", "none"), True, True),
+    "concerts": (False, None, None, False, False),
     "all_events": (True, "city", None, False, False),
     "rss": (True, "url", None, False, True),
     "web_recipe": (False, "url", None, False, True),
