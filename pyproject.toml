@@ -423,6 +423,38 @@ tests = [
 ]
 why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/keyed_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/login_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/required_key_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/search_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/app/curated/flow/settle/arrange.py"
 tests = [
   "backend/tests/test_curated_book.py",

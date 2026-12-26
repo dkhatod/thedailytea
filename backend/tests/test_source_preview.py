@@ -661,3 +661,24 @@ async def test_preview_rate_limit_is_typed(
         assert second.json()["code"] == "rate_limited"
         assert second.headers.get("retry-after")
     await sweep_users(session, [user_id])
+
+
+async def test_search_with_no_matches_is_typed_no_results(
+    database: Database, session: AsyncSession, clean_plugins: None
+) -> None:
+    await _seed(session, {"search_demo"}, fixture_dir=FIXTURE_PLUGINS)
+    user_id = await make_user(session)
+    async with _client(database, plugins_dir=FIXTURE_PLUGINS) as (_app, client, _router):
+        await _auth(client, session, user_id)
+        response = await client.post(
+            "/v1/sources/preview", json={"plugin_id": "search_demo", "input": "!!!"}
+        )
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["state"] == "no_results"
+        assert data["available"] is False
+        assert data["reason"]["kind"] == "source_preview"
+        assert data["reason"]["code"] == "no_results"
+        assert data["reason"]["params"]["plugin_id"] == "search_demo"
+        assert data["reason"]["params"]["setup_input"] == "name"
+    await sweep_users(session, [user_id])

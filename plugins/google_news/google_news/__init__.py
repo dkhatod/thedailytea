@@ -45,6 +45,7 @@ from .search import (
     MAX_LIMIT,
     feed_url,
 )
+from .search import TOPICS as TOPICS
 from .search import (
     match_url as match_url,
 )
