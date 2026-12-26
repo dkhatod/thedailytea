@@ -8,14 +8,18 @@
 	 * reader decides what shows, so a chrome change can never move the camera.
 	 */
 
+	import CreditLine from '../layout/CreditLine.svelte';
+	import type { Credit } from '../layout/credits';
+
 	interface Props {
 		edgeHint: string | null;
 		edgeSide: 'left' | 'right';
 		flash: string | null;
 		help: string;
+		credits?: readonly Credit[];
 	}
 
-	let { edgeHint, edgeSide, flash, help }: Props = $props();
+	let { edgeHint, edgeSide, flash, help, credits = [] }: Props = $props();
 </script>
 
 {#if edgeHint}
@@ -27,6 +31,10 @@
 {/if}
 
 <p class="help" aria-hidden="true">{help}</p>
+
+{#if credits.length > 0}
+	<footer class="reader-credit"><CreditLine {credits} compact /></footer>
+{/if}
 
 <style>
 	.edge-hint {
@@ -67,6 +75,19 @@
 		pointer-events: none;
 	}
 	/* Fixed, not absolute: the help line sits beside the paper, not in it. */
+	.reader-credit {
+		position: fixed;
+		left: 12px;
+		bottom: 8px;
+		z-index: 44;
+		max-width: min(42vw, 420px);
+		color: rgb(244 236 217 / 0.72);
+		font-size: 10px;
+	}
+	.reader-credit :global(.credit-line) {
+		margin: 0;
+		color: inherit;
+	}
 	.help {
 		position: fixed;
 		left: 50%;
@@ -90,7 +111,8 @@
 	@media print {
 		.flash,
 		.edge-hint,
-		.help {
+		.help,
+		.reader-credit {
 			display: none !important;
 		}
 	}

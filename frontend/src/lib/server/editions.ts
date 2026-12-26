@@ -10,6 +10,7 @@ import { error, redirect } from '@sveltejs/kit';
 import type { EditionDetailDto } from '../api/editions';
 import type { components } from '../api/generated/client';
 import { editionLink, toEdition } from '../layout/adapt';
+import { readCreditConfig } from './creditConfig';
 import type { EditionPageData, NextEdition } from '../layout/types';
 import type { ReaderPagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
@@ -120,7 +121,11 @@ export async function loadEdition(
 		getJson<EditionDetailDto>(reader, token, `/v1/editions/${editionId}`),
 		readNextEdition(reader, token, slug)
 	]);
-	const edition = toEdition(detail);
+	const credit = readCreditConfig();
+	const edition = toEdition(detail, {
+		creditDisplay: credit.display,
+		creditPlacement: credit.placement
+	});
 	edition.planUrl = planUrlFor(editionId);
 	return {
 		slug,

@@ -24,6 +24,31 @@ Printing is a separate output. `PrintEdition` draws the A4 page plan through `Cu
 
 Notebook returns a kept mark to its exact version, block and UTF-16 range in the session reading context (`frontend/src/lib/notes/readingContext.ts`; no quote or note content). Each printed body group (`body:N`) names the block's index in the stored item-version payload body, the same index a kept mark's `block_index` stores, so page chrome the facts builder removes never shifts a passage to another block. On the paper route `frontend/src/lib/reader/printedPassage.ts` resolves the current frame's frozen wire plan against that exact version body: the printed lines plus a drop cap's carved `initial_text` must reconstruct the block text exactly, and only then does the reader land on that page, highlight the exact range (including the drop cap letter when the range covers it) and move keyboard focus there. An omitted frame, a substituted non-BMP glyph, changed whitespace or any other unverifiable mapping opens the exact article with an explicit unavailable-location notice and focuses the passage there; it never guesses a page or asks for a newer version. Frame and page are presentation, not identity, and the plan, manifest, wire bytes and ETags stay unchanged; editions frozen before the stored-index mapping keep their bytes and fall back to the exact article when their group cannot be verified. The adapter is read-time only with no storage, table, anchor id or runtime; removing it restores the prior article return. Without JavaScript the reading-order fallback remains.
 
+## Credits and attribution
+
+A source plugin may state optional attribution metadata in its manifest (`[credit] text` and an
+optional absolute http(s) `url`; opt-in, default-off; see [plugins](plugins.md#manifest)). When a
+new edition freezes its source snapshot, each such source entry carries `credit: {text, url?}`.
+This slice leaves the frozen page plan/wire and the picture primitive's text `credit` untouched, so
+existing editions and wire slices keep byte-identical output and ETags; a per-picture credit URL
+through plan/wire remains an owner/ADR approval surface (evidence patch in the lane).
+
+Credits render **default-ON** in the reader (surface footer and article overlay), the colophon
+and the edition footer/print footer: text is escaped, a stated URL is validated again before
+rendering as `<a target="_blank" rel="noopener noreferrer">`, an absent or unsafe URL falls back
+to text alone, and repeated equal credits are shown once per surface. `CREDIT_PLACEMENT=all`
+(default) also shows a source's credit in its article overlay; `CREDIT_PLACEMENT=footer` keeps
+the persistent footers and colophon only.
+
+Operator configuration is env-only (`backend/app/config_credit.py`; `CREDIT_DISPLAY`,
+`CREDIT_PLACEMENT`, `CREDIT_OPTOUT_ACKNOWLEDGED`). Credits are never hidden by default: a
+self-hosted operator may set `CREDIT_DISPLAY=hide` **only for private/personal use**, and must
+also set `CREDIT_OPTOUT_ACKNOWLEDGED=true`; an unacknowledged hide fails startup with
+`credit_optout_unacknowledged`, and the web server treats it as `show`. Hiding credits means the
+operator assumes responsibility for the source's terms; public or shared deployments should keep
+the compliant default (`show`). The API and worker still freeze stated credit metadata in new
+editions, so the rendering choice stays reversible and does not rewrite stored bytes.
+
 ## Why this story
 
 `GET /v1/editions/{id}/why` explains a printed story from its stored reasons and frozen edition metadata without composing or writing: the style-owned sentence and control, the source facts separated by who stated them, and a typed gap wherever the record is missing. The preview response carries the same read-only ledger as `why`. Contracts, gap codes and limits live in [the decision ledger](decision-ledger.md).

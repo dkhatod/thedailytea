@@ -8,6 +8,7 @@ hiding it.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
@@ -41,6 +42,8 @@ def frozen_sources(
     pool: Sequence[PoolCandidate],
     refused: Mapping[str, dict[str, int]],
     now: datetime,
+    *,
+    credits: Mapping[uuid.UUID, Mapping[str, object]] | None = None,
 ) -> dict[str, dict[str, object]]:
     """The edition's frozen source snapshot: counts, state word, reason and next check.
 
@@ -70,6 +73,11 @@ def frozen_sources(
             "source_id": str(source.source_id),
             "name": source.name,
             **({"stated_name": source.stated_name} if source.stated_name else {}),
+            **(
+                {"credit": dict(credits[source.source_id])}
+                if credits and source.source_id in credits
+                else {}
+            ),
             "priority": source.priority,
             "fresh": any(
                 ref.clock >= now - FRESH_WINDOW for ref in pool_by_source.get(source.alias, [])

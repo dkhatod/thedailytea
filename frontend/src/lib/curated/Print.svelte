@@ -10,12 +10,15 @@
 	 */
 	import Page from './Page.svelte';
 	import { frameOf, type ReaderPagePlan } from './page-plan';
+	import CreditLine from '../layout/CreditLine.svelte';
+	import type { Credit } from '../layout/credits';
 
 	interface Props {
 		plan: ReaderPagePlan;
+		credits?: readonly Credit[];
 	}
 
-	let { plan }: Props = $props();
+	let { plan, credits = [] }: Props = $props();
 
 	const frame = $derived(frameOf(plan));
 	// A plan composed before print stated its palette still prints the colours the
@@ -24,13 +27,18 @@
 </script>
 
 <div class="curated-print">
-	{#each plan.pages as page (page.n)}
+	{#each plan.pages as page, index (page.n)}
 		<div
 			class="curated-print-sheet"
 			style:width="{frame.width_px}px"
 			style:height="{frame.height_px}px"
 		>
 			<Page {page} plan={printed} {frame} />
+			{#if index === plan.pages.length - 1 && credits.length > 0}
+				<div class="curated-print-credit" style:color={printed.palette.ink}>
+					<CreditLine {credits} compact />
+				</div>
+			{/if}
 		</div>
 	{/each}
 </div>
@@ -49,5 +57,24 @@
 	.curated-print-sheet:last-child {
 		break-after: auto;
 		page-break-after: auto;
+	}
+	.curated-print-credit {
+		/* why: 29px foot band clears the 30px cover/back inset and body flow foot on the last sheet · credit */
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		box-sizing: border-box;
+		max-height: 29px;
+		padding: 3px 24px;
+		overflow: hidden;
+		font-size: 9px;
+		line-height: 1.2;
+	}
+	.curated-print-credit :global(.credit-line) {
+		margin: 0;
+		color: inherit;
+		font-size: inherit;
+		line-height: inherit;
 	}
 </style>
