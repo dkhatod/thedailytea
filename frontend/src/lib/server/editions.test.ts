@@ -25,7 +25,7 @@ function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`):
 function detail(number: number): EditionDetailDto {
 	return {
 		id: `edition-${number}`,
-		profile_id: PROFILE,
+		paper_id: PROFILE,
 		number,
 		composed_at: `2026-10-${10 + number}T10:00:00Z`,
 		status: 'ready',
@@ -82,11 +82,11 @@ function api(
 ) {
 	return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = new URL(String(input));
-		if (url.pathname === `/v1/profiles/${PROFILE}/schedule`) {
+		if (url.pathname === `/v1/papers/${PROFILE}/schedule`) {
 			return schedule ? json(schedule) : json({ code: 'error' }, 500);
 		}
 		const byNumber = url.pathname.match(
-			new RegExp(`^/v1/profiles/${PROFILE}/editions/by-number/(\\d+)$`)
+			new RegExp(`^/v1/papers/${PROFILE}/editions/by-number/(\\d+)$`)
 		);
 		if (byNumber) {
 			const found = lookup(editions, Number(byNumber[1]), hasMore);
@@ -120,8 +120,8 @@ describe('loadEdition against the API', () => {
 		// the by-number lookup, the detail and the schedule — three calls, no list scan
 		expect(fetchFn).toHaveBeenCalledTimes(3);
 		const paths = fetchFn.mock.calls.map((call) => new URL(String(call[0])).pathname);
-		expect(paths).toContain(`/v1/profiles/${PROFILE}/editions/by-number/2`);
-		expect(paths).not.toContain(`/v1/profiles/${PROFILE}/editions`);
+		expect(paths).toContain(`/v1/papers/${PROFILE}/editions/by-number/2`);
+		expect(paths).not.toContain(`/v1/papers/${PROFILE}/editions`);
 		for (const call of fetchFn.mock.calls) {
 			const init = call[1] as RequestInit;
 			expect(init.headers).toEqual({ cookie: 'tdt_session=session-token' });

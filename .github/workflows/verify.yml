@@ -10,9 +10,11 @@
 #                test gate is `verify-changed` inside the floor (owner-tests): this job does
 #                not re-run the backend/harness fast or slow suites, because the whole Python
 #                suite has one authoritative run per landing in `land-suite` (option A, owner
-#                21 Dec 2026). The fallback paths (`make tests-fe` / `make verify-fast`) are
-#                why this job also installs frontend/node_modules, Chromium and ripgrep: the
-#                floor's needs, not only the happy path's.
+#                21 Dec 2026). The fallback paths (`make tests-fe` / `make verify-fast`), a
+#                selected frontend test set and a selected python test that drives the frontend
+#                tree or a browser are why this job installs frontend/node_modules and
+#                Chromium/WebKit — conditionally, on verify-changed's own selection plan; ripgrep
+#                stays unconditional for `scripts/tests`.
 #   land-suite   optional/manual whole Python truth run (workflow_dispatch only, never
 #                pull_request or push): `make land-suite` runs every pytest root
 #                (`land_suite_config.SUITE_PATHS`) on a clean tree and writes the
@@ -152,6 +154,19 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: uv sync --locked
+      # The install gate is verify-changed's own selection, computed before any frontend/browser
+      # install: a backend-only diff pays neither install. The plan uses the floor's one base
+      # resolver (`scripts/land_floor.py`) so it cannot select against a different base than the
+      # floor. Any refusal fails this step (and the job) instead of guessing a plan.
+      - name: Compute verify-changed selection plan
+        id: verify_selection
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
+          plan="$(uv run python scripts/verify_changed.py --base "$base" --ci-plan)"
+          echo "$plan"
+          echo "$plan" >> "$GITHUB_OUTPUT"
       # Node exists here only for `make docs-drift`, which shells out to
       # `npx -y openapi-typescript@7.13.0`. That version cannot be a
       # devDependency: it peer-requires typescript@^5 and this project is on
@@ -205,26 +220,53 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
         run: uv run python scripts/migrate.py
-      # The frontend tree, because `verify-changed` runs `make tests-fe` when `impact_frontend`
-      # cannot attribute a change (a deleted file, a new route, a missing vitest relation), and
-      # `make verify-fast` (whose frontend stage is `npm run check` in `frontend/`) when the
-      # import graph cannot attribute the python half. The npm cache restored above makes this
-      # `npm ci` cheap; without it an unattributable diff would red on a missing node_modules
-      # instead of on its own tests. Above the floor because the floor's own owner-tests stage
-      # calls verify-changed and hits the same missing tree first.
-      - name: Install frontend tree (verify-changed's whole-suite fallback)
+      # Selected frontend/fallback work, not every backend run: `verify-changed`'s frontend
+      # selection (any selected `.test.ts`/`.e2e.ts` or its whole-suite fallback `make tests-fe`),
+      # a python fallback that runs `make verify-fast` (frontend `npm run check` and the
+      # edition_reel shots), or a selected python test that launches the frontend tree/browser.
+      # The plan step above sets needs_frontend; the witness below fails closed when it is true
+      # and the install is missing, so a skipped install never silently weakens a selected run.
+      - name: Install frontend tree (verify-changed frontend/fallback selection)
+        if: steps.verify_selection.outputs.needs_frontend == 'true'
         working-directory: frontend
-        run: npm ci --no-audit --no-fund
+        timeout-minutes: 5
+        run: |
+          # Bounded: a cold/degraded registry cannot hold the floor for minutes; 240 s is the
+          # same deadline docs-drift gives npx, and a timeout means the install, not the tests.
+          timeout 240 npm ci --no-audit --no-fund || {
+            status=$?
+            if [ "$status" -eq 124 ]; then
+              echo "::error title=npm ci timed out::The selected frontend/fallback tests need frontend/node_modules and npm ci did not finish in 240s. The floor did not run."
+            fi
+            exit "$status"
+          }
       # Chromium and WebKit, because `make tests-fe` — its no-FILES floor and its selected
-      # `.e2e.ts` files alike — launches Playwright, and `land-check`'s owner-tests can reach
-      # that path whenever the diff touches frontend routes or the selection falls back.
-      # `archive.e2e.ts` launches both engines itself (as nightly's comment says); Chromium
-      # alone reds it on `Executable doesn't exist ... /webkit/pw_run.sh` (PR #142). Without
-      # either browser the fallback reds on `Executable doesn't exist` (PR #129: owner-tests
-      # exit 2, 362 s) instead of measuring the selected tests.
-      - name: Install Chromium and WebKit (verify-changed's tests-fe fallback)
+      # `.e2e.ts` files alike — launches Playwright, and `archive.e2e.ts` launches both engines
+      # itself (as nightly's comment says); Chromium alone reds it on `Executable doesn't exist
+      # ... /webkit/pw_run.sh` (PR #142). Without either browser the fallback reds on
+      # `Executable doesn't exist` (PR #129: owner-tests exit 2, 362 s) instead of measuring the
+      # selected tests. Bounded: the baseline median is ~36 s and a stalled install hit 503 s
+      # (run 51726954205), so 420 s fails legibly instead of paying the job's whole budget; a
+      # timeout means the install, not the selected tests.
+      - name: Install Chromium and WebKit (verify-changed tests-fe/fallback selection)
+        if: steps.verify_selection.outputs.needs_frontend == 'true'
         working-directory: frontend
-        run: npx playwright install --with-deps chromium webkit
+        timeout-minutes: 8
+        run: |
+          timeout 420 npx playwright install --with-deps chromium webkit || {
+            status=$?
+            if [ "$status" -eq 124 ]; then
+              echo "::error title=Chromium/WebKit install timed out::The selected frontend/fallback tests need Playwright browsers and the install did not finish in 420s. The floor did not run."
+            fi
+            exit "$status"
+          }
+      # Fail closed: when the plan selected frontend/fallback work, the installs above must have
+      # produced the tree and both browsers before the floor runs. When the plan opted out, the
+      # witness records the skip; an absent/non-boolean plan output is refused, never read as false.
+      - name: Verify verify-changed selection install witness
+        env:
+          NEEDS_FRONTEND: ${{ steps.verify_selection.outputs.needs_frontend }}
+        run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"
       # `ubuntu-latest` ships no ripgrep, and `scripts/check_search_truth.py` shells `rg`
       # directly: the six `scripts/tests/test_check_search_truth.py` cases refused with exit 127
       # whenever the floor's owner tests or its whole-suite fallback reached `scripts/tests`.

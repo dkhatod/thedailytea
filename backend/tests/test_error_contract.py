@@ -458,7 +458,7 @@ def test_real_app_framework_malformed_json_dict_validation_and_request_id() -> N
             assert root_error["field"] == ""
 
             unauth = await client.get(
-                "/v1/profiles/00000000-0000-0000-0000-000000000000/editions/by-number/1"
+                "/v1/papers/00000000-0000-0000-0000-000000000000/editions/by-number/1"
             )
             assert unauth.status_code == 401
             assert unauth.json()["code"] == "auth_error"
@@ -555,7 +555,7 @@ def test_openapi_declares_problem_default_and_no_validation_schema() -> None:
 
 def test_opening_contract_responses_are_declared() -> None:
     spec = _spec()
-    operation = spec["paths"]["/v1/profiles/{profile_id}/editions/by-number/{number}"]["get"]
+    operation = spec["paths"]["/v1/papers/{paper_id}/editions/by-number/{number}"]["get"]
     responses = operation["responses"]
     assert set(responses) == {"200", "304", "401", "404", "422", "default"}
     assert responses["200"]["content"]["application/json"]["schema"] == {

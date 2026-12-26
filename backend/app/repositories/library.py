@@ -111,7 +111,7 @@ class PaperSource:
     """A paper's link to one source, after a change."""
 
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     desk: str | None
     treatment: str | None
@@ -255,7 +255,7 @@ _DELETE_LINKS = (
 )
 
 _ONE_LINK = (
-    "SELECT ps.source_id, ps.paper_id AS profile_id, ps.alias,"
+    "SELECT ps.source_id, ps.paper_id, ps.alias,"
     " ps.section_key AS desk, ps.treatment, ps.muted"
     " FROM paper_sources ps"
     " WHERE ps.user_id = :user_id AND ps.paper_id = :paper_id"
@@ -417,7 +417,7 @@ def _source(record: RowMapping) -> LibrarySource:
 def _link(record: RowMapping) -> PaperSource:
     return PaperSource(
         source_id=record["source_id"],
-        profile_id=record["profile_id"],
+        paper_id=record["paper_id"],
         alias=record["alias"],
         desk=record["desk"],
         treatment=record["treatment"],

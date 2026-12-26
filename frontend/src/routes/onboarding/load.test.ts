@@ -30,7 +30,7 @@ describe('onboarding load', () => {
 	it('returns the ready stage (and the reader path) when the job has succeeded and the first edition exists', async () => {
 		const request = event(`profile=${PROFILE}&job=42`, {
 			'/v1/jobs/42': { status: 'succeeded', error: null },
-			[`/v1/profiles/${PROFILE}/editions`]: { items: [{ id: 'e-1', number: 3 }] }
+			[`/v1/papers/${PROFILE}/editions`]: { items: [{ id: 'e-1', number: 3 }] }
 		});
 		const result = (await load(request)) as { stage: string; readerPath: string };
 
@@ -50,7 +50,7 @@ describe('onboarding load', () => {
 		const data = await load(
 			event(`profile=${PROFILE}&job=42`, {
 				'/v1/jobs/42': { status: 'succeeded', error: null },
-				[`/v1/profiles/${PROFILE}/editions`]: { items: [] }
+				[`/v1/papers/${PROFILE}/editions`]: { items: [] }
 			})
 		);
 
@@ -64,8 +64,8 @@ describe('onboarding load', () => {
 		const data = (await load(
 			event(`profile=${PROFILE}&job=42`, {
 				'/v1/jobs/42': { status: 'running', error: null },
-				[`/v1/profiles/${PROFILE}/editions`]: { items: [] },
-				[`/v1/profiles/${PROFILE}/sources`]: [
+				[`/v1/papers/${PROFILE}/editions`]: { items: [] },
+				[`/v1/papers/${PROFILE}/sources`]: [
 					{ id: 's-1', last_run_status: 'ok', last_run_at: '2026-10-31T07:00:00Z' },
 					{ id: 's-2', last_run_status: 'running', last_run_at: '2026-10-31T07:00:00Z' },
 					{ id: 's-3', last_run_status: null, last_run_at: null }
@@ -83,7 +83,7 @@ describe('onboarding load', () => {
 		const data = (await load(
 			event(`profile=${PROFILE}&job=42`, {
 				'/v1/jobs/42': { status: 'succeeded', error: null },
-				[`/v1/profiles/${PROFILE}/editions`]: { items: [{ id: 'e-1', number: 3 }] }
+				[`/v1/papers/${PROFILE}/editions`]: { items: [{ id: 'e-1', number: 3 }] }
 			})
 		)) as { reveal: { phase: string; target: string | null } };
 
@@ -95,7 +95,7 @@ describe('onboarding load', () => {
 		const data = (await load(
 			event(`profile=${PROFILE}&job=42`, {
 				'/v1/jobs/42': { status: 'running', error: null },
-				[`/v1/profiles/${PROFILE}/editions`]: { items: [] }
+				[`/v1/papers/${PROFILE}/editions`]: { items: [] }
 			})
 		)) as { reveal: { work: { detail: string; fraction: number | null } } };
 
@@ -106,8 +106,8 @@ describe('onboarding load', () => {
 	it('opens on the default paper with its sources already followed', async () => {
 		const data = (await load(
 			event('', {
-				'/v1/onboarding/paper': { profile_id: PROFILE, name: 'Ada Daily Tea' },
-				[`/v1/profiles/${PROFILE}/sources`]: [{ id: 's-1', name: 'Platformer' }],
+				'/v1/onboarding/paper': { paper_id: PROFILE, name: 'Ada Daily Tea' },
+				[`/v1/papers/${PROFILE}/sources`]: [{ id: 's-1', name: 'Platformer' }],
 				'/v1/onboarding/catalog': [{ alias: 'platformer', name: 'Platformer' }]
 			})
 		)) as {
@@ -126,8 +126,8 @@ describe('onboarding load', () => {
 	it('still opens when the suggestions cannot be loaded', async () => {
 		const data = (await load(
 			event('', {
-				'/v1/onboarding/paper': { profile_id: PROFILE, name: 'Tea' },
-				[`/v1/profiles/${PROFILE}/sources`]: []
+				'/v1/onboarding/paper': { paper_id: PROFILE, name: 'Tea' },
+				[`/v1/papers/${PROFILE}/sources`]: []
 			})
 		)) as { stage: string; catalog: unknown[] };
 

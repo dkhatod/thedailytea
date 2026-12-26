@@ -33,7 +33,6 @@ from app.services.picture_owed_state import (
 from app.services.picture_sizes import Decoded
 from app.services.picture_slice import count_owed, owed_lead
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow

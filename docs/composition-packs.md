@@ -41,7 +41,7 @@ the preview.
 `kind` (`desk`, `style` or `section`), `owner`, `description`, `base_style`, `rows` (style
 fragment files such as `desks.json`, `words.json`, for a style pack `tokens.json`, and for a
 section pack `section.json`), `provides`, `requires` (`style:magazine@<schema>`), `assets`
-(path + pinned sha256 + licence), `fonts`, `licences`, `docs`, `preview` and `checks`. The
+(path + pinned sha256 + licence, plus an optional `cutout` claim: `source_digest`, same-frame `frame_px`, `kind` and `alignment`), `fonts`, `licences`, `docs`, `preview` and `checks`. The
 manifest `id` and every provided `desk:<id>` must be names the base style rows do not state: a
 colliding id is refused as `id_house_vocabulary` with the base role/key and a fix to choose a
 unique id. Accepted ids are unique to the pack and absent from core/frontend source, so the name
@@ -104,6 +104,11 @@ pins the old frozen edition and plan bytes before and after desk and style packs
 upgraded. The recipes, examples, this page and the schema version are drift-checked; generated
 frontend exports and pins stay with their owners.
 
+Fixture previews share one process-local content-keyed composition memo
+(`backend/app/curated/probes/pack_cache.py`): identical style, editorial plan, ordered facts,
+frames and close return a deep copy of one result, while changed inputs, refusals and observable
+stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
+
 ## Finding codes
 
 - `id_dir_mismatch` — manifest id and folder name disagree.
@@ -123,6 +128,8 @@ frontend exports and pins stay with their owners.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
 - `render_page_missing` — a selected pack page is absent from the real-reader report.
 - `render_error` — the real reader refused or failed to draw a frame.
+- `cutout_asset_unreadable` — a pack asset with a `cutout` claim is not a readable RGBA-alpha image or grayscale mask.
+- `cutout_alignment_mismatch` — a pack asset's own pixels do not match its declared same-frame `frame_px`.
 - `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role or capability row the contract does not state.
 - `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, lists a required source as optional, or resolves to a refusal.
 - `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
@@ -130,6 +137,9 @@ frontend exports and pins stay with their owners.
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+A supplied cut-out asset must pin its licence, its sha256 and its same-frame pixels, so a pack check
+catches a missing licence, changed bytes, unreadable alpha or a frame that does not match before a
+page can offer it.
 
 ## Limits
 
