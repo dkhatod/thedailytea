@@ -82,7 +82,7 @@
   "scripts/compose_ext_scaffold.py": "post-D2 merged-tip refresh (#269): record data-only section refusal guidance growth at 337 lines within the 700 ceiling | pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "scripts/compose_ext_section.py": "post-D2 merged-tip refresh (#267): record section timing/shared measurement growth at 332 lines within the 700 ceiling",
   "scripts/derive_coverage.py": "post-#283 merged-tip refresh: record wave-hub-union script growth within existing 700/1900 ceilings",
-  "scripts/derive_gate.py": "post-#298 integration refresh: record wave provenance routing growth at 674 lines within the 700 ceiling",
+  "scripts/derive_gate.py": "post-#298 integration refresh: record wave provenance routing growth at 674 lines within the 700 ceiling; E8 floor diff uses diff_ref for _changed_paths with exact base for derived/size comparisons",
   "scripts/derive_manifest.py": "wave-owned hub union ownership class and owner rows for observed docs/ledger hubs; manifest stays within the 700-line ceiling",
   "scripts/derived_conflict.py": "post-#283 merged-tip refresh: record wave-hub-union script growth within existing 700/1900 ceilings",
   "scripts/edition_reel/loop.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
@@ -91,7 +91,7 @@
   "scripts/explain_setup_prerequisites.py": "post-#282 merged-tip refresh: record CI-selection script growth within existing 700/1900 ceilings",
   "scripts/explain_shape_setup.py": "post-#282 merged-tip refresh: record CI-selection script growth within existing 700/1900 ceilings",
   "scripts/ext.py": "generic source credit seam: add manifest_bad_credit finding code/fix and document allowed credit field within existing 700 ceiling",
-  "scripts/impact.py": "base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice",
+  "scripts/impact.py": "base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice; E8 floor diff uses diff_ref for changed paths while base-derived comparisons stay exact",
   "scripts/land_check.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/land_precheck.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/land_train.py": "post-#283 merged-tip refresh: record wave-hub-union script growth within existing 700/1900 ceilings",
@@ -172,5 +172,14 @@
   "scripts/tests/test_check_perf.py": "PR-A perf truth slice: red-first p95/RSS missing-field exit 2, target/pin reds, write door and perf doc-owner tests",
   "scripts/tests/test_check_perf_bytes.py": "PR-A perf truth slice: byte-pin fixtures include the required p95/rss_mb contract maps",
   "scripts/tests/test_config_explain.py": "PR #306 credit attribution: cover enum and bool Settings env rules in the config_explain witness within the 700 ceiling",
-  "scripts/tests/test_eval.py": "PR-A/PR-B perf truth refresh: compose p95 pin plus red-first RSS producer and --rss-json CLI tests"
+  "scripts/tests/test_eval.py": "PR-A/PR-B perf truth refresh: compose p95 pin plus red-first RSS producer and --rss-json CLI tests",
+  "scripts/base_refusal.py": "E8 floor diff helper: diff_ref resolves merge-base(base, HEAD) for changed-path owners while retaining exact base",
+  "scripts/check_sizes.py": "E8 floor diff: changed_files uses base_refusal.diff_ref while --base floor stays exact",
+  "scripts/impact_deletion.py": "E8 floor diff: deletion and rename diffs use base_refusal.diff_ref while base_importers reads exact base",
+  "scripts/impact_frontend.py": "E8 floor diff: frontend changed/deletion and vitest relation use base_refusal.diff_ref while Selection.base stays the caller base",
+  "scripts/land_rows.py": "E1 cheap-first floor: run_steps stops at first red, prints skipped rows, and finish_floor reports planned/stopped",
+  "scripts/land_suite_config.py": "E1 cheap-first floor: parity trio files/owned env and selected_timeout moved beside suite config",
+  "scripts/verdict.py": "E8 floor diff: deletion list uses base_refusal.diff_ref while coverage base label stays exact",
+  "scripts/verify_tally.py": "E8 floor diff: changed_paths uses base_refusal.diff_ref so base-only work is not selected",
+  "tools/test_visibility/selection.py": "E1 parity trio dedupe: Selection.drop_owned removes stage-owned files and their reasons"
 }

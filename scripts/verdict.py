@@ -35,6 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # `harness.core.proc` is the repo's one proc primitive
 
+import base_refusal  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 import check_sizes  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 import explain_gates  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 import quarantine  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
@@ -182,8 +183,11 @@ def gather(base: str | None, *, slow: bool, timeout: float, lane: str | None = N
     # (ADR-0194). The distinction is load-bearing: an empty diff is also an empty list, and it is
     # the signature of a broken transplant, which must stay loud (S2b's first pass produced 18
     # confident verdicts over one).
+    diff_ref = base_refusal.diff_ref(repo_root(), ref)
     deletions = tuple(
-        path for path in git("diff", "--name-only", "--diff-filter=D", ref).splitlines() if path
+        path
+        for path in git("diff", "--name-only", "--diff-filter=D", diff_ref).splitlines()
+        if path
     )
     files = tuple(verify_tally.test_files())
     needed = tests_that_reach(changed, files)

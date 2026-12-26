@@ -97,10 +97,13 @@ def _show(root: Path, commit: str, path: str) -> str | None:
 
 
 def _changed_paths(root: Path, base: str) -> set[str]:
+    import base_refusal  # pyrefly: ignore[missing-import]
+
+    ref = base_refusal.diff_ref(root, base)
     paths = {
         one
         for one in _git(
-            root, "diff", "--name-only", "-z", "--diff-filter=ACMRD", "--no-renames", base
+            root, "diff", "--name-only", "-z", "--diff-filter=ACMRD", "--no-renames", ref
         )
         if one
     }
