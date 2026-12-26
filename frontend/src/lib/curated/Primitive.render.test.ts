@@ -77,6 +77,41 @@ describe("house effects", () => {
     expect(gone).toContain("Apothecary cover");
   });
 
+  it("draws a labelled placeholder for a missing bound source, never an empty box", () => {
+    const placeholder = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "picture",
+          role: "picture",
+          src: null,
+          alt: "Sleeve unavailable",
+          credit: "Photo Co",
+          picture_placeholder: true,
+        },
+        palette,
+      },
+    }).body;
+    expect(placeholder).toContain('data-missing="true"');
+    expect(placeholder).toContain('data-placeholder="true"');
+    expect(placeholder).toContain("Sleeve unavailable");
+    const credited = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "picture",
+          role: "picture",
+          src: null,
+          alt: null,
+          credit: "Photo Co",
+          picture_placeholder: true,
+        },
+        palette,
+      },
+    }).body;
+    expect(credited).toContain("Photo Co");
+  });
+
   it("prints a picture credit in the plan's light paper ink, not a black slab", () => {
     const credit = render(PrimitiveView, {
       props: {
