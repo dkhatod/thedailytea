@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/sources.py backend/app/api/v1/source_shapes.py backend/app/api/v1/source_tags.py backend/app/services/sources.py backend/app/services/plugins.py backend/app/plugins/sdk.py
-verified: 2026-12-25
+verified: 2026-12-26
 ---
 
 # Plugins and ingestion
