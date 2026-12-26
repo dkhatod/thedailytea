@@ -47,6 +47,11 @@ def pin_doc(**overrides: object) -> dict:
             "grab_p50_ms": 15000.0,
             "cold_first_p50_ms": None,
         },
+        "p95": {"compose_p95_ms": 70000.0},
+        "rss_mb": {
+            "compose_per_frame_a4_mb": 300.0,
+            "compose_per_frame_phone_mb": 310.0,
+        },
         "family_share_pct": {"compose.facts": 5.0, "compose.templates": 50.0},
     }
     doc.update(overrides)
@@ -74,6 +79,11 @@ def measured_doc(**overrides: object) -> dict:
             "compose_p50_ms": 50000.0,
             "grab_p50_ms": 15000.0,
             "cold_first_p50_ms": None,
+        },
+        "p95": {"compose_p95_ms": 70000.0},
+        "rss_mb": {
+            "compose_per_frame_a4_mb": 300.0,
+            "compose_per_frame_phone_mb": 310.0,
         },
         "family_share_pct": {"compose.facts": 5.0, "compose.templates": 50.0},
         "families": {
@@ -121,7 +131,10 @@ def test_the_pin_at_the_measured_values_is_green(
 ) -> None:
     wire(tmp_path, monkeypatch, measured=measured_doc(), pin=pin_doc())
     assert check_perf.main([]) == 0
-    assert "perf: green" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "perf: snapshot-pin" in out
+    assert "not a live measurement" in out
+    assert "perf: green" not in out
 
 
 def test_journey_p50_within_tolerance_is_green(
@@ -131,7 +144,7 @@ def test_journey_p50_within_tolerance_is_green(
     measured["journeys"]["compose_p50_ms"] = 74000.0  # pin 50 000 x 1.5 = 75 000
     wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
     assert check_perf.main([]) == 0
-    assert "green" in capsys.readouterr().out
+    assert "snapshot-pin" in capsys.readouterr().out
 
 
 def test_journey_p50_above_pin_times_tolerance_reds_naming_the_numbers(
@@ -334,6 +347,155 @@ def test_write_requires_a_pool_sha_reason_row_to_rebaseline(
     assert check_perf.main(["--write"]) == 2
     assert pin_file.read_text(encoding="utf-8") == before
     assert "NOT COMPARABLE" in capsys.readouterr().out
+
+
+def test_missing_p95_section_not_measured_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    measured = measured_doc()
+    measured.pop("p95")
+    wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
+    assert check_perf.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out
+    assert "p95" in out
+
+
+def test_missing_p95_key_not_measured_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    measured = measured_doc()
+    measured["p95"].pop("compose_p95_ms")
+    wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
+    assert check_perf.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out
+    assert "compose_p95_ms" in out
+
+
+def test_null_p95_pin_not_measured_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pin = pin_doc(p95={"compose_p95_ms": None})
+    wire(tmp_path, monkeypatch, measured=measured_doc(), pin=pin)
+    assert check_perf.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out
+    assert "compose_p95_ms" in out
+
+
+def test_missing_rss_key_not_measured_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    measured = measured_doc()
+    measured["rss_mb"].pop("compose_per_frame_a4_mb")
+    wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
+    assert check_perf.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out
+    assert "compose_per_frame_a4_mb" in out
+
+
+def test_null_rss_pin_not_measured_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pin = pin_doc(rss_mb={"compose_per_frame_a4_mb": 300.0, "compose_per_frame_phone_mb": None})
+    wire(tmp_path, monkeypatch, measured=measured_doc(), pin=pin)
+    assert check_perf.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out
+    assert "compose_per_frame_phone_mb" in out
+
+
+def test_p95_above_pin_times_tolerance_reds_naming_p95(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    measured = measured_doc()
+    measured["p95"]["compose_p95_ms"] = 106000.0
+    wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
+    assert check_perf.main([]) == 1
+    out = capsys.readouterr().out
+    assert "perf: RED" in out
+    assert "compose_p95_ms" in out
+    assert "106000" in out and "70000" in out
+
+
+def test_rss_above_350_target_reds_even_within_pin_tolerance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    measured = measured_doc()
+    measured["rss_mb"]["compose_per_frame_a4_mb"] = 360.0
+    wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
+    assert check_perf.main([]) == 1
+    out = capsys.readouterr().out
+    assert "perf: RED" in out
+    assert "compose_per_frame_a4_mb" in out
+    assert "350" in out
+
+
+def test_rss_above_pin_tolerance_reds_naming_field(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pin = pin_doc(rss_mb={"compose_per_frame_a4_mb": 200.0, "compose_per_frame_phone_mb": 200.0})
+    measured = measured_doc()
+    measured["rss_mb"]["compose_per_frame_a4_mb"] = 301.0
+    wire(tmp_path, monkeypatch, measured=measured, pin=pin)
+    assert check_perf.main([]) == 1
+    out = capsys.readouterr().out
+    assert "compose_per_frame_a4_mb" in out
+    assert "301" in out and "200" in out
+
+
+def test_write_fills_missing_p95_and_rss_pins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pin = pin_doc(
+        p95={"compose_p95_ms": None},
+        rss_mb={"compose_per_frame_a4_mb": None, "compose_per_frame_phone_mb": None},
+    )
+    pin_file, _, _ = wire(tmp_path, monkeypatch, measured=measured_doc(), pin=pin)
+    assert check_perf.main(["--write"]) == 0
+    written = json.loads(pin_file.read_text(encoding="utf-8"))
+    assert written["p95"]["compose_p95_ms"] == 70000.0
+    assert written["rss_mb"]["compose_per_frame_a4_mb"] == 300.0
+    assert written["rss_mb"]["compose_per_frame_phone_mb"] == 310.0
+    assert "pin updated" in capsys.readouterr().out
+
+
+def test_write_refuses_p95_raise_without_a_reason_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pin = pin_doc(p95={"compose_p95_ms": 60000.0})
+    measured = measured_doc()
+    measured["p95"]["compose_p95_ms"] = 70000.0
+    pin_file, _, _ = wire(tmp_path, monkeypatch, measured=measured, pin=pin)
+    before = pin_file.read_text(encoding="utf-8")
+    assert check_perf.main(["--write"]) == 1
+    assert pin_file.read_text(encoding="utf-8") == before
+    out = capsys.readouterr()
+    assert "refused" in out.err and "compose_p95_ms" in out.err
+
+
+def test_write_refuses_missing_snapshot_p95(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    measured = measured_doc()
+    measured.pop("rss_mb")
+    pin_file, _, _ = wire(tmp_path, monkeypatch, measured=measured, pin=pin_doc())
+    before = pin_file.read_text(encoding="utf-8")
+    assert check_perf.main(["--write"]) == 2
+    assert pin_file.read_text(encoding="utf-8") == before
+    assert "NOT MEASURED" in capsys.readouterr().out
+
+
+def test_perf_doc_owner_exists_and_makefile_cites_no_dead_playbook() -> None:
+    root = Path(__file__).resolve().parents[2]
+    makefile = (root / "Makefile").read_text(encoding="utf-8")
+    assert "docs/harness/PERF.md" not in makefile
+    doc = (root / "docs" / "tooling.md").read_text(encoding="utf-8")
+    assert "Performance snapshot pin" in doc
+    source = (root / "scripts" / "check_perf.py").read_text(encoding="utf-8")
+    assert "snapshot pin" in source.lower()
 
 
 def test_raise_reason_with_unknown_metric_is_red(

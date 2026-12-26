@@ -247,7 +247,7 @@
     "check_perf": {
       "role": "gate",
       "owner": "composition",
-      "lines": 389,
+      "lines": 492,
       "callers": {
         "make": [
           "check-perf",
@@ -258,7 +258,9 @@
           "scripts/tests/test_check_perf.py",
           "scripts/tests/test_check_perf_bytes.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/tooling.md"
+        ],
         "ci": []
       },
       "selftest": [
@@ -273,7 +275,7 @@
     "check_perf_rules": {
       "role": "library",
       "owner": "composition",
-      "lines": 108,
+      "lines": 185,
       "callers": {
         "make": [],
         "scripts": [
@@ -497,7 +499,7 @@
     "check_tenant_scope": {
       "role": "gate",
       "owner": "product",
-      "lines": 625,
+      "lines": 628,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1310,7 +1312,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 427,
+      "lines": 429,
       "callers": {
         "make": [],
         "scripts": [
@@ -1757,7 +1759,7 @@
     "ext": {
       "role": "gate",
       "owner": "product",
-      "lines": 693,
+      "lines": 697,
       "callers": {
         "make": [
           "ext"
