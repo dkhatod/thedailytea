@@ -1,8 +1,4 @@
 <script lang="ts">
-	/**
-	 * One credit line: every stated source credit once, a safe external link when a URL is
-	 * stated, otherwise the text alone. Svelte escapes the text; no HTML is trusted.
-	 */
 	import { safeCreditUrl, uniqueCredits, type Credit } from './credits';
 
 	interface Props {

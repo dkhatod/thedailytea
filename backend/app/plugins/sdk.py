@@ -201,5 +201,4 @@ class PluginManifest:
     # hands the plugin `access_token` in its config for one fetch; it never sees
     # the refresh token or the app's secret.
     auth_provider: str | None = None
-    # Optional attribution metadata ([credit] in plugin.toml); absent means default-off.
     credit: PluginCredit | None = None

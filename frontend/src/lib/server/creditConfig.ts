@@ -1,9 +1,3 @@
-/**
- * Operator credit configuration, read on the SvelteKit server from the same env names the
- * API uses (backend/app/config_credit.py). Default is ON everywhere. An unacknowledged hide
- * stays visible: the API refuses to boot with it, and the reader never silently drops a
- * credit on its own.
- */
 export interface CreditConfig {
 	display: 'show' | 'hide';
 	placement: 'all' | 'footer';

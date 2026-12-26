@@ -189,7 +189,6 @@ export interface EditionItem {
   publishedAt: string | null;
   /** The source's own display name, from the edition's frozen source snapshot. */
   source: string;
-  /** The source's stated credit, when the source plugin declares one. */
   credit?: Credit;
   /** The platform the source lives on ("Substack", "YouTube"), when known. */
   platform?: string;
@@ -464,7 +463,6 @@ export interface Edition {
   status: "ready" | "partial";
   layout: FrozenLayout;
   items: EditionItem[];
-  /** Every source credit this edition's frozen snapshot states once (shown by default). */
   credits?: Credit[];
   /** Sources that were unavailable for this edition. */
   notices?: SourceNotice[];

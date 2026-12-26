@@ -119,7 +119,6 @@ export function localDateOf(iso: string, timeZone: string): string {
 export interface AdaptOptions {
   paperName?: string;
   timezone?: string;
-  /** Operator credit policy read on the server; default is show everywhere. */
   creditDisplay?: 'show' | 'hide';
   creditPlacement?: 'all' | 'footer';
 }

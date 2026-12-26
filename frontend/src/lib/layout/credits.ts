@@ -1,11 +1,3 @@
-/**
- * Generic, data-driven source credits (owner credit policy, 2026-12-26).
- *
- * A credit is text a source states plus an optional safe external URL. This module owns
- * reading the frozen source snapshot, validating the URL, de-duplicating one credit and
- * keeping the text-only fallback when there is no URL. Components still validate before
- * drawing an anchor, so a hand-built fixture cannot smuggle an unsafe link.
- */
 export interface Credit {
   text: string;
   url?: string | null;
@@ -14,7 +6,6 @@ export interface Credit {
 const MAX_TEXT = 200;
 const MAX_URL = 500;
 
-/** An absolute public http(s) URL with no credentials, or null when it is not safe to link. */
 export function safeCreditUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
@@ -34,7 +25,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** One valid credit from a frozen source entry's `credit` metadata, or null. */
 export function creditFrom(raw: unknown): Credit | null {
   if (!isRecord(raw)) return null;
   const text = typeof raw.text === 'string' ? raw.text.trim() : '';
@@ -42,7 +32,6 @@ export function creditFrom(raw: unknown): Credit | null {
   return { text, url: safeCreditUrl(raw.url) };
 }
 
-/** De-duplicate credits by text and URL, preserving first appearance order. */
 export function uniqueCredits(credits: readonly Credit[]): Credit[] {
   const seen = new Set<string>();
   const out: Credit[] = [];
@@ -58,7 +47,6 @@ export function uniqueCredits(credits: readonly Credit[]): Credit[] {
   return out;
 }
 
-/** Every source credit the edition's frozen source snapshot states, once each. */
 export function creditsFromFrozenSources(frozen: Record<string, unknown>): Credit[] {
   const found: Credit[] = [];
   for (const entry of Object.values(frozen)) {
@@ -69,7 +57,6 @@ export function creditsFromFrozenSources(frozen: Record<string, unknown>): Credi
   return uniqueCredits(found);
 }
 
-/** One item's source credit via its matched_feed alias, or null when none is stated. */
 export function itemCreditFrom(
   frozen: Record<string, unknown>,
   reasons: readonly { code?: string; params?: Record<string, unknown> }[]

@@ -59,8 +59,7 @@
 		page-break-after: auto;
 	}
 	.curated-print-credit {
-		/* The foot band below the folio: the last sheet keeps the credit instead of adding
-		   a page; 29px clears the 30px cover/back inset and the body flow foot. */
+		/* why: 29px foot band clears the 30px cover/back inset and body flow foot on the last sheet · credit */
 		position: absolute;
 		left: 0;
 		right: 0;

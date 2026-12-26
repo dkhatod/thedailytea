@@ -14,7 +14,6 @@
 		base: string;
 		/** Why items did not print, when the API reported cuts. */
 		cuts?: CutCounts;
-		/** Source credits stated by the edition's frozen source snapshot. */
 		credits?: Credit[];
 	}
 
