@@ -157,5 +157,7 @@
   "frontend/src/lib/layout/EditionPage.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/reader/Reader.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/reader/ReaderArticle.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
-  "frontend/src/lib/reader/ReaderChrome.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings"
+  "frontend/src/lib/reader/ReaderChrome.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
+  "scripts/tests/test_config_explain.py": "PR #306 credit attribution: cover enum and bool Settings env rules in the config_explain witness within the 700 ceiling",
+  "backend/tests/test_curated_cap_handoff.py": "PR #306 credit attribution: stub the new credits_for_sources read in the existing cap-handoff witness within the 700 ceiling"
 }
