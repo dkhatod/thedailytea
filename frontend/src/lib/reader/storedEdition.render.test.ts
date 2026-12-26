@@ -2,7 +2,7 @@
  * The reviewer's condition, on a **stored** edition: every placement paints its own title, source,
  * item-version identity, text and continuation.
  *
- * The fixture `layout/fixtures/edition-shared-page.json` is the `EditionDetailDto` body the
+ * The fixture `layout/fixtures/edition-shared-page.json` is the stored edition body the
  * production reader consumes - written by a real `ComposeService.compose` and read back through
  * `GET /v1/editions/{id}`, then normalised by the backend's own test. It is the input the adapter
  * takes, so this renders the production path (`toEdition` -> `PlacedSheet`) and not a plan.
@@ -17,20 +17,14 @@
  * Nothing was loosened to follow it: every fact the three-sheet version asserted is still asserted,
  * and the two sheets it never had are asserted too.
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { toEdition } from '../layout/adapt';
-import type { EditionDetailDto } from '../api/editions';
 import { placedPages } from '../layout/page';
 import PlacedSheet from './PlacedSheet.svelte';
+import { STORED_EDITION_FIXTURE as RAW, storedEditionResponse } from './storedEditionFixture';
 
-const RAW = JSON.parse(
-	readFileSync(path.join(process.cwd(), 'src/lib/layout/fixtures/edition-shared-page.json'), 'utf8')
-) as EditionDetailDto;
-
-const EDITION = toEdition(RAW);
+const EDITION = toEdition(storedEditionResponse(RAW));
 
 /** The text a reader sees: tags gone, whitespace collapsed. */
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -109,13 +103,15 @@ describe('an edition composed before the index sheet existed', () => {
 	 * received from a compose that spent three. The reader draws the sheets its rows name, so the
 	 * four-sheet fixture above must not have taught it to expect four.
 	 */
-	const older = toEdition({
-		...RAW,
-		page_count: 3,
-		items: RAW.items
-			.filter((item) => !item.display?.index)
-			.map((item) => (item.page === 'A4' ? { ...item, page: 'A3' } : item))
-	} as EditionDetailDto);
+	const older = toEdition(
+		storedEditionResponse({
+			...RAW,
+			page_count: 3,
+			items: RAW.items
+				.filter((item) => !item.display?.index)
+				.map((item) => (item.page === 'A4' ? { ...item, page: 'A3' } : item))
+		})
+	);
 
 	it('still paints three pages, in order', () => {
 		expect(placedPages(older).map((page) => page.key)).toEqual(['A1', 'A2', 'A3']);

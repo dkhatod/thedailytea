@@ -4,8 +4,10 @@ import {
   safeCreditUrl,
 } from './credits';
 import { toEdition } from './adapt';
-import type { EditionDetailDto } from '../api/editions';
+import type { components } from '../api/generated/client';
 import { readCreditConfig } from '../server/creditConfig';
+
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
 
 const FROZEN = {
   alpha: {
@@ -71,7 +73,7 @@ describe('generic credit metadata', () => {
           reasons: [{ kind: 'signal', code: 'matched_feed', params: { alias: 'alpha' } }],
         },
       ],
-    } as unknown as EditionDetailDto;
+    } as unknown as EditionDetailResponse;
 
     const shown = toEdition(detail);
     expect(shown.credits).toEqual([

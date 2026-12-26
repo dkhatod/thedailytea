@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditionDetailDto } from '../../../../../../lib/api/editions';
+import type { components } from '../../../../../../lib/api/generated/client';
 import type { ReaderPagePlan } from '../../../../../../lib/curated/page-plan';
 import { load as loadEditionPage } from '../+page.server';
 import { load as loadPrint } from './+page.server';
@@ -29,10 +29,13 @@ const PLAN: ReaderPagePlan = {
 	print_palette: PRINT_PALETTE,
 	pages: [{ n: 1, role: 'body', primitives: [] }]
 };
-const DETAIL: EditionDetailDto = {
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
+
+const DETAIL: EditionDetailResponse = {
 	id: EDITION_ID,
 	paper_id: PROFILE,
 	number: 3,
+	local_date: '2026-10-12',
 	composed_at: '2026-10-12T10:00:00Z',
 	status: 'ready',
 	frozen_layout: {
@@ -43,12 +46,15 @@ const DETAIL: EditionDetailDto = {
 	frozen_sources: { feed: { name: 'The Feed', priority: 3, fresh: true } },
 	cut_window_count: 0,
 	cut_seen_count: 0,
+	owed_pictures: 0,
+	paper_generation: 0,
 	items: [
 		{
 			section_key: 'a',
 			position: 0,
 			title: 'Story 3',
 			url: 'https://example.com/s',
+			open_at: 'reader',
 			reasons: [{ kind: 'included', code: 'matched_feed', params: { alias: 'feed' } }]
 		}
 	]

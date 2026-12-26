@@ -7,7 +7,6 @@
  * does for auth. FastAPI is never reached from the browser.
  */
 import { error, redirect } from '@sveltejs/kit';
-import type { EditionDetailDto } from '../api/editions';
 import type { components } from '../api/generated/client';
 import { editionLink, toEdition } from '../layout/adapt';
 import { readCreditConfig } from './creditConfig';
@@ -20,6 +19,7 @@ const SESSION_COOKIE = 'tdt_session';
 const SIDEBAR_LIMIT = 100;
 
 type EditionLookupDto = components['schemas']['EditionLookupResponse'];
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
 
 interface Reader {
 	fetch: typeof fetch;
@@ -118,7 +118,7 @@ export async function loadEdition(
 	const editionId = found.edition.id;
 
 	const [detail, nextEdition] = await Promise.all([
-		getJson<EditionDetailDto>(reader, token, `/v1/editions/${editionId}`),
+		getJson<EditionDetailResponse>(reader, token, `/v1/editions/${editionId}`),
 		readNextEdition(reader, token, slug)
 	]);
 	const credit = readCreditConfig();

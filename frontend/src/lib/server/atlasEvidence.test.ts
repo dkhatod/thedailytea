@@ -17,7 +17,7 @@ const item = (n: number, source: string, title: string, version: string, section
 
 function setup(editionCount = 2) {
 	for (const k of Object.keys(routes)) delete routes[k];
-	routes['/v1/papers/p1/editions'] = { items: Array.from({ length: editionCount }, (_, i) => ({ id: `e${i + 1}`, number: i + 1, composed_at: `2026-03-0${i + 1}T06:30:00Z` })) };
+	routes['/v1/papers/p1/editions'] = { items: Array.from({ length: editionCount }, (_, i) => ({ id: `e${i + 1}`, number: i + 1, local_date: `2026-03-0${i + 1}`, composed_at: `2026-03-0${i + 1}T06:30:00Z` })) };
 	routes['/v1/papers/p1/desks'] = { desks: [{ desk_id: 'technology', name: 'Technology' }] };
 	routes['/v1/papers/p1/library'] = {
 		items: [
@@ -26,8 +26,8 @@ function setup(editionCount = 2) {
 		], next_name: null, next_id: null
 	};
 	routes['/v1/papers/p1'] = { id: 'p1', name: 'Field Notes' };
-	routes['/v1/editions/e1'] = { id: 'e1', number: 1, composed_at: '2026-03-01T06:30:00Z', items: [item(0, 'Wire Tech', 'A', 'v1', 'technology', 's1'), item(1, 'Old Gazette', 'B', 'v2', 'world', 's-old')] };
-	routes['/v1/editions/e2'] = { id: 'e2', number: 2, composed_at: '2026-03-02T06:30:00Z', items: [item(0, 'wire tech', 'C', 'v3', 'technology', 's1')] };
+	routes['/v1/editions/e1'] = { id: 'e1', number: 1, local_date: '2026-03-01', composed_at: '2026-03-01T06:30:00Z', items: [item(0, 'Wire Tech', 'A', 'v1', 'technology', 's1'), item(1, 'Old Gazette', 'B', 'v2', 'world', 's-old')] };
+	routes['/v1/editions/e2'] = { id: 'e2', number: 2, local_date: '2026-03-02', composed_at: '2026-03-02T06:30:00Z', items: [item(0, 'wire tech', 'C', 'v3', 'technology', 's1')] };
 	routes['/v1/notes'] = { items: [{ id: 'n1', title: 'A thought', created_at: '2026-03-03T10:00:00Z' }] };
 	routes['/v1/notes/n1/kept'] = { marks: [{ highlight_id: 'h1', item_version_id: 'v3', quote: 'q', colour: 'sky', item_title: 'C' }, { highlight_id: 'h2', item_version_id: 'v-unknown', quote: 'z', colour: 'rose', item_title: null }], sources: [] };
 	routes['/v1/items/v3/highlights'] = { items: [{ id: 'h1', item_version_id: 'v3', colour: 'sky', note: null, created_at: '2026-03-02T09:00:00Z' }] };
@@ -63,7 +63,7 @@ describe('reading a paper into evidence', () => {
 
 	it('never makes a Friday reprint the origin of a Monday clipping', async () => {
 		setup(3);
-		routes['/v1/editions/e3'] = { id: 'e3', number: 3, composed_at: '2026-03-03T06:30:00Z', items: [item(0, 'Wire Tech', 'A again', 'v1', 'technology', 's1')] };
+		routes['/v1/editions/e3'] = { id: 'e3', number: 3, local_date: '2026-03-03', composed_at: '2026-03-03T06:30:00Z', items: [item(0, 'Wire Tech', 'A again', 'v1', 'technology', 's1')] };
 		routes['/v1/notes/n1/kept'] = { marks: [{ highlight_id: 'h1', item_version_id: 'v1', quote: 'q', colour: 'sky', item_title: 'A' }], sources: [] };
 		routes['/v1/items/v1/highlights'] = { items: [{ id: 'h1', item_version_id: 'v1', colour: 'sky', note: null, created_at: '2026-03-02T09:00:00Z' }] };
 		const r = await readEvidence(event);
@@ -84,7 +84,7 @@ describe('reading a paper into evidence', () => {
 
 	it('does not reassign printing when a name is reused by another outlet', async () => {
 		setup();
-		routes['/v1/editions/e1'] = { id: 'e1', number: 1, composed_at: '2026-03-01T06:30:00Z', items: [item(0, 'Wire Tech', 'A', 'v1', 'technology', 's-old'), item(1, 'Old Gazette', 'B', 'v2', 'world', 's-old')] };
+		routes['/v1/editions/e1'] = { id: 'e1', number: 1, local_date: '2026-03-01', composed_at: '2026-03-01T06:30:00Z', items: [item(0, 'Wire Tech', 'A', 'v1', 'technology', 's-old'), item(1, 'Old Gazette', 'B', 'v2', 'world', 's-old')] };
 		const r = await readEvidence(event);
 		if (!r.ok) throw new Error('read failed');
 		const e = r.evidence;
@@ -95,7 +95,7 @@ describe('reading a paper into evidence', () => {
 
 	it('records a missing middle edition as a gap, not an absence', async () => {
 		setup(3);
-		routes['/v1/editions/e3'] = { id: 'e3', number: 3, composed_at: '2026-03-03T06:30:00Z', items: [item(0, 'Late Wire', 'Late', 'v9', 'technology', 's-late')] };
+		routes['/v1/editions/e3'] = { id: 'e3', number: 3, local_date: '2026-03-03', composed_at: '2026-03-03T06:30:00Z', items: [item(0, 'Late Wire', 'Late', 'v9', 'technology', 's-late')] };
 		delete routes['/v1/editions/e2'];
 		const r = await readEvidence(event);
 		if (!r.ok) throw new Error('read failed');
@@ -107,11 +107,22 @@ describe('reading a paper into evidence', () => {
 
 	it('says when only the latest editions were read', async () => {
 		setup(EDITION_WINDOW);
-		for (let n = 3; n <= EDITION_WINDOW; n++) routes[`/v1/editions/e${n}`] = { id: `e${n}`, number: n, composed_at: '2026-03-02T06:30:00Z', items: [] };
+		for (let n = 3; n <= EDITION_WINDOW; n++) routes[`/v1/editions/e${n}`] = { id: `e${n}`, number: n, local_date: '2026-03-02', composed_at: '2026-03-02T06:30:00Z', items: [] };
 		const r = await readEvidence(event);
 		if (!r.ok) throw new Error('read failed');
 		expect(r.evidence.window?.truncated).toBe(true);
 		expect(r.evidence.limits[0]).toMatch(/Only the latest/);
+	});
+
+	it('dates an edition by its generated local_date even when composed_at is on the previous UTC day', async () => {
+		setup(1);
+		routes['/v1/papers/p1/editions'] = { items: [{ id: 'e1', number: 1, local_date: '2026-03-02', composed_at: '2026-03-01T23:30:00Z' }] };
+		routes['/v1/editions/e1'] = { id: 'e1', number: 1, local_date: '2026-03-02', composed_at: '2026-03-01T23:30:00Z', items: [item(0, 'Wire Tech', 'A', 'v1', 'technology', 's1')] };
+		const r = await readEvidence(event);
+		if (!r.ok) throw new Error('read failed');
+		expect(r.evidence.editions[0].date).toBe('2026-03-02');
+		expect(r.evidence.appearances[0].date).toBe('2026-03-02');
+		expect(r.evidence.window?.fromDate).toBe('2026-03-02');
 	});
 
 	it('fails with the status when the paper is not there', async () => {

@@ -17,7 +17,7 @@ import { error, fail, isHttpError, isRedirect, redirect, type RequestEvent } fro
 import { apiFetch, messageFor, postAuth } from "../../lib/server/api";
 import {
   editionRows,
-  type GenerateResponse,
+  type ComposeJobResponse,
   type JobStatus,
   type Paper,
   type PaperOverview,
@@ -343,7 +343,7 @@ export const actions: Actions = {
 
   generate: async (event) => {
     const paper = await defaultPaper(event);
-    const result = await apiFetch<GenerateResponse>(
+    const result = await apiFetch<ComposeJobResponse>(
       event,
       `/v1/papers/${paper.id}/editions`,
       { method: "POST" },

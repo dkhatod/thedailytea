@@ -6,10 +6,10 @@
  *  - only the latest editions are read (a full year of edition bodies is too
  *    heavy to fetch for a picture), so earlier printing is not drawn and a
  *    source's "first printed" may be earlier than it looks;
- *  - there is no list of highlights, so keepsakes appear when a note keeps them;
- *  - the edition list carries a composed time, not a local date.
+ *  - there is no list of highlights, so keepsakes appear when a note keeps them.
  */
 import type { RequestEvent } from '@sveltejs/kit';
+import type { components } from '../api/generated/client';
 import { apiFetch } from './api';
 import { hash32 } from '../atlas/hash';
 import { HUE_ORDER } from '../atlas/palette';
@@ -17,16 +17,32 @@ import type { Appearance, EditionRecord, Evidence, Highlight, NoteRecord, Reason
 
 export const EDITION_WINDOW = 60;
 
-interface EditionSummary { id: string; number: number; composed_at: string }
-interface ItemEntry {
-	section_key: string; position: number; item_id: string | null; item_version_id: string | null; title: string | null; url: string | null;
-	published_at: string | null; source: string | null; source_id?: string | null; summary: string | null; author: string | null; image: unknown | null;
-	reasons: Reason[]; facets?: { place?: string | null } | null;
+type Schemas = components['schemas'];
+type EditionListResponse = Schemas['EditionListResponse'];
+type EditionDetail = Schemas['EditionDetailResponse'];
+type LibrarySource = Schemas['LibrarySourceOut'];
+type LibraryPage = Schemas['LibraryPageOut'];
+type DesksResponse = Schemas['DesksOut'];
+type NoteList = Schemas['NoteList'];
+type KeptOut = Schemas['KeptOut'];
+type HighlightList = Schemas['HighlightList'];
+
+// why: facets.place is a stored-edition field the generated detail schema omits, read it as unknown · ADR-0093
+function placeOf(entry: unknown): string | null {
+	if (typeof entry !== 'object' || entry === null) return null;
+	const facets = (entry as { facets?: unknown }).facets;
+	if (typeof facets !== 'object' || facets === null) return null;
+	const place = (facets as { place?: unknown }).place;
+	return typeof place === 'string' ? place : null;
 }
-interface EditionDetail { id: string; number: number; composed_at: string; items: ItemEntry[] }
-interface LibSource { id: string; name: string; alias: string | null; in_paper: boolean; desk: string | null; treatment: string | null; muted: boolean; kinds: string[]; health: string; failing: boolean; quiet: boolean }
-interface LibPage { items: LibSource[]; next_name: string | null; next_id: string | null }
-interface Desk { desk_id: string; name: string }
+
+function reasonsOf(raw: { [key: string]: unknown }[]): Reason[] {
+	return raw.map((r) => ({
+		kind: typeof r.kind === 'string' ? r.kind : '',
+		code: typeof r.code === 'string' ? r.code : '',
+		params: typeof r.params === 'object' && r.params !== null && !Array.isArray(r.params) ? (r.params as Record<string, unknown>) : {}
+	}));
+}
 
 const kindOf = (kinds: string[]): SourceRecord['kind'] => {
 	const k = kinds.join(' ').toLowerCase();
@@ -50,12 +66,12 @@ export type ReadResult = { ok: true; evidence: Evidence } | { ok: false; status:
 export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 	const slugParam = event.params.slug ?? '';
 	const base = `/v1/papers/${encodeURIComponent(slugParam)}`;
-	const paper = await apiFetch<{ id: string; name: string }>(event, base);
+	const paper = await apiFetch<Schemas['PaperOut']>(event, base);
 	if (!paper.ok) return { ok: false, status: paper.status };
 
 	const [list, desks] = await Promise.all([
-		apiFetch<{ items: EditionSummary[] }>(event, `${base}/editions?limit=${EDITION_WINDOW}`),
-		apiFetch<{ desks: Desk[] }>(event, `${base}/desks`)
+		apiFetch<EditionListResponse>(event, `${base}/editions?limit=${EDITION_WINDOW}`),
+		apiFetch<DesksResponse>(event, `${base}/desks`)
 	]);
 	if (!list.ok) return { ok: false, status: list.status };
 	const summaries = [...list.data.items].sort((a, b) => a.number - b.number);
@@ -68,13 +84,13 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 	const gapNumbers = summaries.filter((s, i) => details[i] === null).map((s) => s.number);
 
 	// Sources the paper follows now, all pages.
-	const lib: LibSource[] = [];
+	const lib: LibrarySource[] = [];
 	let libFailed = false;
 	let after: { name: string; id: string } | null = null;
 	for (let page = 0; page < 8; page++) {
 		const q = new URLSearchParams({ limit: '100' });
 		if (after) { q.set('after_name', after.name); q.set('after_id', after.id); }
-		const r = await apiFetch<LibPage>(event, `${base}/library/sources?${q}`);
+		const r = await apiFetch<LibraryPage>(event, `${base}/library/sources?${q}`);
 		if (!r.ok) { libFailed = true; break; }
 		lib.push(...r.data.items);
 		if (!r.data.next_name || !r.data.next_id) break;
@@ -101,7 +117,8 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 	const appearances: Appearance[] = [];
 	for (const d of details) {
 		if (!d) continue;
-		const date = d.composed_at.slice(0, 10);
+		// why: Appearance.date is the edition's local date, so read the stored local_date instead of a composed instant · docs/data-model.md §5
+		const date = d.local_date;
 		editions.push({ number: d.number, date, itemCount: d.items.length });
 		for (const it of d.items) {
 			if (!it.title || !it.source) continue;
@@ -117,8 +134,8 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 			}
 			appearances.push({
 				id: `${d.number}:${it.section_key}:${it.position}`, itemId: it.item_id ?? `${d.number}:${it.position}`, itemVersionId: it.item_version_id ?? undefined,
-				editionNumber: d.number, date, sourceId: id, sectionKey: it.section_key, title: it.title, author: it.author, place: it.facets?.place ?? null,
-				summary: it.summary ?? undefined, url: it.url ?? undefined, picture: it.image ? { subject: 'picture', tone: '#a07a52' } : null, topics: [], reasons: it.reasons ?? []
+				editionNumber: d.number, date, sourceId: id, sectionKey: it.section_key, title: it.title, author: it.author ?? null, place: placeOf(it),
+				summary: it.summary ?? undefined, url: it.url ?? undefined, picture: it.image ? { subject: 'picture', tone: '#a07a52' } : null, topics: [], reasons: reasonsOf(it.reasons ?? [])
 			});
 		}
 	}
@@ -126,7 +143,7 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 	// Keepsakes: notes list what they keep; each kept passage is traced to where it printed.
 	const highlights: Highlight[] = [];
 	const notes: NoteRecord[] = [];
-	const notesList = await apiFetch<{ items: { id: string; title: string; created_at: string }[] }>(event, '/v1/notes');
+	const notesList = await apiFetch<NoteList>(event, '/v1/notes');
 	if (notesList.ok) {
 		const byVersion = new Map<string, Appearance[]>();
 		for (const a of appearances) {
@@ -136,7 +153,7 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 			byVersion.set(a.itemVersionId, listForVersion);
 		}
 		const kept = await inBatches(notesList.data.items.slice(0, 40), 6, async (n) => {
-			const r = await apiFetch<{ marks: { highlight_id: string; item_version_id: string; quote: string; colour: string; item_title: string | null }[]; sources: { item_id: string }[] }>(event, `/v1/notes/${n.id}/kept`);
+			const r = await apiFetch<KeptOut>(event, `/v1/notes/${n.id}/kept`);
 			return { n, kept: r.ok ? r.data : null };
 		});
 		// Every kept version is fetched, printed here or not: a passage with
@@ -145,7 +162,7 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 		const versions = new Set<string>();
 		for (const { kept: k } of kept) for (const m of k?.marks ?? []) versions.add(m.item_version_id);
 		const hl = await inBatches([...versions], 6, async (v) => {
-			const r = await apiFetch<{ items: { id: string; item_version_id: string; colour: string; note: string | null; created_at: string }[] }>(event, `/v1/items/${v}/highlights`);
+			const r = await apiFetch<HighlightList>(event, `/v1/items/${v}/highlights`);
 			return r.ok ? r.data.items : [];
 		});
 		const info = new Map(hl.flat().map((h) => [h.id, h]));

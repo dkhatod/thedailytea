@@ -932,10 +932,12 @@ for (const detail of Object.values(FIXTURE_DETAILS)) DETAILS[detail.id] = detail
  * The composed-edition slice (`tests/reader-slice.e2e.ts`).
  *
  * The document served here is **the production adapter's own output**, not a plan and not a
- * hand-written edition: `src/lib/layout/fixtures/edition-shared-page.json` is the `EditionDetailDto`
- * body of a real `ComposeService.compose` (`composer_version: "intent/1"`), normalised and bound to
- * the endpoint by `backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body`,
- * and its own `_source` key records that. This file only serves those bytes and derives one
+ * hand-written edition: `src/lib/layout/fixtures/edition-shared-page.json` is the
+ * `components["schemas"]["EditionDetailResponse"]` body of a real `ComposeService.compose`
+ * (`composer_version: "intent/1"`), normalised and bound to the endpoint by the now-removed
+ * `backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body`
+ * (removed with the intent composer in `b0153ac12`), and its own `_source` key records that.
+ * Its bytes stay frozen evidence; this file only serves those bytes and derives one
  * deliberate fault from them; it never edits the document.
  *
  * What it is **not**: a mixed day, and not a live reopen. A reader drawing this page is drawing a

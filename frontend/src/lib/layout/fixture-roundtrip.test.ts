@@ -11,8 +11,9 @@ import type { Edition, ItemDisplay } from './types';
  * other makes every browser spec pass on a value the API path never sends — the gap that
  * dropped `display.label`, `brief.compact` and `presented_as` until the demo removal exposed it.
  *
- * `asCarried` is the fixture Edition projected onto the fields the DTO surface
- * (`src/lib/api/editions.ts`) can carry, with the adapter's own normalizations (default
+ * `asCarried` is the fixture Edition projected onto the fields the generated
+ * `components["schemas"]["EditionDetailResponse"]` plus the adapter's legacy `unknown`
+ * field reads can carry, with the adapter's own normalizations (default
  * `openAt: 'reader'`, `sketch: false`, `image.alt` falling back to the title, a `plate: true`
  * default left off, optional facets sent as null dropped). The fixture-only fields the DTO has
  * no slot for — `Item.platform`, `pullQuote`, `durationMinutes`, an image without `url` or with
@@ -124,7 +125,10 @@ describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
 		const detail = FIXTURE_DETAILS[slug];
 		expect(detail.id).toBe(`fixture-${slug}`);
 		expect(
-			toEdition(detail, { paperName: edition.paperName, timezone: edition.timezone })
+			toEdition(detail as unknown as Parameters<typeof toEdition>[0], {
+				paperName: edition.paperName,
+				timezone: edition.timezone
+			})
 		).toEqual(asCarried(edition));
 	});
 

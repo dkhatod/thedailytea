@@ -86,7 +86,7 @@ function html(latest: { id: string; number: number; item_count: number } | null,
 describe('newsstand rendering', () => {
 	it('renders explicit UTC counts before hydration, including zero and quiet', () => {
 		expect(html(null, null, [])).toContain('0 new, 0 quiet');
-		const body = html(null, null, [{ id: 'quiet', number: 1, composed_at: '2026-10-26T03:00:00Z', item_count: 0 }]);
+		const body = html(null, null, [{ id: 'quiet', number: 1, local_date: '2026-10-26', composed_at: '2026-10-26T03:00:00Z', status: 'ready', item_count: 0, cut_window_count: 0, cut_seen_count: 0, cut_count: 0 }]);
 		expect(body).toContain('Today’s editions (UTC)');
 		expect(body).toContain('0 new, 1 quiet');
 	});
