@@ -38,6 +38,7 @@ from app.services.edition_artifacts import (
     EditionArtifactUnavailable,
     open_edition,
 )
+from app.services.edition_reading_copy import primitive_text
 from app.services.jcs import jcs_bytes
 from app.services.reader_plan import reader_plan
 
@@ -235,23 +236,6 @@ def _native_font_css(plans: Mapping[str, Mapping[str, Any]]) -> str:
     return "".join(rules)
 
 
-def _primitive_text(primitive: Mapping[str, Any]) -> str:
-    lines = primitive.get("lines")
-    pieces: list[str] = []
-    if isinstance(lines, list):
-        for line in lines:
-            if isinstance(line, Mapping) and isinstance(line.get("text"), str):
-                pieces.append(line["text"])
-    text = " ".join(piece for piece in pieces if piece).strip()
-    if text:
-        return text
-    for key in ("initial_text", "text"):
-        value = primitive.get(key)
-        if isinstance(value, str) and value.strip():
-            return value
-    return ""
-
-
 def _render_primitive(primitive: Mapping[str, Any]) -> str:
     kind = primitive.get("type")
     kind_text = kind if isinstance(kind, str) and kind else "unknown"
@@ -259,7 +243,7 @@ def _render_primitive(primitive: Mapping[str, Any]) -> str:
     role = primitive.get("role")
     escaped_role = html.escape(role if isinstance(role, str) else "", quote=True)
     if kind_text == "text":
-        text = _primitive_text(primitive)
+        text = primitive_text(primitive)
         if not text:
             return ""
         return (
@@ -273,7 +257,7 @@ def _render_primitive(primitive: Mapping[str, Any]) -> str:
             for line in lines:
                 if isinstance(line, Mapping) and isinstance(line.get("text"), str):
                     row_parts.append(f'<span class="row">{html.escape(line["text"])}</span>')
-        text = _primitive_text(primitive)
+        text = primitive_text(primitive)
         if not row_parts and text:
             row_parts = [f'<span class="row">{html.escape(text)}</span>']
         if not row_parts:
