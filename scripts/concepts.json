@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1356,
+  "shared": 1357,
   "inline": 1765,
-  "total": 3121
+  "total": 3122
  },
  "concepts": [
   {
@@ -1734,7 +1734,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 245,
+   "consumers": 246,
    "lines": 210
   },
   {
@@ -1744,7 +1744,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 245,
+   "consumers": 246,
    "lines": 290
   },
   {
@@ -1754,7 +1754,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 243,
+   "consumers": 245,
    "lines": 9
   },
   {
@@ -1774,7 +1774,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 133,
+   "consumers": 134,
    "lines": 235
   },
   {
@@ -2578,6 +2578,16 @@
    "lines": 10
   },
   {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 9,
+   "lines": 7
+  },
+  {
    "name": "has_still",
    "kind": "function",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2648,14 +2658,14 @@
    "lines": 39
   },
   {
-   "name": "fixture_facts",
+   "name": "face_cut",
    "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_facts",
+   "path": "backend/app/curated/contracts/faces.py",
+   "symbol": "face_cut",
    "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "purpose": "The cut a role names in this scope, falling back to the house hand.",
    "consumers": 8,
-   "lines": 7
+   "lines": 10
   },
   {
    "name": "gap",
@@ -2876,16 +2886,6 @@
    "purpose": "Every leftover item, once each, in the plan's reading order.",
    "consumers": 7,
    "lines": 105
-  },
-  {
-   "name": "face_cut",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/faces.py",
-   "symbol": "face_cut",
-   "area": "backend/curated",
-   "purpose": "The cut a role names in this scope, falling back to the house hand.",
-   "consumers": 7,
-   "lines": 10
   },
   {
    "name": "fixture_editions",
@@ -3788,6 +3788,16 @@
    "lines": 4
   },
   {
+   "name": "FaceError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/faces.py",
+   "symbol": "FaceError",
+   "area": "backend/curated",
+   "purpose": "A face mapping no page could honour, carrying the reason it states.",
+   "consumers": 4,
+   "lines": 10
+  },
+  {
    "name": "FormIds",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -3886,6 +3896,16 @@
    "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "PlanVariant",
+   "kind": "class",
+   "path": "backend/app/curated/editor/edition_plan.py",
+   "symbol": "PlanVariant",
+   "area": "backend/curated",
+   "purpose": "One whole paper the judge may choose, with the decision that made it.",
+   "consumers": 4,
+   "lines": 12
   },
   {
    "name": "PullQuote",
@@ -4558,6 +4578,16 @@
    "lines": 16
   },
   {
+   "name": "Executor",
+   "kind": "class",
+   "path": "backend/app/curated/runtime/fanout.py",
+   "symbol": "Executor",
+   "area": "backend/curated",
+   "purpose": "The seam the walk composes through; a test drives a fake one, never a real pool.",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
    "name": "ExhibitRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -4566,16 +4596,6 @@
    "purpose": "Which picture leads an exhibit plate: the rulings D211/G36, as one row.",
    "consumers": 3,
    "lines": 36
-  },
-  {
-   "name": "FaceError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/faces.py",
-   "symbol": "FaceError",
-   "area": "backend/curated",
-   "purpose": "A face mapping no page could honour, carrying the reason it states.",
-   "consumers": 3,
-   "lines": 10
   },
   {
    "name": "FactsError",
@@ -4716,16 +4736,6 @@
    "purpose": "The incumbent and every alternate form and lead of one edition.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "PlanVariant",
-   "kind": "class",
-   "path": "backend/app/curated/editor/edition_plan.py",
-   "symbol": "PlanVariant",
-   "area": "backend/curated",
-   "purpose": "One whole paper the judge may choose, with the decision that made it.",
-   "consumers": 3,
-   "lines": 12
   },
   {
    "name": "ReleaseRules",
@@ -6098,16 +6108,6 @@
    "lines": 27
   },
   {
-   "name": "Executor",
-   "kind": "class",
-   "path": "backend/app/curated/runtime/fanout.py",
-   "symbol": "Executor",
-   "area": "backend/curated",
-   "purpose": "The seam the walk composes through; a test drives a fake one, never a real pool.",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
    "name": "Faces",
    "kind": "class",
    "path": "backend/app/curated/contracts/faces.py",
@@ -7118,6 +7118,16 @@
    "lines": 4
   },
   {
+   "name": "compose_cached",
+   "kind": "function",
+   "path": "backend/app/curated/probes/pack_cache.py",
+   "symbol": "compose_cached",
+   "area": "backend/curated",
+   "purpose": "One fixture paper, shared by content and safe to mutate at the caller.",
+   "consumers": 2,
+   "lines": 38
+  },
+  {
    "name": "compose_lead",
    "kind": "function",
    "path": "backend/app/curated/flow/lead_section.py",
@@ -7946,6 +7956,16 @@
    "purpose": "Whether a masthead-shaped line names a publisher the source itself names.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "native_face",
+   "kind": "function",
+   "path": "backend/app/curated/typeset/native_face.py",
+   "symbol": "native_face",
+   "area": "backend/curated",
+   "purpose": "The cut to this edition's native titles, or `None` when every title is kana.",
+   "consumers": 2,
+   "lines": 58
   },
   {
    "name": "need",
@@ -10014,7 +10034,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 40,
+   "consumers": 39,
    "lines": 82
   },
   {
@@ -10488,6 +10508,16 @@
    "lines": 24
   },
   {
+   "name": "CuratedPlans",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedPlans",
+   "area": "backend/services",
+   "purpose": "One edition's curated plans: the editorial plan, one page plan per frame, the judge.",
+   "consumers": 3,
+   "lines": 20
+  },
+  {
    "name": "CuratedQuestionRefused",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
@@ -10806,16 +10836,6 @@
    "purpose": "The curated run for one paper.",
    "consumers": 2,
    "lines": 196
-  },
-  {
-   "name": "CuratedPlans",
-   "kind": "class",
-   "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedPlans",
-   "area": "backend/services",
-   "purpose": "One edition's curated plans: the editorial plan, one page plan per frame, the judge.",
-   "consumers": 2,
-   "lines": 20
   },
   {
    "name": "CuratedRun",
@@ -11614,7 +11634,7 @@
    "symbol": "Page",
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 103
   },
   {
@@ -12406,16 +12426,6 @@
    "purpose": "The wall's input set as one number: `git ls-tree` of exactly those paths at `ref`.",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "junit_failed",
-   "kind": "function",
-   "path": "scripts/land_rows.py",
-   "symbol": "junit_failed",
-   "area": "scripts",
-   "purpose": "`classname::name` per failing or erroring testcase in a junit report, or `[]`.",
-   "consumers": 2,
-   "lines": 16
   },
   {
    "name": "main",
