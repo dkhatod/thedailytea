@@ -23,6 +23,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.config_backup import BackupConfig
 from app.config_caps import CapsConfig
 from app.config_connections import ConnectedAccountsConfig
+from app.config_credit import CreditConfig
 from app.config_env import EnvNamespaceConfig
 from app.config_policy import ConfigPolicy
 from app.config_profiles import ConfigProfile
@@ -53,6 +54,7 @@ class Settings(
     CapsConfig,
     ConfigPolicy,
     ConnectedAccountsConfig,
+    CreditConfig,
     TelemetryConfig,
     EnvNamespaceConfig,
     SchedulerConfig,

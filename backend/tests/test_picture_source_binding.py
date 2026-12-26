@@ -170,9 +170,26 @@ async def test_the_picture_route_forwards_the_optional_digest_binding(
 
     captured: dict[str, object] = {}
 
-    async def fake(session, *, user_id, item_id, url, width, expected_digest=None, cache=None):
+    async def fake(
+        session,
+        *,
+        user_id,
+        item_id,
+        url,
+        width,
+        transform=None,
+        artifact_digest=None,
+        expected_digest=None,
+        cache=None,
+    ):
         captured.update(
-            user_id=user_id, item_id=item_id, url=url, width=width, expected_digest=expected_digest
+            user_id=user_id,
+            item_id=item_id,
+            url=url,
+            width=width,
+            transform=transform,
+            artifact_digest=artifact_digest,
+            expected_digest=expected_digest,
         )
         return b"body"
 
@@ -195,5 +212,7 @@ async def test_the_picture_route_forwards_the_optional_digest_binding(
         "item_id": item_id,
         "url": URL,
         "width": 480,
+        "transform": None,
+        "artifact_digest": None,
         "expected_digest": digest,
     }

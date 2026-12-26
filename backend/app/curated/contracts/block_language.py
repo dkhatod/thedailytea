@@ -27,7 +27,7 @@ FactSlot = Literal[
     "of",
     "picture",
     "body",
-    "tracks",
+    "rows",
     "url",
     "lead_colour",
 ]

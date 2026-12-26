@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditionDetailDto } from '../../../../../../lib/api/editions';
+import type { components } from '../../../../../../lib/api/generated/client';
 import type { ReaderPagePlan } from '../../../../../../lib/curated/page-plan';
 import { load as loadEditionPage } from '../+page.server';
 import { load as loadPrint } from './+page.server';
@@ -29,10 +29,13 @@ const PLAN: ReaderPagePlan = {
 	print_palette: PRINT_PALETTE,
 	pages: [{ n: 1, role: 'body', primitives: [] }]
 };
-const DETAIL: EditionDetailDto = {
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
+
+const DETAIL: EditionDetailResponse = {
 	id: EDITION_ID,
-	profile_id: PROFILE,
+	paper_id: PROFILE,
 	number: 3,
+	local_date: '2026-10-12',
 	composed_at: '2026-10-12T10:00:00Z',
 	status: 'ready',
 	frozen_layout: {
@@ -43,12 +46,15 @@ const DETAIL: EditionDetailDto = {
 	frozen_sources: { feed: { name: 'The Feed', priority: 3, fresh: true } },
 	cut_window_count: 0,
 	cut_seen_count: 0,
+	owed_pictures: 0,
+	paper_generation: 0,
 	items: [
 		{
 			section_key: 'a',
 			position: 0,
 			title: 'Story 3',
 			url: 'https://example.com/s',
+			open_at: 'reader',
 			reasons: [{ kind: 'included', code: 'matched_feed', params: { alias: 'feed' } }]
 		}
 	]
@@ -85,8 +91,8 @@ interface PlanOptions {
 function api(options: PlanOptions = {}) {
 	return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = new URL(String(input));
-		if (url.pathname === `/v1/profiles/${PROFILE}/schedule`) return json(SCHEDULE);
-		if (url.pathname === `/v1/profiles/${PROFILE}/editions/by-number/3`) {
+		if (url.pathname === `/v1/papers/${PROFILE}/schedule`) return json(SCHEDULE);
+		if (url.pathname === `/v1/papers/${PROFILE}/editions/by-number/3`) {
 			if (options.editionStatus) return json({ code: 'not_found' }, options.editionStatus);
 			const edition = signature();
 			return json({
@@ -97,7 +103,7 @@ function api(options: PlanOptions = {}) {
 				has_more: false
 			});
 		}
-		if (/^\/v1\/profiles\/[^/]+\/editions\/by-number\/\d+$/.test(url.pathname)) {
+		if (/^\/v1\/papers\/[^/]+\/editions\/by-number\/\d+$/.test(url.pathname)) {
 			return json({ code: 'not_found' }, 404);
 		}
 		if (url.pathname === `/v1/editions/${EDITION_ID}`) return json(DETAIL);
@@ -217,6 +223,32 @@ describe('the static print route load', () => {
 				status: 502
 			});
 		}
+	});
+
+	it('returns the home zine mode from the query without another plan read', async () => {
+		const fetchFn = api();
+		const url = new URL(`http://paper.test/papers/${PROFILE}/editions/3/print?home=1`);
+		const result = (await loadPrint({
+			params: { slug: PROFILE, number: '3' },
+			url,
+			request: new Request(url),
+			cookies: { get: () => 'session-token' },
+			fetch: fetchFn as typeof fetch,
+			setHeaders: vi.fn()
+		} as unknown as Parameters<typeof loadPrint>[0])) as {
+			printPlan: ReaderPagePlan | null;
+			homePrint: boolean;
+		};
+		expect(result.homePrint).toBe(true);
+		expect(result.printPlan).toEqual(PLAN);
+		expect(
+			fetchFn.mock.calls.filter((call) => String(call[0]).includes('/plan/wire'))
+		).toHaveLength(1);
+	});
+
+	it('defaults to the standard A4 print mode', async () => {
+		const result = (await loadPrint(event(api()))) as { homePrint: boolean };
+		expect(result.homePrint).toBe(false);
 	});
 
 	it('leaves the normal edition route free of any plan request', async () => {

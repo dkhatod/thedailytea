@@ -42,6 +42,7 @@ describe("house effects", () => {
   // The scrim is a picture's own ink, and it moved with the picture into its own component
   // (ADR-0122 item 8): the source this rule reads is the one that draws it.
   const source = readFileSync(new URL("./primitives/Picture.svelte", import.meta.url), "utf8");
+  const scrim = readFileSync(new URL("./picture-scrim.ts", import.meta.url), "utf8");
 
   it("never invents a gradient field when the picture is missing", () => {
     const ground = render(PrimitiveView, {
@@ -61,7 +62,8 @@ describe("house effects", () => {
       },
     }).body;
     expect(title).not.toContain("radial-gradient");
-    expect(source).toContain("linear-gradient");
+    expect(scrim).toContain("linear-gradient");
+    expect(scrim).not.toContain("radial-gradient");
   });
 
   it("states a picture that did not arrive, never a lit empty frame (G23b)", () => {
@@ -272,6 +274,47 @@ describe("the picture's hard edges (L2.2)", () => {
   });
 });
 
+describe("the whole-fit picture (F6)", () => {
+  const whole = {
+    type: "picture" as const,
+    x_px: 0,
+    y_px: 0,
+    w_px: 400,
+    h_px: 300,
+    role: "picture" as const,
+    src: "asset://cover.jpg",
+    picture_scale: {
+      basis: "css_px" as const,
+      fit: "whole" as const,
+      native_px: [1200, 800] as [number, number],
+      factor: 0.4
+    }
+  };
+
+  it("draws contain inside the plan box on the page mat tone", () => {
+    const body = render(PrimitiveView, {
+      props: { primitive: whole, palette: { ...palette, mat: "#eae2d4" } }
+    }).body;
+    expect(body).toContain('data-fit="whole"');
+    expect(body).toContain("contain");
+    expect(body).toContain("#eae2d4");
+  });
+
+  it("leaves a cover picture on its own object-fit and box", () => {
+    const cover = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...whole,
+          picture_scale: { ...whole.picture_scale, fit: "cover" as const }
+        },
+        palette: { ...palette, mat: "#eae2d4" }
+      }
+    }).body;
+    expect(cover).not.toContain("contain");
+    expect(cover).not.toContain("#eae2d4");
+  });
+});
+
 describe("the first sheet's lead picture is the high-priority one (read-path-1)", () => {
   const lead = {
     type: "picture" as const,
@@ -307,6 +350,72 @@ describe("a kept passage on the printed sheet", () => {
     }).body;
     expect(body).toMatch(/<mark[^>]*class="printed-passage"[^>]*>harbour<\/mark>/);
     expect(body.replace(/<[^>]+>/g, '')).toContain('The harbour board meton Tuesday.');
+  });
+
+  it("draws a row's stated duration as a right-hand tail on its last line", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "rows",
+          role: "row",
+          lines: [
+            { text: "House featuring John Cale", width_px: 140, tail: "3:15", tail_w_px: 30 },
+            { text: "Wall of Sound", width_px: 90 },
+          ],
+        },
+        palette,
+      },
+    }).body;
+    expect(body).toContain("curated-line--tail");
+    expect(body).toContain(">3:15<");
+    expect(body).toContain("House featuring John Cale");
+    expect(body).toContain("Wall of Sound");
+  });
+
+  it("prints no tail element for a row without a stated duration", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "rows",
+          role: "row",
+          lines: [{ text: "Wall of Sound", width_px: 90 }],
+        },
+        palette,
+      },
+    }).body;
+    expect(body).not.toContain("curated-line--tail");
+    expect(body).not.toContain("curated-row-tail");
+  });
+
+  it("marks a drop cap's carved initial when the range covers it, and leaves it hidden otherwise", () => {
+    const primitive = {
+      ...line,
+      type: "text" as const,
+      role: "body" as const,
+      size_px: 17,
+      line_px: 24,
+      initial_text: "T",
+      initial_lines: 3,
+      lines: [{ text: "he harbour board met", width_px: 180 }]
+    };
+    const marked = render(PrimitiveView, {
+      props: {
+        primitive,
+        palette,
+        highlight: [
+          { pageN: 1, primitiveIndex: 0, lineIndex: -1, start: 0, end: 1, initial: true },
+          { pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 2 }
+        ]
+      }
+    }).body;
+    expect(marked).toContain('<mark class="printed-passage" tabindex="-1">T</mark>');
+    expect(marked).toContain('<mark class="printed-passage" tabindex="-1">he</mark>');
+    expect(marked).not.toContain('aria-hidden="true"');
+    const plain = render(PrimitiveView, { props: { primitive, palette } }).body;
+    expect(plain).toContain('aria-hidden="true"');
+    expect(plain).not.toContain('<mark class="printed-passage"');
   });
 
   it("marks a list row in place", () => {

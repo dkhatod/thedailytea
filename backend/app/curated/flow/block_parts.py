@@ -17,13 +17,17 @@ from typing import Literal
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.minutes import clock_text
+from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.contracts.page_draw import ClipRow
 from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, TextLine
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import (
+    GLYPH_MISSING,
     Cut,
+    break_lines,
     drawable,
     glyph_reason,
     width_px,
@@ -176,6 +180,8 @@ TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
 #: The slots a block's text may name, as one flat mapping, so a typo cannot print.
 Slots = Mapping[str, str | Keyed]
 
+type ListRows = Sequence[str | Keyed | OrderedRow]
+
 #: A page shape's scope: the words and the picture the i-th entry prints.
 EntryScope = Callable[[int], tuple[Slots, Picture | None]]
 #: A repeat cell's scope: the same, plus the crop focal, chosen for the cell's own box.
@@ -303,7 +309,7 @@ class BlockContext:
 
     values: Slots = field(default_factory=dict)
     item: ItemFacts | None = None
-    rows: Sequence[str | Keyed] = ()
+    rows: ListRows = ()
     open: bool = False
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
     picture: Picture | None = None
@@ -432,7 +438,7 @@ def leaf(
             marks_of=of,
         )
     if primitive.type == "rows":
-        return _rows(style, primitive, ctx, w_px, glue, cuts)
+        return _rows(style, primitive, ctx, w_px, glue, cuts, findings)
     if primitive.type != "text":
         raise FlowError(f"a block may not print a `{primitive.type}` part")
     text = _text(style, primitive, ctx, w_px, cuts, glue, findings)
@@ -507,21 +513,47 @@ def _rows(
     w_px: int,
     glue: int,
     cuts: Mapping[str, Cut],
+    findings: list[Reason],
 ) -> Part | None:
     """A list part: one line a row, in the style's row role (page kit §5, a list).
 
-    A row is drawn, not set: it keeps its own line, so it is not broken here. It is still
-    *substituted* here, because the reader draws what this part says — a row with a glyph the
-    face lacks would print as a box otherwise (the owner's rule, 16 November).
+    A plain row keeps its own line. An ordered row states only a title and, when stated, a
+    duration: the title wraps within the room the duration leaves and the duration rides the
+    row's last line against the right edge, so a long title never touches the next row.
     """
     role_name = primitive.style or "body"
     base = style.types.get(role_name) or style.types["body"]
     spec = ctx.type_scale.spec(role_name, base)
     cut_id = style.fonts[spec.cut].metrics_id
+    cut = cuts.get(cut_id)
     missing: Counter[str] = Counter()
+    limits: list[Reason] = []
     lines: list[TextLine] = []
     numbers: list[LedgerNumber] = []
+    gap = int(primitive.gap_px or 0)
     for row in ctx.rows:
+        if isinstance(row, OrderedRow):
+            if cut is None:
+                continue
+            tail = clock_text(row.duration_s) if row.duration_s is not None else ""
+            tail_drawn, gone = drawable(tail, cut)
+            missing.update(gone)
+            tail_w = _up(width_px(tail_drawn, cut, spec.size_px)) if tail_drawn else 0
+            room = max(1, w_px - (tail_w + gap if tail_drawn else 0))
+            title, gone = drawable(row.title, cut)
+            missing.update(gone)
+            broken = break_lines(title, cut, spec.size_px, room, findings=limits)
+            for index, one in enumerate(broken):
+                last = index == len(broken) - 1
+                lines.append(
+                    TextLine(
+                        text=one.text,
+                        width_px=min(room, _up(one.width_px)),
+                        tail=tail_drawn if last and tail_drawn else None,
+                        tail_w_px=tail_w if last and tail_drawn else 0,
+                    )
+                )
+            continue
         if isinstance(row, Keyed):
             text = row.text
             numbers.extend(row.numbers)
@@ -529,14 +561,12 @@ def _rows(
             text = row
         drawn, gone = drawable(text, cuts[cut_id])
         missing.update(gone)
-        # A row keeps its own line, so it is not broken here; its width is still stated, so
-        # the plan tells the truth when a composed row runs past the measure (the reader
-        # would clip it otherwise, and the composer could not know: DK0392's r4 finding).
         lines.append(
             TextLine(text=drawn, width_px=_up(width_px(drawn, cuts[cut_id], spec.size_px)))
         )
     if not lines:
         return None
+    findings.extend(limits)
     return Part(
         type="rows",
         role="row",
@@ -548,6 +578,7 @@ def _rows(
         height_px=len(lines) * int(spec.line_px),
         glue_px=glue,
         lines=tuple(lines),
+        finding=next((one for one in limits if one.code != GLYPH_MISSING), None),
         glyphs=(glyph_reason(missing),) if missing else (),
         numbers=_distinct(numbers),
     )

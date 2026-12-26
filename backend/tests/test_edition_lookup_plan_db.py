@@ -23,7 +23,6 @@ from tests.edition_lookup_fixtures import (
     seed_edition,
     seed_versions,
 )
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
@@ -80,7 +79,7 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
 
     try:
         async with domain_statements(client, monkeypatch, on_after=publish) as statements:
-            response = await client.get(f"/v1/profiles/{profile}/editions/by-number/3")
+            response = await client.get(f"/v1/papers/{profile}/editions/by-number/3")
     finally:
         sync_engine.dispose()
     assert response.status_code == 200, response.text

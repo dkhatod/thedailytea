@@ -14,6 +14,7 @@ export function todayCounts(editions: EditionSummary[] | null, now: Date, timeZo
 	const today = day.format(now);
 	let fresh = 0;
 	let quiet = 0;
+	// why: home counts keep the timezone/DST day from composed_at instead of stored local_date · docs/data-model.md §5
 	for (const edition of editions) {
 		if (!edition || typeof edition.composed_at !== 'string' || !Number.isFinite(Date.parse(edition.composed_at))) return null;
 		if (day.format(new Date(edition.composed_at)) !== today) continue;

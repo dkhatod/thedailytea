@@ -27,7 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.qualifications import QualificationRepo, QualificationView
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse edition sweep
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow

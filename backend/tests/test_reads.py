@@ -263,7 +263,11 @@ async def test_a_dismissal_is_first_write_and_survives_a_forget(
     await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"dismissed": True})
     assert await _row(session, user_id, edition_id, items[0]) == first
 
-    assert (await client.delete("/v1/reads")).status_code == 204
+    profile_id = await session.scalar(
+        text("SELECT paper_id FROM editions WHERE id = :e"), {"e": edition_id}
+    )
+    await session.commit()
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
 
     kept = await _row(session, user_id, edition_id, items[0])
     assert kept is not None
@@ -285,54 +289,20 @@ async def test_forget_keeps_passes_and_drops_a_row_with_nothing_left(
         f"/v1/editions/{edition_id}/reads/{opened}", json={"opened": True, "depth_bp": 8000}
     )
     await client.put(f"/v1/editions/{edition_id}/reads/{seen}", json={"seen": True})
+    profile_id = await session.scalar(
+        text("SELECT paper_id FROM editions WHERE id = :e"), {"e": edition_id}
+    )
+    await session.commit()
 
-    assert (await client.delete("/v1/reads")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
 
     assert await _row(session, user_id, edition_id, opened) is None
     kept = await _row(session, user_id, edition_id, seen)
     assert kept is not None
     assert kept["seen_at"] is not None
     # Forget is absolute, so a second call is still 204 and changes nothing.
-    assert (await client.delete("/v1/reads")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
     assert await _row(session, user_id, edition_id, seen) == kept
-
-
-async def test_a_stale_generation_write_cannot_recreate_forgotten_reads(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """Slice D fence: an act issued before a forget (old generation) is
-    dropped after it; a fresh-generation open records normally."""
-    user_id = await _reader(client, session)
-    edition_id, items = await _composed(session, user_id)
-    detail = (await client.get(f"/v1/editions/{edition_id}")).json()
-    assert detail["read_generation"] == 0
-
-    assert (
-        await client.put(
-            f"/v1/editions/{edition_id}/reads/{items[0]}",
-            json={"opened": True, "generation": 0},
-        )
-    ).status_code == 204
-    assert (await client.delete("/v1/reads")).status_code == 204
-    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
-
-    # The in-flight replay of the pre-forget write: valid edition, dropped act.
-    stale = await client.put(
-        f"/v1/editions/{edition_id}/reads/{items[0]}",
-        json={"opened": True, "depth_bp": 9000, "generation": 0},
-    )
-    assert stale.status_code == 204
-    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
-    assert await _row(session, user_id, edition_id, items[0]) is None
-
-    fresh_detail = (await client.get(f"/v1/editions/{edition_id}")).json()
-    assert fresh_detail["read_generation"] == 1
-    fresh = await client.put(
-        f"/v1/editions/{edition_id}/reads/{items[1]}",
-        json={"seen": True, "generation": 1},
-    )
-    assert fresh.status_code == 204
-    assert await _row(session, user_id, edition_id, items[1]) is not None
 
 
 async def test_a_paper_forget_fences_stale_writes_for_that_paper(
@@ -349,18 +319,24 @@ async def test_a_paper_forget_fences_stale_writes_for_that_paper(
     assert (
         await client.put(
             f"/v1/editions/{edition_id}/reads/{items[0]}",
-            json={"opened": True, "generation": 0, "paper_generation": 0},
+            json={"opened": True, "paper_generation": 0},
         )
     ).status_code == 204
-    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
     detail = (await client.get(f"/v1/editions/{edition_id}")).json()
-    assert (detail["read_generation"], detail["paper_generation"]) == (0, 1)
+    assert detail["paper_generation"] == 1
     stale = await client.put(
         f"/v1/editions/{edition_id}/reads/{items[0]}",
-        json={"opened": True, "depth_bp": 9000, "generation": 0, "paper_generation": 0},
+        json={"opened": True, "depth_bp": 9000, "paper_generation": 0},
     )
     assert stale.status_code == 204
     assert await _row(session, user_id, edition_id, items[0]) is None
+    fresh = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[1]}",
+        json={"seen": True, "paper_generation": 1},
+    )
+    assert fresh.status_code == 204
+    assert await _row(session, user_id, edition_id, items[1]) is not None
 
 
 async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
@@ -379,40 +355,47 @@ async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
 
     first = await client.put(
         f"/v1/editions/{edition_b}/reads/{items_b[0]}",
-        json={"opened": True, "depth_bp": 1000, "generation": 0, "paper_generation": 0},
+        json={"opened": True, "depth_bp": 1000, "paper_generation": 0},
     )
     assert first.status_code == 204
-    assert (await client.delete(f"/v1/profiles/{profile_a}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_a}/memory")).status_code == 204
 
     replay = await client.put(
         f"/v1/editions/{edition_b}/reads/{items_b[0]}",
-        json={"opened": True, "depth_bp": 9000, "generation": 0, "paper_generation": 0},
+        json={"opened": True, "depth_bp": 9000, "paper_generation": 0},
     )
     assert replay.status_code == 204
     row = await _row(session, user_id, edition_b, items_b[0])
     assert row is not None and row["depth_bp"] == 9000
 
 
-async def test_forget_keeps_the_other_readers_rows(
+async def test_forget_keeps_the_other_papers_rows(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """Forget is one reader's act: another reader's edition keeps its own record."""
-    first = await _reader(client, session)
-    first_edition, first_items = await _composed(session, first)
+    """Per-paper Forget clears only the named paper; another paper's record stays."""
+    user_id = await _reader(client, session)
+    edition_a, items_a = await _composed(session, user_id)
+    edition_b, items_b = await _composed(session, user_id)
+    profile_a = await session.scalar(
+        text("SELECT paper_id FROM editions WHERE id = :e"), {"e": edition_a}
+    )
+    await session.commit()
     await client.put(
-        f"/v1/editions/{first_edition}/reads/{first_items[0]}",
+        f"/v1/editions/{edition_a}/reads/{items_a[0]}",
         json={"opened": True, "depth_bp": 7000},
     )
-    client.cookies.clear()
-    other = await _reader(client, session)
+    await client.put(
+        f"/v1/editions/{edition_b}/reads/{items_b[0]}",
+        json={"opened": True, "depth_bp": 7000},
+    )
 
-    assert (await client.delete("/v1/reads")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_a}/memory")).status_code == 204
 
-    kept = await _row(session, first, first_edition, first_items[0])
+    assert await _row(session, user_id, edition_a, items_a[0]) is None
+    kept = await _row(session, user_id, edition_b, items_b[0])
     assert kept is not None
     assert kept["read_at"] is not None
     assert kept["depth_bp"] == 7000
-    assert other != first
 
 
 async def test_a_depth_write_before_its_open_is_dropped_not_raised(

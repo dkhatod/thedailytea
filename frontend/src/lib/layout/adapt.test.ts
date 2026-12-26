@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { EditionDetailDto, EditionSummaryDto } from '../api/editions';
+import type { components } from '../api/generated/client';
+
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
+type EditionSummary = components['schemas']['EditionSummary'];
 import {
 	blocksFrom,
 	imageFrom,
@@ -11,10 +14,11 @@ import {
 	facetsFrom
 } from './adapt';
 
-const DETAIL: EditionDetailDto = {
+const DETAIL: EditionDetailResponse = {
 	id: '0b3a',
-	profile_id: '0b3a-profile',
+	paper_id: '0b3a-profile',
 	number: 7,
+	local_date: '2026-10-13',
 	composed_at: '2026-10-13T10:02:00+00:00',
 	status: 'ready',
 	frozen_layout: {
@@ -28,12 +32,15 @@ const DETAIL: EditionDetailDto = {
 	frozen_sources: { 'long-margin': { name: 'The Long Margin', priority: 3, fresh: true } },
 	cut_window_count: 3,
 	cut_seen_count: 1,
+	owed_pictures: 0,
+	paper_generation: 0,
 	items: [
 		{
 			section_key: 'lead',
 			position: 1,
 			title: 'Second',
 			url: 'https://example.com/2',
+			open_at: 'reader',
 			reasons: [{ kind: 'included', code: 'matched_feed', params: { alias: 'long-margin' } }]
 		},
 		{
@@ -41,6 +48,7 @@ const DETAIL: EditionDetailDto = {
 			position: 0,
 			title: null,
 			url: null,
+			open_at: 'reader',
 			reasons: [{ kind: 'included', code: 'rank_newest', params: {} }]
 		}
 	]
@@ -159,9 +167,10 @@ describe('layoutFrom', () => {
 });
 
 describe('neighbours and local dates', () => {
-	const summary = (number: number, composed: string): EditionSummaryDto => ({
+	const summary = (number: number, composed: string): EditionSummary => ({
 		id: String(number),
 		number,
+		local_date: composed.slice(0, 10),
 		composed_at: composed,
 		status: 'ready',
 		item_count: 0,
@@ -198,7 +207,7 @@ describe('the reading fields (ADR-0010)', () => {
 		toEdition({
 			...DETAIL,
 			items: [{ ...DETAIL.items[0], ...extra }]
-		} as EditionDetailDto).items[0];
+		} as unknown as EditionDetailResponse).items[0];
 
 	it('takes type, date, source, summary, author and image from the API', () => {
 		const story = entry({
@@ -235,7 +244,7 @@ describe('the composer display (TASK-DK0093)', () => {
 		toEdition({
 			...DETAIL,
 			items: [{ ...DETAIL.items[0], display }]
-		} as EditionDetailDto).items[0].display;
+		} as unknown as EditionDetailResponse).items[0].display;
 
 	it('carries the block label, the compact brief flag and presented_as', () => {
 		const display = displayOf({
@@ -339,7 +348,7 @@ describe('blocksFrom', () => {
 describe('the frozen page reaches the reader', () => {
 	const detail = {
 		id: 'e1',
-		profile_id: 'p1',
+		paper_id: 'p1',
 		number: 42,
 		composed_at: '2026-10-18T06:00:00Z',
 		status: 'ready',

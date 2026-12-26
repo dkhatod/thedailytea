@@ -18,11 +18,36 @@ Fitted paper and overview are distinct stops (Magazine has no shelf and stops at
 
 Magazine needs no all-pages overlay because the cover is its contents; Newspaper and Single offer the all-pages overview. The reader keeps visible chrome minimal over the page, supports keyboard/touch/focus/contrast/reduced-motion, and opens a valid item URL in a new tab only when the item states `open_at: "source"`. Highlights and comments are attached to the reader account, not a tab: a note is identified by its own id and a kept mark pins the exact item version; the article overlay hosts the `Aa` appearance popover (background, serif/sans, text size) and Escape closes the popover before the overlay. A comment cannot be empty.
 
-Printing is a separate output. `PrintEdition` draws the A4 page plan through `CuratedPrint` at 96 dpi, one `.curated-print-sheet` per plan page in the plan's `print_palette`; the reader's JavaScript print and the dedicated static route `/papers/<paper>/editions/<number>/print` share it. The static route loads the edition server-side and reads the A4 plan once from the internal `/plan/wire?frame=a4&encoding=identity`; an edition with no A4 plan shows the unavailable message instead of the reading-order fallback. The normal edition page keeps the print plan off its hot path, and without JavaScript the back page links to the static route.
+Printing is a separate output. `PrintEdition` draws the A4 page plan through `CuratedPrint` at 96 dpi, one `.curated-print-sheet` per plan page in the plan's `print_palette`; the reader's JavaScript print and the dedicated static route `/papers/<paper>/editions/<number>/print` share it. The static route loads the edition server-side and reads the A4 plan once from the internal `/plan/wire?frame=a4&encoding=identity`; an edition with no A4 plan shows the unavailable message instead of the reading-order fallback. The normal edition page keeps the print plan off its hot path, and without JavaScript the back page links to the static route. The same route with `?home=1` renders the print-at-home zine through `HomePrint` and the pure `impose(pages)` transform in `frontend/src/lib/curated/imposition.ts`: up to the first eight A4 plan pages fill the eight fold slots of one single-sided A4 landscape sheet (top row booklet pages 5, 4, 3, 2 rotated 180 degrees; bottom row 6, 7, 8, 1 upright), shorter plans pad the remaining panels blank, and fold lines, the centre cut and panel numbers print in the gutters outside the 24 px panel safe area. It reads the same frozen plan, keeps page content in the print palette scaled to A7 panels without full bleed, and changes no stored plan, wire byte or ETag.
 
 ## Returning to a kept passage
 
-Notebook returns a kept mark to its exact version, block and UTF-16 range in the session reading context (`frontend/src/lib/notes/readingContext.ts`; no quote or note content). Each printed body group (`body:N`) names the block's index in the stored item-version payload body, the same index a kept mark's `block_index` stores, so page chrome the facts builder removes never shifts a passage to another block. On the paper route `frontend/src/lib/reader/printedPassage.ts` resolves the current frame's frozen wire plan against that exact version body: only when the printed lines reconstruct the block text exactly does the reader land on that page, highlight the exact range and move keyboard focus there. An omitted frame, a substituted non-BMP glyph, changed whitespace or any other unverifiable mapping opens the exact article with an explicit unavailable-location notice and focuses the passage there; it never guesses a page or asks for a newer version. Frame and page are presentation, not identity, and the plan, manifest, wire bytes and ETags stay unchanged; editions frozen before the stored-index mapping keep their bytes and fall back to the exact article when their group cannot be verified. The adapter is read-time only with no storage, table, anchor id or runtime; removing it restores the prior article return. Without JavaScript the reading-order fallback remains.
+Notebook returns a kept mark to its exact version, block and UTF-16 range in the session reading context (`frontend/src/lib/notes/readingContext.ts`; no quote or note content). Each printed body group (`body:N`) names the block's index in the stored item-version payload body, the same index a kept mark's `block_index` stores, so page chrome the facts builder removes never shifts a passage to another block. On the paper route `frontend/src/lib/reader/printedPassage.ts` resolves the current frame's frozen wire plan against that exact version body: the printed lines plus a drop cap's carved `initial_text` must reconstruct the block text exactly, and only then does the reader land on that page, highlight the exact range (including the drop cap letter when the range covers it) and move keyboard focus there. An omitted frame, a substituted non-BMP glyph, changed whitespace or any other unverifiable mapping opens the exact article with an explicit unavailable-location notice and focuses the passage there; it never guesses a page or asks for a newer version. Frame and page are presentation, not identity, and the plan, manifest, wire bytes and ETags stay unchanged; editions frozen before the stored-index mapping keep their bytes and fall back to the exact article when their group cannot be verified. The adapter is read-time only with no storage, table, anchor id or runtime; removing it restores the prior article return. Without JavaScript the reading-order fallback remains.
+
+## Credits and attribution
+
+A source plugin may state optional attribution metadata in its manifest (`[credit] text` and an
+optional absolute http(s) `url`; opt-in, default-off; see [plugins](plugins.md#manifest)). When a
+new edition freezes its source snapshot, each such source entry carries `credit: {text, url?}`.
+This slice leaves the frozen page plan/wire and the picture primitive's text `credit` untouched, so
+existing editions and wire slices keep byte-identical output and ETags; a per-picture credit URL
+through plan/wire remains an owner/ADR approval surface (evidence patch in the lane).
+
+Credits render **default-ON** in the reader (surface footer and article overlay), the colophon
+and the edition footer/print footer: text is escaped, a stated URL is validated again before
+rendering as `<a target="_blank" rel="noopener noreferrer">`, an absent or unsafe URL falls back
+to text alone, and repeated equal credits are shown once per surface. `CREDIT_PLACEMENT=all`
+(default) also shows a source's credit in its article overlay; `CREDIT_PLACEMENT=footer` keeps
+the persistent footers and colophon only.
+
+Operator configuration is env-only (`backend/app/config_credit.py`; `CREDIT_DISPLAY`,
+`CREDIT_PLACEMENT`, `CREDIT_OPTOUT_ACKNOWLEDGED`). Credits are never hidden by default: a
+self-hosted operator may set `CREDIT_DISPLAY=hide` **only for private/personal use**, and must
+also set `CREDIT_OPTOUT_ACKNOWLEDGED=true`; an unacknowledged hide fails startup with
+`credit_optout_unacknowledged`, and the web server treats it as `show`. Hiding credits means the
+operator assumes responsibility for the source's terms; public or shared deployments should keep
+the compliant default (`show`). The API and worker still freeze stated credit metadata in new
+editions, so the rendering choice stays reversible and does not rewrite stored bytes.
 
 ## Why this story
 
@@ -30,7 +55,7 @@ Notebook returns a kept mark to its exact version, block and UTF-16 range in the
 
 ## Pictures and masks
 
-A picture that did not arrive stays the reader's own state, never a lit empty box: the plan's own words (alt, else the stated credit) stand on a quiet plate with `data-missing`, and a plan placeholder also states `data-placeholder`. A picture bound to a frozen `picture_digest` requests that digest through the proxy; changed source bytes are refused rather than drawn under the old plan. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask or cut-out preload drops the mask CSS so the picture prints uncut and emits `data-mask-missing="mask|cutout"`; the plan stays frozen and the fallback is explicit.
+A picture that did not arrive stays the reader's own state, never a lit empty box: the plan's own words (alt, else the stated credit) stand on a quiet plate with `data-missing`, and a plan placeholder also states `data-placeholder`. A picture bound to a frozen `picture_digest` requests that digest through the proxy; changed source bytes are refused rather than drawn under the old plan. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask or cut-out preload emits `data-mask-missing` (`mask` or `cutout`), drops the mask so the picture prints uncut, and never reports success as a drawn figure. A `picture_scale.fit` of `whole` draws the picture with `contain` inside its plan box on the page's mat tone; the required-asset pin policy remains an explicit follow-up.
 
 ## Preferences: what is stored where
 

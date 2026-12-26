@@ -10,7 +10,7 @@ from app.export_openapi import DEAD_URL
 from app.main import create_app
 from tests.support import make_user
 
-OP = "/v1/profiles/{profile_id}/editions/by-number/{number}"
+OP = "/v1/papers/{paper_id}/editions/by-number/{number}"
 
 
 def _spec() -> dict:
@@ -127,7 +127,7 @@ async def test_live_opening_transcripts_validate_against_the_documented_contract
     foreign_profile, _ = await three_editions(session, user_id=stranger)
     await auth(client, session, owner)
     token = client.cookies.get("tdt_session")
-    url = f"/v1/profiles/{profile}/editions/by-number"
+    url = f"/v1/papers/{profile}/editions/by-number"
 
     success = await client.get(f"{url}/2", headers={"accept-encoding": "identity"})
     assert success.status_code == 200
@@ -156,7 +156,7 @@ async def test_live_opening_transcripts_validate_against_the_documented_contract
     assert_contract(absent, 404)
 
     foreign = await client.get(
-        f"/v1/profiles/{foreign_profile}/editions/by-number/1",
+        f"/v1/papers/{foreign_profile}/editions/by-number/1",
         headers={"accept-encoding": "identity"},
     )
     assert foreign.status_code == 404

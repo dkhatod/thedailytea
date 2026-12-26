@@ -13,7 +13,7 @@ export const load = (async (event) => {
 	}
 	const showDelivery = consumeDelivery(event);
 	const today = new Date().toISOString();
-	const paper = await apiFetch<Paper>(event, '/v1/profiles/default');
+	const paper = await apiFetch<Paper>(event, '/v1/papers/default');
 	if (!paper.ok) {
 		if (paper.status === 401) redirect(303, '/login');
 		return { username: null, paper: null, latest: null, editions: null, paperStatus: null, error: messageFor(paper.code), today, showDelivery };
@@ -21,7 +21,7 @@ export const load = (async (event) => {
 	// The reader's name needs no edition, so its read runs under the
 	// pagination loop instead of after it.
 	const accountPromise = apiFetch<{ username?: unknown } | null>(event, '/v1/me');
-	const path = `/v1/profiles/${encodeURIComponent(paper.data.id)}/editions`;
+	const path = `/v1/papers/${encodeURIComponent(paper.data.id)}/editions`;
 	const editions = await apiFetch<unknown>(event, path);
 	if (!editions.ok && editions.status === 401) redirect(303, '/login');
 	let all: EditionSummary[] | null = null;
@@ -59,7 +59,7 @@ export const load = (async (event) => {
 	// failure leaves it out rather than failing the newsstand.
 	const status = await apiFetch<PaperStatusBody>(
 		event,
-		`/v1/profiles/${encodeURIComponent(paper.data.id)}/status`
+		`/v1/papers/${encodeURIComponent(paper.data.id)}/status`
 	);
 	return {
 		username,

@@ -57,6 +57,13 @@
 		display: block;
 		white-space: pre;
 	}
+	.curated-line--tail {
+		display: flex;
+		justify-content: space-between;
+	}
+	.curated-row-tail {
+		flex: none;
+	}
 	.printed-passage {
 		background: #f5e1a7;
 		color: inherit;
@@ -155,6 +162,9 @@
 		height: 100%;
 		object-fit: cover;
 		display: block;
+	}
+	.curated-picture--whole .curated-image {
+		object-fit: contain;
 	}
 	.curated-play {
 		position: absolute;

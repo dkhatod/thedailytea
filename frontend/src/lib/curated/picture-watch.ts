@@ -3,10 +3,7 @@ type Watch = {
 	set: (broken: boolean) => void;
 };
 
-type MaskWatch = {
-	src: string | null | undefined;
-	set: (broken: boolean) => void;
-};
+type MaskWatch = Watch;
 
 export function watchMask(_node: HTMLElement, watch: MaskWatch) {
 	let current = watch.src;

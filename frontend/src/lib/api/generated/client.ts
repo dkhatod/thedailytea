@@ -253,30 +253,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sources/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Put Tags Bulk
-         * @description Add or remove one channel across many sources, in one request.
-         *
-         *     At 10,000 sources a per-source decision is unusable, so naming a channel
-         *     once and assigning it in bulk is the scale path. All-or-nothing: one
-         *     source the user cannot see makes the whole request 404.
-         */
-        put: operations["put_tags_bulk_v1_sources_tags_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -329,7 +305,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles": {
+    "/v1/papers": {
         parameters: {
             query?: never;
             header?: never;
@@ -337,20 +313,20 @@ export interface paths {
             cookie?: never;
         };
         /** List User Papers */
-        get: operations["list_user_papers_v1_profiles_get"];
+        get: operations["list_user_papers_v1_papers_get"];
         put?: never;
         /**
          * Post Paper
          * @description Create another paper for this reader (slice D3; frontend wiring later).
          */
-        post: operations["post_paper_v1_profiles_post"];
+        post: operations["post_paper_v1_papers_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/default": {
+    "/v1/papers/default": {
         parameters: {
             query?: never;
             header?: never;
@@ -358,7 +334,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Default Paper */
-        get: operations["get_default_paper_v1_profiles_default_get"];
+        get: operations["get_default_paper_v1_papers_default_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -367,7 +343,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}": {
+    "/v1/papers/{paper_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -375,7 +351,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Owned Paper */
-        get: operations["get_owned_paper_v1_profiles__profile_id__get"];
+        get: operations["get_owned_paper_v1_papers__paper_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -384,75 +360,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/settings/sources/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Lookup Settings Sources */
-        post: operations["lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Get Settings Coverage */
-        post: operations["get_settings_coverage_v1_profiles__profile_id__settings_coverage_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings Sources */
-        get: operations["get_settings_sources_v1_profiles__profile_id__settings_sources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings Tags */
-        get: operations["get_settings_tags_v1_profiles__profile_id__settings_tags_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/sources": {
+    "/v1/papers/{paper_id}/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -460,7 +368,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Sources */
-        get: operations["get_paper_sources_v1_profiles__profile_id__sources_get"];
+        get: operations["get_paper_sources_v1_papers__paper_id__sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -469,7 +377,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/library/sources": {
+    "/v1/papers/{paper_id}/library/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -484,7 +392,7 @@ export interface paths {
          *     name of the last row. `all_sources` reaches the whole account; the link
          *     fields still describe this paper.
          */
-        get: operations["get_library_sources_v1_profiles__profile_id__library_sources_get"];
+        get: operations["get_library_sources_v1_papers__paper_id__library_sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -493,7 +401,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/sources/{source_id}": {
+    "/v1/papers/{paper_id}/sources/{source_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -509,19 +417,19 @@ export interface paths {
          *     while an omission does not. The service rejects an unknown treatment; the
          *     paper and source are scoped by the caller's user id.
          */
-        put: operations["put_paper_source_v1_profiles__profile_id__sources__source_id__put"];
+        put: operations["put_paper_source_v1_papers__paper_id__sources__source_id__put"];
         post?: never;
         /**
          * Delete Paper Source
          * @description Remove this paper's link. The account keeps the source.
          */
-        delete: operations["delete_paper_source_v1_profiles__profile_id__sources__source_id__delete"];
+        delete: operations["delete_paper_source_v1_papers__paper_id__sources__source_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/memory": {
+    "/v1/papers/{paper_id}/memory": {
         parameters: {
             query?: never;
             header?: never;
@@ -532,14 +440,14 @@ export interface paths {
          * Get Paper Memory
          * @description This paper's recent editions and this reader's opens, never another paper's.
          */
-        get: operations["get_paper_memory_v1_profiles__profile_id__memory_get"];
+        get: operations["get_paper_memory_v1_papers__paper_id__memory_get"];
         put?: never;
         post?: never;
         /**
          * Forget Paper What I Opened
          * @description Forget this reader's opens in this paper; printed editions are untouched.
          */
-        delete: operations["forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete"];
+        delete: operations["forget_paper_what_i_opened_v1_papers__paper_id__memory_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -660,26 +568,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/items/{item_id}/picture": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Picture
-         * @description One picture at one width; a bound `digest` refuses changed source bytes.
-         */
-        get: operations["get_picture_v1_items__item_id__picture_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/items/{item_id}/cutout": {
         parameters: {
             query?: never;
@@ -704,7 +592,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions/by-number/{number}": {
+    "/v1/items/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description One picture at one width, or 404 with no detail about why.
+         *
+         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
+         *     wants the largest width the paper draws, not a 422.
+         */
+        get: operations["get_picture_v1_items__item_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/editions/by-number/{number}": {
         parameters: {
             query?: never;
             header?: never;
@@ -712,7 +623,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Edition By Number */
-        get: operations["get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get"];
+        get: operations["get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -883,7 +794,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions": {
+    "/v1/papers/{paper_id}/editions": {
         parameters: {
             query?: never;
             header?: never;
@@ -891,17 +802,17 @@ export interface paths {
             cookie?: never;
         };
         /** List Editions */
-        get: operations["list_editions_v1_profiles__profile_id__editions_get"];
+        get: operations["list_editions_v1_papers__paper_id__editions_get"];
         put?: never;
         /** Post Editions */
-        post: operations["post_editions_v1_profiles__profile_id__editions_post"];
+        post: operations["post_editions_v1_papers__paper_id__editions_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions/preview": {
+    "/v1/papers/{paper_id}/editions/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -924,7 +835,7 @@ export interface paths {
          *     and seen set off and every cap kept. Both answer with `fill`, so a short
          *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
          */
-        post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
+        post: operations["post_edition_preview_v1_papers__paper_id__editions_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -998,7 +909,7 @@ export interface paths {
          *
          *     Idempotent: the first call creates it, later calls return the same paper
          *     and never re-add a source the user removed. It builds no edition; that is
-         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/papers/default`.)
          */
         get: operations["get_onboarding_paper_v1_onboarding_paper_get"];
         put?: never;
@@ -1445,27 +1356,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/reads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Forget What I Opened
-         * @description Clear what the reader opened, how far they read and their passes. Dismissals survive.
-         */
-        delete: operations["forget_what_i_opened_v1_reads_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/schedule": {
+    "/v1/papers/{paper_id}/schedule": {
         parameters: {
             query?: never;
             header?: never;
@@ -1473,9 +1364,9 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Schedule */
-        get: operations["get_paper_schedule_v1_profiles__profile_id__schedule_get"];
+        get: operations["get_paper_schedule_v1_papers__paper_id__schedule_get"];
         /** Put Paper Schedule */
-        put: operations["put_paper_schedule_v1_profiles__profile_id__schedule_put"];
+        put: operations["put_paper_schedule_v1_papers__paper_id__schedule_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1483,7 +1374,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/status": {
+    "/v1/papers/{paper_id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1491,7 +1382,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Status Route */
-        get: operations["get_paper_status_route_v1_profiles__profile_id__status_get"];
+        get: operations["get_paper_status_route_v1_papers__paper_id__status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1500,7 +1391,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/home": {
+    "/v1/papers/{paper_id}/home": {
         parameters: {
             query?: never;
             header?: never;
@@ -1508,7 +1399,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Home */
-        get: operations["get_home_v1_profiles__profile_id__home_get"];
+        get: operations["get_home_v1_papers__paper_id__home_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1517,7 +1408,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/desks": {
+    "/v1/papers/{paper_id}/desks": {
         parameters: {
             query?: never;
             header?: never;
@@ -1525,9 +1416,9 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Desks */
-        get: operations["get_paper_desks_v1_profiles__profile_id__desks_get"];
+        get: operations["get_paper_desks_v1_papers__paper_id__desks_get"];
         /** Put Paper Desks */
-        put: operations["put_paper_desks_v1_profiles__profile_id__desks_put"];
+        put: operations["put_paper_desks_v1_papers__paper_id__desks_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1602,8 +1493,8 @@ export interface components {
         AddFeedRequest: {
             /** Url */
             url: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /**
              * Verify
              * @default true
@@ -1623,8 +1514,8 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Alias */
             alias?: string | null;
             /** Name */
@@ -1647,8 +1538,8 @@ export interface components {
              * Format: uuid
              */
             recipe_id: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -1674,10 +1565,10 @@ export interface components {
              */
             source_id: string;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Alias */
             alias: string;
             /** Name */
@@ -1698,8 +1589,8 @@ export interface components {
         AddSubstackRequest: {
             /** Handle Or Url */
             handle_or_url: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -1732,23 +1623,6 @@ export interface components {
             preferences: components["schemas"]["AppearancePrefsPayload"];
         };
         /**
-         * AssignTagsRequest
-         * @description One channel added and/or removed across many sources, in one request.
-         */
-        AssignTagsRequest: {
-            /** Source Ids */
-            source_ids: string[];
-            /** Add */
-            add?: string[];
-            /** Remove */
-            remove?: string[];
-        };
-        /** AssignTagsResponse */
-        AssignTagsResponse: {
-            /** Updated */
-            updated: number;
-        };
-        /**
          * BlockRef
          * @description A block group kept visible in the plan, so the checker can name it (§2.2).
          */
@@ -1776,6 +1650,14 @@ export interface components {
             connection: components["schemas"]["ConnectionOut"];
             /** Return To */
             return_to: string;
+        };
+        /**
+         * ComposeJobResponse
+         * @description The compose job accepted or already active for this paper: its id.
+         */
+        ComposeJobResponse: {
+            /** Job Id */
+            job_id: number;
         };
         /** ConnectedAppIn */
         ConnectedAppIn: {
@@ -1823,6 +1705,12 @@ export interface components {
             hidden: boolean;
             /** Position */
             position?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Parent Desk Id */
+            parent_desk_id?: string | null;
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DeskOut */
         DeskOut: {
@@ -1844,6 +1732,8 @@ export interface components {
             stated: boolean;
             /** Recent Sources */
             recent_sources?: string[];
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DesksIn */
         DesksIn: {
@@ -1857,37 +1747,36 @@ export interface components {
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
         };
-        /** DraftCoverageIn */
-        DraftCoverageIn: {
-            /** Sections */
-            sections: components["schemas"]["DraftSectionIn"][];
+        /** EditionCutEntry */
+        EditionCutEntry: {
+            /** Section Key */
+            section_key: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Version Id */
+            item_version_id?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
         };
-        /** DraftCoverageOut */
-        DraftCoverageOut: {
-            /** Total */
-            total: number;
-            /** Routed */
-            routed: number;
-            /** Silent */
-            silent: number;
-            /** Sections */
-            sections: components["schemas"]["SectionCoverageOut"][];
-        };
-        /** DraftSectionIn */
-        DraftSectionIn: {
-            /** Key */
-            key: string;
-            /** Aliases */
-            aliases: string[];
-            /** Tags */
-            tags: string[];
+        /** EditionCutsResponse */
+        EditionCutsResponse: {
+            /** Items */
+            items: components["schemas"]["EditionCutEntry"][];
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
             /** Id */
             id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
             /**
@@ -1939,11 +1828,6 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
-            /**
-             * Read Generation
-             * @default 0
-             */
-            read_generation: number;
             /**
              * Paper Generation
              * @default 0
@@ -2046,8 +1930,8 @@ export interface components {
         EditionPreviewResponse: {
             /** Id */
             id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
             /**
@@ -2099,11 +1983,6 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
-            /**
-             * Read Generation
-             * @default 0
-             */
-            read_generation: number;
             /**
              * Paper Generation
              * @default 0
@@ -2202,8 +2081,8 @@ export interface components {
             gaps?: components["schemas"]["WhyGap"][];
             /** Edition Id */
             edition_id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
             /**
@@ -2281,10 +2160,10 @@ export interface components {
             /** Id */
             id: number;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Status */
             status: string;
             error: components["schemas"]["JobErrorResponse"] | null;
@@ -2865,10 +2744,10 @@ export interface components {
         /** OnboardingPaperResponse */
         OnboardingPaperResponse: {
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Name */
             name: string;
         };
@@ -2884,10 +2763,10 @@ export interface components {
         /** OnboardingResponse */
         OnboardingResponse: {
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Job Id */
             job_id: number;
         };
@@ -2982,10 +2861,10 @@ export interface components {
              */
             source_id: string;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Alias */
             alias: string;
             /** Desk */
@@ -3144,8 +3023,6 @@ export interface components {
              * @default false
              */
             dismissed: boolean;
-            /** Generation */
-            generation?: number | null;
             /** Paper Generation */
             paper_generation?: number | null;
         };
@@ -3156,8 +3033,6 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
-            /** Generation */
-            generation?: number | null;
             /** Paper Generation */
             paper_generation?: number | null;
         };
@@ -3254,6 +3129,21 @@ export interface components {
              * @enum {string}
              */
             motion: "auto" | "reduce";
+        };
+        /**
+         * ReadyzResponse
+         * @description The readiness body: database reachability, migration head and status.
+         */
+        ReadyzResponse: {
+            /** Database */
+            database: boolean;
+            /** Migration Head */
+            migration_head: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded";
         };
         /** RecipeIn */
         RecipeIn: {
@@ -3468,13 +3358,6 @@ export interface components {
             /** Set */
             set: boolean;
         };
-        /** SectionCoverageOut */
-        SectionCoverageOut: {
-            /** Key */
-            key: string;
-            /** Sources */
-            sources: number;
-        };
         /**
          * SectionFill
          * @description What one section may spend, spent, and had to choose from.
@@ -3536,46 +3419,6 @@ export interface components {
         SetTagsRequest: {
             /** Tags */
             tags?: string[];
-        };
-        /** SettingsLookupIn */
-        SettingsLookupIn: {
-            /** Aliases */
-            aliases: string[];
-        };
-        /** SettingsLookupOut */
-        SettingsLookupOut: {
-            /** Items */
-            items: components["schemas"]["SettingsSourceChoice"][];
-        };
-        /** SettingsSourceChoice */
-        SettingsSourceChoice: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Alias */
-            alias: string;
-            /** Name */
-            name: string;
-            /** Tags */
-            tags: string[];
-            /** Channels */
-            channels: string[];
-        };
-        /** SettingsSourcePage */
-        SettingsSourcePage: {
-            /** Items */
-            items: components["schemas"]["SettingsSourceChoice"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
-        /** SettingsTagPage */
-        SettingsTagPage: {
-            /** Items */
-            items: string[];
-            /** Next Cursor */
-            next_cursor: string | null;
         };
         /** SignupRequest */
         SignupRequest: {
@@ -4952,58 +4795,6 @@ export interface operations {
             };
         };
     };
-    put_tags_bulk_v1_sources_tags_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignTagsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssignTagsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     get_settings_route_v1_sources__source_id__settings_get: {
         parameters: {
             query?: never;
@@ -5206,7 +4997,7 @@ export interface operations {
             };
         };
     };
-    list_user_papers_v1_profiles_get: {
+    list_user_papers_v1_papers_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5254,7 +5045,7 @@ export interface operations {
             };
         };
     };
-    post_paper_v1_profiles_post: {
+    post_paper_v1_papers_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5306,7 +5097,7 @@ export interface operations {
             };
         };
     };
-    get_default_paper_v1_profiles_default_get: {
+    get_default_paper_v1_papers_default_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5354,12 +5145,12 @@ export interface operations {
             };
         };
     };
-    get_owned_paper_v1_profiles__profile_id__get: {
+    get_owned_paper_v1_papers__paper_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5404,228 +5195,12 @@ export interface operations {
             };
         };
     };
-    lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post: {
+    get_paper_sources_v1_papers__paper_id__sources_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsLookupIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsLookupOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_settings_coverage_v1_profiles__profile_id__settings_coverage_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftCoverageIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftCoverageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_settings_sources_v1_profiles__profile_id__settings_sources_get: {
-        parameters: {
-            query?: {
-                q?: string;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsSourcePage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_settings_tags_v1_profiles__profile_id__settings_tags_get: {
-        parameters: {
-            query?: {
-                q?: string;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsTagPage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_paper_sources_v1_profiles__profile_id__sources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5670,7 +5245,7 @@ export interface operations {
             };
         };
     };
-    get_library_sources_v1_profiles__profile_id__library_sources_get: {
+    get_library_sources_v1_papers__paper_id__library_sources_get: {
         parameters: {
             query?: {
                 q?: string;
@@ -5687,7 +5262,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5732,12 +5307,12 @@ export interface operations {
             };
         };
     };
-    put_paper_source_v1_profiles__profile_id__sources__source_id__put: {
+    put_paper_source_v1_papers__paper_id__sources__source_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 source_id: string;
             };
             cookie?: {
@@ -5787,12 +5362,12 @@ export interface operations {
             };
         };
     };
-    delete_paper_source_v1_profiles__profile_id__sources__source_id__delete: {
+    delete_paper_source_v1_papers__paper_id__sources__source_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 source_id: string;
             };
             cookie?: {
@@ -5836,12 +5411,12 @@ export interface operations {
             };
         };
     };
-    get_paper_memory_v1_profiles__profile_id__memory_get: {
+    get_paper_memory_v1_papers__paper_id__memory_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5886,12 +5461,12 @@ export interface operations {
             };
         };
     };
-    forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete: {
+    forget_paper_what_i_opened_v1_papers__paper_id__memory_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6284,62 +5859,6 @@ export interface operations {
             };
         };
     };
-    get_picture_v1_items__item_id__picture_get: {
-        parameters: {
-            query: {
-                url: string;
-                width?: number;
-                digest?: string | null;
-            };
-            header?: {
-                "If-None-Match"?: string | null;
-            };
-            path: {
-                item_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     get_cutout_v1_items__item_id__cutout_get: {
         parameters: {
             query: {
@@ -6361,7 +5880,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
@@ -6392,14 +5911,71 @@ export interface operations {
             };
         };
     };
-    get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get: {
+    get_picture_v1_items__item_id__picture_get: {
+        parameters: {
+            query: {
+                url: string;
+                width?: number;
+                transform?: string | null;
+                artifact?: string | null;
+            };
+            header?: {
+                "If-None-Match"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 number: number;
             };
             cookie?: never;
@@ -6802,7 +6378,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                profile_id?: string | null;
+                paper_id?: string | null;
                 unresolved?: boolean;
                 error_code?: "edition_page_limit" | null;
             };
@@ -6951,7 +6527,7 @@ export interface operations {
             };
         };
     };
-    list_editions_v1_profiles__profile_id__editions_get: {
+    list_editions_v1_papers__paper_id__editions_get: {
         parameters: {
             query?: {
                 cursor?: string | null;
@@ -6959,7 +6535,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -7004,12 +6580,12 @@ export interface operations {
             };
         };
     };
-    post_editions_v1_profiles__profile_id__editions_post: {
+    post_editions_v1_papers__paper_id__editions_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -7023,7 +6599,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ComposeJobResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeJobResponse"];
                 };
             };
             /** @description Validation Error */
@@ -7054,12 +6639,12 @@ export interface operations {
             };
         };
     };
-    post_edition_preview_v1_profiles__profile_id__editions_preview_post: {
+    post_edition_preview_v1_papers__paper_id__editions_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -7173,7 +6758,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionCutsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9171,58 +8756,12 @@ export interface operations {
             };
         };
     };
-    forget_what_i_opened_v1_reads_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_paper_schedule_v1_profiles__profile_id__schedule_get: {
+    get_paper_schedule_v1_papers__paper_id__schedule_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9267,12 +8806,12 @@ export interface operations {
             };
         };
     };
-    put_paper_schedule_v1_profiles__profile_id__schedule_put: {
+    put_paper_schedule_v1_papers__paper_id__schedule_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9321,12 +8860,12 @@ export interface operations {
             };
         };
     };
-    get_paper_status_route_v1_profiles__profile_id__status_get: {
+    get_paper_status_route_v1_papers__paper_id__status_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9371,12 +8910,12 @@ export interface operations {
             };
         };
     };
-    get_home_v1_profiles__profile_id__home_get: {
+    get_home_v1_papers__paper_id__home_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9421,12 +8960,12 @@ export interface operations {
             };
         };
     };
-    get_paper_desks_v1_profiles__profile_id__desks_get: {
+    get_paper_desks_v1_papers__paper_id__desks_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9471,12 +9010,12 @@ export interface operations {
             };
         };
     };
-    put_paper_desks_v1_profiles__profile_id__desks_put: {
+    put_paper_desks_v1_papers__paper_id__desks_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9562,7 +9101,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReadyzResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyzResponse"];
                 };
             };
         };

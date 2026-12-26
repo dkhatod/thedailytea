@@ -16,9 +16,15 @@ export const GET: RequestHandler = (event) => {
 	const digest = event.url.searchParams.get('digest');
 	if (digest && !/^[0-9a-f]{64}$/.test(digest)) error(400, 'invalid picture digest');
 	const item = encodeURIComponent(event.params.item);
+	const transform = event.url.searchParams.get('transform');
+	const artifact = event.url.searchParams.get('artifact');
+	const derived =
+		transform && artifact
+			? `&transform=${encodeURIComponent(transform)}&artifact=${encodeURIComponent(artifact)}`
+			: '';
 	const bound = digest ? `&digest=${digest}` : '';
 	return pictureProxy(
 		event,
-		`/v1/items/${item}/picture?url=${encodeURIComponent(url)}&width=${width}${bound}`
+		`/v1/items/${item}/picture?url=${encodeURIComponent(url)}&width=${width}${derived}${bound}`
 	);
 };

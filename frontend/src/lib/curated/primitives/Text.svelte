@@ -2,6 +2,7 @@
 	import { headingLevel, textTone, type Palette, type ReaderPrimitive } from '../page-plan';
 	import { highlightLineRuns, type PrintedLineRange } from '../../reader/printedPassage';
 	import { drawingStyle, outlineStyle } from '../drawing';
+	import Cap from './Cap.svelte';
 
 	interface Props {
 		primitive: ReaderPrimitive;
@@ -20,7 +21,7 @@
 	const opens = $derived(primitive.open_item_id ?? (level !== null ? primitive.item_id : null));
 	const pressed = $derived(interactive && (!!opens || !!primitive.page_ref));
 	const cut = $derived(primitive.cut ?? '');
-	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)]);
+	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)] ?? palette.ink);
 	const drawn = $derived(drawingStyle(primitive));
 	const outlined = $derived(
 		outlineStyle(primitive, palette[primitive.stroke_tone ?? 'ink'] ?? palette.ink)
@@ -87,22 +88,8 @@
 	}
 </script>
 
-<!-- A drop cap is its own box (NR1d): a sibling of the text block, never a floated glyph. -->
 {#if primitive.initial_text && primitive.initial_lines}
-	<span
-		class="curated-cap"
-		aria-hidden="true"
-		style:left={box.left}
-		style:top={box.top}
-		style:font-size="{(primitive.initial_font_px ??
-			(primitive.size_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
-		style:line-height="{(primitive.initial_font_px ??
-			(primitive.line_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
-		style:height="{(primitive.initial_font_px ??
-			(primitive.line_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
-		style:color="var(--curated-accent, {colour})"
-	>{primitive.initial_text}</span
-	>
+	<Cap {primitive} {colour} {highlight} />
 {/if}
 {#if primitive.end_mark}
 	<!-- A cut story's end mark rides its last line: one box of ink, never a glyph. -->

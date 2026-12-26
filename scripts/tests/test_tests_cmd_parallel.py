@@ -24,6 +24,11 @@ import tests_cmd  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
+@pytest.fixture(autouse=True)
+def _clean_worker_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
+
+
 def _three_probe_files(tmp_path: Path) -> list[Path]:
     files = []
     for name in ("a", "b", "c"):

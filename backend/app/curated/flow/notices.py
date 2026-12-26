@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
@@ -27,7 +28,6 @@ from .column_items import block_item, item_words, length_label, src_key
 from .columns import Item
 from .desk_format import has_still
 from .furniture.page_words import previously_words
-from .furniture.rows import Row, wrap_row
 from .leadhead import Note, note_item, rail_beside
 from .measure.block_layout import render
 from .picture_width import aspect_of
@@ -115,25 +115,13 @@ class Notices:
         line follows as a column item.
         """
         feature, item, notes = entry
-        tracks = _tracks(item)
         parts = render(
             self.style,
             _block(self.style, item),
-            self._context(item, feature, tracks),
+            self._context(item, feature, item.rows),
             self.frame_width,
             self.cuts,
         )
-        # A track wider than the words column the block left wraps where the words allow
-        # (§15 rule 9); the box the rows part states is the truth, not a guessed column.
-        fitted = self._fitted_rows(tracks, parts)
-        if fitted != tracks:
-            parts = render(
-                self.style,
-                _block(self.style, item),
-                self._context(item, feature, fitted),
-                self.frame_width,
-                self.cuts,
-            )
         if not parts:
             raise FlowError(f"the notice for `{item.item_id}` rendered nothing")
         self._record_drawn(parts)
@@ -166,7 +154,6 @@ class Notices:
         """Two notices of one shape side by side, tops level (§7.2, §7.4)."""
         items: list[Item] = []
         for feature, item, notes in pair:
-            tracks = _tracks(item)
             head = block_item(
                 self.style,
                 _cell_block(self.style, item),
@@ -176,25 +163,9 @@ class Notices:
                 item=item,
                 item_id=item.item_id,
                 group_id=f"notice:{item.item_id}",
-                rows=tracks,
+                rows=item.rows,
                 scale=self.scale,
             )
-            # A track wider than the cell's column wraps where the words allow (§15 rule 9:
-            # a headline is never cut; the cover's row wrap does the same at the measure).
-            fitted = self._fitted_rows(tracks, head.parts)
-            if fitted != tracks:
-                head = block_item(
-                    self.style,
-                    _cell_block(self.style, item),
-                    self._values(item, feature),
-                    self.column_width,
-                    self.cuts,
-                    item=item,
-                    item_id=item.item_id,
-                    group_id=f"notice:{item.item_id}",
-                    rows=fitted,
-                    scale=self.scale,
-                )
             self._record_drawn(head.parts)
             columns = [note_item(self.style, self.cuts, self.column_width, one) for one in notes]
             items.extend([head, *columns, *self.pairing(feature)])
@@ -205,24 +176,6 @@ class Notices:
             features=tuple(entry[1].item_id for entry in pair),
         )
 
-    def _fitted_rows(self, rows: Sequence[str], parts: Sequence[Part]) -> list[str]:
-        """Rows wider than the box the block gave them as the lines they print.
-
-        The rendered rows part states its own box and every line's drawn width, so the wrap
-        measures at the cut and size the block actually set (the cover's `row_groups` reads
-        the same truth). Every row stays: a tracklist is the item's own material, and no row
-        is cut (§15 rule 9).
-        """
-        part = next((one for one in parts if one.type == "rows" and one.lines), None)
-        cut = self.cuts.get(part.cut or "") if part is not None else None
-        if part is None or cut is None:
-            return list(rows)
-        out: list[str] = []
-        for row in rows:
-            # A wrapped row's lines are plain words: `_tracks` states no number of its own.
-            out.extend(str(one) for one in wrap_row(Row(row, ""), cut, part.size_px, part.w_px))
-        return out
-
     def _values(self, item: ItemFacts, feature: Feature) -> Slots:
         """The slots a notice names: its own words and its place in its series."""
         return {
@@ -230,7 +183,9 @@ class Notices:
             **previously_words(self.style, item, feature.reasons),
         }
 
-    def _context(self, item: ItemFacts, feature: Feature, rows: Sequence[str]) -> BlockContext:
+    def _context(
+        self, item: ItemFacts, feature: Feature, rows: Sequence[OrderedRow]
+    ) -> BlockContext:
         """What a notice's block may print: its words, its notes' rows, and its picture."""
         picture, stated = self._picture(item)
         return BlockContext(
@@ -288,12 +243,7 @@ def _shape(style: Style, item: ItemFacts) -> str:
 
 
 def _is_album(item: ItemFacts) -> bool:
-    return bool(item.tracks)
-
-
-def _tracks(item: ItemFacts) -> list[str]:
-    """An album's tracks as the paper prints them: numbered, one to a row (§5)."""
-    return [f"{number:02d} {track}" for number, track in enumerate(item.tracks, start=1)]
+    return bool(item.rows)
 
 
 def _block(style: Style, item: ItemFacts) -> str:

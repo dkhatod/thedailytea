@@ -274,7 +274,7 @@ def test_openapi_carries_the_additive_clock_fields_and_no_client_clock_input() -
     assert "local_date" in schemas["EditionSummary"]["properties"]
     assert "local_date" in schemas["EditionDetailResponse"]["properties"]
     assert "as_of" in schemas["PaperStatusOut"]["properties"]
-    home = spec["paths"]["/v1/profiles/{profile_id}/home"]["get"]
+    home = spec["paths"]["/v1/papers/{paper_id}/home"]["get"]
     assert home["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/HomeObservationResponse"
     }

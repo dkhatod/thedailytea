@@ -45,6 +45,14 @@ PLUGIN_SDK_MODULES = (
     "app.plugins.recipe",
 )
 DB_MODULES = ("sqlalchemy", "psycopg", "psycopg2", "asyncpg", "alembic")
+DIRECT_HTTP_SYMBOLS: dict[str, str] = {
+    "httpx": "get post put patch delete head options request stream Client AsyncClient",
+    "requests": "get post put patch delete head options request Session",
+    "aiohttp": "request ClientSession",
+    "urllib3": "request PoolManager ProxyManager HTTPConnectionPool HTTPSConnectionPool",
+    "http.client": "HTTPConnection HTTPSConnection",
+    "urllib.request": "urlopen build_opener OpenerDirector",
+}
 
 FIXES: dict[str, str] = {
     "missing_manifest": (
@@ -68,6 +76,11 @@ FIXES: dict[str, str] = {
         "import only the plugin SDK (app.plugins.sdk, app.plugins.feedparse, "
         "app.plugins.feedpages, app.plugins.fullstory, app.plugins.recipe), relative sibling "
         "modules and the standard library; drop other app modules and DB drivers"
+    ),
+    "direct_http": (
+        "use ctx.http for network requests (for example await ctx.http.get(url)), remove direct "
+        "HTTP client calls or construction; exception-only references such as httpx.HTTPError "
+        "are fine"
     ),
     "missing_readme": (
         "add README.md whose first # heading is the plugin name; "
@@ -93,7 +106,7 @@ FIXES: dict[str, str] = {
     ),
     "manifest_unknown_field": (
         "remove the unknown field; allowed fields are id, name, version, sdk, produces, "
-        "data_class, timeout_s, config, auth"
+        "data_class, timeout_s, config, auth, credit"
     ),
     "manifest_bad_id": (
         "set id to lowercase letters, digits and underscores starting with a letter, "
@@ -116,6 +129,10 @@ FIXES: dict[str, str] = {
         'a "readOnly" identity field must not be secret and must be required or have a default'
     ),
     "manifest_bad_auth": ("set auth.provider to a supported provider, or remove the [auth] table"),
+    "manifest_bad_credit": (
+        'set [credit] to a table with non-empty single-line "text" and an optional absolute '
+        'http(s) "url", or remove the table for default-off credit metadata'
+    ),
     "bad_kind": (
         'only "source" has a checked recipe; add a second real seam before extending kinds'
     ),
@@ -260,6 +277,62 @@ def _import_findings(tree: ast.AST, rel: str) -> list[Finding]:
     return findings
 
 
+def _direct_http_kind(symbol: str) -> str | None:
+    for module, members in DIRECT_HTTP_SYMBOLS.items():
+        prefix = f"{module}."
+        if symbol.startswith(prefix):
+            member = symbol[len(prefix) :]
+            if member in members.split():
+                construction = member.endswith(
+                    ("Client", "Session", "Manager", "Pool", "Connection")
+                )
+                return "client construction" if construction else "call"
+    return None
+
+
+def _import_bindings(tree: ast.AST) -> dict[str, str]:
+    bindings: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".", 1)[0]
+                bindings[alias.asname or root] = alias.name if alias.asname else root
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            for alias in node.names:
+                if alias.name != "*":
+                    bindings[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return bindings
+
+
+def _resolved_symbol(node: ast.expr, bindings: dict[str, str]) -> str | None:
+    attrs: list[str] = []
+    while isinstance(node, ast.Attribute):
+        attrs.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name) or node.id not in bindings:
+        return None
+    return ".".join([bindings[node.id], *reversed(attrs)])
+
+
+def _http_findings(tree: ast.AST, rel: str) -> list[Finding]:
+    bindings = _import_bindings(tree)
+    located: list[tuple[int, int, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        symbol = _resolved_symbol(node.func, bindings)
+        kind = _direct_http_kind(symbol) if symbol is not None else None
+        if symbol is None or kind is None:
+            continue
+        written = ast.unparse(node.func)
+        detail = f"{written} ({symbol})" if written != symbol else symbol
+        message = (
+            f"line {node.lineno}: direct HTTP {kind} {detail} bypasses the shared fetch client"
+        )
+        located.append((node.lineno, node.col_offset, message))
+    return [finding("direct_http", rel, message) for _, _, message in sorted(located)]
+
+
 def _fetch_accepts_two_positional(args: ast.arguments) -> bool:
     positional = [*args.posonlyargs, *args.args]
     if len(positional) - len(args.defaults) > 2:
@@ -321,6 +394,7 @@ def _check_module(folder: Path, plugin_id: str) -> list[Finding]:
         if path == init:
             init_tree = tree
         findings.extend(_import_findings(tree, rel))
+        findings.extend(_http_findings(tree, rel))
     if init_tree is not None:
         findings.extend(_fetch_findings(init_tree, init_rel))
     return findings

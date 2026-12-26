@@ -8,7 +8,7 @@
  * cookie and 404 for anything it does not know. One list page holds one
  * edition on purpose, so the loader's paging is exercised.
  *
- * It also answers `GET`/`PUT /v1/profiles/{id}/schedule` (TASK-U0003) from
+ * It also answers `GET`/`PUT /v1/papers/{id}/schedule` (TASK-U0003) from
  * in-memory state. It does not compute slots (the backend tests own that): a
  * `PUT` returns a fixed `next_compose_at`. `SETTINGS_PROFILE` is a second
  * paper the settings test may change, so it cannot disturb the edition tests.
@@ -174,8 +174,8 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[V5_PROFILE]: {
-		days: [1, 2, 3, 4, 5],
-		time: '07:00',
+		days: [1, 2, 3, 4, 5, 7],
+		time: '06:30',
 		timezone: 'America/New_York',
 		next_compose_at: '2026-10-13T11:00:00Z'
 	}
@@ -356,13 +356,14 @@ const sources = {
  * as it is in the API. `__layout-reset` restores the whole fixture.
  */
 const V5_ROOMS = ['less', 'usual', 'more'];
-const v5Desks = () => [
+const v5BaseDesks = () => [
 	{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
-	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false },
+	{ desk_id: 'world', name: 'World', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false }
 ];
 const v5Paper = () => ({
 	memory: { placed: 41, opened: 6, editions: 14 },
-	desks: v5Desks(),
+	deskChoices: {},
 	sources: [
 		{
 			id: '30000000-0000-4000-8000-000000000001',
@@ -382,7 +383,56 @@ const v5Paper = () => ({
 			id: '30000000-0000-4000-8000-000000000003',
 			name: 'Harbour Watch', alias: 'harbour-watch', in_paper: false,
 			desk: null, treatment: null, muted: false,
-			kinds: ['article'], tags: [], health: 'ok',
+			kinds: ['article'], tags: ['local'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000004',
+			name: 'Field Notes Weekly', alias: 'field-notes', in_paper: true,
+			desk: 'science', treatment: 'always_feature', muted: false,
+			kinds: ['article'], tags: ['science'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000005',
+			name: 'The Quiet Lab', alias: 'quiet-lab', in_paper: true,
+			desk: 'science', treatment: null, muted: false,
+			kinds: ['article'], tags: [], health: 'failing',
+			failing: true, quiet: false, changed: true
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000006',
+			name: 'Meridian Wire', alias: 'meridian', in_paper: true,
+			desk: 'world', treatment: null, muted: false,
+			kinds: ['newsletter'], tags: ['news'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000007',
+			name: 'Studio Notes', alias: 'studio-notes', in_paper: true,
+			desk: 'news', treatment: null, muted: true,
+			kinds: ['video'], tags: ['film'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000008',
+			name: 'Night Frequency', alias: 'night-frequency', in_paper: true,
+			desk: 'science', treatment: 'list_only', muted: false,
+			kinds: ['podcast'], tags: [], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000009',
+			name: 'Slow Harbour', alias: 'slow-harbour', in_paper: true,
+			desk: null, treatment: null, muted: false,
+			kinds: ['newsletter'], tags: ['local'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-00000000000a',
+			name: 'Paper Trail', alias: 'paper-trail', in_paper: false,
+			desk: null, treatment: null, muted: false,
+			kinds: ['video'], tags: ['film'], health: 'ok',
 			failing: false, quiet: false, changed: false
 		}
 	]
@@ -392,15 +442,27 @@ const v5Papers = { [V5_PROFILE]: v5Paper(), [TAGS_PROFILE]: v5Paper() };
 function v5LibraryPage(paper, url) {
 	const all = url.searchParams.get('all_sources') === 'true';
 	const q = (url.searchParams.get('q') ?? '').toLowerCase();
+	const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 100) || 100));
+	const afterName = (url.searchParams.get('after_name') ?? '').toLowerCase();
+	const afterId = url.searchParams.get('after_id') ?? '';
 	const inScope = paper.sources.filter((source) => all || source.in_paper);
 	const matched = inScope.filter((source) => !q || [source.name, source.alias, ...source.kinds, ...source.tags]
 		.some((value) => (value ?? '').toLowerCase().includes(q)));
 	const count = (key) => matched.filter((source) => key(source)).length;
+	const sorted = [...matched].sort((a, b) => {
+		const an = a.name.toLowerCase(), bn = b.name.toLowerCase();
+		return an === bn ? (a.id < b.id ? -1 : 1) : an < bn ? -1 : 1;
+	});
+	const after = afterName
+		? sorted.filter((source) => { const n = source.name.toLowerCase(); return n > afterName || (n === afterName && source.id > afterId); })
+		: sorted;
+	const pageItems = after.slice(0, limit);
+	const next = after.length > limit ? pageItems[pageItems.length - 1] : null;
 	return {
-		items: matched.slice(0, 100).map((source) => ({ ...source, kinds: [...source.kinds], tags: [...source.tags] })),
+		items: pageItems.map((source) => ({ ...source, kinds: [...source.kinds], tags: [...source.tags] })),
 		total: matched.length,
-		next_name: null,
-		next_id: null,
+		next_name: next ? next.name.toLowerCase() : null,
+		next_id: next ? next.id : null,
 		summary: {
 			total: matched.length,
 			in_paper: count((source) => source.in_paper),
@@ -437,7 +499,7 @@ const paperSources = {
 const DETAILS = {
 	'10000000-0000-4000-8000-000000000002': {
 		id: '10000000-0000-4000-8000-000000000002',
-		profile_id: PROFILE,
+		paper_id: PROFILE,
 		number: 2,
 		composed_at: '2026-10-13T10:02:00+00:00',
 		status: 'ready',
@@ -484,7 +546,7 @@ const DETAILS = {
 	},
 	'10000000-0000-4000-8000-000000000001': {
 		id: '10000000-0000-4000-8000-000000000001',
-		profile_id: PROFILE,
+		paper_id: PROFILE,
 		number: 1,
 		composed_at: '2026-10-12T10:02:00+00:00',
 		status: 'partial',
@@ -614,7 +676,7 @@ const PASSAGE_PLANS = {
 	a4: passagePlan('a4', [
 		[
 			passageHeading,
-			passageText('passage-article', 'body:0', ['The harbour board met on', 'Tuesday. The harbour board']),
+			passageText('passage-article', 'body:0', ['he harbour board met on', 'Tuesday. The harbour board'], { initial_text: 'T', initial_lines: 3 }),
 			passageRows('passage-article', 'body:1', ['First step', 'Second step'])
 		],
 		[
@@ -631,14 +693,14 @@ const PASSAGE_PLANS = {
 			passageText('other-article', 'body:0', ['The harbour board met on', 'Tuesday.'])
 		],
 		[
-			passageText('passage-article', 'body:0', ['The harbour board met', 'on Tuesday. The harbour', 'board met again.'])
+			passageText('passage-article', 'body:0', ['he harbour board met', 'on Tuesday. The harbour', 'board met again.'], { initial_text: 'T', initial_lines: 3 })
 		]
 	])
 };
 DETAILS[PASSAGE_ID] = {
 	...DETAILS['10000000-0000-4000-8000-000000000002'],
 	id: PASSAGE_ID,
-	profile_id: PASSAGE_PROFILE,
+	paper_id: PASSAGE_PROFILE,
 	number: 1,
 	composer_version: 'curated/1',
 	frozen_layout: layout,
@@ -792,7 +854,7 @@ export function fixtureDetail(slug, edition) {
 	const geometry = edition.geometry;
 	return {
 		id: `fixture-${slug}`,
-		profile_id: slug,
+		paper_id: slug,
 		number: edition.number,
 		composed_at: edition.composedAt ?? `${edition.localDate}T10:00:00Z`,
 		status: edition.status,
@@ -870,10 +932,12 @@ for (const detail of Object.values(FIXTURE_DETAILS)) DETAILS[detail.id] = detail
  * The composed-edition slice (`tests/reader-slice.e2e.ts`).
  *
  * The document served here is **the production adapter's own output**, not a plan and not a
- * hand-written edition: `src/lib/layout/fixtures/edition-shared-page.json` is the `EditionDetailDto`
- * body of a real `ComposeService.compose` (`composer_version: "intent/1"`), normalised and bound to
- * the endpoint by `backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body`,
- * and its own `_source` key records that. This file only serves those bytes and derives one
+ * hand-written edition: `src/lib/layout/fixtures/edition-shared-page.json` is the
+ * `components["schemas"]["EditionDetailResponse"]` body of a real `ComposeService.compose`
+ * (`composer_version: "intent/1"`), normalised and bound to the endpoint by the now-removed
+ * `backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body`
+ * (removed with the intent composer in `b0153ac12`), and its own `_source` key records that.
+ * Its bytes stay frozen evidence; this file only serves those bytes and derives one
  * deliberate fault from them; it never edits the document.
  *
  * What it is **not**: a mixed day, and not a live reopen. A reader drawing this page is drawing a
@@ -907,7 +971,7 @@ const SLICE_MIXED_ID = '20000000-0000-4000-8000-0000000000d1';
 function sliceDetail(id, number, fault) {
 	const document = JSON.parse(SLICE_BYTES.toString('utf8'));
 	document.id = id;
-	document.profile_id = SLICE_PROFILE;
+	document.paper_id = SLICE_PROFILE;
 	document.number = number;
 	if (fault) {
 		const lead = document.items.find((item) => item.page === 'A1');
@@ -945,7 +1009,7 @@ const SLICE_MIXED = (() => {
 		}
 		const document = JSON.parse(bytes.toString('utf8'));
 		document.id = SLICE_MIXED_ID;
-		document.profile_id = SLICE_MIXED_PROFILE;
+		document.paper_id = SLICE_MIXED_PROFILE;
 		document.number = 1;
 		return {
 			bytes,
@@ -1092,6 +1156,24 @@ const server = http.createServer(async (req, res) => {
 			if (v5Papers[id]) v5Papers[id] = v5Paper();
 		}
 		return send(res, 200, { reset: ids });
+	}
+	if (url.pathname === '/__seed-scale' && req.method === 'POST') {
+		const count = Math.min(5000, Math.max(0, Number(url.searchParams.get('count') ?? 0) || 0));
+		const paper = v5Papers[V5_PROFILE];
+		const desks = ['news', 'science', 'world', null];
+		const kinds = [['article'], ['video'], ['newsletter'], ['podcast']];
+		const tags = [['local'], ['film'], ['science'], []];
+		paper.sources = Array.from({ length: count }, (_, i) => ({
+			id: `scale-${i}`,
+			name: `Scale Source ${String(i).padStart(4, '0')}`,
+			alias: `scale-${i}`,
+			in_paper: true,
+			desk: desks[i % desks.length],
+			treatment: null, muted: false,
+			kinds: kinds[i % kinds.length], tags: tags[i % tags.length],
+			health: 'ok', failing: false, quiet: false, changed: false
+		}));
+		return send(res, 200, { seeded: count });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
@@ -1389,14 +1471,14 @@ const server = http.createServer(async (req, res) => {
 		const { external, ...shown } = connection;
 		return send(res, 200, shown);
 	}
-	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
-	const paper = url.pathname.match(/^\/v1\/profiles\/([^/]+)$/);
+	if (url.pathname === '/v1/papers/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	const paper = url.pathname.match(/^\/v1\/papers\/([^/]+)$/);
 	if (paper && req.method === 'GET') {
 		const id = paper[1];
 		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
-		return send(res, 200, { id, name: 'Popup test paper' });
+		return send(res, 200, { id, name: id === V5_PROFILE ? 'After Hours' : 'Popup test paper' });
 	}
-	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
+	const settingsSearch = url.pathname.match(/^\/v1\/papers\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
 		const [, id, kind] = settingsSearch;
 		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
@@ -1424,9 +1506,9 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, { items: choices.slice(offset, offset + 25), next_cursor: choices.length > offset + 25 ? String(offset + 25) : null });
 		}
 	}
-	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	const paperSourceList = url.pathname.match(/^\/v1\/papers\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
-	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	const anySources = url.pathname.match(/^\/v1\/papers\/([^/]+)\/sources$/);
 	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		[
 			...Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })),
@@ -1620,7 +1702,7 @@ const server = http.createServer(async (req, res) => {
 			}
 			return send(res, 201, {
 				source_id: '60000000-0000-4000-8000-000000000001',
-				profile_id: PROFILE,
+				paper_id: PROFILE,
 				alias: 'spotify',
 				name: body.name,
 				feed_url: null,
@@ -1646,7 +1728,7 @@ const server = http.createServer(async (req, res) => {
 		createdSources.push(city);
 		return send(res, 201, {
 			source_id: '30000000-0000-4000-8000-0000000000aa',
-			profile_id: PROFILE,
+			paper_id: PROFILE,
 			alias: city,
 			name: body?.name ?? city,
 			feed_url: null,
@@ -1659,7 +1741,8 @@ const server = http.createServer(async (req, res) => {
 	const oneTags = url.pathname.match(/^\/v1\/sources\/([^/]+)\/tags$/);
 	if (oneTags && req.method === 'PUT') {
 		const body = await readJson(req);
-		const source = sourceSettings[oneTags[1]] ?? Object.values(paperSources).flat().find((entry) => entry.id === oneTags[1]);
+		const v5SourceMatch = Object.values(v5Papers).flatMap((one) => one.sources).find((entry) => entry.id === oneTags[1]);
+		const source = sourceSettings[oneTags[1]] ?? Object.values(paperSources).flat().find((entry) => entry.id === oneTags[1]) ?? v5SourceMatch;
 		if (!source) return send(res, 404, { code: 'not_found' });
 		if (!Array.isArray(body?.tags) || body.tags.some((tag) => typeof tag !== 'string')) {
 			return send(res, 422, { code: 'validation_error' });
@@ -1668,27 +1751,9 @@ const server = http.createServer(async (req, res) => {
 		if (next.length > 12) return send(res, 422, { code: 'too_many_channels' });
 		if (next.some((tag) => tag.length > 40)) return send(res, 422, { code: 'invalid_channel' });
 		source.channels = next;
-		source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...next];
+		source.tags = v5SourceMatch ? [...next] : [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...next];
 		// The real API answers with the reader's channels, not the markers.
 		return send(res, 200, { source_id: source.id, channels: next });
-	}
-	if (url.pathname === '/v1/sources/tags' && req.method === 'PUT') {
-		const body = await readJson(req);
-		const ids = Array.isArray(body?.source_ids) ? body.source_ids : [];
-		const all = [...Object.values(sourceSettings), ...Object.values(paperSources).flat()];
-		const found = all.filter((entry) => ids.includes(entry.id));
-		if (found.length !== ids.length) return send(res, 404, { code: 'not_found' });
-		const add = Array.isArray(body?.add) ? body.add : [];
-		const remove = new Set((Array.isArray(body?.remove) ? body.remove : []).map((tag) => tag.toLowerCase()));
-		let updated = 0;
-		for (const source of found) {
-			const kept = (source.channels ?? []).filter((tag) => !remove.has(tag.toLowerCase()));
-			const merged = [...kept, ...add.filter((tag) => !kept.some((one) => one.toLowerCase() === tag.toLowerCase()))];
-			if (merged.join(',') !== (source.channels ?? []).join(',')) updated += 1;
-			source.channels = merged;
-			source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...merged];
-		}
-		return send(res, 200, { updated });
 	}
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {
@@ -1712,12 +1777,12 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, current);
 		}
 	}
-	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
+	const list = url.pathname.match(/^\/v1\/papers\/([^/]+)\/editions$/);
 	// The reader's open path resolves its edition by number (read-path-1).
-	const byNumber = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/by-number\/(\d+)$/);
+	const byNumber = url.pathname.match(/^\/v1\/papers\/([^/]+)\/editions\/by-number\/(\d+)$/);
 	if (byNumber && req.method === 'GET') {
 		const rows = Object.values(DETAILS)
-			.filter((detail) => detail?.profile_id === byNumber[1])
+			.filter((detail) => detail?.paper_id === byNumber[1])
 			.map(summary)
 			.sort((a, b) => b.number - a.number);
 		const number = Number(byNumber[2]);
@@ -1778,7 +1843,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	// TASK-U0004: a session cookie `status-<code>` picks the paper's status, so
 	// each case seeds its own without shared state. Anything else is on track.
-	const paperStatus = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/status$/);
+	const paperStatus = url.pathname.match(/^\/v1\/papers\/([^/]+)\/status$/);
 	if (paperStatus && req.method === 'GET') {
 		const scenario = /^status-(.+)$/.exec(sessionOf(req) ?? '')?.[1] ?? null;
 		const reasons = {
@@ -1793,40 +1858,45 @@ const server = http.createServer(async (req, res) => {
 			: [];
 		return send(res, 200, { status, notes });
 	}
-	const v5DesksRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
+	const v5DesksRoute = url.pathname.match(/^\/v1\/papers\/([^/]+)\/desks$/);
 	if (v5DesksRoute) {
 		const paper = v5Papers[v5DesksRoute[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'PUT') {
 			const body = await readJson(req);
-			if (!body || typeof body !== 'object' || !Array.isArray(body.desks)) {
-				return send(res, 422, { code: 'validation_error' });
+			const choices = Array.isArray(body?.desks) ? body.desks : null;
+			if (!choices) return send(res, 422, { code: 'validation_error' });
+			paper.deskChoices = {};
+			for (const choice of choices) {
+				if (choice && typeof choice.desk_id === 'string') paper.deskChoices[choice.desk_id] = choice;
 			}
-			const byId = new Map(v5Desks().map((row) => [row.desk_id, row]));
-			const next = new Map(byId);
-			for (const choice of body.desks) {
-				const base = byId.get(choice?.desk_id);
-				if (!base || !V5_ROOMS.includes(choice.room) || typeof choice.hidden !== 'boolean' ||
-					(choice.position !== null && choice.position !== undefined && (!Number.isInteger(choice.position) || choice.position < 0 || choice.position > 999))) {
-					return send(res, 422, { code: 'validation_error' });
-				}
-				next.set(choice.desk_id, { ...base, room: choice.room, hidden: choice.hidden, position: choice.position ?? null });
-			}
-			// A section the body omits returns to the style's default (PUT replaces the choices).
-			paper.desks = [...next.values()];
 		} else if (req.method !== 'GET') {
 			return send(res, 405, { code: 'method_not_allowed' });
 		}
-		return send(res, 200, { rooms: V5_ROOMS, desks: paper.desks.map((row) => ({ ...row, recent_sources: row.recent_sources ?? [] })) });
+		const desks = v5BaseDesks().map((row) => {
+			const choice = paper.deskChoices?.[row.desk_id];
+			return choice ? { ...row, room: choice.room ?? row.room, hidden: choice.hidden ?? row.hidden, position: choice.position ?? null, stated: true, cloth: choice.cloth ?? null } : { ...row, cloth: null };
+		});
+		for (const choice of Object.values(paper.deskChoices ?? {})) {
+			if (!v5BaseDesks().some((row) => row.desk_id === choice.desk_id)) {
+				desks.push({
+					desk_id: choice.desk_id, name: choice.name ?? choice.desk_id,
+					room: choice.room ?? 'usual', hidden: choice.hidden ?? false,
+					position: choice.position ?? null, parent: choice.parent_desk_id ?? null,
+					default_hidden: false, stated: true, cloth: choice.cloth ?? null
+				});
+			}
+		}
+		return send(res, 200, { rooms: V5_ROOMS, desks });
 	}
-	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
+	const v5Library = url.pathname.match(/^\/v1\/papers\/([^/]+)\/library\/sources$/);
 	if (v5Library) {
 		const paper = v5Papers[v5Library[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'GET') return send(res, 200, v5LibraryPage(paper, url));
 		return send(res, 405, { code: 'method_not_allowed' });
 	}
-	const v5Source = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources\/([^/]+)$/);
+	const v5Source = url.pathname.match(/^\/v1\/papers\/([^/]+)\/sources\/([^/]+)$/);
 	if (v5Source) {
 		const paper = v5Papers[v5Source[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
@@ -1844,7 +1914,7 @@ const server = http.createServer(async (req, res) => {
 			source.in_paper = true;
 			source.changed = true;
 			return send(res, 200, {
-				source_id: source.id, profile_id: v5Source[1], alias: source.alias,
+				source_id: source.id, paper_id: v5Source[1], alias: source.alias,
 				desk: source.desk, treatment: source.treatment, muted: source.muted
 			});
 		}
@@ -1857,7 +1927,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 405, { code: 'method_not_allowed' });
 	}
-	const v5Memory = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/memory$/);
+	const v5Memory = url.pathname.match(/^\/v1\/papers\/([^/]+)\/memory$/);
 	if (v5Memory) {
 		const paper = v5Papers[v5Memory[1]];
 		if (!paper) return send(res, 404, { code: 'not_found' });
@@ -1869,7 +1939,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 405, { code: 'method_not_allowed' });
 	}
-	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
+	const schedule = url.pathname.match(/^\/v1\/papers\/([^/]+)\/schedule$/);
 	if (schedule && schedules[schedule[1]]) {
 		const id = schedule[1];
 		if (req.method === 'GET') return send(res, 200, schedules[id]);
@@ -1999,11 +2069,11 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (url.pathname === '/v1/onboarding/paper' && req.method === 'GET') {
 		// The setup page's first load: the paper already exists, with starters.
-		return send(res, 200, { profile_id: PROFILE, name: 'The Daily Tea' });
+		return send(res, 200, { paper_id: PROFILE, name: 'The Daily Tea' });
 	}
 	if (url.pathname === '/v1/onboarding' && req.method === 'POST') {
 		await readJson(req);
-		return send(res, 201, { profile_id: PROFILE, job_id: ONBOARDING_JOB });
+		return send(res, 201, { paper_id: PROFILE, job_id: ONBOARDING_JOB });
 	}
 	const job = url.pathname.match(/^\/v1\/jobs\/(\d+)$/);
 	if (job && req.method === 'GET') {

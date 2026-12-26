@@ -1,22 +1,16 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { EditionDetailDto } from '../api/editions';
 import { toEdition } from '../layout/adapt';
 import { placedPages } from '../layout/page';
 import PlacedSheet from './PlacedSheet.svelte';
+import { STORED_EDITION_FIXTURE as source, storedEditionResponse, type StoredEditionFixture } from './storedEditionFixture';
 
 /**
  * A stored-edition boundary test using the real backend-generated DTO fixture. This renders the
  * product component, but it is server markup, not evidence of fit or a live archive reopen.
  */
-const source = JSON.parse(
-  readFileSync(path.join(process.cwd(), 'src/lib/layout/fixtures/edition-shared-page.json'), 'utf8')
-) as EditionDetailDto;
-
-function paint(dto: EditionDetailDto, label: string): string {
-  const edition = toEdition(dto);
+function paint(dto: StoredEditionFixture, label: string): string {
+  const edition = toEdition(storedEditionResponse(dto));
   const page = placedPages(edition).find((candidate) => candidate.key === label);
   expect(page, `${label} is present in the stored edition`).toBeDefined();
   return render(PlacedSheet, {

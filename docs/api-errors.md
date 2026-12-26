@@ -1,6 +1,6 @@
 ---
 governs: backend/app/platform/errors/ openapi.json backend/app/main.py
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # API errors
@@ -22,7 +22,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 
 ## Field errors
 
-`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. For a top-level discriminated body the handler strips the `type` discriminator, so field pointers are body-relative (for example `/url`) and root tag errors point to `""`. Pydantic `input` and `msg` are never echoed.
+`pointer` is an RFC 6901 JSON Pointer for body locations (for example `/config/token` or `/seeds/0`) and `null` for query, path, header or cookie locations. Validation errors drop the leading `body` loc and point into the body as sent: a missing or invalid `url` on `POST /v1/sources/feed` is `/url`; errors under `invalid_config` and `invalid_recipe` are prefixed `/config` and `/recipe`, and `invalid_settings` errors point under `/config` or `/secrets`. Pydantic `input` and `msg` are never echoed.
 
 ## Headers
 
@@ -46,4 +46,4 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Owned frozen edition manifest, artifact or renderer failure | 503 `edition_manifest_invalid`, `edition_artifact_unavailable` or `edition_renderer_unavailable`; foreign or absent edition stays 404 `not_found` |
 | `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 
-Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; the job-conflict 409 codes above are registered kernel codes. No route uses 207 or a second error envelope. Invalid cursors keep their existing per-route statuses for now: item search and editions return 400, while the old settings projections return 422 with `validation_error` until the route-disposition slice removes those projections.
+Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; the job-conflict 409 codes above are registered kernel codes. No route uses 207 or a second error envelope. Invalid cursors on item search and editions return 400 `invalid_cursor`.

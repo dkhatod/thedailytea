@@ -57,7 +57,7 @@ async def list_library(
     await _own_paper(session, user_id=user_id, profile_id=profile_id)
     filters = LibraryFilters(
         q=q,
-        paper_id=None if all_sources else profile_id,
+        paper_id=profile_id,
         desk=desk,
         kind=kind,
         bundle=bundle,

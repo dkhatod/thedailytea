@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutoutSrc, pictureSrc } from './picture-src';
+import { cutoutSrc, maskSrc, pictureSrc } from './picture-src';
 import { drawingStyle } from './drawing';
 import type { ReaderPrimitive } from './page-plan';
 
@@ -58,6 +58,65 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 		expect(pictureSrc(plate())).toMatch(/^\/api\/pictures\//);
 	});
 
+	it('the mask source is the inline mask or the resolved cut-out route', () => {
+		const masked = plate({
+			clip: {
+				mask: 'bWFzaw==',
+				mask_columns: 32,
+				mask_model: 'subject.mask.u2netp',
+				holds_px: 256
+			}
+		} as Partial<ReaderPrimitive>);
+		expect(maskSrc(masked)).toBe('data:image/png;base64,bWFzaw==');
+		expect(maskSrc(plate())).toContain('/api/cutouts/');
+		expect(maskSrc(plate({ clip: null } as Partial<ReaderPrimitive>))).toBeNull();
+	});
+
+	it('a failed mask load draws no mask and leaves the picture uncut', () => {
+		expect(drawingStyle(plate(), 'proxy')).toContain('mask-image');
+		const failed = drawingStyle(plate(), 'proxy', { maskUnavailable: true });
+		expect(failed).not.toContain('mask-image');
+		const shape = { kind: 'circle', cx: 5, cy: 5, r: 2 } as const;
+		const shaped = plate({ clip: { shape } } as Partial<ReaderPrimitive>);
+		expect(drawingStyle(shaped, 'proxy', { maskUnavailable: true })).toContain('clip-path');
+	});
+
+	it('a plan-stated enlargement carries its transform and artifact digest to the proxy', () => {
+		const enlarged = plate({
+			picture_scale: {
+				basis: 'css_px',
+				fit: 'cover',
+				native_px: [1840, 2608],
+				factor: 0.5,
+				px_source: 'enlarged',
+				enlarged_from: [460, 652],
+				enlarged_model: 'realesr-general-x4v3',
+				enlarged_sharpness: 0.41,
+				enlarged_transform: 'enlarge-v3',
+				source_digest: DIGEST,
+				artifact_digest: DIGEST
+			}
+		} as Partial<ReaderPrimitive>);
+		const src = pictureSrc(enlarged);
+		expect(src).toContain('transform=enlarge-v3');
+		expect(src).toContain(`artifact=${DIGEST}`);
+		expect(pictureSrc(plate())).not.toContain('transform=');
+		expect(pictureSrc(plate())).not.toContain('artifact=');
+		const incomplete = plate({
+			picture_scale: {
+				basis: 'css_px',
+				fit: 'cover',
+				native_px: [1840, 2608],
+				factor: 0.5,
+				px_source: 'enlarged',
+				enlarged_transform: 'enlarge-v3',
+				artifact_digest: null
+			}
+		} as Partial<ReaderPrimitive>);
+		expect(pictureSrc(incomplete)).not.toContain('transform=');
+		expect(pictureSrc(incomplete)).not.toContain('artifact=');
+	});
+
 	it('a frozen picture digest travels with the proxied source request and is absent when unstated', () => {
 		const frozen = pictureSrc(plate({ picture_digest: DIGEST } as Partial<ReaderPrimitive>));
 		expect(frozen).toContain(`&digest=${DIGEST}`);
@@ -77,10 +136,22 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 		}
 	});
 
-	it('a cut-out that failed to load draws no mask and leaves the picture uncut', () => {
-		expect(drawingStyle(plate(), 'proxy')).toContain('mask-image');
-		const failed = drawingStyle(plate(), 'proxy', { maskUnavailable: true });
-		expect(failed).not.toContain('mask-image');
-		expect(drawingStyle({ ...plate(), clip: { shape: { kind: 'circle', cx: 5, cy: 5, r: 2 } } } as ReaderPrimitive, 'proxy', { maskUnavailable: true })).toContain('clip-path');
+	it('a derived enlargement and a frozen digest both travel on one picture request', () => {
+		const both = plate({
+			picture_digest: DIGEST,
+			picture_scale: {
+				basis: 'css_px',
+				fit: 'cover',
+				native_px: [1840, 2608],
+				factor: 0.5,
+				px_source: 'enlarged',
+				enlarged_transform: 'enlarge-v3',
+				artifact_digest: DIGEST
+			}
+		} as Partial<ReaderPrimitive>);
+		const src = pictureSrc(both);
+		expect(src).toContain('transform=enlarge-v3');
+		expect(src).toContain(`artifact=${DIGEST}`);
+		expect(src).toContain(`digest=${DIGEST}`);
 	});
 });

@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/extension_catalog.py backend/app/api/v1/plugins.py frontend/src/routes/extensions/
-verified: 2026-12-24
+verified: 2026-12-25
 ---
 
 # Extensions: packages and capability contracts
