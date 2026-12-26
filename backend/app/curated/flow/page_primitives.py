@@ -72,6 +72,13 @@ def column_primitives(
     return primitives, y
 
 
+def owned_fields(primitive: Primitive, fields: dict[str, object]) -> dict[str, object]:
+    """The copied fields, with a picture's owner bound to the item the copy names."""
+    if primitive.type == "picture" and fields.get("item_id") is not None:
+        return {"picture_item_id": fields["item_id"], **fields}
+    return fields
+
+
 def parts_primitives(
     parts: Sequence[Part],
     x_px: int,
@@ -225,6 +232,9 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             role="picture",
             alt=part.alt,
             src=part.src,
+            credit=part.credit,
+            picture_digest=part.picture_digest,
+            picture_placeholder=part.picture_placeholder,
             play=part.play,
             badge=part.badge,
             picture_item_id=part.picture_item_id,

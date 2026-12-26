@@ -43,6 +43,7 @@ async def get_picture(
     item_id: uuid.UUID,
     url: Annotated[str, Query(min_length=1, max_length=2048)],
     width: Annotated[int, Query(ge=1, le=20_000)] = 960,
+    digest: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
     transform: Annotated[str | None, Query(max_length=64)] = None,
     artifact: Annotated[str | None, Query(max_length=64)] = None,
     if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
@@ -52,7 +53,8 @@ async def get_picture(
     """One picture at one width, or 404 with no detail about why.
 
     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
-    wants the largest width the paper draws, not a 422.
+    wants the largest width the paper draws, not a 422. A bound `digest` refuses changed source
+    bytes.
     """
     try:
         body = await pictures.served_for(
@@ -63,6 +65,7 @@ async def get_picture(
             width=width,
             transform=transform,
             artifact_digest=artifact,
+            expected_digest=digest,
         )
     except (LookupError, pictures.PictureUnavailable):
         raise PictureNotFound("picture") from None

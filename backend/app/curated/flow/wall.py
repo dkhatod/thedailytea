@@ -33,6 +33,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.picture_scale import stated, with_enlargement
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.wall_spec import WallSpec
@@ -122,6 +123,8 @@ def _picture(
             w_px=max(1, drawn[2]),
             h_px=max(1, drawn[3]),
             src=screen.src,
+            credit=picture.credit,
+            picture_digest=source_digest(screen.src, picture),
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
             item_id=item.item_id,

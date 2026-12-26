@@ -316,9 +316,9 @@ def test_the_byte_weight_constants_are_pinned_to_their_contract_shapes() -> None
         "PagePlan": (memo_mod.COMPOSED_BYTES_BASE, tuple(PagePlan.model_fields)),
     }
     pinned: dict[str, tuple[str, str]] = {
-        "Part": ("45", "67bbe04b5684f9db"),
+        "Part": ("48", "fd72a8c08455277e"),
         "TextLine": ("5", "5c77ada49388ae63"),
-        "Primitive": ("55", "7868d14fd736ab72"),
+        "Primitive": ("57", "4aeff35514880286"),
         "Page": ("17", "c6085d883f2b4076"),
         "PagePlan": ("15", "3476286f5beae3da"),
     }

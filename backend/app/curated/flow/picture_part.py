@@ -1,10 +1,6 @@
 """A block's picture part: its box, its scale, and whether it prints whole (SC1b/3).
 
-One responsibility, split out of `flow/block_parts.py` when the whole-fit wire pushed that file past
-its 700-line ceiling: the part a picture makes inside a block — the width the slot allows, the
-height its own proportion asks for, the scale the critic reads, and the one case where the box is
-the picture's own rectangle with the spare stated as air. The block builder calls `picture_part`;
-nothing else changed.
+One responsibility, split out of `flow/block_parts.py`: the part a picture makes inside a block.
 """
 
 from __future__ import annotations
@@ -12,9 +8,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.curated.contracts.common import Box
-from app.curated.contracts.editorial import format_minutes
-from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.renditions import identity
 from app.curated.contracts.shots import Ask, Choice, ask
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -22,8 +17,10 @@ from app.curated.contracts.style import Style
 from app.curated.contracts.type_ground import frame_share, visible_share
 
 from .pick_and_crop import whole_fit_scale
+from .picture_labels import is_video, length_label_of
+from .picture_placeholder import placeholder_part
 
-if TYPE_CHECKING:  # a cycle, broken where it is only a name
+if TYPE_CHECKING:
     from .block_parts import BlockContext, Part
 
 from .picture_width import (
@@ -60,11 +57,7 @@ def picture_part(
         or of(picture).affordance.refusal == "missing_file"
         or not (picture.url or "").strip()
     ):
-        # Ingest stated that the file could not be fetched or was refused (DK0402's
-        # `Picture.missing`), or the picture is a label and a colour with no file at all (a fixture
-        # cover's placeholder). A frame that never fills is worse than the space: a box drawn empty
-        # is a defect (plan §8.0, the owner's rule).
-        return None
+        return placeholder_part(style, primitive, ctx, picture, w_px, glue)
     # The row's own focal wins over the scope's: a plate that states where its window sits is
     # drawing THAT window, and every decision below (the whole-fit law, the crop, the clip's mask)
     # must read the same one. Before this, a stated focal reached the reader's `object-position`
@@ -75,6 +68,7 @@ def picture_part(
     # The box is solved against the largest size the picture offers, then the smallest rendition
     # that holds that box is the one printed (ADR-0116 amendment 01): a 320 px form never caps the
     # box a page gave the plate, and no page prints a larger file than its box needs.
+    measured = picture
     most = offered(picture)
     width = picture_width(
         style, primitive, ctx, w_px, shrink_for(style, primitive, most), picture=most
@@ -186,6 +180,8 @@ def picture_part(
         glue_px=glue,
         alt=picture.label,
         src=picture.url,
+        credit=picture.credit,
+        picture_digest=source_digest(picture.url, measured),
         play=is_video(ctx.item),
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,
@@ -196,30 +192,6 @@ def picture_part(
         picture_scale=scale,
         picture_rendition=stated,
     )
-
-
-def is_video(item: ItemFacts | None) -> bool:
-    """Whether an item is a video: its still takes a play mark and its length over it (§5).
-
-    The owner's decisions of 16 November 2026 hang off this one fact (plan §8.0): a video lead's
-    page is the cover, and a video's length prints once, over its still.
-    """
-    return item is not None and item.kind == "video"
-
-
-def length_label_of(item: ItemFacts | None) -> str | None:
-    """A still's length over it, as the paper writes it: `18:24`, or None.
-
-    The value is the item's own length in minutes, because that is what the facts state; a
-    style may print the words beside the title instead (`watch` does), and this is the badge
-    a reader may draw over the picture.
-    """
-    if item is None or item.length is None:
-        return None
-    if item.length.unit != "watch":
-        return None
-    value = format_minutes(item.length.value)
-    return f"{value} min" if value else None
 
 
 def _move_scale(style, item, picture, scale):

@@ -94,6 +94,8 @@ _measure_opens_upward = None
 _ = _measure_opens_upward  # unused method (backend/app/curated/contracts/tokens_space.py:46)
 _the_hierarchy_is_a_hierarchy = None
 _ = _the_hierarchy_is_a_hierarchy  # unused method (contracts/tokens_space.py:22)
+_placeholder_is_a_picture_plate = None
+_ = _placeholder_is_a_picture_plate  # why: pydantic model validator · vulture
 
 # `get_edition_by_number` — FastAPI's `@router.get` registers the handler on the edition
 # lookup router (included from `editions.py`); CPython never names the function again.

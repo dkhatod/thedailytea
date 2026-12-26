@@ -55,7 +55,7 @@ editions, so the rendering choice stays reversible and does not rewrite stored b
 
 ## Pictures and masks
 
-A picture that did not arrive stays the reader's own state, never a lit empty box. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask or cut-out preload emits `data-mask-missing` (`mask` or `cutout`), drops the mask so the picture prints uncut, and never reports success as a drawn figure. A `picture_scale.fit` of `whole` draws the picture with `contain` inside its plan box on the page's mat tone; the required-asset pin policy remains an explicit follow-up.
+A picture that did not arrive stays the reader's own state, never a lit empty box: the plan's own words (alt, else the stated credit) stand on a quiet plate with `data-missing`, and a plan placeholder also states `data-placeholder`. A picture bound to a frozen `picture_digest` requests that digest through the proxy; changed source bytes are refused rather than drawn under the old plan. The composer names a missing or undersized requested clip in plan reasons (`clip.unavailable`, `clip.mask_too_small`; [picture facts](picture-facts.md)), and the reel tally counts sources, masks and generated art separately. A failed CSS mask or cut-out preload emits `data-mask-missing` (`mask` or `cutout`), drops the mask so the picture prints uncut, and never reports success as a drawn figure. A `picture_scale.fit` of `whole` draws the picture with `contain` inside its plan box on the page's mat tone; the required-asset pin policy remains an explicit follow-up.
 
 ## Preferences: what is stored where
 

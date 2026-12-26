@@ -32,7 +32,7 @@ from app.core.image_decode import decode_image
 from app.services.picture_bytes_store import remember_origin as _remember_origin
 from app.services.picture_bytes_store import stored_origin as _stored_origin
 from app.services.picture_cache import DEFAULT_MAX_BYTES, Cache
-from app.services.picture_content_binding import known_digest as _known_digest
+from app.services.picture_content_binding import known_digest
 from app.services.picture_sources import MAX_FETCH_BYTES as MAX_FETCH_BYTES
 from app.services.picture_sources import PictureUnavailable as PictureUnavailable
 from app.services.picture_sources import _derived as _derived
@@ -90,17 +90,21 @@ async def served(
     width: int,
     transform: str | None = None,
     artifact_digest: str | None = None,
+    expected_digest: str | None = None,
 ) -> bytes:
     """One picture at one width, from the cache or from the network. Never raises a 500.
 
     A derived plate is served only when the request names its transform and artifact digest and
     the plate's source digest matches this address's measured content digest. Without that
-    request the original bytes are served and no stored plate is substituted.
+    request the original bytes are served and no stored plate is substituted. A bound
+    `expected_digest` refuses bytes that changed at the same address.
     """
     snapped = snap_width(width)
     if not await scope.holds(item_id=item_id, url=url):  # type: ignore[attr-defined]
         raise LookupError("the item does not hold this picture")
-    known = _known_digest(url)
+    known = known_digest(url)
+    if expected_digest is not None and known is not None and known != expected_digest:
+        raise PictureUnavailable("the source picture changed")
     derived = transform is not None or artifact_digest is not None
     if derived:
         if not transform or not artifact_digest:
@@ -128,8 +132,13 @@ async def served(
         body = await asyncio.to_thread(_stored_origin, url)
         if body is None:
             body = await _fetch(url)
+            fetched = hashlib.sha256(body).hexdigest()
+            if expected_digest is not None and fetched != expected_digest:
+                raise PictureUnavailable("the source picture changed")
             await asyncio.to_thread(_remember_origin, url, body)
         content_digest = hashlib.sha256(body).hexdigest()
+        if expected_digest is not None and content_digest != expected_digest:
+            raise PictureUnavailable("the source picture changed")
         if content_digest != known:
             cached = cache.read(url, snapped, content_digest)
             if cached is not None:
@@ -160,6 +169,7 @@ async def served_for(
     cache: Cache | None = None,
     transform: str | None = None,
     artifact_digest: str | None = None,
+    expected_digest: str | None = None,
 ) -> bytes:
     """One reader's picture, through the service layer: the route never reaches a repository.
 
@@ -177,4 +187,5 @@ async def served_for(
         width=width,
         transform=transform,
         artifact_digest=artifact_digest,
+        expected_digest=expected_digest,
     )

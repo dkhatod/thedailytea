@@ -6,10 +6,7 @@ as `CH 03 · NAME`, and the rest of the tape as a strip of frames that runs off 
 Nothing here names a desk or a source: a desk row states a `FeatureSpec`
 (`contracts/desk_records.py`), and the same procedure prints a moodboard's key plate later.
 
-The strongest frame is chosen by **picture strength and rank together** — a two-minute talking
-head at rank 1 is not the night's strongest photograph — and the weights are the desk row's
-data (`sharpness_weight`, `rank_weight`), not constants here.
-"""
+The strongest frame is chosen by picture strength and rank, weighted by the desk row."""
 
 from __future__ import annotations
 
@@ -22,6 +19,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -318,6 +316,8 @@ def feature_page(
             w_px=still_w,
             h_px=still_h,
             src=screen.src,
+            credit=picture.credit,
+            picture_digest=source_digest(screen.src, picture),
             alt=picture.label or chosen.title,
             picture_item_id=chosen.item_id,
             item_id=chosen.item_id,
@@ -492,8 +492,6 @@ def _strip_frame(
     native_h = capacity.px_h or round(w * 9 / 16)
     native_w = native
     drawn = min(w, native)
-    # A frame of the tape keeps its still's own shape: the strip is a row of frames, not a row
-    # of boxes each still is cropped into.
     frame_h = max(1, min(h, round(drawn * native_h / native_w)))
     return [
         Primitive(
@@ -504,6 +502,8 @@ def _strip_frame(
             w_px=max(1, drawn),
             h_px=frame_h,
             src=picture.url,
+            credit=picture.credit,
+            picture_digest=source_digest(picture.url, picture),
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
             item_id=item.item_id,

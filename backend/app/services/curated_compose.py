@@ -1,8 +1,6 @@
 """The curated engine: a paper's pool in, one edition's plans out.
 
-`compose_plans` is pure; `CuratedComposeService` reads the paper's scoped inputs and
-refuses in one typed shape. Row values belong to `edition_publish` and statements to the
-repositories; nothing here commits.
+Row values belong to `edition_publish` and statements to the repositories; nothing commits.
 """
 
 from __future__ import annotations
@@ -40,6 +38,7 @@ from app.curated.facts import FactsError
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
+from app.curated.flow.picture_binding import require_proven_pictures
 from app.curated.flow.placement_errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
@@ -164,7 +163,7 @@ def _error_code(error: Exception) -> str:
     if isinstance(error, (ExhibitPlateTooTall, PageUnsettable)):
         return error.code
     if isinstance(error, FlowError):
-        return "flow"
+        return str(getattr(error, "code", "flow"))
     if isinstance(error, FactsError):
         return "facts"
     if isinstance(error, PreviewPresetRefused):
@@ -292,6 +291,7 @@ def compose_plans(
                     on_stage=stages.sink,
                     executor=executor,
                 )
+                require_proven_pictures(page_plan, facts)
                 with timed(stages.sink, "compose.critic"):
                     critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
                 with timed(stages.sink, "compose.finish"):
