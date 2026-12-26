@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.curated.contracts.common import Mode, Reason
+from app.curated.contracts.desk_records import DeskRecord
 from app.curated.contracts.editorial import Favourites, Preset
 from app.curated.contracts.facts import ItemFacts
 
@@ -78,6 +79,7 @@ class Edition:
     #: Desks the reader left out, and the position they gave the others (ADR-0138).
     desk_hidden: frozenset[str] = frozenset()
     desk_order: Mapping[str, int] = field(default_factory=dict)
+    desk_reader: tuple[DeskRecord, ...] = ()
     source_treatment: Mapping[str, str | None] = field(default_factory=dict)
     capped_sources: Mapping[str, tuple[str, int]] = field(default_factory=dict)
 

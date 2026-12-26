@@ -96,7 +96,7 @@ import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
 import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from land_suite_config import OWNER_TESTS_CAP_ENV  # noqa: E402  # pyrefly: ignore[missing-import]
-from tools.test_visibility import obligations, reconcile_cli  # noqa: E402
+from tools.test_visibility import install_plan, obligations, reconcile_cli  # noqa: E402
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
@@ -593,6 +593,7 @@ def main(
         help="print only the plan -- the test files this diff is attributable to and the one "
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
+    parser.add_argument("--ci-plan", action="store_true", help="print CI install plan output")
     reconcile_cli.add_arguments(parser)
     args = parser.parse_args(argv)
     # The base is resolved, not defaulted. A guessed default named a base 1 082 commits behind
@@ -614,7 +615,12 @@ def main(
         # set was scoped against. No child runs: the plan answers a question about the diff, and
         # the gate that spends the seconds is the default mode.
         return print_plan(select(ROOT, base), select_fe(ROOT, base))
+    if args.ci_plan:
+        print(install_plan.print_ci_plan(select(ROOT, base), select_fe(ROOT, base), route))
+        return 0
     print(f"verify-changed: base {base} - {chosen.why}")
+    if derive_gate.requested_mode() == "source":
+        print(f"verify-changed: source mode — {derive_gate.CERTIFICATE_DEFERRAL}")
     run = derive_gate.env_runner(run, derive_gate.child_env(base))
     started = time.monotonic()
 

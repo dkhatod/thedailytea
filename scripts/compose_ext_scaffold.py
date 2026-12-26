@@ -22,6 +22,10 @@ from app.curated.style_packs import check_house_ids
 
 RECIPE_DIR = ROOT / "scripts" / "compose_ext_recipe" / "desk"
 STYLE_RECIPE_DIR = ROOT / "scripts" / "compose_ext_recipe" / "style"
+SECTION_EXAMPLES = (
+    ("record_room", "release-led", "plate_hero"),
+    ("night_out", "essay-led", "essay_lead"),
+)
 RECIPE_BASE_STYLE = "magazine"
 EXAMPLE_DIR = ROOT / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
 STYLE_EXAMPLE_DIR = ROOT / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_style"
@@ -45,6 +49,9 @@ DOC_MARKERS = (
     "backend/app/curated/packs/night_out",
     "docs/procedural-sections.md",
     "make compose-ext",
+    "new section",
+    "copy an installed section pack",
+    "frontend/node_modules/playwright",
     "--bundle",
     "--render",
 )
@@ -95,6 +102,26 @@ def finding(code: str, path: str, message: str, fix: str) -> Finding:
     return Finding(code, path, message, fix)
 
 
+def section_refusal(pack_id: str) -> str:
+    shown = pack_id if PACK_ID.match(pack_id) else "<id>"
+    lines = [
+        "kind 'section' has no checked recipe and no section generator is planned.",
+        *(
+            f"  path: backend/app/curated/packs/{name} ({mode}, {form})"
+            for name, mode, form in SECTION_EXAMPLES
+        ),
+        f"  fix: copy an installed section pack folder to backend/app/curated/packs/{shown}/ "
+        "and edit only its data files (pack.json, section.json, preview.json, words.json, "
+        "README.md); no core/engine edits.",
+        f'  check: make compose-ext ARGS="check {shown}"',
+        f'  preview: make compose-ext ARGS="preview {shown}"',
+        "  limits: preview composes the preview.json fixture only; --day is refused as "
+        "day_unsupported. --render needs npm and frontend/node_modules/playwright "
+        "(run npm ci in frontend); use --bundle <dir> to write station plans without drawing.",
+    ]
+    return "\n".join(lines)
+
+
 def display(root: Path, path: Path) -> str:
     try:
         return path.relative_to(root).as_posix()
@@ -131,6 +158,8 @@ def render_recipe(
     recipe_dir: Path | None = None,
     kind: str = "desk",
 ) -> dict[str, str]:
+    if kind == "section":
+        raise ExtError("bad_kind", section_refusal(pack_id), 1)
     if kind not in ("desk", "style"):
         raise ExtError("bad_kind", f"kind {kind!r} has no checked recipe", 1)
     pack_id, title = validate_name(pack_id, name)
@@ -170,6 +199,8 @@ def scaffold(
     name: str | None = None,
     owner: str = DEMO_OWNER,
 ) -> Path:
+    if kind == "section":
+        raise ExtError("bad_kind", section_refusal(pack_id), 1)
     if kind not in ("desk", "style"):
         raise ExtError("bad_kind", f"kind {kind!r} has no checked recipe; use desk or style", 1)
     if not PACK_ID.match(pack_id):
@@ -201,6 +232,8 @@ def check_example(
     root: Path = ROOT,
     kind: str = "desk",
 ) -> list[Finding]:
+    if kind == "section":
+        raise ExtError("bad_kind", section_refusal("<id>"), 1)
     if kind not in ("desk", "style"):
         raise ExtError("bad_kind", f"kind {kind!r} has no checked recipe", 1)
     if recipe_dir is None:

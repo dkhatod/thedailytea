@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -24,6 +23,16 @@ import derive_coverage  # noqa: E402  # pyrefly: ignore[missing-import] - covera
 import rederive  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.derive_gates import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    openapi_codegen as _openapi_codegen,
+)
+from tools.derive_gates import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    schema_doc as _schema_doc,
+)
+from tools.schema_doc import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    SCHEMA_BEGIN,
+    SCHEMA_END,
+)
 
 documented_generated_paths = derive_coverage.documented_generated_paths
 manifest_problems = derive_coverage.manifest_problems
@@ -35,8 +44,6 @@ REPORT_MD = f"{REPORT_DIR}/report.md"
 REPORT_HTML = f"{REPORT_DIR}/report.html"
 STAMP_FILE = "scripts/tip_stamps.json"
 SCHEMA_DOC = "docs/schema.md"
-SCHEMA_BEGIN = "<!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->"
-SCHEMA_END = "<!-- GENERATED-DDL: end -->"
 OPENAPI_JSON = "openapi.json"
 API_CLIENT = "frontend/src/lib/api/generated/client.ts"
 SIZE_PINS_TEST = rederive_docs.SIZE_PINS_TEST
@@ -44,17 +51,18 @@ CLI_IMPORTS_TEST = rederive.CLI_IMPORTS
 VIEW_SCRIPT = "scripts/view.py"
 VULTURE_BASELINE = "backend/vulture_baseline.txt"
 WORKTREE, COMMIT, HAND, DATABASE = "worktree", "commit", "hand", "database"
-TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS = (
+TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION = (
     "tree",
     "line",
     "codegen",
     "commit",
     "section",
     "hand",
+    "union",
 )
 STYLE_ROWS = rederive_docs.STYLE_ROWS
 CURATED_FONTS = rederive_docs.CURATED_FONTS
-CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS)
+CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION)
 DERIVED_CLASSES = frozenset({TREE, LINE, CODEGEN, COMMIT_CLASS})
 WHOLE_DERIVED_CLASSES = frozenset({TREE, CODEGEN, COMMIT_CLASS})
 LINE_PIN_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -146,8 +154,8 @@ def _base_rows() -> tuple[Artifact, ...]:
             (SCHEMA_DOC,),
             DATABASE,
             120.0,
-            "python scripts/gen_schema_doc.py --check",
-            "python scripts/gen_schema_doc.py",
+            "python scripts/gen_schema_doc.py --check --fresh-db",
+            "python scripts/gen_schema_doc.py --fresh-db",
         ),
         Artifact(
             "report page",
@@ -233,8 +241,8 @@ def _owners() -> tuple[Owner, ...]:
             "scripts/gen_schema_doc.py",
             True,
             DATABASE,
-            "python scripts/gen_schema_doc.py --check",
-            "python scripts/gen_schema_doc.py",
+            "python scripts/gen_schema_doc.py --check --fresh-db",
+            "python scripts/gen_schema_doc.py --fresh-db",
             (),
             (SCHEMA_BEGIN, SCHEMA_END),
         ),
@@ -253,6 +261,10 @@ def _owners() -> tuple[Owner, ...]:
             "",
             "",
         ),
+        *(
+            Owner(path, "wave hub union", UNION, "integration/wave", "source", True, HAND, "", "")
+            for path in derive_coverage.WAVE_HUB_PATHS
+        ),
     )
 
 
@@ -262,7 +274,9 @@ WHOLE_DERIVED_PATHS = frozenset(
     row.path for row in OWNERSHIP if row.ownership_class in WHOLE_DERIVED_CLASSES
 )
 HAND_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == HAND_CLASS)
+UNION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == UNION)
 SECTION_PATHS = frozenset(row.path for row in OWNERSHIP if row.ownership_class == SECTION)
+COMMITTABLE_PATHS = DERIVED_PATHS | SECTION_PATHS
 SECTION_MARKERS: dict[str, tuple[str, ...]] = {
     row.path: row.markers for row in OWNERSHIP if row.ownership_class == SECTION
 }
@@ -306,59 +320,6 @@ def changed_lines_are_pinned(path: str, lines: list[str] | tuple[str, ...]) -> b
     )
 
 
-def conflict_text_is_pinned(path: str, text: str) -> bool:
-    """True only when every non-empty line inside every conflict block is a pinned line."""
-    patterns = line_patterns(path)
-    if not patterns:
-        return False
-    inside, saw = False, False
-    for line in text.splitlines():
-        if line.startswith("<<<<<<<"):
-            if inside:
-                return False
-            inside, saw = True, True
-        elif line.startswith(">>>>>>>"):
-            if not inside:
-                return False
-            inside = False
-        elif line.startswith(("|||||||", "=======")):
-            if not inside:
-                return False
-        elif inside and line.strip() and not any(pattern.match(line) for pattern in patterns):
-            return False
-    return saw and not inside
-
-
-def line_conflict_pinned_git(root: Path, ours: str, theirs: str, path: str) -> bool:
-    """True only when the git 3-way conflict text for a line path contains pinned lines alone."""
-    base_done = proc.run(("git", "merge-base", ours, theirs), cwd=root, timeout=60)
-    if base_done.code != 0 or not str(base_done.stdout).strip():
-        return False
-    shas = {
-        "ours": ours,
-        "base": str(base_done.stdout).splitlines()[0].strip(),
-        "theirs": theirs,
-    }
-    texts: dict[str, str] = {}
-    for label, sha in shas.items():
-        shown = proc.run(("git", "show", f"{sha}:{path}"), cwd=root, timeout=60)
-        if shown.code != 0:
-            return False
-        texts[label] = str(shown.stdout)
-    with tempfile.TemporaryDirectory() as tmp:
-        files = {}
-        for label, text in texts.items():
-            target = Path(tmp) / label
-            target.write_text(text, encoding="utf-8")
-            files[label] = str(target)
-        merged = proc.run(
-            ("git", "merge-file", "-p", "--diff3", files["ours"], files["base"], files["theirs"]),
-            cwd=root,
-            timeout=60,
-        )
-    return 0 < merged.code < 255 and conflict_text_is_pinned(path, str(merged.stdout))
-
-
 def ownership_view() -> dict[str, Any]:
     return {
         "classes": list(CLASSES),
@@ -380,6 +341,7 @@ def ownership_view() -> dict[str, Any]:
         "derived_paths": sorted(DERIVED_PATHS),
         "whole_derived_paths": sorted(WHOLE_DERIVED_PATHS),
         "hand_paths": sorted(HAND_PATHS),
+        "union_paths": sorted(UNION_PATHS),
         "section_paths": sorted(SECTION_PATHS),
         "section_markers": {path: list(markers) for path, markers in SECTION_MARKERS.items()},
         "line_patterns": {path: list(patterns) for path, patterns in LINE_PATTERNS.items()},
@@ -549,7 +511,15 @@ def check(root: Path = ROOT) -> int:
     gate = _manifest_gate(root)
     if gate:
         return gate
-    worst = max([_docs_check(root), _script_count_check(root), _reachable_check(root)])
+    worst = max(
+        [
+            _docs_check(root),
+            _script_count_check(root),
+            _reachable_check(root),
+            _openapi_codegen(root, write=False),
+            _schema_doc(root, write=False),
+        ]
+    )
     clean = rederive._clean(root)
     worst = max([worst, _report_check(root, clean), _stamps_check(root, clean)])
     if worst == 0:
@@ -577,7 +547,7 @@ def _status(root: Path) -> tuple[list[str] | None, str]:
 
 
 def _commit_paths(root: Path, message: str, paths: list[str]) -> int:
-    foreign = [path for path in paths if path not in DERIVED_PATHS]
+    foreign = [path for path in paths if path not in COMMITTABLE_PATHS]
     if foreign:
         rederive._say(
             "commit", f"refused: non-derived path(s) would be committed: {', '.join(foreign)}"
@@ -619,10 +589,12 @@ def commit(root: Path = ROOT) -> int:
             rederive._docs(root, rederive._say),
             rederive._script_count(root),
             rederive._reachable(root),
+            _openapi_codegen(root, write=True),
+            _schema_doc(root, write=True),
         ]
     )
     if worst != 0:
-        rederive._say("commit", "tree-derived writers did not finish green -- nothing committed")
+        rederive._say("commit", "derived writers did not finish green -- nothing committed")
         return worst
     paths, why = _status(root)
     if paths is None:

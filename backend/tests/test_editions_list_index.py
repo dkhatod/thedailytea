@@ -1,4 +1,4 @@
-"""The editions list query (GET /v1/profiles/{id}/editions) filters on
+"""The editions list query (GET /v1/papers/{id}/editions) filters on
 (profile_id, user_id) and paginates keyset-style on (composed_at DESC, id
 DESC). A composite index must exist for that pagination to stay cheap as
 editions accumulate (TASK-DK0003 review).

@@ -3,12 +3,21 @@
 Integration and waves own generated artifacts and regenerate them once at the shared tip. A source
 PR runs these checks instead: it may not edit manifest-owned derived paths, source-owned size and
 wall obligations stay red when broken, and exact artifact freshness is deferred to integration.
+An integration-owned derived-only change set (every changed path moves manifest integration-owned
+derived content, or the size-pins reason ledger, with at least one manifest derived path) is not a
+source PR: pull_request CI runs the exact integration floor for it. A wave-materialized PR -- a
+linear chain from base of exact `wave source-only: PR #N @ <sha>` commits carrying no
+integration-owned derived change, followed by canonical `chore(derived): refresh ...` commits
+changing only integration-owned derived content -- is also not a source PR and runs the exact
+integration floor; any other source, hand, mixed, unmarked, non-linear, unknown or unreadable
+change set stays source mode.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -23,6 +32,15 @@ REFUSED, DEFECT = 2, 1
 MODE_ENV = "DERIVED_GATE_MODE"
 BASE_ENV = "DERIVED_GATE_BASE"
 SOURCE_ONLY_ENV = "DERIVED_SOURCE_ONLY"
+
+# why: source mode defers exact certificates instead of claiming certificate truth · derive_gate
+CERTIFICATE_DEFERRAL = (
+    "wall certificates deferred to integration/wave — DEFERRED/UNKNOWN: integration/land/wave "
+    "must run `make walls-refresh` and `make tip-audit ARGS=--require-tip` after refresh"
+)
+
+WAVE_SOURCE_SUBJECT = re.compile(r"^wave source-only: PR #\d+ @ [0-9a-f]{7,40}$")
+WAVE_DERIVED_PREFIX = "chore(derived): refresh "
 
 
 def source_only() -> bool:
@@ -80,7 +98,11 @@ def _show(root: Path, commit: str, path: str) -> str | None:
 
 def _changed_paths(root: Path, base: str) -> set[str]:
     paths = {
-        one for one in _git(root, "diff", "--name-only", "-z", "--diff-filter=ACMRD", base) if one
+        one
+        for one in _git(
+            root, "diff", "--name-only", "-z", "--diff-filter=ACMRD", "--no-renames", base
+        )
+        if one
     }
     paths.update(
         one for one in _git(root, "ls-files", "--others", "--exclude-standard", "-z") if one
@@ -99,6 +121,35 @@ def _pinned_lines(path: str, text: str) -> list[str]:
     ]
 
 
+def _non_pinned_lines(path: str, text: str) -> list[str]:
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    patterns = derive_manifest.line_patterns(path)
+    return [
+        line.rstrip("\r\n")
+        for line in text.splitlines()
+        if not any(pattern.match(line.rstrip("\r\n")) for pattern in patterns)
+    ]
+
+
+def _section_parts(path: str, text: str) -> tuple[str, str, str] | None:
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    markers = derive_manifest.SECTION_MARKERS.get(path)
+    if not markers or len(markers) != 2:
+        return None
+    begin, end = markers
+    if begin not in text or end not in text:
+        return None
+    if text.count(begin) != 1 or text.count(end) != 1:
+        return None
+    head, rest = text.split(begin, 1)
+    if end not in rest:
+        return None
+    body, tail = rest.split(end, 1)
+    return head, body, tail
+
+
 def derived_path_problems(root: Path, base: str) -> list[str]:
     """Derived-path changes a source PR made, with the integration owner to route them to."""
     import derive_manifest  # pyrefly: ignore[missing-import]
@@ -106,7 +157,10 @@ def derived_path_problems(root: Path, base: str) -> list[str]:
     problems: list[str] = []
     for path in sorted(_changed_paths(root, base)):
         owner = derive_manifest.owner_for(path)
-        if owner is None or owner.ownership_class == derive_manifest.HAND_CLASS:
+        if owner is None or owner.ownership_class in (
+            derive_manifest.HAND_CLASS,
+            derive_manifest.UNION,
+        ):
             continue
         current_path = root / path
         current = current_path.read_text(encoding="utf-8") if current_path.is_file() else None
@@ -131,6 +185,159 @@ def derived_path_problems(root: Path, base: str) -> list[str]:
                 "integration/wave regenerate"
             )
     return problems
+
+
+def _integration_ledger_paths() -> frozenset[str]:
+    """The integration size-pins writer's reason ledger, which source PRs may also annotate."""
+    import size_pins  # pyrefly: ignore[missing-import]
+
+    return frozenset({size_pins.REASONS})
+
+
+def _change_kind(root: Path, base: str, path: str, current: str | None) -> str:
+    """Classify one changed path pair as derived, ledger or source for the derived-only gate."""
+    import derive_manifest  # pyrefly: ignore[missing-import]
+
+    if path in _integration_ledger_paths():
+        return "ledger"
+    owner = derive_manifest.owner_for(path)
+    if owner is None:
+        return "source"
+    cls = owner.ownership_class
+    if cls == derive_manifest.HAND_CLASS or owner.owner != "integration/wave":
+        return "source"
+    if cls in derive_manifest.WHOLE_DERIVED_CLASSES:
+        return "derived"
+    if cls not in (derive_manifest.LINE, derive_manifest.SECTION):
+        return "source"
+    before = _show(root, base, path)
+    if before is None or current is None:
+        return "source"
+    if cls == derive_manifest.LINE:
+        moved = _pinned_lines(path, before) != _pinned_lines(path, current)
+        hand_same = _non_pinned_lines(path, before) == _non_pinned_lines(path, current)
+        return "derived" if moved and hand_same else "source"
+    before_parts, current_parts = _section_parts(path, before), _section_parts(path, current)
+    if before_parts is None or current_parts is None:
+        return "source"
+    moved = (
+        before_parts[1] != current_parts[1]
+        and before_parts[0] == current_parts[0]
+        and before_parts[2] == current_parts[2]
+    )
+    return "derived" if moved else "source"
+
+
+def _integration_change(root: Path, base: str, path: str) -> str:
+    """Classify one worktree changed path as derived, ledger or source."""
+    current_path = root / path
+    current = current_path.read_text(encoding="utf-8") if current_path.is_file() else None
+    return _change_kind(root, base, path, current)
+
+
+def integration_owned_derived_only(root: Path, base: str) -> bool:
+    """Whether the change set vs base is integration-owned derived only (fail-closed).
+
+    Every changed path must move integration-owned derived content (a manifest tree, line, codegen,
+    commit or section path) or be the size-pins reason ledger, and at least one manifest derived
+    path must move. Any source, hand, mixed or unknown path, an unreadable or missing base diff, or
+    an empty change set is False so the gate stays in source mode.
+    """
+    if not base:
+        return False
+    try:
+        changed = _changed_paths(root, base)
+        kinds = {path: _integration_change(root, base, path) for path in changed}
+    except (OSError, SystemExit, UnicodeDecodeError):
+        return False
+    if not kinds or any(kind == "source" for kind in kinds.values()):
+        return False
+    return any(kind == "derived" for kind in kinds.values())
+
+
+def _linear_chain(root: Path, base: str) -> list[tuple[str, str, str]] | None:
+    """Return base..HEAD linear commits as (commit, parent, subject); None when not linear."""
+    lines = [
+        line
+        for line in _git(root, "rev-list", "--reverse", "--parents", f"{base}..HEAD")
+        if line.strip()
+    ]
+    if not lines:
+        return None
+    prev = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}")[0].strip()
+    chain: list[tuple[str, str, str]] = []
+    for line in lines:
+        parts = line.split()
+        if len(parts) != 2 or parts[1] != prev:
+            return None
+        sha, parent = parts
+        subject = _git(root, "show", "-s", "--format=%s", sha)[0].strip()
+        chain.append((sha, parent, subject))
+        prev = sha
+    return chain
+
+
+def wave_materialized_derived_refresh(root: Path, base: str) -> bool:
+    """Whether base..HEAD is a wave materializer chain with a canonical derived refresh.
+
+    Fail-closed: a linear chain from base with one or more exact wave source-only commits (each
+    changing no integration-owned derived content), followed by canonical chore(derived) commits
+    changing only integration-owned derived content, with at least one derived path moved.
+    """
+    if not base:
+        return False
+    try:
+        chain = _linear_chain(root, base)
+        if chain is None:
+            return False
+        phase = "source"
+        source_seen = derived_seen = False
+        for commit, parent, subject in chain:
+            paths = {
+                one
+                for one in _git(root, "diff", "--name-only", "-z", "--no-renames", parent, commit)
+                if one
+            }
+            if not paths:
+                return False
+            kinds = {
+                path: _change_kind(root, parent, path, _show(root, commit, path)) for path in paths
+            }
+            if phase == "source" and WAVE_SOURCE_SUBJECT.match(subject):
+                if any(kind == "derived" for kind in kinds.values()):
+                    return False
+                source_seen = True
+                continue
+            phase = "derived"
+            if not subject.startswith(WAVE_DERIVED_PREFIX):
+                return False
+            if any(kind == "source" for kind in kinds.values()):
+                return False
+            if not any(kind == "derived" for kind in kinds.values()):
+                return False
+            derived_seen = True
+        return source_seen and derived_seen
+    except (OSError, SystemExit, UnicodeDecodeError):
+        return False
+
+
+def pull_request_source(base: str | None = None, root: Path | None = None) -> bool:
+    """Whether an implicit pull_request run must use source mode.
+
+    The source-only toggle off means integration everywhere. A proven integration-owned
+    derived-only change set or wave-materialized derived refresh runs the exact integration floor;
+    a missing base or detection failure stays source mode (fail-closed).
+    """
+    if not source_only() or os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return False
+    where = ROOT if root is None else root
+    return not (
+        base
+        and (
+            integration_owned_derived_only(where, base)
+            or wave_materialized_derived_refresh(where, base)
+        )
+    )
 
 
 def _json_at(root: Path, rel: str) -> dict:
@@ -341,7 +548,7 @@ def source_checks(root: Path = ROOT, base: str | None = None) -> int:
             worst = max(worst, DEFECT)
     if deferred:
         print("derived-source: deferred to integration/wave: " + ", ".join(deferred))
-    print("derived-source: wall certificates deferred to integration/wave")
+    print(f"derived-source: {CERTIFICATE_DEFERRAL}")
     if worst == 0:
         print("derived-source: source derived checks green")
     return worst
@@ -457,6 +664,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(f"tip-audit source: {problem}")
         print(f"tip-audit source: {len(problems)} red")
+        print(f"derived-source: {CERTIFICATE_DEFERRAL}")
         return DEFECT if problems else 0
     print(f"derived-source: unknown command {command!r}", file=sys.stderr)
     return REFUSED

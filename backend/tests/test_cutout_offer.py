@@ -49,6 +49,10 @@ def test_the_offer_states_the_five_facts_the_page_negotiates_with() -> None:
         "px_w": 2040,
         "px_h": 1372,
         "holds_px": 2040,
+        "origin": "computed",
+        "asset": None,
+        "source_digest": None,
+        "alignment": "same_frame",
     }
     assert set(PictureFacts.model_fields) >= {"cutout", "cutout_absent"}
 
@@ -88,6 +92,32 @@ def test_a_stored_fact_without_a_cut_out_still_validates_and_dumps_the_same_reco
     assert dumped["cutout"] is None and dumped["cutout_absent"] is None
     # Everything the older night stated is still there, and nothing new is invented.
     assert dumped["capacity"]["px_w"] == 460
+
+
+def test_a_supplied_cut_out_must_match_the_picture_content_hash() -> None:
+    asset = {
+        "path": "cutouts/alpha.png",
+        "sha256": "a" * 64,
+        "licence": "CC-BY-4.0",
+    }
+    stored = {
+        "capacity": {"px_w": 80, "px_h": 60},
+        "affordance": {"usable_work_art": True, "refusal": None, "measured": True},
+        "content_hash": "b" * 64,
+        "cutout": offer(
+            origin="supplied",
+            model="supplied:cutouts/alpha.png@" + "a" * 64,
+            asset=asset,
+            source_digest="b" * 64,
+            px_w=80,
+            px_h=60,
+            holds_px=80,
+        ).model_dump(),
+    }
+    assert PictureFacts.model_validate(stored).cutout is not None
+    stored["cutout"]["source_digest"] = "c" * 64
+    with pytest.raises(ValidationError, match="content_hash"):
+        PictureFacts.model_validate(stored)
 
 
 def test_a_cut_out_and_its_absence_are_never_both_stated() -> None:
