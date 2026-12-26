@@ -9,9 +9,9 @@
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
 - `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
   the worker and answers with the source's new status.
-- `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper,
+- `GET /v1/papers/default` — STAND-IN for onboarding: the user's paper,
   created on first call.
-- `GET /v1/profiles/{id}/sources` — the paper's sources with fetch health.
+- `GET /v1/papers/{id}/sources` — the paper's sources with fetch health.
 - Edition and job routes belong to TASK-DK0003.
 """
 
@@ -139,7 +139,7 @@ async def _followed(
         )
     return AddSourceResponse(
         source_id=result.source_id,
-        profile_id=result.profile_id,
+        paper_id=result.paper_id,
         alias=result.alias,
         name=result.name,
         feed_url=result.feed_url,
@@ -161,7 +161,7 @@ async def post_substack(
         user_id=user.id,
         now=now,
         handle_or_url=body.handle_or_url,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         name=body.name,
         tags=body.tags,
     )
@@ -180,7 +180,7 @@ async def post_feed(
         user_id=user.id,
         now=now,
         url=body.url,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         tags=body.tags,
     )
     return await _followed(session, user, result, now=now, verify=body.verify)
@@ -207,7 +207,7 @@ async def post_plugin(
         now=now,
         plugin_id=body.plugin_id,
         config=body.config,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         alias=body.alias,
         name=body.name,
         tags=body.tags,
@@ -235,7 +235,7 @@ async def post_recipe_source(
         user_id=user.id,
         now=now,
         recipe_id=body.recipe_id,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         name=body.name,
         tags=body.tags,
     )
@@ -306,11 +306,11 @@ async def post_fetch_now(
 router.include_router(paper_router)
 
 
-@router.get("/profiles/{profile_id}/sources", response_model=list[SourceOut])
+@router.get("/papers/{paper_id}/sources", response_model=list[SourceOut])
 async def get_paper_sources(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[SourceOut]:
-    linked = await list_paper_sources(session, user_id=user.id, profile_id=profile_id)
+    linked = await list_paper_sources(session, user_id=user.id, profile_id=paper_id)
     return [_source_out(ls) for ls in linked]

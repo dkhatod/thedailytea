@@ -1,5 +1,5 @@
 ---
-governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
+governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_section.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
 verified: 2026-12-25
 ---
 
@@ -29,6 +29,12 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's pages: present on both frames and fitted (nonnegative slack/foot/air/hole). A desk pack selects its own desk pages; a style pack selects every page. |
 | `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the selected A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
 
+Preview timings name the work they measure: `edit` covers fixture preparation before
+composition, `compose` covers the composer call, and `total` covers the preview. For a section
+pack, `--bundle` and `--render` derive both the station bundle and the preview report from one
+measured composition, preserving `--frames` selection in the bundle and all fixture frames in
+the preview.
+
 There is no section recipe or generator. `make compose-ext ARGS="new section <id>"` is refused
 with `bad_kind` and guides a cold author to copy an installed section pack
 (`backend/app/curated/packs/record_room` is release-led `plate_hero`;
@@ -48,7 +54,7 @@ the station bundle and plans without drawing. The section contract and these lim
 `kind` (`desk`, `style` or `section`), `owner`, `description`, `base_style`, `rows` (style
 fragment files such as `desks.json`, `words.json`, for a style pack `tokens.json`, and for a
 section pack `section.json`), `provides`, `requires` (`style:magazine@<schema>`), `assets`
-(path + pinned sha256 + licence), `fonts`, `licences`, `docs`, `preview` and `checks`. The
+(path + pinned sha256 + licence, plus an optional `cutout` claim: `source_digest`, same-frame `frame_px`, `kind` and `alignment`), `fonts`, `licences`, `docs`, `preview` and `checks`. The
 manifest `id` and every provided `desk:<id>` must be names the base style rows do not state: a
 colliding id is refused as `id_house_vocabulary` with the base role/key and a fix to choose a
 unique id. Accepted ids are unique to the pack and absent from core/frontend source, so the name
@@ -111,6 +117,11 @@ pins the old frozen edition and plan bytes before and after desk and style packs
 upgraded. The recipes, examples, this page and the schema version are drift-checked; generated
 frontend exports and pins stay with their owners.
 
+Fixture previews share one process-local content-keyed composition memo
+(`backend/app/curated/probes/pack_cache.py`): identical style, editorial plan, ordered facts,
+frames and close return a deep copy of one result, while changed inputs, refusals and observable
+stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
+
 ## Finding codes
 
 - `id_dir_mismatch` — manifest id and folder name disagree.
@@ -130,6 +141,8 @@ frontend exports and pins stay with their owners.
 - `render_broken_picture` — a rendered pack page has a broken picture or a missing frame.
 - `render_page_missing` — a selected pack page is absent from the real-reader report.
 - `render_error` — the real reader refused or failed to draw a frame.
+- `cutout_asset_unreadable` — a pack asset with a `cutout` claim is not a readable RGBA-alpha image or grayscale mask.
+- `cutout_alignment_mismatch` — a pack asset's own pixels do not match its declared same-frame `frame_px`.
 - `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role or capability row the contract does not state.
 - `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, lists a required source as optional, or resolves to a refusal.
 - `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
@@ -137,6 +150,9 @@ frontend exports and pins stay with their owners.
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+A supplied cut-out asset must pin its licence, its sha256 and its same-frame pixels, so a pack check
+catches a missing licence, changed bytes, unreadable alpha or a frame that does not match before a
+page can offer it.
 
 ## Limits
 

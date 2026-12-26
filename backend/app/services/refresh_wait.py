@@ -4,10 +4,22 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
+from typing import cast
 
 from app.services.ingest import IngestResult
 
 logger = logging.getLogger("app.refresh")
+
+type SourceTasks = set[asyncio.Task[IngestResult | None]]
+type TaskWait = Callable[[SourceTasks, float], Awaitable[tuple[SourceTasks, SourceTasks]]]
+
+
+async def _wait_first(tasks: SourceTasks, remaining_s: float) -> tuple[SourceTasks, SourceTasks]:
+    done, pending = await asyncio.wait(
+        tasks, timeout=remaining_s, return_when=asyncio.FIRST_COMPLETED
+    )
+    return cast(SourceTasks, done), cast(SourceTasks, pending)
 
 
 async def wait_for_sources(
@@ -15,19 +27,17 @@ async def wait_for_sources(
     *,
     deadline_s: float,
     settle_after_s: float | None = None,
+    wait: TaskWait | None = None,
 ) -> list[IngestResult]:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + deadline_s
     pending = set(tasks)
     results: list[IngestResult] = []
     settled = False
+    waiter = wait or _wait_first
     try:
         while pending:
-            done, pending = await asyncio.wait(
-                pending,
-                timeout=max(0.0, deadline - loop.time()),
-                return_when=asyncio.FIRST_COMPLETED,
-            )
+            done, pending = await waiter(pending, max(0.0, deadline - loop.time()))
             if not done:
                 break
             for task in done:

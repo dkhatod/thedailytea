@@ -6,6 +6,8 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -17,6 +19,8 @@ for _path in (str(SCRIPTS), str(REPO), str(REPO / "backend")):
 
 import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_ext_preview  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_ext_section  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.page_plan import PagePlan  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
@@ -68,6 +72,75 @@ def test_section_packs_list_check_and_preview_through_the_front_door() -> None:
         compose_ext.preview(RECORD, day="day-2026-11-29")
     assert raised.value.code == "day_unsupported"
     assert raised.value.exit_code == 2
+
+
+@pytest.mark.parametrize("pack", [RECORD, NIGHT], ids=["record_room", "night_out"])
+def test_section_preview_attributes_injected_engine_second_to_compose(pack: Path) -> None:
+    real = compose_ext_section.compose_sections
+    reports = []
+    for extra in (0, 1):
+        clock = [0.0]
+
+        def measured(*args, _clock=clock, _extra: float = extra, **kwargs):
+            result = real(*args, **kwargs)
+            _clock[0] += _extra
+            return result
+
+        timer = SimpleNamespace(perf_counter=lambda _clock=clock: _clock[0])
+        with (
+            patch.object(compose_ext_preview, "time", timer),
+            patch.object(compose_ext_section, "time", timer),
+            patch.object(compose_ext_section, "compose_sections", measured),
+        ):
+            reports.append(compose_ext.preview(pack))
+    base, injected = reports
+    assert base["timings"] == {"edit": 0, "compose": 0, "total": 0}
+    assert injected["timings"] == {"edit": 0, "compose": 1, "total": 1}
+    assert {key: value for key, value in base.items() if key != "timings"} == {
+        key: value for key, value in injected.items() if key != "timings"
+    }
+
+
+@pytest.mark.parametrize("pack", [RECORD, NIGHT], ids=["record_room", "night_out"])
+def test_section_preview_bundle_uses_one_engine_result_and_preserves_output(
+    pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+    real = compose_ext_section.compose_sections
+
+    def counted(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(compose_ext_section, "compose_sections", counted)
+    expected = compose_ext.preview(pack)
+    expected_bundle = compose_ext.write_preview_bundle(
+        pack, tmp_path / f"separate-{pack.name}", frames=("a4",)
+    )
+    calls.clear()
+    out = tmp_path / f"combined-{pack.name}"
+    assert compose_ext.main(["preview", str(pack), "--bundle", str(out), "--frames", "a4"]) == 0
+    assert calls == [1]
+    payload = json.loads((out / "preview.json").read_text())
+    assert set(payload["frames"]) == {"a4", "phone"}
+    assert payload["bundle"]["frames"] == {"a4": expected_bundle["frames"]["a4"]}
+    assert payload["bundle"]["bundle_sha256"] == expected_bundle["bundle_sha256"]
+    assert payload["bundle"]["digest"] == expected_bundle["digest"]
+    assert payload["bundle"]["desks"] == expected_bundle["desks"]
+    assert payload["bundle"]["name"] == expected_bundle["name"]
+    for key in (
+        "pack",
+        "version",
+        "schema_version",
+        "kind",
+        "desks",
+        "digest",
+        "style",
+        "source",
+        "frames",
+    ):
+        assert payload[key] == expected[key]
+    assert payload["findings"] == []
 
 
 def test_section_pack_bundle_writes_standard_page_plans(tmp_path: Path) -> None:

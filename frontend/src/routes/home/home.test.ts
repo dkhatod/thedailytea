@@ -30,7 +30,7 @@ describe('newsstand loader', () => {
 	it('loads the latest real edition', async () => {
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper', name: 'My Tea' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: { items: [{ id: 'edition', number: 7, item_count: 4 }] } });
 		expect(await load(event())).toMatchObject({ username: 'ada', paper: { id: 'paper' }, latest: { number: 7 }, error: null, showDelivery: false });
-		expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper/editions');
+		expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/papers/paper/editions');
 	});
 	it('follows every cursor and preserves the latest edition', async () => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
@@ -41,7 +41,7 @@ describe('newsstand loader', () => {
 			const data = await load(event());
 			expect(data.editions).toHaveLength(3);
 			expect(data.latest?.number).toBe(3);
-			expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper/editions?cursor=a%2Fb');
+			expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/papers/paper/editions?cursor=a%2Fb');
 		});
 		it.each(['failure', 'cycle', 'malformed'])('marks incomplete pagination unavailable: %s', async (mode) => {
 			api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } })
@@ -54,7 +54,7 @@ describe('newsstand loader', () => {
 		const status = { status: { kind: 'paper_status', code: 'running_late', params: {} }, notes: [] };
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: [] }).mockResolvedValueOnce({ ok: true, data: status });
 		expect(await load(event())).toMatchObject({ username: 'ada', paperStatus: status, error: null });
-		expect(api).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper/status');
+		expect(api).toHaveBeenLastCalledWith(expect.anything(), '/v1/papers/paper/status');
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: [] }).mockResolvedValueOnce({ ok: false, status: 503 });
 		expect(await load(event())).toMatchObject({ paperStatus: null, error: null });
 	});
