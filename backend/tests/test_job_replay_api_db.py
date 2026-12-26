@@ -14,7 +14,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.job_failures import error_json
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
     counts,

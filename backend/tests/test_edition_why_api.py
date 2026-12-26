@@ -16,7 +16,6 @@ from app.curated.styles import load_style
 from app.services.compose import ComposeService
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.edition_lookup_fixtures import NOW, payload
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.manifest_rows import manifest_json
 from tests.preview_fixtures import auth_cookie, curated_paper
 from tests.preview_fixtures import client as client

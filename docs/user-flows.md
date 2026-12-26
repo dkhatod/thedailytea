@@ -1,6 +1,6 @@
 ---
-governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py backend/app/services/job_enqueue.py backend/app/services/jobs.py backend/app/core/job_keys.py backend/app/worker.py
-verified: 2026-12-24
+governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py backend/app/services/job_enqueue.py backend/app/services/jobs.py backend/app/core/job_keys.py backend/app/worker.py backend/app/api/v1/sources.py backend/app/api/v1/source_shapes.py
+verified: 2026-12-25
 ---
 
 # Request flows
@@ -13,7 +13,7 @@ Opening `/onboarding` calls the idempotent `GET /v1/onboarding/paper`, which cre
 
 ## Add a source and press
 
-Adding a source writes configuration only: `POST /v1/sources` takes one discriminated body (`type: feed|substack|plugin|recipe`); the API never fetches. A manual fetch queues `fetch_source_now` with `trigger: "manual"`. The worker fetches: on an empty pool a manual press refreshes before composing; on a non-empty pool it composes the pool as it stands and queues a background `ingest` job. Sources whose stories or pictures are still owed are named in the edition's `source_snapshot`. A failing source records its own run row and never fails the edition or another source. `work_tick` resolves one UTC instant (`app.services.clock`) and reads one `SchedulerPolicy` (`app.core.scheduler_policy`) per tick; scheduled slots, catch-up grace and `next_compose_at` are in [Time and the press clock](composition-engine.md#time-and-the-press-clock).
+Adding a source writes configuration only through one of the per-type add routes: `POST /v1/sources/substack`, `POST /v1/sources/feed`, `POST /v1/sources/plugin` or `POST /v1/sources/recipe` (each takes its own body plus optional `paper_id`, `verify` and `tags`; there is no collection-wide add route); the API process never fetches. With `verify` on (the default), the route asks the worker to fetch the new source once before keeping it. A manual fetch queues `fetch_source_now` with `trigger: "manual"`. The worker fetches: on an empty pool a manual press refreshes before composing; on a non-empty pool it composes the pool as it stands and queues a background `ingest` job. Sources whose stories or pictures are still owed are named in the edition's `source_snapshot`. A failing source records its own run row and never fails the edition or another source. `work_tick` resolves one UTC instant (`app.services.clock`) and reads one `SchedulerPolicy` (`app.core.scheduler_policy`) per tick; scheduled slots, catch-up grace and `next_compose_at` are in [Time and the press clock](composition-engine.md#time-and-the-press-clock).
 
 ## Read an edition
 

@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from tests.compose_fixtures import seed_profile
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
