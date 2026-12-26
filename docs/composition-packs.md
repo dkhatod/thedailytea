@@ -105,6 +105,33 @@ The generated examples live at `backend/tests/fixtures/compose_packs/recipe_desk
 `scripts/compose_ext_recipe/desk` and `scripts/compose_ext_recipe/style`; editing either side
 alone reds `example_drift`.
 
+### Format blocks and template slots
+
+A format row in `desks.json` names its blocks: `row_block` for rows and text bands,
+`module_block` and `module_block_narrow` for the opening module band, and `group_block` for a
+group head. The style loader refuses a format that names a block absent from `blocks.json`, and
+refuses a block text node whose `style` is not a stated type role; the message names the key,
+allowed values and fix, and `check` and `preview` share that `style_invalid` refusal.
+
+House formats keep their own page-template families: those in
+`flow/deskflow.py::TEMPLATE_ORDER` (briefing, digest, feature, agenda, watch_grid) and the house
+formats outside it such as `wire` and `watch_channels`, whose zones name house blocks. A pack's
+added format (a `formats` key the base style does not state, derived from the base rows rather
+than template-table membership) composes with the default `second_still`/`briefing_lead`
+template family, whose row and module slots bind to the format's declared `row_block`,
+`module_block` and `module_block_narrow`; house `wire`/`watch_channels` stay unbound on the old
+`briefing_lead` fallback. Changing the type roles in those blocks therefore changes the composed
+page; changing a house `brief-row` style does not affect a format that names another row block.
+When a template's module band is chosen, the module block prints; if declared material cannot fit
+its opening band on a fresh page box (over the nine-tenths opening share, as an oversized
+`module_block` or `module_block_narrow` does), `preview` refuses `preview_refused` naming the
+desk, field and block with a fix instead of forcing an overflow or dropping the desk. Absent
+picture material falls back to a text template and is not a refusal.
+
+**Footgun:** a block row is not live just because `blocks.json` states it. The format's
+`row_block`/`module_block`/`module_block_narrow` must name it, and a block text `style` must
+name a type role the style states; `check` stops both mistakes before `preview` composes.
+
 ## Frozen editions and drift
 
 Published editions store their plans, wire, frozen layout and manifest. A pack style carries
@@ -143,6 +170,7 @@ stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
 - `render_error` — the real reader refused or failed to draw a frame.
 - `cutout_asset_unreadable` — a pack asset with a `cutout` claim is not a readable RGBA-alpha image or grayscale mask.
 - `cutout_alignment_mismatch` — a pack asset's own pixels do not match its declared same-frame `frame_px`.
+- `preview_refused` — preview composition refused with a fix-bearing reason (for example a declared format block taller than a fresh page box); `check` validates the contract, `preview` measures the fit.
 - `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role or capability row the contract does not state.
 - `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, lists a required source as optional, or resolves to a refusal.
 - `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
@@ -150,6 +178,9 @@ stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+`style_invalid` also covers a format block name absent from `blocks.json` and a block text
+`style` absent from the style's type roles.
+
 A supplied cut-out asset must pin its licence, its sha256 and its same-frame pixels, so a pack check
 catches a missing licence, changed bytes, unreadable alpha or a frame that does not match before a
 page can offer it.
