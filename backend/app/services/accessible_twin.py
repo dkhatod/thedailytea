@@ -384,7 +384,7 @@ def _toc_nav(
     entries: Sequence[tuple[str, str]], *, href_prefix: str, heading: str = "h2"
 ) -> list[str]:
     lines = [
-        '<nav id="toc" epub:type="toc">',
+        '<nav id="toc" epub:type="toc" role="doc-toc" title="Contents">',
         f"<{heading}>Contents</{heading}>",
         "<ol>",
     ]
@@ -400,7 +400,8 @@ def _colophon(
     provenance: TwinProvenance | None,
 ) -> list[str]:
     lines = [
-        '<section id="colophon" epub:type="colophon" aria-labelledby="colophon-title">',
+        '<section id="colophon" epub:type="colophon" role="doc-colophon" '
+        'aria-labelledby="colophon-title">',
         '<h2 id="colophon-title">Colophon</h2>',
         "<p>Linear reflowable edition derived read-only from the editorial plan and frozen "
         "item versions. It is not a facsimile of the printed pages.</p>",
@@ -568,7 +569,7 @@ def _nav_document(
     )
     lines.extend(
         [
-            '<nav id="landmarks" epub:type="landmarks">',
+            '<nav id="landmarks" epub:type="landmarks" title="Landmarks">',
             "<h2>Landmarks</h2>",
             "<ol>",
             '<li><a epub:type="toc" href="nav.xhtml#toc">Contents</a></li>',

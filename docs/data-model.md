@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-25
+verified: 2026-12-26
 ---
 
 # Data model
@@ -206,9 +206,13 @@ no network.
   alt is not retained), honest unavailable-picture text for missing or unsafe
   addresses, and a colophon with edition number/date, manifest digest,
   contracts, retention and omitted count. OPF metadata states modes, features,
-  hazard and summary without claiming EPUB Accessibility 1.1 conformance;
-  EPUBCheck 5.4 reports no errors on the exported fixture EPUBs, while
-  reading-system and screen-reader behavior are not validated. Pictures stay URL references with no embedded
+  hazard and summary without claiming EPUB Accessibility 1.1 conformance; the
+  colophon and navigation carry matching ARIA roles (`doc-colophon`,
+  `doc-toc`) and unique landmark names via `title` (EPUBCheck rejects
+  `aria-label`/`aria-labelledby` on `nav`). EPUBCheck 5.4 reports no errors
+  and ACE 1.4.6 reports no leaf findings on the exported fixture EPUBs, while
+  reading-system and screen-reader behavior are not validated and no
+  conformance is claimed. Pictures stay URL references with no embedded
   bytes: EPUB stores available pictures as outbound links beside the
   fact-derived text alternative because EPUB 3 does not allow remote image
   resources, and the navigation document sits in the spine non-linearly so
