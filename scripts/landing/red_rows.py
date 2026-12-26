@@ -34,7 +34,7 @@ RUFF_SHORT = re.compile(r"^\S+:\d+:\d+:\s+[A-Z]+\d{3,4}\b")
 RUFF_RULE = re.compile(r"^[A-Z]+\d{3,4}\b")
 PYREFLY_SHORT = re.compile(r"^\S+\.py:\d+:\d+:\s+error:\s+")
 CITATION_SUMMARY = re.compile(r"^\d+ citations name code that is not there\b")
-FRESH_FINDING = re.compile(r"^\S+\.md: (?:governs .*, which |(?:EXPIRED|STALE) — )")
+FRESH_FINDING = re.compile(r"^\S+\.md: (?:EXPIRED — |governs \S+, which is no longer in this tree)")
 SIZE_FILE = re.compile(r"^size: \S+\.(?:py|svelte): .*(?:lines, |outside every size scope)")
 SIZE_SUMMARY = re.compile(r"^size: (?:\d+ file\(s\) over budget|refused|name a base|cannot split)")
 COMMENTS_RED = re.compile(r"^comments: (?:\S+:\d+: unmarked comment added|[1-9]\d* unmarked)")
@@ -174,7 +174,7 @@ def _doc_freshness(lines: list[str], _output: str) -> list[tuple[str, str]]:
             return [("doc freshness", line)]
     for line in lines:
         if line.startswith("doc-freshness: ") and any(
-            said in line for said in ("page(s) past", "a governed path is gone", "look here")
+            said in line for said in ("page(s) past", "a governed path is gone")
         ):
             return [("doc freshness", line)]
     return []

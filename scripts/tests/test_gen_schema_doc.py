@@ -158,6 +158,29 @@ def test_the_script_delegate_maps_cli_flags_and_exit_code(monkeypatch) -> None:
     assert delegate.schema_doc is schema_doc
 
 
+def test_schema_doc_source_mode_defers_exact_freshness_with_unknown_not_fresh() -> None:
+    stale = "[schema-doc] docs/schema.md is stale. Run: uv run python scripts/gen_schema_doc.py"
+    state, detail = schema_doc.freshness_disposition(1, stale, integration=False)
+    assert state == "deferred"
+    assert "DEFERRED/UNKNOWN" in detail and "integration/wave" in detail
+    assert "is stale" in detail and "up to date" not in detail
+    fresh = schema_doc.freshness_disposition(0, "[schema-doc] up to date", integration=False)
+    assert fresh == ("fresh", "[schema-doc] up to date")
+
+
+def test_schema_doc_integration_mode_still_fails_stale_docs_exactly() -> None:
+    stale = "[schema-doc] docs/schema.md is stale. Run: uv run python scripts/gen_schema_doc.py"
+    assert schema_doc.freshness_disposition(1, stale, integration=True) == ("stale", stale)
+    blocked = schema_doc.freshness_disposition(
+        2, "[schema-doc] NOT MEASURED: planted", integration=True
+    )
+    assert blocked == ("blocked", "[schema-doc] NOT MEASURED: planted")
+    deferred = schema_doc.freshness_disposition(
+        2, "[schema-doc] NOT MEASURED: planted", integration=False
+    )
+    assert deferred[0] == "blocked"
+
+
 def test_cli_check_fails_closed_when_database_is_unreachable() -> None:
     bad = "postgresql+psycopg://u:p@127.0.0.1:1/none"
     env = {

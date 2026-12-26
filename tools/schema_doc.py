@@ -543,6 +543,23 @@ def _status(
     return GREEN, f"[schema-doc] regenerated {label}"
 
 
+OWNER = "integration/wave"
+DEFERRAL = (
+    "[schema-doc] DEFERRED/UNKNOWN: exact docs/schema.md freshness is integration/wave-owned; "
+    "source PRs never commit the generated block; integration/land/wave must regenerate with "
+    "`uv run python scripts/gen_schema_doc.py --fresh-db` and fail closed"
+)
+
+
+def freshness_disposition(code: int, detail: str, *, integration: bool) -> tuple[str, str]:
+    """Classify a gate result: integration grades exact bytes; source defers stale as UNKNOWN."""
+    if code == GREEN:
+        return "fresh", detail
+    if code == STALE:
+        return ("stale", detail) if integration else ("deferred", f"{DEFERRAL}: {detail}")
+    return "blocked", detail
+
+
 def run(
     root: Path = ROOT,
     *,

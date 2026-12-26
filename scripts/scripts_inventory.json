@@ -60,21 +60,29 @@
     "base_refusal": {
       "role": "library",
       "owner": "landing",
-      "lines": 57,
+      "lines": 77,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/check_sizes.py",
           "scripts/check_sizes_delta.py",
+          "scripts/comment_git.py",
+          "scripts/derive_gate.py",
+          "scripts/impact.py",
+          "scripts/impact_deletion.py",
+          "scripts/impact_frontend.py",
           "scripts/import_contracts.py",
           "scripts/quick.py",
           "scripts/quick_affected.py",
           "scripts/static_changed.py",
+          "scripts/verdict.py",
           "scripts/verdict_base.py",
-          "scripts/verify_changed.py"
+          "scripts/verify_changed.py",
+          "scripts/verify_tally.py"
         ],
         "tests": [
-          "scripts/tests/test_base_refusal.py"
+          "scripts/tests/test_base_refusal.py",
+          "scripts/tests/test_merge_base_diff.py"
         ],
         "docs": [],
         "ci": []
@@ -121,7 +129,8 @@
         "scripts": [],
         "tests": [
           "scripts/tests/test_check_comments.py",
-          "scripts/tests/test_land_check.py"
+          "scripts/tests/test_land_check.py",
+          "scripts/tests/test_merge_base_diff.py"
         ],
         "docs": [
           "docs/composition-engine-operating.md"
@@ -324,7 +333,7 @@
     "check_sizes": {
       "role": "gate",
       "owner": "sizes",
-      "lines": 421,
+      "lines": 422,
       "callers": {
         "make": [
           "check-sizes",
@@ -351,6 +360,7 @@
           "scripts/tests/test_check_sizes_guard.py",
           "scripts/tests/test_check_sizes_write.py",
           "scripts/tests/test_check_sizes_write_tree.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_size_debt_reasons.py",
           "scripts/tests/test_size_near_budget.py",
           "scripts/tests/test_size_pins.py",
@@ -544,7 +554,7 @@
     "comment_git": {
       "role": "library",
       "owner": "harness",
-      "lines": 117,
+      "lines": 120,
       "callers": {
         "make": [],
         "scripts": [
@@ -990,7 +1000,7 @@
     "derive_gate": {
       "role": "gate",
       "owner": "landing",
-      "lines": 674,
+      "lines": 677,
       "callers": {
         "make": [
           "check-sizes",
@@ -1005,8 +1015,10 @@
           "scripts/verify_changed.py"
         ],
         "tests": [
+          "backend/tests/test_schema_doc_gate.py",
           "scripts/tests/test_derive_gate.py",
           "scripts/tests/test_land_check_derived_only.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_openapi_freshness.py",
           "scripts/tests/test_reachable.py",
           "scripts/tests/test_scripts_inventory.py",
@@ -1950,7 +1962,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 669,
+      "lines": 672,
       "callers": {
         "make": [
           "impact",
@@ -1966,12 +1978,14 @@
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_land_precheck.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_corpus_bounds.py",
+          "scripts/tests/test_verify_changed_parity_dedupe.py",
           "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py",
           "scripts/tests/test_wall_certificate_truth.py"
@@ -1993,14 +2007,15 @@
     "impact_deletion": {
       "role": "library",
       "owner": "lake",
-      "lines": 186,
+      "lines": 190,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/impact.py"
         ],
         "tests": [
-          "scripts/tests/test_impact_base.py"
+          "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_merge_base_diff.py"
         ],
         "docs": [],
         "ci": []
@@ -2009,20 +2024,21 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_impact_base.py"
+        "via": "import from scripts/tests/test_merge_base_diff.py"
       }
     },
     "impact_frontend": {
       "role": "library",
       "owner": "lake",
-      "lines": 266,
+      "lines": 270,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/verify_changed.py"
         ],
         "tests": [
-          "scripts/tests/test_impact_frontend.py"
+          "scripts/tests/test_impact_frontend.py",
+          "scripts/tests/test_merge_base_diff.py"
         ],
         "docs": [
           "docs/testing-visibility.md"
@@ -2033,7 +2049,7 @@
       "test": "scripts/tests/test_impact_frontend.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_impact_frontend.py"
+        "via": "import from scripts/tests/test_merge_base_diff.py"
       }
     },
     "import_contracts": {
@@ -2170,7 +2186,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 699,
+      "lines": 693,
       "callers": {
         "make": [
           "land-check",
@@ -2189,6 +2205,7 @@
         ],
         "tests": [
           "scripts/tests/test_land_check.py",
+          "scripts/tests/test_land_check_cheap_first.py",
           "scripts/tests/test_land_check_derived_only.py",
           "scripts/tests/test_land_check_red.py",
           "scripts/tests/test_land_check_review.py",
@@ -2202,6 +2219,7 @@
           "scripts/tests/test_land_train.py",
           "scripts/tests/test_landing_obligations.py",
           "scripts/tests/test_landing_receipt_evidence.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_openapi_freshness.py",
           "scripts/tests/test_suite_green_stdout.py",
           "scripts/tests/test_wall_certificate_truth.py"
@@ -2348,7 +2366,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 625,
+      "lines": 656,
       "callers": {
         "make": [],
         "scripts": [
@@ -2383,7 +2401,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 403,
+      "lines": 433,
       "callers": {
         "make": [],
         "scripts": [
@@ -3424,6 +3442,7 @@
         "tests": [
           "scripts/tests/quick_lake.py",
           "scripts/tests/test_base_refusal.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_quick.py",
           "scripts/tests/test_quick_row.py"
         ],
@@ -3905,7 +3924,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 693,
+      "lines": 692,
       "callers": {
         "make": [],
         "scripts": [
@@ -4212,6 +4231,7 @@
         ],
         "tests": [
           "scripts/tests/test_import_contracts.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_static_changed.py"
         ],
         "docs": [],
@@ -4890,7 +4910,7 @@
     "verdict": {
       "role": "gate",
       "owner": "landing",
-      "lines": 517,
+      "lines": 521,
       "callers": {
         "make": [
           "verdict"
@@ -5025,6 +5045,7 @@
         ],
         "tests": [
           "scripts/tests/test_land_check_sizes.py",
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_verdict.py",
           "scripts/tests/test_verdict_join.py",
           "scripts/tests/test_verdict_sources.py"
@@ -5061,6 +5082,7 @@
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_corpus_bounds.py",
+          "scripts/tests/test_verify_changed_parity_dedupe.py",
           "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py",
           "scripts/tests/test_wall_certificate_truth.py"
@@ -5187,7 +5209,7 @@
     "verify_tally": {
       "role": "gate",
       "owner": "landing",
-      "lines": 572,
+      "lines": 574,
       "callers": {
         "make": [
           "verify-tally"
@@ -5202,6 +5224,7 @@
           "scripts/verify_commit.py"
         ],
         "tests": [
+          "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_review_brief.py",
           "scripts/tests/test_verdict_end_to_end.py",
           "scripts/tests/test_verify_commit.py",

@@ -500,8 +500,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         guard="scripts/tests/test_blind_inventory.py"
         "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it",
         target=IMPACT,
-        find='"--diff-filter=ACMRD", base) + _git(',
-        replace='"--diff-filter=ACMR", base) + _git(',
+        find='"--diff-filter=ACMRD", ref) + _git(',
+        replace='"--diff-filter=ACMR", ref) + _git(',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it -q",
         expect="evidence/projection/census.json",
@@ -600,9 +600,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="impact-deletion-declared-data-deleted-ignored",
         guard=f"{IMPACT_TESTS}::test_a_deleted_declared_data_file_still_selects_its_declared_test",
         target=IMPACT,
-        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", base) + _git(',
-        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base)'
-        " + _git(",
+        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", ref) + _git(',
+        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", ref) + _git(',
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_deleted_declared_data_file_still_selects_its_declared_test -q",
         expect="evidence/projection/census.json",
