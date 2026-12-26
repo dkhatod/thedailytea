@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditionDetailDto } from '../api/editions';
 import type { components } from '../api/generated/client';
 import { loadEdition } from './editions';
 
@@ -7,6 +6,7 @@ const PROFILE = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
 type Lookup = components['schemas']['EditionLookupResponse'];
 type LookupSummary = components['schemas']['EditionSummary'];
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
 
 function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`): LookupSummary {
 	return {
@@ -22,23 +22,27 @@ function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`):
 	};
 }
 
-function detail(number: number): EditionDetailDto {
+function detail(number: number): EditionDetailResponse {
 	return {
 		id: `edition-${number}`,
 		paper_id: PROFILE,
 		number,
+		local_date: `2026-10-${10 + number}`,
 		composed_at: `2026-10-${10 + number}T10:00:00Z`,
 		status: 'ready',
 		frozen_layout: { schema: 1, name: 'x', sections: [{ key: 'a', title: 'A', span: 12, style: 'list' }] },
 		frozen_sources: { feed: { name: 'The Feed', priority: 3, fresh: true } },
 		cut_window_count: 0,
 		cut_seen_count: 0,
+		owed_pictures: 0,
+		paper_generation: 0,
 		items: [
 			{
 				section_key: 'a',
 				position: 0,
 				title: `Story ${number}`,
 				url: 'https://example.com/s',
+				open_at: 'reader',
 				reasons: [{ kind: 'included', code: 'matched_feed', params: { alias: 'feed' } }]
 			}
 		]
@@ -76,7 +80,7 @@ const SCHEDULE = {
 
 function api(
 	editions: LookupSummary[],
-	details: Record<string, EditionDetailDto>,
+	details: Record<string, EditionDetailResponse>,
 	schedule: unknown = SCHEDULE,
 	hasMore = false
 ) {

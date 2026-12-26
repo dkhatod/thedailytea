@@ -12,8 +12,13 @@ const paper = { id: "paper/a", name: "My Tea", timezone: "UTC", as_of: "2026-10-
 const edition = {
 	id: "edition",
 	number: 7,
+	local_date: "2026-10-26",
 	composed_at: "2026-10-26T12:00:00Z",
+	status: "ready",
 	item_count: 4,
+	cut_window_count: 0,
+	cut_seen_count: 0,
+	cut_count: 0,
 };
 function event(path = "/archive", session = "session") {
 	return {
