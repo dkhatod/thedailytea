@@ -60,6 +60,7 @@ DOC_CODES = (
     "schema_version_mismatch",
     "docs_drift",
     "example_drift",
+    "font_metrics_missing",
     "forbidden_core_name",
     "hand_mirror",
     "id_house_vocabulary",
