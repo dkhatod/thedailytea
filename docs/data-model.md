@@ -207,11 +207,15 @@ no network.
   addresses, and a colophon with edition number/date, manifest digest,
   contracts, retention and omitted count. OPF metadata states modes, features,
   hazard and summary without claiming EPUB Accessibility 1.1 conformance; the
-  colophon and navigation carry matching ARIA roles (`doc-colophon`,
-  `doc-toc`) and unique landmark names via `title` (EPUBCheck rejects
-  `aria-label`/`aria-labelledby` on `nav`). EPUBCheck 5.4 reports no errors
-  and ACE 1.4.6 reports no leaf findings on the exported fixture EPUBs, while
-  reading-system and screen-reader behavior are not validated and no
+  colophon and table-of-contents nav carry the corresponding DPUB-ARIA roles
+  (`doc-colophon`, `doc-toc`), the landmarks nav is title-only
+  (`title="Landmarks"`; no `doc-landmarks` role exists), and both navs take
+  distinct names via `title` (EPUBCheck rejects `aria-label`/`aria-labelledby`
+  on `nav`). EPUBCheck 5.4 reports no errors and ACE 1.4.6 reports no leaf
+  findings on the exported fixture EPUBs (its only `a11y-metadata.missing`
+  entries are the four expected fields: `a11y:certifiedBy`,
+  `a11y:certifierCredential`, `a11y:certifierReport`, `dcterms:conformsTo`),
+  while reading-system and screen-reader behavior are not validated and no
   conformance is claimed. Pictures stay URL references with no embedded
   bytes: EPUB stores available pictures as outbound links beside the
   fact-derived text alternative because EPUB 3 does not allow remote image
