@@ -30,8 +30,15 @@
   },
   "n": 5,
   "owner": "owner",
+  "p95": {
+    "compose_p95_ms": null
+  },
   "pool_sha": "3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221",
   "profile": "laptop-shared",
+  "rss_mb": {
+    "compose_per_frame_a4_mb": null,
+    "compose_per_frame_phone_mb": null
+  },
   "schema": "tdt.perf.baseline.v1",
   "tolerance": 1.5,
   "tolerance_basis": "three runs at the joined stack tip, pool_sha 3227f638, profile laptop-shared, workers 2: compose p50 38 339 / 48 157 / 55 227 ms (max/min 1.44 under machine load 15-19 on 18 cores); band 1.50",

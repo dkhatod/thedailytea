@@ -1,5 +1,5 @@
 ---
-governs: Makefile scripts/verify_changed.py scripts/derive_manifest.py scripts/derive_gate.py scripts/rederive.py scripts/wave_materialize.py tools/openapi_codegen.py tools/schema_doc.py
+governs: Makefile scripts/verify_changed.py scripts/derive_manifest.py scripts/derive_gate.py scripts/rederive.py scripts/wave_materialize.py tools/openapi_codegen.py tools/schema_doc.py scripts/check_perf.py harness/perf/journeys.toml scripts/perf_baseline.json
 verified: 2026-12-25
 ---
 
@@ -8,6 +8,10 @@ verified: 2026-12-25
 Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass; read the tool's last line. On a push the landing floor base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`. CI nightly runs the full proof on the default branch (`main`); scheduled workflows run the default-branch commit, so they do not cover `revamp/backend-revamp` unless dispatched explicitly. Dispatch it on the revamp ref: `gh workflow run nightly.yml --ref revamp/backend-revamp -f ref=revamp/backend-revamp`; an empty input (`--ref revamp/backend-revamp` alone) and an explicit same-branch `-f ref=` share one concurrency queue and lake-lineage key. `make verify-full` is its local equivalent, not a PR prerequisite, and a nightly failure is a report rather than a merge gate.
 
 CI runs the `verify` workflow once per lane pull request; lane pushes do not trigger a second run, while pushes to `main` and `land/**` and manual `workflow_dispatch` still run it. Concurrency keys on event and ref, so a new commit supersedes only that pull request's older run. The `static` job owns the whole-tree vulture at 100% confidence and the PII scrub. Doc citations and the other doc sweeps run inside `verify-changed`'s static stage; `make verify-static`'s remaining whole-tree checks (`make reachable ARGS=--check`, `make check-perf`) stay local-only. The `backend` job computes verify-changed's selection plan first (`verify_changed.py --ci-plan`, same base and Selection routes as the floor) and installs `frontend/node_modules` and Chromium/WebKit only when frontend, python fallback, or a frontend/browser-dependent selected test requires them, each bounded by a 240 s / 420 s deadline; a fail-closed witness refuses a selected-but-missing install and refuses a missing plan output.
+
+## Performance snapshot pin
+
+`make check-perf` is a committed snapshot pin, not a live gate and not a timing veto: it compares `harness/perf/eval.json` (written by `make eval ARGS=--record`) as JSON against `scripts/perf_baseline.json`, ~0.05 s, no database. It does not measure the tree; a fresh `make eval` is the measurement and runs under the heavy lock with its evidence pack, never as flaky PR CI timing. Data owners: rows, `[contract]` keys and absolute targets in `harness/perf/journeys.toml`; pins in `scripts/perf_baseline.json`; gate in `scripts/check_perf.py`. Green means the **committed snapshot** is within its pins for journeys, p95 and per-frame RSS (`rss_mb`, A4/phone separately, absolute target 350 MB); a missing or null p95/RSS field, missing bench section or wrong pool exits `2` NOT MEASURED / NOT COMPARABLE, never 0 or green. `--write` records lower values and first measurements only; a raise needs an unexpired `{reason, owner, expiry}` row in `scripts/perf_raise_reasons.json`. The one playbook lives here; there is no `docs/harness/PERF.md`.
 
 ## Test memory bands
 
@@ -51,7 +55,7 @@ A recorded row may rise only within its scope ceiling and only with a fresh writ
 | `make verdict BASE=<sha>` | Merge gate from the lake: every touched module has an executed owner test at this sha and no new red. |
 | `make verify-static-delta BASE=<sha>` | Fails only on static failures this tree introduces. |
 | `make check-sizes-changed BASE=<sha>` | Size budgets for the files you changed. |
-| `make check-perf` | Performance snapshot against committed baselines. |
+| `make check-perf` | Committed snapshot pin against baselines; does not measure (see [Performance snapshot pin](#performance-snapshot-pin)). |
 | `make flake-test` | Repeat-run test files in fresh processes; name the nodes whose outcome varies. |
 | `make flake-quarantine NODEID="<path>::<name>" WHY="<reason>" DAYS=14` | Hold a flaky test in `harness/quarantine.toml` until `DAYS`; `make verdict` prints the count. |
 | `make cost CMD='<command>'` | Price a pytest selection before running it. |

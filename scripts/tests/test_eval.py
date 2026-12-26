@@ -123,6 +123,9 @@ def test_registry_rows_have_known_sources_and_a_parent_that_exists() -> None:
         assert by_id[journey]["kind"] == "journey"
     assert registry["tolerance"]["profiles"]["laptop-shared"] > 1.0
     assert "pool_sha" in registry["tolerance"]["basis"]["laptop-shared"]
+    assert registry["contract"]["p95_keys"] == ["compose_p95_ms"]
+    assert registry["targets"]["compose_per_frame_rss_mb"] == 350
+    assert registry["targets"]["stored_wire_identity_p50_ms"] == 250
 
 
 def test_every_registry_row_is_measured_or_says_not_measured() -> None:
@@ -159,6 +162,7 @@ def test_bench_rows_carry_raw_samples_and_shares() -> None:
     assert templates["share_pct"] == 50.0
     assert templates["samples_ms"] == [1500.0] * 5
     assert doc["journeys"]["compose_p50_ms"] == 3000.0
+    assert doc["p95"]["compose_p95_ms"] == 4800.0
     assert doc["family_share_pct"]["compose.templates"] == 50.0
     assert doc["tools"]["python"]
     assert doc["machine"]["platform"]

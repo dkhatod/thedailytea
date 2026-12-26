@@ -284,6 +284,7 @@ def measure(
             "kind": row["kind"],
             "parent": row.get("parent", ""),
             "pin": row.get("pin", ""),
+            "p95_pin": row.get("p95_pin", ""),
             "stage": row.get("stage", ""),
             "unit": unit,
             "metric": row.get("metric", ""),
@@ -481,6 +482,11 @@ def snapshot(
         for row in scored
         if row["kind"] == "journey" and row["pin"] and row.get("unit", "ms") == "ms"
     }
+    p95_pins = {
+        row["p95_pin"]: row.get(f"p95_{row.get('unit', 'ms')}")
+        for row in scored
+        if row["kind"] == "journey" and row.get("p95_pin")
+    }
     byte_pins = {
         row["pin"]: row.get(f"p50_{row.get('unit', 'ms')}")
         for row in scored
@@ -514,6 +520,8 @@ def snapshot(
         "tools": tools,
         "machine": machine,
         "journeys": journeys,
+        "p95": p95_pins,
+        "rss_mb": {},
         "bytes": byte_pins,
         "family_share_pct": family_share,
         "families": families,
@@ -546,6 +554,8 @@ def baseline_pin(snapshot_doc: Mapping[str, Any]) -> dict[str, Any]:
         "tools": dict(snapshot_doc.get("tools") or {}),
         "machine": dict(snapshot_doc.get("machine") or {}),
         "journeys": dict(snapshot_doc.get("journeys") or {}),
+        "p95": dict(snapshot_doc.get("p95") or {}),
+        "rss_mb": dict(snapshot_doc.get("rss_mb") or {}),
         "bytes": dict(snapshot_doc.get("bytes") or {}),
         "family_share_pct": dict(snapshot_doc.get("family_share_pct") or {}),
     }
