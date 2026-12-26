@@ -242,7 +242,7 @@ _ = paid  # unused variable (backend/app/schemas/editions.py:120)
 # why: `migration_head` is a pydantic response field serialised dynamically, not read · vulture
 # why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 migration_head = None
-_ = migration_head  # unused variable (backend/app/schemas/health.py:14)
+_ = migration_head  # why: pydantic response field serialised dynamically, not read · vulture
 
 # why: `needed_mb` is an Admission dataclass field read by tests and the worker log · vulture
 # why: the scan-set has no caller outside it, so this flag is a false positive · vulture
