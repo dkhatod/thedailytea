@@ -18,7 +18,7 @@ export interface EditionSummaryDto {
 	cut_count: number;
 }
 
-/** `GET /v1/profiles/{id}/editions`: newest first, cursor-paginated. */
+/** `GET /v1/papers/{id}/editions`: newest first, cursor-paginated. */
 export interface EditionListDto {
 	items: EditionSummaryDto[];
 	next_cursor: string | null;
@@ -87,7 +87,7 @@ export interface EditionNoteDto {
 /** `GET /v1/editions/{id}`. */
 export interface EditionDetailDto {
 	id: string;
-	profile_id: string;
+	paper_id: string;
 	number: number;
 	composed_at: string;
 	status: string;
@@ -108,8 +108,6 @@ export interface EditionDetailDto {
 	 * absent on an older API: the sheet then counts the rows itself.
 	 */
 	plan_index_rows?: number | null;
-	/** The reader's clearing generations when this detail was read (slice D fence). */
-	read_generation?: number;
 	paper_generation?: number;
 	geometry?: Record<string, unknown> | null;
 	type_spec?: Record<string, unknown> | null;

@@ -1,0 +1,14 @@
+{
+  "schema_version": "15",
+  "labels": {
+    "section.meta_sep": " / ",
+    "section.credit_sep": " / ",
+    "section.tracks": "Tracks",
+    "section.read_minutes": "{n} min read",
+    "section.timeline_row": "{label} / {time}",
+    "section.colophon": "Colophon",
+    "section.colophon.decisions": "{section}: {mode} / {form} / featured {featured} / seed {seed}",
+    "section.colophon.palette": "Palette {source} / {digest} / adjustments {adjustments} / fallback {fallback}",
+    "section.colophon.credits": "Credits: {credits}"
+  }
+}

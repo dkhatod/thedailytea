@@ -84,8 +84,15 @@ no network.
   are both pinned with composite ownership FKs; deleting a source is
   `RESTRICT` while items or links exist, and deleting a paper cascades its
   links and sections.
-- `paper_sections`: per-paper section choices (`room` less/usual/more,
-  `hidden`, `position`) under the same paper lock and composite FK.
+- `paper_sections`: per-paper section choices under the same paper lock and
+  composite FK. Style desks carry `room` less/usual/more, `hidden`, `position` and
+  optional `cloth`; a reader-owned `reader_*` section adds a `name` and a required
+  `parent_section_key` whose row must be stated in the same update. The composite
+  self-FK `(paper_id, parent_section_key) → paper_sections(paper_id, section_key)`
+  uses `ON DELETE SET NULL (parent_section_key) DEFERRABLE INITIALLY DEFERRED`, so
+  deleting a parent detaches the child while `paper_id` and `user_id` survive. Absent
+  followed-topic `topic-*` choices are preserved for a later refollow but
+  `GET /v1/papers/{id}/desks` reports only style desks and genuine `reader_*` sections.
 - `follow_episodes` is dropped (owner decision B1): follow membership is the
   link row, with no write-only history table. No reader ever consumed it.
 
@@ -203,7 +210,7 @@ no network.
   `EditionDetailResponse.local_date`, and paper read shapes carry the schedule
   snapshot `timezone`, observation `as_of` and paper-local `today`
   (`PaperOut`), with `PaperStatusOut.as_of` under the same captured instant.
-  `GET /v1/profiles/{id}/home` returns paper, latest edition, bounded stored-date
+  `GET /v1/papers/{id}/home` returns paper, latest edition, bounded stored-date
   counts and status at one `as_of` (`HomeObservationResponse`). Scheduled and
   catch-up editions use the intended slot's paper-local day; manual editions use
   the paper-local compose day, while `composed_at` and `trigger` stay the real
@@ -235,7 +242,7 @@ no network.
 - `item_reads`: `PK(user_id, edition_id, item_id)` with composite edition/item
   `CASCADE` edges, read/seen/passed/dismissed instants, bounded depth, and
   checks requiring an act and depth only with a read.
-- `read_clearings`: per-reader scope generations (`user`, `paper:<paper_id>`),
+- `read_clearings`: per-reader `paper:<paper_id>` clearing generations,
   bumped in their own transaction; late stale-generation writes are dropped and
   editions are never mutated.
 - `item_highlights`: pinned to an exact version with composite `RESTRICT`;
@@ -263,9 +270,10 @@ no network.
   rows must change a non-NULL pointer to NULL with every other column identical.
 - **Composite SET NULL edges:** `item_versions.source_run_id`,
   `edition_cuts.item_version_id` / `source_id`, `item_highlights.origin_edition_id`,
-  and `qualifications.edition_id` all use column-list `SET NULL (column)` so
-  `user_id` survives. `instance_secrets.updated_by` is the single-column actor
-  exception. Optional composite pointers use `MATCH SIMPLE`.
+  `qualifications.edition_id` and `paper_sections.parent_section_key` all use
+  column-list `SET NULL (column)` so ownership (`user_id` / `paper_id`) survives.
+  `instance_secrets.updated_by` is the single-column actor exception. Optional
+  composite pointers use `MATCH SIMPLE`.
 - **Triggers:** one `set_updated_at()` function drives `users`, `papers`,
   `paper_sections`, `sources`, `source_state`, `connections`, `recipes`,
   `item_highlights`, `notes`, `reader_prefs`, `jobs`, `instance_settings`

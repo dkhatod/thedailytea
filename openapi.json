@@ -1704,104 +1704,6 @@
         }
       }
     },
-    "/v1/sources/tags": {
-      "put": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Put Tags Bulk",
-        "description": "Add or remove one channel across many sources, in one request.\n\nAt 10,000 sources a per-source decision is unusable, so naming a channel\nonce and assigning it in bulk is the scale path. All-or-nothing: one\nsource the user cannot see makes the whole request 404.",
-        "operationId": "put_tags_bulk_v1_sources_tags_put",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssignTagsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssignTagsResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/sources/{source_id}/settings": {
       "get": {
         "tags": [
@@ -2191,14 +2093,14 @@
         }
       }
     },
-    "/v1/profiles": {
+    "/v1/papers": {
       "post": {
         "tags": [
           "sources"
         ],
         "summary": "Post Paper",
         "description": "Create another paper for this reader (slice D3; frontend wiring later).",
-        "operationId": "post_paper_v1_profiles_post",
+        "operationId": "post_paper_v1_papers_post",
         "parameters": [
           {
             "name": "tdt_session",
@@ -2293,7 +2195,7 @@
           "sources"
         ],
         "summary": "List User Papers",
-        "operationId": "list_user_papers_v1_profiles_get",
+        "operationId": "list_user_papers_v1_papers_get",
         "parameters": [
           {
             "name": "tdt_session",
@@ -2322,7 +2224,7 @@
                   "items": {
                     "$ref": "#/components/schemas/PaperOut"
                   },
-                  "title": "Response List User Papers V1 Profiles Get"
+                  "title": "Response List User Papers V1 Papers Get"
                 }
               }
             }
@@ -2378,13 +2280,13 @@
         }
       }
     },
-    "/v1/profiles/default": {
+    "/v1/papers/default": {
       "get": {
         "tags": [
           "sources"
         ],
         "summary": "Get Default Paper",
-        "operationId": "get_default_paper_v1_profiles_default_get",
+        "operationId": "get_default_paper_v1_papers_default_get",
         "parameters": [
           {
             "name": "tdt_session",
@@ -2465,22 +2367,22 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}": {
+    "/v1/papers/{paper_id}": {
       "get": {
         "tags": [
           "sources"
         ],
         "summary": "Get Owned Paper",
-        "operationId": "get_owned_paper_v1_profiles__profile_id__get",
+        "operationId": "get_owned_paper_v1_papers__paper_id__get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -2562,510 +2464,22 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/settings/sources/lookup": {
-      "post": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Lookup Settings Sources",
-        "operationId": "lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post",
-        "parameters": [
-          {
-            "name": "profile_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Profile Id"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettingsLookupIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettingsLookupOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/profiles/{profile_id}/settings/coverage": {
-      "post": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Get Settings Coverage",
-        "operationId": "get_settings_coverage_v1_profiles__profile_id__settings_coverage_post",
-        "parameters": [
-          {
-            "name": "profile_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Profile Id"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftCoverageIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftCoverageOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/profiles/{profile_id}/settings/sources": {
-      "get": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Get Settings Sources",
-        "operationId": "get_settings_sources_v1_profiles__profile_id__settings_sources_get",
-        "parameters": [
-          {
-            "name": "profile_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Profile Id"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 100,
-              "default": "",
-              "title": "Q"
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 2048
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 25,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettingsSourcePage"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/profiles/{profile_id}/settings/tags": {
-      "get": {
-        "tags": [
-          "sources"
-        ],
-        "summary": "Get Settings Tags",
-        "operationId": "get_settings_tags_v1_profiles__profile_id__settings_tags_get",
-        "parameters": [
-          {
-            "name": "profile_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Profile Id"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 100,
-              "default": "",
-              "title": "Q"
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 2048
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 25,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettingsTagPage"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/profiles/{profile_id}/sources": {
+    "/v1/papers/{paper_id}/sources": {
       "get": {
         "tags": [
           "sources"
         ],
         "summary": "Get Paper Sources",
-        "operationId": "get_paper_sources_v1_profiles__profile_id__sources_get",
+        "operationId": "get_paper_sources_v1_papers__paper_id__sources_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -3095,7 +2509,7 @@
                   "items": {
                     "$ref": "#/components/schemas/SourceOut"
                   },
-                  "title": "Response Get Paper Sources V1 Profiles  Profile Id  Sources Get"
+                  "title": "Response Get Paper Sources V1 Papers  Paper Id  Sources Get"
                 }
               }
             }
@@ -3151,23 +2565,23 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/library/sources": {
+    "/v1/papers/{paper_id}/library/sources": {
       "get": {
         "tags": [
           "paper settings"
         ],
         "summary": "Get Library Sources",
         "description": "One keyset page of this paper's Library, with counts for the scope.\n\nThe page is sorted on `lower(name), id`, so the cursor is the lowercased\nname of the last row. `all_sources` reaches the whole account; the link\nfields still describe this paper.",
-        "operationId": "get_library_sources_v1_profiles__profile_id__library_sources_get",
+        "operationId": "get_library_sources_v1_papers__paper_id__library_sources_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -3391,23 +2805,23 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/sources/{source_id}": {
+    "/v1/papers/{paper_id}/sources/{source_id}": {
       "put": {
         "tags": [
           "paper settings"
         ],
         "summary": "Put Paper Source",
         "description": "Change one source on one paper. A key left out keeps its stored value.\n\nOnly the keys the reader sent reach the service, so `None` clears a field\nwhile an omission does not. The service rejects an unknown treatment; the\npaper and source are scoped by the caller's user id.",
-        "operationId": "put_paper_source_v1_profiles__profile_id__sources__source_id__put",
+        "operationId": "put_paper_source_v1_papers__paper_id__sources__source_id__put",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -3514,16 +2928,16 @@
         ],
         "summary": "Delete Paper Source",
         "description": "Remove this paper's link. The account keeps the source.",
-        "operationId": "delete_paper_source_v1_profiles__profile_id__sources__source_id__delete",
+        "operationId": "delete_paper_source_v1_papers__paper_id__sources__source_id__delete",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -3608,23 +3022,23 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/memory": {
+    "/v1/papers/{paper_id}/memory": {
       "get": {
         "tags": [
           "paper settings"
         ],
         "summary": "Get Paper Memory",
         "description": "This paper's recent editions and this reader's opens, never another paper's.",
-        "operationId": "get_paper_memory_v1_profiles__profile_id__memory_get",
+        "operationId": "get_paper_memory_v1_papers__paper_id__memory_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -3711,16 +3125,16 @@
         ],
         "summary": "Forget Paper What I Opened",
         "description": "Forget this reader's opens in this paper; printed editions are untouched.",
-        "operationId": "forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete",
+        "operationId": "forget_paper_what_i_opened_v1_papers__paper_id__memory_delete",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -4457,147 +3871,12 @@
         }
       }
     },
-    "/v1/items/{item_id}/picture": {
-      "get": {
-        "tags": [
-          "editions",
-          "pictures"
-        ],
-        "summary": "Get Picture",
-        "description": "One picture at one width, or 404 with no detail about why.\n\nAny width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px\nwants the largest width the paper draws, not a 422.",
-        "operationId": "get_picture_v1_items__item_id__picture_get",
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Item Id"
-            }
-          },
-          {
-            "name": "url",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 2048,
-              "title": "Url"
-            }
-          },
-          {
-            "name": "width",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 20000,
-              "minimum": 1,
-              "default": 960,
-              "title": "Width"
-            }
-          },
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "If-None-Match"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/items/{item_id}/cutout": {
       "get": {
         "tags": [
           "editions",
-          "pictures"
+          "pictures",
+          "cutouts"
         ],
         "summary": "Get Cutout",
         "description": "One picture's matte plate, or 404 with no detail about why (ADR-0125).\n\nThe plan states the plate as `/cutouts/<digest>.webp`; the bytes are served only when the\ncaller owns the item, the plate's sidecar recomputes to that digest, and the sidecar names a\nsource that is exactly one of this item's stored pictures. GET never runs inference.",
@@ -4701,23 +3980,193 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/editions/by-number/{number}": {
+    "/v1/items/{item_id}/picture": {
+      "get": {
+        "tags": [
+          "editions",
+          "pictures"
+        ],
+        "summary": "Get Picture",
+        "description": "One picture at one width, or 404 with no detail about why.\n\nAny width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px\nwants the largest width the paper draws, not a 422.",
+        "operationId": "get_picture_v1_items__item_id__picture_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "title": "Url"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20000,
+              "minimum": 1,
+              "default": 960,
+              "title": "Width"
+            }
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transform"
+            }
+          },
+          {
+            "name": "artifact",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Artifact"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/papers/{paper_id}/editions/by-number/{number}": {
       "get": {
         "tags": [
           "editions",
           "editions"
         ],
         "summary": "Get Edition By Number",
-        "operationId": "get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get",
+        "operationId": "get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -5588,7 +5037,7 @@
             }
           },
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "query",
             "required": false,
             "schema": {
@@ -5601,7 +5050,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -5904,22 +5353,22 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/editions": {
+    "/v1/papers/{paper_id}/editions": {
       "post": {
         "tags": [
           "editions"
         ],
         "summary": "Post Editions",
-        "operationId": "post_editions_v1_profiles__profile_id__editions_post",
+        "operationId": "post_editions_v1_papers__paper_id__editions_post",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -6003,16 +5452,16 @@
           "editions"
         ],
         "summary": "List Editions",
-        "operationId": "list_editions_v1_profiles__profile_id__editions_get",
+        "operationId": "list_editions_v1_papers__paper_id__editions_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -6122,23 +5571,23 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/editions/preview": {
+    "/v1/papers/{paper_id}/editions/preview": {
       "post": {
         "tags": [
           "editions"
         ],
         "summary": "Post Edition Preview",
         "description": "Draw the paper the next edition would print, and write nothing.\n\nPreview is curated-only: `services.curated_preview.preview` runs the same\nengine a compose does and returns the plan it decided. A draft `layout` is\nrefused with `preview_layout_unsupported` (422) and is never composed; a\n`sketch` request is refused as an unknown mode (`invalid_preview_mode`).\n\n`mode` chooses the question: `today` (default) shows what the next edition\nprints; `fullest` shows one desk when it is full, with that desk's window\nand seen set off and every cap kept. Both answer with `fill`, so a short\ndesk can say *why* it is short instead of looking broken (TASK-DK0123).",
-        "operationId": "post_edition_preview_v1_profiles__profile_id__editions_preview_post",
+        "operationId": "post_edition_preview_v1_papers__paper_id__editions_preview_post",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -6510,7 +5959,7 @@
           "onboarding"
         ],
         "summary": "Get Onboarding Paper",
-        "description": "The paper setup works on, with the starter sources already followed.\n\nIdempotent: the first call creates it, later calls return the same paper\nand never re-add a source the user removed. It builds no edition; that is\n`POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)",
+        "description": "The paper setup works on, with the starter sources already followed.\n\nIdempotent: the first call creates it, later calls return the same paper\nand never re-add a source the user removed. It builds no edition; that is\n`POST /v1/onboarding`. (A GET that writes, like `GET /v1/papers/default`.)",
         "operationId": "get_onboarding_paper_v1_onboarding_paper_get",
         "parameters": [
           {
@@ -10168,103 +9617,22 @@
         }
       }
     },
-    "/v1/reads": {
-      "delete": {
-        "tags": [
-          "reads"
-        ],
-        "summary": "Forget What I Opened",
-        "description": "Clear what the reader opened, how far they read and their passes. Dismissals survive.",
-        "operationId": "forget_what_i_opened_v1_reads_delete",
-        "parameters": [
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unexpected error",
-            "headers": {
-              "Cache-Control": {
-                "description": "Errors are private and must not be cached",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-ID": {
-                "description": "Request correlation id equal to the Problem request_id",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/profiles/{profile_id}/schedule": {
+    "/v1/papers/{paper_id}/schedule": {
       "get": {
         "tags": [
           "papers"
         ],
         "summary": "Get Paper Schedule",
-        "operationId": "get_paper_schedule_v1_profiles__profile_id__schedule_get",
+        "operationId": "get_paper_schedule_v1_papers__paper_id__schedule_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -10350,16 +9718,16 @@
           "papers"
         ],
         "summary": "Put Paper Schedule",
-        "operationId": "put_paper_schedule_v1_profiles__profile_id__schedule_put",
+        "operationId": "put_paper_schedule_v1_papers__paper_id__schedule_put",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -10451,22 +9819,22 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/status": {
+    "/v1/papers/{paper_id}/status": {
       "get": {
         "tags": [
           "papers"
         ],
         "summary": "Get Paper Status Route",
-        "operationId": "get_paper_status_route_v1_profiles__profile_id__status_get",
+        "operationId": "get_paper_status_route_v1_papers__paper_id__status_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -10548,22 +9916,22 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/home": {
+    "/v1/papers/{paper_id}/home": {
       "get": {
         "tags": [
           "papers"
         ],
         "summary": "Get Home",
-        "operationId": "get_home_v1_profiles__profile_id__home_get",
+        "operationId": "get_home_v1_papers__paper_id__home_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -10645,22 +10013,22 @@
         }
       }
     },
-    "/v1/profiles/{profile_id}/desks": {
+    "/v1/papers/{paper_id}/desks": {
       "get": {
         "tags": [
           "papers"
         ],
         "summary": "Get Paper Desks",
-        "operationId": "get_paper_desks_v1_profiles__profile_id__desks_get",
+        "operationId": "get_paper_desks_v1_papers__paper_id__desks_get",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -10746,16 +10114,16 @@
           "papers"
         ],
         "summary": "Put Paper Desks",
-        "operationId": "put_paper_desks_v1_profiles__profile_id__desks_put",
+        "operationId": "put_paper_desks_v1_papers__paper_id__desks_put",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Profile Id"
+              "title": "Paper Id"
             }
           },
           {
@@ -10973,7 +10341,7 @@
             "minLength": 1,
             "title": "Url"
           },
-          "profile_id": {
+          "paper_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -10983,7 +10351,7 @@
                 "type": "null"
               }
             ],
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "verify": {
             "type": "boolean",
@@ -11026,7 +10394,7 @@
             "type": "object",
             "title": "Config"
           },
-          "profile_id": {
+          "paper_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -11036,7 +10404,7 @@
                 "type": "null"
               }
             ],
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "alias": {
             "anyOf": [
@@ -11095,7 +10463,7 @@
             "format": "uuid",
             "title": "Recipe Id"
           },
-          "profile_id": {
+          "paper_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -11105,7 +10473,7 @@
                 "type": "null"
               }
             ],
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "name": {
             "anyOf": [
@@ -11156,10 +10524,10 @@
             "format": "uuid",
             "title": "Source Id"
           },
-          "profile_id": {
+          "paper_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "alias": {
             "type": "string",
@@ -11197,7 +10565,7 @@
         "type": "object",
         "required": [
           "source_id",
-          "profile_id",
+          "paper_id",
           "alias",
           "name",
           "feed_url",
@@ -11215,7 +10583,7 @@
             "minLength": 1,
             "title": "Handle Or Url"
           },
-          "profile_id": {
+          "paper_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -11225,7 +10593,7 @@
                 "type": "null"
               }
             ],
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "name": {
             "anyOf": [
@@ -11314,56 +10682,6 @@
           "preferences"
         ],
         "title": "AppearancePrefsResponse"
-      },
-      "AssignTagsRequest": {
-        "properties": {
-          "source_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Source Ids"
-          },
-          "add": {
-            "items": {
-              "type": "string",
-              "maxLength": 200
-            },
-            "type": "array",
-            "title": "Add"
-          },
-          "remove": {
-            "items": {
-              "type": "string",
-              "maxLength": 200
-            },
-            "type": "array",
-            "title": "Remove"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "source_ids"
-        ],
-        "title": "AssignTagsRequest",
-        "description": "One channel added and/or removed across many sources, in one request."
-      },
-      "AssignTagsResponse": {
-        "properties": {
-          "updated": {
-            "type": "integer",
-            "title": "Updated"
-          }
-        },
-        "type": "object",
-        "required": [
-          "updated"
-        ],
-        "title": "AssignTagsResponse"
       },
       "BlockRef": {
         "properties": {
@@ -11559,6 +10877,42 @@
               }
             ],
             "title": "Position"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "parent_desk_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Desk Id"
+          },
+          "cloth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloth"
           }
         },
         "additionalProperties": false,
@@ -11622,6 +10976,17 @@
             },
             "type": "array",
             "title": "Recent Sources"
+          },
+          "cloth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloth"
           }
         },
         "type": "object",
@@ -11679,97 +11044,15 @@
         ],
         "title": "DesksOut"
       },
-      "DraftCoverageIn": {
-        "properties": {
-          "sections": {
-            "items": {
-              "$ref": "#/components/schemas/DraftSectionIn"
-            },
-            "type": "array",
-            "maxItems": 24,
-            "title": "Sections"
-          }
-        },
-        "type": "object",
-        "required": [
-          "sections"
-        ],
-        "title": "DraftCoverageIn"
-      },
-      "DraftCoverageOut": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "routed": {
-            "type": "integer",
-            "title": "Routed"
-          },
-          "silent": {
-            "type": "integer",
-            "title": "Silent"
-          },
-          "sections": {
-            "items": {
-              "$ref": "#/components/schemas/SectionCoverageOut"
-            },
-            "type": "array",
-            "title": "Sections"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "routed",
-          "silent",
-          "sections"
-        ],
-        "title": "DraftCoverageOut"
-      },
-      "DraftSectionIn": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "maxLength": 128,
-            "title": "Key"
-          },
-          "aliases": {
-            "items": {
-              "type": "string",
-              "maxLength": 256
-            },
-            "type": "array",
-            "maxItems": 1000,
-            "title": "Aliases"
-          },
-          "tags": {
-            "items": {
-              "type": "string",
-              "maxLength": 256
-            },
-            "type": "array",
-            "maxItems": 1000,
-            "title": "Tags"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "aliases",
-          "tags"
-        ],
-        "title": "DraftSectionIn"
-      },
       "EditionDetailResponse": {
         "properties": {
           "id": {
             "type": "string",
             "title": "Id"
           },
-          "profile_id": {
+          "paper_id": {
             "type": "string",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "number": {
             "type": "integer",
@@ -11890,11 +11173,6 @@
             ],
             "title": "Plan Index Rows"
           },
-          "read_generation": {
-            "type": "integer",
-            "title": "Read Generation",
-            "default": 0
-          },
           "paper_generation": {
             "type": "integer",
             "title": "Paper Generation",
@@ -11904,7 +11182,7 @@
         "type": "object",
         "required": [
           "id",
-          "profile_id",
+          "paper_id",
           "number",
           "local_date",
           "composed_at",
@@ -12206,9 +11484,9 @@
             "type": "string",
             "title": "Id"
           },
-          "profile_id": {
+          "paper_id": {
             "type": "string",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "number": {
             "type": "integer",
@@ -12329,11 +11607,6 @@
             ],
             "title": "Plan Index Rows"
           },
-          "read_generation": {
-            "type": "integer",
-            "title": "Read Generation",
-            "default": 0
-          },
           "paper_generation": {
             "type": "integer",
             "title": "Paper Generation",
@@ -12383,7 +11656,7 @@
         "type": "object",
         "required": [
           "id",
-          "profile_id",
+          "paper_id",
           "number",
           "local_date",
           "composed_at",
@@ -12581,9 +11854,9 @@
             "type": "string",
             "title": "Edition Id"
           },
-          "profile_id": {
+          "paper_id": {
             "type": "string",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "number": {
             "type": "integer",
@@ -12609,7 +11882,7 @@
           "style",
           "rules",
           "edition_id",
-          "profile_id",
+          "paper_id",
           "number",
           "local_date",
           "composed_at",
@@ -12780,10 +12053,10 @@
             "type": "integer",
             "title": "Id"
           },
-          "profile_id": {
+          "paper_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "status": {
             "type": "string",
@@ -12808,7 +12081,7 @@
         "type": "object",
         "required": [
           "id",
-          "profile_id",
+          "paper_id",
           "status",
           "error",
           "updated_at"
@@ -14217,10 +13490,10 @@
       },
       "OnboardingPaperResponse": {
         "properties": {
-          "profile_id": {
+          "paper_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "name": {
             "type": "string",
@@ -14229,7 +13502,7 @@
         },
         "type": "object",
         "required": [
-          "profile_id",
+          "paper_id",
           "name"
         ],
         "title": "OnboardingPaperResponse"
@@ -14261,10 +13534,10 @@
       },
       "OnboardingResponse": {
         "properties": {
-          "profile_id": {
+          "paper_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "job_id": {
             "type": "integer",
@@ -14273,7 +13546,7 @@
         },
         "type": "object",
         "required": [
-          "profile_id",
+          "paper_id",
           "job_id"
         ],
         "title": "OnboardingResponse"
@@ -14575,10 +13848,10 @@
             "format": "uuid",
             "title": "Source Id"
           },
-          "profile_id": {
+          "paper_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Profile Id"
+            "title": "Paper Id"
           },
           "alias": {
             "type": "string",
@@ -14614,7 +13887,7 @@
         "type": "object",
         "required": [
           "source_id",
-          "profile_id",
+          "paper_id",
           "alias",
           "desk",
           "treatment",
@@ -14966,18 +14239,6 @@
             "title": "Dismissed",
             "default": false
           },
-          "generation": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Generation"
-          },
           "paper_generation": {
             "anyOf": [
               {
@@ -15001,18 +14262,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Item Id"
-          },
-          "generation": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Generation"
           },
           "paper_generation": {
             "anyOf": [
@@ -15822,24 +15071,6 @@
         ],
         "title": "SecretStatus"
       },
-      "SectionCoverageOut": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "sources": {
-            "type": "integer",
-            "title": "Sources"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "sources"
-        ],
-        "title": "SectionCoverageOut"
-      },
       "SectionFill": {
         "properties": {
           "section_key": {
@@ -15954,136 +15185,6 @@
         "type": "object",
         "title": "SetTagsRequest",
         "description": "A source's channels, as the reader names them. Replaces the whole list."
-      },
-      "SettingsLookupIn": {
-        "properties": {
-          "aliases": {
-            "items": {
-              "type": "string",
-              "maxLength": 256
-            },
-            "type": "array",
-            "maxItems": 100,
-            "title": "Aliases"
-          }
-        },
-        "type": "object",
-        "required": [
-          "aliases"
-        ],
-        "title": "SettingsLookupIn"
-      },
-      "SettingsLookupOut": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SettingsSourceChoice"
-            },
-            "type": "array",
-            "title": "Items"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "title": "SettingsLookupOut"
-      },
-      "SettingsSourceChoice": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "alias": {
-            "type": "string",
-            "title": "Alias"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
-          "channels": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Channels"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "alias",
-          "name",
-          "tags",
-          "channels"
-        ],
-        "title": "SettingsSourceChoice"
-      },
-      "SettingsSourcePage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SettingsSourceChoice"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "SettingsSourcePage"
-      },
-      "SettingsTagPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "SettingsTagPage"
       },
       "SignupRequest": {
         "properties": {

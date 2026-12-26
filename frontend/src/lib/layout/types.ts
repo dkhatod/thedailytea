@@ -450,7 +450,7 @@ export interface Edition {
    * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
    */
   planIndexRows?: number;
-  /** `profiles.name`, e.g. "My paper". */
+  /** `papers.name`, e.g. "My paper". */
   paperName: string;
   number: number;
   /** `YYYY-MM-DD` in the owner's timezone. */
@@ -469,8 +469,6 @@ export interface Edition {
   notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
-  /** Clearing generations this detail was read under; act writes present them back. */
-  readGeneration?: number;
   paperGeneration?: number;
   geometry?: PageGeometry;
   typeSpec?: TypeSpec;

@@ -6,7 +6,7 @@ A data-first desk pack generated from `scripts/compose_ext_recipe/desk`.
 - version: 0.1.0
 - kind: desk
 - owner: Edition/Compiler
-- base style: magazine (schema 14)
+- base style: magazine (schema 15)
 - rows: desks.json, words.json
 - provides: desk:recipe_desk
 - ids: the pack and desk ids must not appear in the base style vocabulary; check refuses a colliding id (id_house_vocabulary)

@@ -11,6 +11,8 @@ export interface PrintedLineRange {
 	lineIndex: number;
 	start: number;
 	end: number;
+	// why: a drop cap's carved initial letter is not one of the primitive's lines · docs/reader.md
+	initial?: boolean;
 }
 
 export interface PrintedPassage {
@@ -44,6 +46,7 @@ interface PlanPrimitive {
 	type?: string;
 	item_id?: string | null;
 	group_id?: string | null;
+	initial_text?: string | null;
 	lines?: Array<{ text?: string }>;
 }
 
@@ -136,18 +139,43 @@ export function resolvePrintedPassage(
 	if (candidates.length === 0) return unavailable('not-in-frame');
 
 	let reconstructed = '';
-	const lineStarts: Array<{ pageN: number; primitiveIndex: number; lineIndex: number; start: number; end: number }> = [];
+	const lineStarts: Array<{
+		pageN: number;
+		primitiveIndex: number;
+		lineIndex: number;
+		start: number;
+		end: number;
+		initial?: boolean;
+	}> = [];
 	for (const candidate of candidates) {
 		const lines = Array.isArray(candidate.primitive.lines) ? candidate.primitive.lines : [];
+		let tight = false;
+		const initial =
+			typeof candidate.primitive.initial_text === 'string' ? candidate.primitive.initial_text : '';
+		if (initial.length > 0) {
+			const start = reconstructed.length;
+			reconstructed += initial;
+			lineStarts.push({
+				pageN: candidate.pageN,
+				primitiveIndex: candidate.primitiveIndex,
+				lineIndex: -1,
+				start,
+				end: reconstructed.length,
+				initial: true
+			});
+			tight = true;
+		}
 		lines.forEach((line, lineIndex) => {
 			const text = typeof line?.text === 'string' ? line.text : '';
-			if (candidate.primitive.type === 'rows') {
-				if (reconstructed.length > 0 && !reconstructed.endsWith('-')) {
-					reconstructed += '';
-				}
-			} else if (reconstructed.length > 0 && !reconstructed.endsWith('-')) {
+			if (
+				!tight &&
+				candidate.primitive.type !== 'rows' &&
+				reconstructed.length > 0 &&
+				!reconstructed.endsWith('-')
+			) {
 				reconstructed += ' ';
 			}
+			tight = false;
 			const start = reconstructed.length;
 			reconstructed += text;
 			lineStarts.push({
@@ -170,7 +198,8 @@ export function resolvePrintedPassage(
 				primitiveIndex: line.primitiveIndex,
 				lineIndex: line.lineIndex,
 				start,
-				end
+				end,
+				...(line.initial ? { initial: true } : {})
 			});
 		}
 	}

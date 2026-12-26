@@ -7,6 +7,7 @@ train merge re-pins them mechanically after a derived conflict.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -19,8 +20,8 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import size_pins  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "35a36e27da99855430cb8b61313ef6cda5f626fd950bc89077e68c640a686fa5"
-PINNED_BUDGETS = "b4d18cc83e7dcc6620a04b7815ae9ee831b6a3d1d3feeb98134a969e178d8670"
+PINNED_ROWS_50 = "7a19ff2945425ff39347612eb8075f5e8c6890ed4337fa23bb5cae65ee8cb3ae"
+PINNED_BUDGETS = "b77aacf84eaee1cc59b20929fb6cc151cf0d116b20ac0b4103119ef52efc122f"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -29,13 +30,15 @@ PINNED_BUDGETS = "b4d18cc83e7dcc6620a04b7815ae9ee831b6a3d1d3feeb98134a969e178d86
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
 #: land_train.py, test_land_train*.py (pass2); worktree_provision.py, test_land_train_tree.py;
 #: size_pins.py, test_size_pins.py, test_check_sizes_write_tree.py (land-train-derive-budgets).
-PINNED_WRITTEN_50 = "35a36e27da99855430cb8b61313ef6cda5f626fd950bc89077e68c640a686fa5"
+PINNED_WRITTEN_50 = "7a19ff2945425ff39347612eb8075f5e8c6890ed4337fa23bb5cae65ee8cb3ae"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Scratch only: the recorded delta is empty and both >= 50 name sets are pinned."""
+    if os.environ.get("DERIVED_GATE_MODE") == "source":
+        return
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"

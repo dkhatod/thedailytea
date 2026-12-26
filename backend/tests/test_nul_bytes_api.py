@@ -128,7 +128,7 @@ async def test_a_feed_url_with_a_nul_in_its_path_or_query_is_refused_and_not_sto
         json={"url": "https://example.com/feed.atom?q=a\x00b", "verify": False},
     )
     assert refused.status_code == 422, refused.text
-    rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
+    rows = (await client.get(f"/v1/papers/{paper}/sources")).json()
     assert [row["alias"] for row in rows] == ["alpha"]
 
     created = await client.post(
@@ -160,7 +160,7 @@ async def test_a_source_name_with_a_nul_is_refused_on_every_follow_path(
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
-    names = [row["name"] for row in (await client.get(f"/v1/profiles/{paper}/sources")).json()]
+    names = [row["name"] for row in (await client.get(f"/v1/papers/{paper}/sources")).json()]
     assert names == ["alpha"]
     assert user is not None
 
@@ -182,23 +182,18 @@ async def test_a_plugin_alias_with_a_nul_is_refused_and_not_stored(
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
-    rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
+    rows = (await client.get(f"/v1/papers/{paper}/sources")).json()
     assert [row["alias"] for row in rows] == ["alpha"]
 
 
 async def test_a_channel_with_a_nul_is_refused_at_every_door_and_changes_nothing(
     client: httpx.AsyncClient, session: AsyncSession, catalog: None
 ) -> None:
-    """One guard in `normalize_channels` covers adding, setting and bulk
+    """One guard in `normalize_channels` covers adding and setting
     channels — the whitespace squeeze alone lets a NUL through."""
     _user, paper, source = await _paper_and_source(client, session)
     for tag in _at_edges("{}tech"):
         refused = await client.put(f"/v1/sources/{source}/tags", json={"tags": [tag]})
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_channel"
-        refused = await client.put(
-            "/v1/sources/tags", json={"source_ids": [str(source)], "add": [tag]}
-        )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
         refused = await client.post(
@@ -207,7 +202,7 @@ async def test_a_channel_with_a_nul_is_refused_at_every_door_and_changes_nothing
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
-    rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
+    rows = (await client.get(f"/v1/papers/{paper}/sources")).json()
     assert rows[0]["channels"] == []
 
     assert (
@@ -297,9 +292,9 @@ async def test_a_paper_source_desk_with_a_nul_is_refused_like_a_blank_one(
     unknown treatment already answer so); a NUL joins the same refusal."""
     _user, paper, source = await _paper_and_source(client, session)
     for desk in _at_edges("{}News"):
-        refused = await client.put(f"/v1/profiles/{paper}/sources/{source}", json={"desk": desk})
+        refused = await client.put(f"/v1/papers/{paper}/sources/{source}", json={"desk": desk})
         assert refused.status_code == 400, refused.text
-    page = (await client.get(f"/v1/profiles/{paper}/library/sources")).json()
+    page = (await client.get(f"/v1/papers/{paper}/library/sources")).json()
     assert page["items"][0]["desk"] is None
 
 

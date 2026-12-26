@@ -107,7 +107,7 @@ class EditionWhyResponse(WhyLedger):
     """One frozen edition's read-only decision ledger."""
 
     edition_id: str
-    profile_id: str
+    paper_id: str
     number: int
     local_date: date
     composed_at: datetime

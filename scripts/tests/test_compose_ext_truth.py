@@ -19,6 +19,7 @@ for _path in (str(SCRIPTS), str(REPO), str(REPO / "backend")):
 
 import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_ext_preview  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
@@ -26,6 +27,7 @@ from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
 
 ESSAYS = PACKS / "essays"
+INDEX_PACK = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "index_desk"
 
 
 def _rewrite(path: Path, mutate) -> None:
@@ -154,7 +156,7 @@ def test_unknown_type_role_in_block_is_refused_at_check_and_preview(tmp_path: Pa
         encoding="utf-8",
     )
     findings, style = compose_ext_core.check_pack(pack, root=REPO)
-    assert style is not None
+    assert style is None
     assert findings and all(one.fix for one in findings)
     rendered = " ".join(one.render() for one in findings)
     assert "witness-row" in rendered and "no-such-role" in rendered
@@ -353,7 +355,7 @@ def test_prints_all_listing_desk_non_kind_claim_matching_upcoming_stays_clean(
     assert style is not None
     result = compose_ext.preview(pack)
     assert result["frames"]["a4"]["desks"].get("witness_wire_title")
-    _manifest, loaded, fixture = compose_ext._read_validated(pack)
+    _manifest, loaded, fixture = compose_ext_preview._read_validated(pack)
     facts = fixture_facts()
     edition = Edition(
         edition_id="truth-wire",
@@ -373,11 +375,11 @@ def test_prints_all_listing_desk_non_kind_claim_matching_upcoming_stays_clean(
 
 
 def test_preview_refused_carries_a_fix_for_editor_and_composer_refusals() -> None:
-    editor = compose_ext._preview_refused("editor", ValueError("desk rows disagree"))
+    editor = compose_ext_preview._preview_refused("editor", ValueError("desk rows disagree"))
     assert editor.code == "preview_refused"
     assert "desk rows disagree" in editor.message
     assert "Fix:" in editor.message and editor.message.count("Fix:") == 1
-    composer = compose_ext._preview_refused("composer", ValueError("no opener row matches"))
+    composer = compose_ext_preview._preview_refused("composer", ValueError("no opener row matches"))
     assert composer.code == "preview_refused"
     assert "no opener row matches" in composer.message
     assert "Fix:" in composer.message and composer.message.count("Fix:") == 1
@@ -386,23 +388,24 @@ def test_preview_refused_carries_a_fix_for_editor_and_composer_refusals() -> Non
 def test_preview_refused_composer_cli_reports_code_and_fix_without_traceback(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    pack = _scaffold(tmp_path, "witness_composer")
+    pack = tmp_path / "index_desk"
+    shutil.copytree(INDEX_PACK, pack)
     _rewrite(
-        pack / "desks.json",
-        lambda document: document.update(
-            formats={"witness_missing": {**_base_format("briefing"), "row_block": "no-such-block"}},
+        pack / "blocks.json",
+        lambda document: document["blocks"]["index-row"]["primitives"][0]["children"].append(
+            {
+                "type": "rule",
+                "glue": {"min_px": 5000, "ideal_px": 5000, "max_px": 5000},
+                "tone": "hair",
+            }
         ),
-    )
-    _rewrite(
-        pack / "desks.json",
-        lambda document: document["desks"][0].update(format="witness_missing"),
     )
     findings, style = compose_ext_core.check_pack(pack, root=REPO)
     assert findings == [] and style is not None
     with pytest.raises(compose_ext_core.ExtError) as raised:
         compose_ext.preview(pack)
     assert raised.value.code == "preview_refused"
-    assert "no-such-block" in raised.value.message
+    assert "index-row" in raised.value.message
     assert raised.value.message.count("Fix:") == 1
     assert compose_ext.main(["preview", str(pack)]) == 1
     captured = capsys.readouterr()

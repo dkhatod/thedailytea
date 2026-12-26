@@ -4,7 +4,7 @@ import { apiFetch, messageFor } from '../../../../../lib/server/api';
 import type { RequestHandler } from './$types';
 
 export const DELETE: RequestHandler = async (event) => {
-	const result = await apiFetch(event, `/v1/profiles/${encodeURIComponent(event.params.slug)}/memory`, {
+	const result = await apiFetch(event, `/v1/papers/${encodeURIComponent(event.params.slug)}/memory`, {
 		method: 'DELETE'
 	});
 	if (!result.ok) {
