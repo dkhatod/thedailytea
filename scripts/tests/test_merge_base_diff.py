@@ -15,6 +15,7 @@ for _path in (str(SCRIPTS), str(REPO)):
         sys.path.insert(0, _path)
 
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
+import check_comments  # noqa: E402  # pyrefly: ignore[missing-import]
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import impact  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -223,6 +224,30 @@ def test_push_ancestor_base_semantics_unchanged(tmp_path: Path) -> None:
     assert base_refusal.diff_ref(root, base) == base
     assert derive_gate._changed_paths(root, base) == {"scripts/mod.py"}
     assert verify_tally.changed_paths(base, root=root) == ["scripts/mod.py"]
+
+
+def test_changed_comment_gate_ignores_base_only_comment_files_behind_base(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _write(root, "backend/app/legacy.py", "# a fork-only comment\nVALUE = 1\n")
+    _write(root, "backend/app/mod.py", "VALUE = 1\n")
+    fork = _commit(root, "fork")
+    _git(root, "checkout", "-qb", "lane")
+    _write(root, "backend/app/mod.py", "VALUE = 2\n")
+    _commit(root, "lane change")
+    _git(root, "checkout", "-qb", "base", fork)
+    _write(root, "backend/app/legacy.py", None)
+    base = _commit(root, "base removed the old file")
+    _git(root, "checkout", "-q", "lane")
+    assert base_refusal.diff_ref(root, base) == fork
+    assert check_comments.main(["--changed", base], root=root) == 0
+    assert "backend/app/legacy.py" not in capsys.readouterr().out
+    _write(root, "backend/app/mod.py", "VALUE = 2\n# new branch prose\n")
+    assert check_comments.main(["--changed", base], root=root) == 1
+    assert "backend/app/mod.py:2: unmarked comment added" in capsys.readouterr().out
 
 
 def test_floor_size_stage_keeps_exact_base_argument() -> None:
