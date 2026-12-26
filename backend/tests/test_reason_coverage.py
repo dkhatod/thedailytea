@@ -74,6 +74,8 @@ NOT_REASON_VOCABULARIES: dict[str, str] = {
     "ObligationCode": (
         "a section relationship obligation code (lay constraints), not a stated refusal"
     ),
+    "RelationCode": "how a routing graph relates two offers, not a stated refusal",
+    "ChangeCode": "what a section save changed on its receipt, not a stated refusal",
 }
 
 #: The aliases the vocabulary scan looks for, by suffix. A `Literal` whose name ends in one of

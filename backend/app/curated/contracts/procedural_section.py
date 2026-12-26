@@ -11,9 +11,10 @@ frames, and emits a standard `PagePlan`.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal, cast
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from .blocks import Picture
 from .common import SCHEMA_VERSION, CuratedModel, Reason
@@ -78,6 +79,27 @@ class SectionOffer(CuratedModel):
     facts: SectionFacts
     picture: Picture | None = None
     credit: str | None = None
+    published_at: str | None = None
+    source_key: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    item_id: str | None = None
+
+    @property
+    def source(self) -> str:
+        """The stable source key this material came from, else the offer id."""
+        return self.source_key or self.id
+
+    @field_validator("published_at")
+    @classmethod
+    def _published_is_aware(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValueError("published_at is not an ISO-8601 instant") from error
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("published_at states an aware instant")
+        return value
 
 
 class SectionIntent(CuratedModel):
@@ -206,7 +228,69 @@ class SectionInput(CuratedModel):
     constraints: SectionConstraints = Field(default_factory=SectionConstraints)
     reading_order: tuple[str, ...] = ()
     form_preference: tuple[FormName, ...] | None = None
+    graph: SectionGraph | None = None
     sources: tuple[SectionOffer, ...] = Field(min_length=1)
+
+
+RelationCode = Literal[
+    "atomic",
+    "before",
+    "together",
+    "subordinate",
+    "protected",
+    "cohesive_group",
+    "same_capability",
+]
+
+
+class SectionGroup(CuratedModel):
+    """One named set of material offers the graph keeps together."""
+
+    id: str = Field(min_length=1, pattern=r"^[a-z][a-z0-9_-]*$")
+    kind: str = Field(min_length=1, pattern=r"^[a-z][a-z0-9_.-]*$")
+    members: tuple[str, ...] = Field(min_length=1)
+    atomic: bool = True
+
+    @model_validator(mode="after")
+    def _members_are_distinct(self) -> SectionGroup:
+        if len(set(self.members)) != len(self.members):
+            raise ValueError("a group names each member once")
+        return self
+
+
+class SectionRelation(CuratedModel):
+    """One typed relationship between offers, groups or block parts."""
+
+    code: RelationCode
+    a: str = ""
+    b: str = ""
+    min_gap_px: int = Field(default=0, ge=0)
+    max_gap_px: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _refs_match_code(self) -> SectionRelation:
+        if self.code == "cohesive_group":
+            if not self.a or self.b:
+                raise ValueError("a cohesive_group relation names one group in a")
+        elif not self.a or not self.b:
+            raise ValueError(f"a {self.code} relation names two refs in a and b")
+        if self.code in ("together", "subordinate") and self.max_gap_px is None:
+            raise ValueError(f"a {self.code} relation states max_gap_px")
+        return self
+
+
+class SectionGraph(CuratedModel):
+    """Optional groups and relations a request carries; empty preserves behavior."""
+
+    groups: tuple[SectionGroup, ...] = ()
+    relations: tuple[SectionRelation, ...] = ()
+
+    @model_validator(mode="after")
+    def _group_ids_are_distinct(self) -> SectionGraph:
+        ids = [group.id for group in self.groups]
+        if len(set(ids)) != len(ids):
+            raise ValueError("a graph names each group once")
+        return self
 
 
 class SectionPreview(CuratedModel):
@@ -223,10 +307,13 @@ __all__ = [
     "MaterialKind",
     "ObligationCode",
     "PaletteTargets",
+    "RelationCode",
     "SectionConstraints",
     "SectionContract",
     "SectionEvent",
     "SectionFacts",
+    "SectionGraph",
+    "SectionGroup",
     "SectionInput",
     "SectionIntent",
     "SectionLayout",
@@ -234,6 +321,7 @@ __all__ = [
     "SectionObligation",
     "SectionOffer",
     "SectionPreview",
+    "SectionRelation",
     "SectionRequirement",
     "SectionTypeRoles",
     "reason",
