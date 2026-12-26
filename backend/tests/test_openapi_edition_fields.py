@@ -63,3 +63,95 @@ def test_edition_list_declares_its_response_model() -> None:
     assert schema == {"$ref": "#/components/schemas/EditionListResponse"}
     props = spec["components"]["schemas"]["EditionListResponse"]["properties"]
     assert set(props) == {"items", "next_cursor"}
+
+
+def test_compose_post_declares_compose_job_response() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    operation = spec["paths"]["/v1/papers/{paper_id}/editions"]["post"]
+    for status in ("200", "202"):
+        schema = operation["responses"][status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ComposeJobResponse"}
+    props = spec["components"]["schemas"]["ComposeJobResponse"]["properties"]
+    from app.schemas.editions import ComposeJobResponse
+
+    assert set(props) == set(ComposeJobResponse.model_fields) == {"job_id"}
+
+
+def test_edition_cuts_declares_edition_cuts_response() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    operation = spec["paths"]["/v1/editions/{edition_id}/cuts"]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/EditionCutsResponse"}
+    schemas = spec["components"]["schemas"]
+    assert set(schemas["EditionCutsResponse"]["properties"]) == {"items"}
+    items = schemas["EditionCutsResponse"]["properties"]["items"]
+    assert items["type"] == "array"
+    assert items["items"] == {"$ref": "#/components/schemas/EditionCutEntry"}
+    entry_props = schemas["EditionCutEntry"]["properties"]
+    from app.schemas.edition_cuts import EditionCutEntry
+
+    expected = {
+        "section_key",
+        "item_id",
+        "item_version_id",
+        "source_id",
+        "title",
+        "url",
+        "reasons",
+    }
+    assert set(entry_props) == set(EditionCutEntry.model_fields) == expected
+
+
+def test_picture_declares_webp_binary_media_type() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    content = spec["paths"]["/v1/items/{item_id}/picture"]["get"]["responses"]["200"]["content"]
+    assert set(content) == {"image/webp"}
+    assert content["image/webp"]["schema"] == {"type": "string", "format": "binary"}
+
+
+def test_cutout_declares_webp_binary_media_type() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    content = spec["paths"]["/v1/items/{item_id}/cutout"]["get"]["responses"]["200"]["content"]
+    assert set(content) == {"image/webp"}
+    assert content["image/webp"]["schema"] == {"type": "string", "format": "binary"}
+
+
+def test_readyz_declares_readyz_response() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    operation = spec["paths"]["/readyz"]["get"]
+    for status in ("200", "503"):
+        schema = operation["responses"][status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ReadyzResponse"}
+    assert "default" not in operation["responses"]
+    props = spec["components"]["schemas"]["ReadyzResponse"]["properties"]
+    from app.schemas.health import ReadyzResponse
+
+    expected = {"database", "migration_head", "status"}
+    assert set(props) == set(ReadyzResponse.model_fields) == expected
+
+
+def test_every_json_2xx_response_declares_a_schema() -> None:
+    app = create_app(make_settings())
+    spec = app.openapi()
+    methods = ("get", "put", "post", "delete", "patch", "options", "head", "trace")
+    empty: list[str] = []
+    for path, path_item in spec["paths"].items():
+        if not isinstance(path_item, dict):
+            continue
+        for method, operation in path_item.items():
+            if method not in methods or not isinstance(operation, dict):
+                continue
+            for status, response in operation.get("responses", {}).items():
+                if not status.startswith("2") or not isinstance(response, dict):
+                    continue
+                content = response.get("content", {})
+                if "application/json" not in content:
+                    continue
+                if not content["application/json"].get("schema"):
+                    empty.append(f"{method.upper()} {path} {status}")
+    assert empty == []
