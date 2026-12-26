@@ -60,7 +60,6 @@ the label and help. `[auth]` may carry optional
 `label`/`benefit`/`help` for the account-login button. A plugin without `[capabilities]`
 answers with an honest unsupported descriptor; adding or removing a loaded plugin changes the
 catalogue and preview/search behaviour with no backend edit.
-```
 
 `[credit]` is source-plugin metadata, **opt-in and default-off**: a manifest without the table
 states no credit and changes no source's output. When declared, the host validates text and URL
@@ -70,6 +69,7 @@ surface in the reader, colophon and footers — a safe external link with
 `rel="noopener noreferrer"`, or text alone when no URL is stated. Existing frozen editions keep
 their stored snapshot bytes and ETags unchanged. Operator placement/opt-out configuration,
 terms warning and rendering details are owned by [the reader](reader.md#credits-and-attribution).
+
 A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
 `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
 
