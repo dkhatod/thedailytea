@@ -8,6 +8,8 @@ build source settings forms, because the API never imports plugin code.
 from __future__ import annotations
 
 import json
+import uuid
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import text
@@ -36,6 +38,40 @@ async def get_manifest(session: AsyncSession, plugin_id: str) -> dict[str, Any] 
     )
     manifest = row.scalar_one_or_none()
     return manifest if isinstance(manifest, dict) else None
+
+
+async def credits_for_sources(
+    session: AsyncSession, *, plugin_ids: Mapping[uuid.UUID, str] | Sequence[str]
+) -> dict[str, dict[str, object]]:
+    """Declared `[credit]` metadata of the loaded plugins named, by plugin id.
+
+    Opt-in and default-off: a plugin with no credit table is absent, so existing sources
+    compose the same frozen snapshot as before.
+    """
+    values = plugin_ids.values() if isinstance(plugin_ids, Mapping) else plugin_ids
+    ids = sorted({plugin_id for plugin_id in values if plugin_id})
+    if not ids:
+        return {}
+    rows = await session.execute(
+        text(
+            "SELECT id, manifest -> 'credit' AS credit FROM plugins WHERE loaded AND id = ANY(:ids)"
+        ),
+        {"ids": ids},
+    )
+    out: dict[str, dict[str, object]] = {}
+    for row in rows.mappings():
+        credit = row["credit"]
+        if not isinstance(credit, dict):
+            continue
+        text_value = credit.get("text")
+        if not isinstance(text_value, str) or not text_value.strip():
+            continue
+        entry: dict[str, object] = {"text": text_value.strip()}
+        url = credit.get("url")
+        if isinstance(url, str) and url.strip():
+            entry["url"] = url.strip()
+        out[str(row["id"])] = entry
+    return out
 
 
 async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:

@@ -2,6 +2,8 @@
 	import { formatClock, formatShortDate } from './format';
 	import type { CutCounts, EditionItem, EditionLink, SourceNotice } from './types';
 	import { describeCuts, summariseSources } from './plan';
+	import CreditLine from './CreditLine.svelte';
+	import type { Credit } from './credits';
 
 	interface Props {
 		items: EditionItem[];
@@ -12,9 +14,11 @@
 		base: string;
 		/** Why items did not print, when the API reported cuts. */
 		cuts?: CutCounts;
+		/** Source credits stated by the edition's frozen source snapshot. */
+		credits?: Credit[];
 	}
 
-	let { items, notices, composedAt, timezone, previous, base, cuts }: Props = $props();
+	let { items, notices, composedAt, timezone, previous, base, cuts, credits = [] }: Props = $props();
 
 	const sources = $derived(summariseSources(items));
 	// Say so when the time is UTC: the API has no owner timezone yet.
@@ -91,4 +95,5 @@
 		</p>
 		<p class="text-(--muted)">The Daily Tea · Self-hosted</p>
 	</nav>
+	<CreditLine {credits} />
 </footer>

@@ -173,6 +173,19 @@ class FetchContext(Protocol):
 
 
 @dataclass(frozen=True)
+class PluginCredit:
+    """Optional credit a source plugin asks the host to print with its material.
+
+    Source-plugin metadata, opt-in and default-off: a manifest without a `[credit]`
+    table states none. `url` is an absolute http(s) address; absent falls back to
+    text-only rendering.
+    """
+
+    text: str
+    url: str | None = None
+
+
+@dataclass(frozen=True)
 class PluginManifest:
     """A parsed `plugin.toml` (§1). Validation happens in step 6."""
 
@@ -188,3 +201,5 @@ class PluginManifest:
     # hands the plugin `access_token` in its config for one fetch; it never sees
     # the refresh token or the app's secret.
     auth_provider: str | None = None
+    # Optional attribution metadata ([credit] in plugin.toml); absent means default-off.
+    credit: PluginCredit | None = None

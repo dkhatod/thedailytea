@@ -10,12 +10,15 @@
 	 */
 	import Page from './Page.svelte';
 	import { frameOf, type ReaderPagePlan } from './page-plan';
+	import CreditLine from '../layout/CreditLine.svelte';
+	import type { Credit } from '../layout/credits';
 
 	interface Props {
 		plan: ReaderPagePlan;
+		credits?: readonly Credit[];
 	}
 
-	let { plan }: Props = $props();
+	let { plan, credits = [] }: Props = $props();
 
 	const frame = $derived(frameOf(plan));
 	// A plan composed before print stated its palette still prints the colours the
@@ -33,6 +36,9 @@
 			<Page {page} plan={printed} {frame} />
 		</div>
 	{/each}
+	{#if credits.length > 0}
+		<div class="curated-print-credit"><CreditLine {credits} /></div>
+	{/if}
 </div>
 
 <style>

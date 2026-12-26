@@ -36,6 +36,7 @@ import type {
   TypeSpec,
 } from "./types";
 import { frameSelectionFrom } from "./frames";
+import { creditsFromFrozenSources, itemCreditFrom } from "./credits";
 
 export const DEFAULT_PAPER_NAME = "My paper";
 export const DEFAULT_TIMEZONE = "UTC";
@@ -118,6 +119,9 @@ export function localDateOf(iso: string, timeZone: string): string {
 export interface AdaptOptions {
   paperName?: string;
   timezone?: string;
+  /** Operator credit policy read on the server; default is show everywhere. */
+  creditDisplay?: 'show' | 'hide';
+  creditPlacement?: 'all' | 'footer';
 }
 
 function text(value: unknown): string | null {
@@ -228,8 +232,15 @@ export function toEdition(
   options: AdaptOptions = {},
 ): Edition {
   const timezone = options.timezone ?? DEFAULT_TIMEZONE;
+  const frozenSources = isRecord(detail.frozen_sources) ? detail.frozen_sources : {};
+  const allCredits = creditsFromFrozenSources(frozenSources);
+  const creditDisplay = options.creditDisplay ?? 'show';
+  const creditPlacement = options.creditPlacement ?? 'all';
+  const credits = creditDisplay === 'hide' ? [] : allCredits;
+  const showItemCredit = creditDisplay !== 'hide' && creditPlacement === 'all';
   const items: EditionItem[] = detail.items.map((entry) => {
     const reasons = reasonsFrom(entry.reasons);
+    const credit = showItemCredit ? itemCreditFrom(frozenSources, reasons) : null;
     return {
       sectionKey: entry.section_key,
       position: entry.position,
@@ -247,6 +258,7 @@ export function toEdition(
       body: blocksFrom(entry.body),
       image: imageFrom(entry.image, entry.title),
       reasons,
+      ...(credit ? { credit } : {}),
       // why: a frozen facet record wins, so a past edition prints as composed · ADR-0093
       facets: facetsFrom(displayOf(entry).facets) ?? facetsFrom(entry.facets),
       itemVersionId: text(entry.item_version_id) ?? undefined,
@@ -266,6 +278,9 @@ export function toEdition(
     layout: layoutFrom(detail.frozen_layout),
     frames: frameSelectionFrom(detail.frozen_layout) ?? undefined,
     items,
+    ...(credits.length > 0 || (creditDisplay === 'hide' && allCredits.length > 0)
+      ? { credits }
+      : {}),
     quietSections: quietFrom(detail),
     notes: notesFrom(detail),
     pageCount: detail.page_count ?? undefined,
