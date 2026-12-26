@@ -13,3 +13,10 @@ data_class = "public"
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "url"
+
+[capabilities.preview]
+url = true
