@@ -11,7 +11,7 @@ block stays atomic, and the emitted primitives carry structured reasons and a co
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.page_plan import (
@@ -33,6 +33,7 @@ from app.curated.typeset import Cut
 
 from .cut_tables import cuts_for
 from .placement_errors import FlowError
+from .section_audition import audition, neutral_contract
 from .section_blocks import build_block
 from .section_colophon import build_colophon
 from .section_obligations import check_obligations
@@ -43,7 +44,7 @@ from .section_result import BuiltBlock, Resolution, SectionResult
 
 @dataclass
 class Attempt:
-    form: str
+    form: FormName
     primitives: list[Primitive]
     blocks: list[BuiltBlock]
     reasons: list[Reason]
@@ -200,30 +201,6 @@ def _build_attempt(
     )
 
 
-def _active_sets(
-    resolution: Resolution,
-) -> list[tuple[list[SectionOffer], tuple[str, ...], list[Reason]]]:
-    ordered = list(resolution.ordered)
-    optional = [sid for sid in resolution.optional if any(o.id == sid for o in ordered)]
-    sets: list[tuple[list[SectionOffer], tuple[str, ...], list[Reason]]] = []
-    for count in range(len(optional) + 1):
-        dropped_list = [optional[len(optional) - 1 - i] for i in range(count)]
-        drop_set = set(dropped_list)
-        active = [offer for offer in ordered if offer.id not in drop_set]
-        drop_reasons = [
-            reason(
-                "optional_dropped",
-                "layout",
-                source=sid,
-                cause="page_budget",
-                remaining=len(ordered) - 1 - index,
-            )
-            for index, sid in enumerate(dropped_list)
-        ]
-        sets.append((active, tuple(dropped_list), drop_reasons))
-    return sets
-
-
 def _plan_from_attempt(
     style: Style,
     frame: Frame,
@@ -337,7 +314,7 @@ def compose_section(
     *,
     page_id: str | None = None,
 ) -> SectionResult:
-    """Resolve the request, negotiate a measured fit in this frame, and emit a PagePlan."""
+    """Resolve the request, audition coverage across forms, and emit a PagePlan."""
     frame = next((one for one in style.frames if one.frame_id == frame_id), None)
     if frame is None:
         raise FlowError(f"the style has no frame {frame_id!r}")
@@ -354,113 +331,104 @@ def compose_section(
         style, contract.palette_targets, resolution.palette_source, resolution.palette_rule
     )
     base_reasons = [*resolution.reasons, *palette_result.reasons]
-    form_list = (
+    form_list = tuple(
         input_.form_preference
         if input_.form_preference
         else contract.forms_for(input_.intent.emphasis)
-    )
-    if not form_list:
-        form_list = contract.forms
+    ) or tuple(contract.forms)
     cuts = cuts_for(style)
+    audition_contract = neutral_contract(contract)
     tried: list[Reason] = []
-    for form in form_list:
-        for active, dropped, drop_reasons in _active_sets(resolution):
-            attempt, trail = _build_attempt(
+
+    def build_trial(
+        form: FormName,
+        active: Sequence[SectionOffer],
+        *,
+        paragraph_limit: int | None,
+        dropped: tuple[str, ...],
+        drop_reasons: Sequence[Reason],
+        prior: Sequence[Reason],
+    ) -> tuple[Attempt | None, list[Reason]]:
+        return _build_attempt(
+            style,
+            frame,
+            audition_contract,
+            input_,
+            resolution,
+            palette_result,
+            form,
+            active,
+            paragraph_limit=paragraph_limit,
+            dropped=dropped,
+            drop_reasons=drop_reasons,
+            prior=prior,
+            cuts=cuts,
+        )
+
+    pick = audition(
+        audition_contract,
+        input_,
+        resolution,
+        form_list,
+        base_reasons,
+        tried,
+        build_trial,
+        trim=False,
+    )
+    if pick is None:
+        article_sources = [
+            offer
+            for offer in resolution.ordered
+            if resolution.forms[offer.id] == "prose"
+            and len([p for p in offer.facts.body if p.strip()]) > 1
+        ]
+        if article_sources:
+            pick = audition(
+                audition_contract,
+                input_,
+                resolution,
+                form_list,
+                base_reasons,
+                tried,
+                build_trial,
+                trim=True,
+            )
+    if pick is not None:
+        attempt, active, dropped, drop_reasons, prior, yield_reason = pick
+        final_attempt = attempt
+        if yield_reason is not None:
+            prior = [*prior, yield_reason]
+        if contract.layout.seed_jitter_px > 0:
+            decorated, _trail = _build_attempt(
                 style,
                 frame,
                 contract,
                 input_,
                 resolution,
                 palette_result,
-                form,
+                attempt.form,
                 active,
-                paragraph_limit=None,
+                paragraph_limit=attempt.paragraph_limit,
                 dropped=dropped,
                 drop_reasons=drop_reasons,
-                prior=[*base_reasons, *tried],
+                prior=prior,
                 cuts=cuts,
             )
-            if attempt is not None:
-                result = _plan_from_attempt(
-                    style,
-                    frame,
-                    input_,
-                    palette_result,
-                    attempt,
-                    page_id=page_id or style.name,
-                    resolution=resolution,
-                )
-                return result
-            tried.extend(
-                reason_obj
-                for reason_obj in trail
-                if reason_obj not in tried
-                and reason_obj.code
-                in (
-                    "form_rejected",
-                    "block_incomplete",
-                    "obligation_violated",
-                    "obligation_unresolved",
-                    "block_empty",
-                )
-            )
-    article_sources = [
-        offer
-        for offer in resolution.ordered
-        if resolution.forms[offer.id] == "prose"
-        and len([p for p in offer.facts.body if p.strip()]) > 1
-    ]
-    if article_sources:
-        for form in form_list:
-            for active, dropped, drop_reasons in _active_sets(resolution):
-                total = max(
-                    (
-                        len([p for p in offer.facts.body if p.strip()])
-                        for offer in active
-                        if resolution.forms.get(offer.id) == "prose"
-                    ),
-                    default=0,
-                )
-                for limit in range(total - 1, 0, -1):
-                    attempt, trail = _build_attempt(
-                        style,
-                        frame,
-                        contract,
-                        input_,
-                        resolution,
-                        palette_result,
-                        form,
-                        active,
-                        paragraph_limit=limit,
-                        dropped=dropped,
-                        drop_reasons=drop_reasons,
-                        prior=[*base_reasons, *tried],
-                        cuts=cuts,
-                    )
-                    if attempt is not None:
-                        result = _plan_from_attempt(
-                            style,
-                            frame,
-                            input_,
-                            palette_result,
-                            attempt,
-                            page_id=page_id or style.name,
-                            resolution=resolution,
-                        )
-                        return result
-                    tried.extend(
-                        reason_obj
-                        for reason_obj in trail
-                        if reason_obj not in tried
-                        and reason_obj.code
-                        in (
-                            "form_rejected",
-                            "block_incomplete",
-                            "obligation_violated",
-                            "obligation_unresolved",
-                            "block_empty",
-                        )
-                    )
+            if decorated is not None:
+                final_attempt = decorated
+            elif yield_reason is not None:
+                final_attempt = replace(attempt, reasons=[*attempt.reasons, yield_reason])
+        elif yield_reason is not None:
+            final_attempt = replace(attempt, reasons=[*attempt.reasons, yield_reason])
+        return _plan_from_attempt(
+            style,
+            frame,
+            input_,
+            palette_result,
+            final_attempt,
+            page_id=page_id or style.name,
+            resolution=resolution,
+        )
     reasons = [
         *base_reasons,
         *tried,

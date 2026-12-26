@@ -41,7 +41,7 @@ def check_section_rows(
     `looks` is each Look's `(look_id, lead group)`: a Look may name only a group the cover
     rows state.
     """
-    validate_formats(formats)
+    validate_formats(formats, blocks)
     validate_format_words([one.detail_key for one in formats.values()], labels)
     validate_desk_records(desks, formats=formats, routes=routes)
     stated = {look_id for look_id, _ in looks}

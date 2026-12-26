@@ -5,8 +5,10 @@ Reads the one ownership manifest (`scripts/derive_manifest.py`) and a preflight 
 exact-SHA review JSON, review_currency exit 0, required PR CI success, wave-owned mergeability,
 owner hold absence and revamp criteria disposition PASS. Builds source-only wave commits from the
 frozen base and PR heads, prechecks source equivalence against the source-only tip before
-creating a branch/worktree or running codegen, then materializes codegen (`make docs-openapi`)
-and one canonical `rederive.py --commit` in a temporary worktree -- including the DB-backed
+creating a branch/worktree or running codegen, then materializes codegen (`make docs-openapi`),
+one canonical `size_pins.py --write --why <frozen wave reason>` budget/pin step (preserving the
+source-owned reason ledger; refusing above-ceiling growth, source reason changes or non-owned
+writes) and one canonical `rederive.py --commit` in a temporary worktree -- including the DB-backed
 `docs/schema.md` section from a fresh disposable database migrated at the wave tip, failing closed
 when no database/migration is measurable -- rechecks equivalence at the wave tip and writes a
 receipt mapping each reviewed head source blob to the wave-tip blob with status exact,
@@ -48,11 +50,13 @@ from wave_source import (  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CRITERIA_ALLOWED = frozenset({"PASS", "FIX-IN-PR", "SPLIT", "PARK-REBUILD"})
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+SIZE_REASONS = "scripts/size_debt_reasons.json"
 
 
 @dataclasses.dataclass(frozen=True)
 class Commands:
     codegen: Callable[[Path], tuple[int, str]]
+    size_pins: Callable[[Path, str], tuple[int, str]]
     rederive_commit: Callable[[Path], tuple[int, str]]
     rederive_check: Callable[[Path], tuple[int, str]]
     docs_drift: Callable[[Path], tuple[int, str]]
@@ -74,14 +78,16 @@ def _codegen_argv() -> list[str]:
     return shlex.split(row.refresh)
 
 
-def default_commands() -> Commands:
-    rederive = (
-        ["uv", "run", "python", "scripts/rederive.py"]
-        if shutil.which("uv")
-        else [sys.executable, "scripts/rederive.py"]
-    )
+def default_commands(why: str | None = None) -> Commands:
+    reason = why or "frozen wave materialization: record reviewed source growth within ceilings"
+    prefix = ["uv", "run", "python"] if shutil.which("uv") else [sys.executable]
+    rederive = [*prefix, "scripts/rederive.py"]
+    pins = [*prefix, "scripts/size_pins.py"]
     return Commands(
         codegen=lambda tree: _run_argv(_codegen_argv(), tree, 300.0),
+        size_pins=lambda tree, why: _run_argv(
+            [*pins, "--write", "--why", why or reason], tree, 300.0
+        ),
         rederive_commit=lambda tree: _run_argv([*rederive, "--commit"], tree, 1800.0),
         rederive_check=lambda tree: _run_argv([*rederive, "--check"], tree, 600.0),
         docs_drift=lambda tree: _run_argv(["make", "docs-drift"], tree, 300.0),
@@ -304,6 +310,89 @@ def _mismatch_summary(equivalence: dict[str, Any]) -> dict[str, list[str]]:
     }
 
 
+def _wave_reason(base: str, prs: list[dict[str, Any]]) -> str:
+    members = ", ".join(f"#{int(item['pr'])}@{str(item['head'])[:9]}" for item in prs)
+    return (
+        f"frozen wave {base[:9]} [{members}]: record reviewed source growth in "
+        "integration-owned size budgets within existing ceilings"
+    )
+
+
+def _dirty_paths(root: Path) -> set[str]:
+    done = ws.git(root, "status", "--porcelain", "--untracked-files=all")
+    if done.code != 0:
+        detail = (done.stderr or done.stdout).strip()[:200]
+        raise Refusal(NOT_MEASURED, f"git status NOT MEASURED: {detail}")
+    paths: set[str] = set()
+    for line in str(done.stdout).splitlines():
+        if not line.strip():
+            continue
+        path = line[3:].strip()
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        paths.add(path.strip('"'))
+    return paths
+
+
+def _preserve_source_reasons(wt: Path, before: bytes | None) -> bool:
+    path = wt / SIZE_REASONS
+    after = path.read_bytes() if path.exists() else None
+    if after == before:
+        return False
+    try:
+        old = json.loads(before.decode("utf-8")) if before else {}
+        new = json.loads(after.decode("utf-8")) if after else {}
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Refusal(REFUSED, f"size-pins reason ledger unreadable: {exc}") from exc
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        raise Refusal(REFUSED, "size-pins reason ledger is not a JSON object")
+    added = sorted(set(new) - set(old))
+    removed = sorted(set(old) - set(new))
+    unreasoned = sorted(
+        rel
+        for rel in set(old) & set(new)
+        if old[rel] != new[rel] and (not isinstance(old.get(rel), str) or not str(old[rel]).strip())
+    )
+    if added or removed or unreasoned:
+        raise Refusal(
+            REFUSED,
+            f"size-pins writer changed source-owned reason row(s) in {SIZE_REASONS}: "
+            f"added={added} removed={removed} unreasoned={unreasoned}; "
+            "every raised row needs a fresh written reason from its source PR",
+        )
+    if before is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_bytes(before)
+    return True
+
+
+def _commit_size_pin_outputs(
+    wt: Path, dirty_before: set[str], reasons_before: bytes | None
+) -> tuple[list[str], bool]:
+    restored = _preserve_source_reasons(wt, reasons_before)
+    changed = sorted(_dirty_paths(wt) - dirty_before)
+    foreign = [path for path in changed if path not in derive_manifest.DERIVED_PATHS]
+    if foreign:
+        raise Refusal(
+            REFUSED,
+            f"size-pins writer changed non-owned or source path(s): {foreign}",
+        )
+    if changed:
+        ws.git_ok(wt, "add", "--", *changed, what="size-pins add")
+        ws.git_ok(
+            wt,
+            "commit",
+            "-q",
+            "-m",
+            "chore(derived): refresh wave-tip size budgets and pins",
+            "--",
+            *changed,
+            what="size-pins commit",
+        )
+    return changed, restored
+
+
 def materialize(
     root: Path,
     base: str,
@@ -354,11 +443,30 @@ def materialize(
             added = ws.git(root, "worktree", "add", str(wt), branch_name)
             if added.code != 0:
                 raise Refusal(REFUSED, f"worktree add failed: {added.stderr.strip()[:200]}")
-            cmds = commands or default_commands()
+            wave_why = _wave_reason(base, prs)
+            cmds = commands or default_commands(wave_why)
             records: list[dict[str, Any]] = []
             code = _record_command(records, "codegen docs-openapi", cmds.codegen, wt)
             if code != 0:
                 raise Refusal(NOT_MEASURED, f"codegen NOT MEASURED (exit {code}); never green")
+            dirty_before = _dirty_paths(wt)
+            reasons_path = wt / SIZE_REASONS
+            reasons_before = reasons_path.read_bytes() if reasons_path.exists() else None
+            code = _record_command(
+                records,
+                "size-pins --write --why",
+                lambda tree: cmds.size_pins(tree, wave_why),
+                wt,
+            )
+            if code != 0:
+                detail = str(records[-1]["detail"])
+                raise Refusal(
+                    REFUSED,
+                    f"size-pins --write --why exited {code} at wave tip: {detail[-300:]}",
+                )
+            size_paths, reasons_restored = _commit_size_pin_outputs(
+                wt, dirty_before, reasons_before
+            )
             code = _record_command(records, "rederive --commit", cmds.rederive_commit, wt)
             if code != 0:
                 raise Refusal(
@@ -415,6 +523,12 @@ def materialize(
                     "source_tip": source_tip,
                 },
                 "commands": records,
+                "size_pins": {
+                    "why": wave_why,
+                    "changed_paths": size_paths,
+                    "source_reasons_preserved": True,
+                    "reason_ledger_restored": reasons_restored,
+                },
                 "source_equivalence": equivalence,
                 "derived_changed_paths": derived_changed,
                 "derived_before_materialize": derived_before,

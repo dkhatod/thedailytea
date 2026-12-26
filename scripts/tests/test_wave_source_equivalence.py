@@ -138,6 +138,7 @@ def test_precheck_refuses_before_worktree_codegen_rederive_and_leaves_no_branch(
     called: list[str] = []
     commands = wm.Commands(
         codegen=lambda tree: (called.append("codegen") or 0, "never"),
+        size_pins=lambda _tree, _why: (called.append("size_pins") or 0, "never"),
         rederive_commit=lambda tree: (called.append("rederive") or 0, "never"),
         rederive_check=lambda tree: (called.append("check") or 0, "never"),
         docs_drift=lambda tree: (called.append("drift") or 0, "never"),
@@ -188,6 +189,7 @@ def test_refusal_after_branch_and_worktree_creation_cleans_branch_worktree_recei
 
     commands = wm.Commands(
         codegen=codegen,
+        size_pins=lambda _tree, _why: (called.append("size_pins") or 0, "never"),
         rederive_commit=rederive_commit,
         rederive_check=lambda tree: (0, "clean"),
         docs_drift=lambda tree: (0, "no drift"),
@@ -208,7 +210,7 @@ def test_refusal_after_branch_and_worktree_creation_cleans_branch_worktree_recei
         == 1
     )
     assert "source-equivalence mismatch" in capsys.readouterr().err
-    assert called == ["codegen", "rederive"]
+    assert called == ["codegen", "size_pins", "rederive"]
     assert not receipt.exists()
     assert _run(root, "branch", "--list", "wave/post-refusal") == ""
     assert _run(root, "ls-remote", "origin", "refs/heads/wave/post-refusal") == ""

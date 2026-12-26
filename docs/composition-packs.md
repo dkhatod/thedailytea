@@ -1,5 +1,5 @@
 ---
-governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
+governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_section.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
 verified: 2026-12-25
 ---
 
@@ -28,6 +28,25 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. A style pack also reports the house-vs-pack changed token leaves and per-frame measured deltas. Section packs preview their fixture; `--day` is refused as `day_unsupported`. |
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's pages: present on both frames and fitted (nonnegative slack/foot/air/hole). A desk pack selects its own desk pages; a style pack selects every page. |
 | `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the selected A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
+
+Preview timings name the work they measure: `edit` covers fixture preparation before
+composition, `compose` covers the composer call, and `total` covers the preview. For a section
+pack, `--bundle` and `--render` derive both the station bundle and the preview report from one
+measured composition, preserving `--frames` selection in the bundle and all fixture frames in
+the preview.
+
+There is no section recipe or generator. `make compose-ext ARGS="new section <id>"` is refused
+with `bad_kind` and guides a cold author to copy an installed section pack
+(`backend/app/curated/packs/record_room` is release-led `plate_hero`;
+`backend/app/curated/packs/night_out` is essay-led `essay_lead`) into
+`backend/app/curated/packs/<id>/` and edit only its data files (`pack.json`, `section.json`,
+`preview.json`, `words.json`, `README.md`), with no core or engine edits. The refusal names the
+exact next commands, `make compose-ext ARGS="check <id>"` and
+`make compose-ext ARGS="preview <id>"`. Section previews compose the `preview.json` fixture
+only; `--day` is refused as `day_unsupported`. `--render <dir>` needs npm and
+`frontend/node_modules/playwright` (run `npm ci` in `frontend`), while `--bundle <dir>` writes
+the station bundle and plans without drawing. The section contract and these limits are owned by
+[procedural sections](procedural-sections.md).
 
 ## Pack contract
 
@@ -86,6 +105,33 @@ The generated examples live at `backend/tests/fixtures/compose_packs/recipe_desk
 `scripts/compose_ext_recipe/desk` and `scripts/compose_ext_recipe/style`; editing either side
 alone reds `example_drift`.
 
+### Format blocks and template slots
+
+A format row in `desks.json` names its blocks: `row_block` for rows and text bands,
+`module_block` and `module_block_narrow` for the opening module band, and `group_block` for a
+group head. The style loader refuses a format that names a block absent from `blocks.json`, and
+refuses a block text node whose `style` is not a stated type role; the message names the key,
+allowed values and fix, and `check` and `preview` share that `style_invalid` refusal.
+
+House formats keep their own page-template families: those in
+`flow/deskflow.py::TEMPLATE_ORDER` (briefing, digest, feature, agenda, watch_grid) and the house
+formats outside it such as `wire` and `watch_channels`, whose zones name house blocks. A pack's
+added format (a `formats` key the base style does not state, derived from the base rows rather
+than template-table membership) composes with the default `second_still`/`briefing_lead`
+template family, whose row and module slots bind to the format's declared `row_block`,
+`module_block` and `module_block_narrow`; house `wire`/`watch_channels` stay unbound on the old
+`briefing_lead` fallback. Changing the type roles in those blocks therefore changes the composed
+page; changing a house `brief-row` style does not affect a format that names another row block.
+When a template's module band is chosen, the module block prints; if declared material cannot fit
+its opening band on a fresh page box (over the nine-tenths opening share, as an oversized
+`module_block` or `module_block_narrow` does), `preview` refuses `preview_refused` naming the
+desk, field and block with a fix instead of forcing an overflow or dropping the desk. Absent
+picture material falls back to a text template and is not a refusal.
+
+**Footgun:** a block row is not live just because `blocks.json` states it. The format's
+`row_block`/`module_block`/`module_block_narrow` must name it, and a block text `style` must
+name a type role the style states; `check` stops both mistakes before `preview` composes.
+
 ## Frozen editions and drift
 
 Published editions store their plans, wire, frozen layout and manifest. A pack style carries
@@ -124,6 +170,7 @@ stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
 - `render_error` — the real reader refused or failed to draw a frame.
 - `cutout_asset_unreadable` — a pack asset with a `cutout` claim is not a readable RGBA-alpha image or grayscale mask.
 - `cutout_alignment_mismatch` — a pack asset's own pixels do not match its declared same-frame `frame_px`.
+- `preview_refused` — preview composition refused with a fix-bearing reason (for example a declared format block taller than a fresh page box); `check` validates the contract, `preview` measures the fit.
 - `section_contract_invalid` — a section pack's `section.json` is malformed, disagrees with the manifest schema, or names a type role or capability row the contract does not state.
 - `section_preview_invalid` — a section pack's preview fixture is malformed, names an unknown frame, lists a required source as optional, or resolves to a refusal.
 - `day_unsupported` — `--day` was asked of a section pack; its preview composes the fixture only.
@@ -131,6 +178,9 @@ stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
 Other findings name the row or asset they refuse (`missing_manifest`, `row_restates_base`,
 `style_invalid`, `capability_unknown`, `missing_doc`-class checks, `preview_invalid`,
 `asset_digest_mismatch`, `missing_licence`); every one prints the file, the problem and a fix.
+`style_invalid` also covers a format block name absent from `blocks.json` and a block text
+`style` absent from the style's type roles.
+
 A supplied cut-out asset must pin its licence, its sha256 and its same-frame pixels, so a pack check
 catches a missing licence, changed bytes, unreadable alpha or a frame that does not match before a
 page can offer it.

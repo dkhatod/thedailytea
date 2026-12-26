@@ -184,6 +184,7 @@ def _commands() -> wm.Commands:
 
     return wm.Commands(
         codegen=codegen,
+        size_pins=lambda _tree, _why: (0, "fake size pins"),
         rederive_commit=rederive_commit,
         rederive_check=lambda tree: (0, "clean"),
         docs_drift=lambda tree: (0, "no drift"),
@@ -260,6 +261,7 @@ def test_source_only_wave_materializes_codegen_once_and_emits_receipt(
     assert data["source_only_tip"] != data["wave_tip"]
     assert [c["name"] for c in data["commands"]] == [
         "codegen docs-openapi",
+        "size-pins --write --why",
         "rederive --commit",
         "rederive --check",
         "docs-drift",
@@ -548,6 +550,7 @@ def test_codegen_failure_is_exit_2_not_measured_and_writes_no_receipt(
     )
     commands = wm.Commands(
         codegen=lambda tree: (1, "npx offline"),
+        size_pins=lambda _tree, _why: (0, "never"),
         rederive_commit=lambda tree: (0, "never"),
         rederive_check=lambda tree: (0, "never"),
         docs_drift=lambda tree: (0, "never"),
@@ -580,6 +583,7 @@ def test_rederive_db_unavailable_is_exit_2_not_measured_and_writes_no_receipt(
     )
     commands = wm.Commands(
         codegen=lambda tree: (0, "fake codegen"),
+        size_pins=lambda _tree, _why: (0, "never"),
         rederive_commit=lambda tree: (2, "[schema-doc] NOT MEASURED: no database reachable"),
         rederive_check=lambda tree: (0, "never"),
         docs_drift=lambda tree: (0, "never"),
@@ -619,6 +623,7 @@ def test_wave_tip_commits_regenerated_schema_doc_and_reports_it(tmp_path: Path) 
 
     commands = wm.Commands(
         codegen=lambda tree: (0, "fake codegen"),
+        size_pins=lambda _tree, _why: (0, "never"),
         rederive_commit=rederive_commit,
         rederive_check=lambda tree: (0, "clean"),
         docs_drift=lambda tree: (0, "no drift"),
