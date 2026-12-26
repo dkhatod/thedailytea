@@ -5,6 +5,10 @@ import type { PluginOut } from '../paper/types';
 import SourceSetupCard from './SourceSetupCard.svelte';
 import SourceSettingsCard from './SourceSettingsCard.svelte';
 
+type PluginFixture = PluginOut & {
+	capabilities: { url_extract: boolean; connect: boolean; auth_kind: string };
+};
+
 /**
  * The setup and settings surfaces against the **plugin's real schema**.
  *
@@ -19,7 +23,7 @@ const schema = JSON.parse(
 	)
 ) as Record<string, unknown>;
 
-const plugin: PluginOut = {
+const plugin: PluginFixture = {
 	id: 'all_events',
 	name: 'AllEvents city',
 	version: '1.0.0',
@@ -86,16 +90,17 @@ describe('the AllEvents setup card, from its own schema', () => {
 				'utf8'
 			)
 		) as Record<string, unknown>;
+		const youtubePlugin: PluginFixture = {
+			id: 'youtube',
+			name: 'YouTube',
+			version: '1.0.0',
+			config_schema: youtube as unknown as PluginOut['config_schema'],
+			timeout_s: 60,
+			capabilities: { url_extract: true, connect: false, auth_kind: 'none' }
+		};
 		const html = render(SourceSetupCard, {
 			props: {
-				plugin: {
-					id: 'youtube',
-					name: 'YouTube',
-					version: '1.0.0',
-					config_schema: youtube as unknown as PluginOut['config_schema'],
-					timeout_s: 60,
-					capabilities: { url_extract: true, connect: false, auth_kind: 'none' }
-				},
+				plugin: youtubePlugin,
 				link: '',
 				result: null,
 				action: '?/setupSource',

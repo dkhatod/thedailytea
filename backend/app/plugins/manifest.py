@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import tomllib
 from pathlib import Path
+from typing import cast
 
 from app.plugins.config_schema import load_config_schema
 from app.plugins.errors import ManifestError
@@ -22,6 +23,9 @@ from app.plugins.sdk import (
     PluginManifest,
     PreviewCapability,
     ProviderCapabilities,
+    SearchMode,
+    SearchRequires,
+    SetupInput,
 )
 
 # Closed set of manifest fields. Anything else is a typo, and a typo must not
@@ -112,7 +116,10 @@ def _parse_name_search(raw: object) -> NameSearchCapability:
         raise _bad_capabilities(
             f"name_search.requires {requires!r} must be none, api_key or connected_account"
         )
-    return NameSearchCapability(mode=mode, requires=requires)  # type: ignore[arg-type]
+    return NameSearchCapability(
+        mode=cast(SearchMode, mode),
+        requires=cast(SearchRequires, requires),
+    )
 
 
 def _parse_preview(raw: object) -> PreviewCapability:
@@ -148,7 +155,7 @@ def _parse_capabilities(raw: object) -> ProviderCapabilities:
     preview = _parse_preview(raw["preview"]) if "preview" in raw else PreviewCapability()
     return ProviderCapabilities(
         url_extract=url_extract,
-        setup_input=setup_input,  # type: ignore[arg-type]
+        setup_input=cast(SetupInput | None, setup_input),
         name_search=name_search,
         preview=preview,
     )

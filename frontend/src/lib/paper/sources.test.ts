@@ -28,8 +28,12 @@ import {
 } from './sources';
 import type { PluginOut, Source } from './types';
 
+type PluginFixture = PluginOut & {
+	capabilities: { url_extract: boolean; connect: boolean; auth_kind: string };
+};
+
 describe('plugins that get a generic setup card', () => {
-	const plugin = (id: string): PluginOut => ({
+	const plugin = (id: string): PluginFixture => ({
 		id,
 		name: id,
 		version: '1.0.0',
