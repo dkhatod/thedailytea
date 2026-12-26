@@ -140,7 +140,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 401,
+      "lines": 387,
       "callers": {
         "make": [
           "verify-docs",
@@ -985,7 +985,7 @@
     "derive_gate": {
       "role": "gate",
       "owner": "landing",
-      "lines": 589,
+      "lines": 674,
       "callers": {
         "make": [
           "check-sizes",
@@ -1655,7 +1655,7 @@
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/check_doc_citations.py",
+          "scripts/doc_checks/registries.py",
           "scripts/explain.py",
           "scripts/view.py"
         ],
@@ -4108,7 +4108,7 @@
     "size_pins": {
       "role": "library",
       "owner": "sizes",
-      "lines": 384,
+      "lines": 432,
       "callers": {
         "make": [],
         "scripts": [
