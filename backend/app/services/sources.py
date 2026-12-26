@@ -240,7 +240,7 @@ async def _follow(
     )
     return FollowResult(
         source_id=source_id,
-        profile_id=profile_id,
+        paper_id=profile_id,
         alias=linked_alias,
         name=name,
         feed_url=feed_url,

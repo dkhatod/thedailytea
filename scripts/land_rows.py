@@ -17,7 +17,6 @@ import hashlib
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -28,7 +27,6 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import tests_reds  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
@@ -38,6 +36,18 @@ from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore
     CORPUS_RECEIPT,
     EVIDENCE,
 )
+
+from scripts.landing import red_rows as _red_rows  # noqa: E402
+
+ASSERT_TAIL = _red_rows.ASSERT_TAIL
+ASSERT_WIDTH = _red_rows.ASSERT_WIDTH
+OBSERVER_SUMMARY = _red_rows.OBSERVER_SUMMARY
+RED_TAIL = _red_rows.RED_TAIL
+failed_nodeids = _red_rows.failed_nodeids
+junit_failed = _red_rows.junit_failed
+red_detail = _red_rows.red_detail
+red_nodeids = _red_rows.red_nodeids
+static_red_detail = _red_rows.static_red_detail
 
 EVIDENCE_WRITER = "scripts/land_precheck.py"
 PRECHECK_PREFIX = "land-precheck:"
@@ -478,100 +488,10 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
     return ""
 
 
-def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
-    """The failing nodeids of one observed run's `test_results` rows, or `[]`.
-
-    The observer captures the child's output and prints a summary line, so the `FAILED ...`
-    lines `_red_nodeids` reads are not in the caller's stdout when a real observed suite reds;
-    the lake rows are where the nodeids actually live. Fail-soft: a missing lake or table reads
-    as no rows, never a crash.
-    """
-    if not run_id:
-        return []
-    try:
-        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
-
-        conn = lake.connect(read_only=True)
-    except Exception:
-        return []
-    try:
-        rows = conn.execute(
-            "SELECT nodeid FROM test_results WHERE run_id = ? AND outcome IN ('failed', 'error')"
-            " ORDER BY nodeid",
-            [run_id],
-        ).fetchall()
-    except Exception:
-        return []
-    finally:
-        with suppress(Exception):
-            conn.close()
-    ids: list[str] = []
-    for (nodeid,) in rows:
-        said = str(nodeid or "")
-        if said and said not in ids:
-            ids.append(said)
-    return ids[:limit]
-
-
-# why: a red child prints at most this many nodeids beside its one-line summary · land_rows
-RED_TAIL = 12
-OBSERVER_SUMMARY = re.compile(r"^summary=(\S+)/summary\.json$", re.M)
-
-
-def red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
-    """The failing nodeids pytest printed in its short summary or the observer's local junit."""
-    ids: list[str] = []
-    for line in output.splitlines():
-        match = re.match(r"^\s*(?:FAILED|ERROR)\s+(\S+)", line)
-        if match and match.group(1) not in ids:
-            ids.append(match.group(1))
-    if len(ids) < limit:
-        for run_dir in OBSERVER_SUMMARY.findall(output):
-            if len(ids) >= limit:
-                break
-            with suppress(Exception):
-                junit = Path(run_dir) / "native" / "pytest.xml"
-                for said in junit_failed(junit, limit=limit):
-                    if said not in ids:
-                        ids.append(said)
-    return ids[:limit]
-
-
-ASSERT_TAIL = 6
-ASSERT_WIDTH = 200
-
-
-def red_detail(output: str, limit: int = RED_TAIL) -> str:
-    """The indented red nodeids and bounded assertion lines for a failed step row."""
-    ids = red_nodeids(output, limit)
-    lines = tests_reds.assertion_lines(output, ASSERT_TAIL, ASSERT_WIDTH)
-    return "".join(f"\n  red: {one}" for one in ids) + "".join(
-        f"\n  assertion: {one}" for one in lines
-    )
-
-
 def code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
     """A `_step` result as the `(exit code, detail)` row this floor prints."""
     ran, detail = step
     return ran.code, detail
-
-
-def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
-    """`classname::name` per failing or erroring testcase in a junit report, or `[]`."""
-    try:
-        root = ET.parse(path).getroot()  # noqa: S314 - our own pytest wrote this junit report
-    except (OSError, ET.ParseError):
-        return []
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    ids: list[str] = []
-    for suite in suites:
-        for case in suite.iter("testcase"):
-            if case.find("failure") is None and case.find("error") is None:
-                continue
-            said = "::".join(one for one in (case.get("classname"), case.get("name")) if one)
-            if said and said not in ids:
-                ids.append(said)
-    return ids[:limit]
 
 
 # why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_rows
@@ -586,6 +506,7 @@ def _summary(kind: str, ran: Ran) -> str:
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
             r"|no python changed|whole suite|^verify-changed: red\b"
+            r"|verify-changed: derived red\b|verify-changed: derived check\b"
             r"|verify-changed: (?:base|static red)"
             r"|^verify-changed: exit 2 — NOT MEASURED"
         ),
@@ -597,20 +518,31 @@ def _summary(kind: str, ran: Ran) -> str:
         "tip-audit": r"^tip-audit: ",
     }
     found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
+    return _pick_summary(kind, lines, found)[:160]
+
+
+def _pick_summary(kind: str, lines: list[str], found: list[str]) -> str:
+    """The one line a row leads with: owner-tests prefers a named red over its base line."""
+    if kind == "owner-tests":
+        for pattern in (
+            r"^verify-changed: exit 2 — NOT MEASURED",
+            r"^verify-changed: derived red\b",
+            r"^verify-changed: static red\b",
+            r"^verify-changed: (?:red,|whole suite red)",
+        ):
+            hits = [line for line in lines if re.search(pattern, line)]
+            if hits:
+                return hits[-1]
+        return found[-1] if found else (lines[-1] if lines else "no output")
     refusal = [line for line in found if line.startswith("verify-changed: exit 2 — NOT MEASURED")]
     negative = [
         line for line in found if re.search(r"\bred\b|\b[1-9]\d* failed\b|NOT MEASURED", line)
     ]
-    picked = (
-        refusal[-1]
-        if refusal
-        else (
-            negative[-1]
-            if negative
-            else (found[-1] if found else (lines[-1] if lines else "no output"))
-        )
-    )
-    return picked[:160]
+    if refusal:
+        return refusal[-1]
+    if negative:
+        return negative[-1]
+    return found[-1] if found else (lines[-1] if lines else "no output")
 
 
 def finish_floor(rows: Sequence[tuple[str, int, str]], base: str, root: Path) -> int:

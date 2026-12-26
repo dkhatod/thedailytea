@@ -8,6 +8,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class OnboardingResult:
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     job_id: int
     created: bool

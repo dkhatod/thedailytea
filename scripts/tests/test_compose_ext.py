@@ -29,7 +29,7 @@ from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
+from tests.compose_pack_cache import compose_plans, stored_plans  # noqa: E402
 
 ESSAYS = PACKS / "essays"
 LONGFORM = PACKS / "longform"
@@ -220,6 +220,80 @@ def _copy_essays_as(tmp_path: Path, pack_id: str) -> Path:
     readme = target / "README.md"
     readme.write_text(readme.read_text().replace("essays", pack_id), encoding="utf-8")
     return target
+
+
+def _alpha_png_bytes(size: tuple[int, int] = (24, 18)) -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", size, (255, 255, 255, 0))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((3, 2, size[0] - 4, size[1] - 3), fill=(255, 255, 255, 255))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _cutout_pack(tmp_path: Path, *, licence: str = "CC-BY-4.0") -> Path:
+    import hashlib
+
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    pack = _copy_essays_as(tmp_path, "supplied_art")
+    alpha = _alpha_png_bytes()
+    (pack / "cutouts").mkdir()
+    (pack / "cutouts" / "alpha.png").write_bytes(alpha)
+    _rewrite(
+        pack / "pack.json",
+        lambda document: document.update(
+            assets=[
+                {
+                    "path": "cutouts/alpha.png",
+                    "sha256": hashlib.sha256(alpha).hexdigest(),
+                    "licence": licence,
+                    "cutout": {
+                        "source_digest": "a" * 64,
+                        "frame_px": [24, 18],
+                        "kind": "object",
+                    },
+                }
+            ]
+        ),
+    )
+    return pack
+
+
+def test_a_supplied_cutout_pack_asset_validates_digest_licence_and_alignment(
+    tmp_path: Path,
+) -> None:
+    import hashlib
+
+    pack = _cutout_pack(tmp_path / "good")
+    findings, style = compose_ext_core.check_pack(pack, root=REPO)
+    assert style is not None and findings == []
+
+    unlicensed = _cutout_pack(tmp_path / "unlicensed", licence="")
+    findings, _style = compose_ext_core.check_pack(unlicensed, root=REPO)
+    assert any(one.code == "missing_licence" and "licence" in one.fix for one in findings)
+
+    mismatch = _cutout_pack(tmp_path / "mismatch")
+    (mismatch / "cutouts" / "alpha.png").write_bytes(_alpha_png_bytes((26, 18)))
+    findings, _style = compose_ext_core.check_pack(mismatch, root=REPO)
+    codes = {one.code: one for one in findings}
+    assert "asset_digest_mismatch" in codes
+    assert "cutout_alignment_mismatch" in codes
+    assert codes["cutout_alignment_mismatch"].fix
+
+    corrupt = _cutout_pack(tmp_path / "corrupt")
+    (corrupt / "cutouts" / "alpha.png").write_bytes(b"not an image")
+    _rewrite(
+        corrupt / "pack.json",
+        lambda document: document["assets"][0].update(
+            sha256=hashlib.sha256(b"not an image").hexdigest()
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(corrupt, root=REPO)
+    assert any(one.code == "cutout_asset_unreadable" and one.fix for one in findings)
 
 
 def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(
@@ -498,11 +572,11 @@ def test_longform_pack_previews_its_desk_pages_and_changes_the_paper_data_only()
     base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4",))
     assert not any(page.desk == "longform" for page in base.page_plans["a4"].pages)
     first_plan = edit(
-        edition("longform-one", "Weekend", date(2026, 12, 1)),
+        edition("curated-fixture", "Weekend", date(2026, 12, 1)),
         cut_rule=style.body_cut,
         style=style,
     )
-    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4",))
+    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4", "phone"))
     second_plan = edit(
         edition("longform-two", "Print", date(2026, 12, 2)),
         cut_rule=style.body_cut,

@@ -16,7 +16,10 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from app.services.supplied_cutout import SuppliedCutout
 
 from app.services.picture_budgets import (
     MAX_ENLARGED_PER_RUN as MAX_ENLARGED_PER_RUN,
@@ -42,7 +45,8 @@ class DecodePasses:
     `owed_cutouts` is the printed night's rule (D237): a picture a page prints is re-read until it
     states a cut-out or the reason it has none, even when every other measurement is already there.
     Ingest leaves it off: a measured picture is measured once, and the cut-out pass rides on that
-    decode or waits for the night that prints it.
+    decode or waits for the night that prints it. Supplied pack-pinned alpha assets travel here
+    and bypass the model rows, so no model is spent or required for them.
     """
 
     subject: SubjectBudget = field(default_factory=SubjectBudget)
@@ -53,6 +57,7 @@ class DecodePasses:
     cutouts: bool = True
     #: Whether this run may spend the upscaler on a poster candidate.
     enlarge: bool = True
+    supplied: tuple[SuppliedCutout, ...] = ()
 
     def owes_cutout(self, picture: dict[str, Any], *, lead: bool = True) -> bool:
         """Whether this picture still owes a cut-out offer or a stated reason for having none."""
@@ -189,11 +194,29 @@ def _state_cutout(
 
     if passes is None or not body:
         return
+    if passes.supplied:
+        from app.services.supplied_cutout import apply_supplied_cutout
+
+        outcome = apply_supplied_cutout(picture, body, passes.supplied)
+        if outcome is not None:
+            if outcome.fact is not None:
+                _state_offer(picture, outcome.fact)
+            else:
+                _state_absence(picture, outcome.absent or "provenance_inconsistent")
+            return
+    facts = picture.get("picture_facts")
+    existing = facts.get("cutout") if isinstance(facts, dict) else None
+    if (
+        isinstance(existing, dict)
+        and existing.get("origin") == "supplied"
+        and existing.get("source_digest") == matting.content_digest(body)
+        and existing.get("source_digest") == (facts or {}).get("content_hash")
+    ):
+        return
     if not passes.cutouts:
         # why: the run spends no matting model, so it states no cut-out answer · D237
         # why: a pass that does spend the model must still find the cut-out owed · D237
         return
-    facts = picture.get("picture_facts")
     capacity = facts.get("capacity") if isinstance(facts, dict) else None
     if not isinstance(capacity, dict):
         return

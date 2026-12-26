@@ -74,8 +74,8 @@ async def _post_with_worker(
 
 
 async def _listed(api: httpx.AsyncClient) -> list[dict]:
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    return (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    return (await api.get(f"/v1/papers/{paper}/sources")).json()
 
 
 def _cover_png() -> bytes:

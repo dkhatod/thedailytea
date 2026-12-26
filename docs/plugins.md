@@ -1,3 +1,8 @@
+---
+governs: backend/app/api/v1/sources.py backend/app/api/v1/source_shapes.py backend/app/api/v1/source_tags.py backend/app/services/sources.py backend/app/services/plugins.py backend/app/plugins/sdk.py
+verified: 2026-12-25
+---
+
 # Plugins and ingestion
 
 A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.6.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
@@ -44,7 +49,7 @@ Restart the worker so it records the manifest in `plugins`, then `POST /v1/sourc
 
 `async fetch(ctx, config) -> FetchResult`: a list of items or a typed failure. `ctx` provides:
 
-- `ctx.http`: the shared fetch client — the only route to the network.
+- `ctx.http`: the shared fetch client — the only route to the network. `make ext` checks reject statically identifiable direct HTTP calls or client construction (including ordinary import aliases) as `direct_http`; exception-only references such as `httpx.HTTPError` are not network I/O and stay clean (coverage and limits in [extension seams](extension-seams.md#source-plugin-front-door)).
 - `ctx.render(url)`: worker-only stealth render for pages `ctx.http` cannot reach; one call is one browser launch; budget is the plugin's `timeout_s`.
 - `ctx.scrape(recipe)`: host-owned selector resolver; recipes and plugins never import Scrapling.
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
@@ -76,7 +81,7 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 
 ## Sources and configuration
 
-Source creation is one discriminated `POST /v1/sources` body (`type: feed|substack|plugin|recipe`) with shared `profile_id`/`verify`/`tags` fields; the old per-type add routes and the `PUT /v1/sources/tags` bulk route are retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: a failed first fetch removes the source unless the failure is `unreachable`, `timeout` or `rate_limited`, which keeps it marked failing for later retry. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
+Source creation has four per-type routes: `POST /v1/sources/substack` (`handle_or_url`), `POST /v1/sources/feed` (`url`), `POST /v1/sources/plugin` (`plugin_id`, `config` and `name`; optional `alias`), and `POST /v1/sources/recipe` (`recipe_id`). Each accepts optional `paper_id`, `verify` (default true) and `tags` fields, and Substacks and recipes also accept optional `name`; there is no collection-wide add route and no discriminated `type` body. `PUT /v1/sources/{source_id}/tags` replaces one source's channels; the old bulk tags route is retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: an empty first fetch is accepted for a configured plugin source or a recipe; a failed first fetch removes the source, except that `POST /v1/sources/plugin` keeps it for later retry when the failure is `unreachable`, `timeout` or `rate_limited`. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
 
 ## Fetch layer and failures
 

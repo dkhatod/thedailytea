@@ -25,10 +25,8 @@ from __future__ import annotations
 import base64
 import hashlib
 from collections.abc import Iterable
-from io import BytesIO
 from pathlib import Path
 
-from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
 from app.curated.contracts.common import JsonScalar, Reason
@@ -37,6 +35,7 @@ from app.curated.contracts.page_plan import NativeFace
 from app.curated.contracts.style import Style
 
 from . import glyph_coverage
+from .face_subset import subset_woff2
 
 #: The build inputs a face is struck from, beside the module that reads them. A source is
 #: not served: it is the parent file of the cut that ships (`faces.json` `source`).
@@ -60,27 +59,6 @@ def extra_glyphs(titles: Iterable[str | None]) -> str:
 def _hash(glyphs: str) -> str:
     """The glyph set's hash: the cache key, stable across title order and editions."""
     return hashlib.sha256(glyphs.encode("utf-8")).hexdigest()[:12]
-
-
-def _subset(source: TTFont, codepoints: Iterable[int]) -> bytes:
-    """One woff2 holding exactly the given codepoints of the source face."""
-    options = Options(
-        notdef_outline=True,
-        recalc_timestamp=False,
-        # The face is a title's: keep the outlines and advances, drop nothing the reader
-        # draws. Hints and names are kept whole so a kanji is drawn as its designer cut it.
-        hinting=True,
-    )
-    subsetter = Subsetter(options=options)
-    subsetter.populate(unicodes=list(codepoints))
-    subsetter.subset(source)
-    # A face is content-addressed: the same glyphs must yield the same bytes, so the file
-    # carries no compile timestamp (`TTFont.recalcTimestamp` stamps `head.modified`).
-    source.recalcTimestamp = False
-    buffer = BytesIO()
-    source.flavor = "woff2"
-    source.save(buffer)
-    return buffer.getvalue()
 
 
 def native_face(
@@ -131,7 +109,7 @@ def native_face(
                 f"(U+{ord(char):04X}); Fix: a source that draws it, or set the title in "
                 f"the script the source states.",
             )
-    data = _subset(face, (ord(char) for char in glyphs))
+    data = subset_woff2(source, (ord(char) for char in glyphs), font=face)
     digest = _hash(glyphs)
     return NativeFace(
         hash=digest,

@@ -72,9 +72,10 @@ compose-ext:
 ext:
 	uv run python scripts/ext.py $(if $(ARGS),$(ARGS),list)
 
-# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
+# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py over tools/schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
-# exits 1 on drift. It needs a migrated database and prints a skip, exit 0, without one.
+# exits 1 on drift. Fail-closed: a database unreachable or not at this tree's Alembic head exits 2
+# NOT MEASURED (never a skipped pass); `ARGS=--fresh-db` creates, migrates and drops a disposable DB.
 .PHONY: schema-doc
 schema-doc:
 	uv run python scripts/gen_schema_doc.py $(ARGS)

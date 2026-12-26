@@ -36,7 +36,7 @@ it('follows a source on the paper addressed by the page, not the default paper',
 	const request = { ...event('News'), params: { slug: 'paper-b' } };
 	await sourceActions.addSource(request);
 	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/sources/plugin', {
-		method: 'POST', body: { plugin_id: 'google_news', config: { feed: 'topic:WORLD' }, name: 'News', profile_id: 'paper-b' }
+		method: 'POST', body: { plugin_id: 'google_news', config: { feed: 'topic:WORLD' }, name: 'News', paper_id: 'paper-b' }
 	});
 });
 
@@ -47,22 +47,22 @@ it('removes only the addressed paper link rather than archiving the account sour
 	body.set('name', 'News');
 	const request = { ...event(''), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };
 	await sourceActions.removeSource(request);
-	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper-b/sources/source-1', { method: 'DELETE' });
+	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/papers/paper-b/sources/source-1', { method: 'DELETE' });
 });
 
 it('files a source added from a section on the addressed paper', async () => {
 	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'News', name: 'News', plugin_id: 'google_news', config: { feed: 'topic:WORLD' } }] });
-	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'News', already_following: false } });
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', paper_id: 'paper-b', name: 'News', already_following: false } });
 	fetchMock.mockResolvedValueOnce({ ok: true, data: {} });
 	const body = new FormData(); body.set('source', 'News'); body.set('section', 'world');
 	const request = { ...event('News'), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };
 	await sourceActions.addSource(request);
-	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper-b/sources/source-1', { method: 'PUT', body: { desk: 'world' } });
+	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/papers/paper-b/sources/source-1', { method: 'PUT', body: { desk: 'world' } });
 });
 
 it('reports when a newly added source could not be filed', async () => {
 	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'News', name: 'News', plugin_id: 'google_news', config: { feed: 'topic:WORLD' } }] });
-	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'News', already_following: false } });
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', paper_id: 'paper-b', name: 'News', already_following: false } });
 	fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
 	const body = new FormData(); body.set('source', 'News'); body.set('section', 'world');
 	const request = { ...event('News'), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };
@@ -72,17 +72,17 @@ it('reports when a newly added source could not be filed', async () => {
 
 it('files the source made by the section setup card', async () => {
 	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ id: 'google_news', config_schema: { type: 'object', properties: { feed: { type: 'string', readOnly: true } } } }] });
-	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'News', already_following: false } });
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', paper_id: 'paper-b', name: 'News', already_following: false } });
 	fetchMock.mockResolvedValueOnce({ ok: true, data: {} });
 	const body = new FormData(); body.set('plugin_id', 'google_news'); body.set('identity', 'Technology'); body.set('section', 'technology');
 	const request = { ...event(''), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };
 	await expect(sourceActions.setupSource(request)).rejects.toMatchObject({ status: 303, location: '/papers/paper-b/sources' });
-	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper-b/sources/source-1', { method: 'PUT', body: { desk: 'technology' } });
+	expect(fetchMock).toHaveBeenLastCalledWith(expect.anything(), '/v1/papers/paper-b/sources/source-1', { method: 'PUT', body: { desk: 'technology' } });
 });
 
 it('lets a topic added from News reach its generated subsection', async () => {
 	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ id: 'google_news', config_schema: { type: 'object', properties: { feed: { type: 'string', readOnly: true } } } }] });
-	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'Archaeology', already_following: false } });
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', paper_id: 'paper-b', name: 'Archaeology', already_following: false } });
 	const body = new FormData(); body.set('plugin_id', 'google_news'); body.set('identity', 'Archaeology'); body.set('section', 'news');
 	const request = { ...event(''), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };
 	await expect(sourceActions.setupSource(request)).rejects.toMatchObject({ status: 303 });
@@ -91,7 +91,7 @@ it('lets a topic added from News reach its generated subsection', async () => {
 
 it('keeps a starter Google News topic automatic when added from News', async () => {
 	fetchMock.mockResolvedValueOnce({ ok: true, data: [{ alias: 'Space', name: 'Space', plugin_id: 'google_news', config: { feed: 'search:space' } }] });
-	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', profile_id: 'paper-b', name: 'Space', already_following: false } });
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { source_id: 'source-1', paper_id: 'paper-b', name: 'Space', already_following: false } });
 	const body = new FormData(); body.set('source', 'Space'); body.set('section', 'news');
 	const request = { ...event(''), params: { slug: 'paper-b' }, request: new Request('http://localhost/papers/paper-b/sources', { method: 'POST', body }) };
 	await expect(sourceActions.addSource(request)).resolves.toMatchObject({ added: 'Space' });
