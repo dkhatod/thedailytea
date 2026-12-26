@@ -83,6 +83,12 @@ def _fake(
     return run
 
 
+@pytest.fixture(autouse=True)
+def _isolated_floor_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(PARITY_OWNED_ENV, raising=False)
+    monkeypatch.delenv(land_check.OWNER_TESTS_CAP_ENV, raising=False)
+
+
 @pytest.fixture
 def root_and_sha(tmp_path: Path) -> tuple[Path, str]:
     root = _repo(tmp_path)

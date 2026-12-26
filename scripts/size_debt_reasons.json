@@ -24,7 +24,6 @@
   "backend/app/curated/flow/draw.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
   "backend/app/curated/flow/furniture/more_paging.py": "base sync f08bb0ce: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/curated/flow/notices.py": "base sync 852d565: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
-  "backend/app/curated/flow/procedural_section.py": "capability-based section contract, plugin dynamic capabilities, blocker fixes and capability tests",
   "backend/app/curated/flow/section_blocks.py": "capability-based section contract, plugin dynamic capabilities, blocker fixes and capability tests",
   "backend/app/curated/flow/section_resolve.py": "capability-based section contract, plugin dynamic capabilities, blocker fixes and capability tests",
   "backend/app/curated/flow/section_result.py": "capability-based section contract, plugin dynamic capabilities, blocker fixes and capability tests",
