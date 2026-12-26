@@ -233,7 +233,6 @@ export function highlightLineRuns(
 	return runs;
 }
 
-/** Whether the highlight covers some of the primitive's carved initial text. */
 export function initialIsMarked(
 	text: string | null | undefined,
 	ranges: PrintedLineRange[] | null | undefined
