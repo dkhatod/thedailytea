@@ -25,6 +25,21 @@ Box = tuple[int, int, int, int]
 
 
 def _primitive_role(role_name: str) -> PrimitiveRole:
+    sheet_roles: dict[str, PrimitiveRole] = {
+        "sheet-title": "title",
+        "sheet-meta": "credit",
+        "sheet-deck": "deck",
+        "sheet-row-num": "row",
+        "sheet-row-title": "row",
+        "sheet-row-duration": "row",
+        "sheet-stats": "label",
+        "sheet-swatch": "note",
+        "sheet-masthead": "masthead",
+        "sheet-folio": "folio",
+        "sheet-colophon": "note",
+    }
+    if role_name in sheet_roles:
+        return sheet_roles[role_name]
     if "label" in role_name or "kicker" in role_name or role_name == "section":
         return "label"
     if "title" in role_name:

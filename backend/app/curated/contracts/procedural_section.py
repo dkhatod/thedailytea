@@ -18,6 +18,8 @@ from pydantic import Field, field_validator, model_validator
 
 from .blocks import Picture
 from .common import SCHEMA_VERSION, CuratedModel, Reason
+from .ordered_rows import OrderedRow
+from .presentation import SectionPresentation
 
 SECTION_FILE = "section.json"
 
@@ -43,11 +45,15 @@ def reason(code: str, family: str = "layout", /, **params: str | int | float | b
 
 
 class SectionEvent(CuratedModel):
-    """One stated event start: exact aware ISO instant, id and label."""
+    """One stated event: aware ISO start, optional stated end, venue, body and credits."""
 
     id: str = ""
     label: str = ""
     at: str = ""
+    end: str = ""
+    venue: str = ""
+    body: str = ""
+    credits: tuple[str, ...] = ()
 
 
 class SectionFacts(CuratedModel):
@@ -59,7 +65,7 @@ class SectionFacts(CuratedModel):
     byline: str | None = None
     reading_minutes: int | None = Field(default=None, ge=1)
     body: tuple[str, ...] = ()
-    rows: tuple[str, ...] = ()
+    rows: tuple[OrderedRow, ...] = ()
     rows_complete: bool = False
     credits: tuple[str, ...] = ()
     caption: str | None = None
@@ -202,6 +208,7 @@ class SectionContract(CuratedModel):
     layout: SectionLayout = Field(default_factory=SectionLayout)
     palette_targets: PaletteTargets = Field(default_factory=PaletteTargets)
     type_roles: SectionTypeRoles = Field(default_factory=SectionTypeRoles)
+    presentation: SectionPresentation | None = None
     allow_cutout: bool = False
     obligations: tuple[SectionObligation, ...] = ()
 

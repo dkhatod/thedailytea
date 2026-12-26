@@ -97,6 +97,7 @@ from .picture import (
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
 from .picture_treatment import PictureTreatmentRow
+from .presentation import Presentation
 from .reason_text import ReasonText
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
@@ -121,6 +122,8 @@ class Style(CuratedModel):
     name: str = Field(min_length=1)
     version: str = Field(min_length=1)
     pack: PackIdentity | None = None
+    #: Schema16 closed presentation rows: quiet sheet recipes, slots and O-U policy.
+    presentation: Presentation = Field(default_factory=Presentation)
     frames: Annotated[list[Frame], AfterValidator(check_frame_selection)] = Field(min_length=1)
     fonts: dict[str, Font] = Field(min_length=1)
     #: How a face role becomes a cut, in the house hand and in a movement's own scope

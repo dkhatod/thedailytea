@@ -36,6 +36,7 @@ class PaletteResult:
     digest: str | None
     adjustments: int
     fallback_cause: str | None
+    swatches: tuple[str, ...] = ()
 
 
 def _house(style: Style) -> Palette:
@@ -132,6 +133,10 @@ def derive_palette(
     if not digest:
         return _fallback(house, source.id, None, rule, "unmeasured_content_hash")
     darkest, lightest, accent_cluster = _rank(clusters)
+    swatches = tuple(
+        one.hex.lower()
+        for one in sorted(clusters, key=lambda one: (luminance(one.hex), one.C, one.hex))
+    )
     if accent_cluster.C < 0.02:
         return _fallback(house, source.id, digest, rule, "no_chromatic_swatch")
     paper = mix(house.paper, lightest.hex.lower(), targets.paper_tint)
@@ -229,6 +234,7 @@ def derive_palette(
         digest=digest,
         adjustments=adjustments,
         fallback_cause=None,
+        swatches=swatches,
     )
 
 

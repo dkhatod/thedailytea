@@ -65,28 +65,79 @@
             "20 August 2016",
             "Boys Don't Cry"
           ],
-          "deck": "A white-framed portrait and its measured palette \u2014 17 tracks, 60:08.",
+          "deck": "A white-framed portrait and its measured palette — 17 tracks, 60:08.",
           "byline": null,
           "reading_minutes": null,
           "body": [],
           "rows": [
-            "Nikes",
-            "Ivy",
-            "Pink + White",
-            "Be Yourself",
-            "Solo",
-            "Skyline To",
-            "Self Control",
-            "Good Guy",
-            "Nights",
-            "Solo (Reprise)",
-            "Pretty Sweet",
-            "Facebook Story",
-            "Close to You",
-            "White Ferrari",
-            "Seigfried",
-            "Godspeed",
-            "Futura Free"
+            {
+              "title": "Nikes",
+              "duration_s": null
+            },
+            {
+              "title": "Ivy",
+              "duration_s": null
+            },
+            {
+              "title": "Pink + White",
+              "duration_s": null
+            },
+            {
+              "title": "Be Yourself",
+              "duration_s": null
+            },
+            {
+              "title": "Solo",
+              "duration_s": null
+            },
+            {
+              "title": "Skyline To",
+              "duration_s": null
+            },
+            {
+              "title": "Self Control",
+              "duration_s": null
+            },
+            {
+              "title": "Good Guy",
+              "duration_s": null
+            },
+            {
+              "title": "Nights",
+              "duration_s": null
+            },
+            {
+              "title": "Solo (Reprise)",
+              "duration_s": null
+            },
+            {
+              "title": "Pretty Sweet",
+              "duration_s": null
+            },
+            {
+              "title": "Facebook Story",
+              "duration_s": null
+            },
+            {
+              "title": "Close to You",
+              "duration_s": null
+            },
+            {
+              "title": "White Ferrari",
+              "duration_s": null
+            },
+            {
+              "title": "Seigfried",
+              "duration_s": null
+            },
+            {
+              "title": "Godspeed",
+              "duration_s": null
+            },
+            {
+              "title": "Futura Free",
+              "duration_s": null
+            }
           ],
           "rows_complete": true,
           "credits": [
@@ -102,8 +153,8 @@
           "kind": "sleeve",
           "url": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg/3000x3000bb.jpg",
           "label": null,
-          "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)",
-          "caption": "Blonde \u2014 Frank Ocean (20 August 2016)",
+          "credit": "Frank Ocean — Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)",
+          "caption": "Blonde — Frank Ocean (20 August 2016)",
           "credit_label": null,
           "facts": {
             "capacity": {
@@ -223,7 +274,7 @@
             "content_hash": "6aeeda0e657a94953f4351b75a8d3acc5d5d62810b4ab7cebe5a0bc08ed430c1"
           }
         },
-        "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)"
+        "credit": "Frank Ocean — Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)"
       },
       {
         "id": "image_rainbows",
@@ -245,9 +296,9 @@
           "rows": [],
           "rows_complete": false,
           "credits": [],
-          "caption": "In Rainbows (Disk 2) \u2014 companion artwork",
-          "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
-          "alt": "In Rainbows (Disk 2) \u2014 companion artwork",
+          "caption": "In Rainbows (Disk 2) — companion artwork",
+          "credit": "Radiohead — In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
+          "alt": "In Rainbows (Disk 2) — companion artwork",
           "zone": null,
           "events": []
         },
@@ -255,8 +306,8 @@
           "kind": "sleeve",
           "url": "https://cdn-images.dzcdn.net/images/cover/353aed6e5bf61cd59943eecedc16b2f2/1000x1000-000000-80-0-0.jpg",
           "label": null,
-          "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
-          "caption": "In Rainbows (Disk 2) \u2014 companion artwork",
+          "credit": "Radiohead — In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
+          "caption": "In Rainbows (Disk 2) — companion artwork",
           "credit_label": null,
           "facts": {
             "capacity": {
@@ -376,7 +427,7 @@
             "content_hash": "8ca24a6492da680d6706720f3287a19926d04cf05c2dd49496d411235367045e"
           }
         },
-        "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)"
+        "credit": "Radiohead — In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)"
       },
       {
         "id": "events_listening",
@@ -388,7 +439,7 @@
         ],
         "priority": 3,
         "facts": {
-          "title": "Listening Room \u2014 Thursday programme",
+          "title": "Listening Room — Thursday programme",
           "meta": [
             "2026-12-24"
           ],
@@ -406,7 +457,7 @@
           "events": [
             {
               "id": "e1",
-              "label": "Doors \u00b7 side A",
+              "label": "Doors · side A",
               "at": "2026-12-24T18:30:00+00:00"
             },
             {
@@ -421,7 +472,7 @@
             },
             {
               "id": "e4",
-              "label": "Late bar \u00b7 second room",
+              "label": "Late bar · second room",
               "at": "2026-12-24T20:00:00+00:00"
             },
             {

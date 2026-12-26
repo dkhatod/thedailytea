@@ -1,0 +1,37 @@
+{
+  "id": "festival_programme",
+  "version": "1.0.0",
+  "schema_version": "16",
+  "kind": "section",
+  "owner": "Edition/Compiler",
+  "description": "Festival Programme prints a non-music programme as a quiet cut-paper sheet from typed events.",
+  "base_style": "magazine",
+  "rows": [
+    "section.json",
+    "tokens.json",
+    "presentation.json",
+    "words.json"
+  ],
+  "provides": [
+    "section:festival_programme"
+  ],
+  "requires": [
+    "style:magazine@16"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}
