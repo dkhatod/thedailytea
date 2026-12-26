@@ -71,6 +71,12 @@ def _parser() -> argparse.ArgumentParser:
         default=eval_sources.PROBE_SAMPLES,
         help="browser probe samples for browser_journey rows (default the shared evidence dir)",
     )
+    parser.add_argument(
+        "--rss-json",
+        type=Path,
+        default=None,
+        help="per-frame fresh-process RSS JSON (tdt.perf.per_frame_rss.v1) for rss_mb",
+    )
     parser.add_argument("--label", default=None, help="bench run label (default eval / eval-fast)")
     parser.add_argument("--n", type=int, default=None, help="measured issues (default 5; --fast 1)")
     return parser
@@ -163,6 +169,7 @@ def run(args: argparse.Namespace, argv: Sequence[str]) -> int:
         pin=pin,
         commit=_git_commit(),
         command=_command(argv),
+        rss_mb=eval_sources.read_rss_mb(args.rss_json),
     )
     doc["bench"]["path"] = bench_path
     if args.record:

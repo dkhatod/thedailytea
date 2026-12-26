@@ -36,6 +36,7 @@ __all__ = [
     "load_json",
     "read_browser_journeys",
     "read_product_spans",
+    "read_rss_mb",
     "read_spans",
     "read_web_spans",
 ]
@@ -48,11 +49,48 @@ PIN_JSON = ROOT / "scripts" / "perf_baseline.json"
 DEFAULT_PERF_DIR = ROOT / "harness-local" / "performance"
 
 SOURCE_STAGES = ("source", "fetch", "store")
+RSS_SCHEMA = "tdt.perf.per_frame_rss.v1"
+RSS_FIELDS = {"a4": "compose_per_frame_a4_mb", "phone": "compose_per_frame_phone_mb"}
 
 
 def load_registry(path: Path = JOURNEYS) -> dict[str, Any]:
     """The data file: rows plus the profile-aware tolerance table."""
     return tomllib.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _positive_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
+
+
+def read_rss_mb(path: Path | None) -> dict[str, float]:
+    """Worst fresh-process per-frame RSS from a `tdt.perf.per_frame_rss.v1` JSON.
+
+    Missing, unreadable, malformed or empty frame samples leave that key absent so
+    `check_perf` exits 2 NOT MEASURED naming it — never a zero or guessed value.
+    """
+    doc = load_json(path) if path is not None else None
+    if not isinstance(doc, Mapping) or doc.get("schema") != RSS_SCHEMA:
+        return {}
+    frames = doc.get("frames")
+    if not isinstance(frames, Mapping):
+        return {}
+    out: dict[str, float] = {}
+    for frame, key in RSS_FIELDS.items():
+        block = frames.get(frame)
+        samples = block.get("samples_mb") if isinstance(block, Mapping) else None
+        if (
+            not isinstance(samples, list)
+            or not samples
+            or not all(_positive_number(value) for value in samples)
+        ):
+            continue
+        out[key] = round(max(float(value) for value in samples), 1)
+    return out
 
 
 def quantile(values: Sequence[float], q: float) -> float | None:
@@ -468,6 +506,7 @@ def snapshot(
     pin: Mapping[str, Any] | None,
     commit: str,
     command: str,
+    rss_mb: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The eval.json document: raw samples, pin keys, scorecard rows, bench facts, metadata."""
     profile = str(bench.get("profile") or "")
@@ -521,7 +560,7 @@ def snapshot(
         "machine": machine,
         "journeys": journeys,
         "p95": p95_pins,
-        "rss_mb": {},
+        "rss_mb": dict(rss_mb or {}),
         "bytes": byte_pins,
         "family_share_pct": family_share,
         "families": families,
