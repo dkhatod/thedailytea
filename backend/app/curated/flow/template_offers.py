@@ -18,11 +18,12 @@ from collections.abc import Mapping
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style
+from app.curated.style_packs import pack_added_formats
 from app.curated.typeset import Cut
 
 from . import page_templates as templates
 from .compose_page import PageFiller
-from .desk_format import DeskPlan
+from .desk_format import DeskPlan, format_spec
 from .section_types import Built
 
 # why: a band over nine tenths of the body cannot share its page with its cast · ADR-0088
@@ -32,6 +33,7 @@ OPENING_SHARE = 0.9
 def filler_for(state: Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
     """One department's page compositor, before its template is chosen."""
     frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
+    bound = desk.format in pack_added_formats(state.style)
     return PageFiller(
         style=state.style,
         cuts=state.cuts,
@@ -47,6 +49,12 @@ def filler_for(state: Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
         band_gap_px=state.style.tokens.spacing_px[1],
         type_scale=state.type_scale,
         drawn=state.drawn,
+        format=format_spec(state.style, desk) if bound else None,
+        body_px=(
+            frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+            if frame is not None
+            else None
+        ),
     )
 
 
@@ -54,6 +62,33 @@ def opens(filler: PageFiller, template: templates.Template, body_px: int) -> int
     """The band's height when this template is a page on this material, else 0."""
     height = filler.opening_px(template)
     return height if 0 < height <= body_px * OPENING_SHARE else 0
+
+
+def oversized_block(filler: PageFiller, body_px: int) -> tuple[str, str, int] | None:
+    """A declared module block with material that cannot fit a fresh page's opening band.
+
+    No material answers zero and is not a refusal: the composer falls back to a text template.
+    A block taller than the opening share has material and would be silently dropped, so the
+    caller refuses with its field, name and measured height.
+    """
+    spec = filler.format
+    if spec is None or body_px <= 0:
+        return None
+    for template in templates.TEMPLATES:
+        slots = [
+            zone.slot
+            for band in template.opening
+            for zone in band.zones
+            if zone.slot in ("module", "module_narrow")
+        ]
+        if not slots:
+            continue
+        height = filler.opening_px(template)
+        if height > body_px * OPENING_SHARE:
+            if slots[0] == "module_narrow":
+                return "module_block_narrow", spec.module_block_narrow, height
+            return "module_block", spec.module_block, height
+    return None
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:

@@ -40,3 +40,16 @@ def check_effects(style: Any) -> None:
 
 def check_faces_hold(style: Any) -> None:
     check_faces(style.fonts, style.faces)
+
+
+def check_block_type_roles(style: Any) -> None:
+    known = set(style.types)
+    allowed = ", ".join(sorted(known))
+    for name, block in style.blocks.items():
+        for primitive in walk_primitives(block.primitives):
+            if primitive.type == "text" and primitive.style not in (None, *known):
+                raise ValueError(
+                    f"blocks.json: blocks[{name!r}] text style {primitive.style!r} is not a "
+                    f"stated type role; allowed: {allowed}; Fix: name a type role the style "
+                    f"states in tokens.json or add that role to the style's types."
+                )

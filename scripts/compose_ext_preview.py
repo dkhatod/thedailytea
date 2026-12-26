@@ -34,11 +34,13 @@ from pydantic import ValidationError  # noqa: E402
 
 from app.curated.contracts.pack import PackError  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
+from app.curated.errors import Refusal  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.probes.pack_cache import compose_cached as compose_plans  # noqa: E402
 from app.curated.style_packs import pack_style, read_pack, read_section_pack  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
+from app.services.curated_compose import CuratedFailure  # noqa: E402
 
 
 def _desk_names(manifest: Any) -> list[str]:
@@ -232,7 +234,10 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             )
         contract, section_preview = fixture
         return section_preview_result(manifest, style, contract, section_preview, started=started)
-    source, measures, edited, composed = _measures(style, fixture, day, desks)
+    try:
+        source, measures, edited, composed = _measures(style, fixture, day, desks)
+    except (Refusal, CuratedFailure) as error:
+        raise ExtError("preview_refused", str(error), 1) from error
     comparison = None
     if style_pack:
         house = load_style(manifest.base_style)
@@ -352,15 +357,18 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
         )
         plan = edit(edition, cut_rule=style.body_cut, style=style)
         kind = "fixture"
-    bundle = review.bundle_of(
-        kind=kind,
-        style=style,
-        plan=plan,
-        facts=facts,
-        cuts=cuts_for(style),
-        source_desks=source_desks,
-        desks_stated=True,
-    )
+    try:
+        bundle = review.bundle_of(
+            kind=kind,
+            style=style,
+            plan=plan,
+            facts=facts,
+            cuts=cuts_for(style),
+            source_desks=source_desks,
+            desks_stated=True,
+        )
+    except (Refusal, CuratedFailure) as error:
+        raise ExtError("preview_refused", str(error), 1) from error
     return {
         "manifest": manifest,
         "style": style,
