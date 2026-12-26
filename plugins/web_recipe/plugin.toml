@@ -13,3 +13,9 @@ data_class = "public"
 timeout_s = 60
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+setup_input = "url"
+
+[capabilities.preview]
+url = true

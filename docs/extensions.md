@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/extension_catalog.py backend/app/api/v1/plugins.py frontend/src/routes/extensions/
-verified: 2026-12-25
+verified: 2026-12-26
 ---
 
 # Extensions: packages and capability contracts
@@ -37,7 +37,11 @@ Source packages are derived from the loaded `plugins` catalog and manifest confi
 bundled `magazine` style is a style package whose version, schema version and assets come from
 the style owner. A package with an unknown or mismatched capability is refused rather than
 silently skipped. The existing `GET /v1/plugins` setup-card read stays as its source-form
-projection, not a second extension page.
+projection, not a second extension page; it also carries each loaded source plugin's
+manifest-derived `capabilities` descriptor (URL extraction, connect, setup input, identity keys,
+name search, preview, auth kind and requirements) for source add/preview surfaces. Preview and
+name search load built-in and `PLUGINS_DIR` plugin modules on demand through the plugin host with
+bounded timeouts and no database handle.
 
 ## UI proof
 
