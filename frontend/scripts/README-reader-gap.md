@@ -1,7 +1,10 @@
 # Reader gap check
 
-This check gives an agent page-level evidence about the real development reader. It is **not** a
-full composition quality gate and it cannot decide whether a page is artistically good.
+This check gives an agent plan-level evidence about a reader plan. It is **not** a full
+composition quality gate and it cannot decide whether a page is artistically good. The
+browser-driven snapshot, historical and fault modes measured the legacy `PlacedSheet` renderer and
+were retired with it; the curated page plan is drawn by `CuratedPage` and covered by the curated
+unit, print and browser specs.
 
 It has two halves, and the split is the point:
 
@@ -14,28 +17,11 @@ It has two halves, and the split is the point:
 
 ## Running it
 
-For a self-contained reader run, pass a frozen plan. The command copies the frontend and installed
-dependencies into a private temporary directory, starts its own development server, hashes that copy
-before and after the run, and removes it afterward:
+The CLI runs the plan half only; it launches no browser. Compare a frozen plan with a reference
+plan selected by the caller:
 
 ```sh
-cd frontend
-CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
-  npm run audit:reader -- /path/to/frozen/plan-a4.json a4 estimate private --snapshot
-```
-
-The report records the snapshot hash and browser and Node versions. The source tree is hashed before
-and after the copy; a source change or a different copy aborts the run. The private copy is checked
-again after the browser runs. It binds the private frontend files and copied dependencies, **not**
-the supplied plan to a current composer build, the browser executable, system fonts, remote
-resources, or the snapshot to a Git commit. A changed snapshot aborts without page findings. The
-caller must supply the intended input. `snapshot-fail` describes that input and snapshot; it is not a
-current-build verdict. The copied dependencies make this mode slower and require temporary disk
-space.
-
-To compare a frozen plan with a reference plan selected by the caller:
-
-```sh
+# In another terminal:
 cd frontend
 npm run audit:reader -- /path/to/frozen/plan-a4.json a4 estimate http://127.0.0.1:5199 --reference /path/to/reference/plan-a4.json
 ```
@@ -46,29 +32,14 @@ current and the renderer is not bound. This mode does not launch a browser. The 
 so it reports `mechanical.findings` for the plan you passed — including the free-space comparison,
 the only check that needs two plans — and exits `1` if it has any.
 
-To investigate a historical plan without claiming a current-build result, start the development
-reader and run:
+The historical and snapshot browser modes were retired with the legacy renderer; they no longer
+run. `measured` may still be passed when the plan's pass is known; it is caller-supplied, not
+verified.
 
-```sh
-npm run dev -- --host 127.0.0.1 --port 5199
-# In another terminal:
-CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
-  npm run audit:reader -- /path/to/frozen/plan-a4.json a4 estimate http://127.0.0.1:5199 --historical
-```
-
-Omit `CHROME_BIN` to use Playwright's installed Chromium. Use `measured` instead of `estimate` only
-when that is known. The pass is caller-supplied, not verified. Historical mode copies the input into a
-uniquely named reader fixture, checks that copy's digest, and removes it on exit. It does not read the
-shared slice output itself. The development route must be available; preview/production routes return
-404.
-
-The JSON report contains the plan and material hashes, shape, caller-supplied pass, Git revisions,
-`mechanical` (findings, notes, recorded moves, free space, verdict), `editorial` (per page and the
-four asks), a result per page, and the checks it did not perform. It does not print article content.
-Git revisions do not bind a dirty worktree; the snapshot hash binds the copied files rather than a
-commit. Page-level `evidence` states observed line counts and overflow; `planned.used_px` is a plan
-estimate, not a browser measurement. Line counts cover body text rectangles intersecting the sheet;
-other ancestor clipping is not checked.
+The JSON report contains the plan and material hashes, shape, caller-supplied pass, Git revision,
+`mechanical` (findings, notes, free space, verdict), `editorial` (per page and the four asks), an
+empty `pages` list, and the checks it did not perform. It does not print article content. Git
+revisions do not bind a dirty worktree.
 
 ## What counts as an observation
 
@@ -120,28 +91,9 @@ on every page. A measurement without its provenance is a sample of an unknown po
 
 ## Breaking a page on purpose
 
-`--fault=<name>` injects one defect into the drawn plan before any rect is read, for end-to-end
-falsifiers of the browser observation itself. Nothing changes without the flag: a clean run takes the
-same path and reads the same pixels.
-
-| fault | what it breaks | finding that must appear |
-| --- | --- | --- |
-| `overlap-headline` | every headline is pulled down over the body text below it | `reader.text-overlap` |
-| `region-overflow` | one placement prints past the rows it was allocated | `reader.region-overflow` |
-| `clip-ancestor` | every placement body is cut to 6px by `overflow: hidden` | `reader.text-clipped` |
-| `missing-page` | the last sheet the plan states is not drawn | page `incomplete` |
-| `missing-font` | every font request is aborted | `reader.font-not-loaded` |
-
-A faulted run records `header.faults`, `provenance.faults` (what each fault breaks and what it must
-cause) and `provenance.fault_effects` (which sheet it actually touched), and it can never return
-`mechanical-clear`: the page it looked at is not the page the plan asked for.
-
-```sh
-node frontend/scripts/reader-gap-check.mjs harness-local/slice/out/long-read/plan-a4.json a4 measured \
-  http://localhost:5199 --historical --fault=clip-ancestor
-CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
-  node --test frontend/scripts/reader-gap-browser-falsifiers.browser.mjs   # the external falsifiers
-```
+The `--fault=<name>` seam and its browser falsifiers were retired with the legacy renderer and no
+longer exist. The geometry and stability rules below remain in `reader-gap-core.mjs` and its unit
+tests.
 
 ## Box fit, not row crossing
 
@@ -253,24 +205,17 @@ gap: the plan's own numbers are not the page.
 
 ## Overall and exit codes
 
-- **Mechanical failure:** a finding above, or a page the browser measured that breaks the plan's
-  column count or draws a line outside the sheet. Missing pages and unmeasurable pages are
-  **incomplete**, not passes. A page that draws a rect the audit cannot read as a line box is
-  `incomplete` too, and `mechanical.unmeasured_pages` names the rect, the typeface that failed
-  (`fonts`) or the two readings that disagreed (`unstable`).
+- **Mechanical failure:** a finding above. Missing pages and unmeasured pages are **incomplete**,
+  not passes.
 - **Editorial advisory:** the report always renders; it cannot fail the run.
-- **Overall:** snapshot or historical mode returns `<mode>-fail` if the mechanical half found
-  anything; otherwise `<mode>-incomplete`. Reference mode returns `stale` or `incomplete`. No mode can
-  return `pass`.
-- **Exit code:** `1` means a mechanical finding — in every mode. `2` means stale, incomplete, or a
-  setup error.
+- **Overall:** reference mode returns `stale` or `incomplete`. No mode can return `pass`.
+- **Exit code:** `1` means a mechanical finding. `2` means stale, incomplete, or a setup error.
 
 Harness checks: `node --test frontend/scripts/` (the advisory rule for free space, the six facts of
-a refused opening, the measurement-stability rules, the provenance record and the fault seam).
+a refused opening, the measurement-stability rules and the provenance record).
 
 Unit checks: `npm run test:unit -- --run src/lib/layout/readerGapAudit.test.ts
-src/lib/layout/readerGapInvariants.test.ts src/lib/layout/readerSnapshot.test.ts
-src/routes/workbench/plan/pinnedInventory.test.ts`. Every invariant has a test-the-test: a doctored
-plan that makes it red, and the same fixture clean. Those fixtures are objects built in the test, so
-no mutable shared directory can make one of them green. The separate `planContinuity.test.ts`
-protects the previously fixed split-paragraph defect.
+src/lib/layout/readerGapInvariants.test.ts src/lib/layout/readerSnapshot.test.ts`. Every invariant
+has a test-the-test: a doctored plan that makes it red, and the same fixture clean. Those fixtures
+are objects built in the test, so no mutable shared directory can make one of them green. The
+separate `planContinuity.test.ts` protects the previously fixed split-paragraph defect.

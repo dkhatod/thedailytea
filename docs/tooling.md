@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/verify_changed.py scripts/derive_manifest.py scripts/derive_gate.py scripts/rederive.py scripts/wave_materialize.py
-verified: 2026-12-24
+verified: 2026-12-25
 ---
 
 # Tooling and checks

@@ -163,6 +163,7 @@
 .curated-sheet {
 	content-visibility: auto;
 	contain-intrinsic-size: auto 720px auto 1020px;
+	transition: opacity var(--motion-fade) var(--motion-ease);
 }
 
 .curated-sheet.is-ready {
@@ -172,7 +173,6 @@
 .curated-sheet.is-off {
 	opacity: 0;
 	pointer-events: none;
-	transition: opacity var(--motion-fade) var(--motion-ease);
 }
 
 .curated-sheet.is-target {
