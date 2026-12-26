@@ -536,13 +536,10 @@ def _run_stage(
     argv = [_tests_target(found), found.files_arg()]
     timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests" else None
     bounded = selection_bounds.bounds_for(found.tests, timeout)
-    if bounded.timeout is not None:
-        timeout = bounded.timeout
-    if timeout is not None:
-        argv.append(f"TIMEOUT={timeout}")
-    code, tests_seconds = _run(argv, run, env={**_child_env(run_file), **bounded.env})
-    if bounded.corpus_files:
-        print(f"verify-changed: {bounded.receipt(timeout)}")
+    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)
+    code, tests_seconds = _run(argv, run, env=env)
+    if receipt:
+        print(receipt)
     _record_selection(found, kind, run_file, pr)
     audit = _audit_run(found, kind, run_file)
     refusal = _refusal_for(code, audit)

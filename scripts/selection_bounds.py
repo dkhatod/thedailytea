@@ -22,6 +22,15 @@ class SelectionBounds:
             f" · workers {CORPUS_WORKERS} · TIMEOUT={timeout}"
         )
 
+    def stage(
+        self, argv: list[str], base_env: dict[str, str], owner_timeout: str | None
+    ) -> tuple[list[str], dict[str, str], str | None]:
+        timeout = self.timeout or owner_timeout
+        if timeout is not None:
+            argv.append(f"TIMEOUT={timeout}")
+        receipt = f"verify-changed: {self.receipt(timeout)}" if self.corpus_files else None
+        return argv, {**base_env, **self.env}, receipt
+
 
 def bounds_for(tests: tuple[str, ...], owner_timeout: str | None) -> SelectionBounds:
     known = frozenset(CORPUS_QUALITY_FILES)
