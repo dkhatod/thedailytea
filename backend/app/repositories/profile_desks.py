@@ -45,6 +45,20 @@ class ProfileDeskRepository(BaseRepository):
         if owned.first() is None:
             raise NotFoundError("paper")
         keys = [choice.desk_id for choice in choices]
+        collisions = await self._session.execute(
+            text(
+                "SELECT section_key FROM paper_sections"
+                " WHERE paper_id = :p AND user_id = :u AND custom = true"
+                " AND section_key = ANY(:keys)"
+            ),
+            {"p": profile_id, "u": self.user_id, "keys": keys},
+        )
+        collided = collisions.scalars().first()
+        if collided is not None:
+            raise ValueError(
+                f"desk choice {collided!r} names a custom section on this paper;"
+                " Fix: choose another desk id or remove the custom section"
+            )
         await self._session.execute(
             text(
                 "DELETE FROM paper_sections WHERE paper_id = :p AND user_id = :u"
@@ -53,7 +67,7 @@ class ProfileDeskRepository(BaseRepository):
             {"p": profile_id, "u": self.user_id, "keys": keys},
         )
         for choice in choices:
-            await self._session.execute(
+            saved = await self._session.execute(
                 text(
                     "INSERT INTO paper_sections"
                     " (paper_id, user_id, section_key, room, hidden, position, name,"
@@ -64,6 +78,7 @@ class ProfileDeskRepository(BaseRepository):
                     " position = EXCLUDED.position, name = EXCLUDED.name,"
                     " parent_section_key = EXCLUDED.parent_section_key, cloth = EXCLUDED.cloth"
                     " WHERE paper_sections.custom = false"
+                    " RETURNING section_key"
                 ),
                 {
                     "p": profile_id,
@@ -77,3 +92,7 @@ class ProfileDeskRepository(BaseRepository):
                     "cloth": choice.cloth,
                 },
             )
+            if saved.first() is None:
+                raise ValueError(
+                    f"desk choice {choice.desk_id!r} was not saved; Fix: choose another desk id"
+                )

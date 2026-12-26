@@ -11,7 +11,7 @@ A paper's sections are configured over the shared procedural-section owner ([pro
 
 - A section has a stable `id`, `name`, optional one-level `parent`, sibling `position`, `hidden`, `room` (`less`/`usual`/`more`), `intent.emphasis`, `allowed_capabilities`/`required_capabilities`, `priority` (higher wins, 0–99), optional `cap` and `fallback`.
 - Style desks (`origin: style`) come from the paper's style; a PUT stores only the fields that differ from the style defaults, so later style changes still apply. Paper-owned sections (`origin: custom`) are rows in `paper_sections` with `custom = true`; omitting one deletes it. Omission of a style desk resets it to the style's defaults.
-- A PUT updates the section fields it owns in place and preserves the desks surface's `cloth` and carried `reader_*`/`topic-*` rows. A custom id equal to a carried row is refused (`invalid_section_config` 422); a style desk whose only stored difference is `cloth` keeps its row.
+- A PUT updates the section fields it owns in place and preserves the desks surface's `cloth` and carried `reader_*`/`topic-*` rows. A custom id in the reserved `reader_*`/`topic-*` namespace or equal to a carried row is refused (`invalid_section_config` 422) before any write; a style desk whose only stored difference is `cloth` keeps its row.
 - Subsections are one level under a top-level section; nesting deeper, self-parenting, duplicate sibling positions, two homes for one source, or a home plus Also/Never on the same section are refused (`invalid_section_config` 422). A subsection never becomes the fallback.
 - A paper section states capability eligibility only (`allowed_capabilities`, `required_capabilities`); routing in `arranged` mode or extra shared constraints are refused rather than silently dropped.
 
@@ -45,4 +45,4 @@ Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, h
 
 ## Existing desks endpoint
 
-`GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for the current settings surface. Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows.
+`GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for the current settings surface. Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows; a choice whose id names an existing custom section row is refused (`invalid_desk_choice` 422) before any write instead of being echoed unpersisted.

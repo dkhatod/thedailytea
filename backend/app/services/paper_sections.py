@@ -265,6 +265,11 @@ def _normalize(state: _State, proposed: PaperSectionConfig) -> PaperSectionConfi
                 f"section {spec.id!r} is already a desk choice on this paper; "
                 "Fix: edit it on the desks surface or choose another section id"
             )
+        if spec.id.startswith(("reader_", "topic-")):
+            raise ValueError(
+                f"section {spec.id!r} is in the reserved reader/topic desk namespace; "
+                "Fix: choose another section id or manage it on the desks surface"
+            )
         _validate_supported(spec)
         if spec.fallback:
             raise ValueError(
