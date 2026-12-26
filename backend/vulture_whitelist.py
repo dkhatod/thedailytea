@@ -24,6 +24,9 @@ _ = signum  # unused variable (backend/app/worker_cli.py:58)
 _every_quote_stands_once = None
 _ = _every_quote_stands_once  # unused method (backend/app/curated/contracts/quote_display.py:41)
 
+_origin_states_its_provenance = None
+_ = _origin_states_its_provenance  # why: pydantic model validator callback · vulture
+
 # `law_share` / `unstated_air` — the air law's owner exposes them to the air tests
 # (`backend/tests/page_air.py` re-exports both); vulture scans `backend/app` only, so a
 # test-facing API has no caller in its scan set. Import-boundary false positive.
@@ -434,3 +437,8 @@ enlarged_sharpness = None
 _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+flavor = None
+_ = flavor  # why: fontTools TTFont attribute set for woff2 save · vulture
+recalcTimestamp = None
+_ = recalcTimestamp  # why: fontTools TTFont dynamic attribute read on save · vulture

@@ -36,7 +36,7 @@ VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 #: One line, the same apt invocation nightly's `guards` job already uses for `make selftest`.
 RIPGREP_INSTALL = "sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
-FRONTEND_STEP = "Install frontend tree (verify-changed's whole-suite fallback)"
+FRONTEND_STEP = "Install frontend tree (verify-changed frontend/fallback selection)"
 SUITE_STEP = "Full suite and receipt (make land-suite)"
 
 
@@ -87,7 +87,7 @@ def test_the_backend_installs_the_frontend_tree_before_the_landing_floor() -> No
     npm_at, npm = _step_at(backend, FRONTEND_STEP)
     floor_at, _ = _step_at(backend, FLOOR_STEP)
     assert npm.get("working-directory") == "frontend", npm
-    assert npm.get("run") == "npm ci --no-audit --no-fund", npm
+    assert "npm ci --no-audit --no-fund" in str(npm.get("run")), npm
     assert npm_at < floor_at, (
         "the floor runs verify-changed, whose frontend fallback calls `make tests-fe` → "
         "`npx vitest --run`; with node_modules installed after it, that fallback reds on "

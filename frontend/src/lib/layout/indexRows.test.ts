@@ -150,7 +150,7 @@ describe('the API body reaches the sheet', () => {
 	const detail = (extra: Record<string, unknown>): EditionDetailDto =>
 		({
 			id: 'edition-1',
-			profile_id: 'profile-1',
+			paper_id: 'profile-1',
 			number: 42,
 			composed_at: '2026-11-11T06:00:00Z',
 			status: 'ready',

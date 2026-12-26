@@ -7,6 +7,7 @@ config-hash index are part of what these tests prove.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import httpx
@@ -34,7 +35,7 @@ async def _paper_with(
     for handle in handles:
         r = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
         assert r.status_code == 201
-    paper = (await api.get("/v1/profiles/default")).json()
+    paper = (await api.get("/v1/papers/default")).json()
     return user_id, uuid.UUID(paper["id"])
 
 
@@ -74,7 +75,7 @@ async def test_refresh_ingests_posts_and_skips_unchanged_ones(
     assert (result.items_seen, result.items_new) == (3, 1)
     assert await _titles(session, user_id) == ["First post", "Second post", "Third post"]
 
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert (sources[0]["health"], sources[0]["last_run_status"]) == ("ok", "ok")
     canonical = await session.execute(
         text("SELECT canonical_url FROM item_versions WHERE user_id = :u AND title = 'Third post'"),
@@ -104,7 +105,7 @@ async def test_a_failing_source_fails_alone(
         ("ok", None),
     ]
     assert await _titles(session, user_id) == ["Good post"]
-    by_alias = {s["alias"]: s for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
+    by_alias = {s["alias"]: s for s in (await api.get(f"/v1/papers/{paper}/sources")).json()}
     assert by_alias["broken"]["health"] == "degraded"
     assert by_alias["broken"]["last_run_error"] == "unreachable"
     assert by_alias["good"]["health"] == "ok"
@@ -121,6 +122,14 @@ async def test_a_slow_source_is_cut_off_at_the_deadline(
     user_id, paper = await _paper_with(api, users, "fast", "slow")
     web.bodies["fast.substack.com"] = feed(("ok", "Fast post"))
     web.bodies["slow.substack.com"] = "hang"
+    waits = 0
+
+    async def wait_for_fast_then_cut(tasks, remaining_s):
+        nonlocal waits
+        waits += 1
+        if waits == 1:
+            return await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        return set(), set(tasks)
 
     async with web.client() as http:
         results = await refresh_profile_sources(
@@ -130,7 +139,9 @@ async def test_a_slow_source_is_cut_off_at_the_deadline(
             plugins=plugins,
             http=http,
             deadline_s=1.0,
+            wait=wait_for_fast_then_cut,
         )
+    assert waits == 2
     assert [r.status for r in results] == ["ok"]
     assert await _titles(session, user_id) == ["Fast post"]
 
@@ -276,7 +287,7 @@ async def test_a_writers_profile_link_follows_the_publication_it_writes(
     assert r.status_code == 201, r.text
     added = r.json()
     assert added["feed_url"] == "https://substack.com/@writer"
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     user_id = (
         await session.execute(
             text("SELECT user_id FROM sources WHERE id = :id"), {"id": added["source_id"]}

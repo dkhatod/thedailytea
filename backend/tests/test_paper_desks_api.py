@@ -1,4 +1,4 @@
-"""The desks one paper shows: GET and PUT /v1/profiles/{id}/desks.
+"""The desks one paper shows: GET and PUT /v1/papers/{id}/desks.
 
 A desk reports the sources its paper printed in the latest edition, a followed
 topic files its own desk on the paper that follows it, and a listening source is
@@ -39,10 +39,10 @@ async def test_sections_report_sources_printed_in_this_papers_latest_edition(
     await session.commit()
     await ComposeService(session).compose(paper, now=CURATED_NOW, trigger="manual")
     await session.commit()
-    response = await client.get(f"/v1/profiles/{paper}/desks")
+    response = await client.get(f"/v1/papers/{paper}/desks")
     assert response.status_code == 200, response.text
     assert any("Printed Publication" in desk["recent_sources"] for desk in response.json()["desks"])
-    untouched = await client.get(f"/v1/profiles/{other}/desks")
+    untouched = await client.get(f"/v1/papers/{other}/desks")
     assert untouched.status_code == 200, untouched.text
     assert all(not desk["recent_sources"] for desk in untouched.json()["desks"])
 
@@ -58,7 +58,7 @@ async def test_followed_topic_creates_a_desk_only_for_its_paper_and_composes(
     other = await make_paper(session, user_id)
     await session.commit()
     saved = await client.put(
-        f"/v1/profiles/{paper}/desks",
+        f"/v1/papers/{paper}/desks",
         json={"desks": [{"desk_id": "anime", "position": 0}, {"desk_id": "news", "position": 1}]},
     )
     assert saved.status_code == 200, saved.text
@@ -89,8 +89,8 @@ async def test_followed_topic_creates_a_desk_only_for_its_paper_and_composes(
         },
     )
     await session.commit()
-    before = await client.get(f"/v1/profiles/{paper}/desks")
-    untouched = await client.get(f"/v1/profiles/{other}/desks")
+    before = await client.get(f"/v1/papers/{paper}/desks")
+    untouched = await client.get(f"/v1/papers/{other}/desks")
     assert before.status_code == untouched.status_code == 200
     assert "topic-archaeology" in {row["desk_id"] for row in before.json()["desks"]}
     assert "topic-archaeology" not in {row["desk_id"] for row in untouched.json()["desks"]}
@@ -124,7 +124,7 @@ async def test_listening_names_automatically_filed_source_from_its_last_edition(
     await session.commit()
     await ComposeService(session).compose(paper, now=CURATED_NOW, trigger="manual")
     await session.commit()
-    response = await client.get(f"/v1/profiles/{paper}/desks")
+    response = await client.get(f"/v1/papers/{paper}/desks")
     assert response.status_code == 200, response.text
     listening = next(desk for desk in response.json()["desks"] if desk["desk_id"] == "listening")
     assert "Switched On Pop" in listening["recent_sources"]
