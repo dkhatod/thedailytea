@@ -11,6 +11,7 @@ A paper's sections are configured over the shared procedural-section owner ([pro
 
 - A section has a stable `id`, `name`, optional one-level `parent`, sibling `position`, `hidden`, `room` (`less`/`usual`/`more`), `intent.emphasis`, `allowed_capabilities`/`required_capabilities`, `priority` (higher wins, 0–99), optional `cap` and `fallback`.
 - Style desks (`origin: style`) come from the paper's style; a PUT stores only the fields that differ from the style defaults, so later style changes still apply. Paper-owned sections (`origin: custom`) are rows in `paper_sections` with `custom = true`; omitting one deletes it. Omission of a style desk resets it to the style's defaults.
+- A PUT updates the section fields it owns in place and preserves the desks surface's `cloth` and carried `reader_*`/`topic-*` rows. A custom id equal to a carried row is refused (`invalid_section_config` 422); a style desk whose only stored difference is `cloth` keeps its row.
 - Subsections are one level under a top-level section; nesting deeper, self-parenting, duplicate sibling positions, two homes for one source, or a home plus Also/Never on the same section are refused (`invalid_section_config` 422). A subsection never becomes the fallback.
 - A paper section states capability eligibility only (`allowed_capabilities`, `required_capabilities`); routing in `arranged` mode or extra shared constraints are refused rather than silently dropped.
 
@@ -40,7 +41,7 @@ Material no section claims lands in the explicit **Unfiled** bucket with `routin
 - `PUT /v1/papers/{paper_id}/sections` — replaces the whole configuration in one transaction and returns the saved configuration plus a receipt (`changes`, `dropped_routes`, `unfiled_sources`).
 - `POST /v1/papers/{paper_id}/routing/preview` — dry-run of an optional proposed `config` over the paper's real material; returns the forecast and receipt and writes nothing. With no body it previews the saved configuration.
 
-Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, home cleared), drops its routes, and never deletes sources or items; material that no remaining section claims appears in `receipt.unfiled` and `forecast.unfiled` on the preview. Discard is simply not saving; Undo is saving the previous `GET` configuration again. Published editions are immutable and untouched by any section or route change.
+Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, home cleared), drops its routes, and never deletes sources or items; material that no remaining section claims appears in `receipt.unfiled` and `forecast.unfiled` on the preview. A home move from one live section to another stays in `dropped_routes` and does not appear in `unfiled_sources`, which names sources with no active proposed home (route removed, home section deleted, or home hidden). Discard is simply not saving; Undo is saving the previous `GET` configuration again. Published editions are immutable and untouched by any section or route change.
 
 ## Existing desks endpoint
 

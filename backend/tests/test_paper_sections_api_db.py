@@ -333,6 +333,148 @@ async def test_tenancy_404_and_invalid_config_refusals(
     assert (await client.post(f"/v1/papers/{paper}/routing/preview", json={})).status_code == 404
 
 
+async def test_sections_put_preserves_desk_cloth_and_carried_reader_rows(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await session.commit()
+    reader_choice = {
+        "desk_id": "reader_blockbusters",
+        "room": "usual",
+        "hidden": False,
+        "position": None,
+        "name": "Blockbusters",
+        "parent_desk_id": "news",
+        "cloth": "wine",
+    }
+    put = await client.put(
+        f"/v1/papers/{paper}/desks",
+        json={
+            "desks": [
+                {
+                    "desk_id": "news",
+                    "room": "usual",
+                    "hidden": False,
+                    "position": None,
+                    "cloth": "wine",
+                },
+                {"desk_id": "anime", "room": "less", "hidden": False, "position": 7},
+                reader_choice,
+            ]
+        },
+    )
+    assert put.status_code == 200, put.text
+    body = (await client.get(f"/v1/papers/{paper}/sections")).json()
+    payload = config_from_get(body)
+    payload["sections"].append(custom("zines", position=100))
+    saved = await client.put(f"/v1/papers/{paper}/sections", json=payload)
+    assert saved.status_code == 200, saved.text
+    desks = (await client.get(f"/v1/papers/{paper}/desks")).json()["desks"]
+    news = next(row for row in desks if row["desk_id"] == "news")
+    assert news["cloth"] == "wine" and news["stated"] is True
+    mine = next(row for row in desks if row["desk_id"] == "reader_blockbusters")
+    assert mine["name"] == "Blockbusters"
+    assert mine["parent"] == "news"
+    assert mine["cloth"] == "wine"
+    assert mine["stated"] is True
+    reset_payload = {**payload, "sections": [s for s in payload["sections"] if s["id"] != "anime"]}
+    reset = await client.put(f"/v1/papers/{paper}/sections", json=reset_payload)
+    assert reset.status_code == 200, reset.text
+    reset_desks = (await client.get(f"/v1/papers/{paper}/desks")).json()["desks"]
+    anime = next(row for row in reset_desks if row["desk_id"] == "anime")
+    assert anime["room"] == "usual" and anime["position"] is None and anime["stated"] is False
+    news_after = next(row for row in reset_desks if row["desk_id"] == "news")
+    assert news_after["cloth"] == "wine" and news_after["stated"] is True
+    mine_after = next(row for row in reset_desks if row["desk_id"] == "reader_blockbusters")
+    assert mine_after["parent"] == "news" and mine_after["cloth"] == "wine"
+    preserved = (await client.get(f"/v1/papers/{paper}/sections")).json()
+    assert any(row["id"] == "zines" for row in preserved["sections"])
+
+
+async def test_home_move_receipt_is_not_unfiled_until_the_home_is_removed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await make_source(session, user_id=user_id, papers=(paper,), alias="alpha")
+    await session.commit()
+    body = (await client.get(f"/v1/papers/{paper}/sections")).json()
+    home_a = body["sections"][0]["id"]
+    base = config_from_get(body)
+    first = {**base, "routes": [{"source": "alpha", "section": home_a, "relation": "home"}]}
+    r1 = await client.put(f"/v1/papers/{paper}/sections", json=first)
+    assert r1.status_code == 200, r1.text
+    second_payload = {
+        **base,
+        "sections": [*base["sections"], custom("zines", position=100)],
+        "routes": [{"source": "alpha", "section": "zines", "relation": "home"}],
+    }
+    r2 = await client.put(f"/v1/papers/{paper}/sections", json=second_payload)
+    assert r2.status_code == 200, r2.text
+    moved = r2.json()["receipt"]
+    assert moved["dropped_routes"] == [{"source": "alpha", "section": home_a, "relation": "home"}]
+    assert moved["unfiled_sources"] == []
+    removed_payload = {**second_payload, "routes": []}
+    r3 = await client.put(f"/v1/papers/{paper}/sections", json=removed_payload)
+    assert r3.status_code == 200, r3.text
+    assert r3.json()["receipt"]["unfiled_sources"] == [
+        {"source": "alpha", "from_section": "zines", "code": "route_removed"}
+    ]
+
+
+async def test_custom_section_id_colliding_with_carried_row_is_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    await session.commit()
+    put = await client.put(
+        f"/v1/papers/{paper}/desks",
+        json={
+            "desks": [
+                {"desk_id": "news", "room": "usual", "hidden": False, "position": None},
+                {
+                    "desk_id": "reader_blockbusters",
+                    "room": "usual",
+                    "hidden": False,
+                    "position": None,
+                    "name": "Blockbusters",
+                    "parent_desk_id": "news",
+                    "cloth": "wine",
+                },
+            ]
+        },
+    )
+    assert put.status_code == 200, put.text
+    await session.execute(
+        text(
+            "INSERT INTO paper_sections"
+            " (paper_id, user_id, section_key, room, hidden)"
+            " VALUES (:p, :u, 'topic-archaeology', 'usual', false)"
+        ),
+        {"p": paper, "u": user_id},
+    )
+    await session.commit()
+    body = (await client.get(f"/v1/papers/{paper}/sections")).json()
+    for colliding in ("reader_blockbusters", "topic-archaeology"):
+        payload = config_from_get(body)
+        payload["sections"].append(custom(colliding, position=100))
+        saved = await client.put(f"/v1/papers/{paper}/sections", json=payload)
+        assert saved.status_code == 422, saved.text
+        assert saved.json()["code"] == "invalid_section_config"
+        preview = await client.post(f"/v1/papers/{paper}/routing/preview", json={"config": payload})
+        assert preview.status_code == 422, preview.text
+    preserved = await session.scalar(
+        text(
+            "SELECT count(*) FROM paper_sections WHERE paper_id = :p AND user_id = :u"
+            " AND section_key = ANY(:keys)"
+        ),
+        {"p": paper, "u": user_id, "keys": ["reader_blockbusters", "topic-archaeology"]},
+    )
+    assert preserved == 2
+
+
 async def test_plugin_materials_added_and_removed_changes_offers_and_routing_data_only(
     client: httpx.AsyncClient, session: AsyncSession, tmp_path: Any, monkeypatch: Any
 ) -> None:

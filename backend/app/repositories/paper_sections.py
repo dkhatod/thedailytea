@@ -33,6 +33,7 @@ class PaperSectionRow:
     required_capabilities: tuple[str, ...]
     priority: int | None
     cap: int | None
+    cloth: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,7 +65,7 @@ class PaperSectionRepository(BaseRepository):
         rows = await self._session.execute(
             text(
                 "SELECT section_key, name, parent_section_key, custom, room, hidden,"
-                " position, intent, capabilities, required_capabilities, priority, cap"
+                " position, intent, capabilities, required_capabilities, priority, cap, cloth"
                 " FROM paper_sections WHERE paper_id = :p AND user_id = :u"
                 " ORDER BY position NULLS LAST, section_key"
             ),
@@ -90,25 +91,52 @@ class PaperSectionRepository(BaseRepository):
                 ),
                 priority=row["priority"],
                 cap=row["cap"],
+                cloth=row["cloth"],
             )
             for row in rows.mappings()
         ]
 
-    async def replace(self, paper_id: uuid.UUID, rows: Sequence[PaperSectionRow]) -> None:
+    async def replace(
+        self,
+        paper_id: uuid.UUID,
+        rows: Sequence[PaperSectionRow],
+        *,
+        style_keys: set[str] | frozenset[str],
+    ) -> None:
         await self._lock_paper(paper_id)
+        desired = [row.key for row in rows]
         await self._session.execute(
-            text("DELETE FROM paper_sections WHERE paper_id = :p AND user_id = :u"),
-            {"p": paper_id, "u": self.user_id},
+            text(
+                "DELETE FROM paper_sections WHERE paper_id = :p AND user_id = :u"
+                " AND (custom = true OR section_key = ANY(CAST(:style AS text[])))"
+                " AND NOT (section_key = ANY(CAST(:keep AS text[])))"
+            ),
+            {
+                "p": paper_id,
+                "u": self.user_id,
+                "style": list(style_keys),
+                "keep": desired,
+            },
         )
         for row in rows:
             await self._session.execute(
                 text(
                     "INSERT INTO paper_sections"
                     " (paper_id, user_id, section_key, room, hidden, position, name,"
-                    " parent_section_key, custom, intent, capabilities,"
+                    " parent_section_key, cloth, custom, intent, capabilities,"
                     " required_capabilities, priority, cap)"
-                    " VALUES (:p, :u, :k, :r, :h, :pos, :n, :par, :c, CAST(:i AS jsonb),"
-                    " CAST(:caps AS jsonb), CAST(:req AS jsonb), :pri, :cap)"
+                    " VALUES (:p, :u, :k, :r, :h, :pos, :n, :par, :cloth, :c,"
+                    " CAST(:i AS jsonb), CAST(:caps AS jsonb), CAST(:req AS jsonb),"
+                    " :pri, :cap)"
+                    " ON CONFLICT (paper_id, section_key) DO UPDATE SET"
+                    " room = EXCLUDED.room, hidden = EXCLUDED.hidden,"
+                    " position = EXCLUDED.position, name = EXCLUDED.name,"
+                    " parent_section_key = EXCLUDED.parent_section_key,"
+                    " custom = EXCLUDED.custom, intent = EXCLUDED.intent,"
+                    " capabilities = EXCLUDED.capabilities,"
+                    " required_capabilities = EXCLUDED.required_capabilities,"
+                    " priority = EXCLUDED.priority, cap = EXCLUDED.cap,"
+                    " updated_at = now()"
                 ),
                 {
                     "p": paper_id,
@@ -119,6 +147,7 @@ class PaperSectionRepository(BaseRepository):
                     "pos": row.position,
                     "n": row.name,
                     "par": row.parent,
+                    "cloth": row.cloth,
                     "c": row.custom,
                     "i": json.dumps(row.intent) if row.intent is not None else None,
                     "caps": (

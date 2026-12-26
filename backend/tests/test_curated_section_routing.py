@@ -518,3 +518,38 @@ def test_receipt_states_section_updated_route_removed_graph_updated_and_section_
     assert "graph_updated" in change_codes
     unfiled_codes = {row.code for row in receipt.unfiled_sources}
     assert "section_hidden" in unfiled_codes
+
+
+def test_receipt_home_move_is_not_unfiled_while_removal_delete_and_hide_are() -> None:
+    from app.services.paper_sections import _receipt
+
+    saved = PaperSectionConfig(
+        sections=(spec("news", position=0), spec("culture", position=1)),
+        routes=(
+            SourceRoute(source="s1", section="news", relation="home"),
+            SourceRoute(source="s2", section="news", relation="home"),
+            SourceRoute(source="s3", section="culture", relation="home"),
+            SourceRoute(source="s4", section="news", relation="home"),
+        ),
+    )
+    proposed = PaperSectionConfig(
+        sections=(spec("news", hidden=True, position=0), spec("zines", position=2)),
+        routes=(
+            SourceRoute(source="s1", section="zines", relation="home"),
+            SourceRoute(source="s4", section="news", relation="home"),
+        ),
+    )
+    receipt = _receipt(saved, proposed)
+    assert receipt.dropped_routes == (
+        SourceRoute(source="s1", section="news", relation="home"),
+        SourceRoute(source="s2", section="news", relation="home"),
+        SourceRoute(source="s3", section="culture", relation="home"),
+    )
+    by_source = {row.source: row for row in receipt.unfiled_sources}
+    assert "s1" not in by_source
+    assert by_source["s2"].code == "route_removed"
+    assert by_source["s2"].from_section == "news"
+    assert by_source["s3"].code == "section_deleted"
+    assert by_source["s3"].from_section == "culture"
+    assert by_source["s4"].code == "section_hidden"
+    assert by_source["s4"].from_section == "news"

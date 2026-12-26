@@ -242,6 +242,9 @@ def _validate_supported(spec: PaperSectionSpec) -> None:
 
 def _normalize(state: _State, proposed: PaperSectionConfig) -> PaperSectionConfig:
     sources_by_alias = {link.alias: link for link in state.links}
+    carried_ids = {
+        row.key for row in state.rows if not row.custom and row.key not in state.style_ids
+    }
     proposed_by_id = {section.id: section for section in proposed.sections}
     sections: list[PaperSectionSpec] = []
     for desk in sorted(state.style.desks, key=lambda one: (one.position, one.id)):
@@ -257,6 +260,11 @@ def _normalize(state: _State, proposed: PaperSectionConfig) -> PaperSectionConfi
     for spec in proposed_by_id.values():
         if spec.id in state.style_ids:
             continue
+        if spec.id in carried_ids:
+            raise ValueError(
+                f"section {spec.id!r} is already a desk choice on this paper; "
+                "Fix: edit it on the desks surface or choose another section id"
+            )
         _validate_supported(spec)
         if spec.fallback:
             raise ValueError(
@@ -282,7 +290,9 @@ def _normalize(state: _State, proposed: PaperSectionConfig) -> PaperSectionConfi
     return merged
 
 
-def _row_for_section(spec: PaperSectionSpec, *, custom: bool) -> PaperSectionRow:
+def _row_for_section(
+    spec: PaperSectionSpec, *, custom: bool, cloth: str | None = None
+) -> PaperSectionRow:
     constraints = spec.constraints
     return PaperSectionRow(
         key=spec.id,
@@ -301,22 +311,45 @@ def _row_for_section(spec: PaperSectionSpec, *, custom: bool) -> PaperSectionRow
         required_capabilities=tuple(constraints.required_capabilities),
         priority=spec.priority,
         cap=spec.cap,
+        cloth=cloth,
+    )
+
+
+def _base_row_for_cloth(spec: PaperSectionSpec, *, cloth: str) -> PaperSectionRow:
+    return PaperSectionRow(
+        key=spec.id,
+        name=None,
+        parent=None,
+        custom=False,
+        room=spec.room,
+        hidden=spec.hidden,
+        position=None,
+        intent=None,
+        capabilities=None,
+        required_capabilities=(),
+        priority=None,
+        cap=None,
+        cloth=cloth,
     )
 
 
 def _rows_for_config(state: _State, config: PaperSectionConfig) -> list[PaperSectionRow]:
     style_desks = {desk.id: desk for desk in state.style.desks}
+    existing = {row.key: row for row in state.rows}
     rows: list[PaperSectionRow] = []
     for spec in config.sections:
+        prior = existing.get(spec.id)
+        cloth = prior.cloth if prior is not None else None
         if spec.id in style_desks:
             base = _style_spec(state.style, style_desks[spec.id])
             if spec == base:
+                if cloth is not None:
+                    rows.append(_base_row_for_cloth(spec, cloth=cloth))
                 continue
-            rows.append(_row_for_section(spec, custom=False))
+            rows.append(_row_for_section(spec, custom=False, cloth=cloth))
         else:
-            rows.append(_row_for_section(spec, custom=True))
-    carried = [row for row in state.rows if not row.custom and row.key not in style_desks]
-    return [*rows, *carried]
+            rows.append(_row_for_section(spec, custom=True, cloth=cloth))
+    return rows
 
 
 def _receipt(saved: PaperSectionConfig, proposed: PaperSectionConfig) -> RoutingReceipt:
@@ -364,8 +397,14 @@ def _receipt(saved: PaperSectionConfig, proposed: PaperSectionConfig) -> Routing
     unfiled_sources: list[UnfiledSource] = []
     saved_specs = {section.id: section for section in saved.sections}
     proposed_specs = {section.id: section for section in proposed.sections}
+    saved_homes = {
+        route.source: route.section for route in saved.routes if route.relation == "home"
+    }
+    proposed_homes = {
+        route.source: route.section for route in proposed.routes if route.relation == "home"
+    }
     for route in dropped:
-        if route.relation != "home":
+        if route.relation != "home" or route.source in proposed_homes:
             continue
         code = "section_deleted" if route.section not in proposed_specs else "route_removed"
         unfiled_sources.append(
@@ -376,7 +415,11 @@ def _receipt(saved: PaperSectionConfig, proposed: PaperSectionConfig) -> Routing
             continue
         spec = proposed_specs.get(route.section)
         was = saved_specs.get(route.section)
-        if spec is not None and spec.hidden and (was is None or not was.hidden):
+        if (
+            spec is not None
+            and spec.hidden
+            and (saved_homes.get(route.source) != route.section or was is None or not was.hidden)
+        ):
             unfiled_sources.append(
                 UnfiledSource(
                     source=route.source, from_section=route.section, code="section_hidden"
@@ -409,7 +452,7 @@ async def save_sections(
     config = _normalize(state, proposed)
     receipt = _receipt(state.config, config)
     repo = PaperSectionRepository(session, user_id=user_id)
-    await repo.replace(paper_id, _rows_for_config(state, config))
+    await repo.replace(paper_id, _rows_for_config(state, config), style_keys=state.style_ids)
     links_by_alias = {link.alias: link for link in state.links}
     homes: dict[uuid.UUID, str | None] = {}
     desired_home: dict[uuid.UUID, str] = {}
