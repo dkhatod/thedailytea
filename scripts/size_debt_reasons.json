@@ -76,6 +76,7 @@
   "scripts/check_sizes_base.py": "PR236 review fix: require a fresh --why for every budget raise including already-reasoned paths, with hand-edit and stale-reason negative tests within the ceiling",
   "scripts/check_sizes_guard.py": "policy A: justified raise within the 700-line ceiling for the size-budget policy implementation and its tests",
   "scripts/check_sizes_write.py": "policy A: justified raise within the 700-line ceiling for the size-budget policy implementation and its tests",
+  "scripts/check_tenant_scope.py": "PR #306 credit attribution: manifest the instance-wide plugins credit read within the 700 ceiling",
   "scripts/compose_ext.py": "post-D2 merged-tip refresh (#267): record section preview timing/shared-composition growth at 349 lines within the 700 ceiling",
   "scripts/compose_ext_core.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
   "scripts/compose_ext_preview.py": "post-D2 merged-tip refresh (#267): record shared measured section composition and #285 pack-cache growth at 553 lines within the 700 ceiling | pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
