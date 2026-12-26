@@ -23,6 +23,7 @@ from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     finding,
     fixture_file_ok,
     read_preview,
+    style_findings,
 )
 from compose_ext_section import (  # noqa: E402  # pyrefly: ignore[missing-import]
     compose_section_results,
@@ -33,7 +34,7 @@ from engine_ab_space import measure as page_space  # noqa: E402  # pyrefly: igno
 from pydantic import ValidationError  # noqa: E402
 
 from app.curated.contracts.pack import PackError  # noqa: E402
-from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
+from app.curated.editor import PRESETS, EditError, Edition, edit  # noqa: E402
 from app.curated.errors import Refusal  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
@@ -74,16 +75,19 @@ def _measures(
             preset=PRESETS[str(fixture["preset"])],
             source_desks={},
         )
-        plan = edit(edition, cut_rule=style.body_cut, style=style)
+        plan = _edit(edition, style)
         source = f"curated_fixture:{fixture['preset']}:{fixture['date']}"
     edited = time.perf_counter() - started
     composed_started = time.perf_counter()
-    plans = compose_plans(
-        style=style,
-        editorial=plan,
-        facts=facts,
-        frames=tuple(str(one) for one in fixture["frames"]),
-    )
+    try:
+        plans = compose_plans(
+            style=style,
+            editorial=plan,
+            facts=facts,
+            frames=tuple(str(one) for one in fixture["frames"]),
+        )
+    except (CuratedFailure, ValidationError) as error:
+        raise _preview_refused("composer", error) from error
     composed = time.perf_counter() - composed_started
     frames = {frame.frame_id: frame for frame in style.frames}
     measures: dict[str, Any] = {}
@@ -236,8 +240,8 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
         return section_preview_result(manifest, style, contract, section_preview, started=started)
     try:
         source, measures, edited, composed = _measures(style, fixture, day, desks)
-    except (Refusal, CuratedFailure) as error:
-        raise ExtError("preview_refused", str(error), 1) from error
+    except (Refusal, CuratedFailure, ValidationError) as error:
+        raise _preview_refused("composer", error) from error
     comparison = None
     if style_pack:
         house = load_style(manifest.base_style)
@@ -275,6 +279,37 @@ def _bundle_name(pack_id: str, day: str | None) -> str:
     return cleaned.strip("-")
 
 
+def _style_refusal(error: ValidationError) -> ExtError:
+    first = error.errors()[0]
+    where = ".".join(str(one) for one in first.get("loc", ())) or "style"
+    return ExtError("style_invalid", f"{where}: {first.get('msg')}", 1)
+
+
+def _preview_refused(stage: str, error: Exception) -> ExtError:
+    detail = str(error)
+    if isinstance(error, ValidationError):
+        first = error.errors()[0]
+        detail = (
+            f"{'.'.join(str(one) for one in first.get('loc', ())) or stage}: {first.get('msg')}"
+        )
+    if "Fix:" not in detail:
+        fix = (
+            "give each printed item one place in the paper (desk row, brief, feature or "
+            "Coming up) and keep the desk's format and claim within the style's rows"
+            if stage == "editor"
+            else "name a declared row block and give each printed item the facts that block needs"
+        )
+        detail = f"{detail}; Fix: {fix}."
+    return ExtError("preview_refused", f"the {stage} refused the pack preview: {detail}", 1)
+
+
+def _edit(edition: Edition, style: Any) -> Any:
+    try:
+        return edit(edition, cut_rule=style.body_cut, style=style)
+    except (EditError, ValidationError) as error:
+        raise _preview_refused("editor", error) from error
+
+
 def _read_validated(pack_dir: Path) -> tuple[Any, Any, Any]:
     try:
         manifest, _row_bytes, _rows = read_pack(pack_dir)
@@ -282,7 +317,24 @@ def _read_validated(pack_dir: Path) -> tuple[Any, Any, Any]:
     except PackError as error:
         raise ExtError(error.code, f"{error.message} Fix: {error.fix}", 1) from error
     except ValidationError as error:
-        raise ExtError("style_invalid", str(error), 1) from error
+        raise _style_refusal(error) from error
+    except FileNotFoundError as error:
+        raise ExtError(
+            "base_style_missing",
+            f"{error}; Fix: set base_style in pack.json to an existing style directory, "
+            "e.g. magazine.",
+            1,
+        ) from error
+    except ValueError as error:
+        raise ExtError(
+            "style_invalid",
+            f"{error}; Fix: fix the pack or base style row named above.",
+            1,
+        ) from error
+    findings = style_findings(style, pack_dir.name)
+    if findings:
+        first = findings[0]
+        raise ExtError(first.code, f"{first.path}: {first.message} Fix: {first.fix}", 1)
     if manifest.kind == "section":
         try:
             _manifest, contract, section_preview = read_section_pack(pack_dir)
@@ -355,7 +407,7 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             preset=PRESETS[str(fixture["preset"])],
             source_desks={},
         )
-        plan = edit(edition, cut_rule=style.body_cut, style=style)
+        plan = _edit(edition, style)
         kind = "fixture"
     try:
         bundle = review.bundle_of(
@@ -368,7 +420,7 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             desks_stated=True,
         )
     except (Refusal, CuratedFailure) as error:
-        raise ExtError("preview_refused", str(error), 1) from error
+        raise _preview_refused("composer", error) from error
     return {
         "manifest": manifest,
         "style": style,
