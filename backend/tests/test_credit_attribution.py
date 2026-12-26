@@ -239,7 +239,7 @@ class _PluginSession:
     """Loaded plugin rows as the catalog read sees them: requested ids only."""
 
     def __init__(self) -> None:
-        self.rows = [
+        self.rows: list[dict[str, object]] = [
             {
                 "id": "with_credit",
                 "credit": {"text": "Data from Example", "url": "https://example.org/data"},
