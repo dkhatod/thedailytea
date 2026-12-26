@@ -331,3 +331,129 @@ def test_derived_only_integration_floor_runs_exact_checks_and_reds_on_stale_arti
     assert "land-check: pins" in red and "exit 1" in red, red
     assert "DRIFT docs/concepts.md" in red, red
     assert "red — 1 of 8 step(s) red against" in red, red
+
+
+WAVE_SOURCE_MSG = "wave source-only: PR #270 @ ee1dfef2d0"
+WAVE_DERIVED_MSG = "chore(derived): refresh tree-derived artifacts"
+
+
+def _commit(root: Path, message: str) -> str:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", message)
+    return _git(root, "rev-parse", "HEAD").strip()
+
+
+def _pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.delenv(derive_gate.MODE_ENV, raising=False)
+    monkeypatch.delenv(derive_gate.SOURCE_ONLY_ENV, raising=False)
+
+
+def _wave_commits(root: Path) -> None:
+    _write(root, "backend/app/core/foo.py", "VALUE = 2\n")
+    _commit(root, WAVE_SOURCE_MSG)
+    _write(root, "docs/concepts.md", "new concepts\n")
+    _write(root, "scripts/concepts.json", '{"new": 2}\n')
+    _commit(root, WAVE_DERIVED_MSG)
+
+
+def test_wave_materialized_source_plus_derived_pr_routes_to_integration_floor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    _wave_commits(root)
+    _pull_request(monkeypatch)
+    assert derive_gate.pull_request_source(base, root=root) is False
+    assert derive_gate.integration_owned_derived_only(root, base) is False
+    assert derive_gate.wave_materialized_derived_refresh(root, base) is True
+    # The source gate itself is unchanged: forced source mode still names the derived path.
+    assert any("docs/concepts.md" in one for one in derive_gate.derived_path_problems(root, base))
+
+
+@pytest.mark.parametrize(
+    "commits",
+    [
+        (
+            (
+                WAVE_SOURCE_MSG,
+                (
+                    ("backend/app/core/foo.py", "VALUE = 2\n"),
+                    ("docs/concepts.md", "new concepts\n"),
+                ),
+            ),
+        ),
+        (
+            (WAVE_SOURCE_MSG, (("backend/app/core/foo.py", "VALUE = 2\n"),)),
+            (
+                WAVE_DERIVED_MSG,
+                (("scripts/tests/test_script_cli_imports.py", IMPORTS_TEST_NEXT_HAND),),
+            ),
+        ),
+        (
+            (WAVE_SOURCE_MSG, (("backend/app/core/foo.py", "VALUE = 2\n"),)),
+            (
+                WAVE_DERIVED_MSG,
+                (
+                    ("docs/concepts.md", "new concepts\n"),
+                    ("backend/app/core/foo.py", "VALUE = 3\n"),
+                ),
+            ),
+        ),
+        (
+            ("feat: source only", (("backend/app/core/foo.py", "VALUE = 2\n"),)),
+            (
+                WAVE_DERIVED_MSG,
+                (
+                    ("docs/concepts.md", "new concepts\n"),
+                    ("scripts/concepts.json", '{"new": 2}\n'),
+                ),
+            ),
+        ),
+    ],
+)
+def test_real_source_pr_shapes_stay_source_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, commits: tuple
+) -> None:
+    root, base = _repo(tmp_path)
+    for message, changes in commits:
+        for rel, text in changes:
+            _write(root, rel, text)
+        _commit(root, message)
+    _pull_request(monkeypatch)
+    assert derive_gate.pull_request_source(base, root=root) is True
+
+
+def test_branch_name_never_routes_a_source_pr_to_integration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    _git(root, "checkout", "-qb", "wave/source-only-e70e7fbf6")
+    _write(root, "backend/app/core/foo.py", "VALUE = 2\n")
+    _write(root, "docs/concepts.md", "new concepts\n")
+    _commit(root, WAVE_SOURCE_MSG)
+    _pull_request(monkeypatch)
+    assert derive_gate.pull_request_source(base, root=root) is True
+    assert any("docs/concepts.md" in one for one in derive_gate.derived_path_problems(root, base))
+
+
+def test_main_selects_integration_for_wave_pr_and_source_for_real_source_pr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    seen: list[tuple[str | None, str | None, bool | None]] = []
+    monkeypatch.setattr(
+        land_check,
+        "run_checks",
+        lambda chosen, **kw: seen.append((chosen, kw.get("lane"), kw.get("source"))) or 0,
+    )
+    monkeypatch.setattr(derive_gate, "ROOT", root)
+    _pull_request(monkeypatch)
+    _wave_commits(root)
+    assert land_check.main(["--base", base]) == 0
+    assert seen[-1] == (base, None, False)
+    _git(root, "reset", "--hard", base)
+    _write(root, "backend/app/core/foo.py", "VALUE = 2\n")
+    _write(root, "docs/concepts.md", "new concepts\n")
+    _commit(root, "feat: source with derived path")
+    assert land_check.main(["--base", base]) == 0
+    assert seen[-1] == (base, None, True)
