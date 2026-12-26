@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1366,
-  "inline": 1781,
-  "total": 3147
+  "shared": 1390,
+  "inline": 1798,
+  "total": 3188
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 55,
+   "consumers": 56,
    "lines": 178
   },
   {
@@ -35,7 +35,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 23,
-   "lines": 86
+   "lines": 87
   },
   {
    "name": "load_settings",
@@ -494,7 +494,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 5
   },
   {
@@ -504,7 +504,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 27
   },
   {
@@ -514,7 +514,7 @@
    "symbol": "current_user",
    "area": "backend/api",
    "purpose": "The user behind the `tdt_session` cookie, or 401.",
-   "consumers": 19,
+   "consumers": 20,
    "lines": 19
   },
   {
@@ -534,7 +534,7 @@
    "symbol": "get_settings",
    "area": "backend/api",
    "purpose": "",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 2
   },
   {
@@ -568,6 +568,16 @@
    "lines": 42
   },
   {
+   "name": "get_picture",
+   "kind": "function",
+   "path": "backend/app/api/v1/pictures.py",
+   "symbol": "get_picture",
+   "area": "backend/api",
+   "purpose": "One picture at one width, or 404 with no detail about why.",
+   "consumers": 2,
+   "lines": 36
+  },
+  {
    "name": "session_write_token",
    "kind": "function",
    "path": "backend/app/api/session_token.py",
@@ -594,7 +604,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 13
   },
   {
@@ -1734,7 +1744,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 247,
+   "consumers": 251,
    "lines": 210
   },
   {
@@ -1744,7 +1754,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 247,
+   "consumers": 250,
    "lines": 291
   },
   {
@@ -1754,7 +1764,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 245,
+   "consumers": 246,
    "lines": 9
   },
   {
@@ -1764,7 +1774,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 233,
+   "consumers": 239,
    "lines": 32
   },
   {
@@ -1784,7 +1794,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 123,
+   "consumers": 125,
    "lines": 77
   },
   {
@@ -1794,7 +1804,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 114,
+   "consumers": 115,
    "lines": 349
   },
   {
@@ -1804,7 +1814,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 103,
+   "consumers": 104,
    "lines": 45
   },
   {
@@ -1814,8 +1824,8 @@
    "symbol": "Part",
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
-   "consumers": 69,
-   "lines": 102
+   "consumers": 70,
+   "lines": 105
   },
   {
    "name": "of",
@@ -1834,7 +1844,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 65,
+   "consumers": 67,
    "lines": 4
   },
   {
@@ -1844,7 +1854,7 @@
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
-   "consumers": 51,
+   "consumers": 53,
    "lines": 52
   },
   {
@@ -1854,7 +1864,7 @@
    "symbol": "FlowError",
    "area": "backend/curated",
    "purpose": "The flow cannot compose this input: it says which, and refuses.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 2
   },
   {
@@ -1874,7 +1884,7 @@
    "symbol": "Entry",
    "area": "backend/curated",
    "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 39,
+   "consumers": 40,
    "lines": 26
   },
   {
@@ -1908,6 +1918,16 @@
    "lines": 26
   },
   {
+   "name": "Picture",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "Picture",
+   "area": "backend/curated",
+   "purpose": "A picture's identity and the one fact record measured from its own pixels.",
+   "consumers": 32,
+   "lines": 174
+  },
+  {
    "name": "make_plan",
    "kind": "function",
    "path": "backend/app/curated/editor/edition_plan.py",
@@ -1926,16 +1946,6 @@
    "purpose": "An item the edition gives room to, with at least one reason.",
    "consumers": 30,
    "lines": 39
-  },
-  {
-   "name": "Picture",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "Picture",
-   "area": "backend/curated",
-   "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 30,
-   "lines": 174
   },
   {
    "name": "RuleRow",
@@ -1975,7 +1985,7 @@
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 27,
-   "lines": 271
+   "lines": 272
   },
   {
    "name": "sized",
@@ -2045,7 +2055,7 @@
    "area": "backend/curated",
    "purpose": "One part of a block.",
    "consumers": 22,
-   "lines": 345
+   "lines": 348
   },
   {
    "name": "Keyed",
@@ -2086,6 +2096,16 @@
    "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
    "consumers": 21,
    "lines": 39
+  },
+  {
+   "name": "FormPredicate",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "FormPredicate",
+   "area": "backend/curated",
+   "purpose": "One ordered test on a typed fact.",
+   "consumers": 19,
+   "lines": 15
   },
   {
    "name": "StoredVersion",
@@ -2168,23 +2188,13 @@
    "lines": 38
   },
   {
-   "name": "FormPredicate",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "FormPredicate",
-   "area": "backend/curated",
-   "purpose": "One ordered test on a typed fact.",
-   "consumers": 16,
-   "lines": 15
-  },
-  {
    "name": "passes_predicate",
    "kind": "function",
    "path": "backend/app/curated/contracts/form_route.py",
    "symbol": "passes_predicate",
    "area": "backend/curated",
    "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
-   "consumers": 16,
+   "consumers": 17,
    "lines": 28
   },
   {
@@ -2208,6 +2218,26 @@
    "lines": 7
   },
   {
+   "name": "SectionOffer",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionOffer",
+   "area": "backend/curated",
+   "purpose": "One material offer from any source plugin; kind is open, routing uses capabilities.",
+   "consumers": 15,
+   "lines": 31
+  },
+  {
+   "name": "resolve_fact",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "resolve_fact",
+   "area": "backend/curated",
+   "purpose": "Resolve one allowlisted path against typed facts, never against a payload.",
+   "consumers": 15,
+   "lines": 29
+  },
+  {
    "name": "body_items",
    "kind": "function",
    "path": "backend/app/curated/flow/column_items.py",
@@ -2226,16 +2256,6 @@
    "purpose": "One furniture block, measured at the width the page gives it.",
    "consumers": 14,
    "lines": 25
-  },
-  {
-   "name": "resolve_fact",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "resolve_fact",
-   "area": "backend/curated",
-   "purpose": "Resolve one allowlisted path against typed facts, never against a payload.",
-   "consumers": 14,
-   "lines": 29
   },
   {
    "name": "FitCode",
@@ -2368,6 +2388,16 @@
    "lines": 88
   },
   {
+   "name": "DeskRecord",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/desk_records.py",
+   "symbol": "DeskRecord",
+   "area": "backend/curated",
+   "purpose": "One section a paper prints, with an ordered set of claim predicates.",
+   "consumers": 11,
+   "lines": 73
+  },
+  {
    "name": "RundownGroup",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2388,6 +2418,16 @@
    "lines": 65
   },
   {
+   "name": "compile_effects",
+   "kind": "function",
+   "path": "backend/app/curated/flow/composition_effects.py",
+   "symbol": "compile_effects",
+   "area": "backend/curated",
+   "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
+   "consumers": 11,
+   "lines": 108
+  },
+  {
    "name": "Block",
    "kind": "class",
    "path": "backend/app/curated/contracts/block_language.py",
@@ -2398,14 +2438,14 @@
    "lines": 51
   },
   {
-   "name": "DeskRecord",
+   "name": "Edition",
    "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "DeskRecord",
+   "path": "backend/app/curated/flow/plan_assemble.py",
+   "symbol": "Edition",
    "area": "backend/curated",
-   "purpose": "One section a paper prints, with an ordered set of claim predicates.",
+   "purpose": "What the plan needs to name itself: the edition, its section and its item.",
    "consumers": 10,
-   "lines": 73
+   "lines": 6
   },
   {
    "name": "Extent",
@@ -2468,16 +2508,6 @@
    "lines": 5
   },
   {
-   "name": "SectionOffer",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionOffer",
-   "area": "backend/curated",
-   "purpose": "One material offer from any source plugin; kind is open, routing uses capabilities.",
-   "consumers": 10,
-   "lines": 10
-  },
-  {
    "name": "_real_days",
    "kind": "function",
    "path": "backend/app/curated/probes/review.py",
@@ -2486,16 +2516,6 @@
    "purpose": "Each captured day as the legacy plan, poured through the facts builder and the editor.",
    "consumers": 10,
    "lines": 5
-  },
-  {
-   "name": "compile_effects",
-   "kind": "function",
-   "path": "backend/app/curated/flow/composition_effects.py",
-   "symbol": "compile_effects",
-   "area": "backend/curated",
-   "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
-   "consumers": 10,
-   "lines": 105
   },
   {
    "name": "row",
@@ -2536,16 +2556,6 @@
    "purpose": "One edition's art direction: one decision per move, and the one print switch.",
    "consumers": 9,
    "lines": 34
-  },
-  {
-   "name": "Edition",
-   "kind": "class",
-   "path": "backend/app/curated/flow/plan_assemble.py",
-   "symbol": "Edition",
-   "area": "backend/curated",
-   "purpose": "What the plan needs to name itself: the edition, its section and its item.",
-   "consumers": 9,
-   "lines": 6
   },
   {
    "name": "EntryTitles",
@@ -2648,6 +2658,16 @@
    "lines": 620
   },
   {
+   "name": "PictureRendition",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureRendition",
+   "area": "backend/curated",
+   "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
+   "consumers": 8,
+   "lines": 28
+  },
+  {
    "name": "_lines",
    "kind": "function",
    "path": "backend/app/curated/flow/form_primitives.py",
@@ -2726,6 +2746,16 @@
    "purpose": "One sRGB step from `ground` toward `other`: the one colour mix the plan resolves.",
    "consumers": 8,
    "lines": 7
+  },
+  {
+   "name": "pack_style",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_style",
+   "area": "backend/curated",
+   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
+   "consumers": 8,
+   "lines": 3
   },
   {
    "name": "reason",
@@ -2828,16 +2858,6 @@
    "lines": 26
   },
   {
-   "name": "PictureRendition",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureRendition",
-   "area": "backend/curated",
-   "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
-   "consumers": 7,
-   "lines": 28
-  },
-  {
    "name": "PictureSubject",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -2846,6 +2866,26 @@
    "purpose": "Where the subject is: its box, its share of the frame, and the mask it came from.",
    "consumers": 7,
    "lines": 24
+  },
+  {
+   "name": "SectionConstraints",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionConstraints",
+   "area": "backend/curated",
+   "purpose": "The editorial request: capability eligibility, assignments, feature, optional and palette.",
+   "consumers": 7,
+   "lines": 12
+  },
+  {
+   "name": "SectionInput",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionInput",
+   "area": "backend/curated",
+   "purpose": "One section request: its identity, intent, mode, seed and source offers.",
+   "consumers": 7,
+   "lines": 14
   },
   {
    "name": "TextRun",
@@ -2946,16 +2986,6 @@
    "purpose": "The page's content box for its role: a body page, or a page that prints no head.",
    "consumers": 7,
    "lines": 16
-  },
-  {
-   "name": "pack_style",
-   "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "pack_style",
-   "area": "backend/curated",
-   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
-   "consumers": 7,
-   "lines": 3
   },
   {
    "name": "page_chrome",
@@ -3138,6 +3168,16 @@
    "lines": 39
   },
   {
+   "name": "Resolution",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_result.py",
+   "symbol": "Resolution",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 13
+  },
+  {
    "name": "RoomSpec",
    "kind": "class",
    "path": "backend/app/curated/contracts/desk_records.py",
@@ -3158,16 +3198,6 @@
    "lines": 19
   },
   {
-   "name": "SectionInput",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionInput",
-   "area": "backend/curated",
-   "purpose": "One section request: its identity, intent, mode, seed and source offers.",
-   "consumers": 6,
-   "lines": 13
-  },
-  {
    "name": "blocks_of",
    "kind": "function",
    "path": "backend/app/curated/critic/piece.py",
@@ -3186,6 +3216,16 @@
    "purpose": "Mix one stated art colour into a night, an accent and a readable ink.",
    "consumers": 6,
    "lines": 28
+  },
+  {
+   "name": "compose_section",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_engine.py",
+   "symbol": "compose_section",
+   "area": "backend/curated",
+   "purpose": "Resolve the request, audition coverage across forms, and emit a PagePlan.",
+   "consumers": 6,
+   "lines": 141
   },
   {
    "name": "content_size",
@@ -3248,6 +3288,16 @@
    "lines": 7
   },
   {
+   "name": "read_section_pack",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "read_section_pack",
+   "area": "backend/curated",
+   "purpose": "One section pack's manifest, typed contract and preview fixture.",
+   "consumers": 6,
+   "lines": 40
+  },
+  {
    "name": "rhythm",
    "kind": "function",
    "path": "backend/app/curated/critic/rhythm.py",
@@ -3266,6 +3316,16 @@
    "purpose": "What this item is worth, and every reason the paper may print for it.",
    "consumers": 6,
    "lines": 25
+  },
+  {
+   "name": "source_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "source_digest",
+   "area": "backend/curated",
+   "purpose": "The measured content digest only when the drawn address is the measured file itself.",
+   "consumers": 6,
+   "lines": 5
   },
   {
    "name": "written",
@@ -3398,14 +3458,24 @@
    "lines": 44
   },
   {
-   "name": "Resolution",
+   "name": "PaperSectionConfig",
    "kind": "class",
-   "path": "backend/app/curated/flow/section_result.py",
-   "symbol": "Resolution",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "PaperSectionConfig",
    "area": "backend/curated",
-   "purpose": "",
+   "purpose": "The paper's whole section configuration: sections, one-level subsections, routes, graph.",
    "consumers": 5,
-   "lines": 13
+   "lines": 92
+  },
+  {
+   "name": "SectionGraph",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionGraph",
+   "area": "backend/curated",
+   "purpose": "Optional groups and relations a request carries; empty preserves behavior.",
+   "consumers": 5,
+   "lines": 12
   },
   {
    "name": "SectionObligation",
@@ -3416,6 +3486,16 @@
    "purpose": "One hard relationship the emitted primitives must hold.",
    "consumers": 5,
    "lines": 12
+  },
+  {
+   "name": "SourceRoute",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "SourceRoute",
+   "area": "backend/curated",
+   "purpose": "One source's relation to one section: its Home, an Also, or a Never.",
+   "consumers": 5,
+   "lines": 6
   },
   {
    "name": "aspect_of",
@@ -3466,16 +3546,6 @@
    "purpose": "One column's primitives, and the deepest y they reach.",
    "consumers": 5,
    "lines": 37
-  },
-  {
-   "name": "compose_section",
-   "kind": "function",
-   "path": "backend/app/curated/flow/section_engine.py",
-   "symbol": "compose_section",
-   "area": "backend/curated",
-   "purpose": "Resolve the request, audition coverage across forms, and emit a PagePlan.",
-   "consumers": 5,
-   "lines": 141
   },
   {
    "name": "cut_of",
@@ -3588,6 +3658,16 @@
    "lines": 20
   },
   {
+   "name": "page_plan",
+   "kind": "function",
+   "path": "backend/app/curated/flow/plan_assemble.py",
+   "symbol": "page_plan",
+   "area": "backend/curated",
+   "purpose": "The plan around the pages: its provenance, its palette and its reading order.",
+   "consumers": 5,
+   "lines": 43
+  },
+  {
    "name": "picture_treatment",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_moves.py",
@@ -3656,16 +3736,6 @@
    "purpose": "The one definition of the words an item printed on the paper.",
    "consumers": 5,
    "lines": 31
-  },
-  {
-   "name": "read_section_pack",
-   "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "read_section_pack",
-   "area": "backend/curated",
-   "purpose": "One section pack's manifest, typed contract and preview fixture.",
-   "consumers": 5,
-   "lines": 40
   },
   {
    "name": "refusal_of",
@@ -3928,6 +3998,16 @@
    "lines": 8
   },
   {
+   "name": "PaperSectionSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "PaperSectionSpec",
+   "area": "backend/curated",
+   "purpose": "One paper section: its identity, place, intent and accepted material constraints.",
+   "consumers": 4,
+   "lines": 31
+  },
+  {
    "name": "PictureShape",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_shape.py",
@@ -3956,6 +4036,16 @@
    "purpose": "The article's own words the paper sets large, and where they stand (decision 23).",
    "consumers": 4,
    "lines": 22
+  },
+  {
+   "name": "SectionResult",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_result.py",
+   "symbol": "SectionResult",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 10
   },
   {
    "name": "Sections",
@@ -4338,16 +4428,6 @@
    "lines": 138
   },
   {
-   "name": "page_plan",
-   "kind": "function",
-   "path": "backend/app/curated/flow/plan_assemble.py",
-   "symbol": "page_plan",
-   "area": "backend/curated",
-   "purpose": "The plan around the pages: its provenance, its palette and its reading order.",
-   "consumers": 4,
-   "lines": 41
-  },
-  {
    "name": "palette",
    "kind": "function",
    "path": "backend/app/curated/contracts/palette.py",
@@ -4446,6 +4526,16 @@
    "purpose": "Why this size, naming the parameters: the host rule, the density, and any form that fell out.",
    "consumers": 4,
    "lines": 44
+  },
+  {
+   "name": "require_proven_pictures",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_binding.py",
+   "symbol": "require_proven_pictures",
+   "area": "backend/curated",
+   "purpose": "Refuse a plan whose source picture cannot prove its owner facts.",
+   "consumers": 4,
+   "lines": 7
   },
   {
    "name": "rundown",
@@ -4798,6 +4888,16 @@
    "lines": 6
   },
   {
+   "name": "RoutingPreview",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "RoutingPreview",
+   "area": "backend/curated",
+   "purpose": "A dry-run of a proposed configuration against the paper's current material.",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
    "name": "RungSpec",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -4828,6 +4928,16 @@
    "lines": 6
   },
   {
+   "name": "SectionFacts",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionFacts",
+   "area": "backend/curated",
+   "purpose": "Generic material facts; a block procedure validates the facts it needs.",
+   "consumers": 3,
+   "lines": 17
+  },
+  {
    "name": "SectionGroup",
    "kind": "class",
    "path": "backend/app/curated/flow/section_types.py",
@@ -4838,6 +4948,16 @@
    "lines": 12
   },
   {
+   "name": "SectionIntent",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionIntent",
+   "area": "backend/curated",
+   "purpose": "What the editor asks the section to do; data names the form preference it selects.",
+   "consumers": 3,
+   "lines": 4
+  },
+  {
    "name": "SectionRequirement",
    "kind": "class",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -4846,16 +4966,6 @@
    "purpose": "One explicit constraint the resolution must satisfy or refuse.",
    "consumers": 3,
    "lines": 5
-  },
-  {
-   "name": "SectionResult",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_result.py",
-   "symbol": "SectionResult",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 10
   },
   {
    "name": "SetStep",
@@ -5678,6 +5788,16 @@
    "lines": 10
   },
   {
+   "name": "picture_part",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_part.py",
+   "symbol": "picture_part",
+   "area": "backend/curated",
+   "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
+   "consumers": 3,
+   "lines": 155
+  },
+  {
    "name": "picture_record",
    "kind": "function",
    "path": "backend/app/curated/critic/art/art_finding.py",
@@ -6328,6 +6448,16 @@
    "lines": 18
   },
   {
+   "name": "Placement",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "Placement",
+   "area": "backend/curated",
+   "purpose": "One material's placement in the forecast, with the ladder of reasons that chose it.",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
    "name": "Policy",
    "kind": "class",
    "path": "backend/app/curated/facts/predates.py",
@@ -6408,6 +6538,16 @@
    "lines": 5
   },
   {
+   "name": "ReceiptChange",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "ReceiptChange",
+   "area": "backend/curated",
+   "purpose": "One difference between the saved configuration and the proposed one.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "Report",
    "kind": "class",
    "path": "backend/app/curated/critic/report.py",
@@ -6416,6 +6556,26 @@
    "purpose": "One edition's critic run: what failed, where, and what it cost.",
    "consumers": 2,
    "lines": 26
+  },
+  {
+   "name": "RoutingForecast",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "RoutingForecast",
+   "area": "backend/curated",
+   "purpose": "Every section's material in reading order, and the materials that found no section.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
+   "name": "RoutingReceipt",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/paper_sections.py",
+   "symbol": "RoutingReceipt",
+   "area": "backend/curated",
+   "purpose": "What a save or preview changed, and what it moved to Unfiled without deleting anything.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "ScoreSpec",
@@ -6428,14 +6588,24 @@
    "lines": 12
   },
   {
-   "name": "SectionConstraints",
+   "name": "SectionEvent",
    "kind": "class",
    "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionConstraints",
+   "symbol": "SectionEvent",
    "area": "backend/curated",
-   "purpose": "The editorial request: capability eligibility, assignments, feature, optional and palette.",
+   "purpose": "One stated event start: exact aware ISO instant, id and label.",
    "consumers": 2,
-   "lines": 12
+   "lines": 6
+  },
+  {
+   "name": "SectionRelation",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionRelation",
+   "area": "backend/curated",
+   "purpose": "One typed relationship between offers, groups or block parts.",
+   "consumers": 2,
+   "lines": 19
   },
   {
    "name": "ShapeRule",
@@ -7435,7 +7605,7 @@
    "area": "backend/curated",
    "purpose": "The desk's page: the strongest frame full bleed, its title, and the tape as a strip.",
    "consumers": 2,
-   "lines": 338
+   "lines": 340
   },
   {
    "name": "fill",
@@ -7555,7 +7725,7 @@
    "area": "backend/curated",
    "purpose": "Why a data or generated picture primitive breaks the generated-art contract, or None.",
    "consumers": 2,
-   "lines": 21
+   "lines": 25
   },
   {
    "name": "geometry_for",
@@ -8048,6 +8218,16 @@
    "lines": 3
   },
   {
+   "name": "offer_from_facts",
+   "kind": "function",
+   "path": "backend/app/curated/facts/material_offers.py",
+   "symbol": "offer_from_facts",
+   "area": "backend/curated",
+   "purpose": "One stored item as a shared material offer with its declared capabilities.",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
    "name": "offer_plate",
    "kind": "function",
    "path": "backend/app/curated/flow/immersive_plate.py",
@@ -8188,14 +8368,14 @@
    "lines": 9
   },
   {
-   "name": "picture_part",
+   "name": "picture_class",
    "kind": "function",
-   "path": "backend/app/curated/flow/picture_part.py",
-   "symbol": "picture_part",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "picture_class",
    "area": "backend/curated",
-   "purpose": "A picture's box: the slot's width within the style's limits, at its own aspect.",
+   "purpose": "Which kind of picture primitive this is: generated art, source photograph or other.",
    "consumers": 2,
-   "lines": 156
+   "lines": 11
   },
   {
    "name": "pictures_of",
@@ -8558,6 +8738,16 @@
    "lines": 45
   },
   {
+   "name": "route_materials",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_routing.py",
+   "symbol": "route_materials",
+   "area": "backend/curated",
+   "purpose": "Route these offers into these sections deterministically, with every reason stated.",
+   "consumers": 2,
+   "lines": 19
+  },
+  {
    "name": "row_minutes",
    "kind": "function",
    "path": "backend/app/curated/editor/order.py",
@@ -8728,6 +8918,16 @@
    "lines": 9
   },
   {
+   "name": "shrink_for",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_width.py",
+   "symbol": "shrink_for",
+   "area": "backend/curated",
+   "purpose": "The box's height/width: the picture's stated aspect, less an authored crop.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "side_by_side",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page_build.py",
@@ -8776,6 +8976,16 @@
    "purpose": "The furniture counts: source id to picture key to distinct posts that carry it.",
    "consumers": 2,
    "lines": 35
+  },
+  {
+   "name": "source_picture_problem",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "source_picture_problem",
+   "area": "backend/curated",
+   "purpose": "Why a picture primitive cannot prove its source binding, or None when it can.",
+   "consumers": 2,
+   "lines": 57
   },
   {
    "name": "spans_columns",
@@ -9404,7 +9614,7 @@
    "symbol": "load_manifest",
    "area": "backend/plugins",
    "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 57
   },
   {
@@ -9428,6 +9638,16 @@
    "lines": 6
   },
   {
+   "name": "ManifestError",
+   "kind": "class",
+   "path": "backend/app/plugins/errors.py",
+   "symbol": "ManifestError",
+   "area": "backend/plugins",
+   "purpose": "Why a manifest failed validation.",
+   "consumers": 5,
+   "lines": 14
+  },
+  {
    "name": "article_blocks",
    "kind": "function",
    "path": "backend/app/plugins/feedparse.py",
@@ -9446,16 +9666,6 @@
    "purpose": "The typed recipe in `config`, or the typed reason it is not usable.",
    "consumers": 5,
    "lines": 45
-  },
-  {
-   "name": "ManifestError",
-   "kind": "class",
-   "path": "backend/app/plugins/errors.py",
-   "symbol": "ManifestError",
-   "area": "backend/plugins",
-   "purpose": "Why a manifest failed validation.",
-   "consumers": 4,
-   "lines": 14
   },
   {
    "name": "ScrapeField",
@@ -9488,6 +9698,16 @@
    "lines": 10
   },
   {
+   "name": "declaration_for",
+   "kind": "function",
+   "path": "backend/app/plugins/materials.py",
+   "symbol": "declaration_for",
+   "area": "backend/plugins",
+   "purpose": "The material declaration of the plugin with this id across plugin folders, else empty.",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
    "name": "with_body_html",
    "kind": "function",
    "path": "backend/app/plugins/feedparse.py",
@@ -9504,7 +9724,7 @@
    "symbol": "BaseRepository",
    "area": "backend/repositories",
    "purpose": "Parent of every user-scoped repository.",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 41
   },
   {
@@ -9514,7 +9734,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 24,
+   "consumers": 25,
    "lines": 14
   },
   {
@@ -9554,8 +9774,18 @@
    "symbol": "EditionReadRepo",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 94
+  },
+  {
+   "name": "ProfileRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/profiles.py",
+   "symbol": "ProfileRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 12,
+   "lines": 105
   },
   {
    "name": "PoolRepository",
@@ -9566,16 +9796,6 @@
    "purpose": "",
    "consumers": 11,
    "lines": 203
-  },
-  {
-   "name": "ProfileRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/profiles.py",
-   "symbol": "ProfileRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 105
   },
   {
    "name": "Profile",
@@ -9825,7 +10045,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 55
+   "lines": 84
   },
   {
    "name": "ReadRepository",
@@ -10094,8 +10314,8 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 40,
-   "lines": 82
+   "consumers": 41,
+   "lines": 83
   },
   {
    "name": "ComposeService",
@@ -10104,7 +10324,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 25,
+   "consumers": 26,
    "lines": 82
   },
   {
@@ -10238,6 +10458,16 @@
    "lines": 47
   },
   {
+   "name": "Cache",
+   "kind": "class",
+   "path": "backend/app/services/picture_cache.py",
+   "symbol": "Cache",
+   "area": "backend/services",
+   "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
+   "consumers": 6,
+   "lines": 63
+  },
+  {
    "name": "ManifestInvalid",
    "kind": "class",
    "path": "backend/app/services/artifact_contract.py",
@@ -10286,16 +10516,6 @@
    "purpose": "One version row from a fetched item.",
    "consumers": 6,
    "lines": 28
-  },
-  {
-   "name": "Cache",
-   "kind": "class",
-   "path": "backend/app/services/picture_cache.py",
-   "symbol": "Cache",
-   "area": "backend/services",
-   "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
-   "consumers": 5,
-   "lines": 63
   },
   {
    "name": "CanonicalizationError",
@@ -10376,6 +10596,16 @@
    "purpose": "Project one stored plan to the fields the reader draws.",
    "consumers": 5,
    "lines": 18
+  },
+  {
+   "name": "remember_facts",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_facts",
+   "area": "backend/services",
+   "purpose": "State one picture's facts, then keep the original bytes beside them.",
+   "consumers": 5,
+   "lines": 13
   },
   {
    "name": "transition",
@@ -10468,6 +10698,16 @@
    "lines": 5
   },
   {
+   "name": "followed_style",
+   "kind": "function",
+   "path": "backend/app/services/paper_desks.py",
+   "symbol": "followed_style",
+   "area": "backend/services",
+   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "consumers": 4,
+   "lines": 13
+  },
+  {
    "name": "from_settings",
    "kind": "function",
    "path": "backend/app/services/instance_app.py",
@@ -10506,16 +10746,6 @@
    "purpose": "Measure each owed picture once, stating its facts under its address.",
    "consumers": 4,
    "lines": 78
-  },
-  {
-   "name": "remember_facts",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "remember_facts",
-   "area": "backend/services",
-   "purpose": "State one picture's facts, then keep the original bytes beside them.",
-   "consumers": 4,
-   "lines": 13
   },
   {
    "name": "schedule_due",
@@ -10716,16 +10946,6 @@
    "purpose": "Record picture sizes on the rows a run is about to insert, and only those.",
    "consumers": 3,
    "lines": 36
-  },
-  {
-   "name": "followed_style",
-   "kind": "function",
-   "path": "backend/app/services/paper_desks.py",
-   "symbol": "followed_style",
-   "area": "backend/services",
-   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
-   "consumers": 3,
-   "lines": 13
   },
   {
    "name": "font_records",
@@ -11228,6 +11448,16 @@
    "lines": 3
   },
   {
+   "name": "facts_with_memo",
+   "kind": "function",
+   "path": "backend/app/services/curated_facts.py",
+   "symbol": "facts_with_memo",
+   "area": "backend/services",
+   "purpose": "`build_facts` through the bounded content memo (a refusal is remembered too).",
+   "consumers": 2,
+   "lines": 36
+  },
+  {
    "name": "field_picks",
    "kind": "function",
    "path": "backend/app/services/recipe_outline.py",
@@ -11476,6 +11706,16 @@
    "purpose": "Fetch a recipe once and return its first items, or raise PreviewError.",
    "consumers": 2,
    "lines": 19
+  },
+  {
+   "name": "preview_routing",
+   "kind": "function",
+   "path": "backend/app/services/paper_sections.py",
+   "symbol": "preview_routing",
+   "area": "backend/services",
+   "purpose": "Dry-run a proposed configuration against the paper's real material; write nothing.",
+   "consumers": 2,
+   "lines": 44
   },
   {
    "name": "printed_owed",
