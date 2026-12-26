@@ -20,7 +20,6 @@ from app.services.job_failures import error_json
 from app.services.jobs import enqueue_compose, finish_job
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
     counts,

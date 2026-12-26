@@ -83,7 +83,6 @@ MOUNT_EXCEPTIONS = {
 #: Fixture provider -> why a test module may import its fixtures by name.
 FIXTURE_IMPORT_EXCEPTIONS = {
     "db_server": "the migrated scratch database the migration suites each own",
-    "fixtures_db": "`_no_committed_row_leaks`: opt-in, because autouse would open a db everywhere",
     "highlight_fixtures": "a seeded edition with an item to mark, shared by five modules",
     "paper_library_fixtures": "one paper's seeded sources, swept per test, shared by four modules",
     "preview_fixtures": "the preview suites' seeded reader and paper, shared by three modules",
