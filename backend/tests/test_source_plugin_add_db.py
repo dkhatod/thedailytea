@@ -488,12 +488,12 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
     assert settings["config"]["upcoming_days"] == 7
     assert settings["config"]["trending_manga"] is False
 
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     # Distinct items: a front-page teaser and its full story are one item.
     printed = sorted({(item["type"], item["title"]) for item in edition["items"]})

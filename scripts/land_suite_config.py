@@ -10,6 +10,7 @@ receipt named `suite_green` that ran scripts/tests alone hid fresh-clone backend
 from __future__ import annotations
 
 import ast
+import math
 import os
 import re
 import sys
@@ -27,6 +28,35 @@ DEFAULT_WORKERS = "auto"
 # why: the inner make tests gets the owner-tests wall, not the 600 s manual default · land_check
 # why: land_check carries the cap to verify_changed, which budgets its selected child · land_check
 OWNER_TESTS_CAP_ENV = "TDTOBS_OWNER_TESTS_CAP"
+OWNER_TESTS_MARGIN = 30.0
+PARITY_TRIO_FILES: tuple[str, ...] = (
+    "scripts/tests/test_static_argv_parity.py",
+    "harness/tests/test_selftest.py",
+    "harness/tests/test_primitive_duplication.py",
+)
+PARITY_TRIO_OWNED_ENV = "TDTOBS_PARITY_TRIO_OWNED"
+
+
+def selected_timeout(static_seconds: float) -> str | None:
+    """The `TIMEOUT=` for `make tests` under `land-check`'s owner-tests cap, else `None`.
+
+    `land_check` puts `TDTOBS_OWNER_TESTS_CAP` on the owner-tests step's child, so the selected
+    pytest gets the same owner-tests wall the outer step allows instead of `Makefile`'s 600 s
+    manual default. The static stage's measured seconds and a margin come off first, so the child
+    times out and the audit can say NOT MEASURED inside the outer cap rather than being killed.
+    A manual `make verify-changed` has no cap env and leaves `TIMEOUT ?= 600` in force.
+    """
+    raw = os.environ.get(OWNER_TESTS_CAP_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        cap = float(raw)
+    except ValueError:
+        return None
+    budget = int(cap - math.ceil(static_seconds) - OWNER_TESTS_MARGIN)
+    return str(max(1, budget))
+
+
 #: The one spelling of the parallel pytest flags beside the width: `--dist loadfile` keeps one
 #: test file's tests on one worker (a module fixture is built once), and `-p no:randomly` is the
 #: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.

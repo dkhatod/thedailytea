@@ -3,12 +3,13 @@
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
 sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same HEAD-stamp signal
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
-copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
-`check_sizes.py --changed <base> --base <base>`, the static delta, `check_comments.py` (the
-unmarked-comment pins, whole tree: 2 s, and the ratchet `make verify-static` alone never ran in CI
--- the +428 drift the 18 Dec rebaseline reconciled), the pins re-derived from this tree,
-`make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one line per step
-with its exit code.
+copy), the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta,
+`check_comments.py` (the unmarked-comment pins, whole tree: 2 s, and the ratchet
+`make verify-static` alone never ran in CI -- the +428 drift the 18 Dec rebaseline reconciled),
+the pins re-derived from this tree, `make tip-audit ARGS=--require-tip`, `verify_changed.py`
+(the owner tests by the diff), and the corpus-quality stage -- and prints one line per step with
+its exit code. Cheap stages run before owner-tests and the first red stage stops the floor;
+remaining stages print their skipped line.
 Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
@@ -79,6 +80,7 @@ for _path in (str(ROOT),):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
@@ -105,6 +107,8 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     OWNER_TESTS_CAP_ENV,
+    PARITY_TRIO_FILES,
+    PARITY_TRIO_OWNED_ENV,
     SUITE_PATHS,
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
@@ -280,7 +284,7 @@ def _step(
     env: dict[str, str] | None = None,
 ):
     started = time.monotonic()
-    extra = {"env": env} if env is not None else {}
+    extra = {"env": {**os.environ, **env}} if env is not None else {}
     ran = run(tuple(argv), cwd=root, timeout=timeout, **extra)
     detail = f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
     if ran.code != 0:
@@ -288,7 +292,13 @@ def _step(
     return ran, detail
 
 
-def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> tuple[int, str]:
+def pins(
+    root: Path = ROOT,
+    run: Runner = proc.run,
+    pins_only: bool = False,
+    source: bool = False,
+    base: str = "",
+) -> tuple[int, str]:
     """Re-derive the pins and prove the tree did not move: a stale pin is rewritten and red.
 
     `pins_only` is `scripts/land_precheck.py`'s mode: the tree-derived pins (census, `EXPECTED`,
@@ -301,6 +311,8 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
     bytes identical (exit 0); a stale pin is rewritten and `git diff` names the files, which the
     lane commits.
     """
+    if source:
+        return derive_gate.source_pins_run(root, run, base)
     if dirty(root, run):
         return 1, "tree is dirty — commit first, then re-derive the pins"
     code, said = 0, ""
@@ -374,12 +386,19 @@ def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run)
         return 1, f"{rel}: {refused.reason}"
 
 
+def _sizes_stage(python: str, base: str, source: bool) -> tuple[str, ...]:
+    if source:
+        return (python, "scripts/derive_gate.py", "sizes", "--base", base)
+    return (python, *sizes_argv(base))
+
+
 def run_checks(
     base: str | None,
     root: Path = ROOT,
     run: Runner = proc.run,
     lane: str | None = None,
     include_corpus: bool = True,
+    source: bool = False,
 ) -> int:
     """Sequence the existing verbs, print one line per step, and return the verdict."""
     if not base:
@@ -398,11 +417,68 @@ def run_checks(
             print(f"land-check: red — review refused against {base}; the nine stages did not run")
             return code
     python = sys.executable
+    source = source and derive_gate.source_only()
+    env = derive_gate.stage_env(source, base)
+    wall_step = derive_gate.wall_step(python, source)
     steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
         (
             "wall-signal",
+            lambda: code_summary(_step("wall-signal", wall_step, root, run, env=env)),
+        ),
+        (
+            "parity trio",
             lambda: code_summary(
-                _step("wall-signal", (python, "scripts/tip_stamps.py", "--signal"), root, run)
+                _step(
+                    "parity",
+                    (python, "-m", "pytest", *PARITY_TRIO_FILES, "-q"),
+                    root,
+                    run,
+                    timeout=600,
+                    env=env,
+                )
+            ),
+        ),
+        (
+            "sizes",
+            lambda: code_summary(
+                _step("sizes", _sizes_stage(python, base, source), root, run, env=env)
+            ),
+        ),
+        (
+            "static delta",
+            lambda: code_summary(
+                _step(
+                    "static-delta",
+                    derive_gate.static_delta_stage(python, base, source),
+                    root,
+                    run,
+                    timeout=1800,
+                    env=env,
+                )
+            ),
+        ),
+        (
+            "comments",
+            lambda: code_summary(
+                _step("comments", (python, "scripts/check_comments.py"), root, run, env=env)
+            ),
+        ),
+        ("pins", lambda: pins(root, run, source=source, base=base)),
+        (
+            "tip-audit",
+            lambda: (
+                (0, f"source mode: {derive_gate.CERTIFICATE_DEFERRAL}")
+                if source
+                else code_summary(
+                    _step(
+                        "tip-audit",
+                        ("make", "tip-audit", "ARGS=--require-tip"),
+                        root,
+                        run,
+                        timeout=600,
+                        env=env,
+                    )
+                )
             ),
         ),
         (
@@ -414,73 +490,17 @@ def run_checks(
                     root,
                     run,
                     timeout=OWNER_TESTS_CAP,
-                    env={**os.environ, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
-                )
-            ),
-        ),
-        (
-            "parity trio",
-            lambda: code_summary(
-                _step(
-                    "parity",
-                    (
-                        python,
-                        "-m",
-                        "pytest",
-                        "scripts/tests/test_static_argv_parity.py",
-                        "harness/tests/test_selftest.py",
-                        "harness/tests/test_primitive_duplication.py",
-                        "-q",
-                    ),
-                    root,
-                    run,
-                    timeout=600,
-                )
-            ),
-        ),
-        (
-            "sizes",
-            lambda: code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
-        ),
-        (
-            "static delta",
-            lambda: code_summary(
-                _step(
-                    "static-delta",
-                    (python, "scripts/static_delta.py", "--base", base),
-                    root,
-                    run,
-                    timeout=1800,
-                )
-            ),
-        ),
-        (
-            "comments",
-            lambda: code_summary(
-                _step("comments", (python, "scripts/check_comments.py"), root, run)
-            ),
-        ),
-        ("pins", lambda: pins(root, run)),
-        (
-            "tip-audit",
-            lambda: code_summary(
-                _step(
-                    "tip-audit",
-                    ("make", "tip-audit", "ARGS=--require-tip"),
-                    root,
-                    run,
-                    timeout=600,
+                    env={
+                        **env,
+                        OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP),
+                        PARITY_TRIO_OWNED_ENV: "1",
+                    },
                 )
             ),
         ),
         *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
-    rows: list[tuple[str, int, str]] = []
-    for name, action in steps:
-        code, detail = action()
-        rows.append((name, code, detail))
-        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
-    return land_rows.finish_floor(rows, base, root)
+    return land_rows.run_steps(steps, base, root)
 
 
 def run_suite(
@@ -643,9 +663,14 @@ def main(argv: list[str] | None = None) -> int:
         "bounded stages, stopping at the first red; --base is the pre-merge sha",
     )
     parser.add_argument("--corpus", action="store_true", help="run the corpus-quality stage")
+    parser.add_argument(
+        "--source",
+        action="store_true",
+        help="source gate: validate source truth without committed integration-derived files",
+    )
     args = parser.parse_args(argv)
     modes = [on for on in (args.suite, bool(args.lane), args.precheck, args.corpus) if on]
-    if len(modes) > 1:
+    if len(modes) > 1 or (args.source and modes):
         print("land-check: exit 2 — NOT MEASURED: mode flags differ in mode")
         return NOT_MEASURED
     if args.suite:
@@ -656,7 +681,12 @@ def main(argv: list[str] | None = None) -> int:
         import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
 
         return land_precheck.run_precheck(args.base)
-    return run_checks(args.base, lane=args.lane)
+    source = (
+        args.source
+        or os.environ.get(derive_gate.MODE_ENV) == "source"
+        or derive_gate.pull_request_source(args.base)
+    )
+    return run_checks(args.base, lane=args.lane, source=source)
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point

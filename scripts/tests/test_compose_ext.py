@@ -29,10 +29,11 @@ from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
+from tests.compose_pack_cache import compose_plans, stored_plans  # noqa: E402
 
 ESSAYS = PACKS / "essays"
 LONGFORM = PACKS / "longform"
+EVENING = PACKS / "evening_paper"
 
 
 @cache
@@ -41,6 +42,7 @@ def longform_preview() -> dict[str, Any]:
 
 
 EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
+STYLE_EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_style"
 DOCS = REPO / "docs" / "composition-packs.md"
 
 
@@ -85,6 +87,14 @@ def test_list_names_pack_example_docs_owner_version_and_schema() -> None:
     example = next(line for line in lines if line.startswith("example recipe_desk "))
     assert f"schema={SCHEMA_VERSION}" in example
     assert str(EXAMPLE / "README.md") in example
+    style_example = next(line for line in lines if line.startswith("example recipe_style "))
+    assert "kind=style" in style_example
+    assert f"schema={SCHEMA_VERSION}" in style_example
+    assert str(STYLE_EXAMPLE / "README.md") in style_example
+    evening = next(line for line in lines if line.startswith("evening_paper "))
+    assert "kind=style" in evening
+    assert "provides=style:evening_paper" in evening
+    assert str(EVENING / "README.md") in evening
     assert any(line == f"docs {DOCS}" for line in lines)
 
 
@@ -114,7 +124,7 @@ def test_new_scaffolds_a_valid_pack_and_refuses_invalid_or_existing(tmp_path: Pa
         compose_ext_core.scaffold("desk", "Bad-Id", directory=tmp_path)
     assert bad_id.value.code == "bad_id"
     with pytest.raises(compose_ext_core.ExtError) as bad_kind:
-        compose_ext_core.scaffold("style", "some_style", directory=tmp_path)
+        compose_ext_core.scaffold("form", "some_form", directory=tmp_path)
     assert bad_kind.value.code == "bad_kind"
     first = compose_ext_core.render_recipe("plain_desk", name="Plain Desk")
     second = compose_ext_core.render_recipe("plain_desk", name="Plain Desk")
@@ -210,6 +220,80 @@ def _copy_essays_as(tmp_path: Path, pack_id: str) -> Path:
     readme = target / "README.md"
     readme.write_text(readme.read_text().replace("essays", pack_id), encoding="utf-8")
     return target
+
+
+def _alpha_png_bytes(size: tuple[int, int] = (24, 18)) -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", size, (255, 255, 255, 0))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((3, 2, size[0] - 4, size[1] - 3), fill=(255, 255, 255, 255))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _cutout_pack(tmp_path: Path, *, licence: str = "CC-BY-4.0") -> Path:
+    import hashlib
+
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    pack = _copy_essays_as(tmp_path, "supplied_art")
+    alpha = _alpha_png_bytes()
+    (pack / "cutouts").mkdir()
+    (pack / "cutouts" / "alpha.png").write_bytes(alpha)
+    _rewrite(
+        pack / "pack.json",
+        lambda document: document.update(
+            assets=[
+                {
+                    "path": "cutouts/alpha.png",
+                    "sha256": hashlib.sha256(alpha).hexdigest(),
+                    "licence": licence,
+                    "cutout": {
+                        "source_digest": "a" * 64,
+                        "frame_px": [24, 18],
+                        "kind": "object",
+                    },
+                }
+            ]
+        ),
+    )
+    return pack
+
+
+def test_a_supplied_cutout_pack_asset_validates_digest_licence_and_alignment(
+    tmp_path: Path,
+) -> None:
+    import hashlib
+
+    pack = _cutout_pack(tmp_path / "good")
+    findings, style = compose_ext_core.check_pack(pack, root=REPO)
+    assert style is not None and findings == []
+
+    unlicensed = _cutout_pack(tmp_path / "unlicensed", licence="")
+    findings, _style = compose_ext_core.check_pack(unlicensed, root=REPO)
+    assert any(one.code == "missing_licence" and "licence" in one.fix for one in findings)
+
+    mismatch = _cutout_pack(tmp_path / "mismatch")
+    (mismatch / "cutouts" / "alpha.png").write_bytes(_alpha_png_bytes((26, 18)))
+    findings, _style = compose_ext_core.check_pack(mismatch, root=REPO)
+    codes = {one.code: one for one in findings}
+    assert "asset_digest_mismatch" in codes
+    assert "cutout_alignment_mismatch" in codes
+    assert codes["cutout_alignment_mismatch"].fix
+
+    corrupt = _cutout_pack(tmp_path / "corrupt")
+    (corrupt / "cutouts" / "alpha.png").write_bytes(b"not an image")
+    _rewrite(
+        corrupt / "pack.json",
+        lambda document: document["assets"][0].update(
+            sha256=hashlib.sha256(b"not an image").hexdigest()
+        ),
+    )
+    findings, _style = compose_ext_core.check_pack(corrupt, root=REPO)
+    assert any(one.code == "cutout_asset_unreadable" and one.fix for one in findings)
 
 
 def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(
@@ -313,6 +397,7 @@ def test_asset_path_and_missing_asset_findings_still_refuse(tmp_path: Path) -> N
 
 def test_recipe_example_and_docs_drift_fail_if_one_side_changes(tmp_path: Path) -> None:
     assert compose_ext_core.check_example() == []
+    assert compose_ext_core.check_example(kind="style") == []
     assert compose_ext_core.check_docs() == []
     committed = {
         path.relative_to(EXAMPLE).as_posix(): path.read_text(encoding="utf-8")
@@ -330,6 +415,12 @@ def test_recipe_example_and_docs_drift_fail_if_one_side_changes(tmp_path: Path) 
     findings = compose_ext_core.check_example(example_dir=example, root=REPO)
     assert [one.code for one in findings] == ["example_drift"]
     assert "new desk recipe_desk" in findings[0].fix
+    style_example = tmp_path / "style_example"
+    shutil.copytree(STYLE_EXAMPLE, style_example)
+    (style_example / "README.md").write_text("# changed by hand\n", encoding="utf-8")
+    findings = compose_ext_core.check_example(kind="style", example_dir=style_example, root=REPO)
+    assert [one.code for one in findings] == ["example_drift"]
+    assert "new style recipe_style" in findings[0].fix
     docs = tmp_path / "composition-packs.md"
     docs.write_text(
         DOCS.read_text(encoding="utf-8").replace("make compose-ext", "make other"), encoding="utf-8"
@@ -355,7 +446,9 @@ def test_new_cli_creates_pack_and_refuses_wrong_kind(
     assert compose_ext.main(["new", "desk", "cli_desk", "--dir", str(tmp_path)]) == 0
     assert (tmp_path / "cli_desk" / "pack.json").is_file()
     assert "created" in capsys.readouterr().out
-    assert compose_ext.main(["new", "style", "cli_look", "--dir", str(tmp_path)]) == 1
+    assert compose_ext.main(["new", "style", "cli_style", "--dir", str(tmp_path)]) == 0
+    assert (tmp_path / "cli_style" / "tokens.json").is_file()
+    assert compose_ext.main(["new", "form", "cli_form", "--dir", str(tmp_path)]) == 1
     assert "bad_kind" in capsys.readouterr().err
 
 
@@ -479,11 +572,11 @@ def test_longform_pack_previews_its_desk_pages_and_changes_the_paper_data_only()
     base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4",))
     assert not any(page.desk == "longform" for page in base.page_plans["a4"].pages)
     first_plan = edit(
-        edition("longform-one", "Weekend", date(2026, 12, 1)),
+        edition("curated-fixture", "Weekend", date(2026, 12, 1)),
         cut_rule=style.body_cut,
         style=style,
     )
-    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4",))
+    first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4", "phone"))
     second_plan = edit(
         edition("longform-two", "Print", date(2026, 12, 2)),
         cut_rule=style.body_cut,

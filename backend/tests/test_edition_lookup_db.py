@@ -23,7 +23,6 @@ from tests.edition_lookup_fixtures import (
     seed_placement,
     seed_versions,
 )
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -71,7 +70,7 @@ async def test_lookup_matches_gaps_with_exact_summaries_and_one_statement(
     await auth(client, session, user)
 
     async with domain_statements(client, monkeypatch) as statements:
-        response = await client.get(f"/v1/profiles/{profile}/editions/by-number/4")
+        response = await client.get(f"/v1/papers/{profile}/editions/by-number/4")
     assert len(statements) == 1, [statement[:80] for statement in statements]
     assert response.status_code == 200, response.text
     body = response.json()
@@ -111,7 +110,7 @@ async def test_lookup_matches_gaps_with_exact_summaries_and_one_statement(
     assert body["recent"][2] == body["previous"]
     assert body["has_more"] is False
 
-    first = await client.get(f"/v1/profiles/{profile}/editions/by-number/1")
+    first = await client.get(f"/v1/papers/{profile}/editions/by-number/1")
     assert first.status_code == 200
     first_body = first.json()
     assert first_body["edition"]["id"] == str(e1)
@@ -128,7 +127,7 @@ async def test_lookup_matches_gaps_with_exact_summaries_and_one_statement(
         cut_count=1,
     )
 
-    last = await client.get(f"/v1/profiles/{profile}/editions/by-number/7")
+    last = await client.get(f"/v1/papers/{profile}/editions/by-number/7")
     assert last.status_code == 200
     last_body = last.json()
     assert last_body["edition"]["id"] == str(e7)
@@ -146,7 +145,7 @@ async def test_lookup_matches_gaps_with_exact_summaries_and_one_statement(
     )
 
     async with domain_statements(client, monkeypatch) as statements:
-        missing = await client.get(f"/v1/profiles/{profile}/editions/by-number/2")
+        missing = await client.get(f"/v1/papers/{profile}/editions/by-number/2")
     assert missing.status_code == 404
     assert len(statements) == 1
 
@@ -172,7 +171,7 @@ async def test_lookup_orders_ties_by_uuid_and_keeps_overlapping_roles_once(
         )
     await auth(client, session, user)
 
-    full = await client.get(f"/v1/profiles/{profile}/editions/by-number/2")
+    full = await client.get(f"/v1/papers/{profile}/editions/by-number/2")
     assert full.status_code == 200, full.text
     body = full.json()
     assert body["edition"]["id"] == str(id2)
@@ -184,7 +183,7 @@ async def test_lookup_orders_ties_by_uuid_and_keeps_overlapping_roles_once(
     assert body["recent"][2] == body["previous"]
     assert body["has_more"] is False
 
-    limited = await client.get(f"/v1/profiles/{profile}/editions/by-number/2?limit=1")
+    limited = await client.get(f"/v1/papers/{profile}/editions/by-number/2?limit=1")
     assert limited.status_code == 200
     limited_body = limited.json()
     assert limited_body["edition"]["id"] == str(id2)
@@ -194,7 +193,7 @@ async def test_lookup_orders_ties_by_uuid_and_keeps_overlapping_roles_once(
     assert limited_body["recent"][0] == limited_body["edition"]
     assert limited_body["has_more"] is True
 
-    second = await client.get(f"/v1/profiles/{profile}/editions/by-number/3?limit=1")
+    second = await client.get(f"/v1/papers/{profile}/editions/by-number/3?limit=1")
     assert second.status_code == 200
     second_body = second.json()
     assert second_body["edition"]["id"] == str(id3)
@@ -236,7 +235,7 @@ async def test_lookup_counts_distinct_versions_and_cuts_independently(
     await seed_cut(session, user_id=user, edition_id=e2)
     await auth(client, session, user)
 
-    cut_only = await client.get(f"/v1/profiles/{profile}/editions/by-number/2")
+    cut_only = await client.get(f"/v1/papers/{profile}/editions/by-number/2")
     assert cut_only.status_code == 200, cut_only.text
     body = cut_only.json()
     assert_summary(
@@ -264,7 +263,7 @@ async def test_lookup_counts_distinct_versions_and_cuts_independently(
     assert body["recent"][1] == body["edition"]
     assert body["next"] is None
 
-    picked = await client.get(f"/v1/profiles/{profile}/editions/by-number/1")
+    picked = await client.get(f"/v1/papers/{profile}/editions/by-number/1")
     assert picked.status_code == 200
     picked_body = picked.json()
     assert_summary(
@@ -324,7 +323,7 @@ async def test_lookup_stays_on_its_own_paper_and_owner(
     )
     await auth(client, session, owner)
 
-    a = await client.get(f"/v1/profiles/{paper_a}/editions/by-number/2")
+    a = await client.get(f"/v1/papers/{paper_a}/editions/by-number/2")
     assert a.status_code == 200, a.text
     a_body = a.json()
     assert a_body["edition"]["id"] == str(a_ids[2])
@@ -337,7 +336,7 @@ async def test_lookup_stays_on_its_own_paper_and_owner(
     ]
     assert a_body["edition"]["cut_window_count"] == 20
 
-    b = await client.get(f"/v1/profiles/{paper_b}/editions/by-number/2")
+    b = await client.get(f"/v1/papers/{paper_b}/editions/by-number/2")
     assert b.status_code == 200
     b_body = b.json()
     assert b_body["edition"]["id"] == str(b_ids[2])
@@ -351,14 +350,12 @@ async def test_lookup_stays_on_its_own_paper_and_owner(
     ]
     assert b_body["edition"]["cut_window_count"] == 200
 
-    assert (await client.get(f"/v1/profiles/{paper_a}/editions/by-number/5")).status_code == 404
-    assert (
-        await client.get(f"/v1/profiles/{uuid.uuid4()}/editions/by-number/2")
-    ).status_code == 404
+    assert (await client.get(f"/v1/papers/{paper_a}/editions/by-number/5")).status_code == 404
+    assert (await client.get(f"/v1/papers/{uuid.uuid4()}/editions/by-number/2")).status_code == 404
 
     await auth(client, session, other)
-    assert (await client.get(f"/v1/profiles/{paper_c}/editions/by-number/2")).status_code == 200
-    assert (await client.get(f"/v1/profiles/{paper_a}/editions/by-number/2")).status_code == 404
+    assert (await client.get(f"/v1/papers/{paper_c}/editions/by-number/2")).status_code == 200
+    assert (await client.get(f"/v1/papers/{paper_a}/editions/by-number/2")).status_code == 404
 
 
 async def test_lookup_limits_has_more_validation_and_auth(
@@ -383,27 +380,27 @@ async def test_lookup_limits_has_more_validation_and_auth(
     )
     await auth(client, session, user)
 
-    one = await client.get(f"/v1/profiles/{profile}/editions/by-number/2?limit=1")
+    one = await client.get(f"/v1/papers/{profile}/editions/by-number/2?limit=1")
     assert one.status_code == 200
     assert [row["number"] for row in one.json()["recent"]] == [3]
     assert one.json()["has_more"] is True
 
-    exact = await client.get(f"/v1/profiles/{profile}/editions/by-number/2?limit=3")
+    exact = await client.get(f"/v1/papers/{profile}/editions/by-number/2?limit=3")
     assert exact.status_code == 200
     assert [row["number"] for row in exact.json()["recent"]] == [3, 2, 1]
     assert exact.json()["has_more"] is True
 
-    above = await client.get(f"/v1/profiles/{profile}/editions/by-number/2?limit=4")
+    above = await client.get(f"/v1/papers/{profile}/editions/by-number/2?limit=4")
     assert above.status_code == 200
     assert [row["number"] for row in above.json()["recent"]] == [3, 2, 1]
     assert above.json()["has_more"] is False
 
-    maximum = await client.get(f"/v1/profiles/{profile}/editions/by-number/2?limit=100")
+    maximum = await client.get(f"/v1/papers/{profile}/editions/by-number/2?limit=100")
     assert maximum.status_code == 200
     assert maximum.json()["has_more"] is False
 
     async with domain_statements(client, monkeypatch) as statements:
-        only = await client.get(f"/v1/profiles/{singleton}/editions/by-number/1?limit=1")
+        only = await client.get(f"/v1/papers/{singleton}/editions/by-number/1?limit=1")
     assert only.status_code == 200
     assert len(statements) == 1
     only_body = only.json()
@@ -413,7 +410,7 @@ async def test_lookup_limits_has_more_validation_and_auth(
     assert [row["id"] for row in only_body["recent"]] == [str(single_id)]
     assert only_body["has_more"] is True
 
-    bounded = await client.get(f"/v1/profiles/{profile}/editions/by-number/2?limit=1")
+    bounded = await client.get(f"/v1/papers/{profile}/editions/by-number/2?limit=1")
     from app.repositories.edition_lookup import EditionLookupRepo
 
     rows = await EditionLookupRepo(session).opening(
@@ -425,18 +422,18 @@ async def test_lookup_limits_has_more_validation_and_auth(
 
     for query in ("limit=0", "limit=101", "limit=-1", "limit=abc"):
         assert (
-            await client.get(f"/v1/profiles/{profile}/editions/by-number/2?{query}")
+            await client.get(f"/v1/papers/{profile}/editions/by-number/2?{query}")
         ).status_code == 422
-    assert (await client.get(f"/v1/profiles/{profile}/editions/by-number/abc")).status_code == 422
+    assert (await client.get(f"/v1/papers/{profile}/editions/by-number/abc")).status_code == 422
 
     client.cookies.clear()
     async with domain_statements(client, monkeypatch) as statements:
-        assert (await client.get(f"/v1/profiles/{profile}/editions/by-number/2")).status_code == 401
+        assert (await client.get(f"/v1/papers/{profile}/editions/by-number/2")).status_code == 401
     assert statements == []
 
     client.cookies.set(COOKIE, "not-a-session")
     async with domain_statements(client, monkeypatch) as statements:
-        assert (await client.get(f"/v1/profiles/{profile}/editions/by-number/2")).status_code == 401
+        assert (await client.get(f"/v1/papers/{profile}/editions/by-number/2")).status_code == 401
     assert statements == []
 
     expired_raw, expired_digest = tokens.new_session_token()
@@ -450,7 +447,7 @@ async def test_lookup_limits_has_more_validation_and_auth(
     await session.commit()
     client.cookies.set(COOKIE, expired_raw)
     async with domain_statements(client, monkeypatch) as statements:
-        assert (await client.get(f"/v1/profiles/{profile}/editions/by-number/2")).status_code == 401
+        assert (await client.get(f"/v1/papers/{profile}/editions/by-number/2")).status_code == 401
     assert statements == []
 
 
@@ -468,7 +465,7 @@ async def test_lookup_etag_304_cache_and_freshness(
             composed_at=NOW + timedelta(minutes=number),
         )
     await auth(client, session, user)
-    url = f"/v1/profiles/{profile}/editions/by-number/3?limit=4"
+    url = f"/v1/papers/{profile}/editions/by-number/3?limit=4"
 
     first = await client.get(url)
     assert first.status_code == 200, first.text

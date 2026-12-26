@@ -161,6 +161,6 @@ def test_a_video_duration_reversion_appends_every_time() -> None:
 
 
 def test_the_hash_version_advances_with_the_extended_allowlist() -> None:
-    assert CONTENT_HASH_VERSION == 6
+    assert CONTENT_HASH_VERSION == 7
     assert "video" in STABLE_FIELDS
     assert "language" in STABLE_FIELDS

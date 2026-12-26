@@ -22,6 +22,7 @@
 #   target    the read-path target for this row in its unit, optional
 #   fixture   the measurement fixture named on the row/target until the target is measured on it, optional
 #   pin       the pin key this row is gated by: a journeys key or a compose.<family> key, or ""
+#   p95_pin   the p95 key this row records in the snapshot's top-level p95 map, optional
 #   why       printed beside NOT MEASURED when the tree cannot measure this row
 #
 # The share, the baseline, ×baseline, ×10x and status columns are computed by eval from the row
@@ -46,6 +47,7 @@ parent = ""
 source = "bench"
 stage = ""
 pin = "compose_p50_ms"
+p95_pin = "compose_p95_ms"
 why = "no compose bench run: the bench needs the frozen pool (make bench ARGS=--freeze-pool)"
 
 [[row]]
@@ -310,3 +312,16 @@ ci = "provisional: no repeat on this profile yet; 1.15 until a repeat calibrates
 [pin]
 owner = "owner"
 why = "the measured baseline of the reader's waits at the joined stack tip (telemetry-chain-pass2 + perf-loop-a-stages-pass3 + perf-loop-b-bench-followups); the 10x programme lowers these pins"
+
+# The perf snapshot pin's contract: expected p95/RSS keys in scripts/perf_baseline.json and
+# harness/perf/eval.json, plus absolute targets. A missing or null field is NOT MEASURED (exit 2),
+# never 0; this is a committed snapshot pin, not a live timing gate.
+[contract]
+p95_keys = ["compose_p95_ms"]
+rss_keys = ["compose_per_frame_a4_mb", "compose_per_frame_phone_mb"]
+
+[targets]
+compose_per_frame_rss_mb = 350
+stored_wire_identity_p50_ms = 250
+stored_wire_sql_statements = 3
+stored_wire_gzip_calls = 0

@@ -14,7 +14,7 @@
 </script>
 
 {#if plan}
-	<CuratedPrint {plan} />
+	<CuratedPrint {plan} credits={data.edition.credits ?? []} />
 {:else}
  <p>The A4 print edition is unavailable for this edition.</p>
 {/if}

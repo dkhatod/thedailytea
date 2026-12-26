@@ -77,6 +77,41 @@ describe("house effects", () => {
     expect(gone).toContain("Apothecary cover");
   });
 
+  it("draws a labelled placeholder for a missing bound source, never an empty box", () => {
+    const placeholder = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "picture",
+          role: "picture",
+          src: null,
+          alt: "Sleeve unavailable",
+          credit: "Photo Co",
+          picture_placeholder: true,
+        },
+        palette,
+      },
+    }).body;
+    expect(placeholder).toContain('data-missing="true"');
+    expect(placeholder).toContain('data-placeholder="true"');
+    expect(placeholder).toContain("Sleeve unavailable");
+    const credited = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "picture",
+          role: "picture",
+          src: null,
+          alt: null,
+          credit: "Photo Co",
+          picture_placeholder: true,
+        },
+        palette,
+      },
+    }).body;
+    expect(credited).toContain("Photo Co");
+  });
+
   it("prints a picture credit in the plan's light paper ink, not a black slab", () => {
     const credit = render(PrimitiveView, {
       props: {
@@ -315,6 +350,43 @@ describe("a kept passage on the printed sheet", () => {
     }).body;
     expect(body).toMatch(/<mark[^>]*class="printed-passage"[^>]*>harbour<\/mark>/);
     expect(body.replace(/<[^>]+>/g, '')).toContain('The harbour board meton Tuesday.');
+  });
+
+  it("draws a row's stated duration as a right-hand tail on its last line", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "rows",
+          role: "row",
+          lines: [
+            { text: "House featuring John Cale", width_px: 140, tail: "3:15", tail_w_px: 30 },
+            { text: "Wall of Sound", width_px: 90 },
+          ],
+        },
+        palette,
+      },
+    }).body;
+    expect(body).toContain("curated-line--tail");
+    expect(body).toContain(">3:15<");
+    expect(body).toContain("House featuring John Cale");
+    expect(body).toContain("Wall of Sound");
+  });
+
+  it("prints no tail element for a row without a stated duration", () => {
+    const body = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "rows",
+          role: "row",
+          lines: [{ text: "Wall of Sound", width_px: 90 }],
+        },
+        palette,
+      },
+    }).body;
+    expect(body).not.toContain("curated-line--tail");
+    expect(body).not.toContain("curated-row-tail");
   });
 
   it("exposes a drop cap's carved initial to assistive tech exactly once, marked or unmarked", () => {

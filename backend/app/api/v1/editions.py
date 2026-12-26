@@ -1,6 +1,6 @@
 """Edition routes (docs/auth-and-api.md §4; TASK-DK0003).
 
-- `POST /v1/profiles/{id}/editions` enqueues a compose: 202 with a `job_id`,
+- `POST /v1/papers/{id}/editions` enqueues a compose: 202 with a `job_id`,
   200 with the same id while one is already active, and replays the stored
   safe response for a 24h `Idempotency-Key`.
 - Edition reads are immutable: long-lived `private` cache + ETag.
@@ -32,6 +32,7 @@ from app.core.errors import AppError
 from app.http_caching import etag_body
 from app.schemas.edition_summary import EditionListResponse, EditionSummary
 from app.schemas.editions import (
+    ComposeJobResponse,
     EditionCutEntry,
     EditionCutsResponse,
     EditionDetailResponse,
@@ -80,29 +81,33 @@ class NotFoundError(AppError):
         self.resource = resource
 
 
-async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
+async def _own_paper(session: AsyncSession, user_id: uuid.UUID, paper_id: uuid.UUID) -> None:
     """404 (never 403) when the paper is not the caller's."""
     row = await session.execute(
         text("SELECT 1 FROM papers WHERE id = :p AND user_id = :u"),
-        {"p": profile_id, "u": user_id},
+        {"p": paper_id, "u": user_id},
     )
     if row.scalar_one_or_none() is None:
-        raise NotFoundError("profile")
+        raise NotFoundError("paper")
 
 
-@router.post("/profiles/{profile_id}/editions")
+@router.post(
+    "/papers/{paper_id}/editions",
+    response_model=ComposeJobResponse,
+    responses={202: {"model": ComposeJobResponse}},
+)
 async def post_editions(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     now: NowDep,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
-    await _own_profile_id(session, user.id, profile_id)
+    await _own_paper(session, user.id, paper_id)
     outcome = await job_replay.submit_compose(
         session,
         user_id=user.id,
-        profile_id=profile_id,
+        profile_id=paper_id,
         idempotency_key=request.headers.get("Idempotency-Key"),
         now=now,
     )
@@ -111,11 +116,11 @@ async def post_editions(
 
 
 @router.post(
-    "/profiles/{profile_id}/editions/preview",
+    "/papers/{paper_id}/editions/preview",
     response_model=EditionPreviewResponse,
 )
 async def post_edition_preview(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     now: NowDep,
     session: AsyncSession = Depends(get_session),
@@ -133,7 +138,7 @@ async def post_edition_preview(
     and seen set off and every cap kept. Both answer with `fill`, so a short
     desk can say *why* it is short instead of looking broken (TASK-DK0123).
     """
-    await _own_profile_id(session, user.id, profile_id)
+    await _own_paper(session, user.id, paper_id)
     body = await request.json()
     draft = body.get("layout") if isinstance(body, dict) else None
     mode = body.get("mode", "today") if isinstance(body, dict) else "today"
@@ -147,7 +152,7 @@ async def post_edition_preview(
     return await curated_preview.preview(
         session=session,
         user=user,
-        profile_id=profile_id,
+        profile_id=paper_id,
         draft=draft,
         mode=mode,
         section=section,
@@ -155,20 +160,20 @@ async def post_edition_preview(
     )
 
 
-@router.get("/profiles/{profile_id}/editions", response_model=EditionListResponse)
+@router.get("/papers/{paper_id}/editions", response_model=EditionListResponse)
 async def list_editions(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> Response:
-    await _own_profile_id(session, user.id, profile_id)
+    await _own_paper(session, user.id, paper_id)
     decoded = _decode_cursor(cursor) if cursor is not None else None
     rows = await query_editions(
         session,
-        profile_id=profile_id,
+        profile_id=paper_id,
         user_id=user.id,
         limit=limit,
         cursor=decoded,
@@ -195,7 +200,7 @@ async def get_edition(
     return await etag_body(request, body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
 
-@router.get("/editions/{edition_id}/cuts")
+@router.get("/editions/{edition_id}/cuts", response_model=EditionCutsResponse)
 async def get_edition_cuts(
     edition_id: uuid.UUID,
     request: Request,

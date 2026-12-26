@@ -14,7 +14,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { toEdition } from './adapt';
-import type { EditionDetailDto } from '../api/editions';
+import type { components } from '../api/generated/client';
+
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
 import { indexLineRows, placedPages } from './page';
 import type { Edition, EditionItem, PageGeometry, Placement, TypeSpec } from './types';
 
@@ -147,21 +149,24 @@ describe('the index line draws inside the rows the plan reserved', () => {
 });
 
 describe('the API body reaches the sheet', () => {
-	const detail = (extra: Record<string, unknown>): EditionDetailDto =>
+	const detail = (extra: Record<string, unknown>): EditionDetailResponse =>
 		({
 			id: 'edition-1',
-			profile_id: 'profile-1',
+			paper_id: 'profile-1',
 			number: 42,
+			local_date: '2026-11-11',
 			composed_at: '2026-11-11T06:00:00Z',
 			status: 'ready',
 			frozen_layout: { schema: 3, name: 'The Daily', sections: [] },
 			frozen_sources: {},
 			cut_window_count: 0,
 			cut_seen_count: 0,
+			owed_pictures: 0,
+			paper_generation: 0,
 			items: [],
 			page_count: 3,
 			...extra
-		}) as EditionDetailDto;
+		}) as EditionDetailResponse;
 
 	it('carries the count the plan stated', () => {
 		expect(toEdition(detail({ plan_index_rows: 3 })).planIndexRows).toBe(3);

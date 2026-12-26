@@ -15,6 +15,7 @@ from pathlib import Path
 from app.plugins.config_schema import load_config_schema
 from app.plugins.errors import ManifestError
 from app.plugins.manifest_auth import read_auth_provider
+from app.plugins.manifest_credit import read_credit
 from app.plugins.sdk import SDK_VERSION, PluginManifest
 
 # Closed set of manifest fields. Anything else is a typo, and a typo must not
@@ -30,6 +31,7 @@ _KNOWN_FIELDS = frozenset(
         "timeout_s",
         "config",
         "auth",
+        "credit",
     }
 )
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
@@ -122,6 +124,7 @@ def load_manifest(path: Path) -> PluginManifest:
         config_schema = load_config_schema(path.parent / config["schema"])
 
     auth_provider = read_auth_provider(raw)
+    credit = read_credit(raw)
 
     check_sdk_range(raw["sdk"])
 
@@ -135,4 +138,5 @@ def load_manifest(path: Path) -> PluginManifest:
         timeout_s=timeout_s,
         config_schema=config_schema,
         auth_provider=auth_provider,
+        credit=credit,
     )

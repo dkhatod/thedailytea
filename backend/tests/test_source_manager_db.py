@@ -30,7 +30,7 @@ async def _follow(api: httpx.AsyncClient, users: list[str]) -> tuple[str, str]:
     await sign_up(api, users)
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 201, r.text
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     return paper, r.json()["source_id"]
 
 
@@ -59,14 +59,14 @@ async def _generate(
     plugins: dict[str, LoadedPlugin],
     paper: str,
 ) -> None:
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
 
 
 async def _editions(api: httpx.AsyncClient, paper: str) -> list[dict]:
-    return (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"]
+    return (await api.get(f"/v1/papers/{paper}/editions")).json()["items"]
 
 
 async def test_fetch_now_fetches_one_source_and_makes_no_edition(
@@ -79,7 +79,7 @@ async def test_fetch_now_fetches_one_source_and_makes_no_edition(
     paper, source_id = await _follow(api, users)
     web.bodies["demo.substack.com"] = feed(("one", "First post"))
 
-    before = (await api.get(f"/v1/profiles/{paper}/sources")).json()[0]
+    before = (await api.get(f"/v1/papers/{paper}/sources")).json()[0]
     assert (before["health"], before["last_success_at"]) == ("unknown", None)
 
     r = await _fetch_now(api, database, web, plugins, source_id)
@@ -120,7 +120,7 @@ async def test_a_failed_fetch_reports_its_error_and_keeps_the_last_success(
     # The failure does not erase when it last worked.
     assert source["last_success_at"] == good["last_success_at"]
 
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()[0]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()[0]
     assert listed["last_success_at"] == good["last_success_at"]
     assert listed["last_run_error_detail"] == "http 500"
 
@@ -160,7 +160,7 @@ async def test_removing_a_source_keeps_past_editions_and_leaves_the_next_without
 
     r = await api.delete(f"/v1/sources/{source_id}")
     assert r.status_code == 204, r.text
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
 
     # A new post is published, but the source is no longer followed.
     web.bodies["demo.substack.com"] = feed(
@@ -190,7 +190,7 @@ async def test_following_a_removed_source_again_brings_it_back(
     assert r.json()["already_following"] is False  # it was removed: a fresh follow
     again = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert again.json()["already_following"] is True
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [s["id"] for s in listed] == [source_id]
 
 
@@ -238,8 +238,8 @@ async def test_a_substack_can_be_followed_under_a_chosen_name(
     )
     assert r.status_code == 201, r.text
     assert r.json()["name"] == "Platformer"
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [s["name"] for s in listed] == ["Platformer"]
 
 
@@ -252,8 +252,8 @@ async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     await sign_up(api, users)
     await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     by_name = {s["name"]: s for s in listed}
     # Where it came from, then the kind it carries (ADR-0046 kept kinds as a
     # vocabulary; a source's kind is a tag, so a section routes by it).
@@ -264,7 +264,7 @@ async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     feed_id = by_name["hnrss"]["id"]
     replaced = await api.put(f"/v1/sources/{feed_id}/tags", json={"tags": ["tech"]})
     assert replaced.status_code == 200, replaced.text
-    again = {s["name"]: s["tags"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
+    again = {s["name"]: s["tags"] for s in (await api.get(f"/v1/papers/{paper}/sources")).json()}
     assert again["hnrss"] == ["tech"]
 
 
@@ -288,8 +288,8 @@ async def test_tags_given_while_adding_replace_the_default(
         },
     )
     assert r.status_code == 201, r.text
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [s["tags"] for s in listed] == [["Tech", "article"]]
 
     too_long = await api.post(
@@ -320,5 +320,5 @@ async def test_a_link_to_a_platform_with_no_plugin_is_refused_by_the_api(
         r = await api.post(route, json=body)
         assert r.status_code == 422, r.text
         assert r.json()["code"] == "no_plugin"
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []

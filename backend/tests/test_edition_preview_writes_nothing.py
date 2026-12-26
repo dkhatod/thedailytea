@@ -55,7 +55,7 @@ async def test_a_curated_preview_writes_nothing(
     await auth_cookie(client, session, user)
     before = await _counts(session, user)
 
-    response = await client.post(f"/v1/profiles/{profile}/editions/preview", json={})
+    response = await client.post(f"/v1/papers/{profile}/editions/preview", json={})
     assert response.status_code == 200, response.text
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["number"] == 0

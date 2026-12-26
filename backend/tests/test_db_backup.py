@@ -397,7 +397,7 @@ def _edition_payload() -> tuple[
     dict[str, Any], dict[str, Any], dict[tuple[str, int], tuple[bytes, str]], dict[str, BackupAsset]
 ]:
     plan: dict[str, Any] = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": "00000000-0000-0000-0000-000000000001",
         "frame_id": "a4",
         "pages": [
@@ -439,8 +439,8 @@ def _edition_payload() -> tuple[
         style_snapshot={},
         source_snapshot={},
         composition_version="curated/13",
-        plan_schema_version=14,
-        renderer_version="page-plan/14",
+        plan_schema_version=15,
+        renderer_version="page-plan/15",
         page_plans={"a4": plan},
         wire_artifacts=wire_rows,
         fonts=[

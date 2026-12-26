@@ -169,8 +169,8 @@ async def test_another_users_connection_cannot_be_used_for_a_source(
         json={"plugin_id": "spotify", "config": {"connection_id": ada_connection}, "name": "x"},
     )
     assert r.status_code == 404
-    listed = (await bob.get("/v1/profiles/default")).json()["id"]
-    assert (await bob.get(f"/v1/profiles/{listed}/sources")).json() == []
+    listed = (await bob.get("/v1/papers/default")).json()["id"]
+    assert (await bob.get(f"/v1/papers/{listed}/sources")).json() == []
 
 
 @pytest.mark.usefixtures("catalog")
@@ -468,7 +468,7 @@ async def test_a_source_cannot_borrow_another_users_connection(
     """Even if a row were written pointing at someone else's connection."""
     _, _, ada_connection, _ = await connected_source(stack, users)
     bob, bob_id = await signed_in(stack, users)
-    paper = (await bob.get("/v1/profiles/default")).json()["id"]
+    paper = (await bob.get("/v1/papers/default")).json()["id"]
     assert paper
     source_id = uuid.uuid4()
     config = {"connection_id": ada_connection}

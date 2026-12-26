@@ -27,13 +27,13 @@ async def _paper(api: httpx.AsyncClient, users: list[str], *handles: str) -> tup
         r = await api.post("/v1/sources/substack", json={"handle_or_url": handle})
         assert r.status_code == 201, r.text
         ids.append(r.json()["source_id"])
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     return paper, ids
 
 
 async def _channels(api: httpx.AsyncClient, paper: str) -> dict[str, list[str]]:
     """The reader's channels per source. `tags` also holds the paper's markers."""
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     return {s["id"]: s["channels"] for s in sources}
 
 

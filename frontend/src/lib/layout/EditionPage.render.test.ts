@@ -210,6 +210,26 @@ describe('the normal edition', () => {
 	});
 });
 
+describe('edition source credits', () => {
+	it('passes the edition credits through to the colophon footer once with a safe link', () => {
+		const page = html({
+			...PAPER,
+			credits: [
+				{ text: 'Data from Example', url: 'https://example.org/data' },
+				{ text: 'Data from Example', url: 'https://example.org/data' }
+			]
+		});
+		expect(page.match(/Data from Example/g)).toHaveLength(1);
+		expect(page).toContain('data-credit-line');
+		expect(page).toContain('href="https://example.org/data"');
+		expect(page).toContain('rel="noopener noreferrer"');
+	});
+
+	it('draws no credit line when the edition declares none', () => {
+		expect(html(PAPER)).not.toContain('data-credit-line');
+	});
+});
+
 describe('reader navigation and quiet sections', () => {
 	const quietSections = [{ key: 'front', title: 'Front Page', empty: 'Nothing new since your last edition.' }];
 
