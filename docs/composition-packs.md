@@ -1,6 +1,6 @@
 ---
 governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_section.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
-verified: 2026-12-25
+verified: 2026-12-26
 ---
 
 # Composition packs
