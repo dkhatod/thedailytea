@@ -366,7 +366,7 @@ def test_wave_materialized_source_plus_derived_pr_routes_to_integration_floor(
     assert derive_gate.pull_request_source(base, root=root) is False
     assert derive_gate.integration_owned_derived_only(root, base) is False
     assert derive_gate.wave_materialized_derived_refresh(root, base) is True
-    # The source gate itself is unchanged: forced source mode still names the derived path.
+    # why: source gate unchanged; forced source mode names the derived path · scripts/derive_gate.py
     assert any("docs/concepts.md" in one for one in derive_gate.derived_path_problems(root, base))
 
 
