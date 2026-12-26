@@ -106,7 +106,7 @@ Optional capability entries sit beside `fetch`:
 - `match_url(value) -> UrlMatch | None`: pure, synchronous URL/handle detection returning an
   identity config patch, source name and optional canonical URL/feed URLs; no network.
 
-`POST /v1/sources/preview` is the one non-mutating read used before adding a source. Its request is
+POST /v1/sources/preview (`backend/app/api/v1/source_preview.py::post_source_preview`) is the one non-mutating read used before adding a source. Its request is
 `{input, plugin_id?, limit?}`; without `plugin_id` it matches loaded `url_extract` plugins' pure
 detection (a provider claims only the URL/handle forms its adapter owns; more than one claim returns
 `ambiguous` with every matching provider), then falls back to host feed extraction (feed parsing,
