@@ -14,6 +14,7 @@ CORPUS_FILE = CORPUS_QUALITY_FILES[0]
 def _vis(tmp_path, monkeypatch):
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
 
 
 def _fe(_root, _base):

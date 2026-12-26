@@ -136,5 +136,6 @@
   "tools/test_visibility/tests/test_visibility_coverage.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "scripts/sabotage_catalogue_gates.py": "verify-changed-plan-not-the-run sabotage anchor follows selection_bounds wrapping of the selected run argv/env"
+  "scripts/sabotage_catalogue_gates.py": "verify-changed-plan-not-the-run sabotage anchor follows selection_bounds wrapping of the selected run argv/env",
+  "scripts/tests/test_tests_cmd_parallel.py": "isolate ambient LAND_SUITE_WORKERS from tests_cmd profile-rung witnesses so verify-changed bounded corpus selections do not red parallel-width tests"
 }
