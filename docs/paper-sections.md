@@ -1,0 +1,48 @@
+---
+governs: backend/app/curated/contracts/paper_sections.py backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/section_routing.py backend/app/curated/facts/material_offers.py backend/app/plugins/materials.py backend/app/repositories/paper_sections.py backend/app/services/paper_sections.py backend/app/api/v1/paper_sections.py
+verified: 2026-12-26
+---
+
+# Paper sections and routing
+
+A paper's sections are configured over the shared procedural-section owner ([procedural sections](procedural-sections.md)): a paper-owned section and a style desk the reader shaped share one record (`PaperSectionSpec`), and routing consumes the same `SectionOffer`/`SectionInput`/`SectionGraph` contracts as the procedural composer. There is no second section model.
+
+## Sections and subsections
+
+- A section has a stable `id`, `name`, optional one-level `parent`, sibling `position`, `hidden`, `room` (`less`/`usual`/`more`), `intent.emphasis`, `allowed_capabilities`/`required_capabilities`, `priority` (higher wins, 0–99), optional `cap` and `fallback`.
+- Style desks (`origin: style`) come from the paper's style; a PUT stores only the fields that differ from the style defaults, so later style changes still apply. Paper-owned sections (`origin: custom`) are rows in `paper_sections` with `custom = true`; omitting one deletes it. Omission of a style desk resets it to the style's defaults.
+- A PUT updates the section fields it owns in place and preserves the desks surface's `cloth` and carried `reader_*`/`topic-*` rows. A custom id in the reserved `reader_*`/`topic-*` namespace or equal to a carried row is refused (`invalid_section_config` 422) before any write; a style desk whose only stored difference is `cloth` keeps its row.
+- Subsections are one level under a top-level section; nesting deeper, self-parenting, duplicate sibling positions, two homes for one source, or a home plus Also/Never on the same section are refused (`invalid_section_config` 422). A subsection never becomes the fallback.
+- A paper section states capability eligibility only (`allowed_capabilities`, `required_capabilities`); routing in `arranged` mode or extra shared constraints are refused rather than silently dropped.
+
+## Source routing
+
+- **Home** is the source's existing `paper_sources.section_key` — one fact, one owner. **Also** and **Never** live in `paper_source_routes` (`relation in ('also','never')`). Both are per section/subsection.
+- A route names a source alias already on the paper; an unknown alias is refused (`invalid_section_config`), and a foreign paper/source is a 404.
+
+## Material offers
+
+A source plugin declares its item types' capability tags in `materials.json` ([plugins](plugins.md)). The paper preview reads the paper's live pool through the existing read repo, builds typed facts once per item, and turns each item into a `SectionOffer` with the plugin's open item type as `kind`, the declared capability tags, `source_key` (paper alias), `item_id` and `published_at`. An item whose plugin declares no material capabilities is skipped with `routing.material_undeclared {plugin, kind}`; a malformed declaration records `routing.material_invalid {plugin, cause}`; unreadable facts record `routing.material_unreadable`. No engine or UI module names a material kind.
+
+## Deterministic smart sorting (rung 1)
+
+`app.curated.flow.section_routing.route_materials` assigns each material once, deterministically, with structured `{kind: "desk", code, params}` reasons whose params are scalars only:
+
+1. **Material and section eligibility** — the offer's declared capabilities against the section's allowed/required capabilities (`routing.capability_accepted`/`capability_not_allowed`/`capability_missing`), and a style desk's own typed claim predicates (`routing.claim_matched`/`claim_unmatched`); a hidden section, or a subsection under a hidden parent, receives nothing (`routing.section_hidden`/`parent_hidden`).
+2. **Source Home/Also/Never** — Never excludes a section (`routing.source_never`); Home ranks before Also, which ranks before plain eligibility (`routing.source_home`/`source_also`/`section_eligible`). A home on an ineligible or hidden section records `routing.home_ineligible` and falls through honestly.
+3. **Priority and caps** — higher `priority` then earlier position wins; a section cap counts its subsections too, and a full cap records `routing.cap_full {section, cap}` before the next candidate. Recency decides which material fills the available slots first.
+4. **Recency** — within a section, newer aware `published_at` comes first, unstated dates last, then stable id (`routing.recency_ordered`).
+
+Material no section claims lands in the explicit **Unfiled** bucket with `routing.unfiled` and every rejection reason. An optional `SectionGraph` groups offers atomically and orders them (`before`, `atomic`, `together`, `cohesive_group`, `same_capability`), emitting `routing.relation_moved`/`relation_satisfied`/`relation_ordered`/`capability_shared` or `relation_unsatisfied`; `protected` stays a layout obligation. There is no model, cloud LLM or opaque score.
+
+## API
+
+- `GET /v1/papers/{paper_id}/sections` — style desks and paper-owned sections with effective fields, routes (with `source_id`) and graph.
+- `PUT /v1/papers/{paper_id}/sections` — replaces the whole configuration in one transaction and returns the saved configuration plus a receipt (`changes`, `dropped_routes`, `unfiled_sources`).
+- `POST /v1/papers/{paper_id}/routing/preview` — dry-run of an optional proposed `config` over the paper's real material; returns the forecast and receipt and writes nothing. With no body it previews the saved configuration.
+
+Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, home cleared), drops its routes, and never deletes sources or items; material that no remaining section claims appears in `receipt.unfiled` and `forecast.unfiled` on the preview. A home move from one live section to another stays in `dropped_routes` and does not appear in `unfiled_sources`, which names sources with no active proposed home (route removed, home section deleted, or home hidden). Discard is simply not saving; Undo is saving the previous `GET` configuration again. Published editions are immutable and untouched by any section or route change.
+
+## Existing desks endpoint
+
+`GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for the current settings surface. Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows; a choice whose id names an existing custom section row is refused (`invalid_desk_choice` 422) before any write instead of being echoed unpersisted.

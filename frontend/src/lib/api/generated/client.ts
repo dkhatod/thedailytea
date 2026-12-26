@@ -305,7 +305,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles": {
+    "/v1/papers": {
         parameters: {
             query?: never;
             header?: never;
@@ -313,20 +313,20 @@ export interface paths {
             cookie?: never;
         };
         /** List User Papers */
-        get: operations["list_user_papers_v1_profiles_get"];
+        get: operations["list_user_papers_v1_papers_get"];
         put?: never;
         /**
          * Post Paper
          * @description Create another paper for this reader (slice D3; frontend wiring later).
          */
-        post: operations["post_paper_v1_profiles_post"];
+        post: operations["post_paper_v1_papers_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/default": {
+    "/v1/papers/default": {
         parameters: {
             query?: never;
             header?: never;
@@ -334,7 +334,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Default Paper */
-        get: operations["get_default_paper_v1_profiles_default_get"];
+        get: operations["get_default_paper_v1_papers_default_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -343,7 +343,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}": {
+    "/v1/papers/{paper_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -351,7 +351,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Owned Paper */
-        get: operations["get_owned_paper_v1_profiles__profile_id__get"];
+        get: operations["get_owned_paper_v1_papers__paper_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -360,7 +360,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/sources": {
+    "/v1/papers/{paper_id}/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -368,7 +368,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Sources */
-        get: operations["get_paper_sources_v1_profiles__profile_id__sources_get"];
+        get: operations["get_paper_sources_v1_papers__paper_id__sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -377,7 +377,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/library/sources": {
+    "/v1/sources/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Source Preview
+         * @description Preview a URL or provider-name query; creates and stores nothing.
+         */
+        post: operations["post_source_preview_v1_sources_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/library/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -392,7 +412,7 @@ export interface paths {
          *     name of the last row. `all_sources` reaches the whole account; the link
          *     fields still describe this paper.
          */
-        get: operations["get_library_sources_v1_profiles__profile_id__library_sources_get"];
+        get: operations["get_library_sources_v1_papers__paper_id__library_sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -401,7 +421,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/sources/{source_id}": {
+    "/v1/papers/{paper_id}/sources/{source_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -417,19 +437,19 @@ export interface paths {
          *     while an omission does not. The service rejects an unknown treatment; the
          *     paper and source are scoped by the caller's user id.
          */
-        put: operations["put_paper_source_v1_profiles__profile_id__sources__source_id__put"];
+        put: operations["put_paper_source_v1_papers__paper_id__sources__source_id__put"];
         post?: never;
         /**
          * Delete Paper Source
          * @description Remove this paper's link. The account keeps the source.
          */
-        delete: operations["delete_paper_source_v1_profiles__profile_id__sources__source_id__delete"];
+        delete: operations["delete_paper_source_v1_papers__paper_id__sources__source_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/memory": {
+    "/v1/papers/{paper_id}/memory": {
         parameters: {
             query?: never;
             header?: never;
@@ -440,14 +460,14 @@ export interface paths {
          * Get Paper Memory
          * @description This paper's recent editions and this reader's opens, never another paper's.
          */
-        get: operations["get_paper_memory_v1_profiles__profile_id__memory_get"];
+        get: operations["get_paper_memory_v1_papers__paper_id__memory_get"];
         put?: never;
         post?: never;
         /**
          * Forget Paper What I Opened
          * @description Forget this reader's opens in this paper; printed editions are untouched.
          */
-        delete: operations["forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete"];
+        delete: operations["forget_paper_what_i_opened_v1_papers__paper_id__memory_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -604,7 +624,8 @@ export interface paths {
          * @description One picture at one width, or 404 with no detail about why.
          *
          *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
-         *     wants the largest width the paper draws, not a 422.
+         *     wants the largest width the paper draws, not a 422. A bound `digest` refuses changed source
+         *     bytes.
          */
         get: operations["get_picture_v1_items__item_id__picture_get"];
         put?: never;
@@ -615,7 +636,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions/by-number/{number}": {
+    "/v1/papers/{paper_id}/editions/by-number/{number}": {
         parameters: {
             query?: never;
             header?: never;
@@ -623,7 +644,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Edition By Number */
-        get: operations["get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get"];
+        get: operations["get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -794,7 +815,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions": {
+    "/v1/papers/{paper_id}/editions": {
         parameters: {
             query?: never;
             header?: never;
@@ -802,17 +823,17 @@ export interface paths {
             cookie?: never;
         };
         /** List Editions */
-        get: operations["list_editions_v1_profiles__profile_id__editions_get"];
+        get: operations["list_editions_v1_papers__paper_id__editions_get"];
         put?: never;
         /** Post Editions */
-        post: operations["post_editions_v1_profiles__profile_id__editions_post"];
+        post: operations["post_editions_v1_papers__paper_id__editions_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions/preview": {
+    "/v1/papers/{paper_id}/editions/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -835,7 +856,7 @@ export interface paths {
          *     and seen set off and every cap kept. Both answer with `fill`, so a short
          *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
          */
-        post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
+        post: operations["post_edition_preview_v1_papers__paper_id__editions_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -909,7 +930,7 @@ export interface paths {
          *
          *     Idempotent: the first call creates it, later calls return the same paper
          *     and never re-add a source the user removed. It builds no edition; that is
-         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/papers/default`.)
          */
         get: operations["get_onboarding_paper_v1_onboarding_paper_get"];
         put?: never;
@@ -1356,7 +1377,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/schedule": {
+    "/v1/papers/{paper_id}/schedule": {
         parameters: {
             query?: never;
             header?: never;
@@ -1364,9 +1385,9 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Schedule */
-        get: operations["get_paper_schedule_v1_profiles__profile_id__schedule_get"];
+        get: operations["get_paper_schedule_v1_papers__paper_id__schedule_get"];
         /** Put Paper Schedule */
-        put: operations["put_paper_schedule_v1_profiles__profile_id__schedule_put"];
+        put: operations["put_paper_schedule_v1_papers__paper_id__schedule_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1374,7 +1395,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/status": {
+    "/v1/papers/{paper_id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1382,7 +1403,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Status Route */
-        get: operations["get_paper_status_route_v1_profiles__profile_id__status_get"];
+        get: operations["get_paper_status_route_v1_papers__paper_id__status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1391,7 +1412,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/home": {
+    "/v1/papers/{paper_id}/home": {
         parameters: {
             query?: never;
             header?: never;
@@ -1399,7 +1420,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Home */
-        get: operations["get_home_v1_profiles__profile_id__home_get"];
+        get: operations["get_home_v1_papers__paper_id__home_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1408,7 +1429,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/desks": {
+    "/v1/papers/{paper_id}/desks": {
         parameters: {
             query?: never;
             header?: never;
@@ -1416,9 +1437,9 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Desks */
-        get: operations["get_paper_desks_v1_profiles__profile_id__desks_get"];
+        get: operations["get_paper_desks_v1_papers__paper_id__desks_get"];
         /** Put Paper Desks */
-        put: operations["put_paper_desks_v1_profiles__profile_id__desks_put"];
+        put: operations["put_paper_desks_v1_papers__paper_id__desks_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1426,17 +1447,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/music-follows": {
+    "/v1/papers/{paper_id}/sections": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read Follows */
-        get: operations["read_follows_v1_me_music_follows_get"];
-        /** Save Follows */
-        put: operations["save_follows_v1_me_music_follows_put"];
+        /** Get Paper Sections */
+        get: operations["get_paper_sections_v1_papers__paper_id__sections_get"];
+        /** Put Paper Sections */
+        put: operations["put_paper_sections_v1_papers__paper_id__sections_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1444,7 +1465,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/music-follows/import/resolve": {
+    "/v1/papers/{paper_id}/routing/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1453,25 +1474,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resolve Follows Import */
-        post: operations["resolve_follows_import_v1_me_music_follows_import_resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/music-follows/import/commit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Commit Follows Import */
-        post: operations["commit_follows_import_v1_me_music_follows_import_commit_post"];
+        /** Post Routing Preview */
+        post: operations["post_routing_preview_v1_papers__paper_id__routing_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1545,8 +1549,8 @@ export interface components {
         AddFeedRequest: {
             /** Url */
             url: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /**
              * Verify
              * @default true
@@ -1566,8 +1570,8 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Alias */
             alias?: string | null;
             /** Name */
@@ -1590,8 +1594,8 @@ export interface components {
              * Format: uuid
              */
             recipe_id: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -1617,10 +1621,10 @@ export interface components {
              */
             source_id: string;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Alias */
             alias: string;
             /** Name */
@@ -1641,8 +1645,8 @@ export interface components {
         AddSubstackRequest: {
             /** Handle Or Url */
             handle_or_url: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -1703,6 +1707,14 @@ export interface components {
             /** Return To */
             return_to: string;
         };
+        /**
+         * ComposeJobResponse
+         * @description The compose job accepted or already active for this paper: its id.
+         */
+        ComposeJobResponse: {
+            /** Job Id */
+            job_id: number;
+        };
         /** ConnectedAppIn */
         ConnectedAppIn: {
             /** Client Id */
@@ -1749,6 +1761,12 @@ export interface components {
             hidden: boolean;
             /** Position */
             position?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Parent Desk Id */
+            parent_desk_id?: string | null;
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DeskOut */
         DeskOut: {
@@ -1770,6 +1788,8 @@ export interface components {
             stated: boolean;
             /** Recent Sources */
             recent_sources?: string[];
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DesksIn */
         DesksIn: {
@@ -1783,12 +1803,36 @@ export interface components {
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
         };
+        /** EditionCutEntry */
+        EditionCutEntry: {
+            /** Section Key */
+            section_key: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Version Id */
+            item_version_id?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** EditionCutsResponse */
+        EditionCutsResponse: {
+            /** Items */
+            items: components["schemas"]["EditionCutEntry"][];
+        };
         /** EditionDetailResponse */
         EditionDetailResponse: {
             /** Id */
             id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
             /**
@@ -1942,8 +1986,8 @@ export interface components {
         EditionPreviewResponse: {
             /** Id */
             id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
             /**
@@ -2093,8 +2137,8 @@ export interface components {
             gaps?: components["schemas"]["WhyGap"][];
             /** Edition Id */
             edition_id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
             /**
@@ -2172,10 +2216,10 @@ export interface components {
             /** Id */
             id: number;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Status */
             status: string;
             error: components["schemas"]["JobErrorResponse"] | null;
@@ -2442,6 +2486,7 @@ export interface components {
             status: string;
             error?: components["schemas"]["JobErrorResponse"] | null;
         };
+        JsonScalar: string | number | boolean;
         /**
          * KeptMarkOut
          * @description A kept mark, with what the notebook draws it from.
@@ -2610,133 +2655,19 @@ export interface components {
             /** Editions */
             editions: number;
         };
-        /** MusicFollowInput */
-        MusicFollowInput: {
-            /** Mbid */
-            mbid: string;
-            /** Name */
-            name: string;
+        /** NameSearchCapabilityOut */
+        NameSearchCapabilityOut: {
             /**
-             * Disambiguation
-             * @default
-             */
-            disambiguation: string;
-        };
-        /** MusicFollowOutput */
-        MusicFollowOutput: {
-            /** Mbid */
-            mbid: string;
-            /** Name */
-            name: string;
-            /** Disambiguation */
-            disambiguation: string;
-            /** Added Via */
-            added_via: string;
-            /** Added At */
-            added_at: string;
-        };
-        /** MusicFollowsDocument */
-        MusicFollowsDocument: {
-            /**
-             * Schema
-             * @constant
-             */
-            schema: 1;
-            /** Artists */
-            artists: components["schemas"]["MusicFollowOutput"][];
-        };
-        /** MusicFollowsInput */
-        MusicFollowsInput: {
-            /**
-             * Schema
-             * @constant
-             */
-            schema: 1;
-            /** Artists */
-            artists: components["schemas"]["MusicFollowInput"][];
-        };
-        /** MusicFollowsResponse */
-        MusicFollowsResponse: {
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /** Write Token */
-            write_token: string;
-            /** Saved */
-            saved: boolean;
-            follows: components["schemas"]["MusicFollowsDocument"];
-        };
-        /** MusicImportArtist */
-        MusicImportArtist: {
-            /** Mbid */
-            mbid: string;
-            /** Name */
-            name: string;
-            /** Disambiguation */
-            disambiguation: string;
-        };
-        /** MusicImportCandidate */
-        MusicImportCandidate: {
-            /** Mbid */
-            mbid: string;
-            /** Name */
-            name: string;
-            /** Disambiguation */
-            disambiguation: string;
-            /** Type */
-            type?: string | null;
-            /** Country */
-            country?: string | null;
-            /** Begin */
-            begin?: string | null;
-            /** Score */
-            score?: number | null;
-        };
-        /** MusicImportCommitRequest */
-        MusicImportCommitRequest: {
-            /** Mbids */
-            mbids: string[];
-        };
-        /** MusicImportResolveRequest */
-        MusicImportResolveRequest: {
-            /** Text */
-            text: string;
-            /**
-             * Format
-             * @default text
+             * Mode
              * @enum {string}
              */
-            format: "text" | "csv";
-        };
-        /** MusicImportResolveResponse */
-        MusicImportResolveResponse: {
-            /** Rows */
-            rows: components["schemas"]["MusicImportRow"][];
-        };
-        /** MusicImportRow */
-        MusicImportRow: {
-            /** Line */
-            line: number;
-            /** Raw */
-            raw: string;
-            /** Name */
-            name: string;
-            /** Mbid */
-            mbid: string | null;
+            mode: "name" | "query";
             /**
-             * Status
+             * Requires
+             * @default none
              * @enum {string}
              */
-            status: "resolved" | "needs_confirmation" | "not_found" | "invalid";
-            /** Candidates */
-            candidates?: components["schemas"]["MusicImportCandidate"][];
-            artist?: components["schemas"]["MusicImportArtist"] | null;
-            /** Redirected From */
-            redirected_from?: string | null;
-            /** Reason */
-            reason?: string | null;
+            requires: "none" | "api_key" | "connected_account";
         };
         /**
          * NativeFace
@@ -2884,10 +2815,10 @@ export interface components {
         /** OnboardingPaperResponse */
         OnboardingPaperResponse: {
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Name */
             name: string;
         };
@@ -2903,10 +2834,10 @@ export interface components {
         /** OnboardingResponse */
         OnboardingResponse: {
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Job Id */
             job_id: number;
         };
@@ -2982,6 +2913,71 @@ export interface components {
             today: string | null;
         };
         /**
+         * PaperSectionConfig
+         * @description The paper's whole section configuration: sections, one-level subsections, routes, graph.
+         */
+        PaperSectionConfig: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["PaperSectionSpec"][];
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["SourceRoute"][];
+            graph?: components["schemas"]["SectionGraph"];
+        };
+        /**
+         * PaperSectionSpec
+         * @description One paper section: its identity, place, intent and accepted material constraints.
+         */
+        PaperSectionSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
+             * Room
+             * @default usual
+             * @enum {string}
+             */
+            room: "less" | "usual" | "more";
+            intent?: components["schemas"]["SectionIntent"];
+            /**
+             * Mode
+             * @default derived
+             * @enum {string}
+             */
+            mode: "derived" | "arranged";
+            constraints?: components["schemas"]["SectionConstraints"];
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Cap */
+            cap?: number | null;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+        };
+        /**
          * PaperSourceChange
          * @description A paper's choice on one source. A key left out keeps its stored value.
          */
@@ -3001,10 +2997,10 @@ export interface components {
              */
             source_id: string;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Alias */
             alias: string;
             /** Desk */
@@ -3039,6 +3035,35 @@ export interface components {
             new_password: string;
         };
         /**
+         * Placement
+         * @description One material's placement in the forecast, with the ladder of reasons that chose it.
+         */
+        Placement: {
+            /** Offer */
+            offer: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Source */
+            source: string;
+            /** Title */
+            title?: string | null;
+            /** Kind */
+            kind: string;
+            /** Capabilities */
+            capabilities: string[];
+            /** Published At */
+            published_at?: string | null;
+            /** Section */
+            section?: string | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
          * PluginOut
          * @description A loaded plugin from the catalog the worker writes.
          */
@@ -3057,6 +3082,48 @@ export interface components {
             timeout_s?: number | null;
             /** Auth Provider */
             auth_provider?: string | null;
+            capabilities: components["schemas"]["SourceCapabilityOut"];
+        };
+        /** PreviewCapabilityOut */
+        PreviewCapabilityOut: {
+            /**
+             * Name
+             * @default false
+             */
+            name: boolean;
+            /**
+             * Url
+             * @default false
+             */
+            url: boolean;
+        };
+        /** PreviewItemOut */
+        PreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+        };
+        /** PreviewReason */
+        PreviewReason: {
+            /**
+             * Kind
+             * @default source_preview
+             * @constant
+             */
+            kind: "source_preview";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PrimitiveRef
@@ -3270,6 +3337,59 @@ export interface components {
              */
             motion: "auto" | "reduce";
         };
+        /**
+         * ReadyzResponse
+         * @description The readiness body: database reachability, migration head and status.
+         */
+        ReadyzResponse: {
+            /** Database */
+            database: boolean;
+            /** Migration Head */
+            migration_head: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded";
+        };
+        /**
+         * Reason
+         * @description Why an item is in the edition: `{kind, code, params}`, never prose.
+         *
+         *     `params` carries the values the style's sentence interpolates. The sentence
+         *     itself lives in the style, so the same reason reads in any language and any
+         *     style (`AGENTS.md`, structured reasons).
+         */
+        Reason: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent" | "material";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /**
+         * ReceiptChange
+         * @description One difference between the saved configuration and the proposed one.
+         */
+        ReceiptChange: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "section_created" | "section_updated" | "section_deleted" | "route_added" | "route_removed" | "graph_updated";
+            /** Section */
+            section?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Relation */
+            relation?: ("home" | "also" | "never") | null;
+        };
         /** RecipeIn */
         RecipeIn: {
             /** Name */
@@ -3460,6 +3580,81 @@ export interface components {
             };
             outline: components["schemas"]["RecipeOutlineOut"] | null;
         };
+        /** RouteOut */
+        RouteOut: {
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Section */
+            section: string;
+            /** Relation */
+            relation: string;
+        };
+        /**
+         * RoutingForecast
+         * @description Every section's material in reading order, and the materials that found no section.
+         */
+        RoutingForecast: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionForecast"][];
+            /**
+             * Unfiled
+             * @default []
+             */
+            unfiled: components["schemas"]["Placement"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * RoutingPreview
+         * @description A dry-run of a proposed configuration against the paper's current material.
+         */
+        RoutingPreview: {
+            forecast: components["schemas"]["RoutingForecast"];
+            receipt: components["schemas"]["RoutingReceipt"];
+        };
+        /** RoutingPreviewIn */
+        RoutingPreviewIn: {
+            config?: components["schemas"]["PaperSectionConfig"] | null;
+        };
+        /**
+         * RoutingReceipt
+         * @description What a save or preview changed, and what it moved to Unfiled without deleting anything.
+         */
+        RoutingReceipt: {
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ReceiptChange"][];
+            /**
+             * Dropped Routes
+             * @default []
+             */
+            dropped_routes: components["schemas"]["SourceRoute"][];
+            /**
+             * Unfiled Sources
+             * @default []
+             */
+            unfiled_sources: components["schemas"]["UnfiledSource"][];
+            /**
+             * Unfiled
+             * @default []
+             */
+            unfiled: components["schemas"]["Placement"][];
+        };
+        /** SaveSectionsOut */
+        SaveSectionsOut: {
+            sections: components["schemas"]["SectionsOut"];
+            receipt: components["schemas"]["RoutingReceipt"];
+        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Days */
@@ -3478,10 +3673,71 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** SearchMatchOut */
+        SearchMatchOut: {
+            /** Id */
+            id: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Source Name */
+            source_name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Url */
+            url?: string | null;
+        };
         /** SecretStatus */
         SecretStatus: {
             /** Set */
             set: boolean;
+        };
+        /**
+         * SectionConstraints
+         * @description The editorial request: capability eligibility, assignments, feature, optional and palette.
+         */
+        SectionConstraints: {
+            /** Allowed Capabilities */
+            allowed_capabilities?: string[] | null;
+            /**
+             * Required Capabilities
+             * @default []
+             */
+            required_capabilities: string[];
+            /**
+             * Forbidden
+             * @default []
+             */
+            forbidden: string[];
+            /**
+             * Assignments
+             * @default []
+             */
+            assignments: string[];
+            /** Featured Source */
+            featured_source?: string | null;
+            /**
+             * Optional
+             * @default []
+             */
+            optional: string[];
+            /** Palette From */
+            palette_from?: string | null;
+            /**
+             * Obligations
+             * @default []
+             */
+            obligations: components["schemas"]["SectionObligation"][];
+            /**
+             * Require
+             * @default []
+             */
+            require: components["schemas"]["SectionRequirement"][];
         };
         /**
          * SectionFill
@@ -3519,6 +3775,73 @@ export interface components {
             held_back: components["schemas"]["SectionHeldBack"][];
         };
         /**
+         * SectionForecast
+         * @description One section's ordered material and the section-level reasons of the forecast.
+         */
+        SectionForecast: {
+            /** Section */
+            section: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Cap */
+            cap?: number | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Placement"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * SectionGraph
+         * @description Optional groups and relations a request carries; empty preserves behavior.
+         */
+        SectionGraph: {
+            /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["SectionGroup"][];
+            /**
+             * Relations
+             * @default []
+             */
+            relations: components["schemas"]["SectionRelation"][];
+        };
+        /**
+         * SectionGroup
+         * @description One named set of material offers the graph keeps together.
+         */
+        SectionGroup: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Members */
+            members: string[];
+            /**
+             * Atomic
+             * @default true
+             */
+            atomic: boolean;
+        };
+        /**
          * SectionHeldBack
          * @description Posts one section would have considered but for their paywall proof.
          *
@@ -3536,6 +3859,129 @@ export interface components {
             paid: number;
             /** Unverified */
             unverified: number;
+        };
+        /**
+         * SectionIntent
+         * @description What the editor asks the section to do; data names the form preference it selects.
+         */
+        SectionIntent: {
+            /**
+             * Emphasis
+             * @default image_first
+             */
+            emphasis: string;
+        };
+        /**
+         * SectionObligation
+         * @description One hard relationship the emitted primitives must hold.
+         *
+         *     `a` and `b` name a source id or a `<block_form>:<part>` reference (for example
+         *     `ordered_rows:tracklist`), resolved against every source rendered by that block form.
+         */
+        SectionObligation: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "atomic" | "before" | "together" | "subordinate" | "protected";
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * B
+             * @default
+             */
+            b: string;
+            /**
+             * Min Gap Px
+             * @default 0
+             */
+            min_gap_px: number;
+            /** Max Gap Px */
+            max_gap_px?: number | null;
+        };
+        /** SectionOut */
+        SectionOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent: string | null;
+            /** Position */
+            position: number;
+            /** Hidden */
+            hidden: boolean;
+            /** Room */
+            room: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "style" | "custom";
+            intent: components["schemas"]["SectionIntent"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "derived" | "arranged";
+            constraints: components["schemas"]["SectionConstraints"];
+            /** Priority */
+            priority: number;
+            /** Cap */
+            cap: number | null;
+            /** Fallback */
+            fallback: boolean;
+        };
+        /**
+         * SectionRelation
+         * @description One typed relationship between offers, groups or block parts.
+         */
+        SectionRelation: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "atomic" | "before" | "together" | "subordinate" | "protected" | "cohesive_group" | "same_capability";
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * B
+             * @default
+             */
+            b: string;
+            /**
+             * Min Gap Px
+             * @default 0
+             */
+            min_gap_px: number;
+            /** Max Gap Px */
+            max_gap_px?: number | null;
+        };
+        /**
+         * SectionRequirement
+         * @description One explicit constraint the resolution must satisfy or refuse.
+         */
+        SectionRequirement: {
+            /** Code */
+            code: string;
+            /** Source */
+            source?: string | null;
+        };
+        /** SectionsOut */
+        SectionsOut: {
+            /** Rooms */
+            rooms: string[];
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
+            /** Routes */
+            routes: components["schemas"]["RouteOut"][];
+            graph: components["schemas"]["SectionGraph"];
         };
         /**
          * SetTagsRequest
@@ -3573,6 +4019,66 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
+        /**
+         * SourceAuthRequirementOut
+         * @description One typed auth requirement derived from the schema and auth declaration.
+         */
+        SourceAuthRequirementOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "optional_key" | "required_key" | "account_login";
+            /** Config Keys */
+            config_keys?: string[];
+            /** Label */
+            label: string;
+            /** Benefit */
+            benefit: string;
+            /** Required */
+            required: boolean;
+            /** Secret */
+            secret: boolean;
+            /** Help */
+            help: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "save_key" | "connect_account";
+            /** Provider */
+            provider?: string | null;
+        };
+        /**
+         * SourceCapabilityOut
+         * @description One manifest-derived provider capability descriptor.
+         */
+        SourceCapabilityOut: {
+            /**
+             * Url Extract
+             * @default false
+             */
+            url_extract: boolean;
+            /**
+             * Connect
+             * @default false
+             */
+            connect: boolean;
+            /** Setup Input */
+            setup_input?: ("name" | "words" | "handle_or_link" | "url" | "city" | "connect") | null;
+            /** Identity Keys */
+            identity_keys?: string[];
+            name_search?: components["schemas"]["NameSearchCapabilityOut"] | null;
+            preview?: components["schemas"]["PreviewCapabilityOut"];
+            /**
+             * Auth Kind
+             * @default none
+             * @enum {string}
+             */
+            auth_kind: "none" | "optional_key" | "required_key" | "account_login";
+            /** Auth Requirements */
+            auth_requirements?: components["schemas"]["SourceAuthRequirementOut"][];
+        };
         /** SourceOut */
         SourceOut: {
             /**
@@ -3606,6 +4112,82 @@ export interface components {
             last_success_at: string | null;
             /** Last Run Items */
             last_run_items: number | null;
+        };
+        /** SourcePreviewOut */
+        SourcePreviewOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "name";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "empty" | "no_results" | "no_feed" | "ambiguous" | "multiple_feeds" | "not_found" | "forbidden" | "private" | "auth_required" | "rate_limited" | "timeout" | "unreachable" | "refused" | "parse_error" | "plugin_crash" | "schema_violation" | "unsupported";
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            capability?: components["schemas"]["SourceCapabilityOut"] | null;
+            /** Detected Provider */
+            detected_provider?: string | null;
+            /** Canonical Url */
+            canonical_url?: string | null;
+            /** Feed Urls */
+            feed_urls?: string[];
+            /** Source Name */
+            source_name?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Title */
+            title?: string | null;
+            /** Items */
+            items?: components["schemas"]["PreviewItemOut"][];
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Matches */
+            matches?: components["schemas"]["SearchMatchOut"][];
+            reason: components["schemas"]["PreviewReason"];
+        };
+        /** SourcePreviewRequest */
+        SourcePreviewRequest: {
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
+        };
+        /**
+         * SourceRoute
+         * @description One source's relation to one section: its Home, an Also, or a Never.
+         */
+        SourceRoute: {
+            /** Source */
+            source: string;
+            /** Section */
+            section: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "home" | "also" | "never";
         };
         /** SourceSettingsOut */
         SourceSettingsOut: {
@@ -3699,6 +4281,18 @@ export interface components {
             fresh: number;
             /** Quiet */
             quiet: number;
+        };
+        /**
+         * UnfiledSource
+         * @description One source moved to Unfiled because its home section was deleted or hidden.
+         */
+        UnfiledSource: {
+            /** Source */
+            source: string;
+            /** From Section */
+            from_section?: string | null;
+            /** Code */
+            code: string;
         };
         /**
          * UpdateSettingsRequest
@@ -5122,7 +5716,7 @@ export interface operations {
             };
         };
     };
-    list_user_papers_v1_profiles_get: {
+    list_user_papers_v1_papers_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5170,7 +5764,7 @@ export interface operations {
             };
         };
     };
-    post_paper_v1_profiles_post: {
+    post_paper_v1_papers_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5222,7 +5816,7 @@ export interface operations {
             };
         };
     };
-    get_default_paper_v1_profiles_default_get: {
+    get_default_paper_v1_papers_default_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5270,12 +5864,12 @@ export interface operations {
             };
         };
     };
-    get_owned_paper_v1_profiles__profile_id__get: {
+    get_owned_paper_v1_papers__paper_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5320,12 +5914,12 @@ export interface operations {
             };
         };
     };
-    get_paper_sources_v1_profiles__profile_id__sources_get: {
+    get_paper_sources_v1_papers__paper_id__sources_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5370,7 +5964,59 @@ export interface operations {
             };
         };
     };
-    get_library_sources_v1_profiles__profile_id__library_sources_get: {
+    post_source_preview_v1_sources_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_library_sources_v1_papers__paper_id__library_sources_get: {
         parameters: {
             query?: {
                 q?: string;
@@ -5387,7 +6033,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5432,12 +6078,12 @@ export interface operations {
             };
         };
     };
-    put_paper_source_v1_profiles__profile_id__sources__source_id__put: {
+    put_paper_source_v1_papers__paper_id__sources__source_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 source_id: string;
             };
             cookie?: {
@@ -5487,12 +6133,12 @@ export interface operations {
             };
         };
     };
-    delete_paper_source_v1_profiles__profile_id__sources__source_id__delete: {
+    delete_paper_source_v1_papers__paper_id__sources__source_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 source_id: string;
             };
             cookie?: {
@@ -5536,12 +6182,12 @@ export interface operations {
             };
         };
     };
-    get_paper_memory_v1_profiles__profile_id__memory_get: {
+    get_paper_memory_v1_papers__paper_id__memory_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5586,12 +6232,12 @@ export interface operations {
             };
         };
     };
-    forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete: {
+    forget_paper_what_i_opened_v1_papers__paper_id__memory_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6005,7 +6651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
@@ -6041,6 +6687,7 @@ export interface operations {
             query: {
                 url: string;
                 width?: number;
+                digest?: string | null;
                 transform?: string | null;
                 artifact?: string | null;
             };
@@ -6062,7 +6709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
@@ -6093,14 +6740,14 @@ export interface operations {
             };
         };
     };
-    get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get: {
+    get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 number: number;
             };
             cookie?: never;
@@ -6503,7 +7150,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                profile_id?: string | null;
+                paper_id?: string | null;
                 unresolved?: boolean;
                 error_code?: "edition_page_limit" | null;
             };
@@ -6652,7 +7299,7 @@ export interface operations {
             };
         };
     };
-    list_editions_v1_profiles__profile_id__editions_get: {
+    list_editions_v1_papers__paper_id__editions_get: {
         parameters: {
             query?: {
                 cursor?: string | null;
@@ -6660,7 +7307,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6705,12 +7352,12 @@ export interface operations {
             };
         };
     };
-    post_editions_v1_profiles__profile_id__editions_post: {
+    post_editions_v1_papers__paper_id__editions_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6724,7 +7371,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ComposeJobResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeJobResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6755,12 +7411,12 @@ export interface operations {
             };
         };
     };
-    post_edition_preview_v1_profiles__profile_id__editions_preview_post: {
+    post_edition_preview_v1_papers__paper_id__editions_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6874,7 +7530,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionCutsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8872,12 +9528,12 @@ export interface operations {
             };
         };
     };
-    get_paper_schedule_v1_profiles__profile_id__schedule_get: {
+    get_paper_schedule_v1_papers__paper_id__schedule_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -8922,12 +9578,12 @@ export interface operations {
             };
         };
     };
-    put_paper_schedule_v1_profiles__profile_id__schedule_put: {
+    put_paper_schedule_v1_papers__paper_id__schedule_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -8976,12 +9632,12 @@ export interface operations {
             };
         };
     };
-    get_paper_status_route_v1_profiles__profile_id__status_get: {
+    get_paper_status_route_v1_papers__paper_id__status_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9026,12 +9682,12 @@ export interface operations {
             };
         };
     };
-    get_home_v1_profiles__profile_id__home_get: {
+    get_home_v1_papers__paper_id__home_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9076,12 +9732,12 @@ export interface operations {
             };
         };
     };
-    get_paper_desks_v1_profiles__profile_id__desks_get: {
+    get_paper_desks_v1_papers__paper_id__desks_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9126,12 +9782,12 @@ export interface operations {
             };
         };
     };
-    put_paper_desks_v1_profiles__profile_id__desks_put: {
+    put_paper_desks_v1_papers__paper_id__desks_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -9180,11 +9836,13 @@ export interface operations {
             };
         };
     };
-    read_follows_v1_me_music_follows_get: {
+    get_paper_sections_v1_papers__paper_id__sections_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                paper_id: string;
+            };
             cookie?: {
                 tdt_session?: string | null;
             };
@@ -9197,7 +9855,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                    "application/json": components["schemas"]["SectionsOut"];
                 };
             };
             /** @description Validation Error */
@@ -9228,86 +9886,20 @@ export interface operations {
             };
         };
     };
-    save_follows_v1_me_music_follows_put: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Write token returned by a music follows GET for this session. */
-                "X-Music-Follows-Token": string;
-            };
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MusicFollowsInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MusicFollowsResponse"];
-                };
-            };
-            /** @description Missing or invalid music follows session token */
-            409: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unexpected error */
-            default: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    resolve_follows_import_v1_me_music_follows_import_resolve_post: {
+    put_paper_sections_v1_papers__paper_id__sections_put: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                paper_id: string;
+            };
             cookie?: {
                 tdt_session?: string | null;
             };
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MusicImportResolveRequest"];
+                "application/json": components["schemas"]["PaperSectionConfig"];
             };
         };
         responses: {
@@ -9317,7 +9909,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicImportResolveResponse"];
+                    "application/json": components["schemas"]["SaveSectionsOut"];
                 };
             };
             /** @description Validation Error */
@@ -9348,21 +9940,20 @@ export interface operations {
             };
         };
     };
-    commit_follows_import_v1_me_music_follows_import_commit_post: {
+    post_routing_preview_v1_papers__paper_id__routing_preview_post: {
         parameters: {
             query?: never;
-            header: {
-                /** @description Write token returned by a music follows GET for this session. */
-                "X-Music-Follows-Token": string;
+            header?: never;
+            path: {
+                paper_id: string;
             };
-            path?: never;
             cookie?: {
                 tdt_session?: string | null;
             };
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MusicImportCommitRequest"];
+                "application/json": components["schemas"]["RoutingPreviewIn"];
             };
         };
         responses: {
@@ -9372,20 +9963,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicFollowsResponse"];
-                };
-            };
-            /** @description Missing or invalid music follows session token */
-            409: {
-                headers: {
-                    /** @description Errors are private and must not be cached */
-                    "Cache-Control"?: string;
-                    /** @description Request correlation id equal to the Problem request_id */
-                    "X-Request-ID"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["RoutingPreview"];
                 };
             };
             /** @description Validation Error */
@@ -9453,7 +10031,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReadyzResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyzResponse"];
                 };
             };
         };

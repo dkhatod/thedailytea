@@ -5,7 +5,7 @@
  * so there is no percentage to print. What the worker does write, per source and
  * as it goes, is a `source_runs` row: `running` the moment it starts, then
  * `ok`, `partial` or `failed`. The frontend already reads that row through
- * `GET /v1/profiles/{id}/sources`, so the tea can follow the work without a new
+ * `GET /v1/papers/{id}/sources`, so the tea can follow the work without a new
  * endpoint, column or job field.
  *
  * Two rules:

@@ -267,7 +267,7 @@ async def test_a_dismissal_is_first_write_and_survives_a_forget(
         text("SELECT paper_id FROM editions WHERE id = :e"), {"e": edition_id}
     )
     await session.commit()
-    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
 
     kept = await _row(session, user_id, edition_id, items[0])
     assert kept is not None
@@ -294,14 +294,14 @@ async def test_forget_keeps_passes_and_drops_a_row_with_nothing_left(
     )
     await session.commit()
 
-    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
 
     assert await _row(session, user_id, edition_id, opened) is None
     kept = await _row(session, user_id, edition_id, seen)
     assert kept is not None
     assert kept["seen_at"] is not None
     # Forget is absolute, so a second call is still 204 and changes nothing.
-    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
     assert await _row(session, user_id, edition_id, seen) == kept
 
 
@@ -322,7 +322,7 @@ async def test_a_paper_forget_fences_stale_writes_for_that_paper(
             json={"opened": True, "paper_generation": 0},
         )
     ).status_code == 204
-    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_id}/memory")).status_code == 204
     detail = (await client.get(f"/v1/editions/{edition_id}")).json()
     assert detail["paper_generation"] == 1
     stale = await client.put(
@@ -358,7 +358,7 @@ async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
         json={"opened": True, "depth_bp": 1000, "paper_generation": 0},
     )
     assert first.status_code == 204
-    assert (await client.delete(f"/v1/profiles/{profile_a}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_a}/memory")).status_code == 204
 
     replay = await client.put(
         f"/v1/editions/{edition_b}/reads/{items_b[0]}",
@@ -389,7 +389,7 @@ async def test_forget_keeps_the_other_papers_rows(
         json={"opened": True, "depth_bp": 7000},
     )
 
-    assert (await client.delete(f"/v1/profiles/{profile_a}/memory")).status_code == 204
+    assert (await client.delete(f"/v1/papers/{profile_a}/memory")).status_code == 204
 
     assert await _row(session, user_id, edition_a, items_a[0]) is None
     kept = await _row(session, user_id, edition_b, items_b[0])

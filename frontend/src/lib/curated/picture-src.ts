@@ -30,7 +30,10 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
 		scale.artifact_digest
 			? `&transform=${encodeURIComponent(scale.enlarged_transform)}&artifact=${encodeURIComponent(scale.artifact_digest)}`
 			: '';
-	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${derived}`;
+	const bound = primitive.picture_digest
+		? `&digest=${encodeURIComponent(primitive.picture_digest)}`
+		: '';
+	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${derived}${bound}`;
 }
 
 export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {

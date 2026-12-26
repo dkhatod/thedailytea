@@ -1,7 +1,7 @@
 {
   "id": "essays",
   "version": "1.0.0",
-  "schema_version": "14",
+  "schema_version": "15",
   "kind": "desk",
   "owner": "Edition/Compiler",
   "description": "Essays prints articles of ten minutes or more on a one-page briefing desk.",
@@ -14,7 +14,7 @@
     "desk:essays"
   ],
   "requires": [
-    "style:magazine@14"
+    "style:magazine@15"
   ],
   "assets": [],
   "fonts": [],

@@ -91,7 +91,7 @@ def test_link_evidence_hashes_deterministically() -> None:
 
     The hash version tracks the full allowlist, not this feature in isolation.
     """
-    assert CONTENT_HASH_VERSION == 6
+    assert CONTENT_HASH_VERSION == 7
     plain = content_hash({"body": html_to_blocks(BODY_PLAIN)})
     again = content_hash({"body": html_to_blocks(BODY_PLAIN)})
     assert plain == again

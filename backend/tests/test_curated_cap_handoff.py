@@ -40,6 +40,7 @@ async def test_run_caps_before_facts_and_hands_count_to_editor(monkeypatch) -> N
         curated_inputs, "edition_header", AsyncMock(return_value=(1, now.date(), {}))
     )
     monkeypatch.setattr(curated_inputs, "source_configs", AsyncMock(return_value={}))
+    monkeypatch.setattr(curated_inputs, "credits_for_sources", AsyncMock(return_value={}))
     monkeypatch.setattr(curated_inputs, "frozen_style", lambda _: {"intercepted": True})
     monkeypatch.setattr(compose, "compose_plans", lambda **_: MagicMock())
     profile = Profile(profile_id, user_id, "Paper", {"timezone": "UTC"})

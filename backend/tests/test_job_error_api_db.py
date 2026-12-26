@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.job_claims import claim_batch
 from app.services.job_failures import error_json
 from app.services.jobs import reap_stale_running
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.job_api_support import (
     auth_cookie,
     insert_job,
@@ -118,7 +117,7 @@ async def test_failed_jobs_list_carries_the_typed_error_and_hides_unknown_codes(
     assert "internal_secret" not in response.text
 
     filtered = await client.get(
-        f"/v1/jobs/failures?profile_id={profile}&unresolved=true&error_code=edition_page_limit"
+        f"/v1/jobs/failures?paper_id={profile}&unresolved=true&error_code=edition_page_limit"
     )
     assert [item["id"] for item in filtered.json()["items"]] == [page_limit]
 

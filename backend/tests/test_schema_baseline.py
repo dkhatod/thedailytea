@@ -20,8 +20,8 @@ from app.models.triggers import (
 from tests.db_server import migrate, scratch_database
 
 
-def test_catalog_declares_40_tables_and_complete_trigger_inventory() -> None:
-    assert len(Base.tables) == 40
+def test_catalog_declares_42_tables_and_complete_trigger_inventory() -> None:
+    assert len(Base.tables) == 42
     for table in SET_UPDATED_AT_TABLES:
         assert table in Base.tables
     for table in APPEND_GUARD_TABLES:
@@ -389,7 +389,7 @@ async def test_live_foreign_keys_match_columns_targets_and_delete_actions(
         match = re.match(
             r"FOREIGN KEY \((?P<local>[^)]+)\) REFERENCES (?P<target>[^(]+)"
             r"\((?P<remote>[^)]+)\)(?: ON DELETE (?P<delete>.+?))?"
-            r"(?: NOT DEFERRABLE)?$",
+            r"(?:(?: DEFERRABLE INITIALLY DEFERRED)|(?: NOT DEFERRABLE))?$",
             definition,
         )
         assert match is not None, definition

@@ -43,6 +43,8 @@ from tools.test_visibility.selector_closure import (  # noqa: E402
     module_file_candidates,
 )
 
+from scripts import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
+
 
 def deletions(root: Path, base: str) -> list[str]:
     """The `.py` files this tree deleted against `base`: a removal changes who is reachable.
@@ -50,7 +52,8 @@ def deletions(root: Path, base: str) -> list[str]:
     `-M` makes rename detection explicit rather than a git-config default: a moved path is `R`
     (see `renames()`) and never a `D`, so the two rungs cannot both answer for one file.
     """
-    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=D", base, "--", "*.py")
+    ref = base_refusal.diff_ref(root, base)
+    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=D", ref, "--", "*.py")
     done = proc.run(argv, cwd=root)
     status = done.stdout if done.code == 0 else ""
     return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
@@ -64,7 +67,8 @@ def renames(root: Path, base: str) -> list[tuple[str, str]]:
     both names: the new path is in `changed()` (ACMR) and selects its own importers, and the old
     path's namers are seeded beside it. A true removal has no entry here and keeps its fallback.
     """
-    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=R", base, "--", "*.py")
+    ref = base_refusal.diff_ref(root, base)
+    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=R", ref, "--", "*.py")
     done = proc.run(argv, cwd=root)
     status = done.stdout if done.code == 0 else ""
     found: list[tuple[str, str]] = []

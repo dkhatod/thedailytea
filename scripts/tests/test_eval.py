@@ -123,6 +123,9 @@ def test_registry_rows_have_known_sources_and_a_parent_that_exists() -> None:
         assert by_id[journey]["kind"] == "journey"
     assert registry["tolerance"]["profiles"]["laptop-shared"] > 1.0
     assert "pool_sha" in registry["tolerance"]["basis"]["laptop-shared"]
+    assert registry["contract"]["p95_keys"] == ["compose_p95_ms"]
+    assert registry["targets"]["compose_per_frame_rss_mb"] == 350
+    assert registry["targets"]["stored_wire_identity_p50_ms"] == 250
 
 
 def test_every_registry_row_is_measured_or_says_not_measured() -> None:
@@ -159,6 +162,7 @@ def test_bench_rows_carry_raw_samples_and_shares() -> None:
     assert templates["share_pct"] == 50.0
     assert templates["samples_ms"] == [1500.0] * 5
     assert doc["journeys"]["compose_p50_ms"] == 3000.0
+    assert doc["p95"]["compose_p95_ms"] == 4800.0
     assert doc["family_share_pct"]["compose.templates"] == 50.0
     assert doc["tools"]["python"]
     assert doc["machine"]["platform"]
@@ -270,6 +274,7 @@ def test_cli_json_prints_the_raw_snapshot_and_record_writes_eval_json(
     rows = {row["id"]: row for row in doc["rows"]}
     assert rows["compose"]["samples_ms"] == [1000.0, 2000.0, 3000.0, 4000.0, 5000.0]
     assert rows["cold_first"]["status"] == "NOT MEASURED"
+    assert doc["rss_mb"] == {}
 
     assert eval_cli.main([*argv[:-1], "--record"]) == 0
     capsys.readouterr()
@@ -348,3 +353,74 @@ def test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent(
         for row in by_unit[other]:
             assert f". {row['label']:<24} " not in block
     assert parented and parentless
+
+
+def test_rss_producer_takes_worst_frame_sample_and_fails_closed(tmp_path: Path) -> None:
+    good = write_json(
+        tmp_path / "rss.json",
+        {
+            "schema": "tdt.perf.per_frame_rss.v1",
+            "frames": {
+                "a4": {"samples_mb": [250.0, 320.44, 300.0]},
+                "phone": {"samples_mb": [310.0, 325.26]},
+            },
+        },
+    )
+    assert eval_sources.read_rss_mb(good) == {
+        "compose_per_frame_a4_mb": 320.4,
+        "compose_per_frame_phone_mb": 325.3,
+    }
+    assert eval_sources.read_rss_mb(tmp_path / "missing.json") == {}
+    partial = write_json(
+        tmp_path / "partial.json",
+        {
+            "schema": "tdt.perf.per_frame_rss.v1",
+            "frames": {"a4": {"samples_mb": [300.0]}, "phone": {"samples_mb": []}},
+        },
+    )
+    assert eval_sources.read_rss_mb(partial) == {"compose_per_frame_a4_mb": 300.0}
+    nonpos = write_json(
+        tmp_path / "nonpos.json",
+        {
+            "schema": "tdt.perf.per_frame_rss.v1",
+            "frames": {"a4": {"samples_mb": [0]}, "phone": {"samples_mb": [-1]}},
+        },
+    )
+    assert eval_sources.read_rss_mb(nonpos) == {}
+    wrong = write_json(tmp_path / "wrong.json", {"schema": "other", "frames": {}})
+    assert eval_sources.read_rss_mb(wrong) == {}
+
+
+def test_cli_rss_json_feeds_the_snapshot(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    bench_path = write_json(tmp_path / "bench.json", bench_doc())
+    rss_path = write_json(
+        tmp_path / "rss.json",
+        {
+            "schema": "tdt.perf.per_frame_rss.v1",
+            "frames": {
+                "a4": {"samples_mb": [300.0, 340.5]},
+                "phone": {"samples_mb": [310.0]},
+            },
+        },
+    )
+    monkeypatch.setattr(eval_sources, "EVAL_JSON", tmp_path / "eval.json")
+    monkeypatch.setattr(eval_sources, "PIN_JSON", tmp_path / "missing_pin.json")
+    argv = [
+        "--bench-json",
+        str(bench_path),
+        "--perf-dir",
+        str(tmp_path / "no-perf"),
+        "--rss-json",
+        str(rss_path),
+        "--json",
+    ]
+    assert eval_cli.main(argv) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["rss_mb"] == {
+        "compose_per_frame_a4_mb": 340.5,
+        "compose_per_frame_phone_mb": 310.0,
+    }

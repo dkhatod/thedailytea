@@ -2,12 +2,16 @@
   "description": "Stored edition renderer contracts the retirement gate must keep supported (current + N-2).",
   "contracts": [
     {
-      "renderer_version": "page-plan/12",
-      "plan_schema_version": 12
-    },
-    {
       "renderer_version": "page-plan/13",
       "plan_schema_version": 13
+    },
+    {
+      "renderer_version": "page-plan/14",
+      "plan_schema_version": 14
+    },
+    {
+      "renderer_version": "page-plan/15",
+      "plan_schema_version": 15
     }
   ]
 }

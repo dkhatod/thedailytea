@@ -31,7 +31,7 @@ class ContractError(ValueError):
 
 
 def fact_slots(facts: ItemFacts) -> frozenset[str]:
-    """The slots this item can fill: the words, the body, the picture, the tracks."""
+    """The slots this item can fill: the words, the body, the picture, the rows."""
     slots = {"title", "creator", "when"}
     optional = {
         "length": facts.length,
@@ -46,8 +46,8 @@ def fact_slots(facts: ItemFacts) -> frozenset[str]:
     slots.update(name for name, value in optional.items() if value is not None)
     if facts.body:
         slots.add("body")
-    if facts.tracks:
-        slots.add("tracks")
+    if facts.rows:
+        slots.add("rows")
     return frozenset(slots)
 
 

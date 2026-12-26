@@ -387,6 +387,21 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return record[0]
 
+    async def list_secret_blobs_for_plugin(self, plugin_id: str) -> list[bytes]:
+        """This user's active source secrets for one plugin, newest first, still encrypted."""
+        rows = await self._session.execute(
+            text(
+                "SELECT secrets_encrypted FROM sources"
+                " WHERE user_id = :user_id AND plugin_id = :plugin_id"
+                " AND removed_at IS NULL AND secrets_encrypted IS NOT NULL"
+                " ORDER BY updated_at DESC"
+            ),
+            {"user_id": self.user_id, "plugin_id": plugin_id},
+        )
+        return [
+            bytes(value) for (value,) in rows if isinstance(value, (bytes, bytearray, memoryview))
+        ]
+
     async def get_plugin_state(self, source_id: uuid.UUID) -> dict[str, Any]:
         """The plugin's small per-source state (ETag, cursor), scoped by the join.
 

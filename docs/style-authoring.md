@@ -8,7 +8,10 @@ You do not write Python to extend a paper. Edit files in `backend/app/curated/st
 - `covers.json` — covers a day may draw.
 - `bid_terms.json` — what the editor pays for one measured quality. Seven measures: favourite, continuity, rarity, freshness, fit, art and breadth (`backend/app/curated/editor/signals.py`).
 - `words.json` — every reader-facing word. A row naming a `name_key`, `detail_key` or `label` absent here is refused at load. Each section's settings line lives at `labels.desk.how.<desk id>`.
-- `faces.json` — shipped typefaces, the role each fills, its licence.
+- `faces.json` — shipped typefaces, the role each fills, its licence. An edition's native
+  Mincho subset is struck through a process-local content-keyed woff2 cache
+  (`backend/app/curated/typeset/face_subset.py`) keyed by the source file's digest and glyph
+  codepoints; refusals still validate each call (`backend/tests/test_native_face_subset_cache.py`).
 - `looks.json` — the named Looks (palette through `tokens.json`) the settings gallery shows and the reader may choose.
 - `mood.json` — the day's tone (three numbers a shape may read). The engine does not measure a mood; rows state values.
 - Page parts (for example a native-title spine) are rows checked against `page_parts` data and the style loaders.
@@ -39,7 +42,14 @@ override only existing `colour`, `type` and `space` leaves through `TokenSheet`,
 installed packs are `backend/app/curated/packs/essays` (articles from ten minutes on a briefing
 desk), `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk)
 and `backend/app/curated/packs/evening_paper` (a style pack overriding palette, body type and
-spacing).
+spacing). Section packs (`kind: section`) compose a procedural section from offered material
+through the same front door; see [procedural sections](procedural-sections.md). A format names
+its `row_block`, `module_block`, `module_block_narrow` and `group_block`; each stated
+block must exist in `blocks.json` and every block text `style` must name a type role. Changing the named block
+changes the composed page; unknown names or roles are refused at load, check and preview, and a
+declared block with material that overflows a fresh page's box refuses `preview_refused` with a
+fix rather than being silently dropped. See
+[format blocks and template slots](composition-packs.md#format-blocks-and-template-slots).
 
 ## Worked extensions
 

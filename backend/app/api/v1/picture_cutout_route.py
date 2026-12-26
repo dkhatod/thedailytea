@@ -17,7 +17,15 @@ from app.services.picture_cache import CUTOUT_CACHE_CONTROL
 router = APIRouter(tags=["cutouts"], dependencies=[Depends(require_same_origin)])
 
 
-@router.get("/items/{item_id}/cutout")
+@router.get(
+    "/items/{item_id}/cutout",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
 async def get_cutout(
     item_id: uuid.UUID,
     url: Annotated[str, Query(min_length=1, max_length=2048)],

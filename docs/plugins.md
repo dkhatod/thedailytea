@@ -1,3 +1,8 @@
+---
+governs: backend/app/api/v1/sources.py backend/app/api/v1/source_shapes.py backend/app/api/v1/source_tags.py backend/app/services/sources.py backend/app/services/plugins.py backend/app/plugins/sdk.py
+verified: 2026-12-26
+---
+
 # Plugins and ingestion
 
 A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.7.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
@@ -5,6 +10,8 @@ A plugin is a folder with `plugin.toml` and a Python module; first-party and thi
 `make ext` is the front door for source plugins: `ARGS="list"` lists every plugin, `ARGS="new source <id> --dir plugins"` scaffolds a first-party plugin from the checked recipe (`--dir <plugins-dir>` for an operator folder), and `ARGS="check [<folder>]"` checks one folder or the whole repo offline. The full contract and finding codes live in [extension seams](extension-seams.md).
 
 The user-facing **Extensions** catalog and package/capability model are in [extensions](extensions.md). Source plugins currently appear there as source capabilities derived from their loaded manifest; the manifest itself does not declare capability packages yet.
+
+A source plugin also declares what material its items offer in an optional `materials.json` beside `plugin.toml`. The file is data only: `{"schema": 1, "materials": {"<item type>": ["<capability tag>", ...]}}`. The material kind is the produced item type slug and the capability tags are open labels the section contract maps to drawing procedures ([paper sections](paper-sections.md)). Adding or removing the file, or one plugin folder, changes material offers and routing with no engine or UI branch; a plugin without a declaration contributes no offers and the routing preview states `routing.material_undeclared`. The loader reports fix-bearing errors (`unreadable`, `bad_schema`, `bad_kind`, `bad_capabilities`, `bad_capability`, `duplicate_capability`).
 
 ## Manifest
 
@@ -24,7 +31,45 @@ schema = "config.schema.json" # fields may be "secret": true or "readOnly": true
 
 [auth]                        # optional connected account
 provider = "spotify"          # only provider so far
+
+[capabilities]                # optional source-provider capability descriptor
+url_extract = true            # URL/handle detection or generic feed fallback
+setup_input = "name"          # name | words | handle_or_link | url | city | connect
+
+[capabilities.name_search]    # optional typed name lookup
+mode = "name"                 # name (provider lookup) | query (compose identity from words)
+requires = "none"             # none | api_key | connected_account
+
+[capabilities.preview]        # optional live preview before adding
+name = true
+url = true
+[credit]                      # optional attribution metadata; absent keeps credit metadata off
+text = "Data from Example"    # required with the table; single line, rendered as text
+url = "https://example.org/data"  # optional absolute http(s) link
 ```
+
+Capabilities are data: `GET /v1/plugins` exposes each loaded plugin's descriptor as
+`capabilities` ({url_extract, connect, setup_input, identity_keys, name_search, preview,
+auth_kind, auth_requirements}). `connect` is derived from `[auth]`, `identity_keys` from the
+schema's `readOnly` fields, and auth requirements from the schema's `secret` fields and the
+plugin's `[auth]` declaration: each requirement carries `kind` (`optional_key|required_key|
+account_login`), `config_keys`, `label`, `benefit`, `required`, `secret`, `help`, `action`
+(`save_key|connect_account`) and `provider`; `auth_kind` summarises the strongest requirement
+(`required_key`, else `account_login`, else `optional_key`) or `none`. Schema properties may add
+an optional `auth: {benefit, help}` annotation; otherwise the existing `title`/`description` carry
+the label and help. `[auth]` may carry optional
+`label`/`benefit`/`help` for the account-login button. A plugin without `[capabilities]`
+answers with an honest unsupported descriptor; adding or removing a loaded plugin changes the
+catalogue and preview/search behaviour with no backend edit.
+
+`[credit]` is source-plugin metadata, **opt-in and default-off**: a manifest without the table
+states no credit and changes no source's output. When declared, the host validates text and URL
+at load time (`bad_credit` on failure), freezes `credit` into a new edition's
+`frozen_sources` snapshot (text, plus URL when stated), and renders it default-ON once per
+surface in the reader, colophon and footers — a safe external link with
+`rel="noopener noreferrer"`, or text alone when no URL is stated. Existing frozen editions keep
+their stored snapshot bytes and ETags unchanged. Operator placement/opt-out configuration,
+terms warning and rendering details are owned by [the reader](reader.md#credits-and-attribution).
 
 A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY`); the API reports only whether it is set and never echoes it. **Identity is data in `config.schema.json`:** every top-level property marked `"readOnly": true` is an identity key, and those keys alone feed `config_hash`. Changing an identity value is a different source; changing any other property is a setting. The schema must declare at least one identity field, and each one must be listed in `required` (or have a `default`) and must not be `secret`; otherwise the worker refuses the plugin at manifest load with `missing_identity` or `bad_config_schema` and records it as skipped. No backend file names a plugin's identity keys. A catalog schema without an identity field answers `422 plugin_identity_missing`; a config missing an identity key answers `422 invalid_config` with `{field, code: "required"}`.
 `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
@@ -47,12 +92,40 @@ Restart the worker so it records the manifest in `plugins`, then `POST /v1/sourc
 
 `async fetch(ctx, config) -> FetchResult`: a list of items or a typed failure. `ctx` provides:
 
-- `ctx.http`: the shared fetch client — the only route to the network.
+- `ctx.http`: the shared fetch client — the only route to the network. `make ext` checks reject statically identifiable direct HTTP calls or client construction (including ordinary import aliases) as `direct_http`; exception-only references such as `httpx.HTTPError` are not network I/O and stay clean (coverage and limits in [extension seams](extension-seams.md#source-plugin-front-door)).
 - `ctx.render(url)`: worker-only stealth render for pages `ctx.http` cannot reach; one call is one browser launch; budget is the plugin's `timeout_s`.
 - `ctx.scrape(recipe)`: host-owned selector resolver; recipes and plugins never import Scrapling.
 - `ctx.state`: small per-source persisted state (ETag, cursor, last-seen ID).
 - `ctx.log`, `ctx.now`.
 - `ctx.follows`: read-only canonical followed artists (empty unless the manifest sets `consume_follows = true`).
+
+Optional capability entries sit beside `fetch`:
+
+- `async search(ctx, query: SearchQuery) -> list[SearchCandidate] | TypedFailure`: typed name
+  lookup. `query` carries `text`, `limit` and host-held `credentials` (declared secret fields or
+  `access_token` for a connected account); the plugin uses `ctx.http` only and returns safe identity
+  candidates (`id`, `display_name`, `source_name`, identity `config`, `avatar_url`, `url`). The host
+  validates every candidate against the plugin identity schema, refuses credential echoes and caps
+  results.
+- `match_url(value) -> UrlMatch | None`: pure, synchronous URL/handle detection returning an
+  identity config patch, source name and optional canonical URL/feed URLs; no network.
+
+POST /v1/sources/preview (`backend/app/api/v1/source_preview.py::post_source_preview`) is the one non-mutating read used before adding a source. Its request is
+`{input, plugin_id?, limit?}`; without `plugin_id` it matches loaded `url_extract` plugins' pure
+detection (a provider claims only the URL/handle forms its adapter owns; more than one claim returns
+`ambiguous` with every matching provider), then falls back to host feed extraction (feed parsing,
+HTML alternate-feed discovery and recipe inspection on repeated blocks) when no provider claims the
+input. With `plugin_id` it previews a provider URL/match or name query, calls the plugin's
+`search`/`fetch` through the shared `ctx.http` layer with a bounded timeout, and returns the typed
+`SourcePreviewOut`: `kind`, `state` (`ok|empty|no_results|no_feed|
+ambiguous|multiple_feeds|not_found|forbidden|private|auth_required|rate_limited|timeout|unreachable|
+refused|parse_error|plugin_crash|schema_violation|unsupported`), `plugin_id`, `display_name`,
+`capability`, `detected_provider`, `canonical_url`, `feed_urls`, `source_name`, safe identity
+`config`, `title`, sample `items`, `item_count`, `available`, `matches` and a structured
+`reason {kind, code, params}`. Capability absence or unmet `requires` returns typed `unsupported`
+or `requires_api_key`/`requires_account` with the provider's `setup_input`. Nothing is written to
+sources, runs or items; previews are per-user rate-limited, credential-free answers cached per-process
+for a short TTL, and every output string is plain text with only http(s) URLs.
 
 Plugins have no database access. Shared feed parsing lives in `app.plugins.feedparse` (`parse_feed`, body blocks, `http_failure`, `with_body_html`), paged-feed addresses in `app.plugins.feedpages`, full-story fetching in `app.plugins.fullstory`, and declarative recipe parsing in `app.plugins.recipe`.
 
@@ -70,16 +143,17 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 - `payload.coverage.position` is the item's 1-based place in the feed before Google News sorts by date and applies its limit; it sits beside `outlets` in the existing `Coverage` shape and the date sort does not renumber it.
 - A paywalled type states `payload.paywall: {state: free|paid|unverified, body: full|preview|unknown, audience}`. Only `body: "full"` prints; absent means no paywall.
 - A `longform` type tag marks items above roughly 1500 words or 20 minutes.
+- `payload.rows` is a source's ordered material: each record states a `title` and, when stated, a duration in milliseconds (`ms`). Facts keep the title and whole seconds in source order (`ItemFacts.rows`, `OrderedRow.duration_s`); a row without a readable title is absent and a row without a positive duration states none.
 
 ### Content hash
 
-`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, music release fields (`artist`, `artist_mbids`, `release_group_mbid`, `release_mbid`, `primary_type`, `secondary_types`, `release_date`, `first_release_date`), and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
+`item_versions.content_hash` hashes the fields in `app.core.ingest_versions.STABLE_FIELDS`; everything else is volatile until declared. The allowlist covers the envelope fields and the payload keys facts read: `source_name`, `language`, `story`, `description`, `coverage`, `topics`, `rows`, `open_at`, `paywall`, AllEvents event fields, AniList episode/entry/credit/ranking keys, web-recipe method fields, music release fields (`artist`, `artist_mbids`, `release_group_mbid`, `release_mbid`, `primary_type`, `secondary_types`, `release_date`, `first_release_date`), and `video` without volatile `stats` and channel counters (`subscribers`, `videos`, `views`). A change in any of them appends a version; a `video.stats`/counter or tracking-only change does not.
 
-`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 6). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
+`app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 8). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
 
 ## Sources and configuration
 
-Source creation is one discriminated `POST /v1/sources` body (`type: feed|substack|plugin|recipe`) with shared `profile_id`/`verify`/`tags` fields; the old per-type add routes and the `PUT /v1/sources/tags` bulk route are retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: a failed first fetch removes the source unless the failure is `unreachable`, `timeout` or `rate_limited`, which keeps it marked failing for later retry. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
+Source creation has four per-type routes: `POST /v1/sources/substack` (`handle_or_url`), `POST /v1/sources/feed` (`url`), `POST /v1/sources/plugin` (`plugin_id`, `config` and `name`; optional `alias`), and `POST /v1/sources/recipe` (`recipe_id`). Each accepts optional `paper_id`, `verify` (default true) and `tags` fields, and Substacks and recipes also accept optional `name`; there is no collection-wide add route and no discriminated `type` body. `PUT /v1/sources/{source_id}/tags` replaces one source's channels; the old bulk tags route is retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: an empty first fetch is accepted for a configured plugin source or a recipe; a failed first fetch removes the source, except that `POST /v1/sources/plugin` keeps it for later retry when the failure is `unreachable`, `timeout` or `rate_limited`. [openapi.json](../openapi.json) owns the source and plugin routes and fields. A robots policy is not wired yet; SSRF and network bounds remain hard.
 
 ## Fetch layer and failures
 
@@ -91,4 +165,4 @@ Every ingest writes a `source_runs` row: status `ok|partial|failed`, typed error
 
 At worker start the worker scans built-in plugins, then `PLUGINS_DIR` only if explicitly set. It validates each manifest for SDK compatibility and writes parsed manifest/schema rows to the `plugins` table (`loaded`/`error`/`scanned_at`); a failed plugin is skipped with its error. There is no admin UI for enabling/disabling plugins and no enabled column.
 
-Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.
+Plugin code installation is operator-only: place the folder in `PLUGINS_DIR` and restart the worker. Plugins are operator-trusted, async-only and use an in-process timeout; end users never install code. The API reads the worker's catalogue for setup descriptors and loads built-in plus `PLUGINS_DIR` plugin modules on demand for preview/search through the same host, with bounded timeouts and no database handle; those modules are cached after the API's first preview, so installing a folder needs an API restart as well as the worker restart that records the catalogue row. The `fetch()` contract avoids assuming trust, so subprocess isolation can come later without changing it.

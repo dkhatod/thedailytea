@@ -21,7 +21,7 @@ class OnboardingRequest(BaseModel):
 
 
 class OnboardingResponse(BaseModel):
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     job_id: int
 
 
@@ -36,5 +36,5 @@ class StarterSourceResponse(BaseModel):
 
 
 class OnboardingPaperResponse(BaseModel):
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     name: str
