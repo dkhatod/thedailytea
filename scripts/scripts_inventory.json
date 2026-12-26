@@ -1771,14 +1771,15 @@
     "ext": {
       "role": "gate",
       "owner": "product",
-      "lines": 697,
+      "lines": 662,
       "callers": {
         "make": [
           "ext"
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_ext.py"
+          "scripts/tests/test_ext.py",
+          "scripts/tests/test_ext_direct_http.py"
         ],
         "docs": [
           "docs/extension-seams.md"
