@@ -11,6 +11,8 @@ A plugin is a folder with `plugin.toml` and a Python module; first-party and thi
 
 The user-facing **Extensions** catalog and package/capability model are in [extensions](extensions.md). Source plugins currently appear there as source capabilities derived from their loaded manifest; the manifest itself does not declare capability packages yet.
 
+A source plugin also declares what material its items offer in an optional `materials.json` beside `plugin.toml`. The file is data only: `{"schema": 1, "materials": {"<item type>": ["<capability tag>", ...]}}`. The material kind is the produced item type slug and the capability tags are open labels the section contract maps to drawing procedures ([paper sections](paper-sections.md)). Adding or removing the file, or one plugin folder, changes material offers and routing with no engine or UI branch; a plugin without a declaration contributes no offers and the routing preview states `routing.material_undeclared`. The loader reports fix-bearing errors (`unreadable`, `bad_schema`, `bad_kind`, `bad_capabilities`, `bad_capability`, `duplicate_capability`).
+
 ## Manifest
 
 ```toml

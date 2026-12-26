@@ -102,6 +102,14 @@ SPECS = (
     ErrorSpec(
         "invalid_desk_choice", _C.VALIDATION, 422, False, "papers", "desk choice is not valid"
     ),
+    ErrorSpec(
+        "invalid_section_config",
+        _C.VALIDATION,
+        422,
+        False,
+        "papers",
+        "section configuration is not valid",
+    ),
     ErrorSpec("invalid_paper_name", _C.VALIDATION, 422, False, "papers", "paper name is not valid"),
     ErrorSpec("paper_limit", _C.VALIDATION, 422, False, "papers", "paper limit reached"),
     ErrorSpec(

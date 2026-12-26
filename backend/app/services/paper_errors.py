@@ -15,6 +15,11 @@ class InvalidDeskChoiceError(AppError):
     http_status = 422
 
 
+class InvalidSectionConfigError(AppError):
+    code = "invalid_section_config"
+    http_status = 422
+
+
 class PaperCreateError(AppError):
     """A paper could not be created; `code` names why (limit, name)."""
 
