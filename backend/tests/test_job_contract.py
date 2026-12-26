@@ -32,14 +32,14 @@ def test_canonical_digest_is_a_golden_sha256_over_the_scope() -> None:
     resource = uuid.UUID("11111111-1111-4111-8111-111111111111")
     canonical = canonical_request(
         method="POST",
-        path=f"/v1/profiles/{resource}/editions",
+        path=f"/v1/papers/{resource}/editions",
         resource_id=resource,
         verb="compose",
         body={"b": 2, "a": "caf\u00e9"},
     )
     dumped = (
         '{"body":{"a":"caf\u00e9","b":2},"method":"POST",'
-        f'"path":"/v1/profiles/{resource}/editions","resource_id":"{resource}","verb":"compose"}}'
+        f'"path":"/v1/papers/{resource}/editions","resource_id":"{resource}","verb":"compose"}}'
     )
     encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert encoded == dumped
@@ -47,7 +47,7 @@ def test_canonical_digest_is_a_golden_sha256_over_the_scope() -> None:
     assert (
         request_digest(
             method="POST",
-            path=f"/v1/profiles/{resource}/editions",
+            path=f"/v1/papers/{resource}/editions",
             resource_id=resource,
             verb="compose",
             body={"a": "caf\u00e9", "b": 2},
@@ -60,7 +60,7 @@ def test_digest_changes_with_any_scope_field() -> None:
     from app.core.job_digest import request_digest
 
     resource = uuid.uuid4()
-    path = f"/v1/profiles/{resource}/editions"
+    path = f"/v1/papers/{resource}/editions"
     digest = request_digest(method="POST", path=path, resource_id=resource, verb="compose")
     assert len(digest) == 64 and digest == digest.lower()
     others = (
@@ -81,7 +81,7 @@ def test_compose_digest_is_the_canonical_compose_command() -> None:
     resource = uuid.uuid4()
     assert compose_digest(resource) == request_digest(
         method="POST",
-        path=f"/v1/profiles/{resource}/editions",
+        path=f"/v1/papers/{resource}/editions",
         resource_id=resource,
         verb="compose",
         body={},

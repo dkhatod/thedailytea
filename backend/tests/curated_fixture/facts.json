@@ -640,16 +640,34 @@
         "unit": "listen",
         "source": "stated"
       },
-      "tracks": [
-        "Slipway",
-        "Salt Year",
-        "The 6:10",
-        "Small Hours",
-        "Ledger",
-        "Thursday",
-        "Low Tide",
-        "Mill Row",
-        "Home Light"
+      "rows": [
+        {
+          "title": "Slipway"
+        },
+        {
+          "title": "Salt Year"
+        },
+        {
+          "title": "The 6:10"
+        },
+        {
+          "title": "Small Hours"
+        },
+        {
+          "title": "Ledger"
+        },
+        {
+          "title": "Thursday"
+        },
+        {
+          "title": "Low Tide"
+        },
+        {
+          "title": "Mill Row"
+        },
+        {
+          "title": "Home Light"
+        }
       ],
       "picture": {
         "kind": "sleeve",
@@ -1900,15 +1918,31 @@
         "unit": "listen",
         "source": "stated"
       },
-      "tracks": [
-        "Slack",
-        "Low Water",
-        "The Room With One Window",
-        "Six Bells",
-        "Trolley",
-        "Eleven",
-        "Repaint",
-        "Last Crossing"
+      "rows": [
+        {
+          "title": "Slack"
+        },
+        {
+          "title": "Low Water"
+        },
+        {
+          "title": "The Room With One Window"
+        },
+        {
+          "title": "Six Bells"
+        },
+        {
+          "title": "Trolley"
+        },
+        {
+          "title": "Eleven"
+        },
+        {
+          "title": "Repaint"
+        },
+        {
+          "title": "Last Crossing"
+        }
       ],
       "picture": {
         "kind": "sleeve",
@@ -3158,15 +3192,31 @@
         "unit": "listen",
         "source": "stated"
       },
-      "tracks": [
-        "Slack",
-        "Low Water",
-        "Six Bells",
-        "Trolley",
-        "Eleven",
-        "Repaint",
-        "Last Crossing",
-        "Mill Row"
+      "rows": [
+        {
+          "title": "Slack"
+        },
+        {
+          "title": "Low Water"
+        },
+        {
+          "title": "Six Bells"
+        },
+        {
+          "title": "Trolley"
+        },
+        {
+          "title": "Eleven"
+        },
+        {
+          "title": "Repaint"
+        },
+        {
+          "title": "Last Crossing"
+        },
+        {
+          "title": "Mill Row"
+        }
       ],
       "picture": {
         "kind": "sleeve",
@@ -3210,13 +3260,25 @@
         "unit": "listen",
         "source": "stated"
       },
-      "tracks": [
-        "Mill Row",
-        "Chain",
-        "Two Fathoms",
-        "Sluice",
-        "Holt",
-        "Slack Tide"
+      "rows": [
+        {
+          "title": "Mill Row"
+        },
+        {
+          "title": "Chain"
+        },
+        {
+          "title": "Two Fathoms"
+        },
+        {
+          "title": "Sluice"
+        },
+        {
+          "title": "Holt"
+        },
+        {
+          "title": "Slack Tide"
+        }
       ],
       "synthetic": true
     },
@@ -3242,12 +3304,22 @@
         "unit": "listen",
         "source": "stated"
       },
-      "tracks": [
-        "Six Winters",
-        "The Wall",
-        "Sleet",
-        "January",
-        "Ninth"
+      "rows": [
+        {
+          "title": "Six Winters"
+        },
+        {
+          "title": "The Wall"
+        },
+        {
+          "title": "Sleet"
+        },
+        {
+          "title": "January"
+        },
+        {
+          "title": "Ninth"
+        }
       ],
       "picture": {
         "kind": "sleeve",
@@ -3796,13 +3868,25 @@
         "unit": "listen",
         "source": "stated"
       },
-      "tracks": [
-        "Mill Row",
-        "Chain",
-        "Two Fathoms",
-        "Sluice",
-        "Holt",
-        "Slack Tide"
+      "rows": [
+        {
+          "title": "Mill Row"
+        },
+        {
+          "title": "Chain"
+        },
+        {
+          "title": "Two Fathoms"
+        },
+        {
+          "title": "Sluice"
+        },
+        {
+          "title": "Holt"
+        },
+        {
+          "title": "Slack Tide"
+        }
       ],
       "synthetic": true
     },

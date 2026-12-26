@@ -38,7 +38,7 @@ def build_preview_response(
     )
     return EditionPreviewResponse(
         id="",
-        profile_id=str(profile_id),
+        paper_id=str(profile_id),
         number=0,
         local_date=composed.local_date,
         composed_at=composed.composed_at,

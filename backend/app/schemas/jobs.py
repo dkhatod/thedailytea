@@ -39,7 +39,7 @@ class JobStatusResponse(BaseModel):
 
 class FailedPaperJobResponse(BaseModel):
     id: int
-    profile_id: UUID
+    paper_id: UUID
     status: str
     error: JobErrorResponse | None
     updated_at: datetime

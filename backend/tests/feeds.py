@@ -72,7 +72,7 @@ class FakeWeb:
         path_key = f"{host}{request.url.path}"
         body = self.bodies[path_key] if path_key in self.bodies else self.bodies.get(host)
         if body == "hang":
-            await asyncio.sleep(60)
+            await asyncio.Event().wait()
         if not isinstance(body, bytes):
             return httpx.Response(500)
         return httpx.Response(200, content=body)

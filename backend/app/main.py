@@ -37,6 +37,7 @@ from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.paper_desks import router as paper_desks_router
 from app.api.v1.paper_library import router as paper_library_router
+from app.api.v1.paper_sections import router as paper_sections_router
 from app.api.v1.plugins import router as plugins_router
 from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
@@ -56,6 +57,7 @@ from app.logging_utils import safe_exception
 from app.openapi_contract import install_openapi_contract
 from app.platform.errors import install_error_handlers
 from app.request_ids import install_request_ids, request_id_var
+from app.schemas.health import ReadyzResponse
 from app.services.clock import SYSTEM_CLOCK, Clock
 
 
@@ -155,12 +157,17 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.include_router(reads_router)
     app.include_router(schedules_router)
     app.include_router(paper_desks_router)
+    app.include_router(paper_sections_router)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/readyz")
+    @app.get(
+        "/readyz",
+        response_model=ReadyzResponse,
+        responses={503: {"model": ReadyzResponse}},
+    )
     async def readyz():
         database = False
         current_head: str | None = None

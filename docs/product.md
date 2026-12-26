@@ -1,15 +1,22 @@
+---
+governs: backend/app/api/v1/papers.py backend/app/api/v1/sources.py backend/app/api/v1/plugins.py frontend/src/routes/papers/[slug]/settings/ frontend/src/routes/extensions/ backend/app/services/extension_catalog.py
+verified: 2026-12-25
+---
+
 # Product
 
 The Daily Tea is a self-hosted, ad-free personal newspaper: a reader follows sources, files them per paper, and the worker composes dated editions that a reader opens from beginning to end. One reader can keep several papers; each has its own subscriptions, filing, editorial choices, schedule and Atlas. An edition is an immutable, dated snapshot.
 
 ## What is built
 
-- **Account and papers:** own auth (Argon2id, Postgres sessions), per-user sources and papers (`profile` in the API), roles `user` and `admin`. Admin-only Spotify instance credentials are the only admin content route.
+- **Account and papers:** own auth (Argon2id, Postgres sessions), per-user sources and papers (API wire `/v1/papers/{id}` with `paper_id`; `/profile` is the account settings page), roles `user` and `admin`. Admin-only Spotify instance credentials are the only admin content route.
 - **Sources:** operator-installed plugins share one SDK ([plugins](plugins.md)); first-party plugins cover RSS, Substack, YouTube, Google News, AniList, Spotify, All Events and declarative web recipes. Source health and fetch runs are recorded per source.
 - **Composition:** the curated engine is the only composer. It produces one `PagePlan` per frame from a stored plan; the reader draws a projected, split, precompressed `ReaderPagePlan` wire ([composition-engine](composition-engine.md)).
 - **Reading:** Newspaper, Magazine and Single-page modes; article overlay; highlights and comments; browser-local vs server preferences are in [the reader](reader.md).
 - **Notebook:** signed-in `/notes` surface with notes, kept highlights/sources, set-aside comments, kept-reading search and notebook appearance prefs ([notebook](notebook.md)).
 - **Home:** shows the reader's papers and opens editions; one entrance scene after login or completed setup, never replayed on ordinary navigation, with Skip/Escape and a reduced-motion bypass. Manage follows in the chosen paper; `/sources` forwards to it.
+- **Paper Settings:** `/papers/[slug]/settings` is one paper's settings page: its sources from the source library, desk/section choices, delivery schedule and appearance, with the paper's memory view.
+- **Extensions:** `/extensions` is the single Extensions catalog page: source and look/layout capability packages with permissions, trust tier, status and which papers use them; `GET /v1/extensions` is its read model ([extensions](extensions.md)).
 - **Atlas and archive:** one Atlas per paper from printed appearances; `/archive` lists editions. Weather is an optional account preference; see `frontend/src/lib/weather/README.md`.
 
 ## Product model

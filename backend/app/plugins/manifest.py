@@ -15,6 +15,7 @@ from pathlib import Path
 from app.plugins.config_schema import load_config_schema
 from app.plugins.errors import ManifestError
 from app.plugins.manifest_auth import read_auth
+from app.plugins.manifest_credit import read_credit
 from app.plugins.sdk import (
     SDK_VERSION,
     NameSearchCapability,
@@ -37,6 +38,7 @@ _KNOWN_FIELDS = frozenset(
         "config",
         "auth",
         "capabilities",
+        "credit",
     }
 )
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
@@ -194,6 +196,7 @@ def load_manifest(path: Path) -> PluginManifest:
 
     auth = read_auth(raw)
     auth_provider = auth.provider if auth is not None else None
+    credit = read_credit(raw)
     capabilities = (
         _parse_capabilities(raw["capabilities"])
         if "capabilities" in raw
@@ -216,4 +219,5 @@ def load_manifest(path: Path) -> PluginManifest:
         auth_benefit=auth.benefit if auth is not None else None,
         auth_help=auth.help if auth is not None else None,
         capabilities=capabilities,
+        credit=credit,
     )

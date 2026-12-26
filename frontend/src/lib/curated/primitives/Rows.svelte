@@ -43,9 +43,10 @@
 	{#each primitive.lines ?? [] as line, index (index)}
 		<span
 			class="curated-line"
+			class:curated-line--tail={Boolean(line.tail)}
 			data-row={index}
 			style:height="{primitive.line_px ?? 0}px"
-			style:line-height="{primitive.line_px ?? 0}px">{#each runs(line.text, index) as run, i (i)}{#if run.marked}<mark class="printed-passage" tabindex="-1">{run.text}</mark>{:else}{run.text}{/if}{/each}</span
+			style:line-height="{primitive.line_px ?? 0}px"><span class="curated-row-text">{#each runs(line.text, index) as run, i (i)}{#if run.marked}<mark class="printed-passage" tabindex="-1">{run.text}</mark>{:else}{run.text}{/if}{/each}</span>{#if line.tail}<span class="curated-row-tail">{line.tail}</span>{/if}</span
 		>
 	{/each}
 </div>

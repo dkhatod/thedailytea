@@ -23,6 +23,7 @@ from app.curated.contracts.facts import (
     Picture,
     When,
 )
+from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, History
 from app.curated.editor import make_plan as _make_plan
 
@@ -156,7 +157,7 @@ def facts(
         language="en",
         text_extent=extent,  # type: ignore[arg-type]
         length=Length(value=minutes, unit=unit_for(kind), source="counted") if minutes else None,
-        tracks=["One"] if kind == "album" else [],
+        rows=[OrderedRow(title="One")] if kind == "album" else [],
         series=series,
         series_id=series_id,
         episode=episode,

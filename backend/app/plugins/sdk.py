@@ -253,6 +253,19 @@ class UrlMatch:
 
 
 @dataclass(frozen=True)
+class PluginCredit:
+    """Optional credit a source plugin asks the host to print with its material.
+
+    Source-plugin metadata, opt-in and default-off: a manifest without a `[credit]`
+    table states none. `url` is an absolute http(s) address; absent falls back to
+    text-only rendering.
+    """
+
+    text: str
+    url: str | None = None
+
+
+@dataclass(frozen=True)
 class PluginManifest:
     """A parsed `plugin.toml` (§1). Validation happens in step 6."""
 
@@ -271,4 +284,5 @@ class PluginManifest:
     auth_label: str | None = None
     auth_benefit: str | None = None
     auth_help: str | None = None
+    credit: PluginCredit | None = None
     capabilities: ProviderCapabilities = field(default_factory=ProviderCapabilities)

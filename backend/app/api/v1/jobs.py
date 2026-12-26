@@ -43,19 +43,17 @@ async def list_failed_paper_jobs(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
     limit: int = Query(default=20, ge=1, le=100),
-    profile_id: uuid.UUID | None = None,
+    paper_id: uuid.UUID | None = None,
     unresolved: bool = False,
     error_code: Literal["edition_page_limit"] | None = None,
 ) -> FailedPaperJobsResponse:
-    if profile_id is not None and not await owns_paper(
-        session, user_id=user.id, profile_id=profile_id
-    ):
-        raise NotFoundError("profile")
+    if paper_id is not None and not await owns_paper(session, user_id=user.id, profile_id=paper_id):
+        raise NotFoundError("paper")
     jobs = await recent_failed_paper_jobs(
         session,
         user_id=user.id,
         limit=limit,
-        profile_id=profile_id,
+        paper_id=paper_id,
         unresolved=unresolved,
         error_code=error_code,
     )

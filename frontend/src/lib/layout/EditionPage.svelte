@@ -121,6 +121,7 @@
 					timezone={edition.timezone}
 					{previous}
 					{base}
+					credits={edition.credits ?? []}
 				/>
 			</Sheet>
 		{:else}

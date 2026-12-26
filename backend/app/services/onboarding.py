@@ -70,4 +70,4 @@ async def create_first_paper(
         text("UPDATE users SET onboarded_at = COALESCE(onboarded_at, now()) WHERE id = :u"),
         {"u": user_id},
     )
-    return OnboardingResult(profile_id=profile.id, job_id=job_id, created=created)
+    return OnboardingResult(paper_id=profile.id, job_id=job_id, created=created)

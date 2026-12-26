@@ -21,12 +21,12 @@ from app.core.auth.tokens import new_session_token
 from app.core.source_secrets import encrypt_secrets
 from app.core.sources.identity import config_hash, identity_config
 from app.db import Database
-from app.main import create_app
 from app.plugins.host import PluginHost
 from app.services.plugins import record_loaded_plugins
 from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import feed
-from tests.support import app_settings, make_user, sweep_users
+from tests.fixtures_app import app_with_client
+from tests.support import make_user, sweep_users
 
 pytestmark = pytest.mark.slow
 COOKIE = "tdt_session"
@@ -92,19 +92,14 @@ async def _client(
     plugins_dir: Path | None = None,
     handler: Callable[[httpx.Request], httpx.Response] | None = None,
 ) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient, Router]]:
-    settings = app_settings()
-    if plugins_dir is not None:
-        settings = settings.model_copy(update={"plugins_dir": plugins_dir})
-    app = create_app(settings)
     router = Router(handler or (lambda request: httpx.Response(500)))
-    app.state.provider_http_factory = lambda: httpx.AsyncClient(
-        transport=httpx.MockTransport(router)
-    )
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
-    ) as client:
+    async with app_with_client(database) as (app, client):
+        if plugins_dir is not None:
+            app.state.settings = app.state.settings.model_copy(update={"plugins_dir": plugins_dir})
+        app.state.provider_http_factory = lambda: httpx.AsyncClient(
+            transport=httpx.MockTransport(router)
+        )
         yield app, client, router
-    await app.state.engine.dispose()
 
 
 async def _auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -216,8 +211,8 @@ async def test_capability_descriptors_and_honest_unsupported_states(
         missing = await client.post("/v1/sources/preview", json={"plugin_id": "nope", "input": "x"})
         assert missing.status_code == 404
         assert missing.json()["code"] == "plugin_unknown"
-        paper = (await client.get("/v1/profiles/default")).json()
-        sources = (await client.get(f"/v1/profiles/{paper['id']}/sources")).json()
+        paper = (await client.get("/v1/papers/default")).json()
+        sources = (await client.get(f"/v1/papers/{paper['id']}/sources")).json()
         assert sources == []
         assert router.requests == []
     await sweep_users(session, [user_id])
@@ -250,8 +245,8 @@ async def test_anilist_name_preview_returns_identity_and_sample_items_from_fixtu
         )
         assert second.status_code == 200 and second.json() == data
         assert len(router.requests) == before
-        paper = (await client.get("/v1/profiles/default")).json()
-        assert (await client.get(f"/v1/profiles/{paper['id']}/sources")).json() == []
+        paper = (await client.get("/v1/papers/default")).json()
+        assert (await client.get(f"/v1/papers/{paper['id']}/sources")).json() == []
     await sweep_users(session, [user_id])
 
 
@@ -378,8 +373,8 @@ async def test_url_preview_feed_html_and_error_states(
         ).json()
         assert timeout["state"] == "timeout" and timeout["available"] is False
         assert timeout["reason"]["code"] == "timeout"
-        paper = (await client.get("/v1/profiles/default")).json()
-        assert (await client.get(f"/v1/profiles/{paper['id']}/sources")).json() == []
+        paper = (await client.get("/v1/papers/default")).json()
+        assert (await client.get(f"/v1/papers/{paper['id']}/sources")).json() == []
     await sweep_users(session, [user_id])
 
 
@@ -602,8 +597,8 @@ async def test_no_plugin_id_detection_uses_provider_ownership_and_generic_fallba
         assert city["state"] == "unsupported" and city["plugin_id"] == "all_events"
         assert city["detected_provider"] == "all_events" and city["available"] is False
         assert city["reason"]["params"]["setup_input"] == "city"
-        paper = (await client.get("/v1/profiles/default")).json()
-        assert (await client.get(f"/v1/profiles/{paper['id']}/sources")).json() == []
+        paper = (await client.get("/v1/papers/default")).json()
+        assert (await client.get(f"/v1/papers/{paper['id']}/sources")).json() == []
     await sweep_users(session, [user_id])
 
 

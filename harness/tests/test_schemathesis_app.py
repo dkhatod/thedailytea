@@ -102,7 +102,7 @@ def test_list_editions_response_model_matches_the_wire_shape() -> None:
     # shape {items, next_cursor} the handler has always sent (the DB-backed
     # editions tests pin the bytes; this pins the declaration).
     spec = create_app(schemathesis_settings(DEAD_URL)).openapi()
-    operation = spec["paths"]["/v1/profiles/{profile_id}/editions"]["get"]
+    operation = spec["paths"]["/v1/papers/{paper_id}/editions"]["get"]
     schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema == {"$ref": "#/components/schemas/EditionListResponse"}
     declared = spec["components"]["schemas"]["EditionListResponse"]["properties"]

@@ -193,7 +193,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     assert "stale" in moved_audit.findings[0].why
 
 
-def test_run_checks_sequences_the_nine_steps_in_order_and_aggregates_the_exit(
+def test_run_checks_sequences_the_nine_steps_cheap_first_and_stops_at_red(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -236,31 +236,27 @@ def test_run_checks_sequences_the_nine_steps_in_order_and_aggregates_the_exit(
     assert land_check.run_checks(sha, root=root, run=fake) == 1
     assert calls == [
         "wall-signal",
-        "owner-tests",
         "parity trio",
         "sizes",
-        "static delta",
-        "comments",
-        "pins",
-        "tip-audit",
     ]
     out = capsys.readouterr().out
     assert f"red — 1 of 9 step(s) red against {sha}" in out
+    assert "stopped at sizes" in out
     assert "land-check: corpus-quality" in out
-    assert "NOT MEASURED — private corpus is not in this tree" in out
+    assert "skipped — earlier stage red" in out
 
     calls.clear()
     red.clear()
     assert land_check.run_checks(sha, root=root, run=fake) == 0
     assert calls == [
         "wall-signal",
-        "owner-tests",
         "parity trio",
         "sizes",
         "static delta",
         "comments",
         "pins",
         "tip-audit",
+        "owner-tests",
     ]
     green_out = capsys.readouterr().out
     expected = f"measured green — 8 of 9 step(s); NOT MEASURED: corpus-quality against {sha}"
@@ -665,3 +661,23 @@ def test_the_owner_tests_summary_names_the_skip_refusal_not_a_green_line(
     assert ran.code == 2
     assert detail.startswith("verify-changed: exit 2 — NOT MEASURED"), detail
     assert "missing required environment" in detail, detail
+
+
+def test_a_stage_step_merges_its_env_over_the_inherited_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "/sentinel/bin")
+    monkeypatch.setenv("TD_ENV_SENTINEL", "kept")
+    seen: dict[str, str] = {}
+
+    def fake(argv, *, cwd=None, env=None, timeout=None):
+        seen.update(env or {})
+        return Ran(0, "ok\n", "", tuple(argv))
+
+    env = {"DERIVED_GATE_MODE": "source", "PATH": "/stage/bin"}
+    land_check._step("probe", ("py", "x"), tmp_path, fake, env=env)
+    assert (seen["PATH"], seen["TD_ENV_SENTINEL"], seen["DERIVED_GATE_MODE"]) == (
+        "/stage/bin",
+        "kept",
+        "source",
+    )

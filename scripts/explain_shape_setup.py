@@ -24,6 +24,12 @@ class StepRule:
 
 # Every generic setup family, in the order it is tried after the specific rules.
 SETUP_RULES: tuple[StepRule, ...] = (
+    StepRule(
+        r"--ci-plan|tools\.test_visibility\.install_plan",
+        SETUP,
+        "computes verify-changed's backend install plan or witnesses its prerequisite install; "
+        "judges no fact about the code under review",
+    ),
     StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
     StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),
     StepRule(

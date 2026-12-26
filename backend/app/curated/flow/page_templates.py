@@ -28,6 +28,8 @@ Needs = Literal["picture", "text"]
 #: What the compositor is allowed to do to the item to make it fit the room it has left.
 Fit = Literal["", "brief"]
 
+FormatSlot = Literal["row", "module", "module_narrow"]
+
 
 @dataclass(frozen=True)
 class Zone:
@@ -59,6 +61,8 @@ class Zone:
     quote: bool = False
     """Whether the item must print a quote from its own body: the poster anchor sets a source
     pull-quote at display scale, so an item with no quote fills nothing (100% source words)."""
+    slot: FormatSlot | None = None
+    """The desk format field this zone resolves its block from when the desk is composed."""
 
 
 @dataclass(frozen=True)
@@ -121,7 +125,7 @@ HERO = Band((Zone("watch-hero", span=2, needs="picture", aspect=1.3),))
 
 #: A second piece at the page measure: a picture beside its headline and deck. Medium weight,
 #: which is what gives the cast its second size (§15 rule 4).
-SECOND = Band((Zone("second-module", span=2, needs="picture", min_px=630),))
+SECOND = Band((Zone("second-module", span=2, needs="picture", min_px=630, slot="module"),))
 
 #: A picture cell; a still at one column's width (a tile to the judge, never a stretched one).
 TILE = Zone("watch-thumb", span=1, needs="picture")
@@ -137,7 +141,9 @@ CELL = Zone("watch-grid-cell", span=1, needs="picture")
 #: (the r9 p9 decapitation). This module draws the still at its native aspect (306 px wide, no
 #: crop), and the brief column fills to the module's own foot, so the crowned page keeps the
 #: equal form's item count and its cells stand on one datum.
-CROWN_MODULE = Zone("second-module-narrow", span=1, needs="picture", min_px=250)
+CROWN_MODULE = Zone(
+    "second-module-narrow", span=1, needs="picture", min_px=250, slot="module_narrow"
+)
 CROWN_BRIEF = Zone("crown-brief", span=1, needs="text", fit="brief")
 CROWN = Spine(left=(CROWN_MODULE,), right=(CROWN_BRIEF,))
 
@@ -153,9 +159,9 @@ BRIEF_BLOCK = "brief-row"
 CARD_BAND = Band((CELL, CELL))
 
 #: The compact text rows: a title, its brief or its length, a rule.
-BRIEF = Zone(BRIEF_BLOCK, span=1, needs="text", fit="brief")
-DIGEST = Zone("digest-row", span=1, needs="text")
-RUNDOWN = Zone("rundown-row", span=1, needs="text")
+BRIEF = Zone(BRIEF_BLOCK, span=1, needs="text", fit="brief", slot="row")
+DIGEST = Zone("digest-row", span=1, needs="text", slot="row")
+RUNDOWN = Zone("rundown-row", span=1, needs="text", slot="row")
 
 #: The spines the strides and the casts stand on. Each column is one kind: a still in the left
 #: column, whole brief rows in the right, filled to the still's foot (`compose_page`), so a
@@ -166,8 +172,8 @@ BRIEF_SPINE = Spine(left=(BRIEF,), right=(BRIEF,))
 
 #: The page-closing bands: one text row at the page measure whose brief is copyfitted to the
 #: room left, so a page closes on the foot in whole sentences (§15 rule 13).
-CLOSE = Band((Zone("brief-row", span=2, needs="text", fit="brief"),))
-CLOSE_TIGHT = Band((Zone("digest-row", span=2, needs="text"),))
+CLOSE = Band((Zone("brief-row", span=2, needs="text", fit="brief", slot="row"),))
+CLOSE_TIGHT = Band((Zone("digest-row", span=2, needs="text", slot="row"),))
 
 #: The DISPLAY bands: one piece of text at the page measure, tall enough to be the spread's
 #: dominant (§15 rule 3). A department whose material has no still opens on two brief rows
