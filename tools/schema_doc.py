@@ -68,9 +68,15 @@ the four account preference rows live here.""",
     (
         "3.2 Papers",
         """A paper is one configured newspaper. `papers` holds its schedule;
-`paper_sources` links account sources to it, and `paper_sections` holds each
-paper's section choices.""",
-        ["papers", "paper_sources", "paper_sections"],
+`paper_sources` links account sources; `paper_sections`, `paper_source_routes`
+and `paper_section_graphs` hold its sections, source routes and routing graph.""",
+        [
+            "papers",
+            "paper_sources",
+            "paper_sections",
+            "paper_source_routes",
+            "paper_section_graphs",
+        ],
     ),
     (
         "3.3 Sources and ingest",

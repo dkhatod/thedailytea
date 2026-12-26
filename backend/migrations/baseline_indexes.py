@@ -168,6 +168,11 @@ $$;
     op.create_index("paper_sources_paper_user_idx", "paper_sources", ["paper_id", "user_id"])
     op.create_index("paper_sources_source_user_idx", "paper_sources", ["source_id", "user_id"])
     op.create_index("paper_sections_paper_user_idx", "paper_sections", ["paper_id", "user_id"])
+    op.create_index(
+        "paper_source_routes_paper_user_idx",
+        "paper_source_routes",
+        ["paper_id", "user_id"],
+    )
 
     op.execute(
         "CREATE TRIGGER users_set_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE "
@@ -180,6 +185,14 @@ $$;
     op.execute(
         "CREATE TRIGGER paper_sections_set_updated_at BEFORE UPDATE ON paper_sections FOR "
         "EACH ROW EXECUTE FUNCTION set_updated_at()"
+    )
+    op.execute(
+        "CREATE TRIGGER paper_source_routes_set_updated_at BEFORE UPDATE ON paper_source_routes "
+        "FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+    )
+    op.execute(
+        "CREATE TRIGGER paper_section_graphs_set_updated_at BEFORE UPDATE ON paper_section_graphs "
+        "FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
     )
     op.execute(
         "CREATE TRIGGER sources_set_updated_at BEFORE UPDATE ON sources FOR EACH ROW "

@@ -94,6 +94,8 @@ _measure_opens_upward = None
 _ = _measure_opens_upward  # unused method (backend/app/curated/contracts/tokens_space.py:46)
 _the_hierarchy_is_a_hierarchy = None
 _ = _the_hierarchy_is_a_hierarchy  # unused method (contracts/tokens_space.py:22)
+_placeholder_is_a_picture_plate = None
+_ = _placeholder_is_a_picture_plate  # why: pydantic model validator · vulture
 
 # `get_edition_by_number` — FastAPI's `@router.get` registers the handler on the edition
 # lookup router (included from `editions.py`); CPython never names the function again.
@@ -455,3 +457,24 @@ flavor = None
 _ = flavor  # why: fontTools TTFont attribute set for woff2 save · vulture
 recalcTimestamp = None
 _ = recalcTimestamp  # why: fontTools TTFont dynamic attribute read on save · vulture
+
+get_paper_sections = None
+_ = get_paper_sections  # why: FastAPI route handler · paper sections
+put_paper_sections = None
+_ = put_paper_sections  # why: FastAPI route handler · paper sections
+post_routing_preview = None
+_ = post_routing_preview  # why: FastAPI route handler · paper sections
+_sections_form_one_level_tree = None
+_ = _sections_form_one_level_tree  # why: pydantic model validator · vulture
+_group_ids_are_distinct = None
+_ = _group_ids_are_distinct  # why: pydantic model validator · vulture
+_members_are_distinct = None
+_ = _members_are_distinct  # why: pydantic model validator · vulture
+_published_is_aware = None
+_ = _published_is_aware  # why: pydantic field validator · vulture
+_refs_match_code = None
+_ = _refs_match_code  # why: pydantic model validator · vulture
+to_section_input = None
+_ = to_section_input  # why: shared section contract method used by routing consumers · vulture
+from_section = None
+_ = from_section  # why: serialized receipt field · paper sections

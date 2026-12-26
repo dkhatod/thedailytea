@@ -38,6 +38,8 @@ from app.curated.contracts.palette import (  # noqa: F401 - re-exported for exis
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset.native_face import KANA, native_face
 
+from .picture_binding import require_proven_pictures
+
 #: Which engine drew the plan, so an edition can be drawn again by the same one (§2.10).
 ENGINE = "curated"
 ENGINE_VERSION = "1"
@@ -92,6 +94,8 @@ def page_plan(
         ledger=ledger,
         native_face=_native_face(style, pages, facts),
     )
+    if facts is not None:
+        require_proven_pictures(plan, facts)
     return _stamp_numbers(plan, ledger) if ledger is not None else plan
 
 
