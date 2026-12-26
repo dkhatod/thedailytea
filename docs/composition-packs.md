@@ -35,6 +35,19 @@ pack, `--bundle` and `--render` derive both the station bundle and the preview r
 measured composition, preserving `--frames` selection in the bundle and all fixture frames in
 the preview.
 
+There is no section recipe or generator. `make compose-ext ARGS="new section <id>"` is refused
+with `bad_kind` and guides a cold author to copy an installed section pack
+(`backend/app/curated/packs/record_room` is release-led `plate_hero`;
+`backend/app/curated/packs/night_out` is essay-led `essay_lead`) into
+`backend/app/curated/packs/<id>/` and edit only its data files (`pack.json`, `section.json`,
+`preview.json`, `words.json`, `README.md`), with no core or engine edits. The refusal names the
+exact next commands, `make compose-ext ARGS="check <id>"` and
+`make compose-ext ARGS="preview <id>"`. Section previews compose the `preview.json` fixture
+only; `--day` is refused as `day_unsupported`. `--render <dir>` needs npm and
+`frontend/node_modules/playwright` (run `npm ci` in `frontend`), while `--bundle <dir>` writes
+the station bundle and plans without drawing. The section contract and these limits are owned by
+[procedural sections](procedural-sections.md).
+
 ## Pack contract
 
 `pack.json` is `app.curated.contracts.pack.PackManifest`: `id`, `version`, `schema_version`,
