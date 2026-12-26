@@ -128,7 +128,7 @@
   "scripts/tests/test_wave_materialize.py": "post-#301 integration refresh: record wave materializer command and step expectations at 686 lines within the 700 ceiling",
   "scripts/tests/test_wave_source_equivalence.py": "post-#301 integration refresh: record wave source-equivalence refusal sequence witness at 218 lines within the 700 ceiling",
   "scripts/tip_inputs.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
-  "scripts/verify_changed.py": "post-#282 merged-tip refresh: record CI-selection script growth within existing 700/1900 ceilings",
+  "scripts/verify_changed.py": "post-#282 merged-tip refresh: record CI-selection script growth within existing 700/1900 ceilings | verify-changed: bound corpus-referencing selected runs to 2 workers and TIMEOUT 1800 (or smaller owner cap) with an explicit receipt",
   "scripts/wave_materialize.py": "post-#301 integration refresh: record wave materializer canonical size-pins budget step at 643 lines within the 700 ceiling",
   "scripts/wave_source.py": "post-#283 merged-tip refresh: record wave-hub-union script growth within existing 700/1900 ceilings",
   "tools/test_visibility/tests/test_cli_split.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
@@ -142,5 +142,7 @@
   "backend/app/curated/flow/compose_page.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/deskflow.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/page_templates.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
-  "backend/app/curated/flow/template_offers.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix"
+  "backend/app/curated/flow/template_offers.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
+  "scripts/sabotage_catalogue_gates.py": "verify-changed-plan-not-the-run sabotage anchor follows selection_bounds wrapping of the selected run argv/env",
+  "scripts/tests/test_tests_cmd_parallel.py": "isolate ambient LAND_SUITE_WORKERS from tests_cmd profile-rung witnesses so verify-changed bounded corpus selections do not red parallel-width tests"
 }
