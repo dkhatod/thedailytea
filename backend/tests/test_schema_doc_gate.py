@@ -14,7 +14,7 @@ for _path in (ROOT, ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import derive_gate  # noqa: E402
 from tools import schema_doc  # noqa: E402
 
 from tests.db_server import migrate, scratch_database  # noqa: E402
