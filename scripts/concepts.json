@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1365,
-  "inline": 1774,
-  "total": 3139
+  "shared": 1366,
+  "inline": 1781,
+  "total": 3147
  },
  "concepts": [
   {
@@ -1734,7 +1734,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 246,
+   "consumers": 247,
    "lines": 210
   },
   {
@@ -1744,7 +1744,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 246,
+   "consumers": 247,
    "lines": 291
   },
   {
@@ -2178,6 +2178,16 @@
    "lines": 15
   },
   {
+   "name": "passes_predicate",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "passes_predicate",
+   "area": "backend/curated",
+   "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
+   "consumers": 16,
+   "lines": 28
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -2196,16 +2206,6 @@
    "purpose": "The named values of the four reader choices this edition was cut for.",
    "consumers": 15,
    "lines": 7
-  },
-  {
-   "name": "passes_predicate",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "passes_predicate",
-   "area": "backend/curated",
-   "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
-   "consumers": 15,
-   "lines": 28
   },
   {
    "name": "body_items",
@@ -2628,6 +2628,16 @@
    "lines": 8
   },
   {
+   "name": "FormatSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/desk_records.py",
+   "symbol": "FormatSpec",
+   "area": "backend/curated",
+   "purpose": "One printed form: the blocks, the words and the cost it uses.",
+   "consumers": 8,
+   "lines": 48
+  },
+  {
    "name": "PageFiller",
    "kind": "class",
    "path": "backend/app/curated/flow/compose_page.py",
@@ -2786,16 +2796,6 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
-  },
-  {
-   "name": "FormatSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "FormatSpec",
-   "area": "backend/curated",
-   "purpose": "One printed form: the blocks, the words and the cost it uses.",
-   "consumers": 7,
-   "lines": 48
   },
   {
    "name": "OrderedRow",
@@ -5838,6 +5838,16 @@
    "lines": 30
   },
   {
+   "name": "stated_instant",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "stated_instant",
+   "area": "backend/curated",
+   "purpose": "The instant a group fact states, on the clock the source states.",
+   "consumers": 3,
+   "lines": 12
+  },
+  {
    "name": "story_exhibit",
    "kind": "function",
    "path": "backend/app/curated/flow/exhibit.py",
@@ -8798,16 +8808,6 @@
    "lines": 6
   },
   {
-   "name": "stated_instant",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "stated_instant",
-   "area": "backend/curated",
-   "purpose": "The instant a group fact states, on the clock the source states.",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "stated_minutes",
    "kind": "function",
    "path": "backend/app/curated/facts/words.py",
@@ -8976,6 +8976,16 @@
    "purpose": "Where the section that waits behind a notice run stands in `after`, or None.",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "walk_primitives",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/primitive_walk.py",
+   "symbol": "walk_primitives",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "wash_pages",

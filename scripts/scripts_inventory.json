@@ -588,7 +588,7 @@
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 567,
+      "lines": 545,
       "callers": {
         "make": [],
         "scripts": [
@@ -633,7 +633,7 @@
     "compose_ext_preview": {
       "role": "library",
       "owner": "composition",
-      "lines": 561,
+      "lines": 613,
       "callers": {
         "make": [],
         "scripts": [
@@ -655,7 +655,7 @@
     "compose_ext_scaffold": {
       "role": "library",
       "owner": "composition",
-      "lines": 338,
+      "lines": 339,
       "callers": {
         "make": [],
         "scripts": [
