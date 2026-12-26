@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 214,
+  "count": 215,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -562,7 +562,7 @@
     "compose_ext": {
       "role": "gate",
       "owner": "composition",
-      "lines": 346,
+      "lines": 349,
       "callers": {
         "make": [
           "compose-ext"
@@ -631,7 +631,7 @@
     "compose_ext_preview": {
       "role": "library",
       "owner": "composition",
-      "lines": 508,
+      "lines": 561,
       "callers": {
         "make": [],
         "scripts": [
@@ -653,7 +653,7 @@
     "compose_ext_scaffold": {
       "role": "library",
       "owner": "composition",
-      "lines": 304,
+      "lines": 338,
       "callers": {
         "make": [],
         "scripts": [
@@ -675,7 +675,7 @@
     "compose_ext_section": {
       "role": "library",
       "owner": "composition",
-      "lines": 306,
+      "lines": 332,
       "callers": {
         "make": [],
         "scripts": [
@@ -683,7 +683,9 @@
           "scripts/compose_ext_preview.py"
         ],
         "tests": [],
-        "docs": [],
+        "docs": [
+          "docs/composition-packs.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -1739,7 +1741,10 @@
         "make": [],
         "scripts": [],
         "tests": [],
-        "docs": [],
+        "docs": [
+          "docs/README.md",
+          "docs/mockups/curated-edition/README.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -1964,6 +1969,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_corpus_bounds.py",
           "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py",
           "scripts/tests/test_wall_certificate_truth.py"
@@ -2382,6 +2388,7 @@
           "scripts/land_check.py",
           "scripts/land_corpus.py",
           "scripts/land_rows.py",
+          "scripts/selection_bounds.py",
           "scripts/verify_changed.py"
         ],
         "tests": [
@@ -2389,7 +2396,8 @@
           "scripts/tests/test_land_corpus.py",
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_selector_data_edges.py",
-          "scripts/tests/test_skip_guard.py"
+          "scripts/tests/test_skip_guard.py",
+          "scripts/tests/test_verify_changed_corpus_bounds.py"
         ],
         "docs": [],
         "ci": []
@@ -3742,7 +3750,7 @@
     "reset_dev_db": {
       "role": "probe",
       "owner": "product",
-      "lines": 152,
+      "lines": 120,
       "callers": {
         "make": [],
         "scripts": [],
@@ -4038,6 +4046,28 @@
       "reached": {
         "state": "live",
         "via": "argv from harness/tests/test_seam_impact.py"
+      }
+    },
+    "selection_bounds": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 46,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/verify_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/test_verify_changed_corpus_bounds.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verify_changed_corpus_bounds.py"
       }
     },
     "setup": {
@@ -5010,7 +5040,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 697,
+      "lines": 699,
       "callers": {
         "make": [
           "verify-changed"
@@ -5028,6 +5058,7 @@
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
+          "scripts/tests/test_verify_changed_corpus_bounds.py",
           "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py",
           "scripts/tests/test_wall_certificate_truth.py"

@@ -21,6 +21,7 @@ from functools import partial
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
+from app.curated.style_packs import pack_added_formats
 
 from . import page_templates, screening_room, watch_cards
 from .column_items import block_item, gap, item_words
@@ -47,7 +48,7 @@ from .makeup_row import meta_words
 from .placement_errors import FlowError
 from .reading_front import reading_front
 from .section_types import SECTION_ARTICLE, Built, Offers, make_section
-from .template_offers import filler_for, opens
+from .template_offers import filler_for, opens, oversized_block
 
 
 def build_desks(state: Built) -> None:
@@ -498,6 +499,14 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
     filler = filler_for(state, desk, ids)
     options = _options(state, desk)
     body_px = _body_px(state)
+    declared = oversized_block(filler, body_px)
+    if declared is not None:
+        field_name, block, height = declared
+        raise FlowError(
+            f"desk {desk.desk_id!r}: {field_name} {block!r} needs {height}px and cannot fit "
+            f"a fresh {body_px}px page box; Fix: shorten the block's glue, picture floor or "
+            "type roles, or correct the format row."
+        )
     if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
         options = [one for one in options if one.name != page_templates.CROWNED_CAST]
     chosen = next(
@@ -521,7 +530,12 @@ def _options(state: Built, desk: DeskPlan) -> list[page_templates.Template]:
     """
     named = state.templates.get(desk.desk_id)
     order = [named] if named else []
-    order += [one for one in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",)) if one != named]
+    fallback = (
+        ("second_still", "briefing_lead")
+        if desk.format in pack_added_formats(state.style)
+        else ("briefing_lead",)
+    )
+    order += [one for one in TEMPLATE_ORDER.get(desk.format, fallback) if one != named]
     return [one for name in order if (one := page_templates.by_name(name)) is not None]
 
 
