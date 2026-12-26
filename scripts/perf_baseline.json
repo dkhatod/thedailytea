@@ -2,7 +2,7 @@
   "bytes": {
     "open_edition_plan_gzip_bytes": 13301.0
   },
-  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir harness-local/agent-workflow/evidence/resume-perf-pr-b-option-a-1/perf_capture --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --rss-json harness-local/agent-workflow/evidence/resume-perf-pr-b-option-a-1/rss_per_frame.json --record\"",
+  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir harness-local/evidence/resume-perf-pr-b-option-a-1/perf_capture --journey-json harness-local/records/studies/data/open-edition-eval-1/samples.json --rss-json harness-local/evidence/resume-perf-pr-b-option-a-1/rss_per_frame.json --record\"",
   "commit": "84e81204d1362cfda66c2c850785bdb5a98d8b6e",
   "family_share_pct": {
     "compose.arrangements": 10.8,
