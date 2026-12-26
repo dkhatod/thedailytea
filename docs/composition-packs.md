@@ -1,5 +1,5 @@
 ---
-governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
+governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_section.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
 verified: 2026-12-25
 ---
 
@@ -28,6 +28,12 @@ refusal · 2 not measured):
 | `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. A style pack also reports the house-vs-pack changed token leaves and per-frame measured deltas. Section packs preview their fixture; `--day` is refused as `day_unsupported`. |
 | `make compose-ext ARGS="preview <pack> --bundle <dir>"` | Write the station bundle and per-frame plans the real SvelteKit reader draws under `<dir>`, then judge the pack's pages: present on both frames and fitted (nonnegative slack/foot/air/hole). A desk pack selects its own desk pages; a style pack selects every page. |
 | `make compose-ext ARGS="preview <pack> [--day <day>] --render <dir>"` | Bundle, then draw the selected A4 and phone pages through the real SvelteKit reader at native pixels into `<dir>/<frame>/page-NN.png`; writes `render.json` and `preview.json`, counts broken pictures and missing frames, and runs the geometry judge. Needs `frontend/node_modules` Playwright and npm; use `--allow-missing-pictures` only to inspect a page whose picture cache is cold. |
+
+Preview timings name the work they measure: `edit` covers fixture preparation before
+composition, `compose` covers the composer call, and `total` covers the preview. For a section
+pack, `--bundle` and `--render` derive both the station bundle and the preview report from one
+measured composition, preserving `--frames` selection in the bundle and all fixture frames in
+the preview.
 
 ## Pack contract
 
