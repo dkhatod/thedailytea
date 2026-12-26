@@ -199,8 +199,9 @@
   "backend/app/api/v1/plugins.py": "fix PR #255 blockers: truthful API on-demand plugin loading docstring (B2)",
   "backend/app/repositories/sources.py": "provider capability, preview/search and auth metadata seam: split adapters/services into sibling modules and record new tests plus fix-bearing ext check within ceiling",
   "backend/app/services/plugins.py": "fix PR #255 blockers: truthful API on-demand plugin loading docstrings (B2)",
-  "backend/tests/test_source_capabilities.py": "fix PR #255 blockers: provider ownership detection, auth priority and preview cache tests",
+  "backend/tests/test_source_capabilities.py": "PR #258 concerts plugin: builtin capability matrix row records concerts defaults beside #255 provider descriptors within the existing 700-line ceiling",
   "backend/tests/test_source_preview.py": "fix PR #255 blockers: no-plugin_id detection/fallback, timeout and connected-account token tests",
   "plugins/all_events/all_events/__init__.py": "provider capability, preview/search and auth metadata seam: split adapters/services into sibling modules and record new tests plus fix-bearing ext check within ceiling",
-  "plugins/substack/substack/__init__.py": "provider capability seam: sibling urls module import for match_url (within ceiling)"
+  "plugins/substack/substack/__init__.py": "provider capability seam: sibling urls module import for match_url (within ceiling)",
+  "backend/tests/test_main.py": "PR #258 concerts plugin: worker plugin-host register list adds the new builtin id within the existing 700-line ceiling"
 }
