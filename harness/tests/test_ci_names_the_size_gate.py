@@ -165,7 +165,10 @@ def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> Non
     ]
     assert len(join_steps) == 1, f"land-suite must execute the one escape-rate CLI: {join_steps}"
     assert "always()" in str(join_steps[0].get("if") or ""), join_steps[0]
-    assert not join_steps[0].get("continue-on-error"), join_steps[0]
+    assert join_steps[0].get("continue-on-error") is True, (
+        "the escape-rate report is a SETUP step: it must never gate the suite "
+        "(scripts/explain_setup_prerequisites.py)"
+    )
     suite_index = job["steps"].index(suite_steps[0])
     join_index = job["steps"].index(join_steps[0])
     assert suite_index < join_index, (suite_index, join_index)

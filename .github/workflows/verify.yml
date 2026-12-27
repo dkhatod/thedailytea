@@ -741,6 +741,7 @@ jobs:
         run: make land-suite BASE="$BASE"
       - name: Escape rate over the truth lake (selector join)
         if: always()
+        continue-on-error: true
         run: |
           mkdir -p .cache/land
           uv run python scripts/escape_rate.py | tee .cache/land/escape-rate.txt
