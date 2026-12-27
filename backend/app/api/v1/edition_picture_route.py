@@ -21,7 +21,15 @@ from app.services import edition_pictures
 router = APIRouter(tags=["pictures"], dependencies=[Depends(require_same_origin)])
 
 
-@router.get("/editions/{edition_id}/pictures/{digest}")
+@router.get(
+    "/editions/{edition_id}/pictures/{digest}",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
 async def get_edition_picture(
     edition_id: uuid.UUID,
     digest: str,

@@ -233,7 +233,6 @@ class Part:
     lines: tuple[TextLine, ...] = ()
     alt: str | None = None
     src: str | None = None
-    credit: str | None = None
     play: bool = False
     badge: str | None = None
     picture_item_id: str | None = None
