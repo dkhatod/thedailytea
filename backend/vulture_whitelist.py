@@ -629,3 +629,16 @@ timeline_time = None
 _ = timeline_time  # why: pydantic identity/presentation field · vulture
 timeline_venue = None
 _ = timeline_venue  # why: pydantic identity/presentation field · vulture
+
+get_edition_replay = None
+_ = get_edition_replay  # why: FastAPI route callback registered by decorator · vulture
+_editorial_fields_are_whole = None
+_ = _editorial_fields_are_whole  # why: pydantic model validator callback · vulture
+recipe_version = None
+_ = recipe_version  # why: pydantic ReplayRecipe field serialised in receipts · vulture
+strategy = None
+_ = strategy  # why: pydantic ReplayRecipe typed placeholder field · vulture
+strategy_input_digest = None
+_ = strategy_input_digest  # why: pydantic ReplayRecipe typed placeholder field · vulture
+proposal = None
+_ = proposal  # why: pydantic ReplayRecipe typed placeholder field · vulture

@@ -781,6 +781,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Replay */
+        get: operations["get_edition_replay_v1_editions__edition_id__replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions/{edition_id}/why": {
         parameters: {
             query?: never;
@@ -2263,6 +2280,44 @@ export interface components {
             manifest_digest: string | null;
             /** Items */
             items: components["schemas"]["ProvenanceItemOut"][];
+        };
+        /**
+         * EditionReplayResponse
+         * @description One owner-scoped replay receipt; shape owned by the curated contract.
+         */
+        EditionReplayResponse: {
+            /**
+             * Receipt Version
+             * @default 1
+             * @constant
+             */
+            receipt_version: 1;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "render" | "recipe";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "match" | "diverged" | "unavailable";
+            /** Complete */
+            complete: boolean;
+            scope?: components["schemas"]["ReplayScope"];
+            /** Identity Digest */
+            identity_digest?: string | null;
+            /** Recipe Recorded */
+            recipe_recorded: boolean;
+            /** Checks */
+            checks: components["schemas"]["ReplayCheck"][];
+            /** Stages */
+            stages: components["schemas"]["ReplayStage"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["ReplayReason"][];
         };
         /** EditionSummary */
         EditionSummary: {
@@ -3933,6 +3988,67 @@ export interface components {
                 [key: string]: components["schemas"]["FieldStatusOut"];
             };
             outline: components["schemas"]["RecipeOutlineOut"] | null;
+        };
+        /** ReplayCheck */
+        ReplayCheck: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pass" | "fail" | "skipped";
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /** ReplayReason */
+        ReplayReason: {
+            /**
+             * Kind
+             * @default replay
+             * @constant
+             */
+            kind: "replay";
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "recipe_unrecorded" | "recipe_invalid" | "recipe_digest_mismatch" | "presentation_unavailable" | "presentation_digest_differs" | "words_digest_differs" | "rendition_digest_differs" | "rendition_missing" | "scope_editorial_only" | "scope_render_only" | "identity_digest_differs" | "engine_revision_unrecorded" | "engine_revision_differs" | "engine_differs" | "style_digest_differs" | "input_version_missing" | "facts_missing" | "material_differs" | "picture_facts_differs" | "pack_digest_differs" | "contract_digest_differs" | "plan_differs" | "wire_differs" | "manifest_differs" | "asset_missing" | "render_verify_failed" | "scope_unstored_preview";
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /** ReplayScope */
+        ReplayScope: {
+            /**
+             * Selection Ran
+             * @default false
+             */
+            selection_ran: boolean;
+            /**
+             * Ranking Ran
+             * @default false
+             */
+            ranking_ran: boolean;
+            /**
+             * Layout Ran
+             * @default none
+             * @enum {string}
+             */
+            layout_ran: "none" | "replay";
+        };
+        /** ReplayStage */
+        ReplayStage: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pass" | "fail" | "skipped" | "ran";
         };
         /** RouteOut */
         RouteOut: {
@@ -7528,6 +7644,58 @@ export interface operations {
                 content: {
                     "application/gzip": string;
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_replay_v1_editions__edition_id__replay_get: {
+        parameters: {
+            query?: {
+                level?: "render" | "recipe";
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionReplayResponse"];
                 };
             };
             /** @description Validation Error */

@@ -16,6 +16,7 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING
 
+from app.curated.contracts.edition_replay import ReplayRecipe, recipe_digest_of
 from app.repositories.edition_pictures import EditionPictureRepo
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
@@ -96,6 +97,12 @@ async def write_edition(
         raise ArtifactMissing(
             "pinned_asset_unavailable", {"asset": pinned_failures[0].asset or "asset"}
         )
+    recipe_payload: dict[str, object] | None = None
+    if composed.replay_recipe is not None:
+        recipe = ReplayRecipe.model_validate(composed.replay_recipe)
+        if recipe.recipe_digest != recipe_digest_of(recipe) or not recipe.identity_digest_ok():
+            raise ValueError("replay recipe digest mismatch")
+        recipe_payload = recipe.model_dump(mode="json")
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,
@@ -115,6 +122,7 @@ async def write_edition(
         plan_schema_version=PLAN_SCHEMA_VERSION,
         renderer_version=RENDERER_VERSION,
         artifact_manifest=manifest,
+        replay_recipe=recipe_payload,
     )
     if plans:
         await page_plans.add(edition_id=composed.edition_id, plans=plans)
