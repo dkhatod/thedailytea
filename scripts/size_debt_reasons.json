@@ -161,6 +161,7 @@
   "backend/tests/test_schema_doc_gate.py": "post-#314 integration refresh: record merged-tip size 114 lines within existing 700/1900 ceilings; source-mode schema-doc ownership deferral and package import of derive_gate removing one backend suppression: DEFERRED/UNKNOWN disposition and stale/unmigrated refusal witnesses within existing 700 ceiling",
   "backend/tests/test_schema_invariants.py": "PR #264 edition picture renditions synced onto base ad07d4263: edition_pictures constraints and 43-table count witnesses within the 700-line ceiling (613 lines)",
   "backend/tests/test_source_capabilities.py": "PR #265 render capability descriptor assertion beside #255/#263/Taizen builtin capability matrix within the 700-line ceiling (335 lines)",
+  "backend/tests/test_source_check_db.py": "slow-worker source-check test bounds both VERIFY_WAIT constants to remove 25s idle (one added monkeypatch line within 700-line ceiling)",
   "backend/tests/test_source_preview.py": "fix PR #255 blockers: no-plugin_id detection/fallback, timeout and connected-account token tests",
   "backend/tests/test_substack_refresh_db.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
   "backend/tests/test_worker_fair_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",

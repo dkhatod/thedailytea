@@ -1579,7 +1579,7 @@
   "backend/tests/test_signup_rules.py": 91,
   "backend/tests/test_socket_guard.py": 105,
   "backend/tests/test_source_capabilities.py": 335,
-  "backend/tests/test_source_check_db.py": 235,
+  "backend/tests/test_source_check_db.py": 236,
   "backend/tests/test_source_data_integrity_hash.py": 166,
   "backend/tests/test_source_manager_db.py": 324,
   "backend/tests/test_source_names_db.py": 229,
