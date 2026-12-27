@@ -202,10 +202,10 @@
 
 {#if reader.openItem}
  <ReaderModalArticle {reader} {notebookHref} />
-{:else if reader.mounted && reader.pages.length === 0}
-	<div class="empty-edition"><EditionPage {...data} /></div>
 {:else if !reader.mounted || reader.plan === null}
 	<ReaderFallback {data} />
+{:else if reader.pages.length === 0}
+	<div class="empty-edition"><EditionPage {...data} /></div>
 {:else}
 	<div
 		class="reader-surface"
