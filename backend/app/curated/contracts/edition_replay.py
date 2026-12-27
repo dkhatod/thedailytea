@@ -30,6 +30,7 @@ from .composition_identity import (
 
 SHA256 = r"^sha256:[0-9a-f]{64}$"
 HEX64 = r"^[0-9a-f]{64}$"
+EditionTrigger = Literal["schedule", "manual", "catchup"]
 
 
 def recipe_digest(body: Mapping[str, object]) -> str:
@@ -47,7 +48,7 @@ class RecipeEditionIdentity(CuratedModel):
     number: int = Field(ge=1)
     local_date: str = Field(min_length=1)
     composed_at: str = Field(min_length=1)
-    trigger: Literal["schedule", "manual", "catchup"]
+    trigger: EditionTrigger
     scheduled_slot: str | None = None
     pinned_timezone: str | None = None
 
@@ -161,6 +162,7 @@ __all__ = [
     "CHECK_NAMES",
     "REASON_CODES",
     "STAGE_NAMES",
+    "EditionTrigger",
     "RecipeDesk",
     "RecipeEditionIdentity",
     "RecipeEditorial",

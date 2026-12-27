@@ -47,6 +47,7 @@ from app.services.curated_inputs import (
 )
 from app.services.curated_recipe import (
     build_editorial_recipe,
+    edition_trigger,
     engine_revision_for_publish,
 )
 from app.services.edition_pictures import bind_edition_pictures, manifest_assets
@@ -371,7 +372,7 @@ async def compose_once(
                 number=composed.number,
                 local_date=composed.local_date,
                 composed_at=composed.composed_at,
-                trigger=composed.trigger,
+                trigger=edition_trigger(composed.trigger),
                 scheduled_slot=composed.scheduled_slot,
                 pinned_timezone=pinned_timezone,
                 frozen_layout=composed.frozen_layout,

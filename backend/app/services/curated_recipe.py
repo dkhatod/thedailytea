@@ -22,6 +22,7 @@ from app.curated.contracts.composition_identity import (
     build_editorial_identity,
 )
 from app.curated.contracts.edition_replay import (
+    EditionTrigger,
     RecipeDesk,
     RecipeEditionIdentity,
     RecipeEditorial,
@@ -42,6 +43,16 @@ from app.repositories.editions import Profile
 from app.repositories.paper_section_choices import DeskChoice
 from app.services.edition_pictures import MEDIA_TYPE as RENDITION_MEDIA_TYPE
 from app.services.edition_pictures import TRANSFORM as RENDITION_TRANSFORM
+
+
+def edition_trigger(value: str) -> EditionTrigger:
+    if value == "schedule":
+        return "schedule"
+    if value == "manual":
+        return "manual"
+    if value == "catchup":
+        return "catchup"
+    raise ValueError("a stored edition trigger is schedule, manual or catchup")
 
 
 def engine_revision_for_publish() -> str | None:
@@ -302,7 +313,7 @@ def _recipe_edition_identity(
     number: int,
     local_date: date,
     composed_at: datetime,
-    trigger: str,
+    trigger: EditionTrigger,
     scheduled_slot: datetime | None,
     pinned_timezone: str | None,
 ) -> RecipeEditionIdentity:
@@ -312,7 +323,7 @@ def _recipe_edition_identity(
         number=number,
         local_date=local_date.isoformat(),
         composed_at=str(iso_utc(composed_at)),
-        trigger=trigger,  # type: ignore[arg-type]
+        trigger=trigger,
         scheduled_slot=iso_utc(scheduled_slot),
         pinned_timezone=pinned_timezone,
     )
@@ -326,7 +337,7 @@ def build_editorial_recipe(
     number: int,
     local_date: date,
     composed_at: datetime,
-    trigger: str,
+    trigger: EditionTrigger,
     scheduled_slot: datetime | None,
     pinned_timezone: str | None,
     frozen_layout: Mapping[str, object],
@@ -386,6 +397,7 @@ __all__ = [
     "RENDITION_TRANSFORM",
     "EditorialRecipeBasis",
     "build_editorial_recipe",
+    "edition_trigger",
     "editorial_basis",
     "editorial_identity_args",
     "engine_revision_for_publish",
