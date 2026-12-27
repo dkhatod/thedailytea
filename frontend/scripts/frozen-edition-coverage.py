@@ -57,6 +57,22 @@ WHERE jsonb_typeof(p.page_plan->'pages') = 'array'
    AND w.page_n = (pg->>'n')::int)
 """
 
+MISSING_FULL_WIRE_SQL = """
+SELECT count(*) FROM edition_page_plans p
+WHERE NOT EXISTS (SELECT 1 FROM edition_plan_wire w
+ WHERE w.edition_id = p.edition_id AND w.frame_id = p.frame_id AND w.page_n = 0)
+"""
+
+EXTRA_WIRE_SQL = """
+SELECT count(*) FROM edition_plan_wire w
+WHERE w.page_n < 0 OR (w.page_n > 0 AND NOT EXISTS (
+ SELECT 1 FROM edition_page_plans p,
+ jsonb_array_elements(p.page_plan->'pages') pg
+ WHERE p.edition_id = w.edition_id AND p.frame_id = w.frame_id
+ AND jsonb_typeof(p.page_plan->'pages') = 'array'
+ AND (pg->>'n')::int = w.page_n))
+"""
+
 
 def _read_env_url() -> str | None:
     value = os.environ.get("DATABASE_URL")
@@ -133,6 +149,34 @@ def validate_plan(plan: Any, *, sliced: bool = False) -> list[str]:
             if isinstance(ref, dict) and ref.get("page_n") not in seen:
                 errors.append(f"reading_order page_n {ref.get('page_n')!r} not in pages")
     return errors
+
+
+def _database_gaps(report: dict[str, Any]) -> list[str]:
+    gaps: list[str] = []
+    coverage = report["coverage"]
+    editions = coverage["editions"]
+    if editions["total"] == 0:
+        gaps.append("no retained editions; coverage not measured")
+    missing_edition_plans = editions["missing_any_plan"]
+    if missing_edition_plans:
+        gaps.append(f"{missing_edition_plans} editions have no page plan")
+    missing_frames = {
+        frame: row["missing"] for frame, row in coverage["frames"].items() if row["missing"]
+    }
+    if missing_frames:
+        gaps.append(f"missing frame plans: {missing_frames}")
+    structural = report.get("structural", {})
+    critical = {key: value for key, value in structural.items() if key != "missing_print_palette"}
+    if any(critical.values()):
+        gaps.append("stored plan structural checks failed")
+    if report["sample"]["errors"]:
+        gaps.append("sampled plan validation failed")
+    wire_status = coverage["wire"]["status"]
+    if wire_status == "UNMEASURED":
+        gaps.append("wire coverage not measured")
+    elif wire_status != "MEASURED":
+        gaps.append("wire coverage incomplete")
+    return gaps
 
 
 def _reader_projection_errors(plan: dict[str, Any]) -> list[str]:
@@ -237,28 +281,62 @@ def _database_report(url: str, sample: int) -> tuple[dict[str, Any], list[str], 
             wire_rows = int(scalar("SELECT count(*) FROM edition_plan_wire"))
             wire_editions = int(scalar("SELECT count(DISTINCT edition_id) FROM edition_plan_wire"))
             missing_wire = int(scalar(MISSING_WIRE_SQL))
+            missing_full_wire = int(scalar(MISSING_FULL_WIRE_SQL))
+            extra_wire = int(scalar(EXTRA_WIRE_SQL))
+            expected_wire_rows = pages_total + plan_rows
             compressed = rows(
-                "SELECT gzip FROM edition_plan_wire ORDER BY edition_id, frame_id, page_n LIMIT 1"
+                "SELECT page_n, gzip FROM edition_plan_wire"
+                " ORDER BY edition_id, frame_id, page_n LIMIT %s",
+                (sample,),
             )
-            decode_error = None
-            if compressed:
-                import gzip
+            decode_errors: list[str] = []
+            import gzip
 
+            for page_n, blob in compressed:
                 try:
-                    json.loads(gzip.decompress(bytes(compressed[0][0])).decode("utf-8"))
+                    document = json.loads(gzip.decompress(bytes(blob)).decode("utf-8"))
+                    if not isinstance(document, dict):
+                        raise ValueError("wire slice is not an object")
+                    if page_n > 0 and not any(
+                        isinstance(page, dict) and page.get("n") == page_n
+                        for page in document.get("pages", [])
+                    ):
+                        raise ValueError("wire slice does not carry its page")
                 except Exception as exc:
-                    decode_error = f"{type(exc).__name__}: {exc}"
-            wire_measured = missing_wire == 0 and pages_total == wire_rows and decode_error is None
-            wire_status = {
-                "status": "MEASURED" if wire_measured else "GAP",
-                "rows": wire_rows,
-                "expected_rows": pages_total,
-                "editions": wire_editions,
-                "missing_rows": missing_wire,
-                "sample_decode_error": decode_error,
-            }
-            if not wire_measured:
-                gaps.append("wire coverage incomplete")
+                    decode_errors.append(f"{page_n}: {type(exc).__name__}: {exc}")
+            if editions == 0:
+                wire_measured = False
+                wire_status = {
+                    "status": "UNMEASURED",
+                    "reason": "no retained editions",
+                    "rows": wire_rows,
+                    "expected_rows": 0,
+                    "editions": wire_editions,
+                    "missing_rows": missing_wire,
+                    "missing_full_rows": missing_full_wire,
+                    "extra_rows": extra_wire,
+                    "decode_checked": len(compressed),
+                    "sample_decode_error": decode_errors[0] if decode_errors else None,
+                }
+            else:
+                wire_measured = (
+                    missing_wire == 0
+                    and missing_full_wire == 0
+                    and extra_wire == 0
+                    and expected_wire_rows == wire_rows
+                    and not decode_errors
+                )
+                wire_status = {
+                    "status": "MEASURED" if wire_measured else "GAP",
+                    "rows": wire_rows,
+                    "expected_rows": expected_wire_rows,
+                    "editions": wire_editions,
+                    "missing_rows": missing_wire,
+                    "missing_full_rows": missing_full_wire,
+                    "extra_rows": extra_wire,
+                    "decode_checked": len(compressed),
+                    "sample_decode_error": decode_errors[0] if decode_errors else None,
+                }
         report["coverage"] = {
             "editions": {
                 "total": editions,
@@ -295,19 +373,7 @@ def _database_report(url: str, sample: int) -> tuple[dict[str, Any], list[str], 
             "checked": len(sampled),
             "errors": sample_errors,
         }
-        if missing_edition_plans:
-            gaps.append(f"{missing_edition_plans} editions have no page plan")
-        if any(missing_by_frame.values()):
-            gaps.append(f"missing frame plans: {missing_by_frame}")
-        critical = {
-            key: value for key, value in structural.items() if key != "missing_print_palette"
-        }
-        if any(critical.values()):
-            gaps.append("stored plan structural checks failed")
-        if sample_errors:
-            gaps.append("sampled plan validation failed")
-        if wire_status["status"] == "UNMEASURED":
-            gaps.append("wire coverage not measured")
+        gaps = _database_gaps(report)
     return report, gaps, wire_measured
 
 
@@ -340,6 +406,8 @@ def _directory_report(path: Path) -> tuple[dict[str, Any], list[str], bool]:
             pages += len(plan.get("pages", []))
             for problem in validate_plan(plan, sliced=sliced):
                 errors.append(f"{file}: {problem}")
+    if plans == 0:
+        errors.append("no plans in corpus; coverage not measured")
     report = {
         "corpus": str(path),
         "coverage": {"plans": {"files": plans, "pages": pages}},
