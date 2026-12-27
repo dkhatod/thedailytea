@@ -57,6 +57,28 @@ def taizen():
     return next(p for p in loaded if p.manifest.id == "taizen").module
 
 
+def test_the_manifest_declares_the_taizen_credit_and_truthful_capabilities() -> None:
+    loaded, skipped = PluginHost(REPO_ROOT / "plugins").discover()
+    assert skipped == []
+    manifest = next(p for p in loaded if p.manifest.id == "taizen").manifest
+    assert manifest.sdk == ">=1.7,<2.0"
+    assert manifest.credit is not None
+    assert manifest.credit.text == CREDIT
+    assert manifest.credit.url == "https://taizen.moe"
+    assert manifest.consume_follows is False
+    assert manifest.capabilities.url_extract is False
+    assert manifest.capabilities.render is False
+    assert manifest.capabilities.setup_input is None
+    assert manifest.capabilities.name_search is None
+    assert manifest.capabilities.preview.name is False
+    assert manifest.capabilities.preview.url is False
+
+
+def test_the_materials_sidecar_states_only_body_and_picture() -> None:
+    raw = json.loads((REPO_ROOT / "plugins/taizen/materials.json").read_text(encoding="utf-8"))
+    assert raw == {"schema": 1, "materials": {"article": ["body", "picture"]}}
+
+
 def item_of(result) -> dict:
     assert isinstance(result, list), result
     assert len(result) == 1
@@ -96,6 +118,7 @@ async def test_the_item_carries_the_captured_fields_and_the_required_credit(taiz
     item = item_of(await taizen.fetch(FakeTaizen().ctx(), CONFIG))
     payload = item["payload"]
     assert payload["source_name"] == CREDIT
+    assert "credit_url" not in payload
     assert payload["media_id"] == 195516
     assert payload["titles"] == {
         "english": "The Apothecary Diaries Season 3",
@@ -153,6 +176,7 @@ async def test_the_body_holds_the_primary_art_gallery_and_stills_once(taizen) ->
     ]
     assert len(set(src_keys(urls))) == len(urls)
     assert all(block["credit"] == CREDIT for block in images)
+    assert all("credit_url" not in block for block in images)
     art = images[:5]
     assert [block["figcaption"] for block in art] == ["Illustration: Data from Taizen"] * 5
     assert art[1]["picture_kind"] == "illustration"

@@ -11,11 +11,14 @@ Taizen's API is open, has no key, is rate limited per IP and requires the footer
 plugin stores the record's source-stated fields (cover, cover-xl, banner, clear art, key art,
 logo, artwork gallery rows and the latest episode stills, default 6) and maps the available
 work art to the existing `Picture` contract through the `taizen` facts adapter; `source_name` and every
-picture's `credit` carry the exact text, and rendering its link in a page footer is a
-reader/colophon owner gate. The primary `/i/a/{id}/logo` slot stays payload provenance (the
-source-chrome rule refuses `/logo` addresses); a gallery `HDTVLOGO` row is offered as a
-`title_card` illustration. It never fetches image bytes itself and never generates or
-fabricates a cutout: clear art is Taizen's supplied transparent PNG.
+picture's `credit` carry the exact text. `plugin.toml` declares `[credit]` text `Data from Taizen`
+and URL <https://taizen.moe>, so the host's default-ON credit seam renders the safe footer link
+on every surface that shows the data; hiding it requires an acknowledged private self-host
+opt-out. The manifest declares SDK `>=1.7,<2.0`, `[capabilities] url_extract = false` and
+`render = false`, and `materials.json` offers `article` `body` and `picture` only. The primary
+`/i/a/{id}/logo` slot stays payload provenance (the source-chrome rule refuses `/logo` addresses);
+a gallery `HDTVLOGO` row is offered as a `title_card` illustration. It never fetches image bytes
+itself and never generates or fabricates a cutout: clear art is Taizen's supplied transparent PNG.
 
 Check it offline: `make ext ARGS="check plugins/taizen"`. Contract and tests:
 `docs/plugins.md`, `docs/third-party-assets.md`, `backend/tests/test_plugin_taizen.py`.

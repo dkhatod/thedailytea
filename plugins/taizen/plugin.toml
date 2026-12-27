@@ -9,7 +9,7 @@ id = "taizen"
 name = "Taizen"
 version = "0.1.0"
 # 1.6.0: payload.source_name (the required "Data from Taizen" credit).
-sdk = ">=1.6,<2.0"
+sdk = ">=1.7,<2.0"
 produces = ["article@1"]
 data_class = "public"
 # One cached JSON request per fetch; the record includes its artwork list.
@@ -17,3 +17,11 @@ timeout_s = 30
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = false
+render = false
+
+[credit]
+text = "Data from Taizen"
+url = "https://taizen.moe"
