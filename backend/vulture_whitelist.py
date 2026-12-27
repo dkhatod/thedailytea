@@ -422,6 +422,12 @@ smart_clean = None
 _ = smart_clean
 get_edition_bundle = None
 _ = get_edition_bundle  # why: FastAPI route decorator · vulture
+get_edition_epub = None
+_ = get_edition_epub  # why: FastAPI route decorator · vulture
+
+# why: linear_edition_html is the pure exporter API called from tests · accessible-twin
+linear_edition_html = None
+_ = linear_edition_html  # why: test-facing API is unscanned · accessible-twin
 
 get_job = None
 _ = get_job  # why: FastAPI route handler · jobs
@@ -453,6 +459,61 @@ _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · v
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
 
+# why: FastAPI route handlers registered by decorator · music follows
+save_follows = None
+_ = save_follows
+resolve_follows_import = None
+_ = resolve_follows_import
+commit_follows_import = None
+_ = commit_follows_import
+
+# why: pydantic validators and wire fields are scan-set invisible · music follows
+strict_schema = None
+_ = strict_schema
+unique_mbids = None
+_ = unique_mbids
+clean_disambiguation = None
+_ = clean_disambiguation
+canonical_mbids = None
+_ = canonical_mbids
+write_token = None
+_ = write_token
+
+# why: FastAPI route handler registered by decorator · vulture
+post_source_preview = None
+_ = post_source_preview  # why: FastAPI route handler · vulture
+
+# why: pydantic field validator registered by decorator · vulture
+_clean_input = None
+_ = _clean_input  # why: pydantic field validator · vulture
+
+# why: HTMLParser callbacks invoked by stdlib parser · vulture
+handle_starttag = None
+_ = handle_starttag  # why: HTMLParser callback · vulture
+handle_endtag = None
+_ = handle_endtag  # why: HTMLParser callback · vulture
+handle_data = None
+_ = handle_data  # why: HTMLParser callback · vulture
+
+# why: public SDK auth contract + manifest/catalog fields read via serialized JSON · vulture
+AuthRequirement = None
+_ = AuthRequirement  # why: public SDK auth descriptor · vulture
+auth_label = None
+_ = auth_label  # why: manifest field serialized to plugin catalog · vulture
+auth_benefit = None
+_ = auth_benefit  # why: manifest field serialized to plugin catalog · vulture
+auth_help = None
+_ = auth_help  # why: manifest field serialized to plugin catalog · vulture
+config_keys = None
+_ = config_keys  # why: catalog auth requirement field · vulture
+auth_kind = None
+_ = auth_kind  # why: catalog auth summary field · vulture
+auth_requirements = None
+_ = auth_requirements  # why: catalog auth requirements field · vulture
+
+# why: public SDK search candidate contract used by plugin modules · vulture
+SearchCandidate = None
+_ = SearchCandidate  # why: public SDK TypedDict · vulture
 flavor = None
 _ = flavor  # why: fontTools TTFont attribute set for woff2 save · vulture
 recalcTimestamp = None
@@ -478,3 +539,19 @@ to_section_input = None
 _ = to_section_input  # why: shared section contract method used by routing consumers · vulture
 from_section = None
 _ = from_section  # why: serialized receipt field · paper sections
+
+get_edition_picture = None
+_ = get_edition_picture  # why: FastAPI edition picture route handler · vulture
+_edition_identity_matches_its_state = None
+_ = _edition_identity_matches_its_state  # why: pydantic model validator · vulture
+
+post_discover = None
+_ = post_discover  # why: FastAPI route handler · vulture
+get_my_fetch_policy = None
+_ = get_my_fetch_policy  # why: FastAPI route handler · vulture
+put_my_fetch_policy = None
+_ = put_my_fetch_policy  # why: FastAPI route handler · vulture
+probed = None
+_ = probed  # why: pydantic response field · vulture
+robots_refused = None
+_ = robots_refused  # why: pydantic response field · vulture

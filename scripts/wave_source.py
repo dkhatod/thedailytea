@@ -32,8 +32,8 @@ class Refusal(Exception):
         self.message = message
 
 
-def git(root: Path, *args: str, timeout: float = 120.0) -> Ran:
-    return proc.run(("git", *args), cwd=root, timeout=timeout)
+def git(root: Path, *args: str, timeout: float = 120.0, env: dict[str, str] | None = None) -> Ran:
+    return proc.run(("git", *args), cwd=root, timeout=timeout, env=env)
 
 
 def git_ok(root: Path, *args: str, what: str, code: int = REFUSED) -> str:
@@ -213,8 +213,18 @@ def _reset_derived_tree(
         return str(written.stdout).splitlines()[0].strip()
 
 
-def _commit_tree(root: Path, tree: str, parent: str, message: str) -> str:
-    done = git(root, "commit-tree", tree, "-p", parent, "-m", message)
+def _commit_stamp(root: Path, commit: str) -> dict[str, str]:
+    done = git(root, "show", "-s", "--format=%aI%x00%cI", commit)
+    fields = str(done.stdout).rstrip("\n").split("\0") if done.code == 0 else []
+    if len(fields) != 2 or not all(field.strip() for field in fields):
+        raise Refusal(REFUSED, f"commit date provenance unreadable for {commit[:10]}")
+    author, committer = (field.strip() for field in fields)
+    return {"GIT_AUTHOR_DATE": author, "GIT_COMMITTER_DATE": committer}
+
+
+def _commit_tree(root: Path, tree: str, parent: str, message: str, stamp: dict[str, str]) -> str:
+    env = {**os.environ, **stamp}
+    done = git(root, "commit-tree", tree, "-p", parent, "-m", message, env=env)
     if done.code != 0 or not str(done.stdout).strip():
         raise Refusal(REFUSED, f"commit-tree failed: {done.stderr.strip()[:200]}")
     return str(done.stdout).splitlines()[0].strip()
@@ -267,6 +277,7 @@ def build_source_only(
             fixed,
             current,
             f"wave source-only: PR #{item['pr']} @ {head[:10]}",
+            _commit_stamp(root, head),
         )
         steps.append(
             {

@@ -26,7 +26,8 @@ async def _rows(session: AsyncSession, sql: str, params: dict[str, object]) -> l
 async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[str, Any]:
     identity = await _rows(
         session,
-        "SELECT id, username, timezone, role, onboarded_at, disabled_at, created_at, updated_at"
+        "SELECT id, username, timezone, role, onboarded_at, disabled_at, created_at, updated_at,"
+        " fetch_policy, fetch_policy_warning_version, fetch_policy_acknowledged_at"
         " FROM users WHERE id = :u",
         {"u": user_id},
     )
@@ -40,6 +41,11 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
             session,
             "SELECT user_id, location_version, label, latitude, longitude, unit, mode"
             " FROM weather_prefs WHERE user_id = :u",
+            {"u": user_id},
+        ),
+        "music_follows": await _rows(
+            session,
+            "SELECT user_id, schema_version, artists FROM music_follows WHERE user_id = :u",
             {"u": user_id},
         ),
         "reader": await _rows(
@@ -181,6 +187,15 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         " WHERE user_id = :u ORDER BY edition_id, frame_id, page_n",
         {"u": user_id},
     )
+    edition_pictures = await _rows(
+        session,
+        "SELECT edition_id, digest, source_digest, input_digest, transform, source_transform,"
+        " source_url, credit, media_type, width_px, height_px, bytes"
+        " FROM edition_pictures WHERE user_id = :u ORDER BY edition_id, digest",
+        {"u": user_id},
+    )
+    for row in edition_pictures:
+        row["bytes_base64"] = base64.b64encode(bytes(row.pop("bytes"))).decode("ascii")
     frames: dict[uuid.UUID, dict[str, Any]] = {}
     for row in page_plans:
         frame = frames.setdefault(row["edition_id"], {"page_plans": {}, "wire": []})
@@ -224,5 +239,6 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         "publication_requests": publication_requests,
         "qualifications": qualifications,
         "qualification_matches": qualification_matches,
+        "edition_pictures": edition_pictures,
     }
     return {"packet": packet, "artifacts": artifacts}

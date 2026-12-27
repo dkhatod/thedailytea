@@ -27,10 +27,9 @@ dependencies = [
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
-  # The walled-source door (ADR-0036): imported only by app/fetch/render.py,
-  # reached by plugins as ctx.render. [fetchers] pulls the stealth browser
-  # engine; the browser binaries are installed at image build, not here.
-  "scrapling[fetchers]>=0.5,<1",
+  # Host-owned selector parsing. Scrapling is BSD-3-Clause; the optional
+  # [stealth] extra adds its [fetchers] engines for opted-in browser renders.
+  "scrapling>=0.5.4,<1",
   # --- ingestion (§5) --------------------------------------------------------
   # Boilerplate removal: the RSS plugin asks for the article, not the page
   # around it (ads, nav, subscribe appeals). Pinned to a major: extraction
@@ -53,10 +52,18 @@ dependencies = [
   "psutil>=7,<8",
 ]
 
+[project.optional-dependencies]
+# Opt-in only: install with `uv sync --extra stealth`; browser binaries stay
+# an explicit operator step and are never downloaded by package install.
+stealth = [
+  "scrapling[fetchers]>=0.5.4,<1",
+]
+
 [dependency-groups]
 dev = [
   # --- quality (§4, §13) -----------------------------------------------------
   "ruff>=0.16,<0.17",
+  "playwright>=1.64,<2",
   # Exact, not a range: pyrefly's error count is a verdict about the tree, and a lock refresh
   # inside a range moves the checker and the count with no code diff to read (15 Dec: 60 on one
   # machine, 57 in CI, same tree, same argv — `scripts/tests/test_static_argv_parity.py`).
@@ -347,6 +354,17 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the anilist plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "plugins/concerts/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_concerts.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_source_capabilities.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, worker registration, manifest kinds) or load/read the concerts plugin itself"
+[[tool.tdt.visibility.data_edges]]
 glob = "plugins/google_news/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
@@ -357,6 +375,19 @@ tests = [
   "backend/tests/test_plugins_catalog.py",
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the google_news plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/music_releases/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_plugin_music_releases.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_portable_follows_consumers.py",
+  "backend/tests/test_source_capabilities.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, worker registration, manifest kinds) or load/read the music_releases plugin and its materials declaration"
 [[tool.tdt.visibility.data_edges]]
 glob = "plugins/rss/**"
 tests = [
@@ -392,6 +423,22 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the substack plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "plugins/taizen/**"
+tests = [
+  "backend/tests/test_curated_taizen_art.py",
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_plugin_taizen.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_source_capabilities.py",
+  "backend/tests/test_source_settings_db.py",
+  "scripts/tests/test_ext.py",
+  "scripts/tests/test_ext_direct_http.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, identity and source-settings DB discovery, worker registration, capability matrix, manifest kinds), run ext's repo and plugin checks, or load the taizen plugin and its materials declaration directly"
+[[tool.tdt.visibility.data_edges]]
 glob = "plugins/web_recipe/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
@@ -422,6 +469,38 @@ tests = [
   "backend/tests/test_source_settings_db.py",
 ]
 why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/keyed_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/login_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/required_key_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/search_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/app/curated/flow/settle/arrange.py"
 tests = [
@@ -506,6 +585,13 @@ tests = [
 ]
 why = "the scripts tree below its top level (edition_reel and script tests) is walked by the repo-wide raw-spawn pin and the skip-guard test inventory; the top-level scripts/*.py row names the other script scanners"
 places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/size_debt_reasons.json"
+tests = [
+  "scripts/tests/test_check_sizes_write_tree.py",
+  "scripts/tests/test_size_debt_reasons.py",
+]
+why = "check_sizes and size_pins open this committed ledger by path; test_size_debt_reasons validates its live keys, strings and over-ceiling coverage, and test_check_sizes_write_tree copies the real ledger into its scratch dry-run (the other ledger tests build their own scratch repositories)"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/vulture_baseline.txt"
 tests = [

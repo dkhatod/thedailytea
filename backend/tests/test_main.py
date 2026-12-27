@@ -197,10 +197,13 @@ def test_worker_registers_the_plugin_host() -> None:
     assert [p.manifest.id for p in loaded] == [
         "all_events",
         "anilist",
+        "concerts",
         "google_news",
+        "music_releases",
         "rss",
         "spotify",
         "substack",
+        "taizen",
         "web_recipe",
         "youtube",
     ]

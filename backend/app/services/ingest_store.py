@@ -26,7 +26,8 @@ from app.services.picture_sizes import HeaderBudget, fill_changed
 # can pick the claim up.
 # 4: `topics` and `coverage` joined the allowlist (DK0557); same one-extra-version cost.
 # 5: `open_at` joined the allowlist; a destination change is a new item version.
-CONTENT_HASH_VERSION = 7
+# why: CONTENT_HASH_VERSION 9 adds Taizen art fields artwork/clear_art/art/logo · docs/plugins.md
+CONTENT_HASH_VERSION = 9
 
 
 def version_row(raw: dict[str, Any]) -> dict[str, Any]:

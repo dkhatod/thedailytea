@@ -54,13 +54,14 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     (
         "3.1 Accounts",
         """Every reader-owned row hangs off `users`. Sessions, auth throttles and
-the four account preference rows live here.""",
+the five account preference rows live here.""",
         [
             "users",
             "sessions",
             "auth_throttle",
             "appearance_prefs",
             "weather_prefs",
+            "music_follows",
             "reader_prefs",
             "notebook_prefs",
         ],
@@ -104,6 +105,7 @@ evidence are written once and cascaded by explicit erase order.""",
             "edition_items",
             "edition_cuts",
             "edition_page_plans",
+            "edition_pictures",
             "edition_plan_wire",
             "publication_requests",
             "qualifications",

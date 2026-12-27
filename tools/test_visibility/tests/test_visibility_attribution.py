@@ -10,8 +10,8 @@ import graph is blind. Three blind spots turned that into a false sentence on re
   loads that very file.
 * **R2 — a deletion.** The target is gone, so nothing resolves *to* it; the import statements that
   named it are still there, and they name the files whose tests must run.
-* **R3 — the depth cap.** `depth ≤ 4` drops files silently, so the dropped count belongs in the
-  verdict line: a reader must not be able to mistake a bound for a proof.
+* **R3 — the depth cap.** The cap drops files silently unless its count is in the verdict
+  line: a reader must not be able to mistake a bound for a proof.
 
 Every repo here is a real `git init` checkout, because the question is about a checkout.
 """
@@ -38,7 +38,10 @@ from impact_fixture import (  # noqa: E402  # pyrefly: ignore[missing-import]
     _write,
 )
 
-from tools.test_visibility import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    proc,
+    selector_closure,
+)
 
 TOML = (
     '[tool.tdt.visibility]\npath_roots = ["backend/", "harness/", ""]\n'
@@ -221,11 +224,10 @@ def test_a_deletion_only_branch_prints_its_selection(
 def test_the_depth_cap_cost_is_in_the_verdict_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """R3: `depth ≤ 4` drops a file, so the verdict line carries the number that was dropped."""
+    """R3: the depth cap drops a file, so the verdict line carries the count that was dropped."""
     root, _base = _repo(tmp_path)
-    # test_cap -> d -> e2 -> e3 -> e4 -> c   (depth 5, one past the cap)
-    _write(root, "backend/app/comp/deep/e4.py", "from app.comp.deep.c import c_1\n")
-    _write(root, "backend/app/comp/deep/e3.py", "from app.comp.deep.e4 import c_1\n")
+    # why: test -> d -> e2 -> e3 -> c is depth 4, one past the cap · E2 climb
+    _write(root, "backend/app/comp/deep/e3.py", "from app.comp.deep.c import c_1\n")
     _write(root, "backend/app/comp/deep/e2.py", "from app.comp.deep.e3 import c_1\n")
     _write(root, "backend/app/comp/deep/d.py", "from app.comp.deep.e2 import c_1\n")
     _write(
@@ -239,11 +241,26 @@ def test_the_depth_cap_cost_is_in_the_verdict_line(
     assert module.main(["--root", str(root), "--base", "HEAD"]) == 0
     out = capsys.readouterr().out
     verdict = next(line for line in out.splitlines() if line.startswith("tests "))
-    assert "depth ≤ 4" in verdict, verdict
+    assert f"depth ≤ {selector_closure.MAX_TEST_DEPTH}" in verdict, verdict
     assert "dropped 1" in verdict, verdict
     selected = [line for line in out.splitlines() if line.startswith("  - ")]
     assert not any("test_pipeline_cap" in line for line in selected), selected
     assert "backend/tests/test_pipeline_cap.py" in out, "the dropped file must still be named"
+
+
+def test_cap_cost_names_the_dropped_frontier_with_a_bounded_tail() -> None:
+    """The receipt names dropped files, bounded at eight, and keeps the count exact."""
+    from tools.test_visibility.selection import Selection
+
+    cap = tuple(f"backend/app/deep/f{index}.py" for index in range(10))
+    found = Selection(
+        base="HEAD", changed=("x.py",), tests=(), universe=1, importers=0, cap_hit=cap
+    )
+    text = found.cap_cost()
+    assert "dropped 10 file(s)" in text, text
+    assert "backend/app/deep/f0.py" in text, text
+    assert "…and 2 more" in text, text
+    assert "f9.py" not in text, text
 
 
 def test_a_tree_that_declares_no_layout_refuses_with_the_config_path(tmp_path: Path) -> None:

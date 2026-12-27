@@ -1,0 +1,711 @@
+{
+  "_embedded": {
+    "events": [
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/G5diZfkn0B-bh",
+        "dates": {
+          "start": {
+            "localDate": "2026-12-31",
+            "localTime": "14:00:00",
+            "dateTime": "2026-12-31T20:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "G5diZfkn0B-bh"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/G5diZfkn0B-bh",
+        "dates": {
+          "start": {
+            "localDate": "2026-12-31",
+            "localTime": "14:00:00",
+            "dateTime": "2026-12-31T20:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "G5diZfkn0B-bh"
+      },
+      {
+        "name": "Radiohead Rescheduled",
+        "url": "https://www.ticketmaster.com/event/RESCHED",
+        "dates": {
+          "start": {
+            "localDate": "2027-01-05",
+            "localTime": "19:00:00",
+            "dateTime": "2027-01-05T01:00:00Z"
+          },
+          "status": {
+            "code": "rescheduled"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Metro",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60618",
+              "address": {
+                "line1": "3730 N Clark St"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "RESCHED"
+      },
+      {
+        "name": "Radiohead Postponed",
+        "url": "https://www.ticketmaster.com/event/POSTPONED",
+        "dates": {
+          "start": {
+            "localDate": "2027-01-10",
+            "localTime": "20:00:00",
+            "dateTime": "2027-01-10T02:00:00Z"
+          },
+          "status": {
+            "code": "postponed"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Aragon Ballroom",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60640",
+              "address": {
+                "line1": "1106 W Lawrence Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "POSTPONED"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/CANCELED",
+        "dates": {
+          "start": {
+            "localDate": "2027-01-02",
+            "localTime": "20:00:00",
+            "dateTime": "2027-01-02T02:00:00Z"
+          },
+          "status": {
+            "code": "canceled"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "CANCELED"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/TBA",
+        "dates": {
+          "start": {
+            "dateTBA": true,
+            "localDate": "2027-02-01"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "TBA"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/TIMETBA",
+        "dates": {
+          "start": {
+            "timeTBA": true,
+            "dateTime": "2027-02-02T20:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "TIMETBA"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/LOCALONLY",
+        "dates": {
+          "start": {
+            "localDate": "2027-02-03",
+            "localTime": "20:00:00"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "LOCALONLY"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/PAST",
+        "dates": {
+          "start": {
+            "localDate": "2026-12-20",
+            "localTime": "14:00:00",
+            "dateTime": "2026-12-20T20:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "PAST"
+      },
+      {
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/event/FAR",
+        "dates": {
+          "start": {
+            "localDate": "2028-06-01",
+            "localTime": "14:00:00",
+            "dateTime": "2028-06-01T20:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "FAR"
+      },
+      {
+        "name": "Radiohead",
+        "url": "",
+        "dates": {
+          "start": {
+            "localDate": "2027-01-15",
+            "localTime": "14:00:00",
+            "dateTime": "2027-01-15T20:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "NOURL"
+      },
+      {
+        "name": "Radiohead Late",
+        "url": "https://www.ticketmaster.com/event/GRACE",
+        "dates": {
+          "start": {
+            "localDate": "2026-12-24",
+            "localTime": "19:00:00",
+            "dateTime": "2026-12-25T01:00:00Z"
+          },
+          "status": {
+            "code": "onsale"
+          }
+        },
+        "_embedded": {
+          "venues": [
+            {
+              "name": "Lincoln Hall",
+              "city": {
+                "name": "Chicago"
+              },
+              "state": {
+                "name": "Illinois",
+                "stateCode": "IL"
+              },
+              "country": {
+                "name": "United States",
+                "countryCode": "US"
+              },
+              "postalCode": "60614",
+              "address": {
+                "line1": "2424 N Lincoln Ave"
+              },
+              "timezone": "America/Chicago"
+            }
+          ],
+          "attractions": [
+            {
+              "id": "K8vZ9175BhV",
+              "name": "Radiohead"
+            }
+          ]
+        },
+        "priceRanges": [
+          {
+            "min": 45,
+            "max": 75,
+            "currency": "USD"
+          }
+        ],
+        "images": [
+          {
+            "url": "https://img.example/event.jpg"
+          }
+        ],
+        "pleaseNote": "No cameras",
+        "info": "Door times subject to change",
+        "description": "Long description",
+        "id": "GRACE"
+      }
+    ]
+  }
+}

@@ -377,6 +377,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Source Preview
+         * @description Preview a URL or provider-name query; creates and stores nothing.
+         */
+        post: operations["post_source_preview_v1_sources_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/papers/{paper_id}/library/sources": {
         parameters: {
             query?: never;
@@ -616,6 +636,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/pictures/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Picture
+         * @description One stored picture of a reader's own edition, or 404 with no detail about why.
+         */
+        get: operations["get_edition_picture_v1_editions__edition_id__pictures__digest__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/papers/{paper_id}/editions/by-number/{number}": {
         parameters: {
             query?: never;
@@ -676,6 +716,23 @@ export interface paths {
         };
         /** Get Edition Bundle */
         get: operations["get_edition_bundle_v1_editions__edition_id__bundle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/epub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Epub */
+        get: operations["get_edition_epub_v1_editions__edition_id__epub_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1427,6 +1484,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/music-follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Follows */
+        get: operations["read_follows_v1_me_music_follows_get"];
+        /** Save Follows */
+        put: operations["save_follows_v1_me_music_follows_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/music-follows/import/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Follows Import */
+        post: operations["resolve_follows_import_v1_me_music_follows_import_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/music-follows/import/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit Follows Import */
+        post: operations["commit_follows_import_v1_me_music_follows_import_commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/fetch-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Fetch Policy */
+        get: operations["get_my_fetch_policy_v1_me_fetch_policy_get"];
+        /** Put My Fetch Policy */
+        put: operations["put_my_fetch_policy_v1_me_fetch_policy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Discover
+         * @description List feed candidates and sample items. Never adds or stores a source.
+         */
+        post: operations["post_discover_v1_sources_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/papers/{paper_id}/sections": {
         parameters: {
             query?: never;
@@ -1782,6 +1929,68 @@ export interface components {
             rooms: string[];
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
+        };
+        /** DiscoverRequest */
+        DiscoverRequest: {
+            /** Url */
+            url: string;
+        };
+        /** DiscoveryCandidateOut */
+        DiscoveryCandidateOut: {
+            /** Url */
+            url: string;
+            /** Kind */
+            kind: string;
+            /** Confidence */
+            confidence: number;
+            /** Discovered By */
+            discovered_by: string;
+            /** Item Count */
+            item_count: number;
+            /** Sample Items */
+            sample_items: components["schemas"]["DiscoverySampleOut"][];
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+        };
+        /** DiscoveryOut */
+        DiscoveryOut: {
+            /** Url */
+            url: string;
+            /** Final Url */
+            final_url: string;
+            policy: components["schemas"]["DiscoveryPolicyOut"];
+            /** Candidates */
+            candidates: components["schemas"]["DiscoveryCandidateOut"][];
+            /** Probed */
+            probed: number;
+            /**
+             * Robots Refused
+             * @default false
+             */
+            robots_refused: boolean;
+        };
+        /** DiscoveryPolicyOut */
+        DiscoveryPolicyOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /** Reason */
+            reason?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** DiscoverySampleOut */
+        DiscoverySampleOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Published At */
+            published_at: string | null;
         };
         /** EditionCutEntry */
         EditionCutEntry: {
@@ -2220,6 +2429,43 @@ export interface components {
             finished: boolean;
             source: components["schemas"]["SourceOut"];
         };
+        /** FetchPolicyOut */
+        FetchPolicyOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /** Warning Version */
+            warning_version: string;
+            /** Warning */
+            warning: string;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+            /** Stealth Available */
+            stealth_available: boolean;
+            /** Stealth Engine */
+            stealth_engine: string | null;
+        };
+        /** FetchPolicyUpdate */
+        FetchPolicyUpdate: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /**
+             * Acknowledge Warning
+             * @default false
+             */
+            acknowledge_warning: boolean;
+            /** Warning Version */
+            warning_version?: string | null;
+        };
         /**
          * FieldPickOut
          * @description One suggestion for one field, with the value it would read.
@@ -2635,6 +2881,148 @@ export interface components {
             /** Editions */
             editions: number;
         };
+        /** MusicFollowInput */
+        MusicFollowInput: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /**
+             * Disambiguation
+             * @default
+             */
+            disambiguation: string;
+        };
+        /** MusicFollowOutput */
+        MusicFollowOutput: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /** Disambiguation */
+            disambiguation: string;
+            /** Added Via */
+            added_via: string;
+            /** Added At */
+            added_at: string;
+        };
+        /** MusicFollowsDocument */
+        MusicFollowsDocument: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema: 1;
+            /** Artists */
+            artists: components["schemas"]["MusicFollowOutput"][];
+        };
+        /** MusicFollowsInput */
+        MusicFollowsInput: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema: 1;
+            /** Artists */
+            artists: components["schemas"]["MusicFollowInput"][];
+        };
+        /** MusicFollowsResponse */
+        MusicFollowsResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Write Token */
+            write_token: string;
+            /** Saved */
+            saved: boolean;
+            follows: components["schemas"]["MusicFollowsDocument"];
+        };
+        /** MusicImportArtist */
+        MusicImportArtist: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /** Disambiguation */
+            disambiguation: string;
+        };
+        /** MusicImportCandidate */
+        MusicImportCandidate: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /** Disambiguation */
+            disambiguation: string;
+            /** Type */
+            type?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Begin */
+            begin?: string | null;
+            /** Score */
+            score?: number | null;
+        };
+        /** MusicImportCommitRequest */
+        MusicImportCommitRequest: {
+            /** Mbids */
+            mbids: string[];
+        };
+        /** MusicImportResolveRequest */
+        MusicImportResolveRequest: {
+            /** Text */
+            text: string;
+            /**
+             * Format
+             * @default text
+             * @enum {string}
+             */
+            format: "text" | "csv";
+        };
+        /** MusicImportResolveResponse */
+        MusicImportResolveResponse: {
+            /** Rows */
+            rows: components["schemas"]["MusicImportRow"][];
+        };
+        /** MusicImportRow */
+        MusicImportRow: {
+            /** Line */
+            line: number;
+            /** Raw */
+            raw: string;
+            /** Name */
+            name: string;
+            /** Mbid */
+            mbid: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "resolved" | "needs_confirmation" | "not_found" | "invalid";
+            /** Candidates */
+            candidates?: components["schemas"]["MusicImportCandidate"][];
+            artist?: components["schemas"]["MusicImportArtist"] | null;
+            /** Redirected From */
+            redirected_from?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** NameSearchCapabilityOut */
+        NameSearchCapabilityOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "name" | "query";
+            /**
+             * Requires
+             * @default none
+             * @enum {string}
+             */
+            requires: "none" | "api_key" | "connected_account";
+        };
         /**
          * NativeFace
          * @description The Mincho cut to this frame's own native titles, carried in the plan.
@@ -3048,6 +3436,48 @@ export interface components {
             timeout_s?: number | null;
             /** Auth Provider */
             auth_provider?: string | null;
+            capabilities: components["schemas"]["SourceCapabilityOut"];
+        };
+        /** PreviewCapabilityOut */
+        PreviewCapabilityOut: {
+            /**
+             * Name
+             * @default false
+             */
+            name: boolean;
+            /**
+             * Url
+             * @default false
+             */
+            url: boolean;
+        };
+        /** PreviewItemOut */
+        PreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+        };
+        /** PreviewReason */
+        PreviewReason: {
+            /**
+             * Kind
+             * @default source_preview
+             * @constant
+             */
+            kind: "source_preview";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PrimitiveRef
@@ -3597,6 +4027,25 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** SearchMatchOut */
+        SearchMatchOut: {
+            /** Id */
+            id: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Source Name */
+            source_name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Url */
+            url?: string | null;
+        };
         /** SecretStatus */
         SecretStatus: {
             /** Set */
@@ -3924,6 +4373,71 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
+        /**
+         * SourceAuthRequirementOut
+         * @description One typed auth requirement derived from the schema and auth declaration.
+         */
+        SourceAuthRequirementOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "optional_key" | "required_key" | "account_login";
+            /** Config Keys */
+            config_keys?: string[];
+            /** Label */
+            label: string;
+            /** Benefit */
+            benefit: string;
+            /** Required */
+            required: boolean;
+            /** Secret */
+            secret: boolean;
+            /** Help */
+            help: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "save_key" | "connect_account";
+            /** Provider */
+            provider?: string | null;
+        };
+        /**
+         * SourceCapabilityOut
+         * @description One manifest-derived provider capability descriptor.
+         */
+        SourceCapabilityOut: {
+            /**
+             * Url Extract
+             * @default false
+             */
+            url_extract: boolean;
+            /**
+             * Connect
+             * @default false
+             */
+            connect: boolean;
+            /** Setup Input */
+            setup_input?: ("name" | "words" | "handle_or_link" | "url" | "city" | "connect") | null;
+            /** Identity Keys */
+            identity_keys?: string[];
+            name_search?: components["schemas"]["NameSearchCapabilityOut"] | null;
+            preview?: components["schemas"]["PreviewCapabilityOut"];
+            /**
+             * Render
+             * @default false
+             */
+            render: boolean;
+            /**
+             * Auth Kind
+             * @default none
+             * @enum {string}
+             */
+            auth_kind: "none" | "optional_key" | "required_key" | "account_login";
+            /** Auth Requirements */
+            auth_requirements?: components["schemas"]["SourceAuthRequirementOut"][];
+        };
         /** SourceOut */
         SourceOut: {
             /**
@@ -3957,6 +4471,67 @@ export interface components {
             last_success_at: string | null;
             /** Last Run Items */
             last_run_items: number | null;
+        };
+        /** SourcePreviewOut */
+        SourcePreviewOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "name";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "empty" | "no_results" | "no_feed" | "ambiguous" | "multiple_feeds" | "not_found" | "forbidden" | "private" | "auth_required" | "rate_limited" | "timeout" | "unreachable" | "refused" | "parse_error" | "plugin_crash" | "schema_violation" | "unsupported";
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            capability?: components["schemas"]["SourceCapabilityOut"] | null;
+            /** Detected Provider */
+            detected_provider?: string | null;
+            /** Canonical Url */
+            canonical_url?: string | null;
+            /** Feed Urls */
+            feed_urls?: string[];
+            /** Source Name */
+            source_name?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Title */
+            title?: string | null;
+            /** Items */
+            items?: components["schemas"]["PreviewItemOut"][];
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Matches */
+            matches?: components["schemas"]["SearchMatchOut"][];
+            reason: components["schemas"]["PreviewReason"];
+        };
+        /** SourcePreviewRequest */
+        SourcePreviewRequest: {
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
         };
         /**
          * SourceRoute
@@ -5748,6 +6323,58 @@ export interface operations {
             };
         };
     };
+    post_source_preview_v1_sources_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_library_sources_v1_papers__paper_id__library_sources_get: {
         parameters: {
             query?: {
@@ -6472,6 +7099,59 @@ export interface operations {
             };
         };
     };
+    get_edition_picture_v1_editions__edition_id__pictures__digest__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
+            path: {
+                edition_id: string;
+                digest: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get: {
         parameters: {
             query?: {
@@ -6690,6 +7370,56 @@ export interface operations {
                 };
                 content: {
                     "application/zip": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_epub_v1_editions__edition_id__epub_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A linear EPUB 3 accessible twin of one frozen edition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/epub+zip": string;
                 };
             };
             /** @description Validation Error */
@@ -9538,6 +10268,394 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DesksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_follows_v1_me_music_follows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_follows_v1_me_music_follows_put: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Write token returned by a music follows GET for this session. */
+                "X-Music-Follows-Token": string;
+            };
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicFollowsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                };
+            };
+            /** @description Missing or invalid music follows session token */
+            409: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resolve_follows_import_v1_me_music_follows_import_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicImportResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicImportResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    commit_follows_import_v1_me_music_follows_import_commit_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Write token returned by a music follows GET for this session. */
+                "X-Music-Follows-Token": string;
+            };
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicImportCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                };
+            };
+            /** @description Missing or invalid music follows session token */
+            409: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_fetch_policy_v1_me_fetch_policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_my_fetch_policy_v1_me_fetch_policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_discover_v1_sources_discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryOut"];
                 };
             };
             /** @description Validation Error */

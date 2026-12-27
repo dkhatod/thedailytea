@@ -1771,14 +1771,15 @@
     "ext": {
       "role": "gate",
       "owner": "product",
-      "lines": 697,
+      "lines": 662,
       "callers": {
         "make": [
           "ext"
         ],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_ext.py"
+          "scripts/tests/test_ext.py",
+          "scripts/tests/test_ext_direct_http.py"
         ],
         "docs": [
           "docs/extension-seams.md"
@@ -1977,6 +1978,7 @@
         "tests": [
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_impact_depth_witness.py",
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_prepush.py",
@@ -2401,7 +2403,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 433,
+      "lines": 434,
       "callers": {
         "make": [],
         "scripts": [
@@ -2413,10 +2415,12 @@
         ],
         "tests": [
           "scripts/tests/test_corpus_stage_coverage.py",
+          "scripts/tests/test_land_check_workers.py",
           "scripts/tests/test_land_corpus.py",
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_selector_data_edges.py",
           "scripts/tests/test_skip_guard.py",
+          "scripts/tests/test_tests_cmd_parallel.py",
           "scripts/tests/test_verify_changed_corpus_bounds.py"
         ],
         "docs": [],
@@ -4072,7 +4076,7 @@
     "selection_bounds": {
       "role": "library",
       "owner": "landing",
-      "lines": 46,
+      "lines": 65,
       "callers": {
         "make": [],
         "scripts": [
@@ -4541,7 +4545,7 @@
     "tests_cmd": {
       "role": "probe",
       "owner": "lake",
-      "lines": 276,
+      "lines": 288,
       "callers": {
         "make": [
           "tests"
@@ -5063,7 +5067,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 699,
+      "lines": 698,
       "callers": {
         "make": [
           "verify-changed"
@@ -5132,7 +5136,7 @@
     "verify_edition_bundle": {
       "role": "probe",
       "owner": "product",
-      "lines": 635,
+      "lines": 686,
       "callers": {
         "make": [],
         "scripts": [],
@@ -5377,7 +5381,7 @@
     "wave_source": {
       "role": "library",
       "owner": "landing",
-      "lines": 516,
+      "lines": 527,
       "callers": {
         "make": [],
         "scripts": [
