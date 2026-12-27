@@ -176,6 +176,8 @@ async def clone_edition(
     plan_mutation=None,
     wire_mutation=None,
     resign: bool = True,
+    plan_schema_version: int | None = None,
+    renderer_version: str | None = None,
 ) -> uuid.UUID:
     from app.services.artifact_contract import compute_manifest_digest
 
@@ -229,8 +231,10 @@ async def clone_edition(
             "sources": json.dumps(source["source_snapshot"]),
             "composition": json.dumps(source["composition_plan"]),
             "cv": source["composition_version"],
-            "psv": source["plan_schema_version"],
-            "rv": source["renderer_version"],
+            "psv": plan_schema_version
+            if plan_schema_version is not None
+            else source["plan_schema_version"],
+            "rv": renderer_version if renderer_version is not None else source["renderer_version"],
             "manifest": json.dumps(manifest),
             "cwc": source["cut_window_count"],
             "csc": source["cut_seen_count"],

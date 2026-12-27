@@ -212,7 +212,12 @@ async def render_receipt(
             reasons.append(
                 ReplayReason(code="render_verify_failed", params={"kind": kind, "code": code})
             )
-    failed = any(states[name] == "fail" for name in _RENDER_ARTIFACT_CHECKS) or recipe_failed
+    report_failed = report.get("status") != "verified" or report.get("verified") is not True
+    failed = (
+        report_failed
+        or recipe_failed
+        or any(states[name] == "fail" for name in (*_RENDER_ARTIFACT_CHECKS, "engine"))
+    )
     status: ReceiptStatus = "diverged" if failed else "match"
     stages: dict[str, StageState] = {
         "inputs": "skipped",

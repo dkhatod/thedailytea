@@ -52,7 +52,12 @@ def candidate(alias: str, *, story_state: str | None = None) -> PoolCandidate:
         kind="article",
     )
     return PoolCandidate(
-        ref=ref, source_id=uuid.uuid4(), title="T", url="https://news.test/a", payload=payload
+        ref=ref,
+        source_id=uuid.uuid4(),
+        title="T",
+        url="https://news.test/a",
+        payload=payload,
+        content_hash=b"\x01" * 32,
     )
 
 

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+from uuid import uuid4
+
 import pytest
 
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
+from app.core.item_ref import ItemRef
 from app.curated.contracts.canonical import CanonicalizationError
 from app.curated.contracts.composition_identity import (
     CHECK_NAMES,
@@ -19,6 +23,7 @@ from app.curated.contracts.edition_replay import (
     recipe_digest_of,
 )
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
+from app.repositories.edition_pool import PoolCandidate
 
 
 def test_recipe_digest_rejects_floats_and_is_canonical() -> None:
@@ -75,3 +80,56 @@ def test_engine_revision_setting_defaults_null_and_accepts_fixed_revision() -> N
     }
     assert Settings(**base).engine_revision is None
     assert Settings(**base, engine_revision="rev-123").engine_revision == "rev-123"
+
+
+def test_pool_candidate_requires_a_valid_32_byte_content_hash() -> None:
+    now = datetime(2026, 11, 16, tzinfo=UTC)
+    ref = ItemRef(uuid4(), uuid4(), None, now, now, "source", "article")
+    with pytest.raises(ValueError):
+        PoolCandidate(ref, uuid4(), "title", None, {}, content_hash=b"")
+    with pytest.raises(ValueError):
+        PoolCandidate(ref, uuid4(), "title", None, {}, content_hash=b"\x01" * 31)
+    candidate = PoolCandidate(ref, uuid4(), "title", None, {}, content_hash=b"\x01" * 32)
+    assert candidate.content_hash == b"\x01" * 32
+
+
+@pytest.mark.asyncio
+async def test_render_receipt_reports_unsupported_renderer_as_diverged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import cast
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.services import replay_receipt
+    from app.services.artifact_verify import check_contracts
+
+    failures = [
+        failure.as_dict()
+        for failure in check_contracts(
+            {"contracts": {"renderer_version": "page-plan/0", "plan_schema_version": 0}},
+            renderer_version="page-plan/0",
+            plan_schema_version=0,
+        )
+    ]
+    assert failures == [{"kind": "renderer", "code": "renderer_unavailable"}]
+    edition_id, user_id = uuid4(), uuid4()
+
+    async def fake_row(*args: object, **kwargs: object) -> dict[str, object]:
+        return {"id": edition_id, "replay_recipe": None}
+
+    async def fake_report(*args: object, **kwargs: object) -> dict[str, object]:
+        return {"status": "failed", "verified": False, "failures": failures}
+
+    monkeypatch.setattr(replay_receipt, "read_edition_row", fake_row)
+    monkeypatch.setattr(replay_receipt, "verify_edition_artifacts", fake_report)
+    receipt = await replay_receipt.render_receipt(
+        cast(AsyncSession, object()), user_id=user_id, edition_id=edition_id
+    )
+    assert receipt is not None
+    assert receipt.status == "diverged"
+    assert {check.name: check.state for check in receipt.checks}["engine"] == "fail"
+    stages = {stage.name: stage.state for stage in receipt.stages}
+    assert stages["artifacts"] == "fail"
+    assert stages["verify"] == "fail"
+    assert "engine_differs" in {str(reason.code) for reason in receipt.reasons}

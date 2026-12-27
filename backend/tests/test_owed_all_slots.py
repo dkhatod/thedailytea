@@ -66,7 +66,12 @@ def test_the_edition_counts_pending_stories_and_owed_pictures_per_source() -> No
             kind="article",
         )
         return PoolCandidate(
-            ref=ref, source_id=uuid.uuid4(), title="T", url="https://n.test/a", payload=payload
+            ref=ref,
+            source_id=uuid.uuid4(),
+            title="T",
+            url="https://n.test/a",
+            payload=payload,
+            content_hash=b"\x02" * 32,
         )
 
     pool = [

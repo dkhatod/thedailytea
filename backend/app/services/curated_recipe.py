@@ -124,8 +124,8 @@ def material_version_digest(
 
 def material_from_candidate(candidate: PoolCandidate) -> RecipeMaterial:
     ref = candidate.ref
-    content_hash = hex_digest(getattr(candidate, "content_hash", b""))
-    content_hash_version = int(getattr(candidate, "content_hash_version", 1))
+    content_hash = hex_digest(candidate.content_hash)
+    content_hash_version = int(candidate.content_hash_version)
     return RecipeMaterial(
         item_version_id=str(ref.item_version_id),
         item_id=str(ref.item_id),

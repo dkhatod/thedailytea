@@ -33,6 +33,31 @@ async def test_render_receipt_states_scope_render_only(
     assert "scope_render_only" in _codes(receipt)
 
 
+async def test_render_receipt_unsupported_renderer_is_diverged(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await make_user(session)
+    profile_id, _ = await paper(session, user_id=user, items=1)
+    edition_id = await publish(session, profile_id, monkeypatch)
+    unsupported = await clone_edition(
+        session,
+        source_id=edition_id,
+        user_id=user,
+        paper_id=profile_id,
+        number=2,
+        plan_schema_version=999,
+        renderer_version="page-plan/999",
+    )
+    receipt = await replay_edition(session, user_id=user, edition_id=unsupported, level="render")
+    assert receipt is not None
+    assert receipt.status == "diverged"
+    assert {check.name: check.state for check in receipt.checks}["engine"] == "fail"
+    stages = {stage.name: stage.state for stage in receipt.stages}
+    assert stages["artifacts"] == "fail"
+    assert stages["verify"] == "fail"
+    assert "engine_differs" in _codes(receipt)
+
+
 async def test_render_receipt_unknown_artifact_failure_uses_render_verify_failed(
     session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
