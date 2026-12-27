@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
+from harness.core.capacity_profile import clamp_workers, load_profile, nproc  # noqa: E402
 
 WORKERS_ENV = "LAND_SUITE_WORKERS"
 DEFAULT_WORKERS = "auto"
@@ -380,14 +380,15 @@ def clamped_workers(workers: str | None = None) -> str:
     The root `conftest.py` clamps `pytest -n` at the profile's `max_njobs` after the child starts,
     but a selected run also states the width in its argv -- so a run whose rootdir has no root
     `conftest.py` is still bounded, and the observer's binding records the width it ran at. The
-    rungs: `laptop-shared` 2, `laptop-solo` 4, and `ci` names no width, so the knob is kept as
-    asked (`auto` stays `auto`: xdist's own one-per-core). An explicit count is clamped by
-    `capacity_profile.clamp_workers`, the same owner the pytest hook uses.
+    rungs: `laptop-shared` 3, `laptop-solo` 4, and `ci` names no clamp: `auto` resolves to this
+    machine's logical cores (`nproc()`), not xdist's physical-only auto, which leaves half an SMT
+    hosted runner unused. An explicit count is clamped by `capacity_profile.clamp_workers`, the
+    same owner the pytest hook uses.
     """
     knob = suite_workers(workers)
     profile = load_profile()
     if knob in {"auto", "logical"}:
-        return str(profile.width) if profile.width is not None else knob
+        return str(profile.width) if profile.width is not None else str(nproc())
     return str(clamp_workers(int(knob), profile)[0])
 
 

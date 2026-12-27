@@ -1,10 +1,19 @@
-"""Bound selected verify-changed runs that include unmarked real-corpus tests."""
+"""Bound selected verify-changed runs that include unmarked real-corpus tests.
+
+The corpus timeout always applies; the two-worker cap applies only when the private corpus is
+present, because absent-corpus tests skip and their per-worker plan memory is what the cap protects.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
-from land_suite_config import CORPUS_QUALITY_FILES  # pyrefly: ignore[missing-import]
+from land_suite_config import (  # pyrefly: ignore[missing-import]
+    CORPUS_QUALITY_FILES,
+    ROOT,
+    corpus_present,
+)
 
 CORPUS_WORKERS = "2"
 CORPUS_TIMEOUT_S = 1800
@@ -15,11 +24,17 @@ class SelectionBounds:
     corpus_files: tuple[str, ...]
     env: dict[str, str]
     timeout: str | None
+    workers_bounded: bool = False
 
     def receipt(self, timeout: str | None) -> str:
+        if self.workers_bounded:
+            return (
+                f"bounded corpus selection: {len(self.corpus_files)} corpus-referencing test"
+                f" file(s) · workers {CORPUS_WORKERS} · TIMEOUT={timeout}"
+            )
         return (
-            f"bounded corpus selection: {len(self.corpus_files)} corpus-referencing test file(s)"
-            f" · workers {CORPUS_WORKERS} · TIMEOUT={timeout}"
+            "corpus selection: private corpus absent, workers follow the profile"
+            f" · {len(self.corpus_files)} corpus-referencing test file(s) · TIMEOUT={timeout}"
         )
 
     def stage(
@@ -32,7 +47,9 @@ class SelectionBounds:
         return argv, {**base_env, **self.env}, receipt
 
 
-def bounds_for(tests: tuple[str, ...], owner_timeout: str | None) -> SelectionBounds:
+def bounds_for(
+    tests: tuple[str, ...], owner_timeout: str | None, *, root: Path | None = None
+) -> SelectionBounds:
     known = frozenset(CORPUS_QUALITY_FILES)
     corpus = tuple(path for path in tests if path in known)
     if not corpus:
@@ -43,4 +60,6 @@ def bounds_for(tests: tuple[str, ...], owner_timeout: str | None) -> SelectionBo
             timeout = str(max(1, min(int(owner_timeout), CORPUS_TIMEOUT_S)))
         except ValueError:
             timeout = str(CORPUS_TIMEOUT_S)
-    return SelectionBounds(corpus, {"LAND_SUITE_WORKERS": CORPUS_WORKERS}, timeout)
+    bounded = corpus_present(root if root is not None else ROOT)
+    env = {"LAND_SUITE_WORKERS": CORPUS_WORKERS} if bounded else {}
+    return SelectionBounds(corpus, env, timeout, bounded)
