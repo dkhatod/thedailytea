@@ -15,6 +15,7 @@ from typing import Any
 
 from .contracts.common import SCHEMA_VERSION
 from .contracts.pack import PackError, PackManifest, pack_identity
+from .contracts.presentation import merge_presentation_row
 from .contracts.procedural_section import SECTION_FILE, SectionContract, SectionPreview
 from .contracts.style import Style
 from .contracts.tokens import TokenError, sheet_for
@@ -41,6 +42,7 @@ STYLE_PARTS = (
     "art",
     "beat",
     "pictures",
+    "presentation",
 )
 
 
@@ -214,7 +216,7 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
                 f"it must provide exactly {expected!r}",
                 f'Set provides to ["{expected}"].',
             )
-    allowed = (*STYLE_PARTS, "tokens") if manifest.kind == "style" else STYLE_PARTS
+    allowed = (*STYLE_PARTS, "tokens") if manifest.kind in ("style", "section") else STYLE_PARTS
     row_bytes: dict[str, bytes] = {}
     rows: dict[str, dict[str, Any]] = {}
     for name in manifest.rows:
@@ -231,7 +233,7 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
             if not name.endswith(".json") or part not in allowed:
                 message = f"{manifest_path}: rows names {name!r}, which is not a style fragment"
                 if part == "tokens":
-                    message += "; token overrides require kind style"
+                    message += "; token overrides require kind style or section"
                 raise PackError(
                     "row_unknown",
                     message,
@@ -388,7 +390,20 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     for name in manifest.rows:
         if name in (SECTION_FILE, OVERRIDE_ROW):
             continue
-        merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
+        part = name.removesuffix(".json")
+        if part == "presentation":
+            try:
+                document["presentation"] = merge_presentation_row(
+                    document.get("presentation", {}), rows[name]
+                )
+            except ValueError as error:
+                raise PackError(
+                    "row_restates_base",
+                    f"presentation.json: {error}",
+                    "Name new recipe/sheet rows the base presentation does not state.",
+                ) from error
+            continue
+        merge_pack_fragment(document, part, rows[name])
     collision = check_house_ids(
         manifest.base_style,
         [("pack id", manifest.id), *(("desk id", one) for one in sorted(set(provided) | added))],
@@ -405,6 +420,7 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
             token_source,
             overrides=overrides,
             where=str(pack_dir / OVERRIDE_ROW),
+            allow_new_type_roles=manifest.kind == "section",
         )
     except TokenError as error:
         if error.code.startswith("token_override"):

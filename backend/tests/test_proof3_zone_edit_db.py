@@ -140,8 +140,8 @@ async def _insert_old_edition(database: Database, paper: str, *, local_date: dat
                 " plan_schema_version, renderer_version, artifact_manifest, page_count,"
                 " cut_window_count, cut_seen_count, user_id)"
                 " VALUES (:e, :p, 1, :d, :at, 'schedule', CAST('{}' AS jsonb),"
-                " CAST('{}' AS jsonb), CAST('{}' AS jsonb), 'curated/13', 13,"
-                " 'page-plan/13', CAST(:m AS jsonb), 1, 0, 0, :u)"
+                " CAST('{}' AS jsonb), CAST('{}' AS jsonb), 'curated/14', 14,"
+                " 'page-plan/14', CAST(:m AS jsonb), 1, 0, 0, :u)"
             ),
             {
                 "e": edition,
@@ -155,9 +155,9 @@ async def _insert_old_edition(database: Database, paper: str, *, local_date: dat
                     local_date=local_date,
                     composed_at=at,
                     trigger="schedule",
-                    composition_version="curated/13",
-                    plan_schema_version=13,
-                    renderer_version="page-plan/13",
+                    composition_version="curated/14",
+                    plan_schema_version=14,
+                    renderer_version="page-plan/14",
                 ),
             },
         )

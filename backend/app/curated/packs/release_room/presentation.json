@@ -1,0 +1,245 @@
+{
+  "schema_version": "16",
+  "presentation": {
+    "recipes": {
+      "surface": {
+        "release_surface": {
+          "grain_pitch_px": 1.4,
+          "grain_alpha": 0.26,
+          "grain_opacity": 0.55,
+          "fiber_pitch_px": 5.2,
+          "fiber_alpha": 0.18,
+          "fiber_opacity": 0.45,
+          "slip_tone": "stock",
+          "slip_opacity": 0.88,
+          "slip_shadow_opacity": 0.18,
+          "slip_rotation_deg": -0.35,
+          "field_enabled": false
+        }
+      },
+      "plate": {
+        "release_plate": {
+          "clip_points": 48,
+          "rotation_deg": -0.7,
+          "seed_swing_deg": 0.25,
+          "backing_count": 2,
+          "backing_tones": [
+            "paper",
+            "stock"
+          ],
+          "backing_opacity": 0.82,
+          "backing_rotation_deg": 1.1,
+          "shadow_opacity": 0.18,
+          "shadow_rotation_deg": -1.4,
+          "fragments": 1,
+          "field_enabled": false,
+          "duotone_enabled": false
+        }
+      },
+      "title": {
+        "release_title": {
+          "align": "left",
+          "overprint_enabled": false
+        }
+      },
+      "rows": {
+        "release_rows": {
+          "columns": 2,
+          "row_gap_px": 1,
+          "header_gap_px": 5,
+          "tail_gap_px": 8,
+          "num_width_px": 30,
+          "phone_num_width_px": 24,
+          "adaptive_columns": false
+        }
+      },
+      "palette_rail": {
+        "release_palette_rail": {
+          "swatches": 8,
+          "chip_w_px": 80,
+          "phone_chip_w_px": 40,
+          "chip_h_px": 28,
+          "phone_chip_h_px": 16,
+          "chip_gap_px": 2,
+          "label_gap_px": 3,
+          "rail_side": false
+        }
+      },
+      "furniture": {
+        "release_furniture": {
+          "rule_px": 1,
+          "colophon_columns": 3,
+          "slip_opacity": 0.9,
+          "slip_shadow_opacity": 0.14,
+          "shelf_enabled": false
+        }
+      },
+      "timeline": {
+        "release_timeline": {
+          "end_policy": "stated",
+          "venue_policy": "stated",
+          "undated": {
+            "mode": "refuse",
+            "word_key": "section.event.undated"
+          },
+          "tie_policy": "local_instant_source_order_id",
+          "tick_scale": "time",
+          "list_fallback": true
+        }
+      },
+      "shelf": {
+        "release_shelf_absent": {
+          "enabled": false
+        }
+      }
+    },
+    "sheets": {
+      "release_quiet_sheet": {
+        "frames": {
+          "a4": {
+            "slots": {
+              "masthead": {
+                "x_px": 60,
+                "y_px": 30,
+                "w_px": 674,
+                "h_px": 18
+              },
+              "title": {
+                "x_px": 60,
+                "y_px": 52,
+                "w_px": 674,
+                "h_px": 116
+              },
+              "meta": {
+                "x_px": 60,
+                "y_px": 172,
+                "w_px": 674,
+                "h_px": 22
+              },
+              "deck": {
+                "x_px": 60,
+                "y_px": 198,
+                "w_px": 674,
+                "h_px": 22
+              },
+              "plate": {
+                "x_px": 202,
+                "y_px": 226,
+                "w_px": 390,
+                "h_px": 390
+              },
+              "palette": {
+                "x_px": 60,
+                "y_px": 630,
+                "w_px": 674,
+                "h_px": 46
+              },
+              "rows": {
+                "x_px": 60,
+                "y_px": 686,
+                "w_px": 674,
+                "h_px": 190
+              },
+              "stats": {
+                "x_px": 60,
+                "y_px": 884,
+                "w_px": 674,
+                "h_px": 18
+              },
+              "colophon": {
+                "x_px": 56,
+                "y_px": 986,
+                "w_px": 682,
+                "h_px": 78
+              },
+              "folio": {
+                "x_px": 60,
+                "y_px": 1074,
+                "w_px": 674,
+                "h_px": 13
+              }
+            }
+          },
+          "phone": {
+            "slots": {
+              "masthead": {
+                "x_px": 22,
+                "y_px": 12,
+                "w_px": 346,
+                "h_px": 14
+              },
+              "title": {
+                "x_px": 22,
+                "y_px": 28,
+                "w_px": 346,
+                "h_px": 50
+              },
+              "meta": {
+                "x_px": 22,
+                "y_px": 80,
+                "w_px": 346,
+                "h_px": 40
+              },
+              "deck": {
+                "x_px": 22,
+                "y_px": 122,
+                "w_px": 346,
+                "h_px": 34
+              },
+              "plate": {
+                "x_px": 55,
+                "y_px": 160,
+                "w_px": 280,
+                "h_px": 280
+              },
+              "palette": {
+                "x_px": 22,
+                "y_px": 448,
+                "w_px": 346,
+                "h_px": 34
+              },
+              "rows": {
+                "x_px": 22,
+                "y_px": 492,
+                "w_px": 346,
+                "h_px": 230
+              },
+              "stats": {
+                "x_px": 22,
+                "y_px": 728,
+                "w_px": 346,
+                "h_px": 16
+              },
+              "colophon": {
+                "x_px": 18,
+                "y_px": 752,
+                "w_px": 354,
+                "h_px": 52
+              },
+              "folio": {
+                "x_px": 22,
+                "y_px": 812,
+                "w_px": 346,
+                "h_px": 13
+              }
+            }
+          }
+        },
+        "z_order": [
+          "surface",
+          "plate",
+          "palette",
+          "rows",
+          "stats",
+          "colophon",
+          "folio",
+          "masthead",
+          "title",
+          "meta",
+          "deck"
+        ],
+        "fragments": 1
+      }
+    }
+  }
+}

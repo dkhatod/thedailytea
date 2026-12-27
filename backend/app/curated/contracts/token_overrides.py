@@ -12,7 +12,13 @@ OVERRIDE_NAMESPACES = ("colour", "type", "space")
 HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-def apply_overrides(node: dict[str, Any], overrides: Mapping[str, Any], where: str) -> None:
+def apply_overrides(
+    node: dict[str, Any],
+    overrides: Mapping[str, Any],
+    where: str,
+    *,
+    allow_new_type_roles: bool = False,
+) -> None:
     if not isinstance(overrides, dict):
         raise TokenError(
             f"{where}: token overrides must be a JSON object",
@@ -25,10 +31,17 @@ def apply_overrides(node: dict[str, Any], overrides: Mapping[str, Any], where: s
             code="token_override_refused",
             fix="Override at least one existing colour, type or space leaf.",
         )
-    _merge_overrides(node, overrides, "", where)
+    _merge_overrides(node, overrides, "", where, allow_new_type_roles=allow_new_type_roles)
 
 
-def _merge_overrides(node: dict[str, Any], patch: Mapping[str, Any], path: str, where: str) -> None:
+def _merge_overrides(
+    node: dict[str, Any],
+    patch: Mapping[str, Any],
+    path: str,
+    where: str,
+    *,
+    allow_new_type_roles: bool,
+) -> None:
     for key, value in patch.items():
         name = f"{path}.{key}" if path else str(key)
         if not path and key not in OVERRIDE_NAMESPACES:
@@ -39,6 +52,9 @@ def _merge_overrides(node: dict[str, Any], patch: Mapping[str, Any], path: str, 
                 "tokens.json for every other house value.",
             )
         if key not in node:
+            if allow_new_type_roles and path == "type" and isinstance(value, dict):
+                node[key] = value
+                continue
             raise TokenError(
                 f"{where}: no token `{name}`: the base sheet states no such leaf",
                 code="token_override_unknown",
@@ -58,7 +74,7 @@ def _merge_overrides(node: dict[str, Any], patch: Mapping[str, Any], path: str, 
                     code="token_override_shape",
                     fix=f"State a single value for {name!r} instead of an object.",
                 )
-            _merge_overrides(current, value, name, where)
+            _merge_overrides(current, value, name, where, allow_new_type_roles=allow_new_type_roles)
             continue
         _override_value(name, current, value, where)
         node[key] = value

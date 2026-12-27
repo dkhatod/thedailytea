@@ -182,7 +182,7 @@ def _ordered_rows(
         )
     if facts.rows:
         y += layout.gap_px
-        label = word(style, "section.tracks")
+        label = word(style, "section.rows")
         if label:
             y += _add(
                 style,
@@ -202,7 +202,7 @@ def _ordered_rows(
                 findings=findings,
             )
             y += layout.credit_gap_px
-        rows = [f"{number:02d} {row}" for number, row in enumerate(facts.rows, start=1)]
+        rows = [f"{number:02d} {row.title}" for number, row in enumerate(facts.rows, start=1)]
         placed = rows_columns_primitive(
             style,
             frame,

@@ -40,6 +40,7 @@ from .section_obligations import check_obligations
 from .section_palette import PaletteResult, derive_palette
 from .section_resolve import resolve_section
 from .section_result import BuiltBlock, Resolution, SectionResult
+from .section_sheet import compose_sheet_section
 
 
 @dataclass
@@ -306,6 +307,39 @@ def _plan_from_attempt(
     )
 
 
+def _timeline_policy_problems(
+    style: Style, contract: SectionContract, resolution: Resolution
+) -> tuple[Reason, ...]:
+    from .section_text import word
+
+    selected = contract.presentation
+    recipes = style.presentation.recipes.timeline if selected is not None else {}
+    recipe = recipes.get(selected.timeline) if selected is not None else None
+    mode = recipe.undated.mode if recipe is not None else "refuse"
+    word_key = recipe.undated.word_key if recipe is not None else "section.event.undated"
+    problems: list[Reason] = []
+    for offer in resolution.ordered:
+        if resolution.forms.get(offer.id) != "start_times":
+            continue
+        undated = [event for event in offer.facts.events if not event.at]
+        if not undated:
+            continue
+        if mode != "tail":
+            for event in undated:
+                problems.append(
+                    reason(
+                        "event_invalid",
+                        "source",
+                        source=offer.id,
+                        event=event.id or "unidentified",
+                        need="id, label, aware at",
+                    )
+                )
+        elif not word(style, word_key):
+            problems.append(reason("word_missing", "layout", key=word_key))
+    return tuple(problems)
+
+
 def compose_section(
     style: Style,
     contract: SectionContract,
@@ -327,9 +361,30 @@ def compose_section(
             reasons=resolution.reasons,
             refused=True,
         )
+    policy_problems = _timeline_policy_problems(style, contract, resolution)
+    if policy_problems:
+        return SectionResult(
+            frame_id=frame_id,
+            form=None,
+            plan=None,
+            reasons=policy_problems,
+            refused=True,
+        )
     palette_result = derive_palette(
         style, contract.palette_targets, resolution.palette_source, resolution.palette_rule
     )
+    if contract.presentation is not None and any(
+        resolution.forms.get(offer.id) == "ordered_rows" for offer in resolution.ordered
+    ):
+        return compose_sheet_section(
+            style,
+            contract,
+            input_,
+            resolution,
+            palette_result,
+            frame,
+            page_id=page_id,
+        )
     base_reasons = [*resolution.reasons, *palette_result.reasons]
     form_list = tuple(
         input_.form_preference
