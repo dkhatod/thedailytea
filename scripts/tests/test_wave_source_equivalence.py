@@ -18,6 +18,8 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_manifest  # noqa: E402  # pyrefly: ignore[missing-import]
+import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import test_wave_materialize as twm  # noqa: E402  # pyrefly: ignore[missing-import]
 import wave_materialize as wm  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -341,6 +343,94 @@ def test_wave_source_commit_dates_keep_pr_head_provenance_and_doc_freshness(
     _run(root, "checkout", "-q", "wave/test")
     scope = sweep.scan(root)
     assert not scope.drift, "\n".join(sweep.format(scope))
+
+
+def _derived_rederive_commands(monkeypatch: pytest.MonkeyPatch) -> Any:
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 0)
+    monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+    monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setattr(rederive, "_report", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_stamps", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+
+    def codegen(tree: Path) -> tuple[int, str]:
+        (tree / "openapi.json").write_text('{"openapi":"3.1.0"}\n', encoding="utf-8")
+        return 0, "fake codegen"
+
+    def rederive_commit(tree: Path) -> tuple[int, str]:
+        code = rederive.main(["--commit"], root=tree)
+        return code, f"rederive --commit exit {code}"
+
+    return wm.Commands(
+        codegen=codegen,
+        size_pins=lambda _tree, _why: (0, "fake size pins"),
+        rederive_commit=rederive_commit,
+        rederive_check=lambda tree: (0, "clean"),
+        docs_drift=lambda tree: (0, "no drift"),
+    )
+
+
+def test_wave_tip_rederive_commit_preserves_source_head_dates_and_freshness(
+    tmp_path: Path, sweep: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fresh_doc = (
+        "---\ngoverns: openapi.json\nverified: 2026-12-20\n---\n\n"
+        "# Fresh derived page\n\nContract.\n"
+    )
+    stale_doc = (
+        "---\ngoverns: openapi.json\nverified: 2026-12-19\n---\n\n"
+        "# Stale derived page\n\nContract.\n"
+    )
+    root, origin, base = _dated_repo(
+        tmp_path,
+        "2026-12-14T12:00:00+00:00",
+        {"docs/fresh-derived.md": fresh_doc, "docs/stale-derived.md": stale_doc},
+    )
+    h1 = _dated_branch(
+        root,
+        "lane/one",
+        {"backend/app/source1.py": "VALUE = 2\n"},
+        base=base,
+        date="2026-12-20T15:00:00+00:00",
+        author_date="2026-12-18T21:00:00+00:00",
+    )
+    reviews = tmp_path / "reviews"
+    r1 = _review(reviews, 1, h1)
+    prs: list[dict[str, Any]] = [{"pr": 1, "head": h1}]
+    entries = [_entry(1, h1, r1)]
+    receipt = tmp_path / "receipt.json"
+    assert (
+        _materialize(
+            root,
+            origin,
+            base,
+            prs,
+            entries,
+            reviews,
+            receipt,
+            tmp_path,
+            commands=_derived_rederive_commands(monkeypatch),
+            branch="wave/derived-dates",
+        )
+        == 0
+    )
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    assert data["source_equivalence"]["all_preserved"] is True
+    assert "openapi.json" in data["derived_changed_paths"]
+    source_stamp = _run(root, "show", "-s", "--format=%aI|%cI", data["source_only_tip"])
+    assert source_stamp == "2026-12-18T21:00:00Z|2026-12-20T15:00:00Z"
+    assert data["wave_tip"] != data["source_only_tip"]
+    assert _run(root, "show", "-s", "--format=%aI|%cI", data["wave_tip"]) == source_stamp
+    _run(root, "checkout", "-q", "wave/derived-dates")
+    scope = sweep.scan(root)
+    drift = {one.doc: one for one in scope.drift}
+    assert "docs/fresh-derived.md" not in drift
+    assert "docs/stale-derived.md" in drift
+    assert drift["docs/stale-derived.md"].since == date(2026, 12, 20)
+    assert drift["docs/stale-derived.md"].path == "openapi.json"
 
 
 def test_wave_source_commit_dates_keep_genuine_staleness_and_wave_order(

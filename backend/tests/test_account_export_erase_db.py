@@ -51,7 +51,7 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
             " content_hash, content_hash_version, revision)"
             " VALUES (:u, :i, 'article', 1, '{}'::jsonb, :h, 1, 1) RETURNING id"
         ),
-        {"u": owner, "i": item, "h": b"x"},
+        {"u": owner, "i": item, "h": b"\x01" * 32},
     )
     edition = uuid.uuid4()
     await session.execute(

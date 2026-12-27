@@ -567,7 +567,7 @@ async def test_provenance_view_uses_exact_inclusions(
             " content_hash_version, revision)"
             " SELECT :new_id, user_id, item_id, type, schema_version, 'Corrected title', url,"
             " canonical_url, canonical_url_version, published_at, payload,"
-            " CAST('corrected' AS bytea), content_hash_version, revision + 1"
+            " sha256('Corrected title'::bytea), content_hash_version, revision + 1"
             " FROM item_versions WHERE id = :old AND user_id = :u"
         ),
         {"new_id": new_version_id, "old": first["item_version_id"], "u": owner},
