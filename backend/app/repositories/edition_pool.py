@@ -26,6 +26,9 @@ class PoolCandidate:
     # why: item_type names the item's default look · ADR-0093
     # that builds a candidate by hand (a test of selection) need not name one.
     item_type: str = "article"
+    # why: replay recipe freezes the stored version's content identity · R1 replay
+    content_hash: bytes = b""
+    content_hash_version: int = 1
 
 
 @dataclass(frozen=True)

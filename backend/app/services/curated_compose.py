@@ -10,6 +10,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +57,9 @@ from app.services.curated_record import (
     stored_plans,
 )
 from app.services.paper_desks import editor_choices
+
+if TYPE_CHECKING:
+    from app.services.curated_recipe import EditorialRecipeBasis
 from app.services.source_cap import SOURCE_POOL_CAP as SOURCE_POOL_CAP
 from app.services.source_cap import cap_source_pool as cap_source_pool
 
@@ -220,6 +224,7 @@ class CuratedRun:
     #: hides an item with no way to find it is the design's anti-goal, so the record says
     #: which items it left out and the critic's summary counts them.
     left_out: tuple[Mapping[str, object], ...] = ()
+    replay_basis: EditorialRecipeBasis | None = None
 
     @property
     def version(self) -> str:

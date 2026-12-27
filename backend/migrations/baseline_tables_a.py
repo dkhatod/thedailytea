@@ -580,6 +580,7 @@ def upgrade() -> None:
         sa.Column("plan_schema_version", sa.SmallInteger(), nullable=False),
         sa.Column("renderer_version", sa.Text(), nullable=False),
         sa.Column("artifact_manifest", pgsql.JSONB(), nullable=False),
+        sa.Column("replay_recipe", pgsql.JSONB()),
         sa.Column("cut_window_count", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("cut_seen_count", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("page_count", sa.Integer(), nullable=False),
@@ -596,6 +597,10 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name="editions_pkey"),
         sa.CheckConstraint(
             "jsonb_typeof(artifact_manifest) = 'object'", name="editions_artifact_manifest_check"
+        ),
+        sa.CheckConstraint(
+            "replay_recipe IS NULL OR jsonb_typeof(replay_recipe) = 'object'",
+            name="editions_replay_recipe_check",
         ),
         sa.CheckConstraint("cut_seen_count >= 0", name="editions_cut_seen_check"),
         sa.CheckConstraint(

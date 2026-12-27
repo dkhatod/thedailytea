@@ -151,6 +151,9 @@ no network.
   `scheduled_slot` (intended-slot evidence), `style_snapshot`,
   `source_snapshot`, `composition_plan`, `composition_version`,
   `plan_schema_version`, `renderer_version`, `artifact_manifest`,
+  nullable write-once `replay_recipe` (ReplayRecipe v1: frozen
+  CompositionIdentity v1, editorial input digests/material refs and engine
+  revision; object-or-null check; NULL on editions published before it),
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
   page plans hold layout. `source_snapshot` records per alias the stable
@@ -188,6 +191,20 @@ no network.
   bound in the same transaction to one edition of that paper. A composite
   `(edition_id, paper_id, user_id)` FK to `editions` refuses a receipt whose
   edition belongs to another paper.
+- **Replay recipe and receipt:** `editions.replay_recipe` freezes one
+  `ReplayRecipe v1` at publication through the existing `CompositionIdentity v1`
+  owner (`contracts/edition_replay.py`, `services/curated_recipe.py`); its
+  strict JCS digest rejects floats and it carries no item bodies, raw URLs or
+  source secrets. `GET /v1/editions/{id}/replay?level=render|recipe` returns the
+  closed `ReplayReceipt v1` (`{kind:"replay", code, params}` scalar reasons):
+  render verifies stored plan/wire/manifest/shipped artifacts and the recipe
+  self-digest for every owned edition (NULL recipe stays a render match with
+  `recipe_unrecorded`); recipe recomposes the editorial composition from the
+  frozen recipe plus only the stored item versions it names and compares
+  plan/wire/manifest bytes, never writing, reading live sources or fetching the
+  network. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
+  foreign or unknown editions 404; invalid levels 422. The column is part of
+  account export and erase.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final
   locked transaction rechecks the decision fingerprint under the owned paper lock,
   inserts the edition bundle and enqueues ingest atomically. Stale input or a lost

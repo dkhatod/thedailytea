@@ -139,8 +139,9 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
         session,
         "SELECT id, paper_id, number, local_date, composed_at, trigger, scheduled_slot,"
         " style_snapshot, source_snapshot, composition_plan, composition_version,"
-        " plan_schema_version, renderer_version, artifact_manifest, cut_window_count,"
-        " cut_seen_count, page_count, notes, created_at FROM editions WHERE user_id = :u"
+        " plan_schema_version, renderer_version, artifact_manifest, replay_recipe,"
+        " cut_window_count, cut_seen_count, page_count, notes, created_at"
+        " FROM editions WHERE user_id = :u"
         " ORDER BY paper_id, number",
         {"u": user_id},
     )

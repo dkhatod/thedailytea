@@ -148,6 +148,15 @@ class Settings(
         default="UTC",
         description="Instance default timezone, used when a user has not set one.",
     )
+    engine_revision: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description=(
+            "Fixed composition engine build revision recorded in a stored ReplayRecipe; "
+            "unset leaves recipe-level replay typed unavailable (engine_revision_unrecorded)."
+        ),
+    )
     musicbrainz_user_agent: str = Field(
         default="TheDailyTea/1.0 (https://github.com/dkhatod/thedailytea)",
         min_length=1,
