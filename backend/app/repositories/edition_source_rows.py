@@ -20,6 +20,7 @@ class EditionSourceRepo:
         rows = await self._session.execute(
             text(
                 "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
+                " s.plugin_id,"
                 " ps.section_key AS desk, ps.treatment, st.next_fetch_at"
                 " FROM paper_sources ps JOIN sources s ON s.id = ps.source_id"
                 " LEFT JOIN source_state st"
@@ -50,6 +51,7 @@ class EditionSourceRepo:
                 alias=record["alias"],
                 priority=record["priority"],
                 tags=tuple(record["tags"] or ()),
+                plugin_id=record["plugin_id"],
                 desk=record["desk"],
                 treatment=record["treatment"],
                 next_fetch_at=record["next_fetch_at"],
