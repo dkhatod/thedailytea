@@ -41,13 +41,13 @@ def scoped_paths(root: Path | None = None) -> list[tuple[str, int]]:
     return sorted(found)
 
 
-def refuse_dead_budget_keys(sizes: dict[str, int], budgets: dict[str, int], quiet=False) -> None:
-    """Refuse a budget key naming no file; source mode defers the integration-owned refresh.
-
-    A renamed file would slip past: `budgets.get(rel, ceiling)` gives it the ceiling and the old
-    key lingers unseen; non-quiet source names deferred rows."""
+def refuse_dead_budget_keys(
+    sizes: dict[str, int] | set[str], budgets: dict[str, int], quiet=False, source_defer=False
+) -> None:
+    """Refuse a budget key naming no file; the read-only source gate defers the derived refresh.
+    A renamed file would slip past unseen; non-quiet source names deferred rows."""
     dead = sorted(rel for rel in budgets if rel not in sizes)
-    if os.environ.get("DERIVED_GATE_MODE") == "source":
+    if source_defer and os.environ.get("DERIVED_GATE_MODE") == "source":
         if dead and not quiet:
             print(f"size: deferred to integration: {', '.join(dead)}", file=sys.stderr)
         return

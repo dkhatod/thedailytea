@@ -243,7 +243,7 @@ def main(argv: list[str]) -> int:
         import check_sizes_write  # pyrefly: ignore[missing-import] - a sibling script
 
         return check_sizes_write.record(args.write, files, budgets)
-    check_sizes_paths.refuse_dead_budget_keys(dict.fromkeys(scoped, 0), budgets, args.quiet)
+    check_sizes_paths.refuse_dead_budget_keys(scoped, budgets, args.quiet, source_defer=True)
     if args.changed is not None and not files and not unmeasured:
         head_form = check_sizes_base.is_head_spelling(args.changed)
         if not branch and own is None and not args.base and head_form:
