@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
-# why: the lander's receipt is a commit subject, not an API we can rename · docs/harness/LANDING.md
+# why: the lander's receipt is a commit subject, not an API we can rename · docs/tooling.md
 RECEIPT = "chore(receipt): land-suite green at this tree"
 
 

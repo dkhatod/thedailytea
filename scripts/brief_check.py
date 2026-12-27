@@ -73,7 +73,7 @@ the shapes cover the *mechanical* class (44 of 55 instances in `evidence/facts.j
 the semantic one.
 
 `scripts/facts.py` is the other half and a different job: it generates `evidence/facts.jsonl`
-from seeds over the whole tree, and `briefs/lint.py` calls its `--lint` to warn when a brief
+from seeds over the whole tree, and a briefs lint warns when a brief
 quotes a path a fact owns. This file checks **one brief's own rows**, and it runs the row's own
 command. Same word (premise), one home each.
 

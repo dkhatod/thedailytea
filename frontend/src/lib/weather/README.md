@@ -58,7 +58,7 @@ hidden. Do not put the entire component inside an `aria-hidden` or pointer-disab
 parent, because it now includes an interactive control. No global styles or body
 attributes are changed. Panel background can be customized with
 `--weather-panel-background` (default warm paper).
-At night the shared backdrop uses `docs/mockups/homepage/night-mode.html` as its
+At night the shared backdrop uses `docs/mockups/` as its
 reference for the warm sky, crescent, stars and lamplight.
 Clouds, precipitation and fog dim the moon and stars; the
 stars stay fixed, while the moon and its glow scroll away with the page.

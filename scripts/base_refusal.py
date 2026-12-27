@@ -30,7 +30,7 @@ import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import] -
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: The one sentence every surface prints for "my base"; the law is `docs/harness/HEAD.md`.
+#: The one sentence every surface prints for "my base"; the law is `AGENTS.md`.
 RULE = "BASE = the sha your lane started from"
 
 

@@ -1,7 +1,7 @@
 """The verbs a claim names next (`scripts/claim_kit.py`, wired through `scripts/lanes.py`).
 
 The property: **naming at the moment of need.** The record in
-`docs/harness/ADOPTION.md` is that the claim kit is run by **4 of 4** lanes and
+`scripts/adoption.py` is that the claim kit is run by **4 of 4** lanes and
 named none of the verbs the lane then needed: `make find` 4 `not_known`, `make explain` 3,
 `make cost` 4. Presence was never the problem — a landed tool gets used. So the one command every
 lane types before its first edit now ends with **up to three verbs chosen by what the lane
@@ -364,7 +364,7 @@ def test_a_written_claim_survives_a_hints_failure(
 # --- the routed set is stored, then checked against what the lane actually ran ---------------
 
 #: A lane's own `## LOG` block: the opening row `make lane-start` writes, then one command it ran.
-#: `docs/harness/WORKLOG.md` says the block is where a lane records its moves, so it is the only
+#: `harness/README.md` says the block is where a lane records its moves, so it is the only
 #: evidence a routed verb was used -- the branch, the receipts and the claim all say what was
 #: offered, never what the lane typed.
 LOG_PYTEST = (

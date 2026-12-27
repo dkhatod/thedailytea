@@ -29,7 +29,7 @@ for _path in (str(REPO), str(SCRIPTS)):
 import land_floor  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402
 
-# why: the exact subject the lander commits, read off 746ebe584 · docs/harness/LANDING.md
+# why: the exact subject the lander commits, read off 746ebe584 · docs/tooling.md
 RECEIPT = "chore(receipt): land-suite green at this tree — 9065 passed, 0 failed, 602.2 s"
 # why: fc47ac0f1 sits between two land-suite receipts here, so a loose match sees it · land_floor
 WALLS = "chore(receipt): walls green at this tree — sabotage 69/69, parity 77"
