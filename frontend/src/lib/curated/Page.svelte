@@ -83,7 +83,7 @@ function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean
 >
 	<Filters {filters} />
 	{#each primitives as primitive, index (index)}
-		<Primitive {primitive} {palette} eager={first} interactive={pressable(primitive, interactive, interactiveItems)} highlight={highlightsForPrimitive(passage, page.n, index)} />
+		<Primitive {primitive} {palette} editionId={plan.edition_id} eager={first} interactive={pressable(primitive, interactive, interactiveItems)} highlight={highlightsForPrimitive(passage, page.n, index)} />
 	{/each}
 </section>
 

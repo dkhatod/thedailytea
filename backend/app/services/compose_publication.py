@@ -45,6 +45,7 @@ from app.services.curated_inputs import (
     compose_run,
     decision_fingerprint,
 )
+from app.services.edition_pictures import bind_edition_pictures, manifest_assets
 from app.services.edition_publish import write_edition
 from app.services.manifest_inclusions import inclusion_rows
 from app.services.reader_plan import wire_artifacts
@@ -92,6 +93,7 @@ def _wire_rows(plans: Mapping[str, Mapping[str, object]]) -> tuple[Mapping[str, 
 def with_artifacts(composed: Composed) -> Composed:
     plans = composed.page_plans or {}
     rows = _wire_rows(plans)
+    picture_assets = manifest_assets(plans, composed.picture_rows)
     manifest = build_artifact_manifest(
         edition={
             "id": composed.edition_id,
@@ -113,6 +115,7 @@ def with_artifacts(composed: Composed) -> Composed:
         item_rows=composed.item_rows,
         inclusions=composed.inclusions,
         retention=composed.retention,
+        picture_assets=picture_assets,
     )
     return replace(composed, wire_rows=rows, artifact_manifest=manifest)
 
@@ -343,11 +346,19 @@ async def compose_once(
         await release_read(session)
         run = await compose_run(curated, inputs, now=now, on_stage=service._on_stage)
         composed = composed_from_run(
-            run, profile_id=profile.id, user_id=owned, now=now, trigger=trigger, slot=slot
+            run,
+            profile_id=profile.id,
+            user_id=owned,
+            now=now,
+            trigger=trigger,
+            slot=slot,
+            publish=False,
         )
         if after_plan is not None:
             await after_plan(composed)
             await release_read(session)
+        composed = await bind_edition_pictures(composed)
+        composed = with_artifacts(composed)
         try:
             edition, stale = await _compose_attempt(
                 service,

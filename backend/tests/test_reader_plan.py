@@ -238,6 +238,118 @@ def test_precompression_is_deterministic_and_etagged() -> None:
     assert reader_plan.etag_for(reader_plan.wire_body(plan, 1)) != first[1].etag
 
 
+def test_pre_custody_picture_rendition_stays_off_the_wire_and_verifies() -> None:
+    """A frozen pre-custody plan/wire keeps its old projection bytes and verifies.
+
+    Before edition custody the stored plan's picture_rendition (old w/h/box fields)
+    was dropped from the reader wire. Old frozen wire slices were written without that key;
+    the projection must keep dropping it until a rendition states stored/missing.
+    """
+    from app.services.artifact_verify import verify_wire_plan_correspondence
+
+    edition_id = "00000000-0000-4000-8000-000000000123"
+    primitive = {
+        "type": "picture",
+        "role": "picture",
+        "x_px": 0,
+        "y_px": 0,
+        "w_px": 100,
+        "h_px": 80,
+        "src": "https://example.test/photo.jpg",
+        "alt": "A photograph",
+        "picture_rendition": {
+            "w_px": 1500,
+            "h_px": 1000,
+            "box_px": [100, 80],
+            "content_box": None,
+        },
+    }
+    plan = {
+        "schema_version": "15",
+        "edition_id": edition_id,
+        "frame_id": "a4",
+        "pages": [{"n": 1, "role": "body", "primitives": [primitive]}],
+    }
+    old_primitive = {key: value for key, value in primitive.items() if key != "picture_rendition"}
+    old_projection = reader_plan.reader_plan(
+        {
+            **plan,
+            "pages": [{"n": 1, "role": "body", "primitives": [old_primitive]}],
+        }
+    )
+    projected = reader_plan.reader_plan(plan)
+    assert "picture_rendition" not in projected["pages"][0]["primitives"][0]
+    assert reader_plan.wire_body(plan) == reader_plan.json_bytes(old_projection)
+    frozen_wires = reader_plan.wire_artifacts(old_projection)
+    rows = [
+        {"frame_id": "a4", "page_n": page_n, "gzip": artifact.gzip, "etag": artifact.etag}
+        for page_n, artifact in frozen_wires.items()
+    ]
+    assert verify_wire_plan_correspondence({"a4": plan}, rows) == []
+
+
+@pytest.mark.parametrize(
+    "rendition",
+    [
+        {
+            "w_px": 1500,
+            "h_px": 1000,
+            "box_px": [100, 80],
+            "content_box": None,
+            "state": "stored",
+            "digest": "a" * 64,
+            "source_digest": "b" * 64,
+            "transform": "rendition-v1",
+            "media_type": "image/webp",
+            "stored_px": [480, 320],
+        },
+        {
+            "w_px": 1500,
+            "h_px": 1000,
+            "box_px": [100, 80],
+            "content_box": None,
+            "state": "missing",
+            "digest": None,
+            "source_digest": "b" * 64,
+            "transform": None,
+            "media_type": None,
+            "stored_px": None,
+        },
+    ],
+)
+def test_edition_bound_picture_rendition_travels_and_verifies_on_the_wire(
+    rendition: dict[str, Any],
+) -> None:
+    from app.services.artifact_verify import verify_wire_plan_correspondence
+
+    edition_id = "00000000-0000-4000-8000-000000000123"
+    primitive = {
+        "type": "picture",
+        "role": "picture",
+        "x_px": 0,
+        "y_px": 0,
+        "w_px": 100,
+        "h_px": 80,
+        "src": "https://example.test/photo.jpg",
+        "alt": "A photograph",
+        "picture_rendition": rendition,
+    }
+    plan = {
+        "schema_version": "15",
+        "edition_id": edition_id,
+        "frame_id": "a4",
+        "pages": [{"n": 1, "role": "body", "primitives": [primitive]}],
+    }
+    projected = reader_plan.reader_plan(plan)
+    assert projected["pages"][0]["primitives"][0]["picture_rendition"] == rendition
+    wires = reader_plan.wire_artifacts(plan)
+    rows = [
+        {"frame_id": "a4", "page_n": page_n, "gzip": artifact.gzip, "etag": artifact.etag}
+        for page_n, artifact in wires.items()
+    ]
+    assert verify_wire_plan_correspondence({"a4": plan}, rows) == []
+
+
 def test_the_committed_reader_fixture_matches_the_projection() -> None:
     """The DOM equality test reads a fixture this projection owns; it may not drift."""
     projected = reader_plan.reader_plan(load_lead())
@@ -283,7 +395,7 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
     from app.schemas.page_plans import ReaderEditionPlanResponse, ReaderPage, ReaderPagePlan
 
     minimal = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": "e",
         "frame_id": "a4",
         "palette": load_lead()["palette"],
@@ -294,7 +406,7 @@ def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
     envelope = {
         "edition_id": "e",
         "frame_id": "a4",
-        "schema_version": "14",
+        "schema_version": "15",
         "page_plan": projected,
     }
     model = ReaderEditionPlanResponse.model_validate(envelope)
@@ -312,7 +424,7 @@ def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
     edition_id = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
     frame = 'a"b\\c\né'
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "frame_id": "a4",
         "pages": [{"n": 1, "role": "body", "primitives": []}],
         "weird": 'quote"\n\\é',
@@ -323,19 +435,19 @@ def test_the_plan_envelope_splice_matches_canonical_json_bytes() -> None:
             {
                 "edition_id": edition_id,
                 "frame_id": frame,
-                "schema_version": "14",
+                "schema_version": "15",
                 "page_plan": plan,
             }
         )
     )
-    numeric = {**plan, "schema_version": 14}
+    numeric = {**plan, "schema_version": 15}
     assert reader_plan.plan_envelope_bytes(
         edition_id, frame, reader_plan.json_bytes(numeric)
     ) == reader_plan.json_bytes(
         {
             "edition_id": edition_id,
             "frame_id": frame,
-            "schema_version": "14",
+            "schema_version": "15",
             "page_plan": numeric,
         }
     )
@@ -391,7 +503,7 @@ def test_canonical_envelope_splice_reads_schema_version_without_parsing_the_plan
         "palette": {"ink": "#000"},
         "print_palette": None,
         "reading_order": None,
-        "schema_version": "14",
+        "schema_version": "15",
     }
     page_plan = reader_plan.json_bytes(plan)
     original = reader_plan.json.loads
@@ -407,7 +519,7 @@ def test_canonical_envelope_splice_reads_schema_version_without_parsing_the_plan
         {
             "edition_id": edition_id,
             "frame_id": frame,
-            "schema_version": "14",
+            "schema_version": "15",
             "page_plan": plan,
         }
     )

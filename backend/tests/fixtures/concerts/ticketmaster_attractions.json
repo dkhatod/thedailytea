@@ -1,0 +1,21 @@
+{
+  "_embedded": {
+    "attractions": [
+      {
+        "id": "K8vZ9175BhV",
+        "name": "Radiohead",
+        "url": "https://www.ticketmaster.com/artist/763468",
+        "images": [
+          {
+            "url": "https://img.example/artist.jpg"
+          }
+        ]
+      },
+      {
+        "id": "OTHER123",
+        "name": "Radiohead Tribute",
+        "url": "https://www.ticketmaster.com/artist/999"
+      }
+    ]
+  }
+}

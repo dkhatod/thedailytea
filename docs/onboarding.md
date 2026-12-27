@@ -18,8 +18,8 @@ Retries are serialized per user and idempotent; a failed job can be retried. Log
 
 ## First edition
 
-The preparing scene is server-rendered from the route's own data: a kettle pours tea while the worker builds the edition. The page polls `GET /v1/jobs/{job_id}`; on success SvelteKit opens the edition at `/papers/{profile_id}/editions/{number}`. A failure shows a retry action; slow or failing sources do not prevent edition creation. Source runs recorded in `source_runs` and read through `GET /v1/profiles/{id}/sources` drive the progress count; composing is indeterminate, never a fake percentage.
+The preparing scene is server-rendered from the route's own data: a kettle pours tea while the worker builds the edition. The page polls `GET /v1/jobs/{job_id}`; on success SvelteKit opens the edition at `/papers/{paper_id}/editions/{number}`. A failure shows a retry action; slow or failing sources do not prevent edition creation. Source runs recorded in `source_runs` and read through `GET /v1/papers/{id}/sources` drive the progress count; composing is indeterminate, never a fake percentage.
 
 ## Starter catalog
 
-The six publication feeds are repository data (`backend/app/onboarding/catalog.py`, plugin `substack`). `backend/app/onboarding/configured_defaults.py` lists the eight configured YouTube, Google News, RSS and web recipe defaults. The mix is curated, not a ranking; politics is excluded. Admins use the same onboarding. Another paper can be created by name through `POST /v1/profiles`; there is no Settings create-paper flow, preset or blank choice, or imported bundle.
+The six publication feeds are repository data (`backend/app/onboarding/catalog.py`, plugin `substack`). `backend/app/onboarding/configured_defaults.py` lists the eight configured YouTube, Google News, RSS and web recipe defaults. The mix is curated, not a ranking; politics is excluded. Admins use the same onboarding. Another paper can be created by name through `POST /v1/papers`; there is no Settings create-paper flow, preset or blank choice, or imported bundle.

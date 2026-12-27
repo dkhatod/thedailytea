@@ -31,7 +31,7 @@ async def _setup(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 201, r.text
-    return (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get("/v1/papers/default")).json()["id"]
 
 
 async def _generate(
@@ -43,7 +43,7 @@ async def _generate(
     plugins: dict[str, LoadedPlugin] | None,
 ) -> dict:
     """Press "generate now", run one worker tick, return the job status."""
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
     async with web.client() as http:
@@ -53,7 +53,7 @@ async def _generate(
 
 async def _latest(api: httpx.AsyncClient, paper: str) -> tuple[dict, list[str]]:
     """The newest edition's summary row and its item titles."""
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     return summary, [item["title"] for item in edition["items"]]
 
@@ -83,7 +83,7 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
     assert edition["composer_version"].startswith("curated/"), edition["composer_version"]
 
     # The source is no longer "not fetched yet" on /home.
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert (sources[0]["health"], sources[0]["last_run_status"]) == ("ok", "ok")
 
 
@@ -140,9 +140,9 @@ async def test_a_failing_substack_fails_the_job_and_writes_no_edition(
     assert set(reason["params"]) == {"stage", "error"}, "a reason is structured, never prose"
 
     # The refusal is atomic: the paper is unchanged, not half printed.
-    assert (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"] == []
+    assert (await api.get(f"/v1/papers/{paper}/editions")).json()["items"] == []
     # The failure that started it is stated on the source, not lost with the job.
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert (sources[0]["last_run_status"], sources[0]["last_run_error"]) == (
         "failed",
         "unreachable",

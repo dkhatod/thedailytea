@@ -248,7 +248,11 @@ def make_desk_plan(
     # The desks this reader's paper places items on: an opt-in desk the reader did not ask for
     # claims nothing and takes no share (ruling D131), so every article falls to the open one.
     open_rows = open_desks(
-        style, edition.desk_rooms, hidden=edition.desk_hidden, order=edition.desk_order
+        style,
+        edition.desk_rooms,
+        hidden=edition.desk_hidden,
+        order=edition.desk_order,
+        reader_desks=edition.desk_reader,
     )
     desk_ids = tuple(row.id for row in open_rows)
     desk_meta = {row.id: (row.name, row.format) for row in open_rows}
@@ -274,6 +278,7 @@ def make_desk_plan(
             rooms=edition.desk_rooms,
             hidden=edition.desk_hidden,
             order=edition.desk_order,
+            reader_desks=edition.desk_reader,
         )
         for item in edition.pool
     }

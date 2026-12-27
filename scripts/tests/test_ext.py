@@ -259,6 +259,23 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
             encoding="utf-8",
         )
 
+    def declared_without_search(folder: Path) -> None:
+        path = folder / "plugin.toml"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "\n[capabilities]\nurl_extract = true\n"
+            + '[capabilities.name_search]\nmode = "name"\nrequires = "none"\n',
+            encoding="utf-8",
+        )
+
+    def declared_bad_search_signature(folder: Path) -> None:
+        declared_without_search(folder)
+        path = folder / "recipe_demo" / "__init__.py"
+        path.write_text(
+            path.read_text(encoding="utf-8") + "\nasync def search(ctx):\n    return []\n",
+            encoding="utf-8",
+        )
+
     def internal_import(folder: Path) -> None:
         path = folder / "recipe_demo" / "__init__.py"
         path.write_text(
@@ -284,10 +301,12 @@ def test_each_contract_and_docs_defect_names_its_code_and_fix(tmp_path: Path) ->
     case("no_module", "missing_module", no_module)
     case("sync_fetch", "missing_fetch", sync_fetch)
     case("bad_fetch_signature", "bad_fetch_signature", bad_fetch_signature)
+    case("declared_without_search", "missing_search", declared_without_search)
+    case("declared_bad_search_signature", "bad_search_signature", declared_bad_search_signature)
     case("internal_import", "forbidden_import", internal_import)
     case("no_readme", "missing_readme", no_readme)
     case("stale_readme", "readme_name_drift", stale_readme)
-    assert len(cases) == 11
+    assert len(cases) == 13
 
 
 def test_fetch_signature_must_be_callable_with_ctx_and_config(tmp_path: Path) -> None:
@@ -366,6 +385,52 @@ def test_sibling_modules_are_scanned_and_sdk_package_imports_are_accepted(
     result = run_cli("check", str(folder))
     assert result.code == 1, result.stdout + result.stderr
     assert "forbidden_import" in result.stdout
+
+
+def test_imported_sibling_search_is_validated_for_async_and_signature(tmp_path: Path) -> None:
+    def declared(folder: Path) -> None:
+        path = folder / "plugin.toml"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + '\n[capabilities]\nsetup_input = "name"\n'
+            + '[capabilities.name_search]\nmode = "name"\nrequires = "none"\n',
+            encoding="utf-8",
+        )
+
+    folder = copy_example(tmp_path / "good")
+    declared(folder)
+    impl = folder / "recipe_demo" / "impl.py"
+    impl.write_text("async def search(ctx, query):\n    return []\n", encoding="utf-8")
+    init = folder / "recipe_demo" / "__init__.py"
+    init.write_text(
+        "from .impl import search as search\n" + init.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    assert ext.check_folder(folder) == []
+
+    impl.write_text("async def search(ctx):\n    return []\n", encoding="utf-8")
+    findings = ext.check_folder(folder)
+    assert "bad_search_signature" in [f.code for f in findings], [f.render() for f in findings]
+
+    impl.write_text("def search(ctx, query):\n    return []\n", encoding="utf-8")
+    findings = ext.check_folder(folder)
+    assert "missing_search" in [f.code for f in findings], [f.render() for f in findings]
+
+    impl.unlink()
+    findings = ext.check_folder(folder)
+    assert "missing_search" in [f.code for f in findings], [f.render() for f in findings]
+
+    package_style = copy_example(tmp_path / "package_style")
+    declared(package_style)
+    package_init = package_style / "recipe_demo" / "__init__.py"
+    package_init.write_text(
+        "from . import search as search\n" + package_init.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    (package_style / "recipe_demo" / "search.py").write_text(
+        "async def search(ctx, query):\n    return []\n", encoding="utf-8"
+    )
+    assert ext.check_folder(package_style) == []
 
 
 def test_docs_drift_matches_finding_codes_as_whole_backticked_entries(

@@ -68,6 +68,13 @@ def test_the_summary_line_is_one_line_with_five_counts_seconds_peak_and_exit() -
     )
 
 
+def test_the_summary_line_names_the_resolved_workers_and_cores_when_given() -> None:
+    line = tests_cmd.summary_line(
+        COUNTS, seconds=41, peak_mb=604, code=0, workers="xdist -n 4 on 4 core(s)"
+    )
+    assert line.endswith("· peak 604 MB · xdist -n 4 on 4 core(s) · exit 0")
+
+
 def test_counts_the_runner_never_wrote_read_as_not_recorded_never_as_zero() -> None:
     """A zero that means "nothing was measured" is read as "nothing failed" -- the whole defect."""
     line = tests_cmd.summary_line(None, seconds=None, peak_mb=None, code=137)

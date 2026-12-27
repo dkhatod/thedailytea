@@ -103,7 +103,7 @@ async def test_the_extensions_catalog_marks_the_users_paper_usage(
     api: httpx.AsyncClient, session: AsyncSession, seeded_plugins: None
 ) -> None:
     await _auth(api, session, await make_user(session))
-    paper = await api.get("/v1/profiles/default")
+    paper = await api.get("/v1/papers/default")
     assert paper.status_code == 200, paper.text
     body = await api.get("/v1/extensions")
     assert body.status_code == 200, body.text

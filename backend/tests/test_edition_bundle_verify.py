@@ -15,6 +15,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from app.services.artifact_contract import (
     PLAN_MEDIA_TYPE,
     PLAN_SCHEMA_VERSION,
@@ -190,6 +192,51 @@ def _build_bundle() -> bytes:
     return _zip(entries)
 
 
+PICTURE_BYTES = b"RIFF\x00\x00\x00\x00WEBPstored-rendition"
+PICTURE_HEX = hashlib.sha256(PICTURE_BYTES).hexdigest()
+
+
+def _build_picture_bundle(
+    *,
+    declared: bool = True,
+    include_entry: bool = True,
+    stored_bytes: bytes | None = None,
+    img_tag: str | None = None,
+) -> bytes:
+    body = PICTURE_BYTES if stored_bytes is None else stored_bytes
+    tag = (
+        img_tag
+        if img_tag is not None
+        else f'<img src="assets/pictures/{PICTURE_HEX}.webp" alt="A photograph" loading="lazy">'
+    )
+
+    def change(entries: dict[str, bytes]) -> None:
+        manifest = json.loads(entries["manifest.json"])
+        if declared:
+            manifest["assets"].append(
+                {
+                    "role": "picture",
+                    "reference_only": False,
+                    "required": False,
+                    "locator_sha256": hashlib.sha256(b"https://img.test/photo.jpg").hexdigest(),
+                    "origin": "https://img.test",
+                    "mediaType": "image/webp",
+                    "digest": _digest(PICTURE_BYTES),
+                    "size": len(PICTURE_BYTES),
+                    "annotations": {"org.thedailytea.state": "ready"},
+                }
+            )
+        manifest["manifest_digest"] = compute_manifest_digest(manifest)
+        entries["manifest.json"] = jcs_bytes(manifest, reject_floats=True)
+        if include_entry:
+            entries[f"assets/pictures/{PICTURE_HEX}.webp"] = body
+        html = entries["index.html"]
+        html = html.replace(b"font-src data:", b"font-src data:; img-src 'self'", 1)
+        entries["index.html"] = html.replace(b"</body>", tag.encode("utf-8") + b"</body>")
+
+    return _rewrite(_build_bundle(), change)
+
+
 def _zip(entries: dict[str, bytes]) -> bytes:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -316,3 +363,88 @@ def test_independent_verifier_rejects_bad_wire_projection(tmp_path: Path) -> Non
     assert code == 1
     codes = {failure["code"] for failure in report["failures"]}
     assert "part_digest_mismatch" in codes or "wire_invalid" in codes
+
+
+def test_independent_verifier_accepts_a_valid_stored_picture_bundle(tmp_path: Path) -> None:
+    path = tmp_path / "picture.zip"
+    path.write_bytes(_build_picture_bundle())
+    code, report = _run(path)
+    assert code == 0, report
+    assert report["verified"] is True
+    assert report["failures"] == []
+    assert report["assets"] == 4
+
+
+def test_independent_verifier_rejects_tampered_stored_picture_bytes(tmp_path: Path) -> None:
+    tampered = PICTURE_BYTES[:8] + bytes([PICTURE_BYTES[8] ^ 0xFF]) + PICTURE_BYTES[9:]
+    path = tmp_path / "picture-tampered.zip"
+    path.write_bytes(_build_picture_bundle(stored_bytes=tampered))
+    code, report = _run(path)
+    assert code == 1
+    assert report["verified"] is False
+    assert any(
+        failure["code"] == "asset_digest_mismatch"
+        and failure.get("entry") == f"assets/pictures/{PICTURE_HEX}.webp"
+        for failure in report["failures"]
+    )
+
+
+def test_independent_verifier_rejects_an_external_picture_url(tmp_path: Path) -> None:
+    path = tmp_path / "picture-external.zip"
+    path.write_bytes(
+        _build_picture_bundle(img_tag='<img src="https://img.test/photo.webp" alt="A">')
+    )
+    code, report = _run(path)
+    assert code == 1
+    assert report["verified"] is False
+    assert any(failure["code"] == "reading_copy_unsafe" for failure in report["failures"])
+
+
+def test_independent_verifier_rejects_undeclared_and_missing_local_pictures(
+    tmp_path: Path,
+) -> None:
+    undeclared_hex = "a" * 64
+    undeclared = _build_picture_bundle(
+        declared=False,
+        include_entry=False,
+        img_tag=f'<img src="assets/pictures/{undeclared_hex}.webp" alt="A">',
+    )
+    undeclared_path = tmp_path / "picture-undeclared.zip"
+    undeclared_path.write_bytes(undeclared)
+    code, report = _run(undeclared_path)
+    assert code == 1
+    assert report["verified"] is False
+    codes = {failure["code"] for failure in report["failures"]}
+    assert "reading_copy_unsafe" in codes
+
+    missing = _build_picture_bundle(include_entry=False)
+    missing_path = tmp_path / "picture-missing.zip"
+    missing_path.write_bytes(missing)
+    code, report = _run(missing_path)
+    assert code == 1
+    assert report["verified"] is False
+    codes = {failure["code"] for failure in report["failures"]}
+    assert "missing_entry" in codes
+    assert "reading_copy_unsafe" in codes
+
+
+@pytest.mark.parametrize(
+    "img_tag",
+    [
+        f'<img data-src="assets/pictures/{PICTURE_HEX}.webp" alt="A">',
+        f'<img srcset="assets/pictures/{PICTURE_HEX}.webp" alt="A">',
+        f'<img src="assets/pictures/{PICTURE_HEX}.webp" srcset="https://img.test/photo.webp">',
+        f'<img src=assets/pictures/{PICTURE_HEX}.webp alt="A">',
+        f'<img SRC="assets/pictures/{PICTURE_HEX}.webp" data-src="https://img.test/x.webp">',
+        '<img alt="A">',
+    ],
+)
+def test_independent_verifier_rejects_obfuscated_picture_attributes(
+    tmp_path: Path, img_tag: str
+) -> None:
+    path = tmp_path / "picture-obfuscated.zip"
+    path.write_bytes(_build_picture_bundle(img_tag=img_tag))
+    code, report = _run(path)
+    assert code == 1
+    assert report["verified"] is False
+    assert any(failure["code"] == "reading_copy_unsafe" for failure in report["failures"])

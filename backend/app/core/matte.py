@@ -38,7 +38,19 @@ from urllib.parse import urlsplit
 
 import numpy as np
 
-from app.core.image_decode import decode_rgb
+from app.core.matte_attempt import (
+    CutoutAttempt as CutoutAttempt,
+)
+from app.core.matte_attempt import (
+    CutoutFailure as CutoutFailure,
+)
+from app.core.matte_attempt import (
+    attempt_of as attempt_of,
+)
+from app.core.matte_attempt import (
+    measure_plate as measure_plate,
+)
+from app.core.matte_attempt import measure_plate_attempt as measure_plate_attempt
 from app.core.matte_image import (
     PLATE_FORMAT as PLATE_FORMAT,
 )
@@ -55,12 +67,8 @@ from app.core.matte_image import (
     holds_px as holds_px,
 )
 from app.core.matte_image import (
-    plate_bytes as _plate_bytes,
-)
-from app.core.matte_image import (
     ramp_px as ramp_px,
 )
-from app.core.subject_mask import boxed, compact
 
 DEFAULT_MODEL_DIR = "~/.cache/thedailytea/models"
 
@@ -302,82 +310,9 @@ def available(row: MatteRow) -> bool:
     return bool(row.md5) and row.path.is_file()
 
 
-def measure_plate(row: MatteRow, body: bytes) -> Matte | None:
-    """One picture cut by one model, in this process: the child half and the unit tests' seam.
-
-    The pass is the model's own forward, then three measured steps: the alpha is refined to the
-    source's resolution with the image as its guide (the row's `refine`), the plate's edge is
-    measured (`ramp_px`), and the old ground is unmixed out of the band (`decontaminate`). The
-    alpha it ships is the alpha it measured: `holds_px` is stated about the bytes in the plate.
-    Workers never call this directly: `matte_of` runs it in a child process so 13.6 GB of
-    activations are returned when the child exits, not held resident in the worker.
-    """
-    from PIL import Image
-
-    chosen = tools()
-    if not available(row):
-        return None
-    picture = decode_rgb(body)
-    if picture is None:
-        return None
-    width, height = picture.size
-    if width <= 0 or height <= 0:
-        return None
-    plate_w = min(width, chosen.plate_max_px)
-    plate_h = max(1, round(height * plate_w / width))
-    import time
-
-    started = time.perf_counter()
-    try:
-        alpha = _alpha(row, picture, (plate_w, plate_h), chosen)
-    finally:
-        release()
-    if alpha is None:
-        return None
-    coverage = float((alpha >= 0.5).mean())
-    if coverage < chosen.min_coverage:
-        return None
-    ramp = ramp_px(alpha)
-    if ramp <= 0:
-        return None
-    region = boxed(alpha >= 0.5)
-    if region is None:
-        return None
-    box, found = region
-    small = picture.resize((plate_w, plate_h), Image.Resampling.LANCZOS)
-    rgb = np.asarray(small, dtype=np.float32) / 255.0
-    clean = decontaminate(rgb, alpha)
-    return Matte(
-        plate=_plate_bytes(clean, alpha),
-        model=row.model,
-        kind=row.kind,
-        cut=row.cut,
-        px_w=plate_w,
-        px_h=plate_h,
-        holds_px=holds_px(plate_w, ramp, chosen.hold_tolerance_px),
-        ramp_px=round(ramp, 2),
-        coverage=round(coverage, 3),
-        box=box,
-        figures=found,
-        mask=compact(alpha >= 0.5, (plate_w, plate_h)),
-        seconds=round(time.perf_counter() - started, 2),
-    )
-
-
 def matte_of(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
-    """One picture cut by one model, isolated in a child process (killable; memory released).
-
-    The model's forward is 7-10 s and **13.6 GB resident RSS** for `birefnet-portrait` (measured
-    2026-12-17): run in the worker process, that memory stays resident after the session is
-    cleared, and two pictures in one process reached 15-18 GB. A child process returns every
-    byte at exit, and a hung model is a killed child rather than a dead worker. A missing model
-    answers `None` here without spawning anything (`available`).
-    """
-    if not available(row):
-        return None
-    from app.core import matte_process
-
-    return matte_process.run(row, body, timeout_s=timeout_s)
+    """One picture cut by one model; a missing model or child failure is `None`."""
+    return attempt_of(row, body, timeout_s=timeout_s).matte
 
 
 def _alpha(
@@ -424,9 +359,12 @@ __all__ = [
     "DEFAULT_MODEL_DIR",
     "FACTS_VERSION",
     "PLATE_FORMAT",
+    "CutoutAttempt",
+    "CutoutFailure",
     "Matte",
     "MatteRow",
     "MatteTools",
+    "attempt_of",
     "available",
     "choice",
     "decontaminate",
@@ -436,6 +374,7 @@ __all__ = [
     "kind_of",
     "matte_of",
     "measure_plate",
+    "measure_plate_attempt",
     "model_dir",
     "ramp_px",
     "release",

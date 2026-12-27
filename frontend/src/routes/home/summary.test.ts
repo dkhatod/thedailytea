@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { greeting, todayCounts } from './summary';
 
-const edition = (composed_at: string, item_count?: number) => ({ id: composed_at, number: 1, composed_at, item_count });
+const edition = (composed_at: string, item_count?: number) => ({
+	id: composed_at,
+	number: 1,
+	local_date: composed_at.slice(0, 10),
+	composed_at,
+	status: 'ready',
+	// why: the defensive parser tests feed missing/non-integer counts through a typed fixture · summary.ts
+	item_count: item_count as number,
+	cut_window_count: 0,
+	cut_seen_count: 0,
+	cut_count: 0
+});
 describe('homepage greeting', () => {
 	it.each([[0, 'night'], [4, 'night'], [5, 'morning'], [11, 'morning'], [12, 'afternoon'], [16, 'afternoon'], [17, 'evening'], [21, 'evening'], [22, 'night'], [23, 'night']])('hour %s', (hour, period) => {
 		expect(greeting(Number(hour))).toBe(`Good ${period}`);

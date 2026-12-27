@@ -1,0 +1,439 @@
+{
+  "frames": [
+    "a4",
+    "phone"
+  ],
+  "input": {
+    "id": "record_room",
+    "name": "Record Room",
+    "date": "2026-12-24",
+    "intent": {
+      "emphasis": "image_first"
+    },
+    "mode": "derived",
+    "seed": 20261224,
+    "constraints": {
+      "allowed_capabilities": [
+        "tracklist",
+        "image",
+        "timeline"
+      ],
+      "required_capabilities": [
+        "tracklist"
+      ],
+      "forbidden": [],
+      "assignments": [],
+      "featured_source": null,
+      "optional": [
+        "events_listening",
+        "image_rainbows"
+      ],
+      "palette_from": "featured_image",
+      "obligations": [],
+      "require": [
+        {
+          "code": "source.featured",
+          "source": "release_blonde"
+        },
+        {
+          "code": "capabilities_allowed",
+          "source": null
+        },
+        {
+          "code": "palette_from",
+          "source": "release_blonde"
+        }
+      ]
+    },
+    "reading_order": [],
+    "form_preference": null,
+    "sources": [
+      {
+        "id": "release_blonde",
+        "kind": "release",
+        "capabilities": [
+          "display",
+          "cover_image",
+          "tracklist",
+          "metadata"
+        ],
+        "priority": 1,
+        "facts": {
+          "title": "Blonde",
+          "meta": [
+            "Frank Ocean",
+            "20 August 2016",
+            "Boys Don't Cry"
+          ],
+          "deck": "A white-framed portrait and its measured palette \u2014 17 tracks, 60:08.",
+          "byline": null,
+          "reading_minutes": null,
+          "body": [],
+          "rows": [
+            "Nikes",
+            "Ivy",
+            "Pink + White",
+            "Be Yourself",
+            "Solo",
+            "Skyline To",
+            "Self Control",
+            "Good Guy",
+            "Nights",
+            "Solo (Reprise)",
+            "Pretty Sweet",
+            "Facebook Story",
+            "Close to You",
+            "White Ferrari",
+            "Seigfried",
+            "Godspeed",
+            "Futura Free"
+          ],
+          "rows_complete": true,
+          "credits": [
+            "Boys Don't Cry"
+          ],
+          "caption": null,
+          "credit": null,
+          "alt": null,
+          "zone": null,
+          "events": []
+        },
+        "picture": {
+          "kind": "sleeve",
+          "url": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg/3000x3000bb.jpg",
+          "label": null,
+          "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)",
+          "caption": "Blonde \u2014 Frank Ocean (20 August 2016)",
+          "credit_label": null,
+          "facts": {
+            "capacity": {
+              "px_w": 1500,
+              "px_h": 1500,
+              "aspect_label": "1:1",
+              "shape": null,
+              "focus": null,
+              "sharpness": 0.82,
+              "contrast": 0.52,
+              "ink": 0.18,
+              "flat": 0.12,
+              "edge": 0.61,
+              "value_weight": 0.22,
+              "quiet_cells": [],
+              "quiet_region": null,
+              "subject": null,
+              "animated": null,
+              "frame": null,
+              "bars": null,
+              "caption": null,
+              "caption_top": null,
+              "enlarged_from": null,
+              "px_source": null,
+              "baked_text": []
+            },
+            "palette": {
+              "night": "#281612",
+              "accent": "#281612",
+              "ink": "#281612",
+              "chroma": 0.0863,
+              "vivid": "#281612",
+              "deep": null,
+              "vivid_source": "#281612",
+              "vivid_share": 0.1203,
+              "vivid_hue": 10.91,
+              "white_share": null,
+              "sky_share": null,
+              "key_hue": null,
+              "darkest_saturated": {
+                "hex": "#281612",
+                "share": 0.1203,
+                "L": 0.0107,
+                "C": 0.0863,
+                "H": 10.91
+              },
+              "clusters": [
+                {
+                  "hex": "#635d5c",
+                  "share": 0.1795,
+                  "L": 0.1125,
+                  "C": 0.0275,
+                  "H": 8.57
+                },
+                {
+                  "hex": "#281612",
+                  "share": 0.1203,
+                  "L": 0.0107,
+                  "C": 0.0863,
+                  "H": 10.91
+                },
+                {
+                  "hex": "#e2e2e3",
+                  "share": 0.1177,
+                  "L": 0.7611,
+                  "C": 0.0039,
+                  "H": 240.0
+                },
+                {
+                  "hex": "#e2e3e4",
+                  "share": 0.1058,
+                  "L": 0.7671,
+                  "C": 0.0078,
+                  "H": 210.0
+                },
+                {
+                  "hex": "#e1e1e2",
+                  "share": 0.0849,
+                  "L": 0.7535,
+                  "C": 0.0039,
+                  "H": 240.0
+                },
+                {
+                  "hex": "#fafafa",
+                  "share": 0.0844,
+                  "L": 0.956,
+                  "C": 0.0,
+                  "H": 0.0
+                },
+                {
+                  "hex": "#e0e1e1",
+                  "share": 0.0802,
+                  "L": 0.7513,
+                  "C": 0.0039,
+                  "H": 180.0
+                },
+                {
+                  "hex": "#e3e3e5",
+                  "share": 0.0801,
+                  "L": 0.7693,
+                  "C": 0.0078,
+                  "H": 240.0
+                }
+              ]
+            },
+            "colour": null,
+            "affordance": {
+              "usable_work_art": true,
+              "refusal": null,
+              "measured": true,
+              "unmeasured_reason": null
+            },
+            "renditions": [],
+            "absent": [],
+            "cutout": null,
+            "cutout_absent": null,
+            "content_hash": "6aeeda0e657a94953f4351b75a8d3acc5d5d62810b4ab7cebe5a0bc08ed430c1"
+          }
+        },
+        "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)"
+      },
+      {
+        "id": "image_rainbows",
+        "kind": "image",
+        "capabilities": [
+          "display",
+          "image",
+          "caption",
+          "palette"
+        ],
+        "priority": 2,
+        "facts": {
+          "title": null,
+          "meta": [],
+          "deck": null,
+          "byline": null,
+          "reading_minutes": null,
+          "body": [],
+          "rows": [],
+          "rows_complete": false,
+          "credits": [],
+          "caption": "In Rainbows (Disk 2) \u2014 companion artwork",
+          "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
+          "alt": "In Rainbows (Disk 2) \u2014 companion artwork",
+          "zone": null,
+          "events": []
+        },
+        "picture": {
+          "kind": "sleeve",
+          "url": "https://cdn-images.dzcdn.net/images/cover/353aed6e5bf61cd59943eecedc16b2f2/1000x1000-000000-80-0-0.jpg",
+          "label": null,
+          "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)",
+          "caption": "In Rainbows (Disk 2) \u2014 companion artwork",
+          "credit_label": null,
+          "facts": {
+            "capacity": {
+              "px_w": 1000,
+              "px_h": 1000,
+              "aspect_label": "1:1",
+              "shape": null,
+              "focus": null,
+              "sharpness": 0.82,
+              "contrast": 0.52,
+              "ink": 0.18,
+              "flat": 0.12,
+              "edge": 0.61,
+              "value_weight": 0.22,
+              "quiet_cells": [],
+              "quiet_region": null,
+              "subject": null,
+              "animated": null,
+              "frame": null,
+              "bars": null,
+              "caption": null,
+              "caption_top": null,
+              "enlarged_from": null,
+              "px_source": null,
+              "baked_text": []
+            },
+            "palette": {
+              "night": "#0b0e1b",
+              "accent": "#efc644",
+              "ink": "#0b0e1b",
+              "chroma": 0.6706,
+              "vivid": "#efc644",
+              "deep": null,
+              "vivid_source": "#efc644",
+              "vivid_share": 0.0864,
+              "vivid_hue": 45.61,
+              "white_share": null,
+              "sky_share": null,
+              "key_hue": null,
+              "darkest_saturated": {
+                "hex": "#efc644",
+                "share": 0.0864,
+                "L": 0.5916,
+                "C": 0.6706,
+                "H": 45.61
+              },
+              "clusters": [
+                {
+                  "hex": "#50423d",
+                  "share": 0.1066,
+                  "L": 0.0594,
+                  "C": 0.0745,
+                  "H": 15.79
+                },
+                {
+                  "hex": "#c6a048",
+                  "share": 0.1038,
+                  "L": 0.3762,
+                  "C": 0.4941,
+                  "H": 41.9
+                },
+                {
+                  "hex": "#796c55",
+                  "share": 0.1012,
+                  "L": 0.1545,
+                  "C": 0.1412,
+                  "H": 38.33
+                },
+                {
+                  "hex": "#0b0e1b",
+                  "share": 0.0982,
+                  "L": 0.0046,
+                  "C": 0.0627,
+                  "H": 228.75
+                },
+                {
+                  "hex": "#131624",
+                  "share": 0.0916,
+                  "L": 0.0084,
+                  "C": 0.0667,
+                  "H": 229.41
+                },
+                {
+                  "hex": "#efc644",
+                  "share": 0.0864,
+                  "L": 0.5916,
+                  "C": 0.6706,
+                  "H": 45.61
+                },
+                {
+                  "hex": "#2f2c33",
+                  "share": 0.0856,
+                  "L": 0.0264,
+                  "C": 0.0275,
+                  "H": 265.71
+                },
+                {
+                  "hex": "#191e2d",
+                  "share": 0.0825,
+                  "L": 0.0132,
+                  "C": 0.0784,
+                  "H": 225.0
+                }
+              ]
+            },
+            "colour": null,
+            "affordance": {
+              "usable_work_art": true,
+              "refusal": null,
+              "measured": true,
+              "unmeasured_reason": null
+            },
+            "renditions": [],
+            "absent": [],
+            "cutout": null,
+            "cutout_absent": null,
+            "content_hash": "8ca24a6492da680d6706720f3287a19926d04cf05c2dd49496d411235367045e"
+          }
+        },
+        "credit": "Radiohead \u2014 In Rainbows (Disk 2) (official companion-disc artwork, Deezer artwork CDN; XL Recordings)"
+      },
+      {
+        "id": "events_listening",
+        "kind": "events",
+        "capabilities": [
+          "display",
+          "timeline",
+          "rows"
+        ],
+        "priority": 3,
+        "facts": {
+          "title": "Listening Room \u2014 Thursday programme",
+          "meta": [
+            "2026-12-24"
+          ],
+          "deck": null,
+          "byline": null,
+          "reading_minutes": null,
+          "body": [],
+          "rows": [],
+          "rows_complete": false,
+          "credits": [],
+          "caption": null,
+          "credit": null,
+          "alt": null,
+          "zone": "Europe/London",
+          "events": [
+            {
+              "id": "e1",
+              "label": "Doors \u00b7 side A",
+              "at": "2026-12-24T18:30:00+00:00"
+            },
+            {
+              "id": "e2",
+              "label": "Sleeve talk",
+              "at": "2026-12-24T19:15:00+00:00"
+            },
+            {
+              "id": "e3",
+              "label": "Side B listening",
+              "at": "2026-12-24T20:00:00+00:00"
+            },
+            {
+              "id": "e4",
+              "label": "Late bar \u00b7 second room",
+              "at": "2026-12-24T20:00:00+00:00"
+            },
+            {
+              "id": "e5",
+              "label": "Last record",
+              "at": "2026-12-24T21:30:00+00:00"
+            }
+          ]
+        },
+        "picture": null,
+        "credit": "Representative programme fixture for this section preview; not a live listing."
+      }
+    ]
+  }
+}

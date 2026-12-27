@@ -19,7 +19,6 @@ from app.services.composer_record import CURRENT_VERSION, plan_index_rows
 from app.services.picture_facts_store import PictureFactsStore
 from app.services.picture_page_need import printed_owed
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.manifest_rows import manifest_json
 from tests.support import make_user
 

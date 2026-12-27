@@ -27,11 +27,7 @@ from app.curated.contracts.type_ground import visible_share
 from ..geometry import Box, boxes_of
 from ..piece import TITLE_ROLES
 from ..rules.rule_finding import Context, RuleRow
-from .art_finding import picture_record, pictures_under, row, words_of
-
-#: The primitive types that print a word over art: the title and the numeral are the two the
-#: law names ("It darkens the sky behind the type, never the figure").
-ART_TYPE_ROLES: tuple[str, ...] = (*TITLE_ROLES, "numeral")
+from .art_finding import picture_record, row, words_of
 
 
 def fitted(ctx: Context) -> list[RuleRow]:
@@ -58,45 +54,6 @@ def fitted(ctx: Context) -> list[RuleRow]:
 
 #: What a title is cut with when the paper has to stop it, ASCII or typographic (§8).
 ELLIPSES: tuple[str, ...] = ("…", "...")
-
-
-def hidden(ctx: Context) -> list[RuleRow]:
-    """Every type or numeral box that covers a measured subject the page does not mask."""
-    rows: list[RuleRow] = []
-    for page in ctx.plan.pages:
-        for primitive in page.primitives:
-            if primitive.role not in ART_TYPE_ROLES or primitive.type not in ("text", "rows"):
-                continue
-            run = Box(primitive.x_px, primitive.y_px, primitive.w_px, primitive.h_px, primitive)
-            for picture, picture_box in pictures_under(page, run):
-                record = picture_record(ctx, picture)
-                facts = of(record) if record is not None else None
-                subject = facts.capacity.subject if facts is not None else None
-                if facts is None or subject is None or subject.box is None:
-                    continue
-                if subject.mask:
-                    continue  # the page may draw the figure in front: the lawful layer
-                covered = _covered_box(record, picture_box, subject.box)
-                if covered is None:
-                    continue
-                across, down = covered.overlap_px(run)
-                if across <= 0 or down <= 0:
-                    continue
-                share = (across * down) / max(1, covered.w * covered.h)
-                if share <= ctx.art.subject_cover_share:
-                    continue
-                rows.append(
-                    row(
-                        ctx,
-                        "hidden.over_subject",
-                        page.n,
-                        item=primitive.item_id or picture.picture_item_id or "",
-                        role=primitive.role,
-                        share=round(share, 3),
-                        allowed=ctx.art.subject_cover_share,
-                    )
-                )
-    return rows
 
 
 def stills(ctx: Context) -> list[RuleRow]:
@@ -128,26 +85,39 @@ def stills(ctx: Context) -> list[RuleRow]:
     return rows
 
 
-def _covered_box(record: object, box: Box, share: tuple[float, float, float, float]) -> Box | None:
-    """A subject's box, in page pixels, for the crop the reader actually draws.
+def _figure_in_front(page: object, text: object, picture: object, run: Box) -> bool:
+    """Whether the plan draws this picture's masked or cut figure above the type, overlapping it.
 
-    The picture's own content frame is mapped through the reader's cover crop
-    (`visible_share`), so a pillarboxed clip's bars are not counted as picture.
+    A subject mask fact alone is not permission: the u2netp pass states one on every figure, so
+    the exemption must be the drawn stack (a mask/cut-out clip at a higher z over the text box).
     """
-    window = _window(record, box)
-    if window is None:
-        return None
-    x0, y0, x1, y1 = window
-    span_x = max(1e-9, x1 - x0)
-    span_y = max(1e-9, y1 - y0)
-    sx0, sy0, sx1, sy1 = share
-    if sx1 <= x0 or sx0 >= x1 or sy1 <= y0 or sy0 >= y1:
-        return None
-    left = box.x + (max(sx0, x0) - x0) / span_x * box.w
-    right = box.x + (min(sx1, x1) - x0) / span_x * box.w
-    top = box.y + (max(sy0, y0) - y0) / span_y * box.h
-    bottom = box.y + (min(sy1, y1) - y0) / span_y * box.h
-    return Box(int(left), int(top), int(right - left), int(bottom - top))
+    text_z = getattr(text, "z", None) or 0
+    for other in getattr(page, "primitives", ()):
+        if getattr(other, "type", None) != "picture":
+            continue
+        clip = getattr(other, "clip", None)
+        if clip is None or getattr(clip, "by", None) == "shape":
+            continue
+        if not (getattr(other, "z", None) or 0) > text_z:
+            continue
+        if not _same_picture(other, picture):
+            continue
+        box = Box(other.x_px, other.y_px, other.w_px, other.h_px, other)
+        across, down = box.overlap_px(run)
+        if across > 0 and down > 0:
+            return True
+    return False
+
+
+def _same_picture(one: object, other: object) -> bool:
+    """Whether two primitives draw the same picture: same address or same owning item."""
+    if one is other:
+        return True
+    src = getattr(one, "src", None)
+    if src and src == getattr(other, "src", None):
+        return True
+    owner = getattr(one, "picture_item_id", None)
+    return bool(owner and owner == getattr(other, "picture_item_id", None))
 
 
 def _window(record: object, box: Box) -> tuple[float, float, float, float] | None:
@@ -173,4 +143,4 @@ def _cut_share(record: object, box: Box, share: tuple[float, float, float, float
     return 1.0 - kept / whole
 
 
-__all__ = ["ART_TYPE_ROLES", "ELLIPSES", "fitted", "hidden", "stills"]
+__all__ = ["ELLIPSES", "fitted", "stills"]

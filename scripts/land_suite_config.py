@@ -10,6 +10,7 @@ receipt named `suite_green` that ran scripts/tests alone hid fresh-clone backend
 from __future__ import annotations
 
 import ast
+import math
 import os
 import re
 import sys
@@ -20,13 +21,42 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
+from harness.core.capacity_profile import clamp_workers, load_profile, nproc  # noqa: E402
 
 WORKERS_ENV = "LAND_SUITE_WORKERS"
 DEFAULT_WORKERS = "auto"
 # why: the inner make tests gets the owner-tests wall, not the 600 s manual default · land_check
 # why: land_check carries the cap to verify_changed, which budgets its selected child · land_check
 OWNER_TESTS_CAP_ENV = "TDTOBS_OWNER_TESTS_CAP"
+OWNER_TESTS_MARGIN = 30.0
+PARITY_TRIO_FILES: tuple[str, ...] = (
+    "scripts/tests/test_static_argv_parity.py",
+    "harness/tests/test_selftest.py",
+    "harness/tests/test_primitive_duplication.py",
+)
+PARITY_TRIO_OWNED_ENV = "TDTOBS_PARITY_TRIO_OWNED"
+
+
+def selected_timeout(static_seconds: float) -> str | None:
+    """The `TIMEOUT=` for `make tests` under `land-check`'s owner-tests cap, else `None`.
+
+    `land_check` puts `TDTOBS_OWNER_TESTS_CAP` on the owner-tests step's child, so the selected
+    pytest gets the same owner-tests wall the outer step allows instead of `Makefile`'s 600 s
+    manual default. The static stage's measured seconds and a margin come off first, so the child
+    times out and the audit can say NOT MEASURED inside the outer cap rather than being killed.
+    A manual `make verify-changed` has no cap env and leaves `TIMEOUT ?= 600` in force.
+    """
+    raw = os.environ.get(OWNER_TESTS_CAP_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        cap = float(raw)
+    except ValueError:
+        return None
+    budget = int(cap - math.ceil(static_seconds) - OWNER_TESTS_MARGIN)
+    return str(max(1, budget))
+
+
 #: The one spelling of the parallel pytest flags beside the width: `--dist loadfile` keeps one
 #: test file's tests on one worker (a module fixture is built once), and `-p no:randomly` is the
 #: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.
@@ -350,14 +380,15 @@ def clamped_workers(workers: str | None = None) -> str:
     The root `conftest.py` clamps `pytest -n` at the profile's `max_njobs` after the child starts,
     but a selected run also states the width in its argv -- so a run whose rootdir has no root
     `conftest.py` is still bounded, and the observer's binding records the width it ran at. The
-    rungs: `laptop-shared` 2, `laptop-solo` 4, and `ci` names no width, so the knob is kept as
-    asked (`auto` stays `auto`: xdist's own one-per-core). An explicit count is clamped by
-    `capacity_profile.clamp_workers`, the same owner the pytest hook uses.
+    rungs: `laptop-shared` 3, `laptop-solo` 4, and `ci` names no clamp: `auto` resolves to this
+    machine's logical cores (`nproc()`), not xdist's physical-only auto, which leaves half an SMT
+    hosted runner unused. An explicit count is clamped by `capacity_profile.clamp_workers`, the
+    same owner the pytest hook uses.
     """
     knob = suite_workers(workers)
     profile = load_profile()
     if knob in {"auto", "logical"}:
-        return str(profile.width) if profile.width is not None else knob
+        return str(profile.width) if profile.width is not None else str(nproc())
     return str(clamp_workers(int(knob), profile)[0])
 
 

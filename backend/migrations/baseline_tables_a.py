@@ -19,6 +19,9 @@ def upgrade() -> None:
         sa.Column("password_hash", sa.Text(), nullable=False),
         sa.Column("timezone", sa.Text(), server_default=sa.text("'UTC'"), nullable=False),
         sa.Column("role", sa.Text(), server_default=sa.text("'user'"), nullable=False),
+        sa.Column("fetch_policy", sa.Text(), server_default=sa.text("'safe'"), nullable=False),
+        sa.Column("fetch_policy_warning_version", sa.Text()),
+        sa.Column("fetch_policy_acknowledged_at", sa.DateTime(timezone=True)),
         sa.Column("onboarded_at", sa.DateTime(timezone=True)),
         sa.Column("disabled_at", sa.DateTime(timezone=True)),
         sa.Column(
@@ -37,6 +40,13 @@ def upgrade() -> None:
         sa.UniqueConstraint("username", name="users_username_key"),
         sa.PrimaryKeyConstraint("id", name="users_pkey"),
         sa.CheckConstraint("timezone <> ''", name="users_timezone_check"),
+        sa.CheckConstraint("fetch_policy IN ('safe', 'stealth')", name="users_fetch_policy_known"),
+        sa.CheckConstraint(
+            "fetch_policy <> 'stealth' OR"
+            " (fetch_policy_warning_version = 'stealth-fetch-v1'"
+            " AND fetch_policy_acknowledged_at IS NOT NULL)",
+            name="users_fetch_policy_ack_required",
+        ),
         sa.CheckConstraint(
             "username ~ '^[a-z0-9_]{3,}$' AND username <> 'admin'", name="users_username_format"
         ),
@@ -119,6 +129,18 @@ def upgrade() -> None:
             "location_version IS NOT NULL OR mode = 'manual'", name="weather_prefs_mode_location"
         ),
         sa.CheckConstraint("mode IN ('manual', 'device')", name="weather_prefs_mode_known"),
+    )
+
+    op.create_table(
+        "music_follows",
+        sa.Column("user_id", sa.Uuid(), nullable=False, primary_key=True),
+        sa.Column("schema_version", sa.Integer(), server_default=sa.text("1"), nullable=False),
+        sa.Column("artists", pgsql.JSONB(), server_default=sa.text("'[]'::jsonb"), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["user_id"], ["users.id"], name="music_follows_user_id_fkey", ondelete="CASCADE"
+        ),
+        sa.CheckConstraint("schema_version = 1", name="music_follows_schema_one"),
+        sa.CheckConstraint("jsonb_typeof(artists) = 'array'", name="music_follows_artists_array"),
     )
 
     op.create_table(
@@ -307,6 +329,15 @@ def upgrade() -> None:
         sa.Column("items_new", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("items_invalid", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("duration_ms", sa.Integer()),
+        sa.Column("fetch_policy", sa.Text(), server_default=sa.text("'safe'"), nullable=False),
+        sa.Column("policy_reason", pgsql.JSONB()),
+        sa.CheckConstraint(
+            "fetch_policy IN ('safe', 'stealth')", name="source_runs_fetch_policy_known"
+        ),
+        sa.CheckConstraint(
+            "policy_reason IS NULL OR jsonb_typeof(policy_reason) = 'object'",
+            name="source_runs_policy_reason_object",
+        ),
         sa.CheckConstraint(
             "(status = 'running') = (finished_at IS NULL)", name="source_runs_finished_check"
         ),

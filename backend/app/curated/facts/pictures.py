@@ -82,6 +82,8 @@ from .picture_crop import Crop as Crop
 from .picture_crop import crop_of as crop_of
 from .picture_crop import safe_crop as safe_crop
 from .picture_crop import subject_trust as subject_trust
+from .picture_enlargement import enlargement_of as _enlargement
+from .picture_enlargement import enlargement_record as _enlargement_record
 
 # The sizes a picture is offered at are one responsibility and live in their own module; a caller
 # that has always imported them here keeps its path (`services/picture_sizes.py`).
@@ -170,36 +172,6 @@ def _baked(
         return ()
     boxes = (_frame_box(box) for box in stated)
     return tuple(box for box in boxes if box is not None)
-
-
-def _enlargement(stated: Any) -> dict[str, Any] | None:
-    """An enlargement a payload states, when its sizes are pixels and it beats the original."""
-    if not isinstance(stated, dict):
-        return None
-    px = _pixels(stated.get("px"))
-    source = _pixels(stated.get("from"))
-    if px is None or source is None:
-        return None
-    width, height = round(px[2]), round(px[3])
-    from_width, from_height = round(source[2]), round(source[3])
-    if width <= 0 or height <= 0 or width * height <= from_width * from_height:
-        return None
-    sharpness = stated.get("sharpness")
-    return {
-        "px": (width, height),
-        "from": (from_width, from_height),
-        "sharpness": sharpness if isinstance(sharpness, int | float) else None,
-    }
-
-
-def _pixels(stated: Any) -> tuple[int, int, int, int] | None:
-    """Four whole pixel numbers `(0, 0, width, height)`, when a payload states a size this way."""
-    if not isinstance(stated, (list, tuple)) or len(stated) != 4:
-        return None
-    if not all(isinstance(value, int) and not isinstance(value, bool) for value in stated):
-        return None
-    x0, y0, x1, y1 = stated
-    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
 
 #: The subject sources the contract states, read from its own closed set: a new measure (the
@@ -445,9 +417,26 @@ def sized(
     ladder = tuple(one for one in offered if one.url not in absent_urls)
     if facts is not None:
         capacity = facts.capacity
-        if capacity.shape is None:
+        enlargement_record = facts.enlargement
+        if enlargement is not None:
+            capacity = capacity.model_copy(
+                update={
+                    "px_w": enlargement["px"][0],
+                    "px_h": enlargement["px"][1],
+                    "px_source": "enlarged",
+                    "enlarged_from": enlargement["from"],
+                    "sharpness": _unit(enlargement["sharpness"])
+                    if enlargement["sharpness"] is not None
+                    else capacity.sharpness,
+                }
+            )
+            enlargement_record = _enlargement_record(
+                enlargement,
+                capacity.sharpness,
+            )
+        if capacity.shape is None or enlargement is not None:
             capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
-            facts = facts.model_copy(update={"capacity": capacity})
+        facts = facts.model_copy(update={"capacity": capacity, "enlargement": enlargement_record})
         if ladder or absent:
             facts = facts.model_copy(update={"renditions": ladder, "absent": absent})
         stated_kind = _kind_word(kind)
@@ -504,6 +493,9 @@ def sized(
             tones = PicturePalette.model_validate(palette)
         except ValidationError:
             tones = None
+    enlargement_record = (
+        _enlargement_record(enlargement, capacity.sharpness) if enlargement is not None else None
+    )
     facts = facts_for(
         url=url,
         capacity=capacity,
@@ -513,6 +505,7 @@ def sized(
         unmeasured_reason=_unmeasured_reason(unmeasured_reason),
         renditions=ladder,
         absent=absent,
+        enlargement=enlargement_record,
     )
     return Picture(
         kind=_kind_word(kind) or kind_of(url=url, capacity=capacity),

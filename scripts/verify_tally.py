@@ -280,7 +280,9 @@ def changed_paths(
     git question asked about another language (`(".svelte", ".ts")` is a frontend row), so the
     "what changed" call has one owner instead of one per caller.
     """
-    result = proc.run(["git", "diff", "--name-only", rev], cwd=root)
+    from scripts import base_refusal  # pyrefly: ignore[missing-import]
+
+    result = proc.run(["git", "diff", "--name-only", base_refusal.diff_ref(root, rev)], cwd=root)
     if result.code != 0:
         raise SystemExit(f"verify-tally: cannot diff against {rev!r}: {result.stderr.strip()}")
     return [line for line in result.stdout.splitlines() if line.endswith(suffixes)]

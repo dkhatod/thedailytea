@@ -27,6 +27,7 @@ This module imports nothing from the domain layers (import-linter contract
 from __future__ import annotations
 
 from app.fetch.address import Resolver, is_public_address, system_resolver
+from app.fetch.client import build_client
 from app.fetch.guard import (
     DEFAULT_MAX_BYTES,
     DEFAULT_TIMEOUT_S,
@@ -36,22 +37,37 @@ from app.fetch.guard import (
     GuardedTransport,
     PinnedNetworkBackend,
     ResponseTooLargeError,
-    build_client,
     check_destination,
+)
+from app.fetch.policy import (
+    SAFE,
+    STEALTH,
+    WARNING_TEXT,
+    WARNING_VERSION,
+    FetchMode,
+    FetchPolicyDecision,
+    effective_policy,
 )
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
     "DEFAULT_TIMEOUT_S",
     "MAX_REDIRECTS",
+    "SAFE",
+    "STEALTH",
     "USER_AGENT",
+    "WARNING_TEXT",
+    "WARNING_VERSION",
     "BlockedDestinationError",
+    "FetchMode",
+    "FetchPolicyDecision",
     "GuardedTransport",
     "PinnedNetworkBackend",
     "Resolver",
     "ResponseTooLargeError",
     "build_client",
     "check_destination",
+    "effective_policy",
     "is_public_address",
     "system_resolver",
 ]

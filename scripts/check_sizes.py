@@ -145,7 +145,8 @@ def changed_files(base: str) -> list[str]:
             raise SystemExit(f"size: git {' '.join(args)} failed: {result.stderr.strip()}")
         return result.stdout.splitlines()
 
-    paths = git("diff", "--name-only", "--diff-filter=ACMR", base)
+    ref = base_refusal.diff_ref(ROOT, base)
+    paths = git("diff", "--name-only", "--diff-filter=ACMR", ref)
     paths += git("ls-files", "--others", "--exclude-standard")
     return sorted({path for path in paths if path})
 

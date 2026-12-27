@@ -9,7 +9,6 @@ import httpcore
 import httpx
 
 from app.fetch.address import Resolver, is_public_address, system_resolver
-from app.fetch.budget import BudgetTransport, HostBudget
 
 USER_AGENT = "TheDailyTea/0.1 (+self-hosted feed reader)"
 DEFAULT_TIMEOUT_S = 10.0
@@ -154,25 +153,3 @@ class GuardedTransport(httpx.AsyncBaseTransport):
 
     async def aclose(self) -> None:
         await self._inner.aclose()
-
-
-def build_client(
-    *,
-    timeout_s: float = DEFAULT_TIMEOUT_S,
-    max_bytes: int = DEFAULT_MAX_BYTES,
-    inner: httpx.AsyncBaseTransport | None = None,
-    resolver: Resolver = system_resolver,
-) -> httpx.AsyncClient:
-    """The client handed to plugins as `ctx.http`. One per worker process.
-
-    `inner` and `resolver` exist for tests: pass an `httpx.MockTransport` and a
-    fake resolver to exercise the guard without the network.
-    """
-    guarded = GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes)
-    return httpx.AsyncClient(
-        transport=BudgetTransport(guarded, budget=HostBudget()),
-        timeout=httpx.Timeout(timeout_s),
-        follow_redirects=True,
-        max_redirects=MAX_REDIRECTS,
-        headers={"User-Agent": USER_AGENT},
-    )

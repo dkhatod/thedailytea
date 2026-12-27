@@ -184,6 +184,7 @@ def _commands() -> wm.Commands:
 
     return wm.Commands(
         codegen=codegen,
+        size_pins=lambda _tree, _why: (0, "fake size pins"),
         rederive_commit=rederive_commit,
         rederive_check=lambda tree: (0, "clean"),
         docs_drift=lambda tree: (0, "no drift"),
@@ -260,6 +261,7 @@ def test_source_only_wave_materializes_codegen_once_and_emits_receipt(
     assert data["source_only_tip"] != data["wave_tip"]
     assert [c["name"] for c in data["commands"]] == [
         "codegen docs-openapi",
+        "size-pins --write --why",
         "rederive --commit",
         "rederive --check",
         "docs-drift",
@@ -548,6 +550,7 @@ def test_codegen_failure_is_exit_2_not_measured_and_writes_no_receipt(
     )
     commands = wm.Commands(
         codegen=lambda tree: (1, "npx offline"),
+        size_pins=lambda _tree, _why: (0, "never"),
         rederive_commit=lambda tree: (0, "never"),
         rederive_check=lambda tree: (0, "never"),
         docs_drift=lambda tree: (0, "never"),
@@ -570,6 +573,70 @@ def test_codegen_failure_is_exit_2_not_measured_and_writes_no_receipt(
     assert "NOT MEASURED" in capsys.readouterr().err
     assert not receipt.exists()
     assert _run(root, "branch", "--list", "wave/offline") == ""
+
+
+def test_rederive_db_unavailable_is_exit_2_not_measured_and_writes_no_receipt(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, origin, base, prs, entries, reviews, receipt = _wave(
+        tmp_path, {"backend/app/source1.py": "VALUE = 2\n"}, {}
+    )
+    commands = wm.Commands(
+        codegen=lambda tree: (0, "fake codegen"),
+        size_pins=lambda _tree, _why: (0, "never"),
+        rederive_commit=lambda tree: (2, "[schema-doc] NOT MEASURED: no database reachable"),
+        rederive_check=lambda tree: (0, "never"),
+        docs_drift=lambda tree: (0, "never"),
+    )
+    assert (
+        _materialize(
+            root,
+            origin,
+            base,
+            prs,
+            entries,
+            reviews,
+            receipt,
+            tmp_path,
+            commands=commands,
+            branch="wave/db-down",
+        )
+        == 2
+    )
+    err = capsys.readouterr().err
+    assert "NOT MEASURED" in err and "schema doc/DB fail-closed" in err
+    assert not receipt.exists()
+    assert _run(root, "branch", "--list", "wave/db-down") == ""
+
+
+def test_wave_tip_commits_regenerated_schema_doc_and_reports_it(tmp_path: Path) -> None:
+    root, origin, base, prs, entries, reviews, receipt = _wave(
+        tmp_path, {"backend/app/source1.py": "VALUE = 2\n"}, {}
+    )
+
+    def rederive_commit(tree: Path) -> tuple[int, str]:
+        (tree / SCHEMA_FILE).write_text(
+            SCHEMA_BASE.replace("old_table", "derived_table"), encoding="utf-8"
+        )
+        _commit_paths(tree, [SCHEMA_FILE], "fake schema doc")
+        return 0, "schema doc"
+
+    commands = wm.Commands(
+        codegen=lambda tree: (0, "fake codegen"),
+        size_pins=lambda _tree, _why: (0, "never"),
+        rederive_commit=rederive_commit,
+        rederive_check=lambda tree: (0, "clean"),
+        docs_drift=lambda tree: (0, "no drift"),
+    )
+    assert (
+        _materialize(
+            root, origin, base, prs, entries, reviews, receipt, tmp_path, commands=commands
+        )
+        == 0
+    )
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    assert SCHEMA_FILE in data["derived_changed_paths"]
+    assert "derived_table" in _run(root, "show", f"{data['wave_tip']}:{SCHEMA_FILE}")
 
 
 def test_live_base_mismatch_refuses_before_building(tmp_path: Path) -> None:

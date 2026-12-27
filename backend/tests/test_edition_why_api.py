@@ -16,7 +16,6 @@ from app.curated.styles import load_style
 from app.services.compose import ComposeService
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.edition_lookup_fixtures import NOW, payload
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.manifest_rows import manifest_json
 from tests.preview_fixtures import auth_cookie, curated_paper
 from tests.preview_fixtures import client as client
@@ -162,7 +161,7 @@ async def test_why_reads_one_owned_frozen_edition_with_etag_and_never_writes(
     assert writes == []
     body = response.json()
     assert body["edition_id"] == str(edition_id)
-    assert body["profile_id"] == str(profile_id)
+    assert body["paper_id"] == str(profile_id)
     assert body["number"] == 1
     assert body["status"] == "ready"
     assert body["style"]["words_basis"] == "frozen_style"
@@ -285,7 +284,7 @@ async def test_preview_carries_the_same_read_only_ledger_and_still_writes_nothin
         for table, statement in counts.items()
     }
     response, writes = await _mutating_statements(
-        client, lambda: client.post(f"/v1/profiles/{profile}/editions/preview", json={})
+        client, lambda: client.post(f"/v1/papers/{profile}/editions/preview", json={})
     )
     assert response.status_code == 200, response.text
     assert writes == []

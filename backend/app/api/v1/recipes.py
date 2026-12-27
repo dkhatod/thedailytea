@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
+from app.services.fetch_policy import resolve_effective_policy
 from app.services.recipe_desk import inspect_page, probe_page
 from app.services.recipe_document import RECIPE_NAME_MAX
 from app.services.recipe_preview import preview_recipe
@@ -223,8 +224,9 @@ async def post_recipe_preview(
         subject=str(user.id),
         limit=RECIPE_PREVIEWS_PER_HOUR,
     )
+    policy = await resolve_effective_policy(session, user_id=user.id)
     await session.commit()
-    result = await preview_recipe(body.recipe)
+    result = await preview_recipe(body.recipe, allow_stealth_render=policy.mode == "stealth")
     return RecipePreviewOut(**result)
 
 
@@ -241,8 +243,14 @@ async def post_recipe_inspect(
         subject=str(user.id),
         limit=RECIPE_PREVIEWS_PER_HOUR,
     )
+    policy = await resolve_effective_policy(session, user_id=user.id)
     await session.commit()
-    result = await inspect_page(url=body.url, mode=body.mode, user_id=user.id)
+    result = await inspect_page(
+        url=body.url,
+        mode=body.mode,
+        user_id=user.id,
+        allow_stealth_render=policy.mode == "stealth",
+    )
     return RecipeInspectOut(**result)
 
 
