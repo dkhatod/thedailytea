@@ -37,7 +37,7 @@ for entry in (str(BIN), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
-from tools.test_visibility import removed_paths  # noqa: E402
+from tools.test_visibility import removed_paths, replacements  # noqa: E402
 from tools.test_visibility.selector_closure import (  # noqa: E402
     ModuleGraph,
     imports_from_text,
@@ -81,8 +81,8 @@ def renames(root: Path, base: str) -> list[tuple[str, str]]:
 
 
 def gone(root: Path, base: str) -> tuple[list[str], list[tuple[str, str]]]:
-    """The `.py` paths this tree lost against `base`: true deletions and renames old -> new."""
-    return deletions(root, base), renames(root, base)
+    """The `.py` paths lost vs `base`: true deletions and moves old -> new (git + declared)."""
+    return replacements.reconcile(root, deletions(root, base), renames(root, base))
 
 
 def with_moved_naming(

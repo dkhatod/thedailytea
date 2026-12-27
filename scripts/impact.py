@@ -94,7 +94,7 @@ for entry in (str(BIN), str(ROOT)):
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
 from tools.test_visibility import obligations, selector, selector_closure  # noqa: E402
-from tools.test_visibility.config import ConfigError  # noqa: E402
+from tools.test_visibility.replacements import problems as replacement_problems  # noqa: E402
 from tools.test_visibility.selection import Selection  # noqa: E402
 from tools.test_visibility.selector_closure import DataEdge, data_edges, is_declared  # noqa: E402
 from tools.test_visibility.selector_imports import _module_of  # noqa: E402
@@ -355,7 +355,7 @@ def declared_edge_problems(root: Path) -> list[str]:
     A row is a declaration, so it must say why, name at least one test that exists as a file, and
     match at least one tracked file: the ways a declaration can silently select nothing.
     """
-    problems: list[str] = list(selector_closure.data_edge_problems(root))
+    problems: list[str] = selector_closure.data_edge_problems(root) + replacement_problems(root)
     if problems:
         return problems
     listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard")
@@ -663,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.base:
             return report_base(root, args.base)
         return report(root, args.path.strip().removeprefix("./"))
-    except ConfigError as exc:
+    except selector_closure.ConfigError as exc:
         print(f"impact: {exc}", file=sys.stderr)
         return 2
 
