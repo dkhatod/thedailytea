@@ -294,6 +294,7 @@ test.beforeAll(async () => {
 			...process.env,
 			PORT: String(appPort),
 			HOST: '127.0.0.1',
+			PROTOCOL_HEADER: 'x-forwarded-proto',
 			ORIGIN: origin,
 			INTERNAL_API_URL: proxyOrigin
 		},
@@ -322,6 +323,7 @@ async function reset(page: import('@playwright/test').Page) {
 	});
 	expect(res.ok()).toBeTruthy();
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: origin }]);
+	await page.context().setExtraHTTPHeaders({ 'x-forwarded-proto': 'http' });
 }
 
 async function goto(page: import('@playwright/test').Page, query = 'hour=11') {
