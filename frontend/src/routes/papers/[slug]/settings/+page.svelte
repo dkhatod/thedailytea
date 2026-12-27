@@ -1,50 +1,26 @@
 <script lang="ts">
-	   
-                                                                      
-                                                                     
-                                                                     
-                                                                        
-                                                       
-    
-	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
+	import { postAction, postData } from '../../../../lib/paperSettings/postAction';
 	import '../../../../lib/paperSettings/paperSettings.css';
 	import PaperSettings from '../../../../lib/paperSettings/PaperSettings.svelte';
 	import type { PaperSettingsCallbacks } from '../../../../lib/paperSettings/PaperSettings.svelte';
-	import { sectionFromApi, sourceFromApi } from '../../../../lib/paperSettings/types';
+	import { sourceFromApi } from '../../../../lib/paperSettings/types';
+	import {
+		routesFromConfig, sectionRowsFromConfig,
+		type PaperSectionConfig, type PreviewResult, type RoutingPreview, type SavedSections
+	} from '../../../../lib/paperSettings/sections';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	                                                                     
-	                                                                      
-	const initialSections = $derived(data.deskRows.map(sectionFromApi));
+	const initialSections = $derived(sectionRowsFromConfig(data.sectionsConfig));
+	const initialRoutes = $derived(routesFromConfig(data.sectionsConfig.routes));
+	const initialGraph = $derived(data.sectionsConfig.graph);
 	const initialSources = $derived(data.sources.map(sourceFromApi));
 	const toJsDay = (iso: number) => (iso === 7 ? 0 : iso);
 	const toIsoDay = (js: number) => (js === 0 ? 7 : js);
 
 	let version = $state(0);
-
-	async function postAction(name: string, entries: [string, string][]): Promise<boolean> {
-		const form = new FormData();
-		for (const [k, v] of entries) form.append(k, v);
-		try {
-			const res = await fetch(`?/${name}`, {
-				method: 'POST',
-				body: form,
-				headers: { 'x-sveltekit-invalidated': '01' }
-			});
-			const text = await res.text();
-			try {
-				const r = deserialize(text);
-				return r.type === 'success' || r.type === 'redirect';
-			} catch {
-				return res.ok;
-			}
-		} catch {
-			return false;
-		}
-	}
 
 	const callbacks: PaperSettingsCallbacks = {
 		saveSourceChange: (id, change) =>
@@ -57,14 +33,18 @@
 				...(change.muted !== undefined ? ([['muted', change.muted ? '1' : '0']] as [string, string][]) : [])
 			]),
 		removeSource: (id) => postAction('sourceChange', [['id', id], ['remove', '1']]),
-		saveDesks: (sections) =>
-			postAction('save', [
-				['desks', JSON.stringify(sections.map((s) => ({
-					desk_id: s.id, room: s.room, hidden: s.hidden, position: s.position,
-					...(s.cloth ? { cloth: s.cloth } : {}),
-					...(s.isReader ? { name: s.name, parent_desk_id: s.parent } : {})
-				})))]
-			]),
+		saveSections: async (config: PaperSectionConfig): Promise<SavedSections> => {
+			const result = await postData<Pick<SavedSections, 'sections' | 'receipt'>>('save', [['sections', JSON.stringify(config)]]);
+			return result.ok && result.data?.sections
+				? { ok: true, sections: result.data.sections, receipt: result.data.receipt }
+				: { ok: false };
+		},
+		previewSections: async (config: PaperSectionConfig): Promise<PreviewResult> => {
+			const result = await postData<{ preview: RoutingPreview }>('preview', [['sections', JSON.stringify(config)]]);
+			return result.ok && result.data?.preview
+				? { ok: true, preview: result.data.preview }
+				: { ok: false, message: result.message };
+		},
 		saveSchedule: (days, time) =>
 			postAction('save', [
 				...days.map((d) => ['day', String(toIsoDay(d))] as [string, string]),
@@ -92,6 +72,8 @@
 	homeHref="/home"
 	timezone={data.timezone}
 	initialSections={initialSections}
+	initialRoutes={initialRoutes}
+	initialGraph={initialGraph}
 	initialSources={initialSources}
 	initialDays={data.days.map(toJsDay)}
 	initialTime={data.time}
