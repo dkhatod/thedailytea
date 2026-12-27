@@ -2032,7 +2032,7 @@
     "impact_frontend": {
       "role": "library",
       "owner": "lake",
-      "lines": 270,
+      "lines": 280,
       "callers": {
         "make": [],
         "scripts": [
