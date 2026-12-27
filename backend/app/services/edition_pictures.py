@@ -28,6 +28,8 @@ from app.services.picture_content_binding import known_digest
 from app.services.picture_locators import locator_origin
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
     from app.services.composed import Composed
 
 TRANSFORM = "rendition-v1"
@@ -452,7 +454,7 @@ async def bind_edition_pictures(composed: Composed) -> Composed:
 
 
 async def served_for(
-    session: object,
+    session: AsyncSession,
     *,
     user_id: uuid.UUID,
     edition_id: uuid.UUID,
@@ -462,7 +464,7 @@ async def served_for(
     from app.repositories.edition_pictures import EditionPictureRepo
 
     digest = digest_of(name)
-    repo = EditionPictureRepo(session, user_id=user_id)  # type: ignore[arg-type]
+    repo = EditionPictureRepo(session, user_id=user_id)
     row = await repo.read(edition_id=edition_id, digest=digest)
     if row is None:
         raise EditionPictureUnavailable("no such edition picture")
