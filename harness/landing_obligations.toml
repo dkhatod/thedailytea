@@ -6,7 +6,7 @@
 # field** the result is recorded in (or why nothing records it), and the **owner** who answers
 # when it reds. `scripts/land_obligations.py` turns each row into PASSED / FAILED / UNKNOWN: a
 # report is local_green only when it owns no blocking non-PASSED row, and a receipt cannot carry a
-# blocking UNKNOWN or FAILED (docs/harness/LANDING.md).
+# blocking UNKNOWN or FAILED (scripts/land_obligations.py).
 #
 #   [[obligation]]
 #     id            kebab-case obligation id, printed on every report and named on a refusal

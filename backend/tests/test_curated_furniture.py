@@ -608,9 +608,9 @@ def _end_page(room_px: int, edition: str | None = None):
 def test_the_coming_up_rows_are_named_rundown_rows() -> None:
     """Every item the Coming up list prints carries its id and the `ahead` group (§5).
 
-    `edition.html` gives each row `data-rundown-id`, and `baseline.mjs` reads a page's
-    `rundown` field from it. A row with no owner is read as a body item instead, so the
-    browser's rundown list can never match.
+    `edition.html` gives each row `data-rundown-id` and reads a page's `rundown` field
+    from it. A row with no owner is read as a body item instead, so the browser's
+    rundown list can never match.
     """
     from app.curated.flow.furniture.more import more_pages
     from app.curated.flow.more_entries import collect_more

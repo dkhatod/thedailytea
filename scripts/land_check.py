@@ -150,7 +150,7 @@ SHA = land_rows.SHA
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 
-#: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
+#: Where the blind review's verdict file lives (scripts/review_verdict.py): untracked and local, one
 #: JSON per lane, named by the lane's branch without its `lane/` prefix.
 REVIEWS = Path("harness-local/review/verdicts")
 #: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
@@ -381,7 +381,7 @@ def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run)
     except FileNotFoundError:
         return NOT_MEASURED, (
             f"NOT MEASURED: {len(code)} code path(s) in the diff and no {rel}: the reviewer "
-            "writes it (docs/harness/REVIEW.md)"
+            "writes it (scripts/review_verdict.py)"
         )
     except review_verdict.Refused as refused:
         return 1, f"{rel}: {refused.reason}"

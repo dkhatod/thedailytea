@@ -250,6 +250,7 @@
   "scripts/tests/test_land_train_derived_docs.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_reachable.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_rederive.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
+  "scripts/tests/test_report.py": "fix-pr333-base-reds-1: source-mode report page deferral records DEFERRED/UNKNOWN for the integration-owned report page while integration/wave keeps the exact check within the 700-line ceiling",
   "scripts/tests/test_script_cli_imports.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_scripts_inventory.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_selector_data_edges.py": "base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice",

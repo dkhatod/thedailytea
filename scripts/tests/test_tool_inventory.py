@@ -138,7 +138,7 @@ def test_first_minute() -> None:
     the story this file exists for), and a door that lists everything is the 116-line tooling page
     that failed — so the output is capped at the static six lines. The generated card this door
     used to print was a third router and was deleted by the owner's ruling (16 Dec); the door now
-    echoes the four agent verbs, `make explain ARGS=--map` and `docs/harness/README.md`.
+    echoes the four agent verbs, `make explain ARGS=--map` and `docs/README.md`.
     """
     make = shutil.which("make")
     assert make, "make is not on PATH: the door cannot be opened, which is the finding"

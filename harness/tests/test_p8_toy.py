@@ -1,7 +1,7 @@
 """The portability claim as a test: the harness primitives on a project that is not this one.
 
-`docs/harness/FRAMEWORK.md` §11 names the adapter — `harness/harness.toml`,
-`harness/bin/env.py::configure(root)` and `harness/selftest.toml` — and this file runs it against
+The adapter is `harness/harness.toml`, `harness/bin/env.py::configure(root)`,
+`harness/selftest.toml` and this file runs it against
 `harness/tests/fixtures/p8-toy/` (a project that shares nothing with the daily tea). The copy is
 the boundary: `harness/core/` and `harness/bin/` top level, never `tools/test_visibility/`
 (the tea's test-visibility product) and never `harness/corpus/` (the tea's scenarios).

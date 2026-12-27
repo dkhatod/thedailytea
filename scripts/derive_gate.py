@@ -365,7 +365,7 @@ def size_problems(root: Path, base: str | None = None, *, changed_only: bool = T
     problems: list[str] = []
     if base and changed_only:
         for rel in sorted(changed - set(scoped)):
-            if check_sizes.code_like(rel):
+            if check_sizes.code_like(rel) and (root / rel).is_file():
                 problems.append(f"{rel}: changed code file outside every size scope, not measured")
     selected = sorted(set(scoped) & changed) if base and changed_only else sorted(scoped)
     budgets = _json_at(root, "scripts/size_budgets.json")
