@@ -24,7 +24,7 @@ LANES = ("fast", "db", "browser", "print-a11y", "docs-static", "seam", "derived"
 SEVERITIES = ("hard", "advisory")
 APPROVALS = ("computed", "owner")
 _FRONTEND_TEST_SUFFIXES = (".test.ts", ".test.js", ".spec.ts", ".spec.js", ".e2e.ts")
-_GLOB_CHARS = set("*?[]")
+_GLOB_CHARS = set("*?")
 _CASE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::?[A-Za-z_][A-Za-z0-9_]*)?(?:\[[^\]]+\])?$")
 MAX_LIST = 40
 

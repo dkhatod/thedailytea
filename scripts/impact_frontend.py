@@ -13,7 +13,9 @@ The ladder, and every rung names itself in `rule`:
 2. **vitest related** -- `npx vitest list --changed <base> --filesOnly` from `frontend/` is
    vitest 5.1.2's own relation (measured 0.8 s, 4 affected test files for `src/lib/paper/types.ts`),
    parsed for `*.test.ts`/`*.spec.ts` rows; a changed test file also runs itself;
-3. **fallback** -- a source file no rule attributes (`src/lib/**` with no vitest test that reaches
+3. **declared** -- a changed frontend source matched by a `[tool.tdt.obligations]` row with
+   frontend witnesses selects those witnesses instead of the floor;
+4. **fallback** -- a source file no rule attributes (`src/lib/**` with no vitest test that reaches
    it, `frontend/tests/**` support helpers) or a frontend config change hands back the whole
    frontend floor: `make tests-fe` — the whole vitest suite, then the 11 `@smoke` playwright
    tests, measured ~7 s + ~16 s (~23 s); never an empty pass.
@@ -222,11 +224,19 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     # The blind set is checked before anything is returned, exactly as the python ladder does: one
     # attributed file and one file nothing reaches is not attributable, and returning the half that
     # worked would run fewer tests than the risk.
+    declared_tests = evaluation.tests_for("frontend")
+    declared_paths = {
+        path
+        for match in evaluation.selected
+        if any(obligations.runner_of(test) == "frontend" for test in match.entry.tests)
+        for path in match.matched
+    }
     covered_dirs = {directory for directory in route_dirs if _e2e_in(root, directory)}
     unplaced = [
         path
         for path in source
         if not vitest_tests
+        and path not in declared_paths
         and not (path.startswith("frontend/src/routes/") and _route_dir(path) in covered_dirs)
     ]
     if unplaced:
@@ -242,7 +252,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
             "frontend",
             merge=False,
         )
-    tests = tuple(sorted(set(seeds) | set(colocated) | set(vitest_tests)))
+    tests = tuple(sorted(set(seeds) | set(colocated) | set(vitest_tests) | set(declared_tests)))
     clauses: list[str] = []
     if colocated:
         clauses.append(f"colocated e2e ({len(colocated)} in {len(route_dirs)} route dir(s))")
@@ -264,7 +274,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
             merge=False,
         )
     return obligations.apply(
-        replace(selection, tests=tests, rule=" + ".join(clauses) or "frontend"),
+        replace(selection, tests=tests, rule=" + ".join(clauses)),
         evaluation,
         "frontend",
     )
