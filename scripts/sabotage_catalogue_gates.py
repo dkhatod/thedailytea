@@ -331,15 +331,15 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         find="    argv = [_tests_target(found), found.files_arg()]\n"
         '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
         " else None\n"
-        "    if timeout is not None:\n"
-        '        argv.append(f"TIMEOUT={timeout}")\n'
-        "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
+        "    bounded = selection_bounds.bounds_for(found.tests, timeout)\n"
+        "    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)\n"
+        "    code, tests_seconds = _run(argv, run, env=env)",
         replace="    argv = [_tests_target(found), found.files_arg().replace(' ', ',')]\n"
         '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
         " else None\n"
-        "    if timeout is not None:\n"
-        '        argv.append(f"TIMEOUT={timeout}")\n'
-        "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
+        "    bounded = selection_bounds.bounds_for(found.tests, timeout)\n"
+        "    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)\n"
+        "    code, tests_seconds = _run(argv, run, env=env)",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_the_plan_names_exactly_the_files_the_run_ran -q",
         expect="tests FILES=scripts/tests/test_impact.py,harness/tests/test_scenarios.py",
@@ -500,8 +500,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         guard="scripts/tests/test_blind_inventory.py"
         "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it",
         target=IMPACT,
-        find='"--diff-filter=ACMRD", base) + _git(',
-        replace='"--diff-filter=ACMR", base) + _git(',
+        find='"--diff-filter=ACMRD", ref) + _git(',
+        replace='"--diff-filter=ACMR", ref) + _git(',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it -q",
         expect="evidence/projection/census.json",
@@ -600,9 +600,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="impact-deletion-declared-data-deleted-ignored",
         guard=f"{IMPACT_TESTS}::test_a_deleted_declared_data_file_still_selects_its_declared_test",
         target=IMPACT,
-        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", base) + _git(',
-        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base)'
-        " + _git(",
+        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", ref) + _git(',
+        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", ref) + _git(',
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_deleted_declared_data_file_still_selects_its_declared_test -q",
         expect="evidence/projection/census.json",

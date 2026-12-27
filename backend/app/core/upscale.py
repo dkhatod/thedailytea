@@ -81,24 +81,6 @@ def should_enlarge(
     return 300 <= longest < long_edge
 
 
-class EnlargeBudget:
-    """One run's allowance of enlargements, counted like the other picture budgets."""
-
-    def __init__(self, max_reads: int = MAX_ENLARGED_PER_RUN) -> None:
-        self._max = max(0, max_reads)
-        self.reads = 0
-
-    def admit(self) -> bool:
-        """Whether this run may spend one enlargement."""
-        if self.reads >= self._max:
-            return False
-        self.reads += 1
-        return True
-
-    def stats(self) -> dict[str, int]:
-        return {"enlarged": self.reads}
-
-
 def enlarge(body: bytes) -> bytes | None:
     """The picture four times larger, or `None` when the bytes are not a picture we can read."""
     from PIL import Image

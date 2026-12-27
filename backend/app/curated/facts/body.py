@@ -51,7 +51,7 @@ from urllib.parse import urlsplit
 from app.curated.contracts.blocks import TableRow
 from app.curated.contracts.body_edges import without_edge_dividers
 from app.curated.contracts.common import BlockKind, Reason
-from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
+from app.curated.contracts.facts import BodyBlock, BodyEditKind, TextExtent
 
 from .adapter_types import FactsError
 from .body_chrome import (
@@ -70,6 +70,7 @@ from .body_chrome import (
     polluted,
 )
 from .body_joins import joined_list
+from .body_picture import body_picture
 from .body_pictures import bound_captions, without_caption_copies
 from .body_repeats import is_adjacent_paragraph_copy
 from .body_text import strip_citations
@@ -106,7 +107,7 @@ from .frame_signals import (
     site_menu as site_menu,
 )
 from .page_frame import frame_run, shelf_block
-from .pictures import is_divider_band, photo_key, same_photograph, sized
+from .pictures import is_divider_band, photo_key, same_photograph
 from .words import block_words
 
 #: The block kinds a plugin may emit (ADR-0010), and the fields each one needs.
@@ -873,7 +874,7 @@ def _one_block(entry: object) -> BodyBlock | None:
         if not entry.get(field_name):
             return None
     if kind == "image":
-        picture = _picture(entry)
+        picture = body_picture(entry)
         if picture is None:
             return None
         stated = entry.get("figcaption")
@@ -916,37 +917,6 @@ def _one_block(entry: object) -> BodyBlock | None:
         level = entry.get("level")
         block["level"] = level if isinstance(level, int) and 1 <= level <= 6 else 3
     return BodyBlock(**block)
-
-
-def _picture(entry: dict[str, Any]) -> Picture | None:
-    """A body picture, sized only where its URL states a size, its caption made printable.
-
-    A body picture is measured like a lead: the decode's record travels with the block
-    (`picture_facts`), so the frame, the subjects and the palette reach the page.
-    """
-    return sized(
-        url=entry.get("url"),
-        credit=entry.get("credit"),
-        width=entry.get("width"),
-        height=entry.get("height"),
-        sharpness=entry.get("sharpness"),
-        contrast=entry.get("contrast"),
-        focus_x=entry.get("focus_x"),
-        focus_y=entry.get("focus_y"),
-        ink=entry.get("ink"),
-        flat=entry.get("flat"),
-        edge=entry.get("edge"),
-        missing=entry.get("missing"),
-        unmeasured_reason=entry.get("unmeasured_reason"),
-        px_source=entry.get("px_source"),
-        frame=entry.get("frame"),
-        bars=entry.get("bars"),
-        caption=entry.get("caption"),
-        caption_top=entry.get("caption_top"),
-        subject=entry.get("subject"),
-        baked_text=entry.get("baked_text"),
-        picture_facts=entry.get("picture_facts"),
-    )
 
 
 def _alt(entry: object) -> str | None:

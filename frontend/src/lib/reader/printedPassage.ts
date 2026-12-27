@@ -5,13 +5,24 @@ export interface PassageTarget {
 	endOffset: number;
 }
 
-export interface PrintedLineRange {
-	pageN: number;
-	primitiveIndex: number;
-	lineIndex: number;
-	start: number;
-	end: number;
-}
+// why: a drop cap's carved initial letter is not one of the primitive's lines · docs/reader.md
+export type PrintedLineRange =
+	| {
+			pageN: number;
+			primitiveIndex: number;
+			lineIndex: number;
+			start: number;
+			end: number;
+			initial?: never;
+	  }
+	| {
+			pageN: number;
+			primitiveIndex: number;
+			start: number;
+			end: number;
+			initial: true;
+			lineIndex?: never;
+	  };
 
 export interface PrintedPassage {
 	status: 'exact';
@@ -44,6 +55,7 @@ interface PlanPrimitive {
 	type?: string;
 	item_id?: string | null;
 	group_id?: string | null;
+	initial_text?: string | null;
 	lines?: Array<{ text?: string }>;
 }
 
@@ -136,18 +148,35 @@ export function resolvePrintedPassage(
 	if (candidates.length === 0) return unavailable('not-in-frame');
 
 	let reconstructed = '';
-	const lineStarts: Array<{ pageN: number; primitiveIndex: number; lineIndex: number; start: number; end: number }> = [];
+	const lineStarts: PrintedLineRange[] = [];
 	for (const candidate of candidates) {
 		const lines = Array.isArray(candidate.primitive.lines) ? candidate.primitive.lines : [];
+		let tight = false;
+		const initial =
+			typeof candidate.primitive.initial_text === 'string' ? candidate.primitive.initial_text : '';
+		if (initial.length > 0) {
+			const start = reconstructed.length;
+			reconstructed += initial;
+			lineStarts.push({
+				pageN: candidate.pageN,
+				primitiveIndex: candidate.primitiveIndex,
+				start,
+				end: reconstructed.length,
+				initial: true
+			});
+			tight = true;
+		}
 		lines.forEach((line, lineIndex) => {
 			const text = typeof line?.text === 'string' ? line.text : '';
-			if (candidate.primitive.type === 'rows') {
-				if (reconstructed.length > 0 && !reconstructed.endsWith('-')) {
-					reconstructed += '';
-				}
-			} else if (reconstructed.length > 0 && !reconstructed.endsWith('-')) {
+			if (
+				!tight &&
+				candidate.primitive.type !== 'rows' &&
+				reconstructed.length > 0 &&
+				!reconstructed.endsWith('-')
+			) {
 				reconstructed += ' ';
 			}
+			tight = false;
 			const start = reconstructed.length;
 			reconstructed += text;
 			lineStarts.push({
@@ -165,13 +194,17 @@ export function resolvePrintedPassage(
 		const start = Math.max(target.startOffset, line.start) - line.start;
 		const end = Math.min(target.endOffset, line.end) - line.start;
 		if (end > start) {
-			fragments.push({
-				pageN: line.pageN,
-				primitiveIndex: line.primitiveIndex,
-				lineIndex: line.lineIndex,
-				start,
-				end
-			});
+			fragments.push(
+				line.initial === true
+					? { pageN: line.pageN, primitiveIndex: line.primitiveIndex, start, end, initial: true }
+					: {
+							pageN: line.pageN,
+							primitiveIndex: line.primitiveIndex,
+							lineIndex: line.lineIndex,
+							start,
+							end
+						}
+			);
 		}
 	}
 	if (fragments.length === 0) return unavailable('range-outside');
@@ -198,6 +231,17 @@ export function highlightLineRuns(
 	}
 	if (cursor < text.length) runs.push({ text: text.slice(cursor), marked: false });
 	return runs;
+}
+
+export function initialIsMarked(
+	text: string | null | undefined,
+	ranges: PrintedLineRange[] | null | undefined
+): boolean {
+	if (!text) return false;
+	return highlightLineRuns(
+		text,
+		ranges?.filter((range) => range.initial) ?? null
+	).some((run) => run.marked);
 }
 
 export function highlightsForPrimitive(

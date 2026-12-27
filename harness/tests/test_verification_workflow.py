@@ -300,10 +300,10 @@ def test_nightly_schemathesis_job_fuzzes_the_curated_operations() -> None:
     assert "schemathesis run ./openapi.json" in section
     assert "--app harness.tests.schemathesis_app:app_wrapper" in section
     for operation in (
-        "post_paper_v1_profiles_post",
-        "list_user_papers_v1_profiles_get",
+        "post_paper_v1_papers_post",
+        "list_user_papers_v1_papers_get",
         "get_providers_v1_connections_providers_get",
-        "list_editions_v1_profiles__profile_id__editions_get",
+        "list_editions_v1_papers__paper_id__editions_get",
     ):
         assert f"--include-operation-id {operation}" in section
     assert "--exclude-checks content_type_conformance" in section
@@ -332,17 +332,17 @@ def test_schemathesis_baseline_records_only_the_accepted_classes() -> None:
     accepted = {(e["operation"], e["check"], e["failure"], e["signature"]) for e in entries}
     assert accepted == {
         # ST202: free-form layout validated server-side rejects
-        # schema-valid bodies (POST /v1/profiles).
-        ("POST /v1/profiles", "positive_data_acceptance", "RejectedPositiveData", "422"),
+        # schema-valid bodies (POST /v1/papers).
+        ("POST /v1/papers", "positive_data_acceptance", "RejectedPositiveData", "422"),
         # ST103: fuzzed profile ids answer 404 until seeded ids exist.
         (
-            "GET /v1/profiles/{profile_id}/editions",
+            "GET /v1/papers/{paper_id}/editions",
             "status_code_conformance",
             "UndefinedStatusCode",
             "404",
         ),
         # ST103: malformed-JSON bodies from coverage mutations answer 400.
-        ("POST /v1/profiles", "status_code_conformance", "UndefinedStatusCode", "400"),
+        ("POST /v1/papers", "status_code_conformance", "UndefinedStatusCode", "400"),
     }
     # The fuzz target itself is committed beside its baseline.
     assert (ROOT / "harness/tests/schemathesis_app.py").is_file()
@@ -453,18 +453,14 @@ def test_nightly_coverage_computes_selector_escapes_after_upload_warn_only() -> 
     step = _step_block(section, ESCAPES_STEP)
     assert "if: always()" in step
     assert "continue-on-error: true" in step
-    assert "PYTHONPATH=." in step
-    assert "compute_escapes" in step
-    assert "selection_runs" in step
-    assert "escapes: escaped=" in step
-    assert "excused=" in step
-    assert "rate=" in step
-    assert "failures_total=" in step
-    assert "escapes: no recorded selections yet (shadow clock starts with first PR)" in step
     assert "::warning" in step
     # Executable lines only (the block capture spans the next step's
     # leading comments): the step must write no rc the verdict could read.
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "scripts/escape_rate.py" in executable
+    assert "compute_escapes" not in executable
+    assert "selection_runs" not in executable
+    assert "--json" not in executable
     assert "GITHUB_ENV" not in executable
     assert "NIGHTLY_COVERAGE_RC" not in executable
     # Exact placement: after the accumulated-lake upload (the lake it

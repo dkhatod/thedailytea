@@ -35,15 +35,6 @@ def test_a_poster_candidate_is_a_picture_smaller_than_the_plate_and_not_tiny() -
     assert upscale.should_enlarge(None, 400) is False
 
 
-def test_the_budget_bounds_a_run() -> None:
-    budget = upscale.EnlargeBudget(max_reads=2)
-    assert budget.admit() is True
-    assert budget.admit() is True
-    assert budget.admit() is False
-    assert budget.stats() == {"enlarged": 2}
-    assert upscale.MAX_ENLARGED_PER_RUN == 2, "two a run: four was killed at 1.5 GB of memory"
-
-
 @pytest.mark.skipif(not upscale.available(), reason="the upscaler model or its runtime is absent")
 def test_the_enlarged_size_is_four_times_and_the_crop_sharpens() -> None:
     body = _cover()

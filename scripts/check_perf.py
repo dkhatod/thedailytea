@@ -1,23 +1,27 @@
-"""Gate the reader's waits: the measured eval snapshot against the committed perf baseline pin.
+"""Committed perf snapshot pin: compare the recorded eval snapshot with the committed baseline pin.
 
-JSON vs JSON (CI-safe, ~0.05 s, no database): `harness/perf/eval.json` (written by `make eval
---record` / the compose bench) is compared to `scripts/perf_baseline.json`:
+This is a snapshot pin, not a live gate and not a timing veto: it does not measure. It compares
+`harness/perf/eval.json` (a committed snapshot written by `make eval --record`) as JSON against
+`scripts/perf_baseline.json`, with contract keys/targets in `harness/perf/journeys.toml`
+(`[contract]`, `[targets]`) and the docs owner in `docs/tooling.md` ("Performance snapshot pin"):
 
 - `pool_sha` differs from the pin -> **NOT COMPARABLE** (exit 2, never green)
-- the snapshot or its bench section is missing/partial, or a gated family is `measured: false`
-  -> **NOT MEASURED** (exit 2, never a zero)
+- the snapshot or its bench section is missing/partial, a pinned journey/p95/rss_mb field is
+  missing or null, or a gated family is `measured: false` -> **NOT MEASURED** (exit 2, never a zero)
 - a family `share_pct` above its pinned share -> red naming the family (shares are load-robust,
   gated with no band)
-- a journey p50 above `pin x tolerance` -> red naming the measured, the pin and the limit
+- a journey p50 or p95 above `pin x tolerance` -> red naming the measured, the pin and the limit
+- an rss_mb field above `pin x tolerance` or the absolute per-frame target -> red
 - a malformed or expired row in `scripts/perf_raise_reasons.json` -> red
 
 `--write` records lower values only; a raise (or a new `pool_sha` re-baseline) needs an unexpired
-row `{reason, owner, expiry}` in `scripts/perf_raise_reasons.json`. Exit: 0 green · 1 red · 2 NOT
-MEASURED / NOT COMPARABLE.
+row `{reason, owner, expiry}` in `scripts/perf_raise_reasons.json`. Exit: 0 committed snapshot
+within pin · 1 red · 2 NOT MEASURED / NOT COMPARABLE.
 
-What it cannot see: the bench itself (it trusts `eval.json`; `make eval` measures it), the lake's
-live jobs, or a profiled/derived regression the snapshot does not name — no desk, candidate or
-content dimension exists in the snapshot by design.
+What it cannot see: the live system. It trusts the committed `eval.json` (a fresh `make eval`
+re-measures it), cannot see the lake's live jobs, and the snapshot carries no desk, candidate or
+content dimension by design. A stale snapshot is honestly labelled a snapshot pin, never a live
+measurement.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tomllib
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -34,6 +39,9 @@ from check_perf_rules import (  # pyrefly: ignore[missing-import] - sibling rule
     byte_merge,
     byte_problems,
     known_metrics,
+    map_compare,
+    map_merge,
+    map_problems,
     raise_problems,
 )
 
@@ -41,6 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "scripts" / "perf_baseline.json"
 MEASURED = ROOT / "harness" / "perf" / "eval.json"
 RAISES = ROOT / "scripts" / "perf_raise_reasons.json"
+REGISTRY = ROOT / "harness" / "perf" / "journeys.toml"
 
 MIN_N = 5
 REQUIRED_MEASURED = (
@@ -49,11 +58,43 @@ REQUIRED_MEASURED = (
     "workers",
     "n",
     "journeys",
+    "p95",
+    "rss_mb",
     "family_share_pct",
     "families",
     "bench",
 )
-REQUIRED_PIN = ("pool_sha", "profile", "tolerance", "journeys", "family_share_pct")
+REQUIRED_PIN = (
+    "pool_sha",
+    "profile",
+    "tolerance",
+    "journeys",
+    "p95",
+    "rss_mb",
+    "family_share_pct",
+)
+
+
+def _contract() -> tuple[list[str], list[str], list[str], float | None]:
+    """Registry-owned p95/RSS required keys and targets; missing registry is NOT MEASURED."""
+    try:
+        registry = tomllib.loads(REGISTRY.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return (["perf contract registry is unreadable or missing"], [], [], None)
+    contract = registry.get("contract") or {}
+    targets = registry.get("targets") or {}
+    p95_keys = [str(key) for key in contract.get("p95_keys") or [] if isinstance(key, str)]
+    rss_keys = [str(key) for key in contract.get("rss_keys") or [] if isinstance(key, str)]
+    target = targets.get("compose_per_frame_rss_mb")
+    problems: list[str] = []
+    if not p95_keys:
+        problems.append("perf contract has no p95_keys")
+    if not rss_keys:
+        problems.append("perf contract has no rss_keys")
+    if not isinstance(target, (int, float)) or isinstance(target, bool) or target <= 0:
+        problems.append("perf targets have no compose_per_frame_rss_mb")
+        target = None
+    return problems, p95_keys, rss_keys, target
 
 
 def _today() -> date:
@@ -67,7 +108,12 @@ def _load(path: Path) -> dict[str, Any] | None:
         return None
 
 
-def _measured_problems(measured: dict[str, Any], pin: dict[str, Any]) -> list[str]:
+def _measured_problems(
+    measured: dict[str, Any],
+    pin: dict[str, Any],
+    p95_keys: list[str] | None = None,
+    rss_keys: list[str] | None = None,
+) -> list[str]:
     """Missing or partial snapshot/bench facts: every one is NOT MEASURED, never a zero."""
     missing = [key for key in REQUIRED_MEASURED if key not in measured]
     if missing:
@@ -107,6 +153,8 @@ def _measured_problems(measured: dict[str, Any], pin: dict[str, Any]) -> list[st
             ):
                 problems.append(f"journey {key} is NOT MEASURED in this snapshot")
         problems.extend(byte_problems(pin, measured))
+    problems.extend(map_problems(measured, "p95", list(p95_keys or []), "snapshot"))
+    problems.extend(map_problems(measured, "rss_mb", list(rss_keys or []), "snapshot"))
     return problems
 
 
@@ -122,10 +170,19 @@ def _pin_problems(pin: dict[str, Any]) -> list[str]:
         or not isinstance(pin.get("family_share_pct"), dict)
     ):
         problems.append("pin journeys/bytes/family_share_pct are not objects")
+    for section in ("p95", "rss_mb"):
+        if not isinstance(pin.get(section), dict):
+            problems.append(f"pin {section} is not an object")
     return problems
 
 
-def _compare(measured: dict[str, Any], pin: dict[str, Any]) -> list[str]:
+def _compare(
+    measured: dict[str, Any],
+    pin: dict[str, Any],
+    p95_keys: list[str] | None = None,
+    rss_keys: list[str] | None = None,
+    rss_target: float | None = None,
+) -> list[str]:
     reds: list[str] = []
     tolerance = float(pin["tolerance"])
     pin_shares = pin.get("family_share_pct") or {}
@@ -153,6 +210,18 @@ def _compare(measured: dict[str, Any], pin: dict[str, Any]) -> list[str]:
                 f" x tolerance {tolerance:.2f} = {limit:.0f} ms"
             )
     reds.extend(byte_compare(pin, measured, tolerance))
+    reds.extend(map_compare(pin, measured, "p95", list(p95_keys or []), tolerance, unit="ms"))
+    reds.extend(
+        map_compare(
+            pin,
+            measured,
+            "rss_mb",
+            list(rss_keys or []),
+            tolerance,
+            unit="MB",
+            target=rss_target,
+        )
+    )
     return reds
 
 
@@ -183,12 +252,20 @@ def check(
     problems = _pin_problems(pin)
     if problems:
         return _not_measured(problems)
+    contract_problems, p95_keys, rss_keys, rss_target = _contract()
+    if contract_problems:
+        return _not_measured(contract_problems)
+    pin_measure = map_problems(pin, "p95", p95_keys, "pin") + map_problems(
+        pin, "rss_mb", rss_keys, "pin"
+    )
+    if pin_measure:
+        return _not_measured(pin_measure)
     measured = _load(measured_file)
     if measured is None:
         return _not_measured(
             [f"no measured snapshot at {measured_file} — run `make eval --record`"]
         )
-    problems = _measured_problems(measured, pin)
+    problems = _measured_problems(measured, pin, p95_keys, rss_keys)
     if problems:
         return _not_measured(problems)
     raises = _load(raises_file)
@@ -214,14 +291,18 @@ def check(
                 " — the tolerance is calibrated per profile"
             ]
         )
-    reds = _compare(measured, pin)
+    reds = _compare(measured, pin, p95_keys, rss_keys, rss_target)
     if reds:
         for line in reds:
             print(f"perf: RED — {line}")
         return 1
     print(
-        f"perf: green — {len(pin.get('journeys') or {})} journey(s),"
-        f" {len(pin.get('bytes') or {})} byte pin(s) and"
+        f"perf: snapshot-pin — committed snapshot within pin (not a live measurement;"
+        f" run `make eval ARGS=--record` to re-measure):"
+        f" {len(pin.get('journeys') or {})} journey(s),"
+        f" {len(pin.get('bytes') or {})} byte pin(s),"
+        f" {len(pin.get('p95') or {})} p95 pin(s),"
+        f" {len(pin.get('rss_mb') or {})} rss pin(s) and"
         f" {len(pin.get('family_share_pct') or {})} family share(s) within pin"
         f" (pool {str(pin['pool_sha'])[:12]}, profile {pin['profile']}, n={measured['n']})"
     )
@@ -253,6 +334,8 @@ def _write_pin(
         "tools": dict(measured.get("tools") or (pin or {}).get("tools") or {}),
         "machine": dict(measured.get("machine") or (pin or {}).get("machine") or {}),
         "journeys": dict(measured.get("journeys") or {}),
+        "p95": dict(measured.get("p95") or {}),
+        "rss_mb": dict(measured.get("rss_mb") or {}),
         "bytes": dict(measured.get("bytes") or {}),
         "family_share_pct": dict(measured.get("family_share_pct") or {}),
     }
@@ -274,7 +357,14 @@ def _write_pin(
         changed.append(
             f"pool_sha {str(pin.get('pool_sha'))[:12]} -> {str(measured.get('pool_sha'))[:12]}"
         )
-        pin = {**pin, "journeys": {}, "bytes": {}, "family_share_pct": {}}
+        pin = {
+            **pin,
+            "journeys": {},
+            "p95": {},
+            "rss_mb": {},
+            "bytes": {},
+            "family_share_pct": {},
+        }
     new_journeys: dict[str, Any] = dict(pin.get("journeys") or {})
     for key, value in (measured.get("journeys") or {}).items():
         if value is None:
@@ -310,6 +400,12 @@ def _write_pin(
         elif old != value:
             changed.append(f"family {key}: {old} -> {value}")
         new_shares[key] = value
+    new_p95, p95_changes, p95_refused = map_merge(pin, measured, "p95", raises)
+    changed.extend(p95_changes)
+    refused.extend(p95_refused)
+    new_rss, rss_changes, rss_refused = map_merge(pin, measured, "rss_mb", raises)
+    changed.extend(rss_changes)
+    refused.extend(rss_refused)
     if refused:
         for line in refused:
             print(f"perf: --write refused: {line}", file=sys.stderr)
@@ -319,6 +415,8 @@ def _write_pin(
         )
         return 1
     doc["journeys"] = new_journeys
+    doc["p95"] = new_p95
+    doc["rss_mb"] = new_rss
     doc["bytes"] = new_bytes
     doc["family_share_pct"] = new_shares
     pin_file.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -353,7 +451,12 @@ def write(
         problems = _pin_problems(pin)
         if problems:
             return _not_measured(problems)
-    snapshot_problems = _measured_problems(measured, pin if pin is not None else template)
+    contract_problems, p95_keys, rss_keys, _rss_target = _contract()
+    if contract_problems:
+        return _not_measured(contract_problems)
+    snapshot_problems = _measured_problems(
+        measured, pin if pin is not None else template, p95_keys, rss_keys
+    )
     if snapshot_problems:
         return _not_measured(snapshot_problems)
     raises = _load(raises_file)

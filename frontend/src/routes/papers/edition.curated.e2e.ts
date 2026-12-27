@@ -191,6 +191,70 @@ test.describe('static print without JavaScript', () => {
 		expect(pages).toBe(PLAN.pages.length);
 	});
 
+	test('the static print route offers the home zine as one A4 landscape sheet with fold marks', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/3/print`);
+		const link = page.getByRole('link', { name: 'Home zine' });
+		await expect(link).toHaveAttribute('href', '?home=1');
+		await link.click();
+		await expect(page).toHaveURL(`/papers/${PROFILE}/editions/3/print?home=1`);
+		await expect(page).toHaveTitle(/My paper · No\. 3 · Home zine/);
+		const sheet = page.locator('.home-print-sheet');
+		await expect(sheet).toHaveCount(1);
+		await expect(sheet).toBeVisible();
+		const panels = page.locator('.home-print-panel');
+		await expect(panels).toHaveCount(8);
+		const labels = await panels.evaluateAll((nodes) =>
+			nodes.map((node) => node.getAttribute('data-booklet-page'))
+		);
+		expect(labels).toEqual(['5', '4', '3', '2', '6', '7', '8', '1']);
+		await expect(page.locator('.home-print-sheet .curated-page')).toHaveCount(PLAN.pages.length);
+		await expect(page.locator('.home-print-panel[data-blank="true"]')).toHaveCount(8 - PLAN.pages.length);
+		await expect(page.locator('.home-print-fold[data-fold="column"]')).toHaveCount(3);
+		await expect(page.locator('.home-print-fold[data-fold="row"]')).toHaveCount(1);
+		await expect(page.locator('.home-print-cut[data-cut="centre"]')).toHaveCount(1);
+		const size = await sheet.evaluate((el) => ({
+			width: getComputedStyle(el).width,
+			height: getComputedStyle(el).height
+		}));
+		expect(size).toEqual({ width: '1123px', height: '794px' });
+		const background = await page
+			.locator('.home-print-sheet .curated-page')
+			.first()
+			.evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(background).toBe('rgb(255, 255, 255)');
+		await expect(page.locator('.curated-print-sheet')).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'A4 pages' })).toBeVisible();
+		const pdf = await page.pdf({
+			format: 'A4',
+			landscape: true,
+			printBackground: true,
+			preferCSSPageSize: true
+		});
+		expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+		const box = pdf
+			.toString('latin1')
+			.match(/\/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]/);
+		expect(box).not.toBeNull();
+		expect(Number(box?.[1])).toBeGreaterThan(Number(box?.[2]));
+	});
+
+	test('the home zine route says an edition has no A4 print output instead of falling back', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/2/print?home=1`);
+		await expect(page.getByText('A4 print edition is unavailable')).toBeVisible();
+		await expect(page.locator('.home-print-sheet')).toHaveCount(0);
+		await expect(page.locator('.edition-fallback')).toHaveCount(0);
+	});
+
+	test('the home zine route keeps a phone viewport free of sideways scroll', async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.goto(`/papers/${PROFILE}/editions/3/print?home=1`);
+		await expect(page.locator('.home-print-sheet')).toBeVisible();
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(1);
+	});
+
 	test('the static print route keeps a phone viewport free of sideways scroll', async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 812 });
 		await page.goto(`/papers/${PROFILE}/editions/3/print`);

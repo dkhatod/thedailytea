@@ -15,8 +15,8 @@ class InvalidDeskChoiceError(AppError):
     http_status = 422
 
 
-class SettingsCursorError(AppError):
-    code = "validation_error"
+class InvalidSectionConfigError(AppError):
+    code = "invalid_section_config"
     http_status = 422
 
 

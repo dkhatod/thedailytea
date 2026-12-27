@@ -56,7 +56,7 @@ async def test_skip_onboarding_retries_reuse_first_paper_and_active_job(
     await sign_up(api, users)
 
     first = await api.post("/v1/onboarding", json={"skip_setup": True})
-    profile_id = first.json()["profile_id"]
+    profile_id = first.json()["paper_id"]
     await session.execute(
         text("UPDATE papers SET schedule = CAST(:schedule AS jsonb) WHERE id = :p"),
         {
@@ -118,7 +118,7 @@ async def test_each_user_gets_separate_starter_paper_and_sources(
         text("SELECT id FROM sources WHERE user_id = :u ORDER BY id"), {"u": second_user}
     )
 
-    assert first["profile_id"] != second["profile_id"]
+    assert first["paper_id"] != second["paper_id"]
     assert first_source_ids.isdisjoint(set(second_sources.scalars()))
 
 
@@ -133,7 +133,7 @@ async def test_onboarding_rejects_unapproved_catalog_override(
 
 
 async def _source_names(api: httpx.AsyncClient, profile_id: str) -> list[str]:
-    return [s["name"] for s in (await api.get(f"/v1/profiles/{profile_id}/sources")).json()]
+    return [s["name"] for s in (await api.get(f"/v1/papers/{profile_id}/sources")).json()]
 
 
 def _by_name(sources: list[dict], name: str) -> dict:
@@ -156,7 +156,7 @@ async def test_setup_opens_on_the_default_paper_with_the_starters_already_follow
 
     r = await api.get("/v1/onboarding/paper")
     assert r.status_code == 200, r.text
-    profile_id = r.json()["profile_id"]
+    profile_id = r.json()["paper_id"]
     names = await _source_names(api, profile_id)
     assert set(names) == EXPECTED_STARTER_NAMES
     assert len(names) == len(EXPECTED_STARTER_NAMES)
@@ -173,7 +173,7 @@ async def test_setup_opens_on_the_default_paper_with_the_starters_already_follow
 
     # Again: the same paper, the same defaults.
     again = await api.get("/v1/onboarding/paper")
-    assert again.json()["profile_id"] == profile_id
+    assert again.json()["paper_id"] == profile_id
     names = await _source_names(api, profile_id)
     assert set(names) == EXPECTED_STARTER_NAMES
     assert len(names) == len(EXPECTED_STARTER_NAMES)
@@ -183,8 +183,8 @@ async def test_a_starter_removed_during_setup_stays_removed(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
-    listed = (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["paper_id"]
+    listed = (await api.get(f"/v1/papers/{profile_id}/sources")).json()
     doomed = _by_name(listed, "Doomberg")
     assert (await api.delete(f"/v1/sources/{doomed['id']}")).status_code == 204
 
@@ -194,7 +194,7 @@ async def test_a_starter_removed_during_setup_stays_removed(
 
     built = await api.post("/v1/onboarding", json={"skip_setup": True})
     assert built.status_code == 202, built.text
-    assert built.json()["profile_id"] == profile_id
+    assert built.json()["paper_id"] == profile_id
     names = await _source_names(api, profile_id)
     assert set(names) == EXPECTED_STARTER_NAMES - {"Doomberg"}
     assert len(names) == len(EXPECTED_STARTER_NAMES) - 1
@@ -208,7 +208,7 @@ async def test_a_source_added_during_setup_is_in_the_paper_that_gets_built(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     await sign_up(api, users)
-    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["paper_id"]
     added = await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
     assert added.status_code == 201, added.text
 
@@ -226,8 +226,8 @@ async def test_selection_only_unlinks_unchecked_from_first_paper(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
-    listed = (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["paper_id"]
+    listed = (await api.get(f"/v1/papers/{profile_id}/sources")).json()
     shown = [source["id"] for source in listed]
     kept, removed = shown[0], shown[1]
     other_profile = await session.scalar(
@@ -255,14 +255,14 @@ async def test_selection_only_unlinks_unchecked_from_first_paper(
         },
     )
     assert response.status_code == 202, response.text
-    remaining = (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
+    remaining = (await api.get(f"/v1/papers/{profile_id}/sources")).json()
     assert [source["id"] for source in remaining] == [kept]
     archived = await session.scalar(
         text("SELECT removed_at IS NOT NULL FROM sources WHERE user_id = :u AND id = :id"),
         {"u": user_id, "id": removed},
     )
     assert archived is False
-    other_sources = (await api.get(f"/v1/profiles/{other_profile}/sources")).json()
+    other_sources = (await api.get(f"/v1/papers/{other_profile}/sources")).json()
     assert [source["id"] for source in other_sources] == [removed]
     # Retrying the same form after success leaves the paper unchanged.
     retry = await api.post(
@@ -274,7 +274,7 @@ async def test_selection_only_unlinks_unchecked_from_first_paper(
     )
     assert retry.status_code == 200, retry.text
     assert [
-        source["id"] for source in (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
+        source["id"] for source in (await api.get(f"/v1/papers/{profile_id}/sources")).json()
     ] == [kept]
 
 
@@ -284,12 +284,12 @@ async def test_selection_rejects_unknown_source_without_partial_changes(
     from uuid import uuid4
 
     await sign_up(api, users)
-    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
-    shown = [s["id"] for s in (await api.get(f"/v1/profiles/{profile_id}/sources")).json()]
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["paper_id"]
+    shown = [s["id"] for s in (await api.get(f"/v1/papers/{profile_id}/sources")).json()]
     result = await api.post(
         "/v1/onboarding",
         json={"skip_setup": True, "selection": {"shown": [*shown, str(uuid4())], "selected": []}},
     )
     assert result.status_code == 404, result.text
-    after = [s["id"] for s in (await api.get(f"/v1/profiles/{profile_id}/sources")).json()]
+    after = [s["id"] for s in (await api.get(f"/v1/papers/{profile_id}/sources")).json()]
     assert after == shown

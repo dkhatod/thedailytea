@@ -43,13 +43,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast, get_type_hints
 
-# why: 0.35 x nproc is the suggested ceiling, not the default · docs/harness/CAPACITY.md
+# why: 0.35 x nproc is the suggested ceiling, not the default · harness/harness.toml
 LOAD_FRACTION = 0.35
 
-# why: the policy file lives beside harness/core · docs/harness/CAPACITY.md
+# why: the policy file lives beside harness/core · harness/harness.toml
 POLICY_PATH = Path(__file__).resolve().parents[1] / "harness.toml"
 
-# why: unknown [capacity] keys are ignored, not fatal · CAPACITY.md
+# why: unknown [capacity] keys are ignored, not fatal · harness/harness.toml
 POLICY_KEYS = (
     "cpu_budget",
     "ram_mb",
@@ -64,14 +64,14 @@ POLICY_KEYS = (
     "tier_overrides",
 )
 
-# why: one table over scalar POLICY_KEYS, no per-key code · CAPACITY.md
+# why: one table over scalar POLICY_KEYS, no per-key code · harness/harness.toml
 ENV_RUNG_KEYS: dict[str, str] = {
     key: f"MEMGUARD_{key.upper()}"
     for key in POLICY_KEYS
     if key not in ("gate_priority", "tier_overrides", "wait_refresh_s")
 }
 
-# why: per-run guard vars are not rungs; unknown MEMGUARD_* refused · CAPACITY.md
+# why: per-run guard vars are not rungs; unknown MEMGUARD_* refused · harness/harness.toml
 GUARD_ENV_NAMES = frozenset(
     {
         "MEMGUARD_CAPACITY",
@@ -122,9 +122,7 @@ class Policy:
     ram_mb: int = 6000
     reserve_mb: int = 2000
     wait_s: float = 900.0
-    load_ceiling: float = (
-        0.0  # why: off by default, measured load1 31.13 · docs/harness/CAPACITY.md
-    )
+    load_ceiling: float = 0.0  # why: off by default, measured load1 31.13 · harness/harness.toml
     max_njobs: int = 2
     nice: int = 10
     gate_slots: int = 1
@@ -132,7 +130,7 @@ class Policy:
     wait_refresh_s: float = 2.0
     tier_overrides: dict[str, int] = field(default_factory=dict)
     source: str = ""
-    # why: a printed decision names the layer that set each rung · docs/harness/CAPACITY.md
+    # why: a printed decision names the layer that set each rung · harness/harness.toml
     origins: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

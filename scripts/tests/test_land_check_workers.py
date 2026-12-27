@@ -38,9 +38,11 @@ def test_the_clamp_picks_three_four_or_none_from_the_profile(
     assert land_check.clamped_workers() == "3"
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
     assert land_check.clamped_workers() == "4"
-    # `ci` names no width: the knob stays as asked, so xdist's own one-per-core stands.
+    import land_suite_config  # pyrefly: ignore[missing-import]
+
     monkeypatch.setenv("TDTOBS_PROFILE", "ci")
-    assert land_check.clamped_workers() == "auto"
+    monkeypatch.setattr(land_suite_config, "nproc", lambda: 4)
+    assert land_check.clamped_workers() == "4"
 
 
 def test_the_worker_knob_is_honoured_and_clamped_by_the_rung(

@@ -12,8 +12,9 @@ import { expect, test } from '@playwright/test';
 // The edition page uses the shared fixture paper; the tag flow gets a paper of its own,
 // so a parallel spec's reset cannot land between a save and its reload.
 const EDITION_PROFILE = '00000000-0000-4000-8000-000000000001';
-const PROFILE = '00000000-0000-4000-8000-000000000005';
+const PROFILE = '00000000-0000-4000-8000-00000000000b';
 const SOURCE = '30000000-0000-4000-8000-000000000003';
+const SETTINGS_SOURCE = '30000000-0000-4000-8000-000000000004';
 
 test.beforeEach(async ({ context, request }) => {
 	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
@@ -82,19 +83,19 @@ test('the source search finds a source by its tag', async ({ page }) => {
 	await expect(page.locator('.row', { hasText: 'Second test source' })).toHaveCount(0);
 });
 
-test('a source tag appears in the paper library and survives reload', async ({ page }) => {
-	await page.request.put(`${FAKE_API}/v1/sources/${SOURCE}/tags`, {
+test('a source tag appears in paper settings and survives reload', async ({ page }) => {
+	await page.request.put(`${FAKE_API}/v1/sources/${SETTINGS_SOURCE}/tags`, {
 		headers: { cookie: 'tdt_session=e2e' },
 		data: { tags: ['Tech'] }
 	});
-	await page.goto(`/papers/${PROFILE}/settings?view=library`);
+	await page.goto(`/papers/${PROFILE}/settings`);
 
-	const row = page.locator('.row', { hasText: 'Tag test source' }).first();
-	await expect(row.locator('.tag-chip')).toHaveText(['Tech']);
+	const row = page.locator('.row', { hasText: 'Field Notes Weekly' }).first();
+	await expect(row.locator('.chip').first()).toHaveText('Tech');
 	await page.reload();
 	await expect(
-		page.locator('.row', { hasText: 'Tag test source' }).first().locator('.tag-chip')
-	).toHaveText(['Tech']);
+		page.locator('.row', { hasText: 'Field Notes Weekly' }).first().locator('.chip').first()
+	).toHaveText('Tech');
 });
 
 test('a section that printed nothing says so, and spends no page on it', async ({ page }) => {

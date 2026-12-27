@@ -23,7 +23,36 @@ export function pictureSrc(primitive: ReaderPrimitive, mode: PictureMode = 'prox
 	if (!owner) return raw;
 	const width = Math.max(1, Math.round((primitive.w_px ?? 0) * RETINA));
 	const item = encodeURIComponent(owner);
-	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}`;
+	const scale = primitive.picture_scale;
+	const derived =
+		scale?.px_source === 'enlarged' &&
+		scale.enlarged_transform &&
+		scale.artifact_digest
+			? `&transform=${encodeURIComponent(scale.enlarged_transform)}&artifact=${encodeURIComponent(scale.artifact_digest)}`
+			: '';
+	const bound = primitive.picture_digest
+		? `&digest=${encodeURIComponent(primitive.picture_digest)}`
+		: '';
+	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}${derived}${bound}`;
+}
+
+export function storedPictureSrc(
+	primitive: ReaderPrimitive,
+	editionId: string | null | undefined,
+	mode: PictureMode = 'proxy'
+): string | null {
+	const stated = primitive.picture_rendition;
+	if (!stated || (stated.state !== 'stored' && stated.state !== 'missing')) return null;
+	if (mode !== 'proxy' || !editionId || !/^[0-9a-f-]{36}$/i.test(editionId)) return null;
+	if (stated.state !== 'stored' || !stated.digest || !/^[0-9a-f]{64}$/.test(stated.digest)) return null;
+	return `/api/editions/${encodeURIComponent(editionId)}/pictures/${stated.digest}`;
+}
+
+export function maskSrc(primitive: ReaderPrimitive, mode: PictureMode = 'proxy'): string | null {
+	const clip = primitive.clip;
+	if (!clip) return null;
+	if (clip.mask) return `data:image/png;base64,${clip.mask}`;
+	return cutoutSrc(primitive, mode);
 }
 
 /**

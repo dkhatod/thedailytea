@@ -84,6 +84,8 @@ export interface TextLine {
   width_px: number;
   /** How far this line starts past the primitive's left edge: a drop cap's cap width. */
   indent_px?: number;
+  tail?: string | null;
+  tail_w_px?: number;
 }
 
 /** The form decision carried by one drawn part; the reader draws it, not the form. */
@@ -173,10 +175,18 @@ export interface ReaderPrimitive {
     native_px?: [number, number] | null;
     factor?: number | null;
     basis?: "css_px" | "unstated";
-    fit?: "cover" | "width" | "height";
+    fit?: "cover" | "width" | "height" | "whole";
     role?: "detail" | "ground";
     treatment?: "none" | "plane_art" | "scrim" | "numeral_fill";
+    px_source?: "decoded" | "header" | "address" | "stated" | "enlarged" | null;
+    enlarged_from?: [number, number] | null;
+    enlarged_model?: string | null;
+    enlarged_sharpness?: number | null;
+    enlarged_transform?: "enlarge-v3" | null;
+    source_digest?: string | null;
+    artifact_digest?: string | null;
   } | null;
+  picture_rendition?: PictureRendition | null;
   /** Where a ground picture hangs in its box: `top` keeps a whole plate at the head. */
   anchor?: "top" | "fill";
   /** The item whose picture this is: a furniture still names the feature it stands beside. */
@@ -187,6 +197,8 @@ export interface ReaderPrimitive {
   credit?: string | null;
   /** A picture's image url: the reader fits it inside the box the plan states. */
   src?: string | null;
+  picture_digest?: string | null;
+  picture_placeholder?: boolean | null;
   /** A video's still: the reader draws a play mark on its box. */
   play?: boolean;
   /** The words a picture carries over it: a still's length. */
@@ -244,6 +256,12 @@ export interface PictureRendition {
   h_px: number;
   box_px: [number, number];
   content_box?: [number, number, number, number] | null;
+  state?: "stored" | "missing" | null;
+  digest?: string | null;
+  source_digest?: string | null;
+  transform?: "rendition-v1" | null;
+  media_type?: "image/webp" | null;
+  stored_px?: [number, number] | null;
 }
 
 export interface Primitive extends ReaderPrimitive {
@@ -253,7 +271,6 @@ export interface Primitive extends ReaderPrimitive {
   note_n?: number | null;
   kind?: BlockKind | null;
   numbers?: LedgerNumber[];
-  picture_rendition?: PictureRendition | null;
 }
 
 export interface StructuredReason {

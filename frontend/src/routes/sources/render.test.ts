@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { JobStatus, Source, StarterSource } from '../../lib/paper/types';
+import type { EditionSummary, JobStatus, Source, StarterSource } from '../../lib/paper/types';
 import Home from './+page.svelte';
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
@@ -35,7 +35,7 @@ const SOURCE: Source = {
 
 /** The server-rendered HTML of home: what a reader without JavaScript gets. */
 function html(
-	latest: { id: string; number: number; item_count: number } | null,
+	latest: EditionSummary | null,
 	sources: Source[] = [],
 	form: object | null = null,
 	job: JobStatus | null = null,
@@ -106,7 +106,7 @@ describe('the sources overview', () => {
 		}
 	});
 	it('links the edition to its reader page', () => {
-		const body = html({ id: 'e-1', number: 3, item_count: 5 });
+		const body = html({ id: 'e-1', number: 3, local_date: '2026-10-23', composed_at: '2026-10-23T10:00:00Z', status: 'ready', item_count: 5, cut_window_count: 0, cut_seen_count: 0, cut_count: 0 });
 		expect(body).toContain(`href="/papers/${PAPER}/editions/3"`);
 	});
 });

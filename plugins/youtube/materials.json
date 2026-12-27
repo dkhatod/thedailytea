@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "materials": {
+    "video": [
+      "body",
+      "deck",
+      "picture"
+    ]
+  }
+}

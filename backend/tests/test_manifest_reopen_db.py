@@ -104,8 +104,8 @@ async def test_unsupported_renderer_is_503_and_never_falls_back(
         user_id=owner,
         paper_id=paper_id,
         number=51,
-        renderer_version="page-plan/13",
-        plan_schema_version=13,
+        renderer_version="page-plan/14",
+        plan_schema_version=14,
     )
     await auth(client, session, owner)
     detail = await client.get(f"/v1/editions/{unsupported}")
@@ -449,8 +449,8 @@ async def test_offline_reopen_after_composer_and_schema_bump(
         user_id=owner,
         paper_id=paper_id,
         number=70,
-        renderer_version="page-plan/12",
-        plan_schema_version=12,
+        renderer_version="page-plan/14",
+        plan_schema_version=14,
     )
     old = await client.get(
         f"/v1/editions/{n_minus_two}/plan",

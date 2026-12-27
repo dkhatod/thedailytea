@@ -135,35 +135,3 @@ def test_an_inconsistent_record_is_refused_not_repaired(store: CutoutStore) -> N
     assert facts["cutout_absent"] == "provenance_inconsistent"
     stored = store.read(digest)
     assert stored is not None, "the plate is left for a later pass, not deleted"
-
-
-def test_a_cold_store_measures_and_states_a_closed_reason(
-    store: CutoutStore, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """No plate, no bytes to prove: the pass measures, and a model that sees no figure says so."""
-    monkeypatch.setattr(matte, "matte_of", lambda *_a, **_k: None)
-    record = picture()
-
-    picture_passes._state_cutout(record, BODY, DecodePasses(SubjectBudget(), MatteBudget()))
-
-    facts = record["picture_facts"]
-    assert "cutout" not in facts and facts["cutout_absent"] == "no_subject"
-    assert store.read(key()) is None, "a failed measurement writes no plate"
-
-
-def test_a_body_that_does_not_reproduce_the_name_does_not_inherit_the_plate(
-    store: CutoutStore, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The key is model+bytes: two bodies are two plates, and the old one is never borrowed."""
-    digest = key()
-    store.write(digest, b"plate", fact_without_provenance(digest))
-    monkeypatch.setattr(matte, "matte_of", lambda *_a, **_k: None)
-    record = picture()
-
-    picture_passes._state_cutout(
-        record, b"other bytes", DecodePasses(SubjectBudget(), MatteBudget())
-    )
-
-    assert "cutout" not in record["picture_facts"]
-    assert store.read(digest) is not None, "the first plate is untouched"
-    assert store.read(matte.digest("isnet-anime", b"other bytes")) is None

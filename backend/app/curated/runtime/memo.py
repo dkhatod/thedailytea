@@ -50,7 +50,7 @@ MAX_MEASURED = 50_000
 MAX_MEASURED_BYTES = 16 * 1024 * 1024
 ENTRY_BYTES = 1_024
 PART_BYTES = 3_200
-LINE_BYTES = 400
+LINE_BYTES = 440
 
 
 def entry_bytes(parts: Sequence[Any]) -> int:

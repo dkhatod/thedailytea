@@ -17,7 +17,7 @@ style wording basis, the rules in play, and one entry per printed item with its 
 source facts and typed gaps. Another reader's or unknown edition is 404, never 403. The answer is
 private, carries a weak ETag and answers 304 on a matching `If-None-Match`.
 
-`POST /v1/profiles/{id}/editions/preview` carries the same ledger as `why` for the paper it would
+`POST /v1/papers/{id}/editions/preview` carries the same ledger as `why` for the paper it would
 print, and still writes nothing. The stored edition read is never recomposed.
 
 ## What it says

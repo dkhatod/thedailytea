@@ -6,7 +6,7 @@ both halves: the absent path is `ABSENT` and the path beside it is `OK`; the dri
 (a green over an empty set is the defect this tool exists to prevent, not its absence).
 
 Re-derived, not copied: the brief's own example target `make impact` **now exists** (it landed
-2026-12-14, `docs/harness/evidence`), so a fixture that used it would pass for the wrong reason.
+2026-12-14), so a fixture that used it would pass for the wrong reason.
 The absent target is derived from the Makefile here (`_absent_target`), and the assertion that it
 is absent is independent of the tool's opinion about it.
 """

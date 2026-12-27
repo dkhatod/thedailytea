@@ -6,7 +6,6 @@ This module owns the vocabulary and validation; `artifact_manifest.py` builds an
 
 from __future__ import annotations
 
-import hashlib
 import re
 import uuid
 from collections.abc import Mapping, Sequence
@@ -14,12 +13,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
+from app.curated.contracts.canonical import json_digest as json_digest
+from app.curated.contracts.canonical import sha256_digest
 from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.engine_versions import (
+    PLAN_SCHEMA_VERSION as PLAN_SCHEMA_VERSION,
+)
+from app.curated.contracts.engine_versions import (
+    RENDERER_VERSION as RENDERER_VERSION,
+)
 from app.services.jcs import CanonicalizationError, jcs_bytes
 
 MANIFEST_VERSION = 1
-PLAN_SCHEMA_VERSION = int(SCHEMA_VERSION)
-RENDERER_VERSION = f"page-plan/{SCHEMA_VERSION}"
 CURRENT_SCHEMA = int(SCHEMA_VERSION)
 SUPPORTED_PLAN_SCHEMAS = frozenset(range(CURRENT_SCHEMA - 2, CURRENT_SCHEMA + 1))
 SUPPORTED_RENDERERS = frozenset(f"page-plan/{number}" for number in SUPPORTED_PLAN_SCHEMAS)
@@ -162,15 +167,6 @@ class RendererUnsupported(ValueError):
             "params": {"renderer_version": renderer_version},
         }
         super().__init__("renderer unsupported")
-
-
-def sha256_digest(data: bytes) -> str:
-    return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
-def json_digest(value: object) -> tuple[str, int]:
-    encoded = jcs_bytes(value)
-    return sha256_digest(encoded), len(encoded)
 
 
 def renderer_supported(renderer_version: object, plan_schema_version: object) -> bool:
@@ -462,13 +458,23 @@ def _validate_assets(value: object, mode: str) -> None:
             size = raw.get("size")
             if not _is_safe_int(size) or size < 0:
                 raise ManifestInvalid("assets_invalid", {"path": path, "field": "size"})
-        else:
-            if not reference_only or required:
+        elif reference_only:
+            if required:
                 raise ManifestInvalid("assets_invalid", {"path": path, "field": "reference_only"})
             if raw.get("digest") is not None or raw.get("mediaType") is not None:
                 raise ManifestInvalid("assets_invalid", {"path": path})
             if raw.get("size") is not None:
                 raise ManifestInvalid("assets_invalid", {"path": path})
+        else:
+            if required:
+                raise ManifestInvalid("assets_invalid", {"path": path, "field": "required"})
+            if not _is_text(raw.get("mediaType")):
+                raise ManifestInvalid("assets_invalid", {"path": path, "field": "mediaType"})
+            if not _is_digest(raw.get("digest")):
+                raise ManifestInvalid("bad_digest", {"path": path})
+            size = raw.get("size")
+            if not _is_safe_int(size) or size < 0:
+                raise ManifestInvalid("assets_invalid", {"path": path, "field": "size"})
         if str(locator) in seen:
             raise ManifestInvalid("duplicate_descriptor", {"path": path})
         seen.add(str(locator))

@@ -108,12 +108,15 @@ READER_PRIMITIVE_FIELDS = (
     "edges",
     "picture_focal",
     "picture_scale",
+    "picture_rendition",
     "anchor",
     "picture_item_id",
     "group_id",
     "alt",
     "credit",
     "src",
+    "picture_digest",
+    "picture_placeholder",
     "play",
     "badge",
     "marks_filled",
@@ -141,7 +144,6 @@ DROPPED_PRIMITIVE_FIELDS = (
     "note_n",
     "kind",
     "numbers",
-    "picture_rendition",
 )
 
 _PAGE_FIELDS = frozenset(READER_PAGE_FIELDS)
@@ -169,8 +171,20 @@ def reader_page(page: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def reader_primitive(primitive: Mapping[str, Any]) -> dict[str, Any]:
-    """One primitive's reader fields (nested drawing values stay whole)."""
-    return {key: value for key, value in primitive.items() if key in _PRIMITIVE_FIELDS}
+    """One primitive's reader fields (nested drawing values stay whole).
+
+    `picture_rendition` travels only when it states an edition-bound `stored` or
+    `missing` identity. A plan stored before edition custody keeps the old w/h/box
+    rendition, and unmeasured plans keep a null state; their frozen wire bytes
+    predate the field and must project exactly as they did.
+    """
+    out = {key: value for key, value in primitive.items() if key in _PRIMITIVE_FIELDS}
+    rendition = primitive.get("picture_rendition")
+    if "picture_rendition" in out and (
+        not isinstance(rendition, Mapping) or rendition.get("state") not in ("stored", "missing")
+    ):
+        del out["picture_rendition"]
+    return out
 
 
 def reader_plan(plan: Mapping[str, Any]) -> dict[str, Any]:

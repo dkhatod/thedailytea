@@ -164,7 +164,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         0,
         "manual",
         declared="it prints a static six-line echo of the four agent verbs, the `make explain "
-        "ARGS=--map` inventory pointer and `docs/harness/README.md`; no script reads it and no "
+        "ARGS=--map` inventory pointer and `docs/README.md`; no script reads it and no "
         "gate or workflow invokes `make help` - the row shows in the deletion queue",
     ),
     Provenance(
@@ -190,7 +190,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         1,
         "manual",
         declared="read by `scripts/life.py`, where `covered_by_gate` rises on that row "
-        "(docs/harness/LIFECYCLE.md); `harness/selftest.toml` registers it rather than running it, "
+        "(scripts/life.py); `harness/selftest.toml` registers it rather than running it, "
         "so the lander types it after a merge",
     ),
     Provenance("land-check", "none", 0, "ci:verify.yml"),

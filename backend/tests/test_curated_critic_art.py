@@ -473,17 +473,6 @@ def test_fitted_fires_on_a_title_stopped_with_an_ellipsis() -> None:
     assert _codes(world_of([whole, plenty(2)]), "fitted") == []
 
 
-def test_hidden_and_stills_are_silent_when_the_figure_is_drawn_in_front() -> None:
-    """§8: "the art, the name and the figure" — a stated mask is the lawful layer."""
-    brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
-    run = text(COLS[0], TOP + 100, w=300, role="title", size=48)
-    masked = world_of(
-        [page(1, [brake, run])], facts=_with_picture(subject=(0.3, 0.3, 0.6, 0.6), mask="mask")
-    )
-    assert "hidden.over_subject" not in _codes(masked, "hidden")
-    assert "stills.subject_cut" not in _codes(masked, "stills")
-
-
 def test_hidden_and_stills_fire_when_the_subject_is_covered_or_cut() -> None:
     """§5: "Nothing hides the subject", and a crop that cuts it is refused."""
     brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})

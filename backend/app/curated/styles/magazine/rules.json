@@ -1,5 +1,5 @@
 {
-  "schema_version": "14",
+  "schema_version": "16",
   "name": "magazine",
   "version": "2",
   "body_cut": {
@@ -282,10 +282,26 @@
       }
     ],
     "rungs": [
-      {"rung": "full_bleed", "long_edge_px": 1600, "short_edge_px": 1000},
-      {"rung": "half_page", "long_edge_px": 1000, "short_edge_px": 600},
-      {"rung": "column_figure", "long_edge_px": 600, "short_edge_px": 300},
-      {"rung": "small_mark", "long_edge_px": 300, "short_edge_px": 200}
+      {
+        "rung": "full_bleed",
+        "long_edge_px": 1600,
+        "short_edge_px": 1000
+      },
+      {
+        "rung": "half_page",
+        "long_edge_px": 1000,
+        "short_edge_px": 600
+      },
+      {
+        "rung": "column_figure",
+        "long_edge_px": 600,
+        "short_edge_px": 300
+      },
+      {
+        "rung": "small_mark",
+        "long_edge_px": 300,
+        "short_edge_px": 200
+      }
     ]
   },
   "picture_tolerances": {
@@ -359,13 +375,26 @@
       "usual": {
         "name": "a weekday paper",
         "frames": {
-          "a4": {"page_target": 25, "reads_min": 2, "reads_max": 6},
-          "phone": {"page_target": 45, "reads_min": 2, "reads_max": 6}
+          "a4": {
+            "page_target": 25,
+            "reads_min": 2,
+            "reads_max": 6
+          },
+          "phone": {
+            "page_target": 45,
+            "reads_min": 2,
+            "reads_max": 6
+          }
         },
         "reading_fill": 0.75,
         "empty_floor": 0.25,
         "section_end_lines": 3,
-        "end_mark": {"size_px": 11, "gap_px": 8, "shape": "square", "tone": "accent"},
+        "end_mark": {
+          "size_px": 11,
+          "gap_px": 8,
+          "shape": "square",
+          "tone": "accent"
+        },
         "band_max": 12,
         "band_pool": 12,
         "band_max_per_edition": 2,
@@ -375,12 +404,42 @@
         "blurb_min_chars": 80,
         "balance_share": 0.45,
         "own_picture_min_px": 120,
-        "band_columns": {"a4": 3, "phone": 1},
+        "band_columns": {
+          "a4": 3,
+          "phone": 1
+        },
         "band_forms": [
-          {"name": "spotlight", "min_share": 0.42, "max_share": 0.92, "preference": 30, "columns": 1, "brief_lines": 4, "picture": true, "without_picture": true, "rows": 2, "rows_brief_lines": 2, "anchor": "after"},
-          {"name": "rows", "min_share": 0.28, "max_share": 0.92, "preference": 20, "columns": 2, "brief_lines": 2, "rows": 6},
-          {"name": "briefs", "min_share": 0.18, "max_share": 0.34, "preference": 10, "columns": 1, "rows": 3,
-      "brief_lines": 2}
+          {
+            "name": "spotlight",
+            "min_share": 0.42,
+            "max_share": 0.92,
+            "preference": 30,
+            "columns": 1,
+            "brief_lines": 4,
+            "picture": true,
+            "without_picture": true,
+            "rows": 2,
+            "rows_brief_lines": 2,
+            "anchor": "after"
+          },
+          {
+            "name": "rows",
+            "min_share": 0.28,
+            "max_share": 0.92,
+            "preference": 20,
+            "columns": 2,
+            "brief_lines": 2,
+            "rows": 6
+          },
+          {
+            "name": "briefs",
+            "min_share": 0.18,
+            "max_share": 0.34,
+            "preference": 10,
+            "columns": 1,
+            "rows": 3,
+            "brief_lines": 2
+          }
         ]
       }
     },

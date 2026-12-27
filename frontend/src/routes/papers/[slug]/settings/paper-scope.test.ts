@@ -6,8 +6,8 @@ vi.mock('../../../../lib/server/api', () => ({ apiFetch: fetchMock, messageFor: 
 
 it('names and loads the paper in the route, not the default paper', async () => {
 	fetchMock.mockImplementation(async (_event: unknown, path: string) => {
-		if (path === '/v1/profiles/paper-b') return { ok: true, data: { id: 'paper-b', name: 'Second' } };
-		if (path === '/v1/profiles/default') return { ok: true, data: { id: 'paper-a', name: 'First' } };
+		if (path === '/v1/papers/paper-b') return { ok: true, data: { id: 'paper-b', name: 'Second' } };
+		if (path === '/v1/papers/default') return { ok: true, data: { id: 'paper-a', name: 'First' } };
 		if (path.endsWith('/schedule')) return { ok: true, data: { days: [], time: '07:00', timezone: 'UTC' } };
 		if (path.includes('/library/sources')) return { ok: true, data: { items: [], summary: {}, next_name: null, next_id: null } };
 		if (path.endsWith('/desks')) return { ok: true, data: { desks: [] } };
