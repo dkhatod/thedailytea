@@ -4,7 +4,7 @@ async function openMagazine(page: Page, baseURL: string | undefined) {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/papers/placed/editions/45', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Magazine', exact: true }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 	// Mode selection schedules its fit on the next frame. Let it start before
 	// waiting for it to settle; otherwise a cover test races the mode change.
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -64,7 +64,7 @@ for (const width of [1440, 390]) {
 		expect(open.leaves).toBe(0);
 		expect(open.animatedFrames).toBeGreaterThan(0);
 		expect(open.hingedFrames).toBeGreaterThan(0);
-		await expect(page.locator('.range')).toHaveText('A1');
+		await expect(page.locator('.range')).toHaveText('P1');
 		// WebKit can retain finished zero-duration root snapshot effects.
 		// No unfinished animation or owned scene contract may remain.
 		await expect.poll(() => page.evaluate(() => document.getAnimations()
@@ -120,13 +120,13 @@ test('a trackpad pinch opens the pointed cover thumbnail and consumes its moment
 	await openMagazine(page, baseURL);
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
-	const thumb = page.getByRole('button', { name: /^Open B1,/ });
+	const thumb = page.getByRole('button', { name: /^Open P3,/ });
 	const box = await thumb.boundingBox();
 	await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
 	await page.keyboard.down('Control');
 	for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -12);
 	await page.keyboard.up('Control');
-	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.range')).toHaveText('P2–P3');
 	await expect(page.locator('.cover-zoom')).toHaveCount(0);
 	await expect(page.locator('.world')).not.toHaveClass(/is-veiled|smooth/);
 	await expect(page.getByRole('button', { name: 'Open the cover' })).toBeVisible();
@@ -154,7 +154,7 @@ test('the snapshot cover zoom morphs the pointed thumbnail without live text sca
 		})), i * 16);
 		function sample(now: number) {
 			if (document.getAnimations().some(animation =>
-				(animation.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(sheet-B1)'
+				(animation.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(sheet-P3)'
 			)) result.frames++;
 			if (document.querySelector('.world.smooth, .cover-zoom')) result.liveFrames++;
 			if (now - start < 850) requestAnimationFrame(sample);
@@ -164,17 +164,17 @@ test('the snapshot cover zoom morphs the pointed thumbnail without live text sca
 	}));
 	expect(snapshots.frames).toBeGreaterThan(0);
 	expect(snapshots.liveFrames).toBe(0);
-	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.range')).toHaveText('P2–P3');
 	await expect(page.locator('html')).not.toHaveAttribute('data-vt-cover-zoom');
 });
 
 test('the cover zoom button returns to the last focused spread', async ({ page, baseURL }) => {
 	await openMagazine(page, baseURL);
-	await page.getByRole('button', { name: 'B1', exact: true }).click();
+	await page.getByRole('button', { name: 'P3', exact: true }).click();
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
 	await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
-	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.range')).toHaveText('P2–P3');
 	await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
 });
 
@@ -185,7 +185,7 @@ test('magazine gallery can be interrupted before its snapshot update commits', a
 			document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 		}
 	});
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 	await expect.poll(() => page.evaluate(() => document.getAnimations()
 		.filter(animation => animation.playState !== 'finished').length)).toBe(0);
 	await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
@@ -194,7 +194,7 @@ test('magazine gallery can be interrupted before its snapshot update commits', a
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('.range')).toHaveText('Cover');
 	await page.getByRole('button', { name: 'Return to the pages' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 });
 
 for (const fallback of ['reduced motion', 'unsupported API']) {
@@ -207,14 +207,14 @@ for (const fallback of ['reduced motion', 'unsupported API']) {
 		expect(close.animatedFrames).toBe(0);
 		await expect(page.locator('.range')).toHaveText('Cover');
 		await page.keyboard.press('ArrowRight');
-		await expect(page.locator('.range')).toHaveText('A1');
+		await expect(page.locator('.range')).toHaveText('P1');
 	});
 }
 
 test('ordinary backward leaves start on the current left page, not the destination right page', async ({ page, baseURL }) => {
 	await openMagazine(page, baseURL);
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.range')).toHaveText('P2–P3');
 	await expect(page.locator('.leaf')).toHaveCount(0);
 	const pose = await page.evaluate(() => {
 		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
@@ -224,12 +224,12 @@ test('ordinary backward leaves start on the current left page, not the destinati
 				const face = [...leaf.querySelectorAll<HTMLElement>('.face')].find(el => getComputedStyle(el).visibility === 'visible');
 				resolve({
 					angle: Number(leaf.style.transform.match(/rotateY\(([-\d.]+)deg\)/)?.[1]),
-					visiblePage: face?.querySelector('[data-page]')?.getAttribute('data-page') ?? null
+					visiblePage: face?.querySelector('[data-sheet]')?.getAttribute('data-sheet') ?? null
 				});
 			});
 		});
 	});
 	expect(pose.angle).toBeLessThan(-150);
-	expect(pose.visiblePage).toBe('A2');
-	await expect(page.locator('.range')).toHaveText('A1');
+	expect(pose.visiblePage).toBe('P2');
+	await expect(page.locator('.range')).toHaveText('P1');
 });

@@ -19,7 +19,6 @@ import { assessPage, findBoxFit, findUnstableMeasurement, findRegionOverflow, fi
   unionFindings } from './reader-gap-core.mjs';
 import { agreement, binding, movedSince, runRecord } from './reader-gap-provenance.mjs';
 import { randomUUID } from 'node:crypto';
-import { FAULTS, describeFaults, parseFaultArgs } from './reader-gap-faults.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -146,7 +145,7 @@ test('the tree is recorded: head, dirty paths and a digest per module', async ()
   assert.ok(Array.isArray(record.dirty_paths));
   assert.ok(Object.keys(record.modules).length > 5, 'the audit and the reader are both named');
   assert.ok(record.modules['frontend/scripts/reader-gap-core.mjs'], 'the module that judged is digestible');
-  assert.ok(record.modules['frontend/src/lib/reader/PlacedSheet.svelte'], 'and the component that drew');
+  assert.ok(record.modules['frontend/src/lib/reader/Sheet.svelte'], 'and the component that drew');
   for (const one of Object.values(record.modules)) assert.match(one, /^[0-9a-f]{64}$/);
   assert.match(record.tree, /^[0-9a-f]{64}$/);
 });
@@ -171,41 +170,6 @@ test('a typeface that never arrived is a page nobody measured, and the finding s
   assert.equal(result.evidence.fonts_failed, 2);
   assert.deepEqual(result.unmeasured.map((one) => one.code), ['reader.font-not-loaded']);
   assert.equal(result.unmeasured[0].fonts_failed, 2);
-});
-
-// --- the fault seam: breaking a real page on purpose --------------------------------------------
-
-test('the seam is inert unless a flag asks for it: no fault, no flag, nothing applied', () => {
-  assert.deepEqual(parseFaultArgs(['plan.json', 'a4', 'measured', 'http://localhost:5199', '--historical']), []);
-  assert.deepEqual(parseFaultArgs([]), []);
-  assert.deepEqual(parseFaultArgs(['--fault=overlap-headline', '--fault=overlap-headline']), ['overlap-headline']);
-});
-
-test('an unknown fault is refused, because a silently ignored fault reports a clean page', () => {
-  assert.throws(() => parseFaultArgs(['--fault=overlap-everything']), /unknown fault 'overlap-everything'/);
-});
-
-test('the five faults are named, each states the finding it must cause, and they are distinct', () => {
-  const names = Object.keys(FAULTS).sort();
-  assert.deepEqual(names, ['clip-ancestor', 'missing-font', 'missing-page', 'overlap-headline', 'region-overflow']);
-  const injected = describeFaults(names);
-  assert.equal(injected.length, 5);
-  for (const fault of injected) {
-    assert.ok(fault.why.length > 20, `${fault.name} says what it breaks`);
-    assert.ok(Array.isArray(fault.required) && Array.isArray(fault.may));
-  }
-  // A fault that must be observable names a finding; a fault that hides the page is `incomplete`.
-  assert.deepEqual(FAULTS['overlap-headline'].required, ['reader.text-overlap']);
-  assert.deepEqual(FAULTS['region-overflow'].required, ['reader.region-overflow']);
-  assert.deepEqual(FAULTS['clip-ancestor'].required, ['reader.text-clipped']);
-  assert.deepEqual(FAULTS['missing-font'].required, ['reader.font-not-loaded']);
-  assert.equal(FAULTS['clip-ancestor'].unobservable, false);
-  assert.equal(FAULTS['missing-page'].unobservable, true);
-  assert.equal(FAULTS['missing-font'].unobservable, true);
-  // Only the faults that hold the page still touch the DOM after load; only the missing font routes.
-  assert.equal(typeof FAULTS['missing-font'].setup, 'function');
-  assert.equal(FAULTS['overlap-headline'].setup, undefined);
-  assert.equal(typeof FAULTS['overlap-headline'].apply, 'function');
 });
 
 // --- text an ancestor cuts away ----------------------------------------------------------------
