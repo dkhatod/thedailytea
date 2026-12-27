@@ -617,3 +617,29 @@ async def test_replay_service_is_read_only_and_needs_no_network(
     await session.rollback()
     after = await snapshot(session, edition_id)
     assert after == before
+
+
+@pytest.mark.parametrize("digest", [b"h", b"\x01" * 31, b"\x01" * 33])
+async def test_item_versions_content_hash_is_a_32_byte_digest(
+    session: AsyncSession, digest: bytes
+) -> None:
+    user = await make_user(session)
+    source_id = await seed_source(session, user_id=user, alias="alpha")
+    item_id, _ = await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="hash-length",
+        title="Hash length",
+        url="https://example.test/hash-length",
+        published_at=NOW,
+    )
+    with pytest.raises(DBAPIError, match="item_versions_content_hash_length_check"):
+        await session.execute(
+            text(
+                "INSERT INTO item_versions (user_id, item_id, type, schema_version, payload,"
+                " content_hash, content_hash_version, revision)"
+                " VALUES (:u, :i, 'article', 1, '{}'::jsonb, :h, 1, 2)"
+            ),
+            {"u": user, "i": item_id, "h": digest},
+        )

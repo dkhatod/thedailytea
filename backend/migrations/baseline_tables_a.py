@@ -539,6 +539,10 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.CheckConstraint("content_hash_version >= 1", name="item_versions_hash_version_check"),
+        sa.CheckConstraint(
+            "octet_length(content_hash) = 32",
+            name="item_versions_content_hash_length_check",
+        ),
         sa.UniqueConstraint("id", "user_id", name="item_versions_id_user_id_key"),
         sa.UniqueConstraint("id", "item_id", "user_id", name="item_versions_id_item_user_uq"),
         sa.CheckConstraint(

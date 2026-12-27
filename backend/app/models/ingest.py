@@ -97,6 +97,9 @@ item_versions = Table(
     ),
     CheckConstraint("jsonb_typeof(payload) = 'object'", name="item_versions_payload_check"),
     CheckConstraint("content_hash_version >= 1", name="item_versions_hash_version_check"),
+    CheckConstraint(
+        "octet_length(content_hash) = 32", name="item_versions_content_hash_length_check"
+    ),
     CheckConstraint("revision >= 1", name="item_versions_revision_check"),
 )
 
