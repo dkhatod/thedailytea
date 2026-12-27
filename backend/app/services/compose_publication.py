@@ -45,6 +45,11 @@ from app.services.curated_inputs import (
     compose_run,
     decision_fingerprint,
 )
+from app.services.curated_recipe import (
+    build_editorial_recipe,
+    edition_trigger,
+    engine_revision_for_publish,
+)
 from app.services.edition_pictures import bind_edition_pictures, manifest_assets
 from app.services.edition_publish import write_edition
 from app.services.manifest_inclusions import inclusion_rows
@@ -359,6 +364,23 @@ async def compose_once(
             await release_read(session)
         composed = await bind_edition_pictures(composed)
         composed = with_artifacts(composed)
+        if run.replay_basis is not None:
+            recipe = build_editorial_recipe(
+                run.replay_basis,
+                edition_id=composed.edition_id,
+                paper_id=profile.id,
+                number=composed.number,
+                local_date=composed.local_date,
+                composed_at=composed.composed_at,
+                trigger=edition_trigger(composed.trigger),
+                scheduled_slot=composed.scheduled_slot,
+                pinned_timezone=pinned_timezone,
+                frozen_layout=composed.frozen_layout,
+                frozen_sources=composed.frozen_sources,
+                renditions=composed.picture_rows,
+                engine_revision=engine_revision_for_publish(),
+            )
+            composed = replace(composed, replay_recipe=recipe.model_dump(mode="json"))
         try:
             edition, stale = await _compose_attempt(
                 service,
