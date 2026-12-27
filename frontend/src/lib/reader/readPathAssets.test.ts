@@ -32,4 +32,12 @@ describe('off-screen curated sheets skip style, layout and paint (read-path-1)',
 		expect(layout).toMatch(/@media print\s*\{[^}]*\.curated-sheet\s*\{[^}]*content-visibility:\s*visible/);
 		expect(sheet).toContain('class:is-ready={ready}');
 	});
+
+	it('fades a curated sheet in and out from the base class', () => {
+		const block = layout.match(/\.curated-sheet\s*\{([^}]*)\}/);
+		expect(block).not.toBeNull();
+		expect(block![1]).toMatch(/transition:\s*opacity var\(--motion-fade\) var\(--motion-ease\)/);
+		expect(layout).toMatch(/\.curated-sheet\.is-off\s*\{[^}]*opacity:\s*0/);
+		expect(layout).not.toMatch(/\.curated-sheet\.is-off\s*\{[^}]*transition:/);
+	});
 });

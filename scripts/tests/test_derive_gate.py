@@ -177,6 +177,17 @@ def test_source_size_fails_over_ceiling_growth_and_unscoped_changed_code(tmp_pat
     assert any("outside every size scope" in one for one in problems)
 
 
+def test_source_size_accepts_a_deleted_code_file(tmp_path: Path) -> None:
+    root, _ = _size_repo(tmp_path)
+    (root / "docs").mkdir()
+    (root / "docs" / "gone.py").write_text("GONE = 1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "gone")
+    base = _git(root, "rev-parse", "HEAD").strip()
+    (root / "docs" / "gone.py").unlink()
+    assert derive_gate.size_problems(root, base) == []
+
+
 def test_rollback_env_selects_integration_and_source_env_selects_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -203,7 +214,7 @@ def source_tree(tmp_path: Path):
     assert added.code == 0, added.stderr
     diff = _git(REPO, "diff", "--binary", "HEAD")
     if diff:
-        applied = proc.run(("git", "apply", "-"), cwd=target, input=diff)
+        applied = proc.run(("git", "apply", "--index", "-"), cwd=target, input=diff)
         assert applied.code == 0, applied.stderr
     extra = [
         rel

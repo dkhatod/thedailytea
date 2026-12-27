@@ -46,7 +46,7 @@ export async function openReader(page: Page, baseURL: string | undefined): Promi
 	await page.context().addCookies([{ name: 'tdt_session', value: current, url: baseURL! }]);
 	await page.goto(EDITION, { waitUntil: 'networkidle' });
 	await expect(page.locator('.reader-bar')).toBeVisible();
-	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	await expect(page.locator('.curated-sheet').first()).toBeVisible();
 }
 
 export async function openReferenceNotebook(page: Page, baseURL: string | undefined, request: APIRequestContext) {

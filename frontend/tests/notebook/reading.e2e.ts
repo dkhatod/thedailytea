@@ -172,7 +172,7 @@ test('anchored production reader preserves annotation creation and removal seman
 	// The comment gutter needs a centred column with room beside it.
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const article = page.locator('.article-surface');
 	await expect(article.locator('mark[data-mark-id="mark-1"]')).toBeVisible();
 	await expect(article.locator('.inline-notes [data-comment-id="mark-1"]')).toBeVisible();
@@ -217,7 +217,7 @@ test('reading suggestion can be dismissed without attaching', async ({ page, bas
 	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
 	const note = await (await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Optional context', body: '' } })).json();
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await page.locator('.article-bar').getByRole('link', { name: 'Notebook' }).click();
 	await page.getByRole('button', { name: 'Dismiss article suggestion' }).click();
 	await expect(page.getByRole('complementary', { name: 'From your reading' })).toHaveCount(0);
@@ -229,7 +229,7 @@ test('reading context is explicit, preserves exact-version comments and returns 
 	const headers = { cookie: `tdt_session=${session()}`, 'content-type': 'application/json' };
 	const note = await (await request.post(`${FAKE_API}/v1/notes`, { headers, data: { title: 'Context desk', body: 'Writing stays.' } })).json();
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 	await expect(page.locator('.article-surface mark[data-mark-id="mark-1"]')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Open comment' })).toBeVisible();
