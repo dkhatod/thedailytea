@@ -423,6 +423,22 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the substack plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "plugins/taizen/**"
+tests = [
+  "backend/tests/test_curated_taizen_art.py",
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_plugin_taizen.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_source_capabilities.py",
+  "backend/tests/test_source_settings_db.py",
+  "scripts/tests/test_ext.py",
+  "scripts/tests/test_ext_direct_http.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, identity and source-settings DB discovery, worker registration, capability matrix, manifest kinds), run ext's repo and plugin checks, or load the taizen plugin and its materials declaration directly"
+[[tool.tdt.visibility.data_edges]]
 glob = "plugins/web_recipe/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
@@ -569,6 +585,13 @@ tests = [
 ]
 why = "the scripts tree below its top level (edition_reel and script tests) is walked by the repo-wide raw-spawn pin and the skip-guard test inventory; the top-level scripts/*.py row names the other script scanners"
 places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/size_debt_reasons.json"
+tests = [
+  "scripts/tests/test_check_sizes_write_tree.py",
+  "scripts/tests/test_size_debt_reasons.py",
+]
+why = "check_sizes and size_pins open this committed ledger by path; test_size_debt_reasons validates its live keys, strings and over-ceiling coverage, and test_check_sizes_write_tree copies the real ledger into its scratch dry-run (the other ledger tests build their own scratch repositories)"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/vulture_baseline.txt"
 tests = [
