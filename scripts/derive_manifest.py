@@ -9,6 +9,7 @@ path, writer/check, section marker, artifact owner or documented generated path 
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -553,11 +554,23 @@ def _commit_paths(root: Path, message: str, paths: list[str]) -> int:
             "commit", f"refused: non-derived path(s) would be committed: {', '.join(foreign)}"
         )
         return rederive.REFUSED
+    import wave_source  # pyrefly: ignore[missing-import] - commit date provenance owner
+
+    try:
+        stamp = wave_source._commit_stamp(root, "HEAD")
+    except wave_source.Refusal as exc:
+        rederive._say("commit", f"refused: {exc.message}")
+        return rederive.REFUSED
     added = proc.run(("git", "add", "--", *paths), cwd=root, timeout=60)
     if added.code != 0:
         rederive._say("commit", f"git add failed: {_detail(added)}")
         return rederive.REFUSED
-    ran = proc.run(("git", "commit", "-q", "-m", message, "--", *paths), cwd=root, timeout=120)
+    ran = proc.run(
+        ("git", "commit", "-q", "-m", message, "--", *paths),
+        cwd=root,
+        timeout=120,
+        env={**os.environ, **stamp},
+    )
     if ran.code != 0:
         rederive._say("commit", f"git commit failed: {_detail(ran)}")
         return rederive.REFUSED

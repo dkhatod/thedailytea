@@ -153,6 +153,7 @@ def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
         "spotify_client_id": "moved-spotify-client",
         "spotify_client_secret": "moved-spotify-secret",
         "environment": "test",
+        "engine_revision": "moved-engine",
     }
     if key in explicit:
         return explicit[key]

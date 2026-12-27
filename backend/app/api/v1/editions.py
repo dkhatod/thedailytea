@@ -24,6 +24,7 @@ from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.edition_picture_route import router as edition_picture_router
 from app.api.v1.edition_plan import router as edition_plan_router
+from app.api.v1.edition_replay import router as edition_replay_router
 from app.api.v1.edition_why import router as edition_why_router
 from app.api.v1.jobs import jobs_router
 from app.api.v1.pictures import router as pictures_router
@@ -52,6 +53,7 @@ router.include_router(pictures_router)
 router.include_router(edition_picture_router)
 router.include_router(edition_lookup_router)
 router.include_router(edition_plan_router)
+router.include_router(edition_replay_router)
 router.include_router(edition_why_router)
 router.include_router(jobs_router)
 
