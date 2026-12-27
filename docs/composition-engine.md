@@ -40,7 +40,7 @@ The stored `PagePlan` is the judge's record. The reader draws the projected wire
 `backend/app/services/compose_publication.py` owns the publish path; `curated_inputs.py` captures inputs, `compose_job.py` runs the job and `edition_publish.py` writes the edition.
 
 - **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
-- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
+- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
 - **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change in this path; the baseline and catalog follow [data model](data-model.md) and [schema](schema.md).
 
 ## Time and the press clock

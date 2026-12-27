@@ -16,6 +16,7 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING
 
+from app.repositories.edition_pictures import EditionPictureRepo
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.plan_wire import EditionPlanWireRepo
@@ -36,6 +37,7 @@ from app.services.artifact_verify import (
     verify_shipped_assets,
 )
 from app.services.composer_record import check_binding
+from app.services.edition_pictures import check_picture_rows
 
 if TYPE_CHECKING:
     from app.services.composed import Composed
@@ -83,6 +85,7 @@ async def write_edition(
     inclusion_failures = verify_inclusions(manifest, composed.inclusions)
     if inclusion_failures:
         raise ManifestInvalid("inclusions_mismatch", {})
+    check_picture_rows(plans, composed.picture_rows)
     shipped_failures = verify_shipped_assets(manifest, shipped_assets().root)
     if shipped_failures:
         raise ArtifactMissing(
@@ -118,6 +121,10 @@ async def write_edition(
         await EditionPlanWireRepo.beside(page_plans).add_wire(
             edition_id=composed.edition_id,
             artifacts=wire_rows,
+        )
+    if composed.picture_rows:
+        await EditionPictureRepo.beside(page_plans).add(
+            edition_id=composed.edition_id, rows=composed.picture_rows
         )
     await writes.add_items(composed.item_rows)
     await writes.add_cuts(composed.cut_rows)

@@ -20,8 +20,8 @@ from app.models.triggers import (
 from tests.db_server import migrate, scratch_database
 
 
-def test_catalog_declares_42_tables_and_complete_trigger_inventory() -> None:
-    assert len(Base.tables) == 42
+def test_catalog_declares_43_tables_and_complete_trigger_inventory() -> None:
+    assert len(Base.tables) == 43
     for table in SET_UPDATED_AT_TABLES:
         assert table in Base.tables
     for table in APPEND_GUARD_TABLES:
@@ -48,6 +48,7 @@ BOOTSTRAP_TABLES = (
     "edition_cuts",
     "edition_page_plans",
     "edition_plan_wire",
+    "edition_pictures",
     "publication_requests",
     "qualifications",
     "qualification_matches",
