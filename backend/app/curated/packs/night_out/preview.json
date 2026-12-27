@@ -88,7 +88,7 @@
           "events": []
         },
         "picture": null,
-        "credit": "The Daily Tea editorial fixture \u2014 authored for this probe; not a real article"
+        "credit": "The Daily Tea editorial fixture — authored for this probe; not a real article"
       },
       {
         "id": "image_graduation",
@@ -110,9 +110,9 @@
           "rows": [],
           "rows_complete": false,
           "credits": [],
-          "caption": "Graduation artwork \u2014 Kanye West (2007)",
-          "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)",
-          "alt": "Graduation artwork \u2014 Kanye West (2007)",
+          "caption": "Graduation artwork — Kanye West (2007)",
+          "credit": "Kanye West — Graduation (official album artwork, Apple Music/iTunes artwork CDN; ℗ 2007 UMG Recordings)",
+          "alt": "Graduation artwork — Kanye West (2007)",
           "zone": null,
           "events": []
         },
@@ -120,8 +120,8 @@
           "kind": "sleeve",
           "url": "https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/39/25/2d/39252d65-2d50-b991-0962-f7a98a761271/00602517483507.rgb.jpg/3000x3000bb.jpg",
           "label": null,
-          "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)",
-          "caption": "Graduation artwork \u2014 Kanye West (2007)",
+          "credit": "Kanye West — Graduation (official album artwork, Apple Music/iTunes artwork CDN; ℗ 2007 UMG Recordings)",
+          "caption": "Graduation artwork — Kanye West (2007)",
           "credit_label": null,
           "facts": {
             "capacity": {
@@ -241,7 +241,7 @@
             "content_hash": "b877085f44358b1e15b8f2eb950bafe07192829bc1bd87c302dc3a7c13feedf4"
           }
         },
-        "credit": "Kanye West \u2014 Graduation (official album artwork, Apple Music/iTunes artwork CDN; \u2117 2007 UMG Recordings)"
+        "credit": "Kanye West — Graduation (official album artwork, Apple Music/iTunes artwork CDN; ℗ 2007 UMG Recordings)"
       },
       {
         "id": "events_nightout",
@@ -253,7 +253,7 @@
         ],
         "priority": 3,
         "facts": {
-          "title": "Night Out \u2014 Thursday programme",
+          "title": "Night Out — Thursday programme",
           "meta": [
             "2026-12-24"
           ],
@@ -271,7 +271,7 @@
           "events": [
             {
               "id": "n1",
-              "label": "Doors \u00b7 first room",
+              "label": "Doors · first room",
               "at": "2026-12-24T19:00:00+00:00"
             },
             {
@@ -281,7 +281,7 @@
             },
             {
               "id": "n3",
-              "label": "Reading \u00b7 the sleeve",
+              "label": "Reading · the sleeve",
               "at": "2026-12-24T20:15:00+00:00"
             },
             {
@@ -291,7 +291,7 @@
             },
             {
               "id": "n5",
-              "label": "Full album \u00b7 side A",
+              "label": "Full album · side A",
               "at": "2026-12-24T21:00:00+00:00"
             },
             {
@@ -321,28 +321,79 @@
             "20 August 2016",
             "Boys Don't Cry"
           ],
-          "deck": "A white-framed portrait and its measured palette \u2014 17 tracks, 60:08.",
+          "deck": "A white-framed portrait and its measured palette — 17 tracks, 60:08.",
           "byline": null,
           "reading_minutes": null,
           "body": [],
           "rows": [
-            "Nikes",
-            "Ivy",
-            "Pink + White",
-            "Be Yourself",
-            "Solo",
-            "Skyline To",
-            "Self Control",
-            "Good Guy",
-            "Nights",
-            "Solo (Reprise)",
-            "Pretty Sweet",
-            "Facebook Story",
-            "Close to You",
-            "White Ferrari",
-            "Seigfried",
-            "Godspeed",
-            "Futura Free"
+            {
+              "title": "Nikes",
+              "duration_s": null
+            },
+            {
+              "title": "Ivy",
+              "duration_s": null
+            },
+            {
+              "title": "Pink + White",
+              "duration_s": null
+            },
+            {
+              "title": "Be Yourself",
+              "duration_s": null
+            },
+            {
+              "title": "Solo",
+              "duration_s": null
+            },
+            {
+              "title": "Skyline To",
+              "duration_s": null
+            },
+            {
+              "title": "Self Control",
+              "duration_s": null
+            },
+            {
+              "title": "Good Guy",
+              "duration_s": null
+            },
+            {
+              "title": "Nights",
+              "duration_s": null
+            },
+            {
+              "title": "Solo (Reprise)",
+              "duration_s": null
+            },
+            {
+              "title": "Pretty Sweet",
+              "duration_s": null
+            },
+            {
+              "title": "Facebook Story",
+              "duration_s": null
+            },
+            {
+              "title": "Close to You",
+              "duration_s": null
+            },
+            {
+              "title": "White Ferrari",
+              "duration_s": null
+            },
+            {
+              "title": "Seigfried",
+              "duration_s": null
+            },
+            {
+              "title": "Godspeed",
+              "duration_s": null
+            },
+            {
+              "title": "Futura Free",
+              "duration_s": null
+            }
           ],
           "rows_complete": true,
           "credits": [
@@ -358,8 +409,8 @@
           "kind": "sleeve",
           "url": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg/3000x3000bb.jpg",
           "label": null,
-          "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)",
-          "caption": "Blonde \u2014 Frank Ocean (20 August 2016)",
+          "credit": "Frank Ocean — Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)",
+          "caption": "Blonde — Frank Ocean (20 August 2016)",
           "credit_label": null,
           "facts": {
             "capacity": {
@@ -479,7 +530,7 @@
             "content_hash": "6aeeda0e657a94953f4351b75a8d3acc5d5d62810b4ab7cebe5a0bc08ed430c1"
           }
         },
-        "credit": "Frank Ocean \u2014 Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)"
+        "credit": "Frank Ocean — Blonde (official album artwork, Apple Music/iTunes artwork CDN; label Boys Don't Cry)"
       }
     ]
   }

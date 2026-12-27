@@ -1,0 +1,98 @@
+{
+  "schema_version": "16",
+  "presentation": {
+    "recipes": {
+      "surface": {
+        "house_quiet_surface": {
+          "grain_pitch_px": 1.4,
+          "grain_alpha": 0.26,
+          "grain_opacity": 0.55,
+          "fiber_pitch_px": 5.2,
+          "fiber_alpha": 0.18,
+          "fiber_opacity": 0.45,
+          "slip_tone": "stock",
+          "slip_opacity": 0.88,
+          "slip_shadow_opacity": 0.18,
+          "slip_rotation_deg": -0.35,
+          "field_enabled": false
+        }
+      },
+      "plate": {
+        "house_quiet_plate": {
+          "clip_points": 48,
+          "rotation_deg": -0.7,
+          "seed_swing_deg": 0.25,
+          "backing_count": 2,
+          "backing_tones": [
+            "paper",
+            "stock"
+          ],
+          "backing_opacity": 0.82,
+          "backing_rotation_deg": 1.1,
+          "shadow_opacity": 0.18,
+          "shadow_rotation_deg": -1.4,
+          "fragments": 1,
+          "field_enabled": false,
+          "duotone_enabled": false
+        }
+      },
+      "title": {
+        "house_quiet_title": {
+          "align": "left",
+          "overprint_enabled": false
+        }
+      },
+      "rows": {
+        "house_quiet_rows": {
+          "columns": 1,
+          "row_gap_px": 2,
+          "header_gap_px": 6,
+          "tail_gap_px": 8,
+          "num_width_px": 30,
+          "phone_num_width_px": 24,
+          "adaptive_columns": false
+        }
+      },
+      "palette_rail": {
+        "house_quiet_palette_rail": {
+          "swatches": 8,
+          "chip_w_px": 78,
+          "phone_chip_w_px": 36,
+          "chip_h_px": 28,
+          "phone_chip_h_px": 18,
+          "chip_gap_px": 6,
+          "label_gap_px": 4,
+          "rail_side": false
+        }
+      },
+      "furniture": {
+        "house_quiet_furniture": {
+          "rule_px": 1,
+          "colophon_columns": 3,
+          "slip_opacity": 0.9,
+          "slip_shadow_opacity": 0.14,
+          "shelf_enabled": false
+        }
+      },
+      "timeline": {
+        "house_quiet_timeline": {
+          "end_policy": "stated",
+          "venue_policy": "stated",
+          "undated": {
+            "mode": "refuse",
+            "word_key": "section.event.undated"
+          },
+          "tie_policy": "local_instant_source_order_id",
+          "tick_scale": "time",
+          "list_fallback": true
+        }
+      },
+      "shelf": {
+        "house_shelf_absent": {
+          "enabled": false
+        }
+      }
+    },
+    "sheets": {}
+  }
+}

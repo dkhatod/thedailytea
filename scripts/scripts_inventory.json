@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 215,
+  "count": 216,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -687,7 +687,7 @@
     "compose_ext_section": {
       "role": "library",
       "owner": "composition",
-      "lines": 332,
+      "lines": 386,
       "callers": {
         "make": [],
         "scripts": [
@@ -2032,7 +2032,7 @@
     "impact_frontend": {
       "role": "library",
       "owner": "lake",
-      "lines": 270,
+      "lines": 280,
       "callers": {
         "make": [],
         "scripts": [
@@ -3032,6 +3032,31 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/ops.py"
+      }
+    },
+    "owned_section_fixtures": {
+      "role": "gate",
+      "owner": "composition",
+      "lines": 336,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_owned_section_fixtures.py"
+        ],
+        "docs": [
+          "backend/app/curated/packs/festival_programme/README.md",
+          "backend/app/curated/packs/release_room/README.md",
+          "docs/composition-packs.md",
+          "docs/procedural-sections.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from backend/tests/test_owned_section_fixtures.py"
       }
     },
     "owns": {
