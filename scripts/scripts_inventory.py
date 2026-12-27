@@ -3,7 +3,7 @@
 Two facts about the top level of `scripts/`, each with one owner:
 
 * **`harness/scripts.toml`** is the register: one row per top-level `scripts/*.py` stating its
-  `role` (from `docs/harness/MAP.md`: gate · view · probe · library · registry · generated) and
+  `role` (from `scripts_inventory.py`: gate · view · probe · library · registry · generated) and
   `owner` (the subsystem that answers when it reds), plus `ceiling` and dated `[[raise]]` rows.
 * **`scripts/scripts_inventory.json`** is the derived census this script writes: role, owner, make
   verb/targets, selftest rows, callers (Makefile/scripts/tests/docs/CI), test, reachability.
@@ -56,7 +56,7 @@ REGISTRY = "harness/scripts.toml"
 INVENTORY = "scripts/scripts_inventory.json"
 #: `base_ceiling` at the register's opening; a granted slot is a dated `[[raise]]` row above it.
 OPENING_CEILING = 186
-#: `docs/harness/MAP.md`'s role set. A row outside it is not a decision anyone agreed to.
+#: `scripts/scripts_inventory.py`'s role set. A row outside it is not a decision anyone agreed to.
 ROLES = ("gate", "view", "probe", "library", "registry", "generated")
 #: The subsystems that answer for a script; each is named with its governing doc in the register.
 OWNERS = ("harness", "docs", "sizes", "landing", "lake", "composition", "corpus", "product")
@@ -69,7 +69,7 @@ NOTE = (
     "reading, never the rule. Do not edit by hand."
 )
 RETIRE = (
-    'retire one (docs/harness/MAP.md "Graduation": delete the file, its row and its test) or buy a '
+    'retire one ("Graduation": delete the file, its row and its test) or buy a '
     "slot with a dated [[raise]] row (date + why) and raise `ceiling` by one"
 )
 
@@ -109,7 +109,7 @@ def row_problem(name: str, row: Any) -> str | None:
     if role not in ROLES:
         return (
             f"`{name}` in {REGISTRY}: role {role!r} is not one of {', '.join(ROLES)}"
-            " (docs/harness/MAP.md)"
+            " (scripts/scripts_inventory.py)"
         )
     if not isinstance(owner, str) or owner not in OWNERS:
         return f"`{name}` in {REGISTRY}: owner {owner!r} is not one of {', '.join(OWNERS)}"

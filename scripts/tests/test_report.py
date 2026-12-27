@@ -11,7 +11,8 @@ here rather than trusted:
    artefact moves: that separates "read from an artefact" from "a literal beside one".
 3. **the committed page cannot drift.** Live rows are re-measured on every run, so they are
    allowed to differ; everything else — labels, sources, doc links, captured artefacts — is
-   pinned by a fingerprint and `--check` fails when it moves without the page being regenerated.
+   pinned by a fingerprint and `--check` fails when it moves without the page being regenerated;
+   source mode defers only the integration/wave-owned exact page check as DEFERRED/UNKNOWN.
 
 The tests re-derive the page through the same one seam the script has (`build(root, run)`): a
 root for the file facts and a `run` callable for the live ones. Nothing is monkeypatched.
@@ -27,6 +28,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import report  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CORPUS = {
@@ -303,18 +305,57 @@ def test_a_captured_document_without_a_tree_is_refused(tmp_path: Path) -> None:
     assert "100" not in cell.text
 
 
-def test_the_committed_page_is_current() -> None:
+def _report_page_freshness(code: int, detail: str, *, integration: bool) -> tuple[str, str]:
+    """Integration/wave grades exact page bytes; source defers its stale owned page as UNKNOWN."""
+    if code == 0:
+        return "fresh", detail
+    if code == 1:
+        if integration:
+            return "stale", detail
+        deferred = (
+            "DEFERRED/UNKNOWN: report page is integration/wave-owned; integration/wave must run"
+            " `scripts/report.py` at the clean tip"
+        )
+        return "deferred", f"{deferred}: {detail}"
+    return "blocked", detail
+
+
+def test_the_committed_page_is_current(record_property) -> None:
     """The drift guard: regenerate and compare; a dirty tree fails, never passes.
 
     Its numbers are a lane's, not the branch's — a lane re-rendered this page and `sizes` read
     `1764 … 2 over budget`, matching no sha. Failing on dirtiness keeps an uncommitted edit from
-    reading as current-or-moved; CI runs this in a clean checkout, the strict 0.
+    reading as current-or-moved; CI runs this in a clean checkout, the strict 0. Source mode
+    records DEFERRED/UNKNOWN for the integration-owned page; integration/wave stays strict.
     """
     code, said = report.check(REPO)
 
     dirty = report._dirty(REPO)  # pyrefly: ignore[private-usage]
     assert not dirty, f"uncommitted changes in this tree: {said}"
+    state, rendered = _report_page_freshness(code, said, integration=derive_gate.integration_mode())
+    if state == "deferred":
+        record_property("report_page_freshness", "DEFERRED/UNKNOWN:deferred_to_integration_wave")
+        print(rendered)
+        assert code == 1, said
+        return
     assert code == 0, said
+
+
+def test_source_mode_defers_stale_report_page_as_unknown() -> None:
+    state, detail = _report_page_freshness(1, "drifted at line 18", integration=False)
+    assert state == "deferred"
+    assert "DEFERRED/UNKNOWN" in detail and "integration/wave" in detail
+    assert "drifted at line 18" in detail
+    assert _report_page_freshness(0, "matches this tree", integration=False) == (
+        "fresh",
+        "matches this tree",
+    )
+
+
+def test_integration_mode_keeps_exact_report_page_freshness() -> None:
+    assert _report_page_freshness(1, "drifted", integration=True) == ("stale", "drifted")
+    assert _report_page_freshness(2, "uncommitted", integration=True) == ("blocked", "uncommitted")
+    assert _report_page_freshness(2, "uncommitted", integration=False)[0] == "blocked"
 
 
 def test_check_survives_a_live_fact_becoming_measurable(tmp_path: Path) -> None:

@@ -1,6 +1,6 @@
 """The blind review's verdict as data: one fixed JSON file and the refusal a lander reads.
 
-`docs/harness/REVIEW.md` owns the convention. The reviewer (or the manager from the review's
+`scripts/review_verdict.py` owns the convention. The reviewer (or the manager from the review's
 closing block) writes `harness-local/review/verdicts/<lane>.json`:
 
     {"lane": "lane/x", "sha": "<reviewed tip>",

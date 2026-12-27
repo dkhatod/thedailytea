@@ -26,7 +26,7 @@ SELF_AUDIT_GATES: tuple[Gate, ...] = (
             "a verb that does not exist"
         ),
         proves=(
-            "every backticked `make <target>` in the pages a lane reads now - `docs/harness/`, "
+            "every backticked `make <target>` in the pages a lane reads now - `docs/`, "
             "the agent-facing `AGENTS.md` and `README` files - names a rule the Makefile has, "
             "and so does every docstring or comment line that starts with `make`"
         ),

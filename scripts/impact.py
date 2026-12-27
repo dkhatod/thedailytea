@@ -46,7 +46,7 @@ the output cannot disagree:
 1. ``imports`` -- the reverse closure of the changed files. A deletion seeds the
    same closure from the statements still naming the path and the files that named
    it at `base`: ``deletion (N importer(s) named it / K base-tree importer(s))``. A
-   rename maps old -> new: the new path is in `changed()` and old-path namers seed too:
+   rename maps old -> new; old namers seed too. A deleted test leaf needs no namer:
 2. ``pytest`` -- the change is loaded rather than imported, and the clause names
    the loading: ``pytest (conftest covers N test file(s) under it)``,
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
@@ -65,7 +65,7 @@ nobody made.
 A change the ladder cannot place is a **fallback** -- ``→ cannot attribute this
 change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
 selection. Four limits remain: no ``[tool.tdt.visibility] path_roots`` (``no layout:``),
-an undeclared load site (``load site:``), a deleted path no namer names (``deletion:``),
+an undeclared load site (``load site:``), a deleted non-test path no namer names (``deletion:``),
 and a file nothing static reaches (``no importer:``). The blind fallback names the file
 and the two ways out -- declare the real consumer in ``[[tool.tdt.visibility.data_edges]]``
 or pin it in ``scripts/blind_pins.json``; ``test_blind_inventory.py`` refuses a new

@@ -42,7 +42,7 @@ NAME := not-a-target
 
 def _root(tmp_path: Path, **pages: str) -> Path:
     root = tmp_path / "repo"
-    (root / "docs" / "harness").mkdir(parents=True)
+    (root / "docs" / "guide").mkdir(parents=True)
     (root / "briefs").mkdir()
     (root / "Makefile").write_text(MAKEFILE, encoding="utf-8")
     for name, text in pages.items():
@@ -54,7 +54,7 @@ def _root(tmp_path: Path, **pages: str) -> Path:
 
 def test_prose_is_not_an_instruction_and_a_backticked_verb_is(tmp_path: Path, capsys) -> None:
     """`make the page valid` is English; `` `make alpha` `` is a claim. Backticks decide it."""
-    root = _root(tmp_path, **{"docs__harness__A.md": "Make the page valid, then `make alpha`.\n"})
+    root = _root(tmp_path, **{"docs__guide__A.md": "Make the page valid, then `make alpha`.\n"})
     assert vocab.main(["--root", str(root)]) == 0
     out = capsys.readouterr().out
     assert "1 claim(s) in 1 file(s) (1 page · 0 python)" in out, out
@@ -65,10 +65,10 @@ def test_a_dead_verb_in_a_tooling_page_is_a_red_and_names_the_nearest_real_one(
     tmp_path: Path, capsys
 ) -> None:
     """The page says `make test`; the tree has `test-visible`. The reader needs that word."""
-    root = _root(tmp_path, **{"docs__harness__A.md": "Run `make test` before landing.\n"})
+    root = _root(tmp_path, **{"docs__guide__A.md": "Run `make test` before landing.\n"})
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
-    assert "RED docs/harness/A.md:1 `make test`" in out, out
+    assert "RED docs/guide/A.md:1 `make test`" in out, out
     assert "`make test-visible`" in out, (
         "a red without the nearest real verb is a search, not a fix"
     )
@@ -85,7 +85,7 @@ def test_a_stale_brief_is_counted_and_never_blocks(tmp_path: Path, capsys) -> No
 def test_the_tracked_standard_is_enforced_and_an_untracked_brief_is_not(
     tmp_path: Path, capsys
 ) -> None:
-    """What a lane reads now is `docs/harness/`; the lane briefs are untracked history.
+    """What a lane reads now is `docs/guide/`; the lane briefs are untracked history.
 
     The split is `AGENTS.md`'s own: the standard is tracked and routed, its old harness-local
     paths are pointers. A gate that enforced an untracked copy could be satisfied by editing a
@@ -94,20 +94,20 @@ def test_the_tracked_standard_is_enforced_and_an_untracked_brief_is_not(
     root = _root(
         tmp_path,
         **{
-            "docs__harness__HEAD.md": "`make board`\n",
+            "docs__guide__HEAD.md": "`make board`\n",
             "briefs__lane-xyz.md": "`make board`\n",
         },
     )
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
-    assert "docs/harness/HEAD.md" in out and "lane-xyz" not in out, out
+    assert "docs/guide/HEAD.md" in out and "lane-xyz" not in out, out
 
 
 def test_a_phony_only_target_exists_and_an_assignment_does_not(tmp_path: Path, capsys) -> None:
     """`.PHONY: alpha selftest` names real verbs; `NAME := x` is a variable, not a target."""
     root = _root(
         tmp_path,
-        **{"docs__harness__A.md": "`make alpha` `make selftest` `make NAME`\n"},
+        **{"docs__guide__A.md": "`make alpha` `make selftest` `make NAME`\n"},
     )
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
@@ -170,7 +170,7 @@ def test_a_planned_target_is_counted_and_never_red(tmp_path: Path, capsys) -> No
     page = (
         "## The board\n`make board` (planned, not built) should print unlanded age in one screen.\n"
     )
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 0
     out = capsys.readouterr().out
     assert "1 planned (admitted absent)" in out, out
@@ -181,7 +181,7 @@ def test_an_unhedged_dead_verb_next_to_a_planned_one_is_still_red(tmp_path: Path
     """One admitted-absent claim does not excuse its neighbour: the marker is per claim."""
     root = _root(
         tmp_path,
-        **{"docs__harness__A.md": "`make board` is planned\n\nRun `make gate` first.\n"},
+        **{"docs__guide__A.md": "`make board` is planned\n\nRun `make gate` first.\n"},
     )
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
@@ -195,7 +195,7 @@ def test_a_struck_verb_is_a_removal_and_not_an_instruction(tmp_path: Path, capsy
     the first ratchet run redded the law page for every verb it had already retired.
     """
     page = "`make board` should print; `~~`make value`~~` is not an instruction.\n"
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     vocabulary = vocab.main(["--root", str(root)])
     out = capsys.readouterr().out
     assert "`make value`" not in out, out
@@ -204,7 +204,7 @@ def test_a_struck_verb_is_a_removal_and_not_an_instruction(tmp_path: Path, capsy
 
 def test_json_names_the_page_the_line_and_the_nearest(tmp_path: Path, capsys) -> None:
     """Another tool reads this: the nearest verb is a list, not a sentence to parse."""
-    root = _root(tmp_path, **{"docs__harness__A.md": "`make test`\n"})
+    root = _root(tmp_path, **{"docs__guide__A.md": "`make test`\n"})
     assert vocab.main(["--root", str(root), "--json"]) == 1
     payload = json.loads(capsys.readouterr().out)
     assert payload["enforced_reds"][0]["target"] == "test"
@@ -218,15 +218,15 @@ def test_a_fenced_command_is_a_claim_even_without_backticks(tmp_path: Path, caps
     shell block is the strongest instruction a page carries, so a gate that only reads backticks
     watches the wrong sentence.
     """
-    root = _root(tmp_path, **{"docs__harness__A.md": "```sh\nmake board --fast\n```\n"})
+    root = _root(tmp_path, **{"docs__guide__A.md": "```sh\nmake board --fast\n```\n"})
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
-    assert "RED docs/harness/A.md:2 `make board`" in out, out
+    assert "RED docs/guide/A.md:2 `make board`" in out, out
 
 
 def test_a_commented_line_inside_a_fence_is_not_a_command(tmp_path: Path, capsys) -> None:
     """`# make board` is a note about a command nobody runs; a claim is a command."""
-    root = _root(tmp_path, **{"docs__harness__A.md": "```sh\n# make board (planned)\n```\n"})
+    root = _root(tmp_path, **{"docs__guide__A.md": "```sh\n# make board (planned)\n```\n"})
     assert vocab.main(["--root", str(root)]) == 0
     out = capsys.readouterr().out
     assert "0 claim(s)" in out, out
@@ -234,7 +234,7 @@ def test_a_commented_line_inside_a_fence_is_not_a_command(tmp_path: Path, capsys
 
 def test_the_substitution_form_is_a_claim(tmp_path: Path, capsys) -> None:
     """`$(make board)` runs the target and inlines the answer: the verb is taught either way."""
-    root = _root(tmp_path, **{"docs__harness__A.md": "the count is `$(make board)` today\n"})
+    root = _root(tmp_path, **{"docs__guide__A.md": "the count is `$(make board)` today\n"})
     assert vocab.main(["--root", str(root)]) == 1
     assert "`make board`" in capsys.readouterr().out
 
@@ -247,7 +247,7 @@ def test_an_admission_two_lines_above_in_the_same_paragraph_admits(tmp_path: Pat
         "the age of every open patch,\n"
         "and it is planned and not built.\n"
     )
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 0
     assert "1 planned (admitted absent)" in capsys.readouterr().out
 
@@ -257,7 +257,7 @@ def test_an_admission_in_another_paragraph_does_not_excuse_a_command(
 ) -> None:
     """The boundary, pinned so it is a decision and not an accident: a plan is one paragraph."""
     page = "The board is planned and not built.\n\n`make board` should print unlanded age.\n"
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 1
     assert "`make board`" in capsys.readouterr().out
 
@@ -269,7 +269,7 @@ def test_a_removed_column_does_not_excuse_a_command_to_run_it(tmp_path: Path, ca
     that gives the command ("run") is the one that turns a plan back into an instruction.
     """
     page = "The `board` column was removed in the rewrite.\nRun `make board` now.\n"
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
     assert "`make board`" in out and "0 planned" in out, out
@@ -278,10 +278,10 @@ def test_a_removed_column_does_not_excuse_a_command_to_run_it(tmp_path: Path, ca
 def test_a_struck_span_cannot_cross_a_line(tmp_path: Path, capsys) -> None:
     """Two stray tildes in separate paragraphs used to swallow every claim between them."""
     page = "Marks look like ~~\n\nrun `make board` now\n\n~~ and again.\n"
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 1
     out = capsys.readouterr().out
-    assert "RED docs/harness/A.md:3 `make board`" in out, out
+    assert "RED docs/guide/A.md:3 `make board`" in out, out
 
 
 def test_a_docstring_promising_a_target_the_tree_lacks_is_a_red(tmp_path: Path, capsys) -> None:
@@ -350,7 +350,7 @@ def test_a_page_that_names_a_target_as_absent_in_the_same_sentence_is_exempt(
 ) -> None:
     """ "There is deliberately no `make board` alias" is the honest way to name a phantom."""
     page = "There is deliberately no `make board` alias, because it collapses two answers.\n"
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 0
     assert "1 planned (admitted absent)" in capsys.readouterr().out
 
@@ -360,7 +360,7 @@ def test_a_page_that_names_a_target_as_never_built_in_the_same_paragraph_is_exem
 ) -> None:
     """The `harness/README.md` shape: explaining a phantom is how the reader learns the rule."""
     page = "`make board` proves why the layer runs first: it names a target that never existed.\n"
-    root = _root(tmp_path, **{"docs__harness__A.md": page})
+    root = _root(tmp_path, **{"docs__guide__A.md": page})
     assert vocab.main(["--root", str(root)]) == 0
     assert "1 planned (admitted absent)" in capsys.readouterr().out
 

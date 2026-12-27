@@ -1,6 +1,6 @@
 """The blind review's verdict is data: `scripts/review_verdict.py` refuses every non-landing.
 
-The rule lives in `docs/harness/REVIEW.md`: a landing proceeds only with verdict `trustworthy` or
+The rule lives in `scripts/review_verdict.py`: a landing proceeds only with verdict `trustworthy` or
 `trustworthy with the stated gap` AND `blockers: []`, and the follow-ups are printed ready to append
 to `FOLLOWUPS.md`. `trustworthy with the stated gap` must record its gap (`could_not_check`
 non-empty or a non-empty `gap` key), while plain `trustworthy` needs none. This file pins each

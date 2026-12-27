@@ -36,7 +36,7 @@ def _baseline() -> dict[str, str]:
     a page under the cut, and a README with no personal path."""
     return {
         "Makefile": MAKEFILE,
-        "docs/harness/HEAD.md": "# head\n\n## section\n\ntext\n",
+        "docs/guide/HEAD.md": "# head\n\n## section\n\ntext\n",
         "docs/page.md": f"see `{TOOL}:1`\n",
         TOOL: TOOL_LINES,
         "README.md": "run `make alpha`\n",
@@ -76,10 +76,10 @@ def _page_claim(page: str, text: str, target: str) -> tuple[dict[str, str], str]
 
 def _phantom_in_docs_harness() -> Case:
     target = "ghost"
-    files, claim = _page_claim("docs/harness/PAGE.md", f"run `make {target}` now\n", target)
+    files, claim = _page_claim("docs/guide/PAGE.md", f"run `make {target}` now\n", target)
     return _vocab(
         "phantom-in-enforced-page",
-        "a dead verb on a docs/harness page is a red with a nearest-target hint",
+        "a dead verb on a docs/guide page is a red with a nearest-target hint",
         files,
         claim,
         contains=("RED", "no such target"),
@@ -129,7 +129,7 @@ def _phantom_in_docstring() -> Case:
 def _planned_phantom() -> Case:
     target = "ghost"
     files, _ = _page_claim(
-        "docs/harness/PAGE.md", f"`make {target}` is planned and not built yet.\n", target
+        "docs/guide/PAGE.md", f"`make {target}` is planned and not built yet.\n", target
     )
     return Case(
         "planned-target-is-not-a-red",
@@ -142,7 +142,7 @@ def _planned_phantom() -> Case:
 
 def _struck_phantom() -> Case:
     target = "ghost"
-    files, _ = _page_claim("docs/harness/PAGE.md", f"~~`make {target}`~~ was retired.\n", target)
+    files, _ = _page_claim("docs/guide/PAGE.md", f"~~`make {target}`~~ was retired.\n", target)
     return _clean(
         "struck-target-is-not-a-red",
         "struck text records a removal; reading it as an instruction is the false red it prevents",

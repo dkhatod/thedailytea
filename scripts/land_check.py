@@ -99,6 +99,7 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     record_selection,
     red_detail,
     red_nodeids,
+    resolve_commit,
     run_row,
     skip_refusal,
 )
@@ -145,11 +146,11 @@ CHECK_STAGES: tuple[str, ...] = (
 #: This tree's observer CLI (`tools/observe`): the one owner of `observe run` and
 #: `observe affected --record`.
 OBSERVE = ROOT / "tools" / "observe"
+SHA = land_rows.SHA
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
-SHA = re.compile(r"^[0-9a-f]{7,40}$")
 
-#: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
+#: Where the blind review's verdict file lives (scripts/review_verdict.py): untracked and local, one
 #: JSON per lane, named by the lane's branch without its `lane/` prefix.
 REVIEWS = Path("harness-local/review/verdicts")
 #: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
@@ -380,7 +381,7 @@ def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run)
     except FileNotFoundError:
         return NOT_MEASURED, (
             f"NOT MEASURED: {len(code)} code path(s) in the diff and no {rel}: the reviewer "
-            "writes it (docs/harness/REVIEW.md)"
+            "writes it (scripts/review_verdict.py)"
         )
     except review_verdict.Refused as refused:
         return 1, f"{rel}: {refused.reason}"
@@ -404,10 +405,7 @@ def run_checks(
     if not base:
         print("land-check: exit 2 — NOT MEASURED: no BASE given; pass BASE=<sha>")
         return NOT_MEASURED
-    if (
-        not SHA.fullmatch(base)
-        or git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", run=run).code != 0
-    ):
+    if not resolve_commit(base, root, run):
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
     if lane is not None:
@@ -527,8 +525,16 @@ def run_suite(
         print(f"land-suite: exit 2 — NOT MEASURED: {exc}")
         return NOT_MEASURED
     if base:
+        resolved = resolve_commit(base, root, run)
+        if not resolved:
+            print(f"land-suite: exit 2 — NOT MEASURED: BASE {base!r} is not a sha")
+            return NOT_MEASURED
+        base = resolved
         code, detail = record_selection(base, root, run, python=exe)
         print(f"land-suite: selection · exit {code} · {detail}", flush=True)
+        if code != 0:
+            print("land-suite: exit 2 — NOT MEASURED: selection not recorded; run not started")
+            return NOT_MEASURED
     else:
         print(
             "land-suite: selection not recorded — no BASE given (pass BASE=<integration tip>"

@@ -162,7 +162,7 @@ reachable:
 # default origin/main: a recipe passes BASE=<ref> only when a caller names it on the command line
 # (`CALLER_BASE_ARG`), and with no BASE the scripts resolve through `scripts/base_refusal.py::
 # start_sha()` (merge-base HEAD @{upstream}) or refuse exit 2 with `pass BASE=<sha>`.
-CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+CALLER_BASE_ARG = $(if $(and $(filter command line,$(origin BASE)),$(strip $(BASE))),--base '$(strip $(BASE))',)
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam $(CALLER_BASE_ARG)
 	uv run harness/bin/harness.py scrub
@@ -997,13 +997,15 @@ walls-refresh:
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
 # `verify.yml` calls it on every pull request and push; the landing gate is
 # `make verify-changed BASE=<sha>` and `land-check` keeps owner-tests=verify-changed. `make
-# land-suite` is an optional/manual whole Python truth run (every pytest root in
+# land-suite [BASE=<sha>]` is an optional/manual whole Python truth run (every pytest root in
 # `land_suite_config.SUITE_PATHS`) on a clean tree in parallel (`-n auto --dist loadfile -p
 # no:randomly`; `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2),
 # writing `.cache/land/suite_green.json` `{digest, sha, scope, passed, failed, skipped, xfail,
 # corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the
 # receipt); it is not a landing obligation and no local floor or push/PR CI reads or requires the
-# receipt (verify.yml's land-suite job is workflow_dispatch-only). No check re-reads it and
+# receipt (verify.yml's land-suite job is workflow_dispatch-only). Passing BASE=<merge sha>
+# forwards --base to land_check --suite so the landing's shadow selection is recorded at the
+# clean tree's head sha beside the truth run; `make escape-rate` joins them. No check re-reads it and
 # `walls-refresh` never does. One script hosts both modes and owns the argv nightly's
 # `scripts/known_reds.py` reuses; the verbs and gates are unchanged. `make land-corpus` runs
 # every corpus-referencing test file
@@ -1026,7 +1028,7 @@ land-check:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	uv run python scripts/land_check.py --base "$$base" $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 land-suite:
-	uv run python scripts/land_check.py --suite
+	uv run python scripts/land_check.py --suite $(CALLER_BASE_ARG)
 land-corpus:
 	uv run python scripts/land_check.py --corpus
 
@@ -1179,7 +1181,7 @@ explain:
 
 # --- The agent-facing gate, set up thin: frozen plain-English obligations with a checker and a ---
 # witness each (`scripts/obligations_check.py`, `harness/obligations.toml`). Not wired into
-# verify-static: the gate decision follows review of the spike (docs/harness/OBLIGATIONS.md).
+# verify-static: the gate decision follows review of the spike.
 # With no ARGS every rule runs and prints its state + cost; `ARGS="--base <sha>"` runs only rules
 # whose applies_to matches the diff; `ARGS=--verify-witnesses` checks every witness exists;
 # `ARGS="--freeze --version <N>"` is the owner action that bumps the version and the digest.
@@ -1228,8 +1230,8 @@ config:
 # was `No rule to make target 'help'`, and `make explain` -- the full inventory -- was announced by
 # nothing, so the door was only found by choosing to read a page. The generated card that used to
 # render here was a third router and was deleted by the owner's ruling (16 Dec); this door is a
-# static echo of the four agent verbs in `docs/harness/MAP.md`, the full inventory (`make explain
-# ARGS=--map`) and the question router (`docs/harness/README.md`), and nothing else.
+# static echo of the four agent verbs, the full inventory (`make explain ARGS=--map`) and the
+# question router (`docs/README.md`), and nothing else.
 # `scripts/tests/test_tool_inventory.py::test_first_minute` holds it: exit 0, three or more commands
 # in the output that `make -n` resolves, and no more lines than this static ceiling.
 .PHONY: help
@@ -1309,12 +1311,11 @@ concepts:
 # greps for 'enlarge'." Every row is derived on the run from five sources (contracts, the critic
 # rule registry, decision functions, constants and style rows, and the tests that assert them) with
 # `file:line`, the identifier it is called by there, and the kind of ownership -- no hand-written
-# map. A word with no contract owner also gets the tree's own word for it: the words written on the
-# same prose line anywhere in `backend/app` (a shared line is the tree's claim that two words name
-# one thing, and the row prints that line, so a reader can disagree), which is how a reader's
-# `enlarge` reaches `contracts/picture_scale.py`, whose words are `upscaled` and `max_factor`. A
-# word nothing owns exits 2 and names the nearest words the index does hold, never a green empty
-# table.
+# map. A term also gets the tree's own words for it: the words written on the defining prose line
+# in `backend/app` (a shared line is the tree's claim that two words name one thing, and the row
+# prints that line, so a reader can disagree); that links `enlarge` to `upscaled`, which is how
+# `contracts/picture_scale.py` states the rule beside its `enlarged_*` fields. A word nothing owns
+# exits 2 and names the nearest words the index does hold, never a green empty table.
 #   make owns TERM=enlarge            # the owners, the bridge, and no prose
 #   make owns TERM=caption ARGS=--all # every row, not the first ten
 #   make owns TERM=air ARGS=--json    # the rows as data, for a caller
@@ -1438,7 +1439,7 @@ verdict:
 # `scripts/` or `harness/` (coverage_collect skips both), or a red already on your base.
 # 0 green, 1 red, 2 could not be measured (and no stage is red) -- see the named stage; a dirty
 # tree is reported, never fatal. make reports 2 for any failed recipe, so the tool's own code is
-# the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
+# the last line it prints. See `make explain ARGS=quick`.
 # ADR 0195 puts the two recordable populations here, where a lane asks what the affected stage can
 # see: `scripts/denominator.py`'s `recordable_line`, the facts the deleted `quick` registry row held.
 .PHONY: quick
@@ -1450,7 +1451,7 @@ quick:
 # 21 make targets were named in tooling pages and defined nowhere (`make board`, `make impact`,
 # `make interview`, `make routine`, `make worktrees`): the page said "use this", the tool said
 # "there is no this", and the agent either invented a substitute or spent a turn guessing.
-# Enforced on what a lane reads NOW (`docs/harness/`, `AGENTS.md`, `briefs/HEAD.md`); a prompt for
+# Enforced on what a lane reads NOW (`docs/`, `AGENTS.md`, `harness/README.md`); a prompt for
 # a finished lane is history and only printed. Backticks are the heuristic -- `make the page valid`
 # is English, `` `make selftest` `` is an instruction -- so prose cannot red this gate.
 .PHONY: vocabulary
@@ -1524,7 +1525,7 @@ cost:
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
 
 # --- Capacity: what each command class costs, then the rung the queue books (docs/testing-visibility.md) ---
-# The design of record is `docs/harness/CAPACITY.md`, and the correction that
+# The design of record is `harness/harness.toml`, and the correction that
 # governs it is the owner's: the scarce resource is **CPU, not RAM**. Tests were saturating the
 # machine and slowing the owner's own work while the 2.3 GB peaks never hurt, so this reads `cpu_s`
 # (utime+stime, written by `scripts/memguard.sh` since the capacity lane) beside wall `seconds`.
