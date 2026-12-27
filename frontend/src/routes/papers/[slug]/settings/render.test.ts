@@ -28,10 +28,31 @@ const data: Omit<PaperSettingsData, 'next_name' | 'next_id'> & { next_name: null
 	time: '06:30',
 	timezone: 'America/New_York',
 	sources: [source()],
-	deskRows: [
-		{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, default_hidden: false, stated: false },
-		{ desk_id: 'world', name: 'World', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
-	],
+	sectionsConfig: {
+		rooms: ['less', 'usual', 'more'],
+		sections: [
+			{
+				id: 'news', name: 'News', parent: null, position: 0, hidden: false, room: 'usual', origin: 'style',
+				intent: { emphasis: 'image_first' }, mode: 'derived',
+				constraints: {
+					allowed_capabilities: null, required_capabilities: [], forbidden: [], assignments: [],
+					featured_source: null, optional: [], palette_from: null, obligations: [], require: []
+				},
+				priority: 0, cap: null, fallback: false
+			},
+			{
+				id: 'world', name: 'World', parent: 'news', position: 0, hidden: false, room: 'usual', origin: 'style',
+				intent: { emphasis: 'image_first' }, mode: 'derived',
+				constraints: {
+					allowed_capabilities: null, required_capabilities: [], forbidden: [], assignments: [],
+					featured_source: null, optional: [], palette_from: null, obligations: [], require: []
+				},
+				priority: 0, cap: null, fallback: false
+			}
+		],
+		routes: [],
+		graph: { groups: [], relations: [] }
+	},
 	summary: {
 		total: 1, in_paper: 1, changed: 0, failing: 0, quiet: 0, by_desk: [], by_kind: []
 	},
@@ -72,6 +93,12 @@ describe('the paper settings page (reading-nook surface)', () => {
 	it('reads as empty before anything is followed', () => {
 		const html = page({ sources: [] });
 		expect(html).toContain('Nothing followed yet');
+	});
+
+	it('offers the paper-owned routing preview on the Settings tab', () => {
+		const html = page();
+		expect(html).toContain('Where stories would print');
+		expect(html).toContain('Preview routing');
 	});
 
 	it('converts ISO Sunday (7) for the surface without losing the day', () => {

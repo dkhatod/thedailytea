@@ -16,10 +16,12 @@ import type { Actions, PageServerLoad } from './$types';
 import { parseScheduleForm, type PaperSchedule } from '../../../../lib/paper/schedule';
 import { changesFrom } from '../../../../lib/settingsV5/form';
 import { DESKS } from '../../../../lib/settingsV5/desks';
-import type { DeskApi, DeskChoiceBody } from '../../../../lib/settingsV5/deskChoices';
+import type { components } from '../../../../lib/api/generated/client';
 import type {
 	LibraryPage, MemoryReport, PaperSettingsData, SourceChange, Treatment
 } from '../../../../lib/settingsV5/types';
+
+type Schemas = components['schemas'];
 
 const profile = (event: RequestEvent) =>
 	`/v1/papers/${encodeURIComponent(event.params.slug ?? '')}`;
@@ -35,20 +37,20 @@ export const load: PageServerLoad = async (event) => {
 	const view = event.url.searchParams.get('view') === 'library' || event.url.searchParams.has('setup') || event.url.searchParams.has('settings') ? 'library' : 'paper';
 	const q = event.url.searchParams.get('q') ?? '';
 	const scope = event.url.searchParams.get('scope') === 'all' ? 'all' : 'paper';
-	const [schedule, memory, paper, desks] = await Promise.all([
+	const [schedule, memory, paper, sections] = await Promise.all([
 		apiFetch<PaperSchedule>(event, `${profile(event)}/schedule`),
 		apiFetch<MemoryReport>(event, `${profile(event)}/memory`),
 		apiFetch<{ id: string; name: string }>(event, profile(event)),
-		apiFetch<{ desks: DeskApi[] }>(event, `${profile(event)}/desks`)
+		apiFetch<Schemas['SectionsOut']>(event, `${profile(event)}/sections`)
 	]);
-	for (const result of [schedule, memory, paper, desks]) {
+	for (const result of [schedule, memory, paper, sections]) {
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			if (result.status === 404 || result.status === 422) error(404, 'Paper not found');
 			error(502, messageFor(result.code));
 		}
 	}
-	if (!schedule.ok || !memory.ok || !paper.ok || !desks.ok) error(502, 'Something went wrong.');
+	if (!schedule.ok || !memory.ok || !paper.ok || !sections.ok) error(502, 'Something went wrong.');
 
 	                                                                         
 	                                                              
@@ -81,7 +83,7 @@ export const load: PageServerLoad = async (event) => {
 		time: schedule.data.time,
 		timezone: schedule.data.timezone,
 		sources: allItems,
-		deskRows: desks.data.desks,
+		sectionsConfig: sections.data,
 		summary: summary ?? { total: 0, in_paper: 0, changed: 0, failing: 0, quiet: 0, by_desk: [], by_kind: [] },
 		memory: memory.data,
 		view,
@@ -177,24 +179,31 @@ export const actions: Actions = {
 		if (schedule && !schedule.ok) return fail(400, { message: schedule.message });
 		const changes = changesFrom(form);
 		const written: string[] = [];
+		let savedSections: Schemas['SectionsOut'] | undefined;
+		let savedReceipt: Schemas['RoutingReceipt'] | undefined;
 
-		                                                                                  
-		const deskField = form.get('desks');
-		if (typeof deskField === 'string') {
-			let body: DeskChoiceBody[];
+		const sectionsField = form.get('sections');
+		if (typeof sectionsField === 'string') {
+			let body: Record<string, unknown>;
 			try {
-				body = JSON.parse(deskField);
+				body = JSON.parse(sectionsField) as Record<string, unknown>;
 			} catch {
 				return fail(400, { message: 'The sections were not understood.' });
 			}
-			const result = await apiFetch(event, `${profile(event)}/desks`, { method: 'PUT', body: { desks: body } });
+			const result = await apiFetch<Schemas['SaveSectionsOut']>(event, `${profile(event)}/sections`, {
+				method: 'PUT', body
+			});
 			if (!result.ok) {
 				if (result.status === 401) redirect(303, '/login');
 				if (result.status === 404) error(404, 'Paper not found');
 				return fail(result.status >= 500 ? 502 : result.status, {
-					message: `Sections were not saved: ${messageFor(result.code)}`
+					message: result.code === 'invalid_section_config'
+						? 'Those sections are not valid together: check the names, order and routes.'
+						: `Sections were not saved: ${messageFor(result.code)}`
 				});
 			}
+			savedSections = result.data.sections;
+			savedReceipt = result.data.receipt;
 			written.push('sections: saved');
 		}
 
@@ -242,7 +251,35 @@ export const actions: Actions = {
 			}
 			written.push(`arrival: ${timed.data.days.join(',')} at ${timed.data.time}`);
 		}
-		return { saved: written };
+		return savedSections
+			? { saved: written, sections: savedSections, receipt: savedReceipt }
+			: { saved: written };
+	},
+
+	preview: async (event) => {
+		const form = await event.request.formData();
+		const raw = form.get('sections');
+		let config: Record<string, unknown> | null = null;
+		if (typeof raw === 'string' && raw) {
+			try {
+				config = JSON.parse(raw) as Record<string, unknown>;
+			} catch {
+				return fail(400, { message: 'The sections were not understood.' });
+			}
+		}
+		const result = await apiFetch<Schemas['RoutingPreview']>(event, `${profile(event)}/routing/preview`, {
+			method: 'POST', body: config ? { config } : {}
+		});
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			if (result.status === 404) error(404, 'Paper not found');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				message: result.code === 'invalid_section_config'
+					? 'Those sections are not valid together: check the names, order and routes.'
+					: `The routing preview could not be made: ${messageFor(result.code)}`
+			});
+		}
+		return { preview: result.data };
 	},
 
 	generate: async (event) => {

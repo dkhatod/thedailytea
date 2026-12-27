@@ -6,7 +6,10 @@
                                                      
    
 import { expect, test } from '@playwright/test';
-import { FAKE_API, PREVIEW_URL } from '../../../tests/ports';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { FAKE_API } from '../../../tests/ports';
 
 const PROFILE = '00000000-0000-4000-8000-00000000000b';
 const SETTINGS = `/papers/${PROFILE}/settings`;
@@ -14,16 +17,315 @@ const DEVICE_KEY = `paper-settings-device:v1:${PROFILE}`;
 const LONG_MARGIN = '#row-30000000-0000-4000-8000-000000000001';
 const HARBOUR = '30000000-0000-4000-8000-000000000003';
 
+const MOCK_CONSTRAINTS = {
+	allowed_capabilities: null as string[] | null,
+	required_capabilities: [] as string[],
+	forbidden: [] as string[],
+	assignments: [] as string[],
+	featured_source: null as string | null,
+	optional: [] as string[],
+	palette_from: null as string | null,
+	obligations: [] as unknown[],
+	require: [] as unknown[]
+};
+type MockConstraints = typeof MOCK_CONSTRAINTS;
+interface MockSection {
+	id: string;
+	name: string;
+	parent: string | null;
+	position: number;
+	hidden: boolean;
+	room: string;
+	origin: 'style' | 'custom';
+	intent: { emphasis: string };
+	mode: 'derived';
+	constraints: MockConstraints;
+	priority: number;
+	cap: number | null;
+	fallback: boolean;
+}
+interface MockRoute { source: string; section: string; relation: 'home' | 'also' | 'never' }
+interface MockGraph { groups: unknown[]; relations: unknown[] }
+interface MockConfig { sections: MockSection[]; routes: MockRoute[]; graph: MockGraph }
+interface MockState { config: MockConfig | null }
+interface MockSourceItem { id: string; name: string; alias: string; in_paper: boolean; desk: string | null; kinds: string[] }
+interface MockReason { kind: 'desk'; code: string; params: Record<string, string | number | boolean | null> }
+interface MockPlacement { offer: string; item_id: string; source: string; title: string; kind: string; capabilities: string[]; section?: string | null; position?: number | null; reasons: MockReason[] }
+
+const STYLE_IDS = new Set(['news', 'science', 'world']);
+const mockState = new Map<string, MockState>();
+let origin = '';
+let app: ChildProcess | undefined;
+let proxy: Server | undefined;
+let proxyOrigin = '';
+
+const readBody = async (req: IncomingMessage): Promise<Buffer> => {
+	const chunks: Buffer[] = [];
+	for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string));
+	return Buffer.concat(chunks);
+};
+const sendJson = (res: ServerResponse, status: number, body: unknown) => {
+	res.writeHead(status, { 'content-type': 'application/json' });
+	res.end(JSON.stringify(body));
+};
+const fakeGet = async <T>(path: string, req: IncomingMessage): Promise<T> => {
+	const res = await fetch(`${FAKE_API}${path}`, { headers: { cookie: req.headers.cookie ?? '' } });
+	return (await res.json()) as T;
+};
+const freshConstraints = (): MockConstraints => ({
+	...MOCK_CONSTRAINTS,
+	required_capabilities: [...MOCK_CONSTRAINTS.required_capabilities],
+	forbidden: [...MOCK_CONSTRAINTS.forbidden],
+	assignments: [...MOCK_CONSTRAINTS.assignments],
+	optional: [...MOCK_CONSTRAINTS.optional],
+	obligations: [...MOCK_CONSTRAINTS.obligations],
+	require: [...MOCK_CONSTRAINTS.require]
+});
+
+async function ensureMockConfig(paperId: string, req: IncomingMessage): Promise<MockConfig> {
+	let state = mockState.get(paperId);
+	if (!state) {
+		state = { config: null };
+		mockState.set(paperId, state);
+	}
+	if (state.config) return state.config;
+	const desks = await fakeGet<{ desks: { desk_id: string; name: string; room: string; hidden: boolean; position: number | null; parent?: string | null }[] }>(
+		`/v1/papers/${paperId}/desks`, req
+	);
+	const sections: MockSection[] = desks.desks.map((row, index) => ({
+		id: row.desk_id, name: row.name, parent: row.parent ?? null,
+		position: row.position ?? index, hidden: row.hidden, room: row.room, origin: 'style',
+		intent: { emphasis: 'image_first' }, mode: 'derived', constraints: freshConstraints(),
+		priority: 0, cap: null, fallback: false
+	}));
+	const library = await fakeGet<{ items: MockSourceItem[] }>(
+		`/v1/papers/${paperId}/library/sources?limit=100&all_sources=true`, req
+	);
+	const routes: MockRoute[] = library.items
+		.filter((source) => source.in_paper && source.desk)
+		.map((source) => ({ source: source.alias, section: source.desk as string, relation: 'home' as const }));
+	state.config = { sections, routes, graph: { groups: [], relations: [] } };
+	return state.config;
+}
+
+function sectionsOut(config: MockConfig) {
+	return {
+		rooms: ['less', 'usual', 'more'],
+		sections: config.sections.map((section) => ({
+			...section,
+			origin: STYLE_IDS.has(section.id) ? ('style' as const) : ('custom' as const)
+		})),
+		routes: config.routes.map((route) => ({ ...route, source_id: `id-${route.source}` })),
+		graph: config.graph
+	};
+}
+
+function mockReceipt(base: MockConfig, next: MockConfig) {
+	const baseSections = new Map(base.sections.map((section) => [section.id, section]));
+	const nextSections = new Map(next.sections.map((section) => [section.id, section]));
+	const changes: { code: string; section?: string | null; source?: string | null; relation?: string | null }[] = [];
+	const comparable = (section: MockSection) => JSON.stringify({ ...section, origin: null });
+	for (const [id, section] of nextSections) {
+		if (!baseSections.has(id)) changes.push({ code: 'section_created', section: id });
+		else if (comparable(baseSections.get(id) as MockSection) !== comparable(section)) changes.push({ code: 'section_updated', section: id });
+	}
+	for (const id of baseSections.keys()) if (!nextSections.has(id)) changes.push({ code: 'section_deleted', section: id });
+	const keyOf = (route: MockRoute) => `${route.source}:${route.section}:${route.relation}`;
+	const baseRoutes = new Map(base.routes.map((route) => [keyOf(route), route]));
+	const nextRoutes = new Map(next.routes.map((route) => [keyOf(route), route]));
+	for (const route of nextRoutes.values()) {
+		if (!baseRoutes.has(keyOf(route))) changes.push({ code: 'route_added', source: route.source, section: route.section, relation: route.relation });
+	}
+	for (const route of baseRoutes.values()) {
+		if (!nextRoutes.has(keyOf(route))) changes.push({ code: 'route_removed', source: route.source, section: route.section, relation: route.relation });
+	}
+	const dropped = [...baseRoutes.entries()].filter(([key]) => !nextRoutes.has(key)).map(([, route]) => route);
+	const nextHomes = new Map(next.routes.filter((route) => route.relation === 'home').map((route) => [route.source, route.section]));
+	const unfiled_sources = dropped
+		.filter((route) => route.relation === 'home' && !nextHomes.has(route.source))
+		.map((route) => ({
+			source: route.source,
+			from_section: route.section,
+			code: nextSections.has(route.section) ? 'route_removed' : 'section_deleted'
+		}));
+	return { changes, dropped_routes: dropped, unfiled_sources, unfiled: [] };
+}
+
+function normalizeConfig(raw: { sections?: Partial<MockSection>[]; routes?: MockRoute[]; graph?: MockGraph }): MockConfig {
+	return {
+		sections: (raw.sections ?? []).map((section) => ({
+			id: section.id as string,
+			name: section.name as string,
+			parent: section.parent ?? null,
+			position: section.position ?? 0,
+			hidden: section.hidden ?? false,
+			room: section.room ?? 'usual',
+			origin: STYLE_IDS.has(section.id as string) ? 'style' : 'custom',
+			intent: section.intent ?? { emphasis: 'image_first' },
+			mode: 'derived',
+			constraints: section.constraints ?? freshConstraints(),
+			priority: section.priority ?? 0,
+			cap: section.cap ?? null,
+			fallback: section.fallback ?? false
+		})),
+		routes: raw.routes ?? [],
+		graph: raw.graph ?? { groups: [], relations: [] }
+	};
+}
+
+async function mockPreview(paperId: string, req: IncomingMessage, body: Buffer) {
+	const saved = await ensureMockConfig(paperId, req);
+	const parsed = body.length ? (JSON.parse(body.toString('utf8')) as { config?: Partial<MockConfig> }) : {};
+	const proposed = parsed.config ? normalizeConfig(parsed.config) : saved;
+	const library = await fakeGet<{ items: MockSourceItem[] }>(
+		`/v1/papers/${paperId}/library/sources?limit=100&all_sources=true`, req
+	);
+	const homes = new Map(proposed.routes.filter((route) => route.relation === 'home').map((route) => [route.source, route.section]));
+	const places = library.items.filter((item) => item.in_paper).map((item) => {
+		const section = homes.get(item.alias) ?? null;
+		const offer = `offer-${item.id}`;
+		const kind = item.kinds[0] ?? 'article';
+		if (section) {
+			const placement: MockPlacement = {
+				offer, item_id: item.id, source: item.alias, title: item.name, kind, capabilities: ['body'],
+				section, position: 0,
+				reasons: [
+					{ kind: 'desk', code: 'routing.source_home', params: { source: item.alias, section } },
+					{ kind: 'desk', code: 'routing.assigned', params: { section, source: item.alias, priority: 0, position: 0 } }
+				]
+			};
+			return { section, placement };
+		}
+		const placement: MockPlacement = {
+			offer, item_id: item.id, source: item.alias, title: item.name, kind, capabilities: ['body'],
+			reasons: [
+				{ kind: 'desk', code: 'routing.material', params: { offer, source: item.alias, kind, capabilities: 1 } },
+				{ kind: 'desk', code: 'routing.unfiled', params: { offer, source: item.alias } }
+			]
+		};
+		return { section: null, placement };
+	});
+	const forecast = {
+		sections: proposed.sections.map((section) => {
+			const items = places.filter((place) => place.section === section.id).map((place) => place.placement);
+			return {
+				section: section.id, name: section.name, parent: section.parent, position: section.position,
+				hidden: section.hidden, cap: section.cap, items,
+				reasons: [
+					section.hidden
+						? { kind: 'desk', code: 'routing.section_hidden', params: { section: section.id } }
+						: { kind: 'desk', code: 'routing.section_filled', params: { section: section.id, filled: items.length, cap: section.cap ?? 0, hidden: false } }
+				]
+			};
+		}),
+		unfiled: places.filter((place) => place.section === null).map((place) => place.placement),
+		reasons: []
+	};
+	return { forecast, receipt: mockReceipt(saved, proposed) };
+}
+
+async function mockRoute(req: IncomingMessage, res: ServerResponse, pathname: string, body: Buffer): Promise<boolean> {
+	const sections = pathname.match(/^\/v1\/papers\/([^/]+)\/sections$/);
+	if (sections) {
+		const paperId = sections[1] as string;
+		if (req.method === 'GET') {
+			sendJson(res, 200, sectionsOut(await ensureMockConfig(paperId, req)));
+			return true;
+		}
+		if (req.method === 'PUT') {
+			const base = await ensureMockConfig(paperId, req);
+			const raw = JSON.parse(body.toString('utf8')) as Partial<MockConfig>;
+			const next = normalizeConfig(raw);
+			const receipt = mockReceipt(base, next);
+			const state = mockState.get(paperId) as MockState;
+			state.config = next;
+			sendJson(res, 200, { sections: sectionsOut(next), receipt });
+			return true;
+		}
+	}
+	const preview = pathname.match(/^\/v1\/papers\/([^/]+)\/routing\/preview$/);
+	if (preview && req.method === 'POST') {
+		sendJson(res, 200, await mockPreview(preview[1] as string, req, body));
+		return true;
+	}
+	return false;
+}
+
+async function handleProxy(req: IncomingMessage, res: ServerResponse) {
+	try {
+		const body = await readBody(req);
+		const url = new URL(req.url ?? '/', 'http://localhost');
+		if (await mockRoute(req, res, url.pathname, body)) return;
+		const headers: Record<string, string> = {};
+		for (const [key, value] of Object.entries(req.headers)) {
+			if (key === 'host' || key === 'content-length' || key === 'connection' || typeof value !== 'string') continue;
+			headers[key] = value;
+		}
+		const payload = new Uint8Array(body.byteLength);
+		payload.set(body);
+		const upstream = await fetch(`${FAKE_API}${req.url ?? '/'}`, {
+			method: req.method,
+			headers,
+			body: req.method === 'GET' || req.method === 'HEAD' ? undefined : payload
+		});
+		const buffer = Buffer.from(await upstream.arrayBuffer());
+		const outHeaders: Record<string, string> = {};
+		upstream.headers.forEach((value, key) => {
+			if (key !== 'content-encoding' && key !== 'content-length' && key !== 'transfer-encoding') outHeaders[key] = value;
+		});
+		res.writeHead(upstream.status, outHeaders);
+		res.end(buffer);
+	} catch (error) {
+		sendJson(res, 502, { code: 'mock_proxy_error', detail: String(error) });
+	}
+}
+
+test.beforeAll(async () => {
+	proxy = createServer((req, res) => { void handleProxy(req, res); });
+	await new Promise<void>((resolve) => proxy?.listen(0, '127.0.0.1', resolve));
+	proxyOrigin = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+	const probe = createServer();
+	await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+	const appPort = (probe.address() as AddressInfo).port;
+	await new Promise<void>((resolve, reject) => probe.close((error) => (error ? reject(error) : resolve())));
+	origin = `http://127.0.0.1:${appPort}`;
+	app = spawn(process.execPath, ['build/index.js'], {
+		env: {
+			...process.env,
+			PORT: String(appPort),
+			HOST: '127.0.0.1',
+			ORIGIN: origin,
+			INTERNAL_API_URL: proxyOrigin
+		},
+		stdio: 'ignore'
+	});
+	await expect
+		.poll(async () => {
+			try {
+				return (await fetch(`${origin}${SETTINGS}`, { redirect: 'manual' })).status;
+			} catch {
+				return 0;
+			}
+		}, { timeout: 20000 })
+		.toBe(303);
+});
+
+test.afterAll(async () => {
+	app?.kill();
+	await new Promise<void>((resolve) => proxy?.close(() => resolve()) ?? resolve());
+});
+
 async function reset(page: import('@playwright/test').Page) {
+	mockState.clear();
 	const res = await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	expect(res.ok()).toBeTruthy();
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: origin }]);
 }
 
 async function goto(page: import('@playwright/test').Page, query = 'hour=11') {
-	await page.goto(`${SETTINGS}?${query}`);
+	await page.goto(`${origin}${SETTINGS}?${query}`);
 	await expect(page.locator('.ps-root')).toBeVisible();
 }
 
@@ -308,12 +610,49 @@ test('device sub-section: create, file into it, persist, delete', async ({ page 
 	await expect(page.locator('.crumbs')).toHaveText('News');
 });
 
+test('sections: a save returns its receipt and Undo puts the section back', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&desk=science');
+	await page.getByRole('button', { name: 'Settings for Science' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Science settings' });
+	await dialog.getByRole('radio', { name: 'Less' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Science updated');
+	await expect(dialog.getByRole('radio', { name: 'Less' })).toHaveAttribute('aria-checked', 'true');
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(dialog.getByRole('radio', { name: 'Usual' })).toHaveAttribute('aria-checked', 'true');
+	await expect(page.locator('.toast').last()).toContainText('Undid: Room for Science');
+});
+
+test('sections: routing preview explains each placement and marks itself stale after a change', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&tab=settings');
+	await page.getByRole('button', { name: 'Preview routing' }).click();
+	const preview = page.locator('.ps-routing');
+	await expect(preview.locator('[data-section="news"]')).toContainText('The Long Margin');
+	await expect(preview.locator('[data-section="news"]')).toContainText('long-margin is at home here');
+	await expect(preview.locator('[data-section="unfiled"]')).toContainText('Slow Harbour');
+	await expect(preview.locator('[data-section="unfiled"]')).toContainText('no section claims it');
+	await expect(preview).not.toContainText('Sections changed since this preview');
+	await page.locator('.sec[data-tab="following"]').first().click();
+	await page.locator('.shelf .desk[data-desk="news"] .chev').click();
+	await expect(page.locator('.shelf .desk.lv1', { hasText: 'Science' })).toBeVisible();
+	await page.locator('.shelf .desk.lv1', { hasText: 'Science' }).click();
+	await page.getByRole('button', { name: 'Settings for Science' }).click();
+	await page.getByRole('dialog', { name: 'Science settings' }).getByRole('radio', { name: 'Less' }).click();
+	await page.keyboard.press('Escape');
+	await page.locator('.sec[data-tab="settings"]').first().click();
+	await expect(preview).toContainText('Sections changed since this preview');
+	await page.getByRole('button', { name: 'Preview routing' }).click();
+	await expect(preview).not.toContainText('Sections changed since this preview');
+});
+
 test('scale: 3,000 sources render a window, not 3,000 nodes', async ({ page }) => {
+	mockState.clear();
 	const res = await page.request.post(`${FAKE_API}/__seed-scale?count=3000`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	expect(res.ok()).toBeTruthy();
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: origin }]);
 	await goto(page);
 	await expect(page.locator('.band')).toContainText('3,000');
 	const rows = await page.locator('.row').count();
@@ -332,6 +671,7 @@ test('scale: 3,000 sources render a window, not 3,000 nodes', async ({ page }) =
 	await expect(page.locator('.row', { hasText: 'Scale Source 0299' })).toBeVisible();
 	await expect(page.locator('.band')).toContainText('13 of 3,000');
 	expect(await page.locator('.row').count()).toBeLessThan(80);
+	mockState.clear();
 	await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
