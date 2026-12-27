@@ -59,7 +59,7 @@ variable, while whole-file private-material guards stay green-allowed.
 
 `worker_flags` and `clamped_workers` are the one owner of the xdist flags and that clamp:
 `suite_argv` passes the knob text through, and `scripts/tests_cmd.py`'s selected run states the
-clamped width in its argv (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`).
+clamped width in its argv (`-n 3` laptop-shared, `-n 4` laptop-solo, logical cores on `ci`).
 """
 
 from __future__ import annotations

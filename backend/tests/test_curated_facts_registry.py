@@ -12,6 +12,7 @@ def test_every_source_the_paper_reads_has_an_adapter() -> None:
         "rss",
         "youtube",
         "anilist",
+        "taizen",
         "all_events",
         "web_recipe",
         "music_releases",
