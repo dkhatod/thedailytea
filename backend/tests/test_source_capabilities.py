@@ -66,6 +66,7 @@ def test_builtin_provider_capability_matrix_is_data_derived() -> None:
                     "name": manifest.capabilities.preview.name,
                     "url": manifest.capabilities.preview.url,
                 },
+                "render": manifest.capabilities.render,
             },
         }
         cap = capabilities_from_manifest(row)
@@ -77,6 +78,10 @@ def test_builtin_provider_capability_matrix_is_data_derived() -> None:
             assert (cap.name_search.mode, cap.name_search.requires) == search
         assert cap.preview.name is preview_name
         assert cap.preview.url is preview_url
+        assert cap.render is manifest.capabilities.render
+    assert {
+        plugin_id for plugin_id, plugin in plugins.items() if plugin.manifest.capabilities.render
+    } == {"all_events", "web_recipe"}
     assert capabilities_from_manifest({"auth_provider": "spotify"}).connect is True
 
 
@@ -149,6 +154,7 @@ produces = ["article@1"]
         'name_search = { mode = "name", requires = "magic" }\n',
         'setup_input = "nonsense"\n',
         'preview = { name = "yes" }\n',
+        'render = "yes"\n',
         "mystery = true\n",
     ]
     for extra in cases:

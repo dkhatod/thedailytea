@@ -50,7 +50,7 @@ _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # max 32 chars
 _PRODUCES_RE = re.compile(r"^[a-z][a-z0-9]*@\d+$")
 _VALID_DATA_CLASSES = ("public", "personal")
-_CAPABILITY_FIELDS = frozenset({"url_extract", "setup_input", "name_search", "preview"})
+_CAPABILITY_FIELDS = frozenset({"url_extract", "setup_input", "name_search", "preview", "render"})
 _NAME_SEARCH_MODES = ("name", "query")
 _NAME_SEARCH_REQUIRES = ("none", "api_key", "connected_account")
 _SETUP_INPUTS = ("name", "words", "handle_or_link", "url", "city", "connect")
@@ -154,11 +154,15 @@ def _parse_capabilities(raw: object) -> ProviderCapabilities:
         raise _bad_capabilities(f"capabilities.setup_input {setup_input!r} is not known")
     name_search = _parse_name_search(raw["name_search"]) if "name_search" in raw else None
     preview = _parse_preview(raw["preview"]) if "preview" in raw else PreviewCapability()
+    render = raw.get("render", False)
+    if not isinstance(render, bool):
+        raise _bad_capabilities("capabilities.render must be true or false")
     return ProviderCapabilities(
         url_extract=url_extract,
         setup_input=cast(SetupInput | None, setup_input),
         name_search=name_search,
         preview=preview,
+        render=render,
     )
 
 

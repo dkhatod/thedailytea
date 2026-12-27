@@ -141,6 +141,7 @@ def capabilities_from_manifest(manifest: Mapping[str, Any]) -> SourceCapabilityO
         identity_keys=list(identity_keys(dict(schema) if isinstance(schema, Mapping) else None)),
         name_search=name_search,
         preview=preview,
+        render=caps.get("render") is True,
         auth_kind=_auth_kind(requirements),
         auth_requirements=requirements,
     )
