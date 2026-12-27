@@ -1,6 +1,6 @@
 ---
 governs: backend/app/db_targets.py backend/tests/db_urls.py scripts/db_backup.py scripts/reset_dev_db.py scripts/setup.py
-verified: 2026-12-25
+verified: 2026-12-27
 ---
 
 # Development databases
