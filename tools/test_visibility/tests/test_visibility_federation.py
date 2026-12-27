@@ -8,8 +8,9 @@ merge unit; run dirs are only a fallback when no lake file is present.
 
 Merge semantics under test: first writer wins (INSERT OR IGNORE), PK
 collisions with differing payload are counted as conflicts and never
-raise, signatures are value-reconciled by a post-merge refresh, and the
-operator-local tables (friction_filed, selection_runs) never travel.
+raise, signatures are value-reconciled by a post-merge refresh, the
+operator-local friction_filed table never travels, and selection_runs
+travels so a truth run in another lake can judge it.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ ROOT = HERE.parents[2]
 TOOL_DIR = ROOT / "tools"
 sys.path.insert(0, str(ROOT))
 
-from tools.test_visibility import cli, lake  # noqa: E402
+from tools.test_visibility import cli, impact_numbers, lake  # noqa: E402
 
 # Shared lake seeding, loaded by path: pytest's importlib mode never puts
 # this directory on sys.path (see test_schemathesis_app.py).
@@ -135,7 +136,6 @@ def _seed_run_rows(
         "INSERT INTO coverage_runs (run_id, ok, collected_at) VALUES (?, ?, ?)",
         [run_id, True, "2026-01-01T10:05:00"],
     )
-    # Operator-local tables: must never travel across a merge.
     conn.execute(
         "INSERT INTO friction_filed (signature, filed_at, note) VALUES (?, ?, ?)",
         [SIG, "2026-01-02T00:00:00", "filed locally"],
@@ -152,7 +152,7 @@ def _seed_run_rows(
             ["tests/test_a.py::test_fail"],
             ["changed"],
             [],
-            "shadow",
+            "coverage",
             "2026-01-01T09:00:00",
         ],
     )
@@ -271,7 +271,7 @@ def test_merge_second_time_is_idempotent_zero_additions_zero_conflicts(
         conn.close()
 
 
-def test_merge_excludes_operator_local_tables(
+def test_merge_carries_selection_runs_for_escape_join_and_excludes_friction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = _build_source(tmp_path, monkeypatch)
@@ -279,9 +279,45 @@ def test_merge_excludes_operator_local_tables(
     try:
         merged = lake.merge_lake_file(source, conn=conn)
         assert "friction_filed" not in merged
-        assert "selection_runs" not in merged
+        assert merged["selection_runs"] == 1
         assert _one(conn, "SELECT COUNT(*) FROM friction_filed") == 0
-        assert _one(conn, "SELECT COUNT(*) FROM selection_runs") == 0
+        assert _one(conn, "SELECT COUNT(*) FROM selection_runs") == 1
+        insert_run(
+            conn,
+            run_id="truth01",
+            started_at="2026-01-01T10:00:00",
+            finished_at="2026-01-01T10:05:00",
+            stage="land-suite",
+            exit_code=0,
+            verdict="green",
+            passed=1,
+            failed=0,
+            skipped=0,
+            xfail=0,
+            host="mac",
+        )
+        conn.execute(
+            "INSERT INTO git_snapshots VALUES (?, ?, ?, ?, ?, ?)",
+            ["truth01", "b" * 40, "feat/x", False, "feat: x", "2026-01-01T09:00:00"],
+        )
+        insert_result(
+            conn,
+            run_id="truth01",
+            nodeid="tests/test_a.py::test_fail",
+            file="tests/test_a.py",
+            line=20,
+            outcome="passed",
+            reason_code="ok",
+            signature=None,
+            setup_ms=1,
+            call_ms=8,
+            teardown_ms=1,
+            total_ms=10,
+            attempt=1,
+            skip_reason=None,
+        )
+        report = impact_numbers.escape_report(conn)
+        assert (report["selections"], report["judged"], report["escaped"]) == (1, 1, 0), report
     finally:
         conn.close()
 

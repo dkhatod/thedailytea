@@ -24,10 +24,10 @@ this tool cannot honour.
     make escape-rate ARGS=--json      # the same facts as data
     make escape-rate ARGS="--from /path/visibility.duckdb"
 
-**What it cannot see.** Federation cannot carry `selection_runs` (`schema.TABLES` leaves it
-`travels=False`), so nightly's "Compute selector escapes (shadow)" step -- which reads the
-accumulated `nightly-lake-*` chain -- is dead by construction: it prints "no recorded selections
-yet" every night. The wiring stays; the landing's own lake is the only place the join exists.
+**What it needs.** Both rows must be in the lake read: a recorded nodeid selection and a clean
+full `land-suite` truth run at its `head_sha`. `selection_runs` travels across federation, so
+an accumulated nightly lake carrying a truth run can judge selections from merged lakes; when
+no truth run exists at the selection's sha the answer stays NOT MEASURED.
 """
 
 from __future__ import annotations

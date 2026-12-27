@@ -453,18 +453,14 @@ def test_nightly_coverage_computes_selector_escapes_after_upload_warn_only() -> 
     step = _step_block(section, ESCAPES_STEP)
     assert "if: always()" in step
     assert "continue-on-error: true" in step
-    assert "PYTHONPATH=." in step
-    assert "compute_escapes" in step
-    assert "selection_runs" in step
-    assert "escapes: escaped=" in step
-    assert "excused=" in step
-    assert "rate=" in step
-    assert "failures_total=" in step
-    assert "escapes: no recorded selections yet (shadow clock starts with first PR)" in step
     assert "::warning" in step
     # Executable lines only (the block capture spans the next step's
     # leading comments): the step must write no rc the verdict could read.
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "scripts/escape_rate.py" in executable
+    assert "compute_escapes" not in executable
+    assert "selection_runs" not in executable
+    assert "--json" not in executable
     assert "GITHUB_ENV" not in executable
     assert "NIGHTLY_COVERAGE_RC" not in executable
     # Exact placement: after the accumulated-lake upload (the lake it
