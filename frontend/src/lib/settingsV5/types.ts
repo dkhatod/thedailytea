@@ -63,7 +63,7 @@ export interface PaperSettingsData {
 	time: string;
 	timezone: string;
 	sources: LibrarySource[];
-	deskRows: import('./deskChoices').DeskApi[];
+	sectionsConfig: import('../api/generated/client').components['schemas']['SectionsOut'];
 	summary: LibrarySummary;
 	memory: MemoryReport;
 	view: 'paper' | 'library';

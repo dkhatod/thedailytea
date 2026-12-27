@@ -1,20 +1,4 @@
 <script lang="ts">
-	   
-                                                                    
-                                                             
-   
-                                                                      
-                                                                  
-                                                                    
-                                                               
-                                                                       
-                                                                 
-   
-                                                                      
-                                                               
-                                                                    
-                                                                      
-    
 	import { onDestroy, untrack } from 'svelte';
 	import { cx, clothKeyFor, defaultClothFor } from './cloth';
 	import {
@@ -40,6 +24,12 @@
 	import ShelfSettingsPanel from './ShelfSettingsPanel.svelte';
 	import DeliveryPane from './DeliveryPane.svelte';
 	import AppearancePane from './AppearancePane.svelte';
+	import RoutingPreviewPane from './RoutingPreviewPane.svelte';
+	import {
+		customSectionRow, draftConfig, receiptLines, savedDraftState,
+		type PaperSectionConfig, type PreviewResult, type RoutingPreview as RoutingPreviewData,
+		type SavedSections, type SectionGraph, type SourceRoute
+	} from './sections';
 
 	export interface SourceChangeInput {
 		desk?: string | null;
@@ -49,7 +39,8 @@
 	export interface PaperSettingsCallbacks {
 		saveSourceChange: (id: string, change: SourceChangeInput) => Promise<boolean>;
 		removeSource: (id: string) => Promise<boolean>;
-		saveDesks: (sections: SectionRow[]) => Promise<boolean>;
+		saveSections: (config: PaperSectionConfig) => Promise<SavedSections>;
+		previewSections: (config: PaperSectionConfig) => Promise<PreviewResult>;
 		saveSchedule: (days: number[], time: string) => Promise<boolean>;
 		addNew: (typed: string, deskId: string | null) => Promise<boolean>;
 		fetchNow: (id: string) => Promise<boolean>;
@@ -62,41 +53,44 @@
 		homeHref: string;
 		timezone: string;
 		initialSections: SectionRow[];
+		initialRoutes?: SourceRoute[];
+		initialGraph?: SectionGraph;
 		initialSources: SourceRow[];
 		initialDays: number[];
 		initialTime: string;
 		initialTab?: string;
 		initialDesk?: string;
-		                                                                     
 		dataVersion?: number;
 		callbacks: PaperSettingsCallbacks;
 	}
 
 	let {
-		slug, paperName, homeHref, timezone, initialSections, initialSources,
+		slug, paperName, homeHref, timezone, initialSections, initialRoutes = [], initialGraph, initialSources,
 		initialDays, initialTime, initialTab = 'following', initialDesk = 'all',
 		dataVersion = 0, callbacks
 	}: Props = $props();
 
-	                                             
 	let sections = $state<SectionRow[]>(untrack(() => initialSections.map((s) => ({ ...s }))));
+	let extraRoutes = $state<SourceRoute[]>(untrack(() => initialRoutes.filter((r) => r.relation !== 'home').map((r) => ({ ...r }))));
+	let graph = $state<SectionGraph | undefined>(untrack(() => initialGraph));
+	let configVersion = $state(0);
+	let preview = $state<RoutingPreviewData | null>(null);
+	let previewVersion = $state(-1);
+	let previewBusy = $state(false);
+	let previewError = $state('');
+	const previewStale = $derived(preview !== null && previewVersion !== configVersion);
 	let savedDays = $state<number[]>(untrack(() => [...initialDays]));
 	let savedTime = $state(untrack(() => initialTime));
 
-	                                                                 
-	                                                            
 	let alive = true;
 	onDestroy(() => { alive = false; });
 
 	let extras = $state<DeviceExtras>(untrack(() => loadExtras(slug)));
-	                                                                        
 	let sources = $state<SourceRow[]>(
 		untrack(() => initialSources.map((s) => ({ ...s, later: extras.later[s.id] })))
 	);
 	let seenVersion = 0;
 
-	                                                                    
-	                                                       
 	let tab = $state<'following' | 'settings'>(
 		untrack(() => (initialTab === 'following' ? 'following' : 'settings'))
 	);
@@ -141,12 +135,7 @@
 	interface UndoEntry { label: string; short: string; run: () => void | Promise<void> }
 	let undoStack = $state<UndoEntry[]>([]);
 
-	                                                         
 	const paperCloth = $derived(clothKeyFor(paperName));
-	                                                                         
-	                                                                        
-	                                                                    
-	                                                                      
 	const allSections = $derived<SectionRow[]>([
 		...sections,
 		...extras.deviceSections.map((d) => ({ id: d.id, name: d.name, parent: d.parentId, room: 'usual' as const, hidden: false, position: null, cloth: null, isReader: false }))
@@ -187,7 +176,6 @@
 		return p ? `${p.name} › ${d.name}` : d.name;
 	}
 	const withKids = (id: string) => [id, ...kidsOf(id).map((k) => k.id)];
-	                                                                               
 	function railDrops(id: string) {
 		return {
 			ondragover: (e: DragEvent) => {
@@ -264,7 +252,6 @@
 	let mobile = $state(false);
 	const rowH = $derived(remPx * (mobile ? 4.75 : 4.25));
 
-	                                                                    
 	let rootEl = $state<HTMLDivElement | null>(null);
 	const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
 	const hourOverride = params?.get('hour') != null ? Number(params.get('hour')) : null;
@@ -306,14 +293,12 @@
 		applyLight();
 	});
 
-	                                                  
 	let mountDone = false;
 	$effect(() => {
 		if (mountDone) return;
 		mountDone = true;
 		untrack(() => {
 			mobile = window.matchMedia('(max-width: 720px)').matches;
-			                                                                         
 			const p = params;
 			if (p) {
 				const pal = p.get('pal');
@@ -349,7 +334,6 @@
 
 	function persistExtras() { saveExtras(slug, extras); }
 
-	                                                     
 	function toast(parts: ToastPart[] | string, actions?: ToastItem['actions']) {
 		const norm: ToastPart[] = typeof parts === 'string' ? [parts] : parts;
 		const id = ++toastSeq;
@@ -378,10 +362,10 @@
 	}
 	const undoTop = $derived(undoStack[undoStack.length - 1]);
 
-	                                                         
 	const sourceOf = (id: string) => sources.find((s) => s.id === id);
 	function patchSource(id: string, patch: Partial<SourceRow>) {
 		sources = sources.map((s) => (s.id === id ? { ...s, ...patch } : s));
+		configVersion += 1;
 	}
 	async function persistSource(id: string, change: SourceChangeInput, prev: SourceChangeInput): Promise<boolean> {
 		const ok = await callbacks.saveSourceChange(id, change);
@@ -394,8 +378,6 @@
 	}
 	const snapChange = (s: SourceRow): SourceChangeInput => ({ desk: s.desk, treatment: s.treatment, muted: s.muted });
 
-	                                                                        
-                                                                        
 	interface DeskSnap { desk: string | null; overlay: string | undefined }
 	const snapDesk = (id: string): DeskSnap => ({ desk: sourceOf(id)?.desk ?? null, overlay: extras.deviceDesk[id] });
 	function setOverlay(id: string, devId: string | undefined) {
@@ -549,7 +531,6 @@
 		}
 	}
 
-	                   
 	function setTagsLocal(id: string, tags: string[]) {
 		const s = sourceOf(id);
 		if (!s) return;
@@ -562,45 +543,90 @@
 		if (callbacks.setTags) void callbacks.setTags(id, tags);
 	}
 
-	                                
-	async function persistDesks(prevSections: SectionRow[]) {
-		const ok = await callbacks.saveDesks(sections.map((s) => ({ ...s })));
-		if (!ok) {
-			sections = prevSections;
+	function snap() {
+		return {
+			sections: sections.map((s) => ({ ...s })),
+			routes: extraRoutes.map((r) => ({ ...r })),
+			graph: graph ? $state.snapshot(graph) : undefined,
+			sources: sources.map((s) => ({ ...s }))
+		};
+	}
+	type Snap = ReturnType<typeof snap>;
+	function restore(prev: Snap) {
+		sections = prev.sections;
+		extraRoutes = prev.routes;
+		graph = prev.graph;
+		sources = prev.sources;
+		configVersion += 1;
+	}
+	function draft() {
+		return draftConfig(sections, extraRoutes, graph, sources);
+	}
+	function applySaved(config: NonNullable<SavedSections['sections']>) {
+		const next = savedDraftState(sources, config);
+		sections = next.sections;
+		extraRoutes = next.extraRoutes;
+		graph = next.graph;
+		sources = next.sources;
+		configVersion += 1;
+	}
+	async function persistSections(prev: Snap) {
+		const names = Object.fromEntries([...prev.sections, ...sections].map((s) => [s.id, s.name]));
+		const result = await callbacks.saveSections(draft());
+		if (!result.ok || !result.sections) {
+			restore(prev);
 			toast('Couldn’t save those section choices.');
+			return;
 		}
+		applySaved(result.sections);
+		const lines = receiptLines(result.receipt, names);
+		if (lines.length) toast([{ b: 'Saved' }, `: ${lines.join(' · ')}`], [{ label: 'Undo', run: () => void doUndo() }]);
+		else toast('Saved.');
+	}
+	async function runPreview() {
+		previewBusy = true;
+		previewError = '';
+		const result = await callbacks.previewSections(draft());
+		previewBusy = false;
+		if (!result.ok || !result.preview) {
+			previewError = result.message ?? 'Could not preview this paper’s routing.';
+			return;
+		}
+		preview = result.preview;
+		previewVersion = configVersion;
 	}
 	function setRoom(id: string, room: SectionRow['room']) {
-		const prev = sections.map((s) => ({ ...s }));
+		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, room } : s));
-		pushUndo(`Room for ${deskOf(id)?.name ?? 'section'}`, 'room', async () => { sections = prev; await persistDesks(prev); });
-		void persistDesks(prev);
+		configVersion += 1;
+		pushUndo(`Room for ${deskOf(id)?.name ?? 'section'}`, 'room', async () => { restore(prev); await persistSections(prev); });
+		void persistSections(prev);
 	}
 	function setHidden(id: string, hidden: boolean) {
-		const prev = sections.map((s) => ({ ...s }));
+		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, hidden } : s));
-		pushUndo(`${hidden ? 'Hid' : 'Showed'} ${deskOf(id)?.name ?? 'section'}`, 'hide', async () => { sections = prev; await persistDesks(prev); });
-		void persistDesks(prev);
+		configVersion += 1;
+		pushUndo(`${hidden ? 'Hid' : 'Showed'} ${deskOf(id)?.name ?? 'section'}`, 'hide', async () => { restore(prev); await persistSections(prev); });
+		void persistSections(prev);
 	}
 	function setCloth(topId: string, key: string) {
-		                                                                    
-		                                                                 
-		const prev = sections.map((s) => ({ ...s }));
-		sections = sections.map((s) => (s.id === topId ? { ...s, cloth: key } : s));
+		const had = extras.clothByTop[topId];
+		extras = { ...extras, clothByTop: { ...extras.clothByTop, [topId]: key } };
+		persistExtras();
 		pushUndo(`Recoloured ${deskOf(topId)?.name ?? 'section'}`, 'colour', async () => {
-			sections = prev;
-			await persistDesks(prev);
+			const clothByTop = { ...extras.clothByTop };
+			if (had === undefined) delete clothByTop[topId];
+			else clothByTop[topId] = had;
+			extras = { ...extras, clothByTop };
+			persistExtras();
 		});
-		void persistDesks(prev);
 	}
 
-	           
 	function saveRule(rule: ShelfRule) {
 		const exists = extras.rules.some((r) => r.id === rule.id);
 		extras = { ...extras, rules: exists ? extras.rules.map((r) => (r.id === rule.id ? rule : r)) : [...extras.rules, rule] };
 		persistExtras();
 		if (rule.mode === 'auto' && rule.enabled) {
-			                                                                       
 			const moves = sweepUnsorted(extras.rules, displaySources);
 			if (moves.length) {
 				const bySection = new Map<string, string[]>();
@@ -611,29 +637,15 @@
 		}
 	}
 
-	                                                                                            
 	function createSubSection(parentId: string, name: string) {
 		const clean = name.trim();
 		if (!clean) return;
-		const row: SectionRow = {
-			id: 'reader_' + Math.random().toString(36).slice(2, 10),
-			name: clean,
-			parent: parentId,
-			room: 'usual',
-			hidden: false,
-			position: null,
-			cloth: null,
-			isReader: true
-		};
-		const prev = sections.map((s) => ({ ...s }));
-		sections = [...sections, row];
+		const prev = snap();
+		sections = [...sections, customSectionRow(parentId, clean, sections)];
 		openList = [...new Set([...openList, parentId])];
-		pushUndo(`Added sub-section ${clean}`, 'sub-section', async () => {
-			sections = prev;
-			await persistDesks(prev);
-		});
-		void persistDesks(prev);
-		toast(['Added sub-section ', { b: clean }, '.']);
+		configVersion += 1;
+		pushUndo(`Added sub-section ${clean}`, 'sub-section', async () => { restore(prev); await persistSections(prev); });
+		void persistSections(prev);
 	}
 	function renameSubSection(id: string, name: string) {
 		const clean = name.trim();
@@ -643,13 +655,11 @@
 			persistExtras();
 			return;
 		}
-		const prev = sections.map((s) => ({ ...s }));
+		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, name: clean } : s));
-		pushUndo(`Renamed sub-section to ${clean}`, 'rename', async () => {
-			sections = prev;
-			await persistDesks(prev);
-		});
-		void persistDesks(prev);
+		configVersion += 1;
+		pushUndo(`Renamed sub-section to ${clean}`, 'rename', async () => { restore(prev); await persistSections(prev); });
+		void persistSections(prev);
 	}
 	function deleteSubSection(id: string) {
 		const sec = deskOf(id);
@@ -669,19 +679,13 @@
 			return;
 		}
 		if (!sec.isReader) return;
-		const filed = sources.filter((s) => effectiveDeskOf(s) === id).map((s) => s.id);
-		const prev = sections.map((s) => ({ ...s }));
+		const prev = snap();
 		const parent = sec.parent ?? 'all';
-		if (filed.length) moveSources(filed, sec.parent, true);
 		sections = sections.filter((s) => s.id !== id);
 		if (deskSel === id) deskSel = parent;
-		pushUndo(`Deleted sub-section ${sec.name}`, 'sub-section', async () => {
-			sections = prev;
-			await persistDesks(prev);
-			if (filed.length) moveSources(filed, id, true);
-		});
-		void persistDesks(prev);
-		toast(['Deleted sub-section ', { b: sec.name }, '.']);
+		configVersion += 1;
+		pushUndo(`Deleted sub-section ${sec.name}`, 'sub-section', async () => { restore(prev); await persistSections(prev); });
+		void persistSections(prev);
 	}
 
 	function deleteRule(id: string) {
@@ -694,7 +698,6 @@
 		saveRule({ ...rule, enabled });
 	}
 
-	                                                 
 	function toggleSel(id: string) {
 		selIds = selIds.includes(id) ? selIds.filter((x) => x !== id) : [...selIds, id];
 		anchorId = id;
@@ -714,7 +717,6 @@
 		selIds = all.length && all.every((id) => selIds.includes(id)) ? [] : all;
 	}
 
-	                                                  
 	function goDesk(id: string) {
 		deskSel = id;
 		selIds = [];
@@ -725,7 +727,6 @@
 	}
 	function goTab(t: 'following' | 'settings') {
 		tab = t;
-		                                                            
 		if (t === 'following') { deskSel = 'all'; selIds = []; q = ''; }
 	}
 	function jumpTo(id: string) {
@@ -750,13 +751,11 @@
 		if (id) focusId = id;
 	}
 
-	                                                
 	function openPicker(anchor: HTMLElement, ids: string[]) { pop = { kind: 'picker', anchor, ids }; }
 	function openMenuFor(id: string, anchor: HTMLElement) { pop = { kind: 'menu', anchor, id }; }
 	function openLabelFor(anchor: HTMLElement, ids: string[]) { pop = { kind: 'label', anchor, ids }; }
 	function closePop() { pop = null; }
 
-	                           
 	let pickerQ = $state('');
 	let pickerAct = $state(0);
 	const pickerItems = $derived.by(() => {
@@ -769,8 +768,6 @@
 		return items;
 	});
 	$effect(() => { if (pop?.kind === 'picker') { pickerQ = ''; pickerAct = 0; } });
-	                                                                  
-	                                                                   
 	$effect(() => {
 		if (pop?.kind === 'picker') {
 			(rootEl?.querySelector('.pop input') as HTMLElement | null)?.focus({ preventScroll: true });
@@ -787,7 +784,6 @@
 		moveSources(ids, it.section.id);
 	}
 
-	                   
 	let labelQ = $state('');
 	$effect(() => { if (pop?.kind === 'label') labelQ = ''; });
 	function applyLabel(tag: string) {
@@ -806,7 +802,6 @@
 		toast(['Labelled ', { b: String(ids.length) }, ' sources.'], [{ label: 'Undo', run: () => void doUndo() }]);
 	}
 
-	                                                
 	$effect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			kbd = true;
@@ -864,7 +859,6 @@
 	}
 	function setTextSize(v: TextSize) { extras = { ...extras, text: v }; persistExtras(); }
 
-	                        
 	let inkLeft = $state(0);
 	let inkW = $state(0);
 	$effect(() => {
@@ -875,7 +869,6 @@
 		});
 	});
 
-	                                   
 	let bandWrapEl = $state<HTMLDivElement | null>(null);
 	function onListScroll(st: number, sh: number, ch: number) {
 		const bh = bandWrapEl?.offsetHeight ?? 0;
@@ -887,7 +880,6 @@
 		listEl?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 	}
 
-	                              
 	function onSearchKey(e: KeyboardEvent) {
 		if (e.key !== 'ArrowDown' && e.key !== 'Enter') {
 			if (e.key === 'Escape' && q) q = '';
@@ -1205,6 +1197,14 @@
 								if (ok) { savedDays = [...days]; savedTime = time; deliveryDirty = false; }
 								return ok;
 							}}
+						/>
+						<RoutingPreviewPane
+							{preview}
+							busy={previewBusy}
+							stale={previewStale}
+							error={previewError}
+							{sections}
+							onPreview={() => void runPreview()}
 						/>
 						<AppearancePane
 							bare

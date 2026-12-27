@@ -117,7 +117,7 @@ fetch_models = { role = "probe", owner = "corpus" }
 flake_hunt = { role = "gate", owner = "lake" }
 flake_report = { role = "library", owner = "lake" }
 found_nothing = { role = "library", owner = "harness" }
-gen_page_roles = { role = "probe", owner = "product" }
+gen_reader_wire = { role = "probe", owner = "product" }
 gen_schema_doc = { role = "probe", owner = "product" }
 impact = { role = "view", owner = "lake" }
 impact_deletion = { role = "library", owner = "lake" }

@@ -1,9 +1,7 @@
 """Account route guards and safe local avatar storage, without a database."""
 
-import struct
 import threading
 import uuid
-import zlib
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -16,18 +14,8 @@ from app.api.v1.account import router
 from app.core.auth.service import AuthenticatedUser
 from app.platform.errors import install_error_handlers
 from app.services import account, avatars
-from tests.support import app_settings
-
-
-def png(*, width=1, height=1, raster=b"\x00\xff\x00\x00", metadata=False):
-    header = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + avatars._chunk(b"IHDR", header)
-        + (avatars._chunk(b"tEXt", b"private metadata") if metadata else b"")
-        + avatars._chunk(b"IDAT", zlib.compress(raster))
-        + avatars._chunk(b"IEND", b"")
-    )
+from tests.avatar_png import png
+from tests.support import DEAD_URL, app_settings
 
 
 def test_avatar_strips_metadata_and_replaces_atomically(tmp_path: Path):
@@ -68,7 +56,9 @@ def test_invalid_png_rejected(data):
 @pytest.fixture  # Local, not `api`: one router on a bare FastAPI with a mocked session.
 async def client(tmp_path):
     app = FastAPI()
-    settings = app_settings().model_copy(update={"avatars_dir": tmp_path, "max_avatar_bytes": 1024})
+    settings = app_settings(database_url=DEAD_URL).model_copy(
+        update={"avatars_dir": tmp_path, "max_avatar_bytes": 1024}
+    )
     app.state.settings = settings
     install_error_handlers(app)
     app.include_router(router)
