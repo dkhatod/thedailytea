@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1494,
-  "inline": 1923,
-  "total": 3417
+  "shared": 1487,
+  "inline": 1920,
+  "total": 3407
  },
  "concepts": [
   {
@@ -11198,6 +11198,16 @@
    "lines": 63
   },
   {
+   "name": "reader_plan",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "reader_plan",
+   "area": "backend/services",
+   "purpose": "Project one stored plan to the fields the reader draws.",
+   "consumers": 6,
+   "lines": 18
+  },
+  {
    "name": "validate_manifest",
    "kind": "function",
    "path": "backend/app/services/artifact_contract.py",
@@ -11306,16 +11316,6 @@
    "purpose": "One picture's stated facts from its own bytes, and whether it stated any.",
    "consumers": 5,
    "lines": 68
-  },
-  {
-   "name": "reader_plan",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "reader_plan",
-   "area": "backend/services",
-   "purpose": "Project one stored plan to the fields the reader draws.",
-   "consumers": 5,
-   "lines": 18
   },
   {
    "name": "shipped_assets",
@@ -12954,7 +12954,7 @@
    "symbol": "Page",
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 103
   },
   {
@@ -13008,16 +13008,6 @@
    "lines": 263
   },
   {
-   "name": "Masthead",
-   "kind": "component",
-   "path": "frontend/src/lib/layout/Masthead.svelte",
-   "symbol": "Masthead",
-   "area": "frontend/layout",
-   "purpose": "A blackletter nameplate at twice the leading, a motto, then a dateline bar between rules.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
    "name": "WhyHere",
    "kind": "component",
    "path": "frontend/src/lib/layout/WhyHere.svelte",
@@ -13038,6 +13028,16 @@
    "lines": 98
   },
   {
+   "name": "Masthead",
+   "kind": "component",
+   "path": "frontend/src/lib/layout/Masthead.svelte",
+   "symbol": "Masthead",
+   "area": "frontend/layout",
+   "purpose": "A blackletter nameplate at twice the leading, a motto, then a dateline bar between rules.",
+   "consumers": 2,
+   "lines": 42
+  },
+  {
    "name": "QuietNotice",
    "kind": "component",
    "path": "frontend/src/lib/layout/QuietNotice.svelte",
@@ -13056,56 +13056,6 @@
    "purpose": "One story.",
    "consumers": 2,
    "lines": 39
-  },
-  {
-   "name": "Agenda",
-   "kind": "component",
-   "path": "frontend/src/lib/looks/Agenda.svelte",
-   "symbol": "Agenda",
-   "area": "frontend/looks",
-   "purpose": "The `agenda` look: a clock stub beside a title and a meta line, under the day header the composer charged to the entry that opens a group (page-contract §5, design §5.6).",
-   "consumers": 2,
-   "lines": 64
-  },
-  {
-   "name": "Contents",
-   "kind": "component",
-   "path": "frontend/src/lib/looks/Contents.svelte",
-   "symbol": "Contents",
-   "area": "frontend/looks",
-   "purpose": "The `contents` look: one pointer, a headline and the page it names (ADR-0147, docs/composition-engine.md §3.5).",
-   "consumers": 2,
-   "lines": 49
-  },
-  {
-   "name": "Line",
-   "kind": "component",
-   "path": "frontend/src/lib/looks/Line.svelte",
-   "symbol": "Line",
-   "area": "frontend/looks",
-   "purpose": "The `line` look: one listings line, `title · subtitle · badge`, wrapped to two lines and clipped there (docs/composition-engine.md §5, design §5.3).",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
-   "name": "Row",
-   "kind": "component",
-   "path": "frontend/src/lib/looks/Row.svelte",
-   "symbol": "Row",
-   "area": "frontend/looks",
-   "purpose": "The `row` look: a square thumbnail, a title of two lines, a meta line, and a summary line at span 8 or wider (page-contract §5, design §5.4).",
-   "consumers": 2,
-   "lines": 58
-  },
-  {
-   "name": "Tile",
-   "kind": "component",
-   "path": "frontend/src/lib/looks/Tile.svelte",
-   "symbol": "Tile",
-   "area": "frontend/looks",
-   "purpose": "The `tile` look: the picture in the block's one aspect, cropped to its box, then a two-line caption and a subtitle (page-contract §5, design §5.5).",
-   "consumers": 2,
-   "lines": 68
   },
   {
    "name": "BackLink",
@@ -13228,24 +13178,14 @@
    "lines": 671
   },
   {
-   "name": "PlacedSheet",
-   "kind": "component",
-   "path": "frontend/src/lib/reader/PlacedSheet.svelte",
-   "symbol": "PlacedSheet",
-   "area": "frontend/reader",
-   "purpose": "The mockup's sheet label: how a reader names a sheet at contact-sheet scale, where the headline is no longer readable.",
-   "consumers": 6,
-   "lines": 873
-  },
-  {
    "name": "Sheet",
    "kind": "component",
    "path": "frontend/src/lib/reader/Sheet.svelte",
    "symbol": "Sheet",
    "area": "frontend/reader",
-   "purpose": "One sheet of the edition, drawn by whichever engine composed it (ADR-0089 §7).",
-   "consumers": 5,
-   "lines": 101
+   "purpose": "",
+   "consumers": 6,
+   "lines": 72
   },
   {
    "name": "ArticleReader",
@@ -13285,7 +13225,7 @@
    "area": "frontend/reader",
    "purpose": "Positioned by transform, not left/top: animating left/top would lay the whole desk out on every frame of the glide.",
    "consumers": 3,
-   "lines": 99
+   "lines": 94
   },
   {
    "name": "CoverPage",
@@ -13295,7 +13235,7 @@
    "area": "frontend/reader",
    "purpose": "The Magazine front cover (docs/reader.md (Layout and opening)).",
    "consumers": 2,
-   "lines": 246
+   "lines": 244
   },
   {
    "name": "PrintEdition",
@@ -13358,23 +13298,13 @@
    "lines": 111
   },
   {
-   "name": "StoryPlate",
-   "kind": "component",
-   "path": "frontend/src/lib/reader/StoryPlate.svelte",
-   "symbol": "StoryPlate",
-   "area": "frontend/reader",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 41
-  },
-  {
    "name": "Media",
    "kind": "component",
    "path": "frontend/src/lib/renderers/Media.svelte",
    "symbol": "Media",
    "area": "frontend/renderers",
    "purpose": "Full colour on screen.",
-   "consumers": 10,
+   "consumers": 8,
    "lines": 66
   },
   {
@@ -13384,7 +13314,7 @@
    "symbol": "Blocks",
    "area": "frontend/renderers",
    "purpose": "The six block kinds of ADR-0010, in document order.",
-   "consumers": 5,
+   "consumers": 4,
    "lines": 124
   },
   {

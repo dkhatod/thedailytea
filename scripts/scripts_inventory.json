@@ -1001,7 +1001,7 @@
     "derive_gate": {
       "role": "gate",
       "owner": "landing",
-      "lines": 677,
+      "lines": 681,
       "callers": {
         "make": [
           "check-sizes",
@@ -1017,6 +1017,7 @@
         ],
         "tests": [
           "backend/tests/test_schema_doc_gate.py",
+          "scripts/tests/test_concepts.py",
           "scripts/tests/test_derive_gate.py",
           "scripts/tests/test_derive_gate_deleted.py",
           "scripts/tests/test_land_check_derived_only.py",
@@ -1116,12 +1117,13 @@
     "e2e_observation_class": {
       "role": "library",
       "owner": "product",
-      "lines": 551,
+      "lines": 549,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_e2e_observation.py"
+          "scripts/tests/test_e2e_observation.py",
+          "scripts/tests/test_e2e_observation_titles.py"
         ],
         "docs": [],
         "ci": []
@@ -1130,7 +1132,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_e2e_observation.py"
+        "via": "import from scripts/tests/test_e2e_observation_titles.py"
       }
     },
     "e2e_observation_rules": {
@@ -1143,7 +1145,8 @@
           "scripts/e2e_observation_class.py"
         ],
         "tests": [
-          "scripts/tests/test_e2e_observation.py"
+          "scripts/tests/test_e2e_observation.py",
+          "scripts/tests/test_e2e_observation_titles.py"
         ],
         "docs": [],
         "ci": []
@@ -1152,7 +1155,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_e2e_observation.py"
+        "via": "import from scripts/tests/test_e2e_observation_titles.py"
       }
     },
     "escape_rate": {

@@ -77,8 +77,8 @@ for (const mode of ['Newspaper', 'Single page']) {
 			const world = document.querySelector<HTMLElement>('.world')!;
 			const stage = document.querySelector<HTMLElement>('.stage')!;
 			const rect = stage.getBoundingClientRect();
-			const sheets = [...world.querySelectorAll('.placed-sheet')];
-			const text = world.querySelector<HTMLElement>('.story-body')!;
+			const sheets = [...world.querySelectorAll('.curated-sheet')];
+			const text = world.querySelector<HTMLElement>('.curated-text')!;
 			const font = getComputedStyle(text).fontSize;
 			const customProperties = () => Object.fromEntries([...world.style]
 				.filter(name => name.startsWith('--')).map(name => [name, world.style.getPropertyValue(name)]));
@@ -101,7 +101,7 @@ for (const mode of ['Newspaper', 'Single page']) {
 			return {
 				changedInheritedStyle, rebuiltContent,
 				fontUnchanged: getComputedStyle(text).fontSize === font,
-				sameNodes: sheets.every((sheet, index) => world.querySelectorAll('.placed-sheet')[index] === sheet)
+				sameNodes: sheets.every((sheet, index) => world.querySelectorAll('.curated-sheet')[index] === sheet)
 			};
 		});
 		expect(result).toEqual({ changedInheritedStyle: false, rebuiltContent: false, fontUnchanged: true, sameNodes: true });
@@ -141,7 +141,7 @@ for (const mode of ['Newspaper', 'Single page']) {
 			expect(fade.length).toBeGreaterThan(0);
 			expect(fade.every((animation) => animation.opacityOnly)).toBe(true);
 			expect(fade.every((animation) => animation.duration === 240)).toBe(true);
-			await expect(page.locator('.range')).toHaveText(delta > 0 ? 'All pages' : mode === 'Newspaper' ? 'A1–A2' : 'A1');
+			await expect(page.locator('.range')).toHaveText(delta > 0 ? 'All pages' : mode === 'Newspaper' ? 'P1–P2' : 'P1');
 			// Rung changes consume the rest of one pinch, including under stillness.
 			// These are two gestures, separated by the wheel run's 220 ms quiet time.
 			await page.waitForTimeout(250);

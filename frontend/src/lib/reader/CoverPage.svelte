@@ -83,8 +83,6 @@
 								{edition}
 								width={pageSize.w}
 								height={pageSize.h}
-								x={0}
-								y={0}
 								sectionTitle={sectionName(page.sectionKey)}
 							/>
 						</span>
