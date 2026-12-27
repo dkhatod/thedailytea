@@ -34,7 +34,7 @@ from .page_plan_parts import EndMark as EndMark
 from .page_plan_parts import PictureRendition as PictureRendition
 from .page_plan_parts import TextLine as TextLine
 from .page_roles import PageRole  # generated from page_roles.json
-from .picture_provenance import generated_art_problem
+from .picture_provenance import PictureBinding, generated_art_problem
 from .picture_scale import PictureScale
 from .score import EditionScore
 
@@ -161,7 +161,7 @@ def _print_palette() -> Palette:
     )
 
 
-class Primitive(CuratedModel):
+class Primitive(PictureBinding):
     """One positioned thing on a page. The reader draws it and measures nothing."""
 
     type: Literal["text", "line", "picture", "rule", "marks", "rows", "shape"]

@@ -30,7 +30,6 @@ from app.services.worker_helpers import queue_ingest
 from app.worker import _Job, _run_compose
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.db_server import db_url
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow

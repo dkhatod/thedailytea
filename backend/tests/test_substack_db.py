@@ -36,10 +36,10 @@ async def test_add_substack_links_a_substack_source_to_the_default_paper(
     assert added["alias"] == "demo"
     assert added["created"] is True
 
-    paper = (await api.get("/v1/profiles/default")).json()
-    assert paper["id"] == added["profile_id"]
+    paper = (await api.get("/v1/papers/default")).json()
+    assert paper["id"] == added["paper_id"]
 
-    sources = (await api.get(f"/v1/profiles/{paper['id']}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper['id']}/sources")).json()
     assert len(sources) == 1
     assert sources[0]["plugin_id"] == "substack"
     assert sources[0]["feed_url"] == "https://demo.substack.com/feed"
@@ -61,7 +61,7 @@ async def test_default_paper_is_scheduled_in_the_users_timezone(
         },
     )
     assert r.status_code == 201, r.text
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     row = await session.execute(text("SELECT schedule FROM papers WHERE id = :p"), {"p": paper})
     schedule = row.scalar_one()
     assert schedule["timezone"] == "Asia/Tokyo"
@@ -81,8 +81,8 @@ async def test_following_the_same_substack_twice_reuses_the_source(
     assert second["source_id"] == first["source_id"]
     assert second["alias"] == "demo"
     assert second["created"] is False
-    paper = (await api.get("/v1/profiles/default")).json()
-    assert len((await api.get(f"/v1/profiles/{paper['id']}/sources")).json()) == 1
+    paper = (await api.get("/v1/papers/default")).json()
+    assert len((await api.get(f"/v1/papers/{paper['id']}/sources")).json()) == 1
 
 
 async def test_two_publications_with_one_alias_get_distinct_aliases(
@@ -108,16 +108,16 @@ async def test_invalid_substack_is_a_422_problem(api: httpx.AsyncClient, users: 
 async def test_routes_need_a_session(api: httpx.AsyncClient) -> None:
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 401
-    assert (await api.get("/v1/profiles/default")).status_code == 401
+    assert (await api.get("/v1/papers/default")).status_code == 401
 
 
 async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[str]) -> None:
     await sign_up(api, users)
-    theirs = (await api.get("/v1/profiles/default")).json()["id"]
+    theirs = (await api.get("/v1/papers/default")).json()["id"]
     api.cookies.clear()
     await sign_up(api, users)
-    assert (await api.get(f"/v1/profiles/{theirs}/sources")).status_code == 404
-    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo", "profile_id": theirs})
+    assert (await api.get(f"/v1/papers/{theirs}/sources")).status_code == 404
+    r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo", "paper_id": theirs})
     assert r.status_code == 404
 
 

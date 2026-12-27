@@ -1,14 +1,20 @@
+"""Reset a positively identified local development database.
+
+Target classification and preflight refusal are owned by `backend/app/db_targets.py`; this
+script only runs the CLI and the drop/create/migrate steps after that shared guard passes.
+"""
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import os
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -16,67 +22,14 @@ if str(ROOT) not in sys.path:
 
 from harness.core import proc  # noqa: E402
 
-LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-REFUSED_DATABASES = frozenset({"postgres", "template0", "template1"})
-
-
-class ResetRefused(RuntimeError):
-    pass
-
-
-@dataclass(frozen=True)
-class DevTarget:
-    database: str
-    database_url: str
-    direct_url: str
-    backup_file: Path | None = None
-
-
-def validate_target(
-    *,
-    environment: str,
-    database_url: str,
-    direct_url: str,
-    confirm_database: str,
-    backup_file: Path | None = None,
-    apply: bool = False,
-) -> DevTarget:
-    if environment != "development":
-        raise ResetRefused("reset is allowed only when ENVIRONMENT=development")
-    if not database_url or not direct_url:
-        raise ResetRefused("both DATABASE_URL and DATABASE_DIRECT_URL are required")
-    url = make_url(database_url)
-    direct = make_url(direct_url)
-    if url.host not in LOCAL_HOSTS or direct.host not in LOCAL_HOSTS:
-        raise ResetRefused("reset target must be a local PostgreSQL host")
-    if url.database is None or direct.database is None:
-        raise ResetRefused("reset target must name a database")
-    if url.database != direct.database or url.host != direct.host or url.port != direct.port:
-        raise ResetRefused("DATABASE_URL and DATABASE_DIRECT_URL must name the same database")
-    name = str(url.database)
-    lowered = name.lower()
-    if (
-        name in REFUSED_DATABASES
-        or lowered.endswith("_test")
-        or "test" in lowered
-        or "prod" in lowered
-    ):
-        raise ResetRefused(
-            "reset target must be a development database, not a test or production one"
-        )
-    if not confirm_database or confirm_database != name:
-        raise ResetRefused("pass --confirm-database with the exact development database name")
-    if apply:
-        if backup_file is None:
-            raise ResetRefused("--backup-file is required before an applied reset")
-        if not backup_file.is_file() or backup_file.stat().st_size == 0:
-            raise ResetRefused("backup file must exist and be non-empty")
-    return DevTarget(
-        database=name,
-        database_url=database_url,
-        direct_url=direct_url,
-        backup_file=backup_file,
-    )
+from app.db import to_sync_url  # noqa: E402
+from app.db_targets import (  # noqa: E402
+    ResetRefused,
+    ResetTarget,
+    TargetRefused,
+    preflight_reset_target,
+    validate_reset_target,
+)
 
 
 def backup_digest(path: Path) -> str:
@@ -87,14 +40,26 @@ def backup_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
-def reset_database(target: DevTarget) -> None:
-    url = make_url(target.database_url)
-    admin = url.set(database="postgres")
+def preflight(target: ResetTarget) -> None:
+    engine = create_engine(to_sync_url(target.direct_url), connect_args={"connect_timeout": 10})
+    try:
+        with engine.connect() as connection:
+            preflight_reset_target(connection, target.identity)
+    except SQLAlchemyError as exc:
+        raise ResetRefused("reset refused: could not inspect target database") from exc
+    finally:
+        engine.dispose()
+
+
+def reset_database(target: ResetTarget) -> None:
+    admin = make_url(to_sync_url(target.direct_url)).set(database="postgres")
     engine = create_engine(admin, isolation_level="AUTOCOMMIT")
     try:
         with engine.connect() as connection:
-            connection.execute(text(f'DROP DATABASE IF EXISTS "{target.database}" WITH (FORCE)'))
-            connection.execute(text(f'CREATE DATABASE "{target.database}"'))
+            connection.execute(
+                text(f'DROP DATABASE IF EXISTS "{target.identity.database}" WITH (FORCE)')
+            )
+            connection.execute(text(f'CREATE DATABASE "{target.identity.database}"'))
     finally:
         engine.dispose()
     env = {
@@ -125,26 +90,29 @@ def main(argv: list[str] | None = None) -> int:
     from app.config import load_settings
 
     settings = load_settings()
+    test_url = getattr(settings, "test_database_url", None)
     try:
-        target = validate_target(
-            environment=settings.environment,
+        target = validate_reset_target(
+            environment=str(settings.environment),
             database_url=str(settings.database_url),
-            direct_url=str(settings.database_direct_url),
+            direct_url=str(settings.database_direct_url or settings.database_url),
             confirm_database=args.confirm_database,
             backup_file=args.backup_file,
             apply=args.apply,
+            test_database_url=str(test_url) if test_url else None,
         )
-    except ResetRefused as exc:
+        if not args.apply:
+            print(f"reset plan: database {target.identity.database} on local development host")
+            print("re-run with --apply --backup-file <private dump> to drop and recreate it")
+            return 0
+        preflight(target)
+        digest = backup_digest(target.backup_file) if target.backup_file is not None else ""
+        print(f"backup sha256: {digest}")
+        reset_database(target)
+    except TargetRefused as exc:
         print(f"reset refused: {exc}", file=sys.stderr)
         return 2
-    if not args.apply:
-        print(f"reset plan: database {target.database} on local development host")
-        print("re-run with --apply --backup-file <private dump> to drop and recreate it")
-        return 0
-    digest = backup_digest(target.backup_file) if target.backup_file is not None else ""
-    print(f"backup sha256: {digest}")
-    reset_database(target)
-    print(f"reset and migrated development database {target.database}")
+    print(f"reset and migrated development database {target.identity.database}")
     return 0
 
 

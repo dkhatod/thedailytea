@@ -18,6 +18,7 @@ export interface DeskApi {
 	default_hidden: boolean;
 	stated: boolean;
 	recent_sources?: string[];
+	cloth?: string | null;
 }
 
 export interface DeskDraft {
@@ -34,6 +35,9 @@ export interface DeskChoiceBody {
 	room: Room;
 	hidden: boolean;
 	position: number | null;
+	name?: string | null;
+	parent_desk_id?: string | null;
+	cloth?: string | null;
 }
 
 const asRoom = (room: string): Room => (ROOMS as readonly string[]).includes(room) ? (room as Room) : 'usual';

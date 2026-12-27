@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/music_follows.py backend/app/services/music_follows.py backend/app/api/v1/music_follows.py plugins/music_releases/ backend/app/curated/facts/adapters/music_releases.py
-verified: 2026-12-25
+verified: 2026-12-26
 ---
 
 # Music follows

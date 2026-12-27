@@ -366,6 +366,7 @@
 		edgeSide={reader.edgeIntent?.dir === -1 ? 'left' : 'right'}
 		flash={reader.flashMessage}
 		help={reader.helpText}
+		credits={reader.edition.credits ?? []}
 	/>
 {/if}
 <ReaderPrint data={reader.source} printPlan={reader.printPlan} />

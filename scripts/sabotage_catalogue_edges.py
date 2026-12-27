@@ -189,7 +189,7 @@ OVERFLOW_ENTRIES: tuple[Entry, ...] = (
             "scripts/tests/test_verify_changed.py"
             "::test_the_owner_tests_cap_carries_a_timeout_budget_into_make_tests"
         ),
-        target="scripts/verify_changed.py",
+        target="scripts/selection_bounds.py",
         find='        argv.append(f"TIMEOUT={timeout}")',
         replace='        argv.append("TIMEOUT=600")  # sabotaged: the manual default under the cap',
         gate=(

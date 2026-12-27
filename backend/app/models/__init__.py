@@ -18,6 +18,7 @@ from app.models.editions import (  # noqa: E402
     edition_cuts,
     edition_items,
     edition_page_plans,
+    edition_pictures,
     edition_plan_wire,
     editions,
     publication_requests,
@@ -25,8 +26,12 @@ from app.models.editions import (  # noqa: E402
     qualifications,
 )
 from app.models.ingest import item_versions, items  # noqa: E402
-from app.models.papers import (  # noqa: E402
+from app.models.paper_sections import (  # noqa: E402
+    paper_section_graphs,
     paper_sections,
+    paper_source_routes,
+)
+from app.models.papers import (  # noqa: E402
     paper_sources,
     papers,
 )
@@ -65,6 +70,7 @@ __all__ = [
     "edition_cuts",
     "edition_items",
     "edition_page_plans",
+    "edition_pictures",
     "edition_plan_wire",
     "editions",
     "instance_secrets",
@@ -81,7 +87,9 @@ __all__ = [
     "note_sources",
     "notebook_prefs",
     "notes",
+    "paper_section_graphs",
     "paper_sections",
+    "paper_source_routes",
     "paper_sources",
     "papers",
     "plugins",

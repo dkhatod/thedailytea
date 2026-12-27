@@ -111,7 +111,7 @@ def _render_for_policy(
             raise RenderError("unreachable", "stealth render requires explicit opt-out")
 
         return refused_stealth
-    if "render" not in plugin.manifest.capabilities:
+    if not plugin.manifest.capabilities.render:
 
         async def undeclared(url: str) -> RenderedPage:
             raise RenderError("unreachable", "plugin did not declare the render capability")

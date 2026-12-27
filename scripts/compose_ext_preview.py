@@ -23,24 +23,32 @@ from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     finding,
     fixture_file_ok,
     read_preview,
+    style_findings,
+)
+from compose_ext_section import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    compose_section_results,
+    section_bundle,
+    section_preview_result,
 )
 from engine_ab_space import measure as page_space  # noqa: E402  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError  # noqa: E402
 
 from app.curated.contracts.pack import PackError  # noqa: E402
-from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
+from app.curated.editor import PRESETS, EditError, Edition, edit  # noqa: E402
+from app.curated.errors import Refusal  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
-from app.curated.style_packs import pack_style, read_pack  # noqa: E402
+from app.curated.probes.pack_cache import compose_cached as compose_plans  # noqa: E402
+from app.curated.style_packs import pack_style, read_pack, read_section_pack  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import compose_plans  # noqa: E402
+from app.services.curated_compose import CuratedFailure  # noqa: E402
 
 
 def _desk_names(manifest: Any) -> list[str]:
     return sorted(
         cap.partition(":")[2]
         for cap in manifest.provides
-        if cap.startswith("desk:") and cap.partition(":")[2]
+        if cap.partition(":")[0] in ("desk", "section") and cap.partition(":")[2]
     )
 
 
@@ -67,16 +75,19 @@ def _measures(
             preset=PRESETS[str(fixture["preset"])],
             source_desks={},
         )
-        plan = edit(edition, cut_rule=style.body_cut, style=style)
+        plan = _edit(edition, style)
         source = f"curated_fixture:{fixture['preset']}:{fixture['date']}"
     edited = time.perf_counter() - started
     composed_started = time.perf_counter()
-    plans = compose_plans(
-        style=style,
-        editorial=plan,
-        facts=facts,
-        frames=tuple(str(one) for one in fixture["frames"]),
-    )
+    try:
+        plans = compose_plans(
+            style=style,
+            editorial=plan,
+            facts=facts,
+            frames=tuple(str(one) for one in fixture["frames"]),
+        )
+    except (CuratedFailure, ValidationError) as error:
+        raise _preview_refused("composer", error) from error
     composed = time.perf_counter() - composed_started
     frames = {frame.frame_id: frame for frame in style.frames}
     measures: dict[str, Any] = {}
@@ -218,7 +229,19 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
     desks = _desk_names(manifest)
     style_pack = manifest.kind == "style"
     started = time.perf_counter()
-    source, measures, edited, composed = _measures(style, fixture, day, desks)
+    if manifest.kind == "section":
+        if day is not None:
+            raise ExtError(
+                "day_unsupported",
+                "a section pack previews its fixture; --day is not supported",
+                2,
+            )
+        contract, section_preview = fixture
+        return section_preview_result(manifest, style, contract, section_preview, started=started)
+    try:
+        source, measures, edited, composed = _measures(style, fixture, day, desks)
+    except (Refusal, CuratedFailure, ValidationError) as error:
+        raise _preview_refused("composer", error) from error
     comparison = None
     if style_pack:
         house = load_style(manifest.base_style)
@@ -256,14 +279,68 @@ def _bundle_name(pack_id: str, day: str | None) -> str:
     return cleaned.strip("-")
 
 
-def _read_validated(pack_dir: Path) -> tuple[Any, Any, dict[str, Any]]:
+def _style_refusal(error: ValidationError) -> ExtError:
+    first = error.errors()[0]
+    where = ".".join(str(one) for one in first.get("loc", ())) or "style"
+    return ExtError("style_invalid", f"{where}: {first.get('msg')}", 1)
+
+
+def _preview_refused(stage: str, error: Exception) -> ExtError:
+    detail = str(error)
+    if isinstance(error, ValidationError):
+        first = error.errors()[0]
+        detail = (
+            f"{'.'.join(str(one) for one in first.get('loc', ())) or stage}: {first.get('msg')}"
+        )
+    if "Fix:" not in detail:
+        fix = (
+            "give each printed item one place in the paper (desk row, brief, feature or "
+            "Coming up) and keep the desk's format and claim within the style's rows"
+            if stage == "editor"
+            else "name a declared row block and give each printed item the facts that block needs"
+        )
+        detail = f"{detail}; Fix: {fix}."
+    return ExtError("preview_refused", f"the {stage} refused the pack preview: {detail}", 1)
+
+
+def _edit(edition: Edition, style: Any) -> Any:
+    try:
+        return edit(edition, cut_rule=style.body_cut, style=style)
+    except (EditError, ValidationError) as error:
+        raise _preview_refused("editor", error) from error
+
+
+def _read_validated(pack_dir: Path) -> tuple[Any, Any, Any]:
     try:
         manifest, _row_bytes, _rows = read_pack(pack_dir)
         style = pack_style(pack_dir)
     except PackError as error:
         raise ExtError(error.code, f"{error.message} Fix: {error.fix}", 1) from error
     except ValidationError as error:
-        raise ExtError("style_invalid", str(error), 1) from error
+        raise _style_refusal(error) from error
+    except FileNotFoundError as error:
+        raise ExtError(
+            "base_style_missing",
+            f"{error}; Fix: set base_style in pack.json to an existing style directory, "
+            "e.g. magazine.",
+            1,
+        ) from error
+    except ValueError as error:
+        raise ExtError(
+            "style_invalid",
+            f"{error}; Fix: fix the pack or base style row named above.",
+            1,
+        ) from error
+    findings = style_findings(style, pack_dir.name)
+    if findings:
+        first = findings[0]
+        raise ExtError(first.code, f"{first.path}: {first.message} Fix: {first.fix}", 1)
+    if manifest.kind == "section":
+        try:
+            _manifest, contract, section_preview = read_section_pack(pack_dir)
+        except PackError as error:
+            raise ExtError(error.code, f"{error.message} Fix: {error.fix}", 1) from error
+        return manifest, style, (contract, section_preview)
     fixture, why = read_preview(pack_dir, manifest, style)
     if why:
         raise ExtError("preview_invalid", why, 1)
@@ -273,8 +350,36 @@ def _read_validated(pack_dir: Path) -> tuple[Any, Any, dict[str, Any]]:
     return manifest, style, fixture
 
 
+def _section_station(
+    manifest: Any,
+    style: Any,
+    contract: Any,
+    section_preview: Any,
+    *,
+    measured: tuple[dict[str, Any], float, float] | None = None,
+) -> dict[str, Any]:
+    return {
+        "manifest": manifest,
+        "style": style,
+        "bundle": section_bundle(manifest, style, contract, section_preview, measured=measured),
+        "fixture": {"frames": list(section_preview.frames)},
+        "desks": _desk_names(manifest),
+        "contract": contract,
+        "preview": section_preview,
+    }
+
+
 def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
     manifest, style, fixture = _read_validated(pack_dir)
+    if manifest.kind == "section":
+        if day is not None:
+            raise ExtError(
+                "day_unsupported",
+                "a section pack previews its fixture; --day is not supported",
+                2,
+            )
+        contract, section_preview = fixture
+        return _section_station(manifest, style, contract, section_preview)
     from app.curated.flow import cuts_for
 
     source_desks: dict[str, str] = {}
@@ -302,17 +407,20 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             preset=PRESETS[str(fixture["preset"])],
             source_desks={},
         )
-        plan = edit(edition, cut_rule=style.body_cut, style=style)
+        plan = _edit(edition, style)
         kind = "fixture"
-    bundle = review.bundle_of(
-        kind=kind,
-        style=style,
-        plan=plan,
-        facts=facts,
-        cuts=cuts_for(style),
-        source_desks=source_desks,
-        desks_stated=True,
-    )
+    try:
+        bundle = review.bundle_of(
+            kind=kind,
+            style=style,
+            plan=plan,
+            facts=facts,
+            cuts=cuts_for(style),
+            source_desks=source_desks,
+            desks_stated=True,
+        )
+    except (Refusal, CuratedFailure) as error:
+        raise _preview_refused("composer", error) from error
     return {
         "manifest": manifest,
         "style": style,
@@ -336,10 +444,13 @@ def _wanted_frames(frames: str, known: Sequence[str]) -> tuple[str, ...]:
     return wanted
 
 
-def write_preview_bundle(
-    pack_dir: Path, out_dir: Path, *, day: str | None = None, frames: Sequence[str] | None = None
+def _write_bundle(
+    station: Mapping[str, Any],
+    out_dir: Path,
+    *,
+    day: str | None = None,
+    frames: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    station = station_bundle(pack_dir, day=day)
     name = _bundle_name(station["manifest"].id, day)
     wanted = _wanted_frames(
         ",".join(frames or ()),
@@ -372,6 +483,36 @@ def write_preview_bundle(
         "frames": selected,
         "desks": station["desks"],
     }
+
+
+def write_preview_bundle(
+    pack_dir: Path, out_dir: Path, *, day: str | None = None, frames: Sequence[str] | None = None
+) -> dict[str, Any]:
+    station = station_bundle(pack_dir, day=day)
+    return _write_bundle(station, out_dir, day=day, frames=frames)
+
+
+def preview_with_bundle(
+    pack_dir: Path, out_dir: Path, *, day: str | None = None, frames: Sequence[str] | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    manifest, style, fixture = _read_validated(pack_dir)
+    if manifest.kind != "section":
+        bundle_report = write_preview_bundle(pack_dir, out_dir, day=day, frames=frames)
+        return preview(pack_dir, day=day), bundle_report
+    if day is not None:
+        raise ExtError(
+            "day_unsupported",
+            "a section pack previews its fixture; --day is not supported",
+            2,
+        )
+    contract, section_preview = fixture
+    started = time.perf_counter()
+    measured = compose_section_results(manifest, style, contract, section_preview, started=started)
+    result = section_preview_result(
+        manifest, style, contract, section_preview, started=started, measured=measured
+    )
+    station = _section_station(manifest, style, contract, section_preview, measured=measured)
+    return result, _write_bundle(station, out_dir, day=day, frames=frames)
 
 
 def geometry_judge(

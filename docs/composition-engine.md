@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # The composition engine
@@ -40,7 +40,7 @@ The stored `PagePlan` is the judge's record. The reader draws the projected wire
 `backend/app/services/compose_publication.py` owns the publish path; `curated_inputs.py` captures inputs, `compose_job.py` runs the job and `edition_publish.py` writes the edition.
 
 - **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
-- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
+- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
 - **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change in this path; the baseline and catalog follow [data model](data-model.md) and [schema](schema.md).
 
 ## Time and the press clock
@@ -53,4 +53,5 @@ The scheduler and worker take one UTC instant from `app.services.clock` per tick
 - Run, shoot and probe a paper: [operating](composition-engine-operating.md).
 - Picture records, refusals and crop law: [picture facts](picture-facts.md).
 - Style and art authoring: [style authoring](style-authoring.md), [art direction](art-direction.md), [drawing vocabulary](drawing-vocabulary.md).
+- Procedural section packs: [procedural sections](procedural-sections.md), [composition packs](composition-packs.md).
 - Current numbers live in `styles/magazine/*.json` and the code.

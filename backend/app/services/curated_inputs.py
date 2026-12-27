@@ -29,6 +29,7 @@ from app.curated.styles import load_style
 from app.repositories.compose_scope import source_configs
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
+from app.repositories.plugins import credits_for_sources
 from app.repositories.profile_desks import DeskChoice
 from app.services.artifact_manifest import font_records
 from app.services.curated_facts import _left_out, _stored, facts_with_memo
@@ -53,6 +54,7 @@ class RawInputs:
     desks: tuple[DeskChoice, ...]
     plugin_ids: Mapping[uuid.UUID, str]
     configs: Mapping[uuid.UUID, Mapping[str, object]]
+    credits: Mapping[uuid.UUID, Mapping[str, object]]
 
 
 @dataclass(frozen=True)
@@ -173,6 +175,12 @@ async def read_raw(service: CuratedComposeService, *, profile: Profile, now: dat
     source_ids = [source.source_id for source in sources]
     plugin_ids = dict(await service._plugins.plugins(source_ids))
     configs = await source_configs(service._session, user_id=profile.user_id, source_ids=source_ids)
+    by_plugin = await credits_for_sources(service._session, plugin_ids=plugin_ids)
+    credits = {
+        source_id: by_plugin[plugin_id]
+        for source_id, plugin_id in plugin_ids.items()
+        if plugin_id in by_plugin
+    }
     return RawInputs(
         profile=profile,
         sources=sources,
@@ -181,6 +189,7 @@ async def read_raw(service: CuratedComposeService, *, profile: Profile, now: dat
         desks=desks,
         plugin_ids=plugin_ids,
         configs=configs,
+        credits=credits,
     )
 
 
@@ -204,6 +213,7 @@ async def capture_inputs(
         trigger=trigger,
         slot=slot,
         pinned_timezone=pinned_timezone,
+        credits=raw.credits,
     )
     fingerprint = input_fingerprint(
         raw,
@@ -250,6 +260,7 @@ async def decision_fingerprint(
         trigger=trigger,
         slot=slot,
         pinned_timezone=pinned_timezone,
+        credits=raw.credits,
     )
     return number, input_fingerprint(
         raw,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import types
+import typing
 import uuid
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
@@ -33,7 +34,7 @@ def capture_plugin(*, consume: bool) -> tuple[LoadedPlugin, dict[str, object]]:
         seen["follows"] = ctx.follows
         return []
 
-    module.__dict__["fetch"] = fetch
+    typing.cast(typing.Any, module).fetch = fetch
     manifest = PluginManifest(
         id="followsdemo",
         name="Follows Demo",
@@ -86,7 +87,7 @@ async def test_opt_in_plugin_receives_owner_follows_read_only(session: AsyncSess
     assert follows == (FollowedArtist(mbid=MBID, name="Radiohead", disambiguation="UK rock band"),)
     assert isinstance(follows, tuple)
     with pytest.raises(FrozenInstanceError):
-        follows[0].__setattr__("name", "changed")
+        typing.cast(typing.Any, follows[0]).name = "changed"
 
 
 async def test_plugin_without_opt_in_receives_no_follows_and_identity_is_unchanged(

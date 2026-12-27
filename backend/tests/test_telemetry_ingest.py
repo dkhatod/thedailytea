@@ -4,6 +4,7 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+from app.plugins.sdk import ProviderCapabilities
 from app.services.ingest import run_ingest
 
 
@@ -29,7 +30,9 @@ async def test_ingest_emits_fetch_and_storage_timings(monkeypatch):
     monkeypatch.setattr("app.services.ingest.store_batch", AsyncMock(return_value=0))
     monkeypatch.setattr("app.services.ingest.budget_for", MagicMock())
     plugin = SimpleNamespace(
-        manifest=SimpleNamespace(produces=(), consume_follows=False, capabilities=())
+        manifest=SimpleNamespace(
+            produces=(), consume_follows=False, capabilities=ProviderCapabilities()
+        )
     )
     callback = MagicMock()
     await run_ingest(

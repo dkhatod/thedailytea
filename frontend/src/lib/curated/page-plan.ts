@@ -186,6 +186,7 @@ export interface ReaderPrimitive {
     source_digest?: string | null;
     artifact_digest?: string | null;
   } | null;
+  picture_rendition?: PictureRendition | null;
   /** Where a ground picture hangs in its box: `top` keeps a whole plate at the head. */
   anchor?: "top" | "fill";
   /** The item whose picture this is: a furniture still names the feature it stands beside. */
@@ -196,6 +197,8 @@ export interface ReaderPrimitive {
   credit?: string | null;
   /** A picture's image url: the reader fits it inside the box the plan states. */
   src?: string | null;
+  picture_digest?: string | null;
+  picture_placeholder?: boolean | null;
   /** A video's still: the reader draws a play mark on its box. */
   play?: boolean;
   /** The words a picture carries over it: a still's length. */
@@ -253,6 +256,12 @@ export interface PictureRendition {
   h_px: number;
   box_px: [number, number];
   content_box?: [number, number, number, number] | null;
+  state?: "stored" | "missing" | null;
+  digest?: string | null;
+  source_digest?: string | null;
+  transform?: "rendition-v1" | null;
+  media_type?: "image/webp" | null;
+  stored_px?: [number, number] | null;
 }
 
 export interface Primitive extends ReaderPrimitive {
@@ -262,7 +271,6 @@ export interface Primitive extends ReaderPrimitive {
   note_n?: number | null;
   kind?: BlockKind | null;
   numbers?: LedgerNumber[];
-  picture_rendition?: PictureRendition | null;
 }
 
 export interface StructuredReason {

@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import PluginManifest, RenderedPage
+from app.plugins.sdk import PluginManifest, ProviderCapabilities, RenderedPage
 from app.services.fetch_policy import set_fetch_policy
 from app.services.ingest import run_ingest
 from tests.compose_fixtures import seed_source
@@ -32,7 +32,9 @@ ITEM = {
 }
 
 
-def _plugin(*, capabilities: tuple[str, ...] = ("render",)) -> LoadedPlugin:
+def _plugin(
+    *, capabilities: ProviderCapabilities = ProviderCapabilities(render=True)
+) -> LoadedPlugin:
     module = types.ModuleType("policydemo")
 
     async def fetch(ctx, config) -> object:
@@ -142,7 +144,7 @@ async def test_undeclared_render_capability_is_refused_even_when_stealth(session
         warning_version="stealth-fetch-v1",
     )
     await session.commit()
-    result = await _run(session, user_id, source_id, _plugin(capabilities=()))
+    result = await _run(session, user_id, source_id, _plugin(capabilities=ProviderCapabilities()))
     assert result.status == "failed"
     detail = await session.scalar(
         text("SELECT error_detail FROM source_runs WHERE source_id = :s ORDER BY id DESC LIMIT 1"),

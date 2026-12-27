@@ -1,0 +1,8 @@
+{
+  "schema_version": "15",
+  "labels": {
+    "desk.detail.index": "{n} reads in this index",
+    "desk.detail.index.one": "{n} read in this index",
+    "desk.how.index_desk": "A numbered reading index with its own row and module blocks."
+  }
+}

@@ -71,6 +71,13 @@ media.
   the feed host and links to the event URL when one is stated. Each venue's or
   feed's terms and robots policy belong to that venue.
 
+## Static assets
+
+`frontend/static/` ships the curated fonts and their licence notices, the
+newspaper texture and `robots.txt`. Demo album art is not shipped; unreferenced
+static files were removed, and `scripts/tests/test_static_asset_references.py`
+keeps every non-font static file referenced by product code, tests or docs.
+
 ## Screenshots and illustrative images
 
 The repository includes rendered screenshots in `docs/mockups/`.

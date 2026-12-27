@@ -14,10 +14,11 @@ from app.fetch import build_client
 from app.fetch.policy import SAFE, STEALTH, WARNING_VERSION, effective_policy
 from app.fetch.render import RenderError
 from app.plugins.manifest import ManifestError, load_manifest
-from app.plugins.sdk import PluginManifest
+from app.plugins.sdk import PluginManifest, ProviderCapabilities
 from app.services.feed_discovery import InvalidDiscoveryUrlError, discover_feeds
 from app.services.fetch_policy import decision_for_source, state_from_row
 from app.services.ingest import _client_for_policy, _render_for_policy
+from app.services.source_capabilities import capabilities_from_manifest
 
 PUBLIC = "93.184.215.14"
 RSS = b"""<rss version="2.0"><channel><title>T</title>
@@ -84,14 +85,15 @@ def test_manifest_capabilities_are_closed_and_optional() -> None:
     loaded = load_manifest(
         Path(__file__).resolve().parents[2] / "plugins" / "all_events" / "plugin.toml"
     )
-    assert loaded.capabilities == ("render",)
+    assert loaded.capabilities.render is True
+    assert capabilities_from_manifest({"capabilities": {"render": True}}).render is True
 
 
 def test_manifest_unknown_capability_is_rejected(tmp_path: Path) -> None:
     path = tmp_path / "plugin.toml"
     path.write_text(
         'id = "x"\nname = "X"\nversion = "1"\nsdk = ">=1.0,<2.0"\n'
-        'produces = ["article@1"]\ncapabilities = ["teleport"]\n',
+        'produces = ["article@1"]\n[capabilities]\nteleport = true\n',
         encoding="utf-8",
     )
     with pytest.raises(ManifestError) as exc:
@@ -109,7 +111,7 @@ async def test_render_capability_requires_policy_and_declaration() -> None:
         version="1",
         sdk=">=1.0,<2.0",
         produces=("article@1",),
-        capabilities=("render",),
+        capabilities=ProviderCapabilities(render=True),
     )
     plugin = types.SimpleNamespace(manifest=manifest)
     safe_render = _render_for_policy(

@@ -1,9 +1,5 @@
 """The book: an editorial plan composed into one page plan, cover to end panel.
 
-`flow.js`'s `layout()` is the reference here: the cover and contents lead with their page
-numbers, every section is poured, and the end panel closes on the last page's spare room
-(§7.6). The scale search of §7.5 step 3 is not ported yet: `scale_step` is 0.
-
 The furniture (`furniture/`) decides what prints; this module decides where it stands.
 """
 
@@ -60,6 +56,7 @@ from .pages import page_end
 from .pages.page_accent import accent_pages
 from .pages.page_end import printed_cut_ends as printed_cut_ends
 from .pages.page_names import align_folios
+from .picture_binding import require_proven_pictures
 from .placement_errors import FlowError
 from .plan_assemble import page_plan
 from .pour.pour import pour
@@ -339,6 +336,7 @@ def compose(
         paper = printed_paper(
             settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict
         )
+        require_proven_pictures(paper, facts)
         if not withdrawal.reasons:
             return paper
         return paper.model_copy(update={"findings": [*paper.findings, *withdrawal.reasons]})

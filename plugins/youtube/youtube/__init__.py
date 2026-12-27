@@ -49,12 +49,25 @@ from app.plugins.sdk import FetchResult, Item, TypedFailure
 from .durations import DURATION_CONCURRENCY as DURATION_CONCURRENCY
 from .durations import DURATION_SOURCE as DURATION_SOURCE
 from .durations import read_durations, state_duration_owed
+from .search import (
+    _CHANNEL_ID,
+    _KEY_REFUSED,
+    _QUOTA,
+    API,
+    SITE,
+    _error_reasons,
+    _says_key,
+)
+from .search import (
+    match_url as match_url,
+)
+from .search import (
+    search as search,
+)
 from .shorts import SHORTS_CONCURRENCY as SHORTS_CONCURRENCY
 from .shorts import _mark_shorts
 from .shorts import is_short as is_short
 
-SITE = "https://www.youtube.com"
-API = "https://www.googleapis.com/youtube/v3"
 DEFAULT_LIMIT = 15
 MAX_LIMIT = 50
 _SUMMARY_MAX = 500
@@ -63,7 +76,6 @@ ATOM = "{http://www.w3.org/2005/Atom}"
 YT = "{http://www.youtube.com/xml/schemas/2015}"
 MEDIA = "{http://search.yahoo.com/mrss/}"
 
-_CHANNEL_ID = r"UC[A-Za-z0-9_-]{22}"
 _LINK = re.compile(
     r"^https://www\.youtube\.com/(?:"
     rf"channel/(?P<channel>{_CHANNEL_ID})"
@@ -94,28 +106,6 @@ STILL_FORMS: tuple[tuple[str, int, int, tuple[float, float, float, float] | None
 #: The length YouTube's own player response states, in seconds. Read from the page, not an API.
 
 # Google's error reasons, by what they mean for the reader.
-_KEY_REFUSED = frozenset(
-    {
-        "keyInvalid",
-        "keyExpired",
-        "accessNotConfigured",
-        "ipRefererBlocked",
-        "API_KEY_INVALID",
-        "API_KEY_SERVICE_BLOCKED",
-        "SERVICE_DISABLED",
-    }
-)
-_QUOTA = frozenset(
-    {
-        "quotaExceeded",
-        "dailyLimitExceeded",
-        "rateLimitExceeded",
-        "userRateLimitExceeded",
-        "RATE_LIMIT_EXCEEDED",
-    }
-)
-
-
 # --- Config ----------------------------------------------------------------------
 
 
@@ -395,25 +385,6 @@ class _Refused(Exception):
     def __init__(self, failure: TypedFailure) -> None:
         super().__init__(failure.kind)
         self.failure = failure
-
-
-def _error_reasons(body: object) -> set[str]:
-    error = body.get("error") if isinstance(body, dict) else None
-    if not isinstance(error, dict):
-        return set()
-    reasons = {str(e.get("reason")) for e in error.get("errors", []) if isinstance(e, dict)}
-    for detail in error.get("details", []) if isinstance(error.get("details"), list) else []:
-        if isinstance(detail, dict) and detail.get("reason"):
-            reasons.add(str(detail["reason"]))
-    if error.get("status"):
-        reasons.add(str(error["status"]))
-    return reasons
-
-
-def _says_key(body: object) -> bool:
-    error = body.get("error") if isinstance(body, dict) else None
-    message = str(error.get("message", "")) if isinstance(error, dict) else ""
-    return "api key" in message.lower()
 
 
 _VIDEO_PARTS = (
