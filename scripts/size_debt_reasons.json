@@ -1,4 +1,5 @@
 {
+  "backend/app/api/v1/edition_bundle.py": "PR #230 accessible twin: add owner-scoped GET /v1/editions/{id}/epub beside the portable bundle download within the 700-line ceiling (80 lines)",
   "backend/app/api/v1/editions.py": "PR #264 edition picture renditions synced onto base ad07d4263: include the owner-scoped edition picture route beside existing edition endpoints within the 700-line ceiling (252 lines)",
   "backend/app/api/v1/paper_desks_shapes.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/app/api/v1/pictures.py": "PR #242 source-picture seam synced onto post-#315 base 59f476521: optional digest query and expected_digest forwarding within the 700-line ceiling",
@@ -58,6 +59,7 @@
   "backend/app/platform/errors/registry.py": "PR #265 typed fetch-policy/discovery error specs beside #255/#257/#263 codes within the 700-line ceiling (317 lines)",
   "backend/app/plugins/manifest.py": "PR #265 render capability in #255 [capabilities] table beside consume_follows/credit/auth within the 700-line ceiling (242 lines)",
   "backend/app/plugins/sdk.py": "PR #265 ProviderCapabilities.render beside #255 capability/auth/credit metadata and #263 follows within the 700-line ceiling (298 lines)",
+  "backend/app/repositories/edition_source_rows.py": "PR #230 accessible twin: select frozen source plugin_id with edition source rows for fact-derived EPUB facts within existing ceilings (62 lines)",
   "backend/app/repositories/ingest_attempts.py": "PR #265 fetch-policy audit fields on source_runs attempt writes within the 700-line ceiling (100 lines)",
   "backend/app/repositories/plugins.py": "post-W2 merged tip: generic source credit seam plus truthful API on-demand plugin loading docstring (B2) within existing 700-line ceiling (109 lines)",
   "backend/app/repositories/profile_desks.py": "Paper sections routing keeps #260 reader-desk name/parent/cloth fields while preserving paper-owned custom sections and refusing custom-row desk collisions within the 700-line ceiling (98 lines)",
@@ -72,7 +74,7 @@
   "backend/app/services/curated_compose.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
   "backend/app/services/curated_inputs.py": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "backend/app/services/edition_bundle.py": "PR #264 edition picture renditions synced onto base ad07d4263: include stored picture assets in the portable bundle beside landed reading-copy text handling within the 700-line ceiling (507 lines)",
-  "backend/app/services/edition_counts.py": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
+  "backend/app/services/edition_counts.py": "PR #230 accessible twin: include frozen source plugin_id in edition frozen_sources so EPUB facts rebuild from the edition's frozen plugin, extending the credit-seam row within existing ceilings (97 lines)",
   "backend/app/services/edition_publish.py": "PR #264 edition picture renditions synced onto base ad07d4263: verify plan and edition_pictures agreement in the publication transaction within the 700-line ceiling (138 lines)",
   "backend/app/services/ingest.py": "PR #265 fetch-policy gating, paced policy client and render capability beside #263 follows injection within the 700-line ceiling (389 lines)",
   "backend/app/services/ingest_context.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
