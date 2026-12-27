@@ -206,7 +206,7 @@
   "scripts/gen_schema_doc.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
   "scripts/impact.py": "post-#314 integration refresh: record merged-tip size 672 lines within existing 700/1900 ceilings; base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice; E8 floor diff uses diff_ref for changed paths while base-derived comparisons stay exact",
   "scripts/impact_deletion.py": "post-#314 integration refresh: record merged-tip size 190 lines within existing 700/1900 ceilings; E8 floor diff: deletion and rename diffs use base_refusal.diff_ref while base_importers reads exact base",
-  "scripts/impact_frontend.py": "post-#314 integration refresh: record merged-tip size 270 lines within existing 700/1900 ceilings; E8 floor diff: frontend changed/deletion and vitest relation use base_refusal.diff_ref while Selection.base stays the caller base",
+  "scripts/impact_frontend.py": "post-#314 integration refresh: record merged-tip size 270 lines within existing 700/1900 ceilings; E8 floor diff: frontend changed/deletion and vitest relation use base_refusal.diff_ref while Selection.base stays the caller base; obligation witness placement selects scoped frontend tests instead of whole-suite fallback (280 lines)",
   "scripts/land_check.py": "post-#314 integration refresh: record merged-tip size 693 lines within existing 700/1900 ceilings; merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/land_precheck.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/land_rows.py": "post-#314 integration refresh: record merged-tip size 656 lines within existing 700/1900 ceilings; E1 cheap-first floor: run_steps stops at first red, prints skipped rows, and finish_floor reports planned/stopped",
@@ -237,6 +237,7 @@
   "scripts/tests/test_eval.py": "PR-A/PR-B perf truth refresh: compose p95 pin plus red-first RSS producer and --rss-json CLI tests",
   "scripts/tests/test_ext.py": "post-#266 merged-tip refresh: record direct-HTTP guard script growth within existing 700 ceiling",
   "scripts/tests/test_gen_schema_doc.py": "post-#314 integration refresh: record merged-tip size 200 lines within existing 700/1900 ceilings; post-#314 tooling refresh: schema-doc source-mode DEFERRED/UNKNOWN disposition witnesses plus prior #281 test growth within existing 700 ceiling",
+  "scripts/tests/test_impact_frontend.py": "api client type-only change regression: generated client selects declared frontend witnesses instead of the whole suite (260 lines within 700 ceiling)",
   "scripts/tests/test_land_check.py": "post-#314 integration refresh: record merged-tip size 683 lines within existing 700/1900 ceilings; merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_land_check_derived_only.py": "post-#298 integration refresh: record wave routing and binary fail-closed witnesses at 459 lines within the 700 ceiling",
   "scripts/tests/test_land_check_review.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
@@ -275,5 +276,6 @@
   "tools/test_visibility/tests/test_visibility_attribution.py": "E2 selection depth 3: measured narrowing, bounded drop list in receipt, depth-3 bound",
   "tools/test_visibility/tests/test_visibility_coverage.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
+  "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed"
 }
