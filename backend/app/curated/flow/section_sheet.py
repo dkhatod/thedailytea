@@ -12,6 +12,7 @@ import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.minutes import clock_text
 from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.contracts.page_draw import Filter
@@ -623,7 +624,7 @@ def compose_sheet_section(
         reasons=builder.reasons,
     )
     plan = PagePlan(
-        schema_version="16",
+        schema_version=SCHEMA_VERSION,
         edition_id=f"section-{input_.id}",
         frame_id=frame.frame_id,
         provenance=Provenance(
@@ -632,10 +633,10 @@ def compose_sheet_section(
             style_name=style.name,
             style_version=style.version,
             contract_versions={
-                "facts": "16",
-                "editorial": "16",
-                "style": "16",
-                "page_plan": "16",
+                "facts": SCHEMA_VERSION,
+                "editorial": SCHEMA_VERSION,
+                "style": SCHEMA_VERSION,
+                "page_plan": SCHEMA_VERSION,
             },
         ),
         palette=palette_result.palette,

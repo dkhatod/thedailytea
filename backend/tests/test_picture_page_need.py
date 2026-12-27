@@ -283,7 +283,7 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
             " style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-            " :version, 13, 'page-plan/13', CAST(:m AS jsonb), 1, :u)"
+            " :version, 14, 'page-plan/14', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
@@ -298,8 +298,8 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
                 local_date=NOW.date(),
                 composed_at=NOW,
                 composition_version=CURRENT_VERSION,
-                plan_schema_version=13,
-                renderer_version="page-plan/13",
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
             ),
         },
     )

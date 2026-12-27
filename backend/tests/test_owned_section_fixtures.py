@@ -15,8 +15,8 @@ from app.curated.style_packs import PACKS, read_pack
 def test_generator_reproduces_pins_and_packs_ship_facts_not_bytes() -> None:
     assert fixtures.check() == []
     expected = {
-        "release_sleeve": "29bfa843f5f87b01f7aee5399463596f4d1c5349cae0781da6e59212755fdb2e",
-        "festival_poster": "c9591b3fc9ec85529b1a97a9676513c00048c2f5026a4240131be524a25406ed",
+        "release_sleeve": "a3d391deb30dfd56f9e134c3b291a5739c27b5c0145b13d54c12ca79a3045a6a",
+        "festival_poster": "7f69ecb5e1dd43977a01f3c939474629ab61781d89227a9cb561838d418d6c9b",
     }
     for name, digest in expected.items():
         body = fixtures.render_preset(name)

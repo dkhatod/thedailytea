@@ -60,7 +60,7 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
             " style_snapshot, source_snapshot, composition_plan, composition_version,"
             " plan_schema_version, renderer_version, artifact_manifest, page_count)"
             " VALUES (:e, :p, :u, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb,"
-            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1)"
+            " '{}'::jsonb, 'curated/14', 14, 'page-plan/14', CAST(:m AS jsonb), 1)"
         ),
         {
             "e": edition,
@@ -73,9 +73,9 @@ async def test_export_packet_scope_omits_secrets_and_sessions(session: AsyncSess
                 paper_id=paper,
                 local_date=date.today(),
                 composed_at=datetime.now(UTC),
-                composition_version="curated/13",
-                plan_schema_version=13,
-                renderer_version="page-plan/13",
+                composition_version="curated/14",
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
             ),
         },
     )

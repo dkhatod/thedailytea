@@ -236,7 +236,7 @@ def render_preset(name: str) -> bytes:
     from io import BytesIO
 
     buffer = BytesIO()
-    image.save(buffer, format="PNG", optimize=True, compress_level=9)
+    image.save(buffer, format="PNG", optimize=False, compress_level=0)
     return buffer.getvalue()
 
 
