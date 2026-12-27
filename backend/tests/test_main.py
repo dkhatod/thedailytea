@@ -203,6 +203,7 @@ def test_worker_registers_the_plugin_host() -> None:
         "rss",
         "spotify",
         "substack",
+        "taizen",
         "web_recipe",
         "youtube",
     ]
