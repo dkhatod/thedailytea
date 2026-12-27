@@ -201,7 +201,7 @@ def _reader_projection_errors(plan: dict[str, Any]) -> list[str]:
 
 
 def _database_report(url: str, sample: int) -> tuple[dict[str, Any], list[str], bool]:
-    import psycopg  # pyrefly: ignore[missing-import]
+    import psycopg
 
     gaps: list[str] = []
     wire_measured = False
