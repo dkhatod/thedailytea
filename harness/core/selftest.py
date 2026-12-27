@@ -1,4 +1,4 @@
-"""Does the instrument set still answer, still refuse, and is it invoked? One page, 90 s.
+"""Does the instrument set still answer, still refuse, and is it invoked? Pages of 90 s.
 
 `make selftest` is the integration gate: not "my tests pass" but **"every instrument on this tree
 still answers a valid input, still refuses an invalid one, and something still calls it"**. 6 of 6
@@ -75,7 +75,6 @@ import os
 import re
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -95,6 +94,8 @@ from harness.core.selftest_page import (  # pyrefly: ignore[missing-import]
     Report,
     render,
 )
+from harness.core.selftest_pages import pages  # pyrefly: ignore[missing-import]
+from harness.core.selftest_run import run as _run  # pyrefly: ignore[missing-import]
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "harness" / "selftest.toml"
@@ -173,6 +174,7 @@ class Row:
     invoker: str
     valid: Spec
     invalid: Spec
+    own_budget: bool = False
 
     @property
     def manual(self) -> str | None:
@@ -308,6 +310,9 @@ def load_manifest(path: Path = MANIFEST) -> Manifest:
             raise ConfigError(f"{where}.invoker is 'manual' with no reason: write 'manual: <who>")
         if invoker.startswith("manual:") and not invoker[len("manual:") :].strip():
             raise ConfigError(f"{where}.invoker is 'manual:' with an empty reason")
+        own_budget = item.get("own_budget", False)
+        if not isinstance(own_budget, bool):
+            raise ConfigError(f"{where}.own_budget must be a boolean")
         rows.append(
             Row(
                 name=name,
@@ -317,6 +322,7 @@ def load_manifest(path: Path = MANIFEST) -> Manifest:
                 invoker=invoker,
                 valid=_spec(_need(item, "valid", where), f"{where}.valid"),
                 invalid=_spec(_need(item, "invalid", where), f"{where}.invalid"),
+                own_budget=own_budget,
             )
         )
     registered = tuple(
@@ -431,38 +437,6 @@ class Outcome:
         return not self.reds
 
 
-def _run(
-    command: str, cwd: Path, env: dict[str, str], limit: float
-) -> tuple[subprocess.CompletedProcess[str], float]:
-    """Run one command under its own cap, killing the whole group so a child cannot outlive it."""
-    started = time.monotonic()
-    child = subprocess.Popen(  # argv, never a shell: the manifest's args are already a list
-        shlex.split(command),
-        cwd=str(cwd),
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    )
-    try:
-        out, err = child.communicate(timeout=limit)
-        code = child.returncode
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(os.getpgid(child.pid), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            child.kill()
-        out, err = child.communicate()
-        code = 124
-    return (
-        subprocess.CompletedProcess(
-            args=shlex.split(command), returncode=code, stdout=out, stderr=err
-        ),
-        time.monotonic() - started,
-    )
-
-
 def _lake(name: str) -> Path:
     path = Path(tempfile.mkdtemp(prefix=f"selftest-{name}-"))
     (path / "lake").mkdir()
@@ -527,6 +501,8 @@ def run_row(row: Row, root: Path, remaining: float) -> Outcome:
             "SELFTEST": "1",
             "PYTHONPATH": str(root),
         }
+        if row.name == "life":
+            env["TDT_LIFE_EVENTS"] = str(Path(env[LAKE_ENV]) / "events.jsonl")
         env.pop("MEMGUARD_LANE", None)
         # A row must not inherit this tool's own arguments. Make exports a command-line variable
         # (`ARGS=--only x`) to every sub-make, so a row whose recipe passes `$(ARGS)` got the flag
@@ -593,6 +569,7 @@ def audit(
     allow_dirty: bool = False,
     only: str | None = None,
     rows: bool = True,
+    own_rows: bool = True,
 ) -> Report:
     """Run the manifest, scan for unregistered entry points, and grade the whole thing.
 
@@ -613,17 +590,26 @@ def audit(
     outcomes: list[Outcome] = []
     started = time.monotonic()
     note = ""
-    for row in manifest.rows:
-        if not rows or (only is not None and row.name != only):
-            continue
-        remaining = BUDGET_S - (time.monotonic() - started)
-        if remaining < 0.2:
-            outcome = Outcome(row=row)
-            outcome.reds.append(f"budget: not run, {BUDGET_S:.0f} s spent before this row")
-            outcomes.append(outcome)
-            note = f"BUDGET: over {BUDGET_S:.0f} s — the rows after this one did not run"
-            continue
-        outcomes.append(run_row(row, root, remaining))
+    if rows:
+        for page in pages(manifest, only):
+            if not own_rows and only is None and page[0].own_budget:
+                continue
+            page_started = time.monotonic()
+            for row in page:
+                remaining = BUDGET_S - (time.monotonic() - page_started)
+                if remaining < 0.2:
+                    outcome = Outcome(row=row)
+                    outcome.reds.append(f"budget: not run, {BUDGET_S:.0f} s spent before this row")
+                    outcomes.append(outcome)
+                    note = f"BUDGET: over {BUDGET_S:.0f} s — the rows after this one did not run"
+                    continue
+                outcomes.append(run_row(row, root, remaining))
+        if not own_rows and only is None:
+            deferred = [r.name for r in manifest.rows if r.own_budget]
+            if deferred:
+                note = "own-budget rows deferred: " + ", ".join(
+                    f'{name} — make selftest ARGS="--only {name}"' for name in deferred
+                )
     return Report(
         manifest,
         outcomes,
@@ -649,6 +635,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", default=str(ROOT), help="the tree the commands run in")
     parser.add_argument("--only", default=None, help="one row by name, for a builder's own check")
     parser.add_argument(
+        "--skip-own-budget",
+        action="store_true",
+        help="defer rows with their own 90 s budget to their separate invocation",
+    )
+    parser.add_argument(
         "--full",
         action="store_true",
         help="every row and every manual reason; the page as it printed before",
@@ -664,7 +655,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (ConfigError, tomllib.TOMLDecodeError, OSError) as err:
         print(f"selftest: CONFIG — {err}", file=sys.stderr)
         return 1
-    report = audit(manifest, root=Path(args.root), allow_dirty=args.allow_dirty, only=args.only)
+    report = audit(
+        manifest,
+        root=Path(args.root),
+        allow_dirty=args.allow_dirty,
+        only=args.only,
+        own_rows=not args.skip_own_budget,
+    )
     print(render(report, brief=not args.full))
     return report.exit_code()
 
