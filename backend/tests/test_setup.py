@@ -32,7 +32,7 @@ def _load_setup():
 
 
 setup = _load_setup()
-setup_db = sys.modules["scripts.setup_db"]  # loaded by setup's import of the URL owner
+setup_db = sys.modules["scripts.setup_db"]
 
 # --------------------------------------------------------------- URL building
 
