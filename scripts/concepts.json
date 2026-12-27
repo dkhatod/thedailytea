@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1471,
-  "inline": 1901,
-  "total": 3372
+  "shared": 1494,
+  "inline": 1919,
+  "total": 3413
  },
  "concepts": [
   {
@@ -14,8 +14,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 59,
-   "lines": 187
+   "consumers": 60,
+   "lines": 196
   },
   {
    "name": "Database",
@@ -44,7 +44,7 @@
    "symbol": "load_settings",
    "area": "backend",
    "purpose": "Build settings from the environment.",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 12
   },
   {
@@ -138,6 +138,16 @@
    "lines": 18
   },
   {
+   "name": "etag_body",
+   "kind": "function",
+   "path": "backend/app/http_caching.py",
+   "symbol": "etag_body",
+   "area": "backend",
+   "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
    "name": "preflight_reset_target",
    "kind": "function",
    "path": "backend/app/db_targets.py",
@@ -188,6 +198,16 @@
    "lines": 15
   },
   {
+   "name": "compose_workers",
+   "kind": "function",
+   "path": "backend/app/compose_families.py",
+   "symbol": "compose_workers",
+   "area": "backend",
+   "purpose": "`Settings.compose_workers` for the curated fan-out, read in the app layer.",
+   "consumers": 3,
+   "lines": 15
+  },
+  {
    "name": "create_sync_engine_from_settings",
    "kind": "function",
    "path": "backend/app/db.py",
@@ -196,16 +216,6 @@
    "purpose": "Build a sync engine for migrations and scripts.",
    "consumers": 3,
    "lines": 24
-  },
-  {
-   "name": "etag_body",
-   "kind": "function",
-   "path": "backend/app/http_caching.py",
-   "symbol": "etag_body",
-   "area": "backend",
-   "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
-   "consumers": 3,
-   "lines": 7
   },
   {
    "name": "parse_database_url",
@@ -348,16 +358,6 @@
    "lines": 15
   },
   {
-   "name": "compose_workers",
-   "kind": "function",
-   "path": "backend/app/compose_families.py",
-   "symbol": "compose_workers",
-   "area": "backend",
-   "purpose": "`Settings.compose_workers` for the curated fan-out, read in the app layer.",
-   "consumers": 2,
-   "lines": 15
-  },
-  {
    "name": "create_async_engine_from_settings",
    "kind": "function",
    "path": "backend/app/db.py",
@@ -494,7 +494,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 42,
+   "consumers": 43,
    "lines": 5
   },
   {
@@ -504,7 +504,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 42,
+   "consumers": 43,
    "lines": 27
   },
   {
@@ -524,7 +524,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 18,
+   "consumers": 19,
    "lines": 12
   },
   {
@@ -614,7 +614,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 45,
+   "consumers": 46,
    "lines": 5
   },
   {
@@ -648,6 +648,16 @@
    "lines": 48
   },
   {
+   "name": "ItemRef",
+   "kind": "class",
+   "path": "backend/app/core/item_ref.py",
+   "symbol": "ItemRef",
+   "area": "backend/core",
+   "purpose": "One candidate: the latest version of an item, in the caller's pool.",
+   "consumers": 11,
+   "lines": 23
+  },
+  {
    "name": "SchedulerPolicy",
    "kind": "class",
    "path": "backend/app/core/scheduler_policy.py",
@@ -656,16 +666,6 @@
    "purpose": "",
    "consumers": 10,
    "lines": 24
-  },
-  {
-   "name": "ItemRef",
-   "kind": "class",
-   "path": "backend/app/core/item_ref.py",
-   "symbol": "ItemRef",
-   "area": "backend/core",
-   "purpose": "One candidate: the latest version of an item, in the caller's pool.",
-   "consumers": 9,
-   "lines": 23
   },
   {
    "name": "decrypt_secrets",
@@ -758,6 +758,16 @@
    "lines": 8
   },
   {
+   "name": "Verdict",
+   "kind": "class",
+   "path": "backend/app/core/paywall.py",
+   "symbol": "Verdict",
+   "area": "backend/core",
+   "purpose": "What the paper does with one stored item, and why (the frozen snapshot).",
+   "consumers": 6,
+   "lines": 6
+  },
+  {
    "name": "decode_rgb",
    "kind": "function",
    "path": "backend/app/core/image_decode.py",
@@ -818,14 +828,14 @@
    "lines": 5
   },
   {
-   "name": "Verdict",
-   "kind": "class",
+   "name": "classify",
+   "kind": "function",
    "path": "backend/app/core/paywall.py",
-   "symbol": "Verdict",
+   "symbol": "classify",
    "area": "backend/core",
-   "purpose": "What the paper does with one stored item, and why (the frozen snapshot).",
+   "purpose": "The item's claim, or `None` when it makes none.",
    "consumers": 5,
-   "lines": 6
+   "lines": 27
   },
   {
    "name": "identity_keys",
@@ -846,6 +856,16 @@
    "purpose": "True when this fetch's content differs from the latest stored version.",
    "consumers": 5,
    "lines": 9
+  },
+  {
+   "name": "verdict",
+   "kind": "function",
+   "path": "backend/app/core/paywall.py",
+   "symbol": "verdict",
+   "area": "backend/core",
+   "purpose": "What the paper does with one item, from its claim: print it, or refuse it and say why.",
+   "consumers": 5,
+   "lines": 16
   },
   {
    "name": "Highlight",
@@ -896,16 +916,6 @@
    "purpose": "The session is past its idle window or its absolute maximum.",
    "consumers": 4,
    "lines": 9
-  },
-  {
-   "name": "classify",
-   "kind": "function",
-   "path": "backend/app/core/paywall.py",
-   "symbol": "classify",
-   "area": "backend/core",
-   "purpose": "The item's claim, or `None` when it makes none.",
-   "consumers": 4,
-   "lines": 27
   },
   {
    "name": "decode_image",
@@ -976,16 +986,6 @@
    "purpose": "The config to store for a **new** source, or `InvalidConfigError`.",
    "consumers": 4,
    "lines": 26
-  },
-  {
-   "name": "verdict",
-   "kind": "function",
-   "path": "backend/app/core/paywall.py",
-   "symbol": "verdict",
-   "area": "backend/core",
-   "purpose": "What the paper does with one item, from its claim: print it, or refuse it and say why.",
-   "consumers": 4,
-   "lines": 16
   },
   {
    "name": "AppearancePrefs",
@@ -1256,6 +1256,16 @@
    "purpose": "Normalize a pasted feed link.",
    "consumers": 3,
    "lines": 27
+  },
+  {
+   "name": "parse_event_time",
+   "kind": "function",
+   "path": "backend/app/core/itemtime.py",
+   "symbol": "parse_event_time",
+   "area": "backend/core",
+   "purpose": "The item's own time, when its type declares one and the payload has it.",
+   "consumers": 3,
+   "lines": 17
   },
   {
    "name": "parse_schedule",
@@ -1728,16 +1738,6 @@
    "lines": 27
   },
   {
-   "name": "parse_event_time",
-   "kind": "function",
-   "path": "backend/app/core/itemtime.py",
-   "symbol": "parse_event_time",
-   "area": "backend/core",
-   "purpose": "The item's own time, when its type declares one and the payload has it.",
-   "consumers": 2,
-   "lines": 17
-  },
-  {
    "name": "parse_import_text",
    "kind": "function",
    "path": "backend/app/core/music_import.py",
@@ -1874,7 +1874,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 255,
+   "consumers": 256,
    "lines": 210
   },
   {
@@ -1884,7 +1884,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 254,
+   "consumers": 255,
    "lines": 292
   },
   {
@@ -1894,7 +1894,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 248,
+   "consumers": 249,
    "lines": 9
   },
   {
@@ -1948,6 +1948,16 @@
    "lines": 45
   },
   {
+   "name": "CuratedModel",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "CuratedModel",
+   "area": "backend/curated",
+   "purpose": "The base of every contract model: frozen, no extras, no coercion.",
+   "consumers": 70,
+   "lines": 4
+  },
+  {
    "name": "Part",
    "kind": "class",
    "path": "backend/app/curated/flow/block_parts.py",
@@ -1966,16 +1976,6 @@
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
    "consumers": 70,
    "lines": 3
-  },
-  {
-   "name": "CuratedModel",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "CuratedModel",
-   "area": "backend/curated",
-   "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 69,
-   "lines": 4
   },
   {
    "name": "BlockContext",
@@ -2438,6 +2438,16 @@
    "lines": 44
   },
   {
+   "name": "pack_style",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_style",
+   "area": "backend/curated",
+   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
+   "consumers": 13,
+   "lines": 3
+  },
+  {
    "name": "BodyCut",
    "kind": "class",
    "path": "backend/app/curated/contracts/body_cut.py",
@@ -2526,16 +2536,6 @@
    "purpose": "Return the item's desk and the one rule that chose it.",
    "consumers": 12,
    "lines": 85
-  },
-  {
-   "name": "pack_style",
-   "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "pack_style",
-   "area": "backend/curated",
-   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
-   "consumers": 12,
-   "lines": 3
   },
   {
    "name": "render_primitives",
@@ -2708,6 +2708,16 @@
    "lines": 5
   },
   {
+   "name": "read_section_pack",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "read_section_pack",
+   "area": "backend/curated",
+   "purpose": "One section pack's manifest, typed contract and preview fixture.",
+   "consumers": 10,
+   "lines": 40
+  },
+  {
    "name": "reason",
    "kind": "function",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -2806,16 +2816,6 @@
    "purpose": "Whether an item states a still a page may draw: the same answer as `refusal_of`.",
    "consumers": 9,
    "lines": 8
-  },
-  {
-   "name": "read_section_pack",
-   "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "read_section_pack",
-   "area": "backend/curated",
-   "purpose": "One section pack's manifest, typed contract and preview fixture.",
-   "consumers": 9,
-   "lines": 40
   },
   {
    "name": "subject_trust",
@@ -3076,6 +3076,26 @@
    "purpose": "Where the subject is: its box, its share of the frame, and the mask it came from.",
    "consumers": 7,
    "lines": 24
+  },
+  {
+   "name": "ReplayReason",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayReason",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 12
+  },
+  {
+   "name": "ReplayReceipt",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayReceipt",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 27
   },
   {
    "name": "TextRun",
@@ -3648,6 +3668,16 @@
    "lines": 92
   },
   {
+   "name": "ReplayRecipe",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "ReplayRecipe",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 40
+  },
+  {
    "name": "SectionGraph",
    "kind": "class",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -3788,6 +3818,16 @@
    "lines": 13
   },
   {
+   "name": "goodbye_words",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/end.py",
+   "symbol": "goodbye_words",
+   "area": "backend/curated",
+   "purpose": "The paper's forward-looking close, composed from its own schedule (round 10).",
+   "consumers": 5,
+   "lines": 31
+  },
+  {
    "name": "house_night",
    "kind": "function",
    "path": "backend/app/curated/flow/form_material.py",
@@ -3806,6 +3846,16 @@
    "purpose": "Join labelled pieces, keeping every number a piece states.",
    "consumers": 5,
    "lines": 9
+  },
+  {
+   "name": "json_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "json_digest",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 3
   },
   {
    "name": "judge_form",
@@ -4058,6 +4108,16 @@
    "lines": 16
   },
   {
+   "name": "CompositionIdentity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "CompositionIdentity",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
    "name": "CoverFamily",
    "kind": "class",
    "path": "backend/app/curated/contracts/cover_families.py",
@@ -4228,6 +4288,16 @@
    "lines": 22
   },
   {
+   "name": "ReplayScope",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayScope",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 4
+  },
+  {
    "name": "SectionEvent",
    "kind": "class",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -4376,6 +4446,16 @@
    "purpose": "The edition's sections, in the reading order the editorial plan gives.",
    "consumers": 4,
    "lines": 96
+  },
+  {
+   "name": "build_section_identity",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "build_section_identity",
+   "area": "backend/curated",
+   "purpose": "One closed identity over style, presentation, words, composition, materials and engine.",
+   "consumers": 4,
+   "lines": 81
   },
   {
    "name": "canonical_id",
@@ -4528,16 +4608,6 @@
    "lines": 32
   },
   {
-   "name": "goodbye_words",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/end.py",
-   "symbol": "goodbye_words",
-   "area": "backend/curated",
-   "purpose": "The paper's forward-looking close, composed from its own schedule (round 10).",
-   "consumers": 4,
-   "lines": 31
-  },
-  {
    "name": "head_band",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -4576,16 +4646,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 17
-  },
-  {
-   "name": "json_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/canonical.py",
-   "symbol": "json_digest",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "load_rules",
@@ -4846,6 +4906,16 @@
    "purpose": "The one shape verdict, computed from a capacity when no shape was stated.",
    "consumers": 4,
    "lines": 31
+  },
+  {
+   "name": "style_for_followed_topics",
+   "kind": "function",
+   "path": "backend/app/curated/editor/topic_desks.py",
+   "symbol": "style_for_followed_topics",
+   "area": "backend/curated",
+   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
+   "consumers": 4,
+   "lines": 20
   },
   {
    "name": "trim_title",
@@ -5166,6 +5236,26 @@
    "purpose": "The two style-owned thresholds for a dropped-together release.",
    "consumers": 3,
    "lines": 11
+  },
+  {
+   "name": "ReplayCheck",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayCheck",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 19
+  },
+  {
+   "name": "ReplayStage",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayStage",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 10
   },
   {
    "name": "RouteDecision",
@@ -5518,16 +5608,6 @@
    "lines": 22
   },
   {
-   "name": "build_section_identity",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "build_section_identity",
-   "area": "backend/curated",
-   "purpose": "One closed identity over style, presentation, words, composition, materials and engine.",
-   "consumers": 3,
-   "lines": 81
-  },
-  {
    "name": "by_name",
    "kind": "function",
    "path": "backend/app/curated/flow/page_templates.py",
@@ -5788,6 +5868,16 @@
    "lines": 4
   },
   {
+   "name": "identity_body_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "identity_body_digest",
+   "area": "backend/curated",
+   "purpose": "Recompute the one digest a stranger checks without trusting the builder.",
+   "consumers": 3,
+   "lines": 3
+  },
+  {
    "name": "is_beacon",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -5806,6 +5896,16 @@
    "purpose": "The slots a block names about an item, from the item's facts (page kit §5).",
    "consumers": 3,
    "lines": 45
+  },
+  {
+   "name": "jcs_bytes",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "jcs_bytes",
+   "area": "backend/curated",
+   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
+   "consumers": 3,
+   "lines": 5
   },
   {
    "name": "keeps_pages",
@@ -6108,6 +6208,26 @@
    "lines": 15
   },
   {
+   "name": "recipe_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "recipe_digest",
+   "area": "backend/curated",
+   "purpose": "The recipe body digest: strict JCS (floats rejected), one shared implementation.",
+   "consumers": 3,
+   "lines": 3
+  },
+  {
+   "name": "recipe_digest_of",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "recipe_digest_of",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "rest_still_rank",
    "kind": "function",
    "path": "backend/app/curated/contracts/pacing.py",
@@ -6226,16 +6346,6 @@
    "purpose": "The story's plate, when it has `frames` undrawn distinct pictures; else None.",
    "consumers": 3,
    "lines": 18
-  },
-  {
-   "name": "style_for_followed_topics",
-   "kind": "function",
-   "path": "backend/app/curated/editor/topic_desks.py",
-   "symbol": "style_for_followed_topics",
-   "area": "backend/curated",
-   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
-   "consumers": 3,
-   "lines": 20
   },
   {
    "name": "survives",
@@ -6418,6 +6528,16 @@
    "lines": 9
   },
   {
+   "name": "CanonicalizationError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "CanonicalizationError",
+   "area": "backend/curated",
+   "purpose": "A value outside the I-JSON subset this contract can serialize.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "CheckPredicate",
    "kind": "class",
    "path": "backend/app/curated/contracts/judge_axis.py",
@@ -6446,16 +6566,6 @@
    "purpose": "What a row of page furniture is made of, and how long it may be.",
    "consumers": 2,
    "lines": 16
-  },
-  {
-   "name": "CompositionIdentity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "CompositionIdentity",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 21
   },
   {
    "name": "CoverageSink",
@@ -6818,14 +6928,34 @@
    "lines": 7
   },
   {
-   "name": "ReplayReason",
+   "name": "RecipeEditorial",
    "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "ReplayReason",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "RecipeEditorial",
    "area": "backend/curated",
    "purpose": "",
    "consumers": 2,
-   "lines": 12
+   "lines": 9
+  },
+  {
+   "name": "RecipeMaterial",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "RecipeMaterial",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
+   "name": "RenditionMaterial",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "RenditionMaterial",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "Report",
@@ -7376,6 +7506,16 @@
    "purpose": "Build the whole key set after selection, before any page is composed.",
    "consumers": 2,
    "lines": 157
+  },
+  {
+   "name": "build_editorial_identity",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "build_editorial_identity",
+   "area": "backend/curated",
+   "purpose": "One closed editorial identity over style, presentation, frozen inputs and engine.",
+   "consumers": 2,
+   "lines": 81
   },
   {
    "name": "build_entries",
@@ -9178,6 +9318,16 @@
    "lines": 10
   },
   {
+   "name": "sha256_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "sha256_digest",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "shape",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -10194,7 +10344,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 16,
+   "consumers": 17,
    "lines": 32
   },
   {
@@ -10225,7 +10375,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 12,
-   "lines": 94
+   "lines": 97
   },
   {
    "name": "ProfileRepository",
@@ -10254,7 +10404,7 @@
    "symbol": "Source",
    "area": "backend/repositories",
    "purpose": "One source of one paper: what it is, and what the reader made of it.",
-   "consumers": 9,
+   "consumers": 11,
    "lines": 23
   },
   {
@@ -10264,7 +10414,7 @@
    "symbol": "Profile",
    "area": "backend/repositories",
    "purpose": "The profile row as the composer needs it.",
-   "consumers": 8,
+   "consumers": 10,
    "lines": 7
   },
   {
@@ -10274,8 +10424,8 @@
    "symbol": "EditionWriteRepo",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 7,
-   "lines": 218
+   "consumers": 8,
+   "lines": 220
   },
   {
    "name": "CuratedMemory",
@@ -10284,8 +10434,18 @@
    "symbol": "CuratedMemory",
    "area": "backend/repositories",
    "purpose": "The paper's recent past: the items it printed, and the items the reader opened.",
-   "consumers": 5,
+   "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "PoolCandidate",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_pool.py",
+   "symbol": "PoolCandidate",
+   "area": "backend/repositories",
+   "purpose": "A pool candidate plus the snapshot fields cut rows need.",
+   "consumers": 6,
+   "lines": 20
   },
   {
    "name": "EditionPictureRepo",
@@ -10294,7 +10454,7 @@
    "symbol": "EditionPictureRepo",
    "area": "backend/repositories",
    "purpose": "The recompressed pictures of one reader's editions.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 42
   },
   {
@@ -10348,6 +10508,16 @@
    "lines": 60
   },
   {
+   "name": "DeskChoice",
+   "kind": "class",
+   "path": "backend/app/repositories/paper_section_choices.py",
+   "symbol": "DeskChoice",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
    "name": "EditionDetailReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_detail.py",
@@ -10396,16 +10566,6 @@
    "purpose": "Whether one of this reader's items holds a picture at a given url.",
    "consumers": 3,
    "lines": 44
-  },
-  {
-   "name": "PoolCandidate",
-   "kind": "class",
-   "path": "backend/app/repositories/edition_pool.py",
-   "symbol": "PoolCandidate",
-   "area": "backend/repositories",
-   "purpose": "A pool candidate plus the snapshot fields cut rows need.",
-   "consumers": 3,
-   "lines": 13
   },
   {
    "name": "SourceNameRepository",
@@ -10844,7 +11004,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 41,
+   "consumers": 42,
    "lines": 83
   },
   {
@@ -10854,7 +11014,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 82
   },
   {
@@ -10934,7 +11094,7 @@
    "symbol": "build_artifact_manifest",
    "area": "backend/services",
    "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 93
   },
   {
@@ -10945,7 +11105,7 @@
    "area": "backend/services",
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 7,
-   "lines": 58
+   "lines": 60
   },
   {
    "name": "ManifestInvalid",
@@ -11018,6 +11178,16 @@
    "lines": 13
   },
   {
+   "name": "wire_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/reader_plan.py",
+   "symbol": "wire_artifacts",
+   "area": "backend/services",
+   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
+   "consumers": 7,
+   "lines": 13
+  },
+  {
    "name": "Cache",
    "kind": "class",
    "path": "backend/app/services/picture_cache.py",
@@ -11046,16 +11216,6 @@
    "purpose": "One version row from a fetched item.",
    "consumers": 6,
    "lines": 28
-  },
-  {
-   "name": "wire_artifacts",
-   "kind": "function",
-   "path": "backend/app/services/reader_plan.py",
-   "symbol": "wire_artifacts",
-   "area": "backend/services",
-   "purpose": "Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`.",
-   "consumers": 6,
-   "lines": 13
   },
   {
    "name": "OwedStateStore",
@@ -11088,6 +11248,26 @@
    "lines": 29
   },
   {
+   "name": "cap_source_pool",
+   "kind": "function",
+   "path": "backend/app/services/source_cap.py",
+   "symbol": "cap_source_pool",
+   "area": "backend/services",
+   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
+   "consumers": 5,
+   "lines": 27
+  },
+  {
+   "name": "compute_manifest_digest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "compute_manifest_digest",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 7
+  },
+  {
    "name": "export_account",
    "kind": "function",
    "path": "backend/app/services/account_export.py",
@@ -11095,7 +11275,17 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 5,
-   "lines": 219
+   "lines": 220
+  },
+  {
+   "name": "font_records",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "font_records",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 13
   },
   {
    "name": "load_provider_apps",
@@ -11128,6 +11318,16 @@
    "lines": 18
   },
   {
+   "name": "shipped_assets",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "shipped_assets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 2
+  },
+  {
    "name": "transition",
    "kind": "function",
    "path": "backend/app/services/job_lifecycle.py",
@@ -11146,6 +11346,16 @@
    "purpose": "",
    "consumers": 5,
    "lines": 8
+  },
+  {
+   "name": "write_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_publish.py",
+   "symbol": "write_edition",
+   "area": "backend/services",
+   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "consumers": 5,
+   "lines": 100
   },
   {
    "name": "ArtifactMissing",
@@ -11178,16 +11388,6 @@
    "lines": 12
   },
   {
-   "name": "cap_source_pool",
-   "kind": "function",
-   "path": "backend/app/services/source_cap.py",
-   "symbol": "cap_source_pool",
-   "area": "backend/services",
-   "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
-   "consumers": 4,
-   "lines": 27
-  },
-  {
    "name": "capabilities_from_manifest",
    "kind": "function",
    "path": "backend/app/services/source_capabilities.py",
@@ -11196,16 +11396,6 @@
    "purpose": "The API descriptor for a loaded plugin row; corrupt values degrade honestly.",
    "consumers": 4,
    "lines": 43
-  },
-  {
-   "name": "compute_manifest_digest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "compute_manifest_digest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 7
   },
   {
    "name": "cutout_params",
@@ -11244,16 +11434,6 @@
    "symbol": "followed_style",
    "area": "backend/services",
    "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
-   "consumers": 4,
-   "lines": 13
-  },
-  {
-   "name": "font_records",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "font_records",
-   "area": "backend/services",
-   "purpose": "",
    "consumers": 4,
    "lines": 13
   },
@@ -11328,16 +11508,6 @@
    "lines": 52
   },
   {
-   "name": "shipped_assets",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "shipped_assets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 2
-  },
-  {
    "name": "utcnow",
    "kind": "function",
    "path": "backend/app/services/clock.py",
@@ -11348,14 +11518,24 @@
    "lines": 2
   },
   {
-   "name": "write_edition",
+   "name": "verify_shipped_assets",
    "kind": "function",
-   "path": "backend/app/services/edition_publish.py",
-   "symbol": "write_edition",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "verify_shipped_assets",
    "area": "backend/services",
-   "purpose": "Write a decided edition, and refuse a version whose plan is not stored.",
+   "purpose": "",
    "consumers": 4,
-   "lines": 93
+   "lines": 43
+  },
+  {
+   "name": "CuratedComposeService",
+   "kind": "class",
+   "path": "backend/app/services/curated_compose.py",
+   "symbol": "CuratedComposeService",
+   "area": "backend/services",
+   "purpose": "The curated run for one paper.",
+   "consumers": 3,
+   "lines": 196
   },
   {
    "name": "CuratedFailure",
@@ -11648,6 +11828,16 @@
    "lines": 12
   },
   {
+   "name": "replay_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_replay.py",
+   "symbol": "replay_edition",
+   "area": "backend/services",
+   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
+   "consumers": 3,
+   "lines": 11
+  },
+  {
    "name": "squeeze",
    "kind": "function",
    "path": "backend/app/services/text.py",
@@ -11698,16 +11888,6 @@
    "lines": 42
   },
   {
-   "name": "verify_shipped_assets",
-   "kind": "function",
-   "path": "backend/app/services/artifact_verify.py",
-   "symbol": "verify_shipped_assets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 43
-  },
-  {
    "name": "ArtifactUnavailable",
    "kind": "class",
    "path": "backend/app/services/artifact_contract.py",
@@ -11748,16 +11928,6 @@
    "lines": 6
   },
   {
-   "name": "CuratedComposeService",
-   "kind": "class",
-   "path": "backend/app/services/curated_compose.py",
-   "symbol": "CuratedComposeService",
-   "area": "backend/services",
-   "purpose": "The curated run for one paper.",
-   "consumers": 2,
-   "lines": 196
-  },
-  {
    "name": "CuratedRun",
    "kind": "class",
    "path": "backend/app/services/curated_compose.py",
@@ -11765,7 +11935,7 @@
    "area": "backend/services",
    "purpose": "A decided curated edition, before one row is written.",
    "consumers": 2,
-   "lines": 28
+   "lines": 29
   },
   {
    "name": "EditionArtifactUnavailable",
@@ -12038,6 +12208,16 @@
    "lines": 3
   },
   {
+   "name": "bind_edition_pictures",
+   "kind": "function",
+   "path": "backend/app/services/edition_pictures.py",
+   "symbol": "bind_edition_pictures",
+   "area": "backend/services",
+   "purpose": "Bind every printed source picture to a stored edition rendition before publication.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "build_ledger",
    "kind": "function",
    "path": "backend/app/services/decision_ledger.py",
@@ -12066,6 +12246,16 @@
    "purpose": "The loaded plugin's manifest row, or `PluginUnknownError`.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "check_contracts",
+   "kind": "function",
+   "path": "backend/app/services/artifact_verify.py",
+   "symbol": "check_contracts",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 22
   },
   {
    "name": "check_edition_binding",
@@ -12105,7 +12295,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 72
+   "lines": 87
   },
   {
    "name": "count_login_attempt",
@@ -12146,6 +12336,16 @@
    "purpose": "The edition's number, date and source snapshot.",
    "consumers": 2,
    "lines": 29
+  },
+  {
+   "name": "engine_revision_for_publish",
+   "kind": "function",
+   "path": "backend/app/services/curated_recipe.py",
+   "symbol": "engine_revision_for_publish",
+   "area": "backend/services",
+   "purpose": "The deploy/config fixed build revision; unset means typed unavailable on recipe replay.",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "enqueue_compose",
@@ -12226,6 +12426,16 @@
    "purpose": "The source, its plugin's config schema, and which secrets are stored.",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "inclusion_rows",
+   "kind": "function",
+   "path": "backend/app/services/manifest_inclusions.py",
+   "symbol": "inclusion_rows",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 22
   },
   {
    "name": "inspect_page",
@@ -12336,6 +12546,16 @@
    "purpose": "The locator's origin and its credential-free form (None when it carries credentials).",
    "consumers": 2,
    "lines": 20
+  },
+  {
+   "name": "manifest_assets",
+   "kind": "function",
+   "path": "backend/app/services/edition_pictures.py",
+   "symbol": "manifest_assets",
+   "area": "backend/services",
+   "purpose": "The manifest asset rows for edition-bound pictures, keyed by locator digest.",
+   "consumers": 2,
+   "lines": 82
   },
   {
    "name": "mark_read",
@@ -12626,6 +12846,16 @@
    "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "verify_edition_artifacts",
+   "kind": "function",
+   "path": "backend/app/services/edition_artifacts.py",
+   "symbol": "verify_edition_artifacts",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 132
   },
   {
    "name": "verify_native_fonts",
