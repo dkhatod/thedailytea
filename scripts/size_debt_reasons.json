@@ -76,6 +76,7 @@
   "backend/app/services/edition_publish.py": "PR #264 edition picture renditions synced onto base ad07d4263: verify plan and edition_pictures agreement in the publication transaction within the 700-line ceiling (138 lines)",
   "backend/app/services/ingest.py": "PR #265 fetch-policy gating, paced policy client and render capability beside #263 follows injection within the 700-line ceiling (389 lines)",
   "backend/app/services/ingest_context.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
+  "backend/app/services/ingest_store.py": "Taizen art allowlist bump to CONTENT_HASH_VERSION 9 with why constraint comment beside base history; 132 lines, within the 700 ceiling",
   "backend/app/services/job_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/job_replay.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/paper_reader_desks.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
