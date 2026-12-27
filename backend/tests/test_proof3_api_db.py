@@ -103,7 +103,7 @@ async def _insert_edition(
                 " plan_schema_version, renderer_version, artifact_manifest, page_count,"
                 " cut_window_count, cut_seen_count, user_id)"
                 " VALUES (:e, :p, :n, :d, :at, 'manual', CAST('{}' AS jsonb),"
-                " CAST('{}' AS jsonb), CAST('{}' AS jsonb), :v, 13, 'page-plan/13',"
+                " CAST('{}' AS jsonb), CAST('{}' AS jsonb), :v, 14, 'page-plan/14',"
                 " CAST(:m AS jsonb), 1, 0, 0, :u)"
             ),
             {
@@ -121,8 +121,8 @@ async def _insert_edition(
                     local_date=local_date,
                     composed_at=composed_at,
                     composition_version=version,
-                    plan_schema_version=13,
-                    renderer_version="page-plan/13",
+                    plan_schema_version=14,
+                    renderer_version="page-plan/14",
                 ),
             },
         )

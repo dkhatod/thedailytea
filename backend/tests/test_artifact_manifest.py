@@ -471,4 +471,4 @@ def test_renderer_retirement_gate_keeps_stored_contracts_supported() -> None:
         )
     assert renderer_supported(RENDERER_VERSION, PLAN_SCHEMA_VERSION)
     assert not renderer_supported("page-plan/11", 11)
-    assert frozenset({13, 14, 15}) == SUPPORTED_PLAN_SCHEMAS
+    assert frozenset({14, 15, 16}) == SUPPORTED_PLAN_SCHEMAS

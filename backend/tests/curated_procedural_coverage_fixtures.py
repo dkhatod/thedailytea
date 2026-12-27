@@ -214,7 +214,7 @@ def emit_offer_errors(result, offer) -> list[str]:
             errors.append(f"missing colophon credit {credit}")
     if offer.facts.rows:
         for number, row in enumerate(offer.facts.rows, start=1):
-            label = normalized_words(f"{number:02d} {row}")
+            label = normalized_words(f"{number:02d} {row.title}")
             if label not in block_text:
                 errors.append(f"missing row {label}")
     if offer.facts.events:

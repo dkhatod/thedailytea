@@ -294,6 +294,7 @@ class TokenSheet(CuratedModel):
         *,
         overrides: Mapping[str, Any] | None = None,
         where: str = "tokens.json",
+        allow_new_type_roles: bool = False,
     ) -> TokenSheet:
         """Read and validate the sheet. A malformed sheet raises, naming the file."""
         source = Path(path) if path is not None else DEFAULT_SHEET
@@ -304,7 +305,7 @@ class TokenSheet(CuratedModel):
         except json.JSONDecodeError as error:
             raise TokenError(f"{source} is not JSON: {error}") from error
         if overrides is not None:
-            apply_overrides(data, overrides, where)
+            apply_overrides(data, overrides, where, allow_new_type_roles=allow_new_type_roles)
         try:
             return cls.model_validate(data)
         except ValidationError as error:
@@ -475,7 +476,13 @@ def sheet_for(
     *,
     overrides: Mapping[str, Any] | None = None,
     where: str = "tokens.json",
+    allow_new_type_roles: bool = False,
 ) -> dict[str, Any]:
     """Resolve a merged style document's references and apply the sheet."""
-    sheet = TokenSheet.load(path, overrides=overrides, where=where)
+    sheet = TokenSheet.load(
+        path,
+        overrides=overrides,
+        where=where,
+        allow_new_type_roles=allow_new_type_roles,
+    )
     return sheet.apply(sheet.resolve(document, where="style"))

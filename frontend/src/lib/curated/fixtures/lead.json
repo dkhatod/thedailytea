@@ -1,5 +1,5 @@
 {
-  "schema_version": "15",
+  "schema_version": "16",
   "edition_id": "days-reading",
   "frame_id": "a4",
   "provenance": {
@@ -8,10 +8,10 @@
     "style_name": "magazine",
     "style_version": "3",
     "contract_versions": {
-      "facts": "15",
-      "editorial": "15",
-      "style": "15",
-      "page_plan": "15"
+      "facts": "16",
+      "editorial": "16",
+      "style": "16",
+      "page_plan": "16"
     }
   },
   "palette": {

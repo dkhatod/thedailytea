@@ -1,0 +1,245 @@
+{
+  "schema_version": "16",
+  "presentation": {
+    "recipes": {
+      "surface": {
+        "festival_surface": {
+          "grain_pitch_px": 1.4,
+          "grain_alpha": 0.26,
+          "grain_opacity": 0.55,
+          "fiber_pitch_px": 5.2,
+          "fiber_alpha": 0.18,
+          "fiber_opacity": 0.45,
+          "slip_tone": "stock",
+          "slip_opacity": 0.88,
+          "slip_shadow_opacity": 0.18,
+          "slip_rotation_deg": -0.35,
+          "field_enabled": false
+        }
+      },
+      "plate": {
+        "festival_plate": {
+          "clip_points": 48,
+          "rotation_deg": -0.7,
+          "seed_swing_deg": 0.25,
+          "backing_count": 2,
+          "backing_tones": [
+            "paper",
+            "stock"
+          ],
+          "backing_opacity": 0.82,
+          "backing_rotation_deg": 1.1,
+          "shadow_opacity": 0.18,
+          "shadow_rotation_deg": -1.4,
+          "fragments": 1,
+          "field_enabled": false,
+          "duotone_enabled": false
+        }
+      },
+      "title": {
+        "festival_title": {
+          "align": "left",
+          "overprint_enabled": false
+        }
+      },
+      "rows": {
+        "festival_rows": {
+          "columns": 1,
+          "row_gap_px": 1,
+          "header_gap_px": 5,
+          "tail_gap_px": 8,
+          "num_width_px": 30,
+          "phone_num_width_px": 24,
+          "adaptive_columns": false
+        }
+      },
+      "palette_rail": {
+        "festival_palette_rail": {
+          "swatches": 8,
+          "chip_w_px": 80,
+          "phone_chip_w_px": 40,
+          "chip_h_px": 28,
+          "phone_chip_h_px": 16,
+          "chip_gap_px": 2,
+          "label_gap_px": 3,
+          "rail_side": false
+        }
+      },
+      "furniture": {
+        "festival_furniture": {
+          "rule_px": 1,
+          "colophon_columns": 3,
+          "slip_opacity": 0.9,
+          "slip_shadow_opacity": 0.14,
+          "shelf_enabled": false
+        }
+      },
+      "timeline": {
+        "festival_timeline": {
+          "end_policy": "stated",
+          "venue_policy": "stated",
+          "undated": {
+            "mode": "refuse",
+            "word_key": "section.event.undated"
+          },
+          "tie_policy": "local_instant_source_order_id",
+          "tick_scale": "time",
+          "list_fallback": true
+        }
+      },
+      "shelf": {
+        "festival_shelf_absent": {
+          "enabled": false
+        }
+      }
+    },
+    "sheets": {
+      "festival_quiet_sheet": {
+        "frames": {
+          "a4": {
+            "slots": {
+              "masthead": {
+                "x_px": 60,
+                "y_px": 26,
+                "w_px": 674,
+                "h_px": 18
+              },
+              "title": {
+                "x_px": 60,
+                "y_px": 40,
+                "w_px": 674,
+                "h_px": 116
+              },
+              "meta": {
+                "x_px": 60,
+                "y_px": 158,
+                "w_px": 674,
+                "h_px": 40
+              },
+              "deck": {
+                "x_px": 60,
+                "y_px": 200,
+                "w_px": 674,
+                "h_px": 20
+              },
+              "plate": {
+                "x_px": 221,
+                "y_px": 216,
+                "w_px": 352,
+                "h_px": 440
+              },
+              "palette": {
+                "x_px": 60,
+                "y_px": 666,
+                "w_px": 674,
+                "h_px": 46
+              },
+              "rows": {
+                "x_px": 60,
+                "y_px": 724,
+                "w_px": 674,
+                "h_px": 216
+              },
+              "stats": {
+                "x_px": 60,
+                "y_px": 946,
+                "w_px": 674,
+                "h_px": 18
+              },
+              "colophon": {
+                "x_px": 56,
+                "y_px": 982,
+                "w_px": 682,
+                "h_px": 80
+              },
+              "folio": {
+                "x_px": 60,
+                "y_px": 1072,
+                "w_px": 674,
+                "h_px": 13
+              }
+            }
+          },
+          "phone": {
+            "slots": {
+              "masthead": {
+                "x_px": 22,
+                "y_px": 8,
+                "w_px": 346,
+                "h_px": 13
+              },
+              "title": {
+                "x_px": 22,
+                "y_px": 22,
+                "w_px": 346,
+                "h_px": 46
+              },
+              "meta": {
+                "x_px": 22,
+                "y_px": 70,
+                "w_px": 346,
+                "h_px": 28
+              },
+              "deck": {
+                "x_px": 22,
+                "y_px": 100,
+                "w_px": 346,
+                "h_px": 28
+              },
+              "plate": {
+                "x_px": 62,
+                "y_px": 130,
+                "w_px": 266,
+                "h_px": 332
+              },
+              "palette": {
+                "x_px": 22,
+                "y_px": 464,
+                "w_px": 346,
+                "h_px": 34
+              },
+              "rows": {
+                "x_px": 22,
+                "y_px": 500,
+                "w_px": 346,
+                "h_px": 264
+              },
+              "stats": {
+                "x_px": 22,
+                "y_px": 766,
+                "w_px": 346,
+                "h_px": 14
+              },
+              "colophon": {
+                "x_px": 18,
+                "y_px": 782,
+                "w_px": 354,
+                "h_px": 44
+              },
+              "folio": {
+                "x_px": 22,
+                "y_px": 833,
+                "w_px": 346,
+                "h_px": 11
+              }
+            }
+          }
+        },
+        "z_order": [
+          "surface",
+          "plate",
+          "palette",
+          "rows",
+          "stats",
+          "colophon",
+          "folio",
+          "masthead",
+          "title",
+          "meta",
+          "deck"
+        ],
+        "fragments": 1
+      }
+    }
+  }
+}
