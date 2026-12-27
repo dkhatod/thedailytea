@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.test_visibility.selector_common import _is_test_file
+from tools.test_visibility import selector
 
 
 def deletion_sentence(removed: list[str], limit: int) -> str:
@@ -12,7 +12,7 @@ def deletion_sentence(removed: list[str], limit: int) -> str:
     namer: no statement can break on a path nothing named. A deleted non-test module keeps the
     fallback, and a deleted test a survivor still names was already seeded by the namer rungs.
     """
-    needing_namer = [path for path in removed if not _is_test_file(path)]
+    needing_namer = [path for path in removed if not selector._is_test_file(path)]
     if not needing_namer:
         return ""
     return (

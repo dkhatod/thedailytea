@@ -37,7 +37,7 @@ for entry in (str(BIN), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
-from tools.test_visibility.removed_paths import deletion_sentence as _removed_sentence  # noqa: E402
+from tools.test_visibility import removed_paths  # noqa: E402
 from tools.test_visibility.selector_closure import (  # noqa: E402
     ModuleGraph,
     imports_from_text,
@@ -101,7 +101,7 @@ def with_moved_naming(
 
 def deletion_sentence(removed: list[str], limit: int) -> str:
     """The deletion fallback sentence; the caller's own namer condition decides if it applies."""
-    return _removed_sentence(removed, limit)
+    return removed_paths.deletion_sentence(removed, limit)
 
 
 def _git_bytes(root: Path, *args: str, input: bytes | None = None) -> bytes:
