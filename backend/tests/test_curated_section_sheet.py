@@ -78,6 +78,15 @@ def test_both_slice_a_packs_emit_the_quiet_sheet_layers_and_pass_plan_thresholds
                 "derived",
             }
             assert required <= codes
+            assert "surface_treatment" in codes
+            assert "furniture_treatment" in codes
+            surface_choice = next(one for one in page.reasons if one.code == "surface_treatment")
+            furniture_choice = next(
+                one for one in page.reasons if one.code == "furniture_treatment"
+            )
+            assert surface_choice.params["recipe"]
+            assert furniture_choice.params["recipe"]
+            assert int(furniture_choice.params["columns"]) >= 1
             shapes = [one for one in page.primitives if one.type == "shape"]
             surf = [
                 one
@@ -229,9 +238,8 @@ def test_data_only_edits_change_the_page_and_neighbour_stays_identical(tmp_path:
     _m, c2, pv2, s2 = _loaded(clone)
     changed = _plan_digest(compose_section(s2, c2, pv2.input, "a4"))
     assert changed != base_release
-    clone_words = (
-        _clone(tmp_path / "w", "release_room") if (tmp_path / "w").mkdir() is None else None
-    )
+    (tmp_path / "w").mkdir()
+    clone_words = _clone(tmp_path / "w", "release_room")
     _edit_json(
         clone_words / "words.json",
         lambda doc: doc["labels"].update({"section.rows": "CUTS"}),
@@ -345,7 +353,9 @@ def test_festival_facts_honesty_and_refusals(tmp_path: Path) -> None:
     assert over.refused and over.plan is None
     fit = next(one for one in over.reasons if one.code == "sheet_fit")
     assert fit.params["cause"] in ("rows_overflow", "slot_overflow")
-    assert fit.params["slot"] == "rows" and fit.params["needed_px"] > fit.params["room_px"]
+    assert fit.params["slot"] == "rows" and float(fit.params["needed_px"]) > float(
+        fit.params["room_px"]
+    )
 
     clone = _clone(tmp_path, "festival_programme")
     _edit_json(
@@ -360,11 +370,8 @@ def test_festival_facts_honesty_and_refusals(tmp_path: Path) -> None:
         one.code == "presentation_recipe_unsupported" for one in loud.reasons
     )
 
-    frame_clone = (
-        _clone(tmp_path / "frame", "festival_programme")
-        if (tmp_path / "frame").mkdir() is None
-        else None
-    )
+    (tmp_path / "frame").mkdir()
+    frame_clone = _clone(tmp_path / "frame", "festival_programme")
     _edit_json(
         frame_clone / "presentation.json",
         lambda doc: doc["presentation"]["sheets"]["festival_quiet_sheet"]["frames"].pop("phone"),

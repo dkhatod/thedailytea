@@ -29,13 +29,13 @@ def test_presentation_models_are_closed_and_bound_designer_values() -> None:
     with pytest.raises(ValidationError):
         Presentation.model_validate(with_secret)
     for bad in (
-        lambda: SurfaceRecipe(grain_pitch_px=3.0),
-        lambda: SurfaceRecipe(fiber_alpha=0.9),
-        lambda: PlateRecipe(clip_points=12),
-        lambda: PlateRecipe(rotation_deg=0.0),
-        lambda: PlateRecipe(shadow_opacity=0.5),
-        lambda: PaletteRailRecipe(swatches=9),
-        lambda: TimelineRow(undated=UndatedPolicy(mode="somewhere")),
+        lambda: SurfaceRecipe.model_validate({"grain_pitch_px": 3.0}),
+        lambda: SurfaceRecipe.model_validate({"fiber_alpha": 0.9}),
+        lambda: PlateRecipe.model_validate({"clip_points": 12}),
+        lambda: PlateRecipe.model_validate({"rotation_deg": 0.0}),
+        lambda: PlateRecipe.model_validate({"shadow_opacity": 0.5}),
+        lambda: PaletteRailRecipe.model_validate({"swatches": 9}),
+        lambda: TimelineRow.model_validate({"undated": {"mode": "somewhere"}}),
     ):
         with pytest.raises(ValidationError):
             bad()

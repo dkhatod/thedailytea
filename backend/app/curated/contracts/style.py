@@ -122,7 +122,6 @@ class Style(CuratedModel):
     name: str = Field(min_length=1)
     version: str = Field(min_length=1)
     pack: PackIdentity | None = None
-    #: Schema16 closed presentation rows: quiet sheet recipes, slots and O-U policy.
     presentation: Presentation = Field(default_factory=Presentation)
     frames: Annotated[list[Frame], AfterValidator(check_frame_selection)] = Field(min_length=1)
     fonts: dict[str, Font] = Field(min_length=1)

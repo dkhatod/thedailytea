@@ -7,6 +7,9 @@ digests, and returns the shared ReplayReceipt shape with stored-artifact checks 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Literal
+
 from app.curated.contracts.composition_identity import (
     CHECK_NAMES,
     STAGE_NAMES,
@@ -21,34 +24,34 @@ from app.curated.contracts.composition_identity import (
 from app.curated.contracts.procedural_section import SectionContract, SectionInput
 from app.curated.contracts.style import Style
 from app.curated.flow.section_engine import compose_sections
+from app.curated.flow.section_result import SectionResult
 
 SKIPPED_STORED = frozenset({"wire", "manifest", "assets", "inclusions", "shipped"})
 SKIPPED_TODO = frozenset({"strategy", "proposal"})
+CheckState = Literal["pass", "fail", "skipped"]
+ReceiptStatus = Literal["match", "diverged", "unavailable"]
 
 
-def _plan_digest(results: dict[str, object]) -> str:
+def _plan_digest(results: Mapping[str, SectionResult]) -> str:
     from app.services.artifact_contract import json_digest
 
     payload = {
-        frame: result.plan.model_dump(mode="json")  # type: ignore[attr-defined]
+        frame: result.plan.model_dump(mode="json")
         for frame, result in sorted(results.items())
-        if getattr(result, "plan", None) is not None
+        if result.plan is not None
     }
     return json_digest(payload)[0]
 
 
 def _receipt(
     identity: CompositionIdentity | None,
-    states: dict[str, str],
+    states: Mapping[str, CheckState],
     reasons: list[ReplayReason],
     *,
-    status: str,
+    status: ReceiptStatus,
     complete: bool,
 ) -> ReplayReceipt:
-    checks = tuple(
-        ReplayCheck(name=name, state=states.get(name, "pass"))  # type: ignore[arg-type]
-        for name in CHECK_NAMES
-    )
+    checks = tuple(ReplayCheck(name=name, state=states.get(name, "pass")) for name in CHECK_NAMES)
     stages = (
         ReplayStage(name="inputs", state="pass" if complete else "skipped"),
         ReplayStage(name="compose", state="pass" if complete else "skipped"),
@@ -60,7 +63,7 @@ def _receipt(
         raise AssertionError("stage order drifted")
     return ReplayReceipt(
         level="recipe",
-        status=status,  # type: ignore[arg-type]
+        status=status,
         complete=complete,
         scope=ReplayScope(selection_ran=True, ranking_ran=True, layout_ran="replay"),
         identity_digest=identity.identity_digest if identity is not None else None,
@@ -82,7 +85,7 @@ def preview_receipt(
     base_style: str = "magazine",
 ) -> ReplayReceipt:
     """Compose twice and return one closed ReplayReceipt v1 for the preview fixture."""
-    states = dict.fromkeys(CHECK_NAMES, "pass")
+    states: dict[str, CheckState] = dict.fromkeys(CHECK_NAMES, "pass")
     for name in SKIPPED_STORED | SKIPPED_TODO:
         states[name] = "skipped"
     reasons: list[ReplayReason] = []
@@ -186,7 +189,6 @@ def preview_receipt(
         reasons.append(ReplayReason(code="scope_unstored_preview"))
     else:
         reasons.append(ReplayReason(code="scope_unstored_preview"))
-    # One reason per code and scope, preserving first order.
     unique: list[ReplayReason] = []
     seen: set[tuple[str, tuple[tuple[str, object], ...]]] = set()
     for one in reasons:

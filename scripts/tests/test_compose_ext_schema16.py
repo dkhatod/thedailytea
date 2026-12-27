@@ -64,7 +64,6 @@ def test_check_refuses_loud_rows_floor_violations_and_missing_frame_slots(tmp_pa
             {"overhang": 3}
         ),
     )
-    # Unknown recipe field is a closed-model refusal before the presentation check.
     findings, _style = compose_ext_core.check_pack(loud, root=REPO)
     assert findings and findings[0].code in (
         "row_unreadable",

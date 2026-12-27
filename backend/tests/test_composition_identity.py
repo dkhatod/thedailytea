@@ -91,7 +91,6 @@ def test_data_only_edits_diverge_with_named_codes_and_presentation_o_u_flip(
     _m, contract, preview, style = _loaded(PACKS / "release_room")
     expected = build_section_identity(style, contract, preview.input)
     expected_plan = expected_receipt_plan(style, contract, preview)
-    # Presentation recipe edit changes identity + plan and names presentation_digest_differs.
     clone = _clone(tmp_path / "pres", "release_room")
     _edit(
         clone / "presentation.json",
@@ -113,7 +112,6 @@ def test_data_only_edits_diverge_with_named_codes_and_presentation_o_u_flip(
     assert "identity_digest_differs" in codes
     assert "plan_differs" in codes
     assert diverged.identity_digest != expected.identity_digest
-    # Token edit names style/pack and changes the plan.
     token_clone = _clone(tmp_path / "tok", "release_room")
     _edit(
         token_clone / "tokens.json",
@@ -124,7 +122,6 @@ def test_data_only_edits_diverge_with_named_codes_and_presentation_o_u_flip(
     token_codes = {reason.code for reason in token_diverged.reasons}
     assert "style_digest_differs" in token_codes
     assert "pack_digest_differs" in token_codes
-    # Words edit names words_digest_differs and changes the page text.
     word_clone = _clone(tmp_path / "words", "release_room")
     _edit(
         word_clone / "words.json", lambda doc: doc["labels"].update({"section.masthead": "OTHER"})
@@ -132,7 +129,6 @@ def test_data_only_edits_diverge_with_named_codes_and_presentation_o_u_flip(
     _m4, c4, pv4, s4 = _loaded(word_clone)
     word_diverged = preview_receipt(s4, c4, pv4.input, expected=expected)
     assert "words_digest_differs" in {reason.code for reason in word_diverged.reasons}
-    # O-U policy flip changes presentation_digest and diverges against the recorded identity.
     recipe = style.presentation.recipes.timeline["release_timeline"]
     flipped_recipe = recipe.model_copy(
         update={"undated": recipe.undated.model_copy(update={"mode": "tail"})}
@@ -160,7 +156,9 @@ def expected_receipt_plan(style, contract, preview) -> str:
         style, contract, preview.input, frames=("a4", "phone"), page_id=style.name
     )
     payload = {
-        frame: result.plan.model_dump(mode="json") for frame, result in sorted(results.items())
+        frame: result.plan.model_dump(mode="json")
+        for frame, result in sorted(results.items())
+        if result.plan is not None
     }
     return json_digest(payload)[0]
 
@@ -169,6 +167,77 @@ def test_receipt_vocabulary_and_params_are_closed_and_scalar() -> None:
     import pytest
 
     with pytest.raises(ValueError):
-        ReplayReason(code="bogus_code")
+        ReplayReason.model_validate({"code": "bogus_code"})
     with pytest.raises(ValueError):
-        ReplayReason(code="identity_digest_differs", params={"nested": {"a": 1}})  # type: ignore[dict-item]
+        ReplayReason.model_validate(
+            {"code": "identity_digest_differs", "params": {"nested": {"a": 1}}}
+        )
+
+
+def test_preview_receipt_names_each_identity_comparison_difference(tmp_path: Path) -> None:
+    _m, contract, preview, style = _loaded(PACKS / "release_room")
+    expected = build_section_identity(style, contract, preview.input)
+    engine = build_section_identity(style, contract, preview.input, engine_revision="rev-2")
+    engine_receipt = preview_receipt(style, contract, preview.input, expected=engine)
+    assert "engine_differs" in {reason.code for reason in engine_receipt.reasons}
+    assert next(check for check in engine_receipt.checks if check.name == "engine").state == "fail"
+
+    changed_contract = contract.model_copy(update={"allow_cutout": not contract.allow_cutout})
+    contract_receipt = preview_receipt(style, changed_contract, preview.input, expected=expected)
+    assert "contract_digest_differs" in {reason.code for reason in contract_receipt.reasons}
+    assert (
+        next(check for check in contract_receipt.checks if check.name == "sections").state == "fail"
+    )
+
+    clone = _clone(tmp_path, "release_room")
+    _edit(
+        clone / "preview.json",
+        lambda doc: doc["input"]["sources"][0]["picture"]["facts"].update(
+            {"content_hash": "0" * 64}
+        ),
+    )
+    _m2, c2, pv2, s2 = _loaded(clone)
+    facts_receipt = preview_receipt(s2, c2, pv2.input, expected=expected)
+    assert "picture_facts_differs" in {reason.code for reason in facts_receipt.reasons}
+    assert (
+        next(check for check in facts_receipt.checks if check.name == "picture_facts").state
+        == "fail"
+    )
+
+    editorial = expected.body()
+    editorial["identity_digest"] = expected.identity_digest
+    editorial["composition_kind"] = "editorial"
+    editorial["composition"] = {
+        "section": None,
+        "editorial": {
+            "profile_id": "front",
+            "config_digest": "sha256:" + "0" * 64,
+            "sources_digest": "sha256:" + "0" * 64,
+            "desks": [],
+            "history_digest": "sha256:" + "0" * 64,
+            "pool_digest": "sha256:" + "0" * 64,
+            "refused_digest": "sha256:" + "0" * 64,
+        },
+    }
+    editorial_receipt = preview_receipt(
+        style,
+        contract,
+        preview.input,
+        expected=CompositionIdentity.model_validate(editorial),
+    )
+    assert "scope_editorial_only" in {reason.code for reason in editorial_receipt.reasons}
+    assert (
+        next(check for check in editorial_receipt.checks if check.name == "sections").state
+        == "fail"
+    )
+
+    frame_clone = _clone(tmp_path / "frame", "release_room")
+    _edit(
+        frame_clone / "presentation.json",
+        lambda doc: doc["presentation"]["sheets"]["release_quiet_sheet"]["frames"].pop("phone"),
+    )
+    _m3, c3, pv3, s3 = _loaded(frame_clone)
+    unavailable = preview_receipt(s3, c3, pv3.input, frames=("phone",), expected=expected)
+    assert unavailable.status == "unavailable" and unavailable.complete is False
+    assert "presentation_unavailable" in {reason.code for reason in unavailable.reasons}
+    assert next(check for check in unavailable.checks if check.name == "plan").state == "fail"

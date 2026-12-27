@@ -15,6 +15,7 @@ import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.page_draw import Clip, Filter, ShapeGeometry, Transform
@@ -234,7 +235,7 @@ class SheetBuilderBase:
         shape: Sequence[ShapeGeometry],
         z: int,
         opacity: float | None = None,
-        blend: str | None = None,
+        blend: Literal["multiply", "normal"] | None = None,
         filter_: Filter | None = None,
         transform: Transform | None = None,
     ) -> Primitive:
@@ -271,7 +272,7 @@ class SheetBuilderBase:
         z: int,
         points: Sequence[Point] | None = None,
         opacity: float | None = None,
-        blend: str | None = None,
+        blend: Literal["multiply", "normal"] | None = None,
         filter_: Filter | None = None,
         transform: Transform | None = None,
     ) -> Primitive:

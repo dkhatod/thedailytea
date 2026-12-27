@@ -28,11 +28,13 @@ PACKS_FOR = {"release_sleeve": "release_room", "festival_poster": "festival_prog
 
 def rgb(value: str) -> tuple[int, int, int]:
     raw = value.lstrip("#")
-    return tuple(int(raw[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+    red, green, blue = (int(raw[i : i + 2], 16) for i in (0, 2, 4))
+    return (red, green, blue)
 
 
 def mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
-    return tuple(round(a[i] * (1 - t) + b[i] * t) for i in range(3))  # type: ignore[return-value]
+    red, green, blue = (round(a[i] * (1 - t) + b[i] * t) for i in range(3))
+    return (red, green, blue)
 
 
 def torn_polygon(
